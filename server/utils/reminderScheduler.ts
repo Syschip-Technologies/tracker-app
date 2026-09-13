@@ -21,7 +21,7 @@ import { isHabitScheduledOnDate } from '~~/lib/domain/homeHabits';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
 import { isPushEligibleResurfacingCard } from '~~/lib/domain/home';
-import { getWeeklyReviewNotificationEligibility } from '~~/server/db/repositories/weeklyReviews';
+import { getWeeklyReview, getWeeklyReviewNotificationEligibility } from '~~/server/db/repositories/weeklyReviews';
 import { semanticPlainText } from '~~/lib/domain/weeklyReview';
 import {
   MAX_DAILY_DELIVERIES_BUDGET,
@@ -29,6 +29,8 @@ import {
   calculateNextDueUtc,
   isTimeInQuietHours,
   localDateKey,
+  reminderDestinationForSource,
+  reminderOccurrenceKey,
   reminderOutboxPayloadSchema,
   type ReminderOutboxPayload
 } from '~~/lib/domain/reminders';
@@ -163,7 +165,13 @@ async function habitEligible(schedule: ScheduleRow, date: string): Promise<Evalu
   if (!actionable) {
     return { eligible: false, code: status.satisfied ? 'habit_period_satisfied' : 'habit_has_no_goal' };
   }
-  return { eligible: true, opaqueRecordId: schedule.habitId, targetDate: date, sourceKind: 'habit-reminder' };
+  return {
+    eligible: true,
+    opaqueRecordId: schedule.habitId,
+    targetDate: date,
+    sourceKind: 'habit-reminder',
+    sourceIdentity: `habit:${schedule.habitId}`
+  };
 }
 
 async function resurfacingEligible(schedule: ScheduleRow, date: string, expectedKey?: string | null): Promise<Evaluation> {
@@ -197,6 +205,14 @@ async function resurfacingEligible(schedule: ScheduleRow, date: string, expected
   if (await hasRecentRetentionSourceExposure(schedule.userId, card.sourceId, rollingStart)) {
     return { eligible: false, code: 'resurfacing_source_cooldown' };
   }
+  const priorSubmission = await db.select({ id: reminderDeliveryOutbox.id }).from(reminderDeliveryOutbox)
+    .where(and(
+      eq(reminderDeliveryOutbox.userId, schedule.userId),
+      sql`${reminderDeliveryOutbox.status} IN ('accepted','delivered','unknown')`,
+      sql`json_extract(${reminderDeliveryOutbox.payload}, '$.sourceIdentity') = ${card.sourceId}`,
+      sql`${reminderDeliveryOutbox.localDay} >= ${rollingStart}`
+    )).limit(1).get();
+  if (priorSubmission) return { eligible: false, code: 'resurfacing_source_cooldown' };
   const opaqueRecordId = (card.sourceKind === 'journal-day' || card.sourceKind === 'media-day') && card.sourceId.startsWith('day:')
     ? card.sourceId.slice('day:'.length)
     : card.sourceKind === 'story-event' && card.sourceId.startsWith('event:')
@@ -274,13 +290,17 @@ async function advanceSchedule(schedule: ScheduleRow, now: Date) {
     )).run();
 }
 
-function occurrenceKey(schedules: ScheduleRow[], evaluation: Evaluation) {
+function occurrenceKey(schedules: ScheduleRow[], evaluation: Evaluation, occurrenceDate: string) {
   const primary = schedules[0]!;
   if (schedules[0]!.kind === 'weekly_reflection') {
     return `weekly-review:${primary.userId}:${evaluation.targetDate}`;
   }
-  const scheduleIds = schedules.map(schedule => schedule.id).sort().join(',');
-  return `${primary.kind}:${primary.userId}:${evaluation.targetDate}:${scheduleIds}`;
+  return reminderOccurrenceKey(
+    primary.kind as Exclude<ReminderOutboxPayload['kind'], 'weekly_reflection' | 'reactivation'>,
+    primary.userId,
+    occurrenceDate,
+    schedules.map(schedule => schedule.id)
+  );
 }
 
 async function enqueueOccurrence(
@@ -299,21 +319,24 @@ async function enqueueOccurrence(
   const payload: ReminderOutboxPayload = {
     version: 2,
     kind: primary.kind as ReminderOutboxPayload['kind'],
-    destination: primary.destination as ReminderOutboxPayload['destination'],
+    destination: primary.kind === 'custom'
+      ? primary.destination as ReminderOutboxPayload['destination']
+      : reminderDestinationForSource(evaluation.sourceKind ?? null, primary.destination as ReminderOutboxPayload['destination']),
     localDate,
     targetDate: evaluation.targetDate ?? localDate,
     sourceKind: evaluation.sourceKind ?? null,
     opaqueRecordId: schedules.length === 1 ? (evaluation.opaqueRecordId ?? null) : null,
     occurrenceId,
     scheduleRefs: schedules.map((schedule) => ({ id: schedule.id, revision: schedule.revision })),
+    memberIdentities: schedules.flatMap(schedule => schedule.habitId ? [`habit:${schedule.habitId}`] : []),
     resurfacingKey: evaluation.resurfacingKey ?? null,
-    sourceIdentity: evaluation.sourceIdentity ?? null,
+    sourceIdentity: schedules.length === 1 ? evaluation.sourceIdentity ?? null : null,
     categoryRef: null,
     activityGeneration: null,
     weekStart: primary.kind === 'weekly_reflection' ? evaluation.targetDate ?? null : null
   };
   reminderOutboxPayloadSchema.parse(payload);
-  const key = occurrenceKey(schedules, evaluation);
+  const key = occurrenceKey(schedules, evaluation, localDate);
   const insert = getDb().insert(reminderDeliveryOutbox).values({
     id: occurrenceId,
     occurrenceKey: key,
@@ -377,12 +400,36 @@ function groupDueSchedules(rows: ScheduleRow[]) {
   });
 }
 
+async function habitMemberConsumed(schedule: ScheduleRow, occurrenceDate: string) {
+  if (schedule.kind !== 'habit' || !schedule.habitId) return false;
+  const identity = `habit:${schedule.habitId}`;
+  const consumed = await getDb().select({ id: reminderDeliveryOutbox.id }).from(reminderDeliveryOutbox)
+    .where(and(
+      eq(reminderDeliveryOutbox.userId, schedule.userId),
+      eq(reminderDeliveryOutbox.kind, 'habit'),
+      eq(reminderDeliveryOutbox.localDay, occurrenceDate),
+      sql`(
+        EXISTS (SELECT 1 FROM json_each(${reminderDeliveryOutbox.payload}, '$.memberIdentities') member
+          WHERE member.value=${identity})
+        OR EXISTS (SELECT 1 FROM json_each(${reminderDeliveryOutbox.payload}, '$.scheduleRefs') ref
+          WHERE json_extract(ref.value, '$.id')=${schedule.id})
+      )`
+    )).limit(1).get();
+  return Boolean(consumed);
+}
+
 async function enqueueDueReminders(now: Date) {
   const rows = await getDb().select().from(reminderSchedules)
     .where(and(eq(reminderSchedules.enabled, 1), lte(reminderSchedules.nextDueUtc, now.toISOString())))
-    .orderBy(asc(reminderSchedules.nextDueUtc))
+    .orderBy(sql`CASE
+      WHEN ${reminderSchedules.kind} IN ('habit','custom') THEN 0
+      WHEN ${reminderSchedules.kind}='weekly_reflection' THEN 1
+      WHEN ${reminderSchedules.kind}='checkin' THEN 2
+      WHEN ${reminderSchedules.kind}='resurfacing' THEN 3
+      ELSE 4 END`, asc(reminderSchedules.nextDueUtc))
     .limit(DUE_BATCH_LIMIT).all();
   const result = { evaluated: rows.length, enqueued: 0, suppressed: 0, skipped: 0 };
+  const analyticsTasks: Promise<unknown>[] = [];
 
   for (const unit of groupDueSchedules(rows)) {
     const dueMs = Math.min(...unit.map((schedule) => Date.parse(schedule.nextDueUtc)));
@@ -394,16 +441,18 @@ async function enqueueDueReminders(now: Date) {
     const eligibleSchedules: ScheduleRow[] = [];
     let evaluation: Evaluation = { eligible: false, code: 'not_eligible' };
     for (const schedule of unit) {
+      const occurrenceDate = localDateKey(now, schedule.timezone);
+      if (await habitMemberConsumed(schedule, occurrenceDate)) continue;
       const current = await evaluateSchedule(schedule, now).catch((): Evaluation => ({
         eligible: false,
         code: 'evaluation_unavailable'
       }));
-      await enqueueBillingAnalytics(schedule.userId, 'notification_eligibility',
+      analyticsTasks.push(enqueueBillingAnalytics(schedule.userId, 'notification_eligibility',
         `notification-eligibility:${schedule.id}:${schedule.revision}:${schedule.nextDueUtc}`, {
           category: schedule.kind,
           reason: current.eligible ? 'eligible' : current.code ?? 'not_eligible',
           source_kind: current.sourceKind ?? undefined
-        }).catch(() => undefined);
+        }).catch(() => undefined));
       if (current.eligible) {
         eligibleSchedules.push(schedule);
         evaluation = current;
@@ -420,6 +469,7 @@ async function enqueueDueReminders(now: Date) {
       for (const schedule of unit) await advanceSchedule(schedule, now);
     }
   }
+  await Promise.allSettled(analyticsTasks);
   return result;
 }
 
@@ -430,6 +480,7 @@ async function enqueueDueReactivations(now: Date) {
   let enqueued = 0;
   let suppressed = 0;
   for (const row of rows) {
+    try {
     const settings = await getDb().select().from(reminderAccountSettings)
       .where(eq(reminderAccountSettings.userId, row.userId)).get();
     const timezone = settings?.timezone ?? 'UTC';
@@ -459,7 +510,7 @@ async function enqueueDueReactivations(now: Date) {
     const stageDueUtc = stage ? reactivationDueUtc(new Date(row.baselineAt), timezone, time, stage) : row.nextDueUtc!;
     const dueMs = Date.parse(stageDueUtc);
     if (!settings?.deliveryOptIn || !settings.reactivationEnabled || !row.lastActionAt
-      || !stage || !Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS) {
+      || !stage || !Number.isFinite(dueMs) || now.getTime() < dueMs || now.getTime() - dueMs > MAX_STALE_MS) {
       await executeD1Batch([advance]);
       suppressed += 1;
       continue;
@@ -490,7 +541,10 @@ async function enqueueDueReactivations(now: Date) {
       if (memorySchedule) {
         const memory = await resurfacingEligible(memorySchedule, targetDate).catch(() => ({ eligible: false } as Evaluation));
         if (memory.eligible) {
-          destination = memorySchedule.destination as ReminderOutboxPayload['destination'];
+          destination = reminderDestinationForSource(
+            memory.sourceKind ?? null,
+            memorySchedule.destination as ReminderOutboxPayload['destination']
+          );
           targetDate = memory.targetDate ?? targetDate;
           resurfacingKey = memory.resurfacingKey ?? null;
           sourceKind = memory.sourceKind ?? null;
@@ -514,7 +568,7 @@ async function enqueueDueReactivations(now: Date) {
     const payload: ReminderOutboxPayload = {
       version: 2, kind: 'reactivation', destination,
       localDate: localDateKey(now, settings.timezone), targetDate, sourceKind, opaqueRecordId,
-      occurrenceId, scheduleRefs: [], resurfacingKey,
+      occurrenceId, scheduleRefs: [], memberIdentities: [], resurfacingKey,
       sourceIdentity,
       categoryRef: 'reactivation', activityGeneration: row.cycleGeneration, weekStart
     };
@@ -538,6 +592,14 @@ async function enqueueDueReactivations(now: Date) {
         occurrence_id: occurrenceId
       }).catch(() => undefined);
       enqueued += 1;
+    }
+    } catch (error) {
+      suppressed += 1;
+      console.warn('[reminders] isolated reactivation evaluation failure', {
+        userId: row.userId,
+        generation: row.cycleGeneration,
+        error: error instanceof Error ? error.name : 'unknown'
+      });
     }
   }
   return { evaluated: rows.length, enqueued, suppressed };
@@ -567,12 +629,14 @@ async function finishOutbox(
   row: OutboxRow,
   status: 'accepted' | 'failed' | 'unknown' | 'suppressed',
   code: string | null,
-  clock: Date
+  clock: Date,
+  options: { releaseUnsentReservation?: boolean } = {}
 ) {
   const now = clock.toISOString();
   const changed = await getDb().update(reminderDeliveryOutbox).set({
     status,
     diagnosticCode: code,
+    submittedAt: options.releaseUnsentReservation ? null : undefined,
     deliveredAt: status === 'accepted' ? now : row.deliveredAt,
     leaseToken: null,
     leaseExpiresAt: null,
@@ -617,13 +681,67 @@ async function currentScheduleRefs(payload: ReminderOutboxPayload) {
     .filter((row): row is ScheduleRow => Boolean(row));
 }
 
-async function winsConcurrentBudget(row: OutboxRow) {
+async function evaluateStoredSchedule(schedule: ScheduleRow, payload: ReminderOutboxPayload, now: Date): Promise<Evaluation> {
+  if (schedule.kind !== 'weekly_reflection') {
+    return await evaluateSchedule(schedule, now, payload.resurfacingKey);
+  }
+  if (!payload.weekStart || await getProjectedPlan(schedule.userId, now.toISOString()) !== 'pro') {
+    return { eligible: false, code: 'pro_required' };
+  }
+  const review = await getWeeklyReview(schedule.userId, {
+    weekStart: payload.weekStart,
+    markViewed: false,
+    materialize: false,
+    now
+  }).catch((error: any) => {
+    if (error?.statusCode === 400 || error?.statusCode === 404) return null;
+    throw error;
+  });
+  if (!review) return { eligible: false, code: 'weekly_empty_review' };
+  return review.eligibility.eligible
+    ? { eligible: true, targetDate: review.weekStart }
+    : { eligible: false, code: `weekly_${review.eligibility.reason}` };
+}
+
+async function reactivationPayloadEligible(row: OutboxRow, payload: ReminderOutboxPayload, now: Date) {
+  const state = await getDb().select().from(retentionActivityState).where(eq(retentionActivityState.userId, row.userId)).get();
+  const settings = await getDb().select().from(reminderAccountSettings).where(eq(reminderAccountSettings.userId, row.userId)).get();
+  if (!state || state.cycleGeneration !== payload.activityGeneration || !settings?.reactivationEnabled) return false;
+  if (payload.weekStart) {
+    const review = await getWeeklyReview(row.userId, {
+      weekStart: payload.weekStart, markViewed: false, materialize: false, now
+    }).catch((error: any) => {
+      if (error?.statusCode === 400 || error?.statusCode === 404) return null;
+      throw error;
+    });
+    return Boolean(review?.eligibility.eligible);
+  }
+  if (payload.resurfacingKey) {
+    const schedule = await getDb().select().from(reminderSchedules).where(and(
+      eq(reminderSchedules.userId, row.userId),
+      eq(reminderSchedules.kind, 'resurfacing'),
+      eq(reminderSchedules.enabled, 1)
+    )).limit(1).get();
+    if (!schedule) return false;
+    const memory = await evaluateSchedule(schedule, now, payload.resurfacingKey);
+    return memory.eligible
+      && memory.sourceIdentity === payload.sourceIdentity
+      && memory.sourceKind === payload.sourceKind;
+  }
+  return true;
+}
+
+async function winsConcurrentBudget(row: OutboxRow, now: Date) {
   const contenders = await getDb().select({ id: reminderDeliveryOutbox.id })
     .from(reminderDeliveryOutbox)
     .where(and(
       eq(reminderDeliveryOutbox.userId, row.userId),
       eq(reminderDeliveryOutbox.localDay, row.localDay),
-      eq(reminderDeliveryOutbox.status, 'processing')
+      sql`${reminderDeliveryOutbox.status} IN ('pending','processing')`,
+      sql`${reminderDeliveryOutbox.submittedAt} IS NULL`,
+      lte(reminderDeliveryOutbox.nextAttemptAt, now.toISOString()),
+      lte(reminderDeliveryOutbox.dueUtc, now.toISOString()),
+      gt(reminderDeliveryOutbox.expiresAt, now.toISOString())
     ))
     .orderBy(sql`CASE
       WHEN ${reminderDeliveryOutbox.kind} IN ('habit','custom') THEN 0
@@ -636,7 +754,7 @@ async function winsConcurrentBudget(row: OutboxRow) {
 }
 
 async function budgetAllows(row: OutboxRow, now: Date) {
-  if (!await winsConcurrentBudget(row)) return { allowed: false, code: 'concurrent_priority' };
+  if (!await winsConcurrentBudget(row, now)) return { allowed: false, code: 'concurrent_priority' };
   if (row.kind === 'resurfacing') {
     const userDefined = await getDb().select({ id: reminderDeliveryOutbox.id }).from(reminderDeliveryOutbox)
       .where(and(
@@ -728,14 +846,12 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
   }
   const eligible: ScheduleRow[] = [];
   if (row.kind === 'reactivation') {
-    const state = await getDb().select().from(retentionActivityState).where(eq(retentionActivityState.userId, row.userId)).get();
-    const settings = await getDb().select().from(reminderAccountSettings).where(eq(reminderAccountSettings.userId, row.userId)).get();
-    if (!state || state.cycleGeneration !== payload.activityGeneration || !settings?.reactivationEnabled) {
+    if (!await reactivationPayloadEligible(row, payload, now)) {
       await finishOutbox(row, 'suppressed', 'reactivation_cycle_changed', now);
       return 'suppressed';
     }
   } else for (const schedule of schedules) {
-    const check = await evaluateSchedule(schedule, now, payload.resurfacingKey);
+    const check = await evaluateStoredSchedule(schedule, payload, now);
     if (check.eligible) eligible.push(schedule);
   }
   if (row.kind !== 'reactivation' && !eligible.length) {
@@ -777,16 +893,20 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
         && (!reactivationCurrent?.enabled || reactivationCurrent.generation !== payload.activityGeneration))
       || (row.kind !== 'reactivation' && latestSchedules.length !== payload.scheduleRefs.length)
       || latestSchedules.some((schedule) => !schedule.enabled)) {
-      await finishOutbox(row, 'suppressed', 'opt_out_or_device_changed', now);
+      await finishOutbox(row, 'suppressed', 'opt_out_or_device_changed', now, { releaseUnsentReservation: true });
+      return 'suppressed';
+    }
+    if (row.kind === 'reactivation' && !await reactivationPayloadEligible(row, payload, now)) {
+      await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now, { releaseUnsentReservation: true });
       return 'suppressed';
     }
     const stillEligible = await Promise.allSettled(latestSchedules.map((schedule) => (
-      evaluateSchedule(schedule, now, payload.resurfacingKey)
+      evaluateStoredSchedule(schedule, payload, now)
     )));
     if (row.kind !== 'reactivation' && !stillEligible.some((evaluation) => (
       evaluation.status === 'fulfilled' && evaluation.value.eligible
     ))) {
-      await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now);
+      await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now, { releaseUnsentReservation: true });
       return 'suppressed';
     }
     if (row.kind === 'habit') {
@@ -864,8 +984,24 @@ async function dispatchOutbox(now: Date) {
   for (const candidate of candidates) {
     const claimed = await claimOutbox(candidate, now);
     if (!claimed) continue;
-    const outcome = await deliverClaimed(claimed, now);
-    if (outcome in result) result[outcome as keyof typeof result] += 1;
+    try {
+      const outcome = await deliverClaimed(claimed, now);
+      if (outcome in result) result[outcome as keyof typeof result] += 1;
+    } catch (error) {
+      const current = await getDb().select({ submittedAt: reminderDeliveryOutbox.submittedAt })
+        .from(reminderDeliveryOutbox).where(eq(reminderDeliveryOutbox.id, claimed.id)).get();
+      if (current?.submittedAt) {
+        await finishOutbox(claimed, 'unknown', 'dispatch_exception', now);
+        result.unknown += 1;
+      } else {
+        await retryOutbox(claimed, 'dispatch_exception', now);
+        result.retried += 1;
+      }
+      console.warn('[reminders] isolated dispatch failure', {
+        occurrenceId: claimed.id,
+        error: error instanceof Error ? error.name : 'unknown'
+      });
+    }
   }
   return result;
 }

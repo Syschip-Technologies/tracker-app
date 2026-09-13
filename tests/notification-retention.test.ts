@@ -20,24 +20,39 @@ import {
 import {
   calculateNextDueUtc,
   localDateKey,
+  reminderOccurrenceKey,
   reminderNotificationDataSchema
 } from '../lib/domain/reminders'
 import { nextReactivationStage, reactivationDueUtc, reactivationOccurrenceKey } from '../lib/domain/retention'
 import { isPushEligibleResurfacingCard, type ResurfacingCardPayload } from '../lib/domain/home'
 import { sanitizeAnalyticsProperties } from '../lib/domain/analytics'
 import {
+  captureNotificationAttributedAction,
   cleanupRetentionOperationalState,
   countRetentionActiveDays,
   hasRecentRetentionSourceExposure,
+  processRetentionActivityIntents,
   recordRetentionActivity,
-  recordRetentionSourceExposure
+  recordRetentionActivityAfterCommit,
+  recordRetentionSourceExposure,
+  setRetentionActivityIntentRecorderForTesting
 } from '../server/db/repositories/retentionActivity'
 import { getWeeklyReview, getWeeklyReviewNotificationEligibility, saveWeeklyReviewReflection } from '../server/db/repositories/weeklyReviews'
-import { createReminderSchedule, ensureReminderAccountSettings, listReminderSchedules } from '../server/db/repositories/reminders'
+import { fetchResurfacingCard } from '../server/db/repositories/home'
+import {
+  createReminderSchedule,
+  ensureReminderAccountSettings,
+  listReminderSchedules,
+  updateReminderAccountSettings,
+  updateReminderSchedule
+} from '../server/db/repositories/reminders'
 import { claimEntitlementRefresh, saveBillingEntitlement, syncBillingRuntimeProjection } from '../server/db/repositories/billing'
 import { createHabit, createHabitEntry, deleteHabit } from '../server/db/repositories/habits'
+import { createEvent, createPhase, updateEvent, updatePhase } from '../server/db/repositories/story'
+import { habitEntryMutationChangesReport, habitEntryMutationIncludesReport } from '../lib/domain/habits'
 import { upsertPushDeviceToken } from '../server/db/repositories/pushDeviceTokens'
 import { evaluateAndDispatchReminders, setReminderSenderForTesting } from '../server/utils/reminderScheduler'
+import { reserveReminderSubmission } from '../server/db/repositories/reminderDelivery'
 import notificationResolverHandler from '../server/api/notifications/occurrences/[id].get'
 import notificationObservationHandler from '../server/api/notifications/occurrences/[id]/observe.post'
 import weeklyReviewHandler from '../server/api/reviews/weekly/index.get'
@@ -48,6 +63,7 @@ import { setSupabaseServerAuthForTesting } from './support/supabase-server'
 import { accountExportDataSchema, ACCOUNT_EXPORT_SCHEMA_VERSION } from '../lib/domain/accountExport'
 import { accountExportDataChunks } from '../server/db/repositories/accountExports'
 import { ACCOUNT_DELETION_DATABASE_TABLES } from '../server/utils/accountDeletionJobs'
+import { upsertDayEntryWithOutcome } from '../server/db/repositories/appData'
 
 async function setup() {
   const client = createClient({ url: ':memory:' })
@@ -76,6 +92,7 @@ async function setup() {
       setDbClientForTesting(null)
       setD1BatchExecutorForTesting(null)
       setSupabaseServerAuthForTesting(null)
+      setRetentionActivityIntentRecorderForTesting(null)
       client.close()
     }
   }
@@ -215,6 +232,12 @@ test('review and reactivation identities ignore schedule revisions and wall-cloc
   assert.equal(nextReactivationStage({ baselineLocalDate: '2026-09-01', todayLocalDate: '2026-09-05', completedStage: 0 }), null)
   assert.equal(nextReactivationStage({ baselineLocalDate: '2026-09-01', todayLocalDate: '2026-09-08', completedStage: 3 }), 7)
   assert.equal(nextReactivationStage({ baselineLocalDate: '2026-09-01', todayLocalDate: '2026-09-09', completedStage: 3 }), null)
+  assert.equal(reminderOccurrenceKey('checkin', 'u', '2026-09-08', ['schedule']), 'checkin:u:2026-09-08:schedule')
+  assert.equal(reminderOccurrenceKey('custom', 'u', '2026-09-09', ['schedule']), 'custom:u:2026-09-09:schedule')
+  assert.notEqual(
+    reminderOccurrenceKey('checkin', 'u', '2026-09-08', ['schedule']),
+    reminderOccurrenceKey('checkin', 'u', '2026-09-09', ['schedule'])
+  )
 })
 
 test('semantic review eligibility excludes editor shells and requires two distinct active days', () => {
@@ -227,6 +250,69 @@ test('semantic review eligibility excludes editor shells and requires two distin
   assert.equal(weeklyReviewEligibility(2, '2026-09-13T08:00:00Z').reason, 'already_viewed')
 })
 
+test('habit activity only treats concrete reports, including zero, as meaningful', () => {
+  assert.equal(habitEntryMutationIncludesReport({ note: 'shell' } as any), false)
+  assert.equal(habitEntryMutationIncludesReport({ valueCount: null, note: 'note only' } as any), false)
+  assert.equal(habitEntryMutationIncludesReport({ valueCount: 0 }), true)
+  assert.equal(habitEntryMutationIncludesReport({ valueNumber: 0 }), true)
+  assert.equal(habitEntryMutationIncludesReport({ valueParts: { hh: 0, mm: 0, ss: 0 } }), true)
+  const current = { valueNumber: null, valueCount: 0, valueParts: null }
+  assert.equal(habitEntryMutationChangesReport(current, { valueCount: 0 }), false)
+  assert.equal(habitEntryMutationChangesReport(current, { valueCount: 1 }), true)
+  assert.equal(habitEntryMutationChangesReport(current, { valueCount: null, note: 'shell' } as any), false)
+})
+
+test('Story mutation outcomes exclude semantic no-ops, prompt dismissal, and phase sorting', async () => {
+  const db = await setup()
+  try {
+    const event = await createEvent('story-outcome', {
+      title: 'Same title', eventDate: '2020-01-01', description: null
+    })
+    let eventResult = await updateEvent('story-outcome', event.id, {
+      expectedRevision: event.revision, title: event.title
+    })
+    assert.equal(eventResult.meaningfulChanged, false)
+    eventResult = await updateEvent('story-outcome', event.id, {
+      expectedRevision: eventResult.value.revision, detailPromptDismissed: true
+    })
+    assert.equal(eventResult.meaningfulChanged, false)
+    eventResult = await updateEvent('story-outcome', event.id, {
+      expectedRevision: eventResult.value.revision, title: 'Changed title'
+    })
+    assert.equal(eventResult.meaningfulChanged, true)
+
+    const phase = await createPhase('story-outcome', {
+      title: 'Phase', startDate: '2019-01-01', sortOrder: 1
+    })
+    let phaseResult = await updatePhase('story-outcome', phase.id, {
+      expectedRevision: phase.revision, sortOrder: 2
+    })
+    assert.equal(phaseResult.meaningfulChanged, false)
+    phaseResult = await updatePhase('story-outcome', phase.id, {
+      expectedRevision: phaseResult.value.revision, description: 'Meaningful detail'
+    })
+    assert.equal(phaseResult.meaningfulChanged, true)
+  } finally { db.close() }
+})
+
+test('journal mutation outcomes exclude shells, metadata-only saves, clears, and unchanged text', async () => {
+  const db = await setup()
+  try {
+    let outcome = await upsertDayEntryWithOutcome('journal-outcome', '2026-09-08', {
+      text: '', journalEntry: '<p><br></p>', color: 'green'
+    })
+    assert.equal(outcome.meaningfulJournalChanged, false)
+    outcome = await upsertDayEntryWithOutcome('journal-outcome', '2026-09-08', { text: 'A real entry' })
+    assert.equal(outcome.meaningfulJournalChanged, true)
+    outcome = await upsertDayEntryWithOutcome('journal-outcome', '2026-09-08', {
+      text: 'A real entry', statusSelections: { mood: ['calm'] }
+    })
+    assert.equal(outcome.meaningfulJournalChanged, false)
+    outcome = await upsertDayEntryWithOutcome('journal-outcome', '2026-09-08', { text: '' })
+    assert.equal(outcome.meaningfulJournalChanged, false)
+  } finally { db.close() }
+})
+
 test('leap-day and precision policy only permits high-confidence resurfacing pushes', () => {
   const base = {
     candidateKey: 'key', resurfacingKey: 'memory:key', sourceKind: 'journal-day', sourceId: 'day:2024-02-29',
@@ -235,6 +321,10 @@ test('leap-day and precision policy only permits high-confidence resurfacing pus
     accentColorKey: null, storyDetails: null, presentationVersion: 1
   } satisfies ResurfacingCardPayload
   assert.equal(isPushEligibleResurfacingCard(base, '2026-02-28'), true)
+  assert.equal(isPushEligibleResurfacingCard({
+    ...base, sourceKind: 'habit-milestone', sourceId: 'habit:h:completions:10',
+    sourceDate: '2026-02-28', lookbackKind: 'recent-two-days'
+  }, '2026-03-02'), true)
   assert.equal(isPushEligibleResurfacingCard({ ...base, lookbackKind: 'recent-three-days' }, '2026-02-28'), false)
   assert.equal(isPushEligibleResurfacingCard({ ...base, sourceKind: 'story-event', sourceId: 'event:e', storyDetails: {
     kind: 'event', eventDate: '2024-02-29', eventDatePrecision: 'month', eventDateApproximate: false
@@ -251,6 +341,9 @@ test('retention analytics has a closed privacy allowlist', () => {
     category: 'habit', platform: 'ios', reason: 'opened', source_kind: 'habit-reminder',
     occurrence_id: 'opaque:123', delay_ms: 42, stage: '3'
   })
+  assert.deepEqual(sanitizeAnalyticsProperties('notification_eligibility', {
+    reason: 'private-looking-but-valid-shape', source_kind: 'private-source'
+  }), {})
   assert.equal(reminderNotificationDataSchema.safeParse({
     destination: 'review', date: '2026-09-13', recordId: '', occurrenceId: crypto.randomUUID(),
     kind: 'weekly_reflection', sourceKind: '', routeVersion: 2, weekStart: '2026-09-06'
@@ -268,9 +361,61 @@ test('activity records distinct local days, resets cycles, and enforces source c
     assert.equal(await countRetentionActiveDays('u', '2026-09-06', '2026-09-13'), 2)
     const state = await db.client.execute("SELECT cycle_generation,completed_stage FROM retention_activity_state WHERE user_id='u'")
     assert.deepEqual([state.rows[0]!.cycle_generation, state.rows[0]!.completed_stage], [3, 0])
+    await recordRetentionActivity('u', { actionKind: 'journal', now: new Date('2026-09-07T03:00:00Z') })
+    await recordRetentionActivity('u', { foreground: true, todaySurface: true, now: new Date('2026-09-08T09:00:00Z') })
+    await recordRetentionActivity('u', { foreground: true, now: new Date('2026-09-08T08:59:00Z') })
+    const monotonic = await db.client.execute(`SELECT last_action_at,last_foreground_at,last_today_foreground_at,
+      baseline_at,cycle_generation FROM retention_activity_state WHERE user_id='u'`)
+    assert.deepEqual(monotonic.rows[0], {
+      last_action_at: '2026-09-08T08:00:00.000Z',
+      last_foreground_at: '2026-09-08T09:00:00.000Z',
+      last_today_foreground_at: '2026-09-08T09:00:00.000Z',
+      baseline_at: '2026-09-08T09:00:00.000Z',
+      cycle_generation: 4
+    })
     assert.equal(await recordRetentionSourceExposure('u', { sourceIdentity: 'day:2025-09-07', surface: 'home', exposedOn: '2026-09-08' }), true)
     assert.equal(await hasRecentRetentionSourceExposure('u', 'day:2025-09-07', '2026-09-02'), true)
     assert.equal(await recordRetentionSourceExposure('u', { sourceIdentity: 'example-resurfacing:1', surface: 'review', exposedOn: '2026-09-08' }), false)
+  } finally { db.close() }
+})
+
+test('post-commit activity intent survives a transient processor failure and replays idempotently', async () => {
+  const db = await setup()
+  try {
+    const occurredAt = new Date('2026-09-08T12:00:00.000Z')
+    setRetentionActivityIntentRecorderForTesting(async () => { throw new Error('injected_activity_failure') })
+    assert.deepEqual(await recordRetentionActivityAfterCommit('activity-intent', {
+      actionKind: 'journal', now: occurredAt
+    }), { queued: true, processed: false })
+    const queued = (await db.client.execute(`SELECT id,attempts,next_attempt_at
+      FROM retention_activity_intents WHERE user_id='activity-intent'`)).rows[0]!
+    assert.equal(queued.attempts, 1)
+    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM retention_activity_state
+      WHERE user_id='activity-intent'`)).rows[0]!.n, 0)
+
+    await db.client.execute({ sql: `INSERT INTO retention_activity_intents
+      (id,user_id,action_kind,foreground,today_surface,occurred_at,attempts,next_attempt_at,created_at,updated_at)
+      VALUES ('deleting-intent','deleting-intent','journal',0,0,?,0,?,?,?)`, args: [
+      occurredAt.toISOString(), queued.next_attempt_at, '2026-09-08T11:00:00.000Z', occurredAt.toISOString()
+    ] })
+    await db.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+      VALUES ('deleting-intent','deleting',0,?,?)`, args: [occurredAt.toISOString(), occurredAt.toISOString()] })
+
+    setRetentionActivityIntentRecorderForTesting(null)
+    assert.deepEqual(await processRetentionActivityIntents(new Date(String(queued.next_attempt_at))), {
+      evaluated: 1, processed: 1, deferred: 0
+    })
+    assert.deepEqual((await db.client.execute(`SELECT last_action_at,cycle_generation
+      FROM retention_activity_state WHERE user_id='activity-intent'`)).rows[0], {
+      last_action_at: occurredAt.toISOString(), cycle_generation: 1
+    })
+    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM retention_activity_intents
+      WHERE user_id='activity-intent'`)).rows[0]!.n, 0)
+    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM retention_activity_intents
+      WHERE user_id='deleting-intent'`)).rows[0]!.n, 1)
+    assert.deepEqual(await processRetentionActivityIntents(new Date(String(queued.next_attempt_at))), {
+      evaluated: 0, processed: 0, deferred: 0
+    })
   } finally { db.close() }
 })
 
@@ -319,6 +464,81 @@ test('check-in keeps pending habits actionable, suppresses resolved days, and se
   }
 })
 
+test('check-in occurrences recur on consecutive local dates', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'daily-recurrence'
+    const first = new Date('2026-09-08T20:30:00.000Z')
+    await enableAccount(db, userId)
+    await dueSchedule(db, userId, {
+      kind: 'checkin', destination: 'home', time: '20:30',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
+    }, first)
+    setReminderSenderForTesting((async () => ({ ok: true, messageId: 'accepted' })) as any)
+    assert.equal((await evaluateAndDispatchReminders(undefined, first)).accepted, 1)
+    assert.equal((await evaluateAndDispatchReminders(undefined, new Date('2026-09-09T20:30:00.000Z'))).accepted, 1)
+    const keys = (await db.client.execute(`SELECT occurrence_key FROM reminder_delivery_outbox
+      WHERE user_id='daily-recurrence' ORDER BY local_day`)).rows
+    assert.equal(keys.length, 2)
+    assert.match(String(keys[0]!.occurrence_key), /:2026-09-08:/)
+    assert.match(String(keys[1]!.occurrence_key), /:2026-09-09:/)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('independent custom schedules recur by local date without replay after a same-day edit', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'custom-recurrence'
+    const first = new Date('2026-09-08T20:30:00.000Z')
+    const editedSameDay = new Date('2026-09-08T20:31:00.000Z')
+    const second = new Date('2026-09-09T20:30:00.000Z')
+    await enableAccount(db, userId)
+    await grantProjectedPro(db, userId)
+    const firstSchedule = await dueSchedule(db, userId, {
+      kind: 'custom', title: 'First', destination: 'journal', time: '20:30',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
+    }, first)
+    const secondSchedule = await dueSchedule(db, userId, {
+      kind: 'custom', title: 'Second', destination: 'story', time: '20:30',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
+    }, first)
+    setReminderSenderForTesting((async () => ({ ok: true, messageId: 'accepted' })) as any)
+    await evaluateAndDispatchReminders(undefined, first)
+    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM reminder_delivery_outbox
+      WHERE user_id='custom-recurrence'`)).rows[0]!.n, 2)
+
+    await db.client.execute({ sql: `UPDATE reminder_schedules
+      SET revision=revision+1,time='20:31',next_due_utc=? WHERE id=?`,
+      args: [editedSameDay.toISOString(), firstSchedule.id] })
+    await evaluateAndDispatchReminders(undefined, editedSameDay)
+    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM reminder_delivery_outbox
+      WHERE user_id='custom-recurrence'`)).rows[0]!.n, 2)
+
+    await db.client.execute({ sql: `UPDATE reminder_schedules SET next_due_utc=? WHERE id IN (?,?)`,
+      args: [second.toISOString(), firstSchedule.id, secondSchedule.id] })
+    await evaluateAndDispatchReminders(undefined, second)
+    const rows = (await db.client.execute(`SELECT occurrence_key,local_day FROM reminder_delivery_outbox
+      WHERE user_id='custom-recurrence' ORDER BY local_day,occurrence_key`)).rows
+    assert.equal(rows.length, 4)
+    assert.deepEqual(rows.map(row => row.local_day), ['2026-09-08', '2026-09-08', '2026-09-09', '2026-09-09'])
+    assert.equal(new Set(rows.map(row => row.occurrence_key)).size, 4)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
 test('habit delivery respects explicit zero, archive state, grouping, and logging routes', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
@@ -357,6 +577,51 @@ test('habit delivery respects explicit zero, archive state, grouping, and loggin
     assert.equal(messages[0].data.sourceKind, 'habit-reminder')
     const stored = await db.client.execute("SELECT payload FROM reminder_delivery_outbox WHERE user_id='habits' AND status='accepted'")
     assert.equal(JSON.parse(String(stored.rows[0]!.payload)).scheduleRefs.length, 2)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('habit regrouping never resends a member already consumed on the local day', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'habit-regroup'
+    const first = new Date('2026-09-08T20:30:00.000Z')
+    const second = new Date('2026-09-08T20:31:00.000Z')
+    await enableAccount(db, userId)
+    await grantProjectedPro(db, userId)
+    const habits = await Promise.all(['A', 'B', 'C'].map(title => createHabit(userId, dailyHabit(title))))
+    assert.ok(habits.every(Boolean))
+    const scheduleA = await dueSchedule(db, userId, {
+      kind: 'habit', habitId: habits[0]!.id, destination: 'habits', time: '20:30',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
+    }, first)
+    const scheduleB = await dueSchedule(db, userId, {
+      kind: 'habit', habitId: habits[1]!.id, destination: 'habits', time: '20:30',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
+    }, first)
+    setReminderSenderForTesting((async () => ({ ok: true, messageId: 'accepted' })) as any)
+    assert.equal((await evaluateAndDispatchReminders(undefined, first)).accepted, 1)
+    await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?',
+      args: [second.toISOString(), scheduleB.id] })
+    await dueSchedule(db, userId, {
+      kind: 'habit', habitId: habits[2]!.id, destination: 'habits', time: '20:31',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
+    }, second)
+    await evaluateAndDispatchReminders(undefined, second)
+    const rows = await db.client.execute(`SELECT payload FROM reminder_delivery_outbox
+      WHERE user_id='habit-regroup' ORDER BY created_at`)
+    assert.equal(rows.rows.length, 2)
+    const firstPayload = JSON.parse(String(rows.rows[0]!.payload))
+    const secondPayload = JSON.parse(String(rows.rows[1]!.payload))
+    assert.deepEqual(firstPayload.memberIdentities.sort(), [`habit:${habits[0]!.id}`, `habit:${habits[1]!.id}`].sort())
+    assert.deepEqual(secondPayload.memberIdentities, [`habit:${habits[2]!.id}`])
+    assert.equal(secondPayload.scheduleRefs.some((ref: { id: string }) => ref.id === scheduleA.id || ref.id === scheduleB.id), false)
   } finally {
     setReminderSenderForTesting(null)
     if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -473,6 +738,140 @@ test('weekly review wins a simultaneous collision and requires Pro, content, act
   }
 })
 
+test('dispatch suppresses an exact weekly review or frozen memory invalidated after enqueue', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-13T20:30:00.000Z')
+    const expiresAt = new Date(now.getTime() + 15 * 60_000).toISOString()
+
+    const reviewUser = 'review-revalidation'
+    await enableAccount(db, reviewUser)
+    await grantProjectedPro(db, reviewUser)
+    await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,color,created_at,updated_at)
+      VALUES (?,?,?,?,?,?),(?,?,?,?,?,?)`, args: [
+      reviewUser, '2026-09-07', 'Monday', 'none', now.toISOString(), now.toISOString(),
+      reviewUser, '2026-09-09', 'Wednesday', 'none', now.toISOString(), now.toISOString()
+    ] })
+    await recordRetentionActivity(reviewUser, { actionKind: 'journal', now: new Date('2026-09-07T12:00:00.000Z') })
+    await recordRetentionActivity(reviewUser, { actionKind: 'journal', now: new Date('2026-09-09T12:00:00.000Z') })
+    const reviewSchedule = await createReminderSchedule(reviewUser, {
+      kind: 'weekly_reflection', destination: 'review', time: '20:30', daysOfWeek: [0], timezone: 'UTC', enabled: true
+    })
+    await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?',
+      args: [new Date(now.getTime() + 7 * 24 * 60 * 60_000).toISOString(), reviewSchedule.id] })
+    const reviewEligibility = await getWeeklyReviewNotificationEligibility(reviewUser, now)
+    assert.equal(reviewEligibility.eligibility.eligible, true)
+    const reviewOccurrenceId = crypto.randomUUID()
+    const reviewPayload = {
+      version: 2, kind: 'weekly_reflection', destination: 'review', localDate: '2026-09-13',
+      targetDate: reviewEligibility.weekStart, sourceKind: null, opaqueRecordId: null,
+      occurrenceId: reviewOccurrenceId, scheduleRefs: [{ id: reviewSchedule.id, revision: reviewSchedule.revision }],
+      memberIdentities: [], resurfacingKey: null, sourceIdentity: null, categoryRef: null,
+      activityGeneration: null, weekStart: reviewEligibility.weekStart
+    }
+    await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
+      (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,due_utc,expires_at,target_device_id,status,next_attempt_at,payload,created_at,updated_at)
+      VALUES (?,?,?,?,?,'weekly_reflection','2026-09-13',?,?,?,'pending',?,?,?,?)`, args: [
+      reviewOccurrenceId, weeklyReviewOccurrenceKey(reviewUser, reviewEligibility.weekStart), reviewSchedule.id,
+      reviewSchedule.revision, reviewUser, now.toISOString(), expiresAt, `${reviewUser}-device`, now.toISOString(),
+      JSON.stringify(reviewPayload), now.toISOString(), now.toISOString()
+    ] })
+    await db.client.execute({ sql: `UPDATE weekly_reviews SET viewed_at=?,updated_at=?
+      WHERE user_id=? AND week_start=?`, args: [now.toISOString(), now.toISOString(), reviewUser, reviewEligibility.weekStart] })
+    await db.client.execute({ sql: 'DELETE FROM retention_activity_state WHERE user_id=?', args: [reviewUser] })
+
+    const memoryUser = 'memory-revalidation'
+    await enableAccount(db, memoryUser)
+    await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+      VALUES (?,'2025-09-13','A memory','This was a meaningful day with enough remembered detail to make the moment worth revisiting together one year later.','none',?,?)`,
+      args: [memoryUser, now.toISOString(), now.toISOString()] })
+    const memorySchedule = await createReminderSchedule(memoryUser, {
+      kind: 'resurfacing', destination: 'home', time: '20:30', daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      timezone: 'UTC', enabled: true
+    })
+    await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?',
+      args: [new Date(now.getTime() + 24 * 60 * 60_000).toISOString(), memorySchedule.id] })
+    const card = await fetchResurfacingCard(memoryUser, '2026-09-13')
+    assert.ok(card && card.sourceId === 'day:2025-09-13')
+    const memoryOccurrenceId = crypto.randomUUID()
+    const memoryPayload = {
+      version: 2, kind: 'resurfacing', destination: 'journal', localDate: '2026-09-13',
+      targetDate: card.sourceDate, sourceKind: card.sourceKind, opaqueRecordId: '2025-09-13',
+      occurrenceId: memoryOccurrenceId, scheduleRefs: [{ id: memorySchedule.id, revision: memorySchedule.revision }],
+      memberIdentities: [], resurfacingKey: card.resurfacingKey, sourceIdentity: card.sourceId,
+      categoryRef: null, activityGeneration: null, weekStart: null
+    }
+    await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
+      (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,resurfacing_key,due_utc,expires_at,target_device_id,status,next_attempt_at,payload,created_at,updated_at)
+      VALUES (?,?,?,?,?,'resurfacing','2026-09-13',?,?,?,?,'pending',?,?,?,?)`, args: [
+      memoryOccurrenceId, `resurfacing:${memoryUser}:2026-09-13:${memorySchedule.id}`, memorySchedule.id,
+      memorySchedule.revision, memoryUser, card.resurfacingKey, now.toISOString(), expiresAt,
+      `${memoryUser}-device`, now.toISOString(), JSON.stringify(memoryPayload), now.toISOString(), now.toISOString()
+    ] })
+    await db.client.execute("DELETE FROM days WHERE user_id='memory-revalidation' AND date='2025-09-13'")
+
+    let sends = 0
+    setReminderSenderForTesting((async () => { sends += 1; return { ok: true, messageId: 'unexpected' } }) as any)
+    const result = await evaluateAndDispatchReminders(undefined, now)
+    assert.equal(sends, 0)
+    assert.equal(result.suppressed, 2)
+    const outcomes = await db.client.execute({ sql: `SELECT status,diagnostic_code FROM reminder_delivery_outbox
+      WHERE id IN (?,?) ORDER BY id`, args: [reviewOccurrenceId, memoryOccurrenceId] })
+    assert.ok(outcomes.rows.every(row => row.status === 'suppressed' && row.diagnostic_code === 'content_or_entitlement_changed'))
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('an accepted but unopened source blocks a second unsolicited memory key', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'memory-submission-cooldown'
+    const now = new Date('2026-09-13T20:30:00.000Z')
+    await enableAccount(db, userId)
+    await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+      VALUES (?,'2025-09-13','A memory','This was a meaningful day with enough remembered detail to make the moment worth revisiting together one year later.','none',?,?)`,
+      args: [userId, now.toISOString(), now.toISOString()] })
+    const card = await fetchResurfacingCard(userId, '2026-09-13')
+    assert.ok(card)
+    const prior = await insertPendingCheckin(db, userId, new Date('2026-09-12T20:30:00.000Z'))
+    const priorRow = await db.client.execute({ sql: 'SELECT payload FROM reminder_delivery_outbox WHERE id=?', args: [prior.occurrenceId] })
+    const priorPayload = JSON.parse(String(priorRow.rows[0]!.payload))
+    priorPayload.sourceIdentity = card.sourceId
+    priorPayload.resurfacingKey = 'a-different-occurrence-key'
+    await db.client.execute({ sql: `UPDATE reminder_delivery_outbox
+      SET status='accepted',submitted_at=?,delivered_at=?,next_attempt_at=NULL,payload=? WHERE id=?`,
+      args: [now.toISOString(), now.toISOString(), JSON.stringify(priorPayload), prior.occurrenceId] })
+    await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?',
+      args: [new Date(now.getTime() + 24 * 60 * 60_000).toISOString(), prior.schedule.id] })
+    await dueSchedule(db, userId, {
+      kind: 'resurfacing', destination: 'home', time: '20:30', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
+    }, now)
+
+    let sends = 0
+    setReminderSenderForTesting((async () => { sends += 1; return { ok: true, messageId: 'unexpected' } }) as any)
+    const result = await evaluateAndDispatchReminders(undefined, now)
+    assert.equal(sends, 0)
+    assert.equal(result.enqueued, 0)
+    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM reminder_delivery_outbox
+      WHERE user_id='memory-submission-cooldown'`)).rows[0]!.n, 1)
+    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM home_resurfacing_seen
+      WHERE user_id='memory-submission-cooldown'`)).rows[0]!.n, 0)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
 test('downgrade pauses paid schedules without deleting or automatically resuming them', async () => {
   const db = await setup()
   try {
@@ -578,6 +977,52 @@ test('reactivation sends only exact day three and seven, deduplicates, and skips
   }
 })
 
+test('re-enabling delivery and changing check-in time only schedule future inactivity stages', async () => {
+  const db = await setup()
+  try {
+    const userId = 'future-reactivation'
+    const baseline = new Date('2026-09-01T12:00:00.000Z')
+    await ensureReminderAccountSettings(userId)
+    const schedule = await createReminderSchedule(userId, {
+      kind: 'checkin', destination: 'home', time: '20:30',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
+    })
+    await db.client.execute({ sql: `INSERT INTO retention_activity_state
+      (user_id,last_action_at,baseline_at,cycle_generation,completed_stage,next_due_utc,created_at,updated_at)
+      VALUES (?,?,?,1,0,?,?,?)`, args: [
+      userId, baseline.toISOString(), baseline.toISOString(),
+      reactivationDueUtc(baseline, 'UTC', '20:30', 3), baseline.toISOString(), baseline.toISOString()
+    ] })
+    const afterDayThree = new Date('2026-09-04T20:35:00.000Z')
+    await updateReminderAccountSettings(userId, {
+      deliveryOptIn: true, reactivationEnabled: true
+    }, { now: afterDayThree })
+    await updateReminderAccountSettings(userId, {
+      deliveryOptIn: true, reactivationEnabled: true
+    }, { now: new Date(afterDayThree.getTime() + 1_000) })
+    assert.deepEqual((await db.client.execute(`SELECT properties_json FROM billing_analytics_outbox
+      WHERE user_id='future-reactivation' AND event_name='notification_preference_changed'
+      ORDER BY properties_json`)).rows.map(row => JSON.parse(String(row.properties_json))), [
+      { category: 'master', reason: 'enabled' },
+      { category: 'reactivation', reason: 'enabled' }
+    ])
+    assert.deepEqual((await db.client.execute(`SELECT completed_stage,next_due_utc
+      FROM retention_activity_state WHERE user_id='future-reactivation'`)).rows[0], {
+      completed_stage: 3,
+      next_due_utc: '2026-09-08T20:30:00.000Z'
+    })
+    const updated = await updateReminderSchedule(userId, schedule.id, {
+      expectedRevision: 2, time: '21:00'
+    }, { now: new Date('2026-09-05T10:00:00.000Z') })
+    assert.equal(updated.time, '21:00')
+    assert.deepEqual((await db.client.execute(`SELECT completed_stage,next_due_utc
+      FROM retention_activity_state WHERE user_id='future-reactivation'`)).rows[0], {
+      completed_stage: 3,
+      next_due_utc: '2026-09-08T21:00:00.000Z'
+    })
+  } finally { db.close() }
+})
+
 test('a real action invalidates a queued reactivation generation while token refresh does not create activity', async () => {
   const db = await setup()
   try {
@@ -632,6 +1077,129 @@ test('dispatch boundary rechecks consent, lifecycle, revision, and token ownersh
       (await db.client.execute("SELECT id FROM reminder_delivery_outbox WHERE user_id='token-boundary'")).rows[0]!.id,
       (await db.client.execute("SELECT id FROM reminder_delivery_outbox WHERE user_id='deleted-boundary'")).rows[0]!.id] })
     assert.ok(rows.rows.every(row => row.status === 'suppressed'))
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('serialized submission rejects early work and lower priority while higher work is pending', async () => {
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-13T20:30:00.000Z')
+    const lower = await insertPendingCheckin(db, 'priority-boundary', now)
+    const lease = crypto.randomUUID()
+    await db.client.execute({ sql: `UPDATE reminder_delivery_outbox
+      SET status='processing',lease_token=?,lease_expires_at=? WHERE id=?`,
+      args: [lease, new Date(now.getTime() + 60_000).toISOString(), lower.occurrenceId] })
+    const higherId = crypto.randomUUID()
+    await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
+      (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,due_utc,expires_at,status,next_attempt_at,payload,created_at,updated_at)
+      VALUES (?,?,?,1,'priority-boundary','weekly_reflection','2026-09-13',?,?,'pending',?,'{}',?,?)`, args: [
+      higherId, `weekly-review:priority-boundary:2026-09-06`, lower.schedule.id, now.toISOString(),
+      new Date(now.getTime() + 15 * 60_000).toISOString(), now.toISOString(), now.toISOString(), now.toISOString()
+    ] })
+    assert.equal(await reserveReminderSubmission(lower.occurrenceId, lease, now), false)
+    await db.client.execute({ sql: "UPDATE reminder_delivery_outbox SET status='suppressed' WHERE id=?", args: [higherId] })
+    await db.client.execute({ sql: 'UPDATE reminder_delivery_outbox SET due_utc=? WHERE id=?',
+      args: [new Date(now.getTime() + 60_000).toISOString(), lower.occurrenceId] })
+    assert.equal(await reserveReminderSubmission(lower.occurrenceId, lease, now), false)
+    await db.client.execute({ sql: 'UPDATE reminder_delivery_outbox SET due_utc=? WHERE id=?',
+      args: [now.toISOString(), lower.occurrenceId] })
+    assert.equal(await reserveReminderSubmission(lower.occurrenceId, lease, now), true)
+  } finally { db.close() }
+})
+
+test('dispatch isolates a malformed first occurrence and still delivers healthy work', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-13T20:30:00.000Z')
+    const malformed = await insertPendingCheckin(db, 'malformed-first', new Date(now.getTime() - 1_000))
+    const healthy = await insertPendingCheckin(db, 'healthy-second', now)
+    await db.client.execute({ sql: `UPDATE reminder_delivery_outbox SET payload='{' WHERE id=?`, args: [malformed.occurrenceId] })
+    const sent: string[] = []
+    setReminderSenderForTesting((async (_event, message) => {
+      sent.push(message.token)
+      return { ok: true, messageId: 'healthy-message' }
+    }) as any)
+
+    const result = await evaluateAndDispatchReminders(undefined, now)
+    assert.deepEqual([result.failed, result.accepted], [1, 1])
+    assert.deepEqual(sent, ['healthy-second-token'])
+    const statuses = await db.client.execute({ sql: `SELECT id,status FROM reminder_delivery_outbox
+      WHERE id IN (?,?) ORDER BY id`, args: [malformed.occurrenceId, healthy.occurrenceId] })
+    const byId = new Map(statuses.rows.map(row => [row.id, row.status]))
+    assert.deepEqual([byId.get(malformed.occurrenceId), byId.get(healthy.occurrenceId)], ['failed', 'accepted'])
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('dispatch batch limit cannot hide a simultaneous higher-priority occurrence', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'batch-edge'
+    const now = new Date('2026-09-13T20:30:00.000Z')
+    const low = await insertPendingCheckin(db, userId, now)
+    await grantProjectedPro(db, userId)
+    const highSchedule = await createReminderSchedule(userId, {
+      kind: 'custom', title: 'High priority', destination: 'story', time: '20:30',
+      daysOfWeek: [0], timezone: 'UTC', enabled: true
+    })
+    await db.client.execute({ sql: `UPDATE reminder_schedules SET next_due_utc=? WHERE id IN (?,?)`, args: [
+      new Date(now.getTime() + 24 * 60 * 60_000).toISOString(), low.schedule.id, highSchedule.id
+    ] })
+    const stored = await db.client.execute({ sql: `SELECT payload FROM reminder_delivery_outbox WHERE id=?`, args: [low.occurrenceId] })
+    const lowPayload = JSON.parse(String(stored.rows[0]!.payload))
+    for (let index = 1; index < 50; index += 1) {
+      const id = crypto.randomUUID()
+      const payload = { ...lowPayload, occurrenceId: id }
+      await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
+        (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,due_utc,expires_at,target_device_id,status,next_attempt_at,payload,created_at,updated_at)
+        VALUES (?,?,?,?,?,'checkin',?,?,?,?, 'pending',?,?,?,?)`, args: [
+        id, `batch-low-key-${index}`, low.schedule.id, low.schedule.revision, userId, lowPayload.localDate,
+        now.toISOString(), new Date(now.getTime() + 15 * 60_000).toISOString(), `${userId}-device`,
+        now.toISOString(), JSON.stringify(payload), new Date(now.getTime() - 60_000).toISOString(), now.toISOString()
+      ] })
+    }
+    const highId = crypto.randomUUID()
+    const highPayload = {
+      ...lowPayload,
+      occurrenceId: highId,
+      kind: 'custom',
+      destination: 'story',
+      scheduleRefs: [{ id: highSchedule.id, revision: highSchedule.revision }]
+    }
+    await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
+      (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,due_utc,expires_at,target_device_id,status,next_attempt_at,payload,created_at,updated_at)
+      VALUES (?,?,?,?,?,'custom',?,?,?,?, 'pending',?,?,?,?)`, args: [
+      highId, 'batch-high-key', highSchedule.id, highSchedule.revision, userId, lowPayload.localDate,
+      now.toISOString(), new Date(now.getTime() + 15 * 60_000).toISOString(), `${userId}-device`,
+      now.toISOString(), JSON.stringify(highPayload), now.toISOString(), now.toISOString()
+    ] })
+    let sends = 0
+    setReminderSenderForTesting((async () => {
+      sends += 1
+      return { ok: true, messageId: 'high-priority-message' }
+    }) as any)
+
+    const result = await evaluateAndDispatchReminders(undefined, now)
+    const high = (await db.client.execute({ sql: `SELECT status,diagnostic_code FROM reminder_delivery_outbox
+      WHERE id=?`, args: [highId] })).rows[0]!
+    assert.deepEqual({ accepted: result.accepted, sends, high }, {
+      accepted: 1, sends: 1, high: { status: 'accepted', diagnostic_code: null }
+    })
+    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM reminder_delivery_outbox
+      WHERE user_id='batch-edge' AND kind='checkin' AND status='pending'`)).rows[0]!.n, 1)
   } finally {
     setReminderSenderForTesting(null)
     if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -706,6 +1274,51 @@ test('notification resolver is account-owned and falls back safely when a target
       target: { path: '/app/story' },
       unavailable: true
     })
+    await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,color,created_at,updated_at)
+      VALUES ('owner','2025-09-08','Memory','none',?,?)`, args: [now.toISOString(), now.toISOString()] })
+    Object.assign(payload, {
+      destination: 'home', sourceKind: 'media-day', opaqueRecordId: '2025-09-08', targetDate: '2025-09-08'
+    })
+    await db.client.execute({ sql: 'UPDATE reminder_delivery_outbox SET payload=? WHERE id=?',
+      args: [JSON.stringify(payload), owned.occurrenceId] })
+    assert.deepEqual(await notificationResolverHandler(eventFor(owned.occurrenceId)), {
+      occurrenceId: owned.occurrenceId,
+      target: { path: '/app/journal', query: { entry: 'page', tab: 'media', date: '2025-09-08' } },
+      unavailable: false
+    })
+    Object.assign(payload, {
+      destination: 'habits', sourceKind: 'habit-reminder', opaqueRecordId: null, targetDate: '2026-09-08'
+    })
+    await db.client.execute({ sql: 'UPDATE reminder_delivery_outbox SET payload=? WHERE id=?',
+      args: [JSON.stringify(payload), owned.occurrenceId] })
+    assert.deepEqual(await notificationResolverHandler(eventFor(owned.occurrenceId)), {
+      occurrenceId: owned.occurrenceId,
+      target: { path: '/app/habits', query: { date: '2026-09-08' } },
+      unavailable: false
+    })
+    const archivedHabit = await createHabit('owner', dailyHabit('Archived route'))
+    assert.ok(archivedHabit)
+    await db.client.execute({ sql: `UPDATE habits SET archived_at=? WHERE user_id='owner' AND id=?`,
+      args: [now.toISOString(), archivedHabit.id] })
+    Object.assign(payload, {
+      destination: 'habits', sourceKind: 'habit-reminder', opaqueRecordId: archivedHabit.id,
+      targetDate: '2026-09-08'
+    })
+    await db.client.execute({ sql: 'UPDATE reminder_delivery_outbox SET payload=? WHERE id=?',
+      args: [JSON.stringify(payload), owned.occurrenceId] })
+    assert.deepEqual(await notificationResolverHandler(eventFor(owned.occurrenceId)), {
+      occurrenceId: owned.occurrenceId,
+      target: { path: '/app/habits' },
+      unavailable: true
+    })
+    payload.sourceKind = 'habit-milestone'
+    await db.client.execute({ sql: 'UPDATE reminder_delivery_outbox SET payload=? WHERE id=?',
+      args: [JSON.stringify(payload), owned.occurrenceId] })
+    assert.deepEqual(await notificationResolverHandler(eventFor(owned.occurrenceId)), {
+      occurrenceId: owned.occurrenceId,
+      target: { path: '/app/habits' },
+      unavailable: false
+    })
   } finally { db.close() }
 })
 
@@ -755,12 +1368,34 @@ test('native receipt and open replays are idempotent and only opens create sourc
   } finally { db.close() }
 })
 
+test('notification attribution preserves review views and later capture actions independently', async () => {
+  const db = await setup()
+  try {
+    const opened = new Date('2026-09-13T10:00:00.000Z')
+    const owned = await insertPendingCheckin(db, 'attribution', opened)
+    await db.client.execute({ sql: `UPDATE reminder_delivery_outbox
+      SET opened_at=?,status='accepted' WHERE id=?`, args: [opened.toISOString(), owned.occurrenceId] })
+    assert.equal(await captureNotificationAttributedAction('attribution', 'review_view', opened), true)
+    assert.equal(await captureNotificationAttributedAction('attribution', 'journal', new Date(opened.getTime() + 60_000)), true)
+    assert.equal(await captureNotificationAttributedAction('attribution', 'journal', new Date(opened.getTime() + 60_000)), true)
+    const events = await db.client.execute(`SELECT dedupe_key,properties_json FROM billing_analytics_outbox
+      WHERE user_id='attribution' AND event_name='notification_attributed_action' ORDER BY dedupe_key`)
+    assert.equal(events.rows.length, 2)
+    assert.deepEqual(events.rows.map(row => JSON.parse(String(row.properties_json)).action_kind).sort(), ['journal', 'review_view'])
+    assert.equal(await captureNotificationAttributedAction('attribution', 'habit',
+      new Date(opened.getTime() + 24 * 60 * 60_000 + 1)), false)
+  } finally { db.close() }
+})
+
 test('weekly review distinguishes journal text, media-only days, additions, and reflection conflicts', async () => {
   const db = await setup()
   try {
     const userId = 'reviewer'
     const now = new Date('2026-09-13T10:00:00Z')
     await ensureReminderAccountSettings(userId)
+    await grantProjectedPro(db, userId)
+    await db.client.execute({ sql: 'INSERT INTO user_preferences(user_id,prefs,updated_at) VALUES (?,?,?)',
+      args: [userId, JSON.stringify({ weekStartsOn: 1 }), now.toISOString()] })
     await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,status_selections_json,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?),(?,?,?,?,?,?,?,?)`, args: [
       userId, '2026-09-07', '', '<p><br></p>', 'none', '{"mood":["calm"]}', now.toISOString(), now.toISOString(),
@@ -771,9 +1406,18 @@ test('weekly review distinguishes journal text, media-only days, additions, and 
     await db.client.execute({ sql: `INSERT INTO story_events
       (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,revision,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`, args: [
-      'event-1', userId, 'Backdated event', '2020-01-02', 'day', 0, 'none', 'violet', 1,
+      'event-1', userId, 'Backdated event', '1980-01-02', 'year', 1, 'none', 'violet', 1,
       '2026-09-10T12:00:00.000Z', '2026-09-10T12:00:00.000Z'
     ] })
+    for (let index = 0; index < 11; index += 1) {
+      await db.client.execute({ sql: `INSERT INTO story_events
+        (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,revision,created_at,updated_at)
+        VALUES (?,?,?,?,? ,0,'none','violet',1,?,?)`, args: [
+        `event-extra-${index}`, userId, `Backdated ${index}`, `199${index % 10}-01-01`, 'day',
+        `2026-09-${String(7 + (index % 5)).padStart(2, '0')}T12:00:00.000Z`,
+        `2026-09-${String(7 + (index % 5)).padStart(2, '0')}T12:00:00.000Z`
+      ] })
+    }
     await db.client.execute({ sql: `INSERT INTO habits
       (id,user_id,title,start_date,missed_entry_mode,sort_order,created_at,updated_at,current_config_id)
       VALUES ('historical-habit',?,'Historical habit','2026-09-01','not-done',0,?,?,'weekly-config')`,
@@ -788,6 +1432,20 @@ test('weekly review distinguishes journal text, media-only days, additions, and 
       VALUES ('daily-done',?,'historical-habit','2026-09-07',1,?,?),
              ('daily-zero',?,'historical-habit','2026-09-08',0,?,?)`,
       args: [userId, now.toISOString(), now.toISOString(), userId, now.toISOString(), now.toISOString()] })
+    await db.client.execute({ sql: `INSERT INTO habits
+      (id,user_id,title,start_date,missed_entry_mode,sort_order,created_at,updated_at,current_config_id)
+      VALUES ('spanning-week',?,'Spanning week','2026-08-31','neutral',1,?,?,'spanning-config')`,
+      args: [userId, now.toISOString(), now.toISOString()] })
+    await db.client.execute({ sql: `INSERT INTO habit_config_versions
+      (id,user_id,habit_id,effective_from,tracking_mode,direction,boolean_count,boolean_once_per_day,boolean_interval,boolean_unit,created_at,updated_at)
+      VALUES ('spanning-config',?,'spanning-week','2026-08-31','boolean','at-least',7,0,1,'week',?,?)`,
+      args: [userId, now.toISOString(), now.toISOString()] })
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = new Date(Date.UTC(2026, 7, 31 + offset)).toISOString().slice(0, 10)
+      await db.client.execute({ sql: `INSERT INTO habit_entries
+        (id,user_id,habit_id,entry_date,value_count,created_at,updated_at) VALUES (?,?,?,?,1,?,?)`,
+        args: [`spanning-${offset}`, userId, 'spanning-week', date, now.toISOString(), now.toISOString()] })
+    }
     for (const mediaId of ['stored-video', 'stale-image']) {
       await db.client.execute({ sql: `INSERT INTO media
         (user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,original_content_type,thumb_content_type,source,created_at,updated_at)
@@ -821,32 +1479,138 @@ test('weekly review distinguishes journal text, media-only days, additions, and 
       weekStart: review.weekStart, now: new Date('2026-09-20T10:00:00Z'), markViewed: false
     })
     assert.equal(afterTimezoneChange.timezone, 'UTC')
-    assert.deepEqual([review.facts.activeDays, review.facts.journaledDays, review.facts.mediaAdded, review.facts.storyAdded], [2, 1, 1, 1])
-    // The three completed daily periods (Sun-Tue) use the old configuration;
+    assert.deepEqual([review.facts.activeDays, review.facts.journaledDays, review.facts.mediaAdded, review.facts.storyAdded], [2, 1, 1, 12])
+    // The two completed daily periods use the old configuration; its next period
+    // is replaced before completion. The Monday-Sunday period spans review start.
     // the two-week period beginning under the new configuration is still open.
-    assert.deepEqual([review.facts.habitPeriodsCompleted, review.facts.habitPeriodsEligible], [1, 3])
+    assert.deepEqual([review.facts.habitPeriodsCompleted, review.facts.habitPeriodsEligible], [2, 4])
     const mediaOnly = review.chronology.find(item => item.ref.kind === 'journal-day' && item.ref.id === '2026-09-07')
     assert.deepEqual(mediaOnly?.media.map(item => item.id), ['stored-video'])
-    assert.equal(review.chronology.some(item => item.ref.kind === 'story-event' && item.date === '2020-01-02'), true)
+    const approximateStory = review.chronology.find(item => item.ref.kind === 'story-event' && item.ref.id === 'event-1')
+    assert.deepEqual(approximateStory && [approximateStory.datePrecision, approximateStory.dateApproximate], ['year', true])
+    assert.equal(review.chronology.some(item => item.ref.kind === 'journal-day' && item.ref.id === '2026-09-08'), true)
     const saved = await saveWeeklyReviewReflection(userId, {
       weekStart: review.weekStart, note: 'The Tuesday entry mattered.',
       selectedSource: { kind: 'journal-day', id: '2026-09-08' }, expectedRevision: 1
     })
     assert.equal(saved.reflection?.revision, 2)
+    const cleared = await saveWeeklyReviewReflection(userId, {
+      weekStart: review.weekStart, note: '', selectedSource: null, expectedRevision: 2
+    }, { now })
+    assert.deepEqual(cleared.reflection && {
+      note: cleared.reflection.note,
+      selectedSource: cleared.reflection.selectedSource,
+      revision: cleared.reflection.revision,
+      updatedAt: cleared.reflection.updatedAt
+    }, { note: '', selectedSource: null, revision: 3, updatedAt: now.toISOString() })
+    const savedAfterClear = await saveWeeklyReviewReflection(userId, {
+      weekStart: review.weekStart, note: 'A fresh note', selectedSource: null, expectedRevision: 3
+    }, { now })
+    assert.equal(savedAfterClear.reflection?.revision, 4)
+    await db.client.execute(`UPDATE weekly_reviews SET selected_source_kind='story-event',
+      selected_source_id='event-extra-9' WHERE user_id='reviewer' AND week_start='2026-09-06'`)
+    const cappedSelection = await getWeeklyReview(userId, { weekStart: review.weekStart, now, markViewed: false })
+    assert.equal(cappedSelection.chronology.some(item => item.ref.kind === 'story-event' && item.ref.id === 'event-extra-9'), false)
+    assert.equal(cappedSelection.reflection?.selectedSourceAvailable, true)
+    await assert.rejects(getWeeklyReview(userId, {
+      weekStart: '1970-01-04', now, markViewed: false
+    }), (error: any) => error.statusCode === 400)
+    await db.client.execute(`UPDATE weekly_reviews SET selected_source_kind='journal-day',
+      selected_source_id='2026-09-08' WHERE user_id='reviewer' AND week_start='2026-09-06'`)
     await assert.rejects(saveWeeklyReviewReflection(userId, {
       weekStart: review.weekStart, note: 'stale', selectedSource: null, expectedRevision: 1
     }), (error: any) => error.statusCode === 409)
+    await db.client.execute("DELETE FROM day_media WHERE user_id='reviewer' AND day_date='2026-09-08'")
     await db.client.execute("DELETE FROM days WHERE user_id='reviewer' AND date='2026-09-08'")
     const afterDelete = await getWeeklyReview(userId, { weekStart: review.weekStart, now, markViewed: false })
     assert.equal(afterDelete.reflection?.selectedSourceAvailable, false)
     await assert.rejects(saveWeeklyReviewReflection(userId, {
-      weekStart: review.weekStart, note: 'x'.repeat(1001), selectedSource: null, expectedRevision: 2
+      weekStart: review.weekStart, note: 'x'.repeat(1001), selectedSource: null, expectedRevision: 4
     }))
     await ensureReminderAccountSettings('other-reviewer')
     await assert.rejects(saveWeeklyReviewReflection('other-reviewer', {
       weekStart: review.weekStart, note: '',
       selectedSource: { kind: 'story-event', id: 'event-1' }, expectedRevision: 1
     }), (error: any) => error.statusCode === 400)
+    await ensureReminderAccountSettings('empty-reviewer')
+    await assert.rejects(getWeeklyReview('empty-reviewer', {
+      weekStart: '1970-01-04', now, markViewed: false
+    }), (error: any) => error.statusCode === 400)
+  } finally { db.close() }
+})
+
+test('weekly review counts completed month and multiweek periods across the review boundary', async () => {
+  const db = await setup()
+  try {
+    const userId = 'review-periods'
+    const now = new Date('2026-10-04T10:00:00.000Z')
+    await ensureReminderAccountSettings(userId)
+    await db.client.execute({ sql: `INSERT INTO habits
+      (id,user_id,title,start_date,end_date,archived_at,missed_entry_mode,sort_order,created_at,updated_at,current_config_id)
+      VALUES
+        ('monthly',?,'Monthly','2026-09-01',NULL,NULL,'neutral',0,?,?,'monthly-config'),
+        ('multiweek',?,'Multiweek','2026-09-18',NULL,NULL,'neutral',1,?,?,'multiweek-config'),
+        ('ended',?,'Ended','2026-09-18','2026-09-30',NULL,'neutral',2,?,?,'ended-config'),
+        ('archived',?,'Archived','2026-09-18',NULL,'2026-10-01T00:00:00.000Z','neutral',3,?,?,'archived-config')`, args: [
+      userId, now.toISOString(), now.toISOString(), userId, now.toISOString(), now.toISOString(),
+      userId, now.toISOString(), now.toISOString(), userId, now.toISOString(), now.toISOString()
+    ] })
+    await db.client.execute({ sql: `INSERT INTO habit_config_versions
+      (id,user_id,habit_id,effective_from,tracking_mode,direction,boolean_count,boolean_once_per_day,boolean_interval,boolean_unit,created_at,updated_at)
+      VALUES
+        ('monthly-config',?,'monthly','2026-09-01','boolean','at-least',2,0,1,'month',?,?),
+        ('multiweek-config',?,'multiweek','2026-09-18','boolean','at-least',2,0,2,'week',?,?),
+        ('ended-config',?,'ended','2026-09-18','boolean','at-least',1,0,2,'week',?,?),
+        ('archived-config',?,'archived','2026-09-18','boolean','at-least',1,0,2,'week',?,?)`, args: [
+      userId, now.toISOString(), now.toISOString(), userId, now.toISOString(), now.toISOString(),
+      userId, now.toISOString(), now.toISOString(), userId, now.toISOString(), now.toISOString()
+    ] })
+    for (const [id, habitId, date] of [
+      ['monthly-before', 'monthly', '2026-09-01'],
+      ['monthly-inside', 'monthly', '2026-09-30'],
+      ['multiweek-before', 'multiweek', '2026-09-18'],
+      ['multiweek-inside', 'multiweek', '2026-10-01']
+    ]) {
+      await db.client.execute({ sql: `INSERT INTO habit_entries
+        (id,user_id,habit_id,entry_date,value_count,created_at,updated_at) VALUES (?,?,?,?,1,?,?)`, args: [
+        id, userId, habitId, date, now.toISOString(), now.toISOString()
+      ] })
+    }
+
+    const review = await getWeeklyReview(userId, { now, markViewed: false })
+    assert.deepEqual([review.weekStart, review.weekEndExclusive], ['2026-09-27', '2026-10-04'])
+    assert.deepEqual([review.facts.habitPeriodsCompleted, review.facts.habitPeriodsEligible], [2, 2])
+  } finally { db.close() }
+})
+
+test('weekly review habit achievements use reports from before the review window', async () => {
+  const db = await setup()
+  try {
+    const userId = 'review-achievement-history'
+    const now = new Date('2026-10-04T10:00:00.000Z')
+    await ensureReminderAccountSettings(userId)
+    await db.client.execute({ sql: `INSERT INTO habits
+      (id,user_id,title,start_date,missed_entry_mode,sort_order,created_at,updated_at,current_config_id)
+      VALUES ('century',?,'Century habit','2026-06-23','neutral',0,?,?,'century-config')`, args: [
+      userId, now.toISOString(), now.toISOString()
+    ] })
+    await db.client.execute({ sql: `INSERT INTO habit_config_versions
+      (id,user_id,habit_id,effective_from,tracking_mode,direction,boolean_count,boolean_once_per_day,boolean_interval,boolean_unit,created_at,updated_at)
+      VALUES ('century-config',?,'century','2026-06-23','boolean','at-least',1,1,1,'day',?,?)`, args: [
+      userId, now.toISOString(), now.toISOString()
+    ] })
+    for (let offset = 0; offset < 100; offset += 1) {
+      const date = new Date(Date.UTC(2026, 5, 23 + offset)).toISOString().slice(0, 10)
+      await db.client.execute({ sql: `INSERT INTO habit_entries
+        (id,user_id,habit_id,entry_date,value_count,created_at,updated_at) VALUES (?,?,?,?,1,?,?)`, args: [
+        `century-${offset}`, userId, 'century', date, now.toISOString(), now.toISOString()
+      ] })
+    }
+
+    const review = await getWeeklyReview(userId, { now, markViewed: false })
+    assert.deepEqual([review.facts.habitPeriodsCompleted, review.facts.habitPeriodsEligible], [4, 7])
+    assert.equal(review.chronology.some(item => item.ref.kind === 'habit-achievement'
+      && item.ref.id === 'habit:century:streak:100:2026-09-30'), true)
   } finally { db.close() }
 })
 
@@ -896,7 +1660,10 @@ test('account export v2 includes reflections and preferences but excludes operat
     }])
     assert.equal(json.includes('retention_activity_state'), false)
     assert.equal(json.includes('last_action_at'), false)
-    for (const table of ['weekly_reviews', 'retention_activity_state', 'retention_activity_days', 'retention_source_exposures']) {
+    for (const table of [
+      'weekly_reviews', 'retention_activity_state', 'retention_activity_intents', 'retention_activity_days',
+      'retention_source_exposures', 'home_resurfacing_suppressions'
+    ]) {
       assert.ok(ACCOUNT_DELETION_DATABASE_TABLES.includes(table), `missing account deletion owner ${table}`)
     }
   } finally { db.close() }
@@ -944,6 +1711,40 @@ test('0036 migration preserves consent, rewrites unsent check-ins, and installs 
   } finally { client.close() }
 })
 
+test('0037 migration installs activity intents and corrects legacy weekly work without replay', async () => {
+  const db = await setup()
+  try {
+    const stamp = '2026-09-13T20:30:00.000Z'
+    await ensureReminderAccountSettings('legacy-weekly')
+    await grantProjectedPro(db, 'legacy-weekly')
+    await db.client.execute({ sql: `INSERT INTO reminder_schedules
+      (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+      VALUES ('legacy-weekly-schedule','legacy-weekly','weekly_reflection','story','20:30','[0]','UTC',1,4,?,?,?)`,
+      args: [stamp, stamp, stamp] })
+    const occurrenceId = crypto.randomUUID()
+    await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
+      (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,due_utc,expires_at,status,next_attempt_at,payload,created_at,updated_at)
+      VALUES (?,?,'legacy-weekly-schedule',4,'legacy-weekly','weekly_reflection','2026-09-13',?,?,'pending',?,?,?,?)`, args: [
+      occurrenceId, 'weekly-review:legacy-weekly:2026-09-06', stamp, '2026-09-13T20:45:00.000Z', stamp,
+      JSON.stringify({ destination: 'story', weekStart: '2026-09-06' }), stamp, stamp
+    ] })
+    await db.client.executeMultiple(readFileSync(resolve(process.cwd(),
+      'server/db/migrations/0037_notification_retention_corrections.sql'), 'utf8'))
+    assert.ok((await db.client.execute(`SELECT name FROM sqlite_master
+      WHERE type='table' AND name='retention_activity_intents'`)).rows.length === 1)
+    assert.ok((await db.client.execute(`SELECT name FROM sqlite_master
+      WHERE type='index' AND name='idx_retention_activity_intents_due'`)).rows.length === 1)
+    assert.ok((await db.client.execute(`SELECT name FROM sqlite_master
+      WHERE type='trigger' AND name='home_resurfacing_suppressions_account_active_insert'`)).rows.length === 1)
+    assert.deepEqual((await db.client.execute(`SELECT destination,revision FROM reminder_schedules
+      WHERE id='legacy-weekly-schedule'`)).rows[0], { destination: 'review', revision: 5 })
+    const migrated = (await db.client.execute(`SELECT status,diagnostic_code,payload FROM reminder_delivery_outbox
+      WHERE id='${occurrenceId}'`)).rows[0]!
+    assert.deepEqual([migrated.status, migrated.diagnostic_code], ['suppressed', 'legacy_weekly_route_migrated'])
+    assert.equal(JSON.parse(String(migrated.payload)).destination, 'review')
+  } finally { db.close() }
+})
+
 test('deterministic UI and native contracts preserve responsive review, explicit consent, and replay guards', () => {
   const reviewPage = readFileSync(resolve(process.cwd(), 'app/pages/app/review.vue'), 'utf8')
   const reviewBody = readFileSync(resolve(process.cwd(), 'app/components/reviews/WeeklyReviewBody.vue'), 'utf8')
@@ -980,15 +1781,17 @@ test('deterministic UI and native contracts preserve responsive review, explicit
   assert.doesNotMatch(mobileSettings, /setNotificationsEnabled\(true\)/)
 
   const authCheck = nativePlugin.indexOf('if (!sessionResult.session)')
-  const openedGuard = nativePlugin.indexOf('if (openedOccurrences.has(data.occurrenceId))')
+  const openedGuard = nativePlugin.indexOf('openedOccurrences.value.has(data.occurrenceId)')
   assert.ok(authCheck >= 0 && openedGuard > authCheck, 'cold-auth taps must remain replayable after sign-in')
-  assert.match(nativePlugin, /observedOccurrences\.clear\(\)/)
-  assert.match(nativePlugin, /reportedOpenedOccurrences\.clear\(\)/)
-  assert.match(nativePlugin, /openedOccurrences\.clear\(\)/)
-  assert.match(nativePlugin, /observedOccurrences\.delete\(parsed\.data\.occurrenceId\)/)
-  assert.match(nativePlugin, /reportedOpenedOccurrences\.delete\(data\.occurrenceId\)/)
-  assert.match(nativePlugin, /openedOccurrences\.delete\(data\.occurrenceId\)/)
-  assert.match(nativePlugin, /data\.routeVersion === 1 && !status/)
+  assert.match(nativePlugin, /observedOccurrences\.value\.clear\(\)/)
+  assert.match(nativePlugin, /receivedToasts\.value\.clear\(\)/)
+  assert.match(nativePlugin, /reportedOpenedOccurrences\.value\.clear\(\)/)
+  assert.match(nativePlugin, /openedOccurrences\.value\.clear\(\)/)
+  assert.match(nativePlugin, /observedOccurrences\.value\.delete\(parsed\.data\.occurrenceId\)/)
+  assert.match(nativePlugin, /reportedOpenedOccurrences\.value\.delete\(data\.occurrenceId\)/)
+  assert.match(nativePlugin, /openedOccurrences\.value\.delete\(data\.occurrenceId\)/)
+  assert.match(nativePlugin, /error instanceof AccountClientOperationInvalidatedError/)
+  assert.doesNotMatch(nativePlugin, /router\.push\(reminderRoute\(data\)\)/)
   assert.match(reminderState, /ownerUserId\.value !== initialUserId/)
   assert.match(reminderState, /resetReminderState\(\)/)
   assert.match(contextualOffer, /nativeCapabilities\.isNative\(\)/)

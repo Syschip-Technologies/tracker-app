@@ -1,10 +1,11 @@
-import { and, desc, eq, gte, lt, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { executeD1Batch, getDb } from '../client'
 import {
   reminderAccountSettings,
   reminderDeliveryOutbox,
   reminderSchedules,
   retentionActivityDays,
+  retentionActivityIntents,
   retentionActivityState,
   retentionSourceExposures
 } from '../schema'
@@ -25,9 +26,13 @@ export async function captureNotificationAttributedAction(userId: string, action
     eq(reminderDeliveryOutbox.userId, userId),
     gte(reminderDeliveryOutbox.openedAt, cutoff),
     lte(reminderDeliveryOutbox.openedAt, now.toISOString())
-  )).orderBy(desc(reminderDeliveryOutbox.openedAt)).limit(1).get()
+  )).orderBy(
+    desc(reminderDeliveryOutbox.openedAt),
+    desc(reminderDeliveryOutbox.createdAt),
+    desc(reminderDeliveryOutbox.id)
+  ).limit(1).get()
   if (!occurrence?.openedAt) return false
-  await enqueueBillingAnalytics(userId, 'notification_attributed_action', `notification-action:${occurrence.id}`, {
+  await enqueueBillingAnalytics(userId, 'notification_attributed_action', `notification-action:${occurrence.id}:${actionKind}`, {
     category: occurrence.kind,
     action_kind: actionKind,
     occurrence_id: occurrence.id,
@@ -61,22 +66,19 @@ export async function recordRetentionActivity(
   const { timezone, time } = await retentionClock(userId)
   const day = localDateKey(now, timezone)
   const nextDueUtc = reactivationDueUtc(now, timezone, time, 3)
-  const state = await getDb().select().from(retentionActivityState)
-    .where(eq(retentionActivityState.userId, userId)).get()
-
-  if (input.foreground && !input.actionKind && state?.lastForegroundAt
-    && now.getTime() - Date.parse(state.lastForegroundAt) < 5 * 60_000) {
-    return { recorded: false, coalesced: true }
-  }
-
-  const nextGeneration = (state?.cycleGeneration ?? 0) + 1
+  const foregroundCutoff = new Date(now.getTime() - 5 * 60_000).toISOString()
+  const resetEligible = input.actionKind
+    ? sql`${retentionActivityState.baselineAt} < ${nowText}`
+    : sql`${retentionActivityState.baselineAt} < ${nowText}
+      AND (${retentionActivityState.lastForegroundAt} IS NULL OR ${retentionActivityState.lastForegroundAt} <= ${foregroundCutoff})`
   const statements = []
   if (input.actionKind) {
     statements.push(getDb().insert(retentionActivityDays).values({
       userId, localDate: day, actionKind: input.actionKind, occurredAt: nowText
     }).onConflictDoUpdate({
       target: [retentionActivityDays.userId, retentionActivityDays.localDate, retentionActivityDays.actionKind],
-      set: { occurredAt: nowText }
+      set: { occurredAt: sql`CASE WHEN ${retentionActivityDays.occurredAt} < ${nowText}
+        THEN ${nowText} ELSE ${retentionActivityDays.occurredAt} END` }
     }).toSQL())
   }
   statements.push(getDb().insert(retentionActivityState).values({
@@ -85,7 +87,7 @@ export async function recordRetentionActivity(
     lastTodayForegroundAt: input.foreground && input.todaySurface ? nowText : null,
     lastActionAt: input.actionKind ? nowText : null,
     baselineAt: nowText,
-    cycleGeneration: nextGeneration,
+    cycleGeneration: 1,
     completedStage: 0,
     nextDueUtc,
     createdAt: nowText,
@@ -93,14 +95,22 @@ export async function recordRetentionActivity(
   }).onConflictDoUpdate({
     target: retentionActivityState.userId,
     set: {
-      ...(input.foreground ? { lastForegroundAt: nowText } : {}),
-      ...(input.foreground && input.todaySurface ? { lastTodayForegroundAt: nowText } : {}),
-      ...(input.actionKind ? { lastActionAt: nowText } : {}),
-      baselineAt: nowText,
-      cycleGeneration: sql`${retentionActivityState.cycleGeneration} + 1`,
-      completedStage: 0,
-      nextDueUtc,
-      updatedAt: nowText
+      ...(input.foreground ? { lastForegroundAt: sql`CASE
+        WHEN ${retentionActivityState.lastForegroundAt} IS NULL OR ${retentionActivityState.lastForegroundAt} < ${nowText}
+        THEN ${nowText} ELSE ${retentionActivityState.lastForegroundAt} END` } : {}),
+      ...(input.foreground && input.todaySurface ? { lastTodayForegroundAt: sql`CASE
+        WHEN ${retentionActivityState.lastTodayForegroundAt} IS NULL OR ${retentionActivityState.lastTodayForegroundAt} < ${nowText}
+        THEN ${nowText} ELSE ${retentionActivityState.lastTodayForegroundAt} END` } : {}),
+      ...(input.actionKind ? { lastActionAt: sql`CASE
+        WHEN ${retentionActivityState.lastActionAt} IS NULL OR ${retentionActivityState.lastActionAt} < ${nowText}
+        THEN ${nowText} ELSE ${retentionActivityState.lastActionAt} END` } : {}),
+      baselineAt: sql`CASE WHEN ${resetEligible} THEN ${nowText} ELSE ${retentionActivityState.baselineAt} END`,
+      cycleGeneration: sql`CASE WHEN ${resetEligible} THEN ${retentionActivityState.cycleGeneration} + 1
+        ELSE ${retentionActivityState.cycleGeneration} END`,
+      completedStage: sql`CASE WHEN ${resetEligible} THEN 0 ELSE ${retentionActivityState.completedStage} END`,
+      nextDueUtc: sql`CASE WHEN ${resetEligible} THEN ${nextDueUtc} ELSE ${retentionActivityState.nextDueUtc} END`,
+      updatedAt: sql`CASE WHEN ${retentionActivityState.updatedAt} < ${nowText}
+        THEN ${nowText} ELSE ${retentionActivityState.updatedAt} END`
     }
   }).toSQL())
   statements.push(getDb().update(reminderDeliveryOutbox).set({
@@ -109,7 +119,9 @@ export async function recordRetentionActivity(
     eq(reminderDeliveryOutbox.userId, userId),
     eq(reminderDeliveryOutbox.kind, 'reactivation'),
     sql`${reminderDeliveryOutbox.status} IN ('pending','processing')`,
-    sql`${reminderDeliveryOutbox.submittedAt} IS NULL`
+    sql`${reminderDeliveryOutbox.submittedAt} IS NULL`,
+    sql`EXISTS (SELECT 1 FROM retention_activity_state current
+      WHERE current.user_id=${userId} AND current.baseline_at=${nowText})`
   )).toSQL())
   if (input.actionKind && input.actionKind !== 'media') {
     statements.push({
@@ -119,8 +131,138 @@ export async function recordRetentionActivity(
     })
   }
   await executeD1Batch(statements)
-  if (input.actionKind) await captureNotificationAttributedAction(userId, input.actionKind, now)
-  return { recorded: true, localDate: day }
+  const current = await getDb().select({
+    lastActionAt: retentionActivityState.lastActionAt,
+    lastForegroundAt: retentionActivityState.lastForegroundAt
+  }).from(retentionActivityState).where(eq(retentionActivityState.userId, userId)).get()
+  const recorded = input.actionKind ? current?.lastActionAt === nowText : current?.lastForegroundAt === nowText
+  if (input.actionKind) {
+    await Promise.all([
+      captureNotificationAttributedAction(userId, input.actionKind, now),
+      enqueueBillingAnalytics(userId, 'retention_action_completed',
+        `retention-action:${input.actionKind}:${nowText}`, { action_kind: input.actionKind }).catch(() => undefined)
+    ])
+  }
+  return recorded ? { recorded: true, localDate: day } : { recorded: false, coalesced: true }
+}
+
+const ACTIVITY_INTENT_LEASE_MS = 60_000
+const ACTIVITY_INTENT_MAX_BATCH = 50
+let retentionActivityIntentRecorder: typeof recordRetentionActivity = recordRetentionActivity
+
+export function setRetentionActivityIntentRecorderForTesting(recorder: typeof recordRetentionActivity | null) {
+  retentionActivityIntentRecorder = recorder ?? recordRetentionActivity
+}
+
+/** Claims and applies durable post-commit activity facts. Replaying an intent is
+ * safe: the activity owner is monotonic, the day fact is an upsert, and its
+ * analytics key is derived from the original occurrence time. */
+export async function processRetentionActivityIntents(
+  now = new Date(),
+  options: { limit?: number; intentId?: string } = {}
+) {
+  const nowText = now.toISOString()
+  const limit = Math.max(1, Math.min(ACTIVITY_INTENT_MAX_BATCH, options.limit ?? 25))
+  const candidates = await getDb().select().from(retentionActivityIntents).where(and(
+    options.intentId ? eq(retentionActivityIntents.id, options.intentId) : undefined,
+    lte(retentionActivityIntents.nextAttemptAt, nowText),
+    or(isNull(retentionActivityIntents.leaseExpiresAt), lte(retentionActivityIntents.leaseExpiresAt, nowText)),
+    sql`NOT EXISTS (SELECT 1 FROM account_lifecycle lifecycle
+      WHERE lifecycle.user_id=${retentionActivityIntents.userId} AND lifecycle.state!='active')`
+  )).orderBy(asc(retentionActivityIntents.createdAt), asc(retentionActivityIntents.id)).limit(limit).all()
+  let processed = 0
+  let deferred = 0
+  for (const candidate of candidates) {
+    const leaseToken = crypto.randomUUID()
+    await getDb().update(retentionActivityIntents).set({
+      attempts: sql`${retentionActivityIntents.attempts} + 1`,
+      leaseToken,
+      leaseExpiresAt: new Date(now.getTime() + ACTIVITY_INTENT_LEASE_MS).toISOString(),
+      updatedAt: nowText
+    }).where(and(
+      eq(retentionActivityIntents.id, candidate.id),
+      lte(retentionActivityIntents.nextAttemptAt, nowText),
+      or(isNull(retentionActivityIntents.leaseExpiresAt), lte(retentionActivityIntents.leaseExpiresAt, nowText)),
+      sql`NOT EXISTS (SELECT 1 FROM account_lifecycle lifecycle
+        WHERE lifecycle.user_id=${retentionActivityIntents.userId} AND lifecycle.state!='active')`
+    )).run()
+    const claimed = await getDb().select().from(retentionActivityIntents).where(and(
+      eq(retentionActivityIntents.id, candidate.id),
+      eq(retentionActivityIntents.leaseToken, leaseToken)
+    )).get()
+    if (!claimed) continue
+    try {
+      await retentionActivityIntentRecorder(claimed.userId, {
+        actionKind: claimed.actionKind as RetentionActionKind | undefined,
+        foreground: claimed.foreground,
+        todaySurface: claimed.todaySurface,
+        now: new Date(claimed.occurredAt)
+      })
+      await getDb().delete(retentionActivityIntents).where(and(
+        eq(retentionActivityIntents.id, claimed.id),
+        eq(retentionActivityIntents.leaseToken, leaseToken)
+      )).run()
+      processed += 1
+    } catch (error) {
+      const retryMinutes = Math.min(60, 2 ** Math.min(6, claimed.attempts))
+      await getDb().update(retentionActivityIntents).set({
+        nextAttemptAt: new Date(now.getTime() + retryMinutes * 60_000).toISOString(),
+        leaseToken: null,
+        leaseExpiresAt: null,
+        updatedAt: nowText
+      }).where(and(
+        eq(retentionActivityIntents.id, claimed.id),
+        eq(retentionActivityIntents.leaseToken, leaseToken)
+      )).run()
+      deferred += 1
+      console.warn('[retention] activity intent deferred', {
+        intentId: claimed.id,
+        attempt: claimed.attempts,
+        error: error instanceof Error ? error.name : 'unknown'
+      })
+    }
+  }
+  return { evaluated: candidates.length, processed, deferred }
+}
+
+/** Product saves have already committed when API handlers call this boundary.
+ * Persist the activity fact before attempting it, so a transient processing
+ * failure cannot be silently lost or turn a successful content save into a
+ * misleading client retry. */
+export async function recordRetentionActivityAfterCommit(
+  userId: string,
+  input: Parameters<typeof recordRetentionActivity>[1]
+) {
+  const occurredAt = input.now ?? new Date()
+  const timestamp = new Date().toISOString()
+  const intentId = crypto.randomUUID()
+  let lastError: unknown = null
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      await getDb().insert(retentionActivityIntents).values({
+        id: intentId,
+        userId,
+        actionKind: input.actionKind ?? null,
+        foreground: Boolean(input.foreground),
+        todaySurface: Boolean(input.todaySurface),
+        occurredAt: occurredAt.toISOString(),
+        attempts: 0,
+        nextAttemptAt: timestamp,
+        createdAt: timestamp,
+        updatedAt: timestamp
+      }).onConflictDoNothing().run()
+      const result = await processRetentionActivityIntents(new Date(timestamp), { limit: 1, intentId })
+      return { queued: true, processed: result.processed === 1 }
+    } catch (error) {
+      lastError = error
+    }
+  }
+  console.error('[retention] activity intent persistence exhausted retries', {
+    userId,
+    actionKind: input.actionKind ?? 'foreground',
+    error: lastError instanceof Error ? lastError.name : 'unknown'
+  })
+  return { queued: false, processed: false, retryExhausted: true }
 }
 
 export async function countRetentionActiveDays(userId: string, start: string, endExclusive: string) {

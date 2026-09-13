@@ -759,6 +759,23 @@ export const retentionActivityState = sqliteTable('retention_activity_state', {
   dueIdx: index('idx_retention_activity_due').on(table.nextDueUtc)
 }));
 
+export const retentionActivityIntents = sqliteTable('retention_activity_intents', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  actionKind: text('action_kind'),
+  foreground: integer('foreground', { mode: 'boolean' }).notNull().default(false),
+  todaySurface: integer('today_surface', { mode: 'boolean' }).notNull().default(false),
+  occurredAt: text('occurred_at').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at').notNull(),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  dueIdx: index('idx_retention_activity_intents_due').on(table.nextAttemptAt, table.leaseExpiresAt, table.createdAt)
+}));
+
 export const retentionActivityDays = sqliteTable('retention_activity_days', {
   userId: text('user_id').notNull(),
   localDate: text('local_date').notNull(),

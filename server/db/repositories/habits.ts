@@ -11,6 +11,7 @@ import {
   habitUpdateSchema,
   habitConfigInputSchema,
   habitEntryInputSchema,
+  habitEntryMutationChangesReport,
   habitEntryUpdateSchema,
   habitSchema,
   habitConfigVersionSchema,
@@ -522,7 +523,7 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
 export async function listHabitEntriesBulk(
   userId: string,
   habitIds: string[],
-  opts: { from?: string; to?: string } = {}
+  opts: { from?: string; to?: string; limit?: number } = {}
 ) {
   if (!habitIds.length) return [];
   const db = getDb();
@@ -545,6 +546,7 @@ export async function listHabitEntriesBulk(
       desc(habitEntries.createdAt),
       desc(habitEntries.id)
     )
+    .limit(opts.limit ?? -1)
     .all() as HabitEntryRow[];
 
   // Deduplicate by (habitId, entryDate). The app treats a day as having a
@@ -671,7 +673,17 @@ export async function upsertHabitEntryForDate(
   entryDate: string,
   payload: HabitEntryInput
 ) {
+  return (await upsertHabitEntryForDateWithOutcome(userId, habitId, entryDate, payload)).value;
+}
+
+export async function upsertHabitEntryForDateWithOutcome(
+  userId: string,
+  habitId: string,
+  entryDate: string,
+  payload: HabitEntryInput
+) {
   const parsed = habitEntryInputSchema.parse({ ...payload, entryDate });
+  const previous = await getHabitEntryForDate(userId, habitId, entryDate);
   const now = nowIso();
   const insertRow: HabitEntryInsert = {
     id: parsed.id ?? crypto.randomUUID(),
@@ -702,12 +714,20 @@ export async function upsertHabitEntryForDate(
     .run();
 
   invalidateAppDataCache(userId);
-  return await getHabitEntryForDate(userId, habitId, entryDate);
+  return {
+    value: await getHabitEntryForDate(userId, habitId, entryDate),
+    meaningfulReportChanged: habitEntryMutationChangesReport(previous, parsed)
+  };
 }
 
 export async function createHabitEntry(userId: string, habitId: string, payload: HabitEntryInput) {
   const parsed = habitEntryInputSchema.parse(payload);
   return await upsertHabitEntryForDate(userId, habitId, parsed.entryDate, parsed);
+}
+
+export async function createHabitEntryWithOutcome(userId: string, habitId: string, payload: HabitEntryInput) {
+  const parsed = habitEntryInputSchema.parse(payload);
+  return await upsertHabitEntryForDateWithOutcome(userId, habitId, parsed.entryDate, parsed);
 }
 
 export async function updateHabitEntry(
@@ -716,9 +736,19 @@ export async function updateHabitEntry(
   entryId: string,
   patch: Partial<HabitEntryInput>
 ) {
+  return (await updateHabitEntryWithOutcome(userId, habitId, entryId, patch)).value;
+}
+
+export async function updateHabitEntryWithOutcome(
+  userId: string,
+  habitId: string,
+  entryId: string,
+  patch: Partial<HabitEntryInput>
+) {
   const parsed = habitEntryUpdateSchema.parse(patch ?? {});
+  const previous = await getHabitEntry(userId, habitId, entryId);
   if (Object.keys(parsed).length === 0) {
-    return await getHabitEntry(userId, habitId, entryId);
+    return { value: previous, meaningfulReportChanged: false };
   }
   const now = nowIso();
   const updatePayload: Partial<typeof habitEntries.$inferInsert> = { updatedAt: now };
@@ -734,7 +764,10 @@ export async function updateHabitEntry(
     .run();
 
   invalidateAppDataCache(userId);
-  return await getHabitEntry(userId, habitId, entryId);
+  return {
+    value: await getHabitEntry(userId, habitId, entryId),
+    meaningfulReportChanged: habitEntryMutationChangesReport(previous, parsed)
+  };
 }
 
 export async function deleteHabitEntryForDate(userId: string, habitId: string, entryDate: string) {

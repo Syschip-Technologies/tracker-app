@@ -361,6 +361,14 @@ export const expectedSchema = {
       PRIMARY KEY (user_id, resurfacing_key)
     )`
   },
+  home_resurfacing_suppressions: {
+    columns: ['user_id','scope','suppression_key','source_kind','source_id','for_date','created_at'],
+    createSql: `CREATE TABLE home_resurfacing_suppressions (
+      user_id TEXT NOT NULL, scope TEXT NOT NULL, suppression_key TEXT NOT NULL,
+      source_kind TEXT, source_id TEXT, for_date TEXT NOT NULL, created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id,scope,suppression_key)
+    )`
+  },
   days: {
     columns: ['date', 'summary', 'journal_entry', 'color', 'status_selections_json', 'tag_ids_json', 'created_at', 'updated_at', 'user_id'],
     createSql: `CREATE TABLE days (
@@ -760,6 +768,20 @@ export const expectedSchema = {
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     )`
   },
+  retention_activity_intents: {
+    columns: ['id','user_id','action_kind','foreground','today_surface','occurred_at','attempts','next_attempt_at','lease_token','lease_expires_at','created_at','updated_at'],
+    createSql: `CREATE TABLE retention_activity_intents (
+      id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL,
+      action_kind TEXT CHECK (action_kind IS NULL OR action_kind IN ('journal','habit','story','media')),
+      foreground INTEGER NOT NULL DEFAULT 0 CHECK (foreground IN (0,1)),
+      today_surface INTEGER NOT NULL DEFAULT 0 CHECK (today_surface IN (0,1)),
+      occurred_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+      next_attempt_at TEXT NOT NULL, lease_token TEXT, lease_expires_at TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      CHECK (action_kind IS NOT NULL OR foreground=1),
+      CHECK (today_surface=0 OR foreground=1)
+    )`
+  },
   retention_activity_days: {
     columns: ['user_id','local_date','action_kind','occurred_at'],
     createSql: `CREATE TABLE retention_activity_days (
@@ -961,8 +983,8 @@ const accountProducerInsertGuardTables = [
   'billing_customers', 'billing_entitlements', 'billing_access_projection', 'billing_acquisition_offers',
   'reminder_delivery_outbox', 'story_ingestion_drafts', 'story_ingestion_attempts',
   'story_event_media_drafts', 'story_mutation_versions', 'story_commit_guards',
-  'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen',
-  'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_days',
+  'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen', 'home_resurfacing_suppressions',
+  'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents', 'retention_activity_days',
   'weekly_reviews', 'retention_source_exposures'
 ] as const;
 
@@ -975,7 +997,8 @@ const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table)
 const accountProducerUpdateGuardTables = [
   'billing_entitlements', 'billing_access_projection', 'billing_acquisition_offers',
   'story_ingestion_drafts', 'story_event_media_drafts', 'story_mutation_versions',
-  'home_resurfacing_daily_cache', 'home_resurfacing_seen', 'retention_activity_state',
+  'home_resurfacing_daily_cache', 'home_resurfacing_seen', 'home_resurfacing_suppressions', 'retention_activity_state',
+  'retention_activity_intents',
   'retention_activity_days', 'weekly_reviews', 'retention_source_exposures'
 ] as const;
 
@@ -1163,9 +1186,12 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_outbox_resurfacing_once ON reminder_delivery_outbox(user_id, resurfacing_key) WHERE resurfacing_key IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_occurrence_owner ON reminder_delivery_outbox(user_id, id)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_due ON retention_activity_state(next_due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_activity_intents_due ON retention_activity_intents(next_attempt_at,lease_expires_at,created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_days_user_date ON retention_activity_days(user_id, local_date)`,
   `CREATE INDEX IF NOT EXISTS idx_weekly_reviews_user_date ON weekly_reviews(user_id, week_start)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_recent ON retention_source_exposures(user_id, exposed_on)`,
+  `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_date ON home_resurfacing_suppressions(user_id,for_date)`,
+  `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_source ON home_resurfacing_suppressions(user_id,source_kind,source_id)`,
 
   `CREATE TRIGGER IF NOT EXISTS media_allocation_immutable BEFORE UPDATE OF user_id, original_pathname, display_pathname, thumb_pathname ON media
   WHEN OLD.user_id != NEW.user_id OR OLD.original_pathname != NEW.original_pathname
@@ -1515,6 +1541,7 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS retention_source_exposures',
   'DROP TABLE IF EXISTS weekly_reviews',
   'DROP TABLE IF EXISTS retention_activity_days',
+  'DROP TABLE IF EXISTS retention_activity_intents',
   'DROP TABLE IF EXISTS retention_activity_state',
   'DROP TABLE IF EXISTS reminder_delivery_outbox',
   'DROP TABLE IF EXISTS reminder_schedules',
@@ -1534,6 +1561,7 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS story_ingestion_drafts',
   'DROP TABLE IF EXISTS story_mutation_versions',
   'DROP TABLE IF EXISTS home_resurfacing_seen',
+  'DROP TABLE IF EXISTS home_resurfacing_suppressions',
   'DROP TABLE IF EXISTS home_resurfacing_history',
   'DROP TABLE IF EXISTS home_resurfacing_daily_cache',
   'DROP TABLE IF EXISTS story_plans',

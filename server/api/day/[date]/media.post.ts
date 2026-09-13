@@ -12,7 +12,7 @@ import { removeOrphanedMediaAllocation } from '~~/server/utils/reservedMultipart
 import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 import { inspectOwnedMediaObjects } from '~~/server/utils/mediaFormatValidation';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
-import { recordRetentionActivity } from '~~/server/db/repositories/retentionActivity';
+import { recordRetentionActivityAfterCommit } from '~~/server/db/repositories/retentionActivity';
 
 const BodySchema = z.object({
   mediaId: z.string().min(1),
@@ -106,6 +106,6 @@ export default defineEventHandler(async (event) => {
   event.node.res.statusCode = 201;
 
   const items = await listMediaForDay(userId, date);
-  await Promise.allSettled([armAcquisitionOffer(event, userId), recordRetentionActivity(userId, { actionKind: 'media' })]);
+  await Promise.allSettled([armAcquisitionOffer(event, userId), recordRetentionActivityAfterCommit(userId, { actionKind: 'media' })]);
   return { items };
 });

@@ -6,7 +6,7 @@ import { evaluateAndDispatchReminders } from '~~/server/utils/reminderScheduler'
 import { deliverDueBillingAnalytics, enqueueDailyBillingUsage } from '~~/server/utils/billingAnalyticsDelivery';
 import { processOneAccountDeletionJob, retireCompletedDeletionTombstones } from '~~/server/utils/accountDeletionJobs';
 import { processOneAccountExportJob } from '~~/server/utils/accountExportJobs';
-import { cleanupRetentionOperationalState } from '~~/server/db/repositories/retentionActivity';
+import { cleanupRetentionOperationalState, processRetentionActivityIntents } from '~~/server/db/repositories/retentionActivity';
 
 async function runMinuteWork() {
   // Start destructive intent first. Provider or export latency must not delay
@@ -16,6 +16,7 @@ async function runMinuteWork() {
     const results = await Promise.allSettled([
       processDueRevenueCatInboxEvents(20),
       reconcileDueEntitlements(10),
+      processRetentionActivityIntents(),
       evaluateAndDispatchReminders(),
       deliverDueBillingAnalytics(25)
     ]);

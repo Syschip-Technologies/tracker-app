@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { createError, defineEventHandler, getRouterParam } from 'h3'
-import { reminderOutboxPayloadSchema } from '~~/lib/domain/reminders'
+import { reminderDestinationForSource, reminderOutboxPayloadSchema } from '~~/lib/domain/reminders'
 import { isSundayWeekStart } from '~~/lib/domain/weeklyReview'
 import { getDb } from '~~/server/db/client'
 import { days, habits, reminderDeliveryOutbox, storyEvents, storyPhases } from '~~/server/db/schema'
@@ -18,23 +18,32 @@ export default defineEventHandler(async (event) => {
   const parsed = reminderOutboxPayloadSchema.safeParse(rawPayload)
   if (!parsed.success) throw createError({ statusCode: 410, statusMessage: 'Notification is unavailable.' })
   const payload = parsed.data
+  const destination = payload.kind === 'custom'
+    ? payload.destination
+    : reminderDestinationForSource(payload.sourceKind, payload.destination)
   let unavailable = false
   let target: { path: string; query?: Record<string, string> }
-  if (payload.destination === 'review' && payload.weekStart && isSundayWeekStart(payload.weekStart)) {
+  if (destination === 'review' && payload.weekStart && isSundayWeekStart(payload.weekStart)) {
     target = { path: '/app/review', query: { weekStart: payload.weekStart } }
-  } else if (payload.destination === 'journal') {
+  } else if (destination === 'journal') {
     const date = payload.targetDate ?? payload.localDate
     const exists = await getDb().select({ date: days.date }).from(days).where(and(eq(days.userId, userId), eq(days.date, date))).get()
     unavailable = !exists
     target = exists
       ? { path: '/app/journal', query: { entry: 'page', tab: payload.sourceKind === 'media-day' ? 'media' : 'journal', date } }
       : { path: '/app/journal' }
-  } else if (payload.destination === 'habits') {
+  } else if (destination === 'habits') {
     const recordId = payload.opaqueRecordId
-    const exists = recordId ? await getDb().select({ id: habits.id }).from(habits).where(and(eq(habits.userId, userId), eq(habits.id, recordId))).get() : null
-    unavailable = Boolean(recordId && !exists)
-    target = exists ? { path: '/app/habits', query: { habitId: exists.id, date: payload.targetDate ?? payload.localDate } } : { path: '/app/habits' }
-  } else if (payload.destination === 'story') {
+    const owned = recordId ? await getDb().select({ id: habits.id, archivedAt: habits.archivedAt }).from(habits)
+      .where(and(eq(habits.userId, userId), eq(habits.id, recordId))).get() : null
+    const actionable = owned && !owned.archivedAt
+    unavailable = Boolean(recordId && (!owned || (payload.sourceKind === 'habit-reminder' && !actionable)))
+    target = actionable
+      ? { path: '/app/habits', query: { habitId: actionable.id, date: payload.targetDate ?? payload.localDate } }
+      : recordId
+        ? { path: '/app/habits' }
+        : { path: '/app/habits', query: { date: payload.targetDate ?? payload.localDate } }
+  } else if (destination === 'story') {
     const recordId = payload.opaqueRecordId
     const kind = payload.sourceKind === 'story-event' ? 'event' : payload.sourceKind === 'phase-start' ? 'phase' : null
     const exists = recordId && kind === 'event'

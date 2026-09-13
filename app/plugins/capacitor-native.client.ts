@@ -5,6 +5,7 @@ import type {
   TokenReceivedEvent
 } from '@capacitor-firebase/messaging'
 import { todayKey as resolveTodayKey } from '~/utils/dates'
+import { AccountClientOperationInvalidatedError } from '~/utils/accountDeletionClient'
 import {
   reminderNotificationDataSchema,
   type ReminderNotificationData
@@ -28,9 +29,10 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const todayKey = useTodayKeyState()
   const supabaseUser = useSupabaseUser()
   const pendingReminder = useState<ReminderNotificationData | null>('native.pending-reminder-navigation', () => null)
-  const observedOccurrences = new Set<string>()
-  const reportedOpenedOccurrences = new Set<string>()
-  const openedOccurrences = new Set<string>()
+  const observedOccurrences = useState<Set<string>>('native.observed-reminder-occurrences', () => new Set())
+  const receivedToasts = useState<Set<string>>('native.received-reminder-toasts', () => new Set())
+  const reportedOpenedOccurrences = useState<Set<string>>('native.reported-opened-reminder-occurrences', () => new Set())
+  const openedOccurrences = useState<Set<string>>('native.opened-reminder-occurrences', () => new Set())
   const listenerHandles: Array<{ remove: () => Promise<void> }> = []
   let resumeRefreshTimer: number | null = null
   let disposed = false
@@ -83,11 +85,15 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     })
     const receivedHandle = await FirebaseMessaging.addListener('notificationReceived', (event: NotificationReceivedEvent) => {
       const parsed = reminderNotificationDataSchema.safeParse(event.notification?.data)
-      if (!parsed.success || observedOccurrences.has(parsed.data.occurrenceId)) return
-      observedOccurrences.add(parsed.data.occurrenceId)
-      void appApi.fetchApi(`/api/notifications/occurrences/${parsed.data.occurrenceId}/observe`, {
-        method: 'POST', body: { event: 'received' }
-      }).catch(() => { observedOccurrences.delete(parsed.data.occurrenceId) })
+      if (!parsed.success) return
+      if (!observedOccurrences.value.has(parsed.data.occurrenceId)) {
+        observedOccurrences.value.add(parsed.data.occurrenceId)
+        void appApi.fetchApi(`/api/notifications/occurrences/${parsed.data.occurrenceId}/observe`, {
+          method: 'POST', body: { event: 'received' }
+        }).catch(() => { observedOccurrences.value.delete(parsed.data.occurrenceId) })
+      }
+      if (receivedToasts.value.has(parsed.data.occurrenceId)) return
+      receivedToasts.value.add(parsed.data.occurrenceId)
       const expected = reminderRoute(parsed.data)
       const queryMatches = Object.entries(expected.query ?? {}).every(([key, value]) => (
         String(router.currentRoute.value.query[key] ?? '') === String(value)
@@ -127,7 +133,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     if (data.destination === 'habits') {
       return {
         path: '/app/habits',
-        query: data.recordId ? { habitId: data.recordId, date: data.date } : {}
+        query: data.recordId ? { habitId: data.recordId, date: data.date } : { date: data.date }
       }
     }
     if (data.destination === 'story') {
@@ -154,30 +160,54 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       await router.push('/native-launch')
       return
     }
-    if (!reportedOpenedOccurrences.has(data.occurrenceId)) {
-      reportedOpenedOccurrences.add(data.occurrenceId)
-      void appApi.fetchApi(`/api/notifications/occurrences/${data.occurrenceId}/observe`, {
-        method: 'POST', body: { event: 'opened' }
-      }).catch(() => { reportedOpenedOccurrences.delete(data.occurrenceId) })
+    const operationOwner = sessionResult.session.user.id
+    const currentOwner = () => String((supabaseUser.value as { id?: string; sub?: string } | null)?.id
+      || (supabaseUser.value as { id?: string; sub?: string } | null)?.sub || '')
+    if (currentOwner() !== operationOwner) return
+    pendingReminder.value = data
+    if (!reportedOpenedOccurrences.value.has(data.occurrenceId)) {
+      reportedOpenedOccurrences.value.add(data.occurrenceId)
+      try {
+        await appApi.fetchApi(`/api/notifications/occurrences/${data.occurrenceId}/observe`, {
+          method: 'POST', body: { event: 'opened' }
+        })
+      } catch (error) {
+        reportedOpenedOccurrences.value.delete(data.occurrenceId)
+        if (!(error instanceof AccountClientOperationInvalidatedError) && currentOwner() === operationOwner) {
+          toast.add({ title: 'Could not open notification', description: 'Check your connection and try again.', color: 'error' })
+        }
+        return
+      }
     }
-    if (openedOccurrences.has(data.occurrenceId)) return
-    openedOccurrences.add(data.occurrenceId)
+    if (currentOwner() !== operationOwner || openedOccurrences.value.has(data.occurrenceId)) return
+    openedOccurrences.value.add(data.occurrenceId)
     try {
       const resolved = await appApi.fetchApi<{
         target: { path: string; query?: Record<string, string> }
         unavailable: boolean
       }>(`/api/notifications/occurrences/${data.occurrenceId}`)
+      if (currentOwner() !== operationOwner) return
       pendingReminder.value = null
       await router.push(resolved.target)
+      if (currentOwner() !== operationOwner) return
       if (resolved.unavailable) toast.add({ title: 'This item is no longer available', color: 'neutral' })
     } catch (error: any) {
-      pendingReminder.value = null
-      const status = Number(error?.statusCode ?? error?.status ?? error?.response?.status ?? 0)
-      if (data.routeVersion === 1 && !status) {
-        await router.push(reminderRoute(data))
+      if (error instanceof AccountClientOperationInvalidatedError || currentOwner() !== operationOwner) {
+        openedOccurrences.value.delete(data.occurrenceId)
         return
       }
-      if (!status || status >= 500) openedOccurrences.delete(data.occurrenceId)
+      const status = Number(error?.statusCode ?? error?.status ?? error?.response?.status ?? 0)
+      if (data.routeVersion === 1 && !status) {
+        pendingReminder.value = null
+        await router.push('/app')
+        return
+      }
+      if (!status || status >= 500) {
+        openedOccurrences.value.delete(data.occurrenceId)
+        toast.add({ title: 'Could not open notification', description: 'Check your connection and try again.', color: 'error' })
+        return
+      }
+      pendingReminder.value = null
     }
   }
 
@@ -201,15 +231,18 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     (userId, previousUserId) => {
       if (!userId) {
         pendingReminder.value = null
-        observedOccurrences.clear()
-        reportedOpenedOccurrences.clear()
-        openedOccurrences.clear()
+        observedOccurrences.value.clear()
+        receivedToasts.value.clear()
+        reportedOpenedOccurrences.value.clear()
+        openedOccurrences.value.clear()
         return
       }
       if (previousUserId && userId !== previousUserId) {
-        observedOccurrences.clear()
-        reportedOpenedOccurrences.clear()
-        openedOccurrences.clear()
+        pendingReminder.value = null
+        observedOccurrences.value.clear()
+        receivedToasts.value.clear()
+        reportedOpenedOccurrences.value.clear()
+        openedOccurrences.value.clear()
       }
       if (userId !== previousUserId) void native.registerPushIfAlreadyPermitted()
       if (pendingReminder.value) void openReminderDestination(pendingReminder.value)

@@ -15,9 +15,10 @@ import {
   weeklyReviews
 } from '../schema'
 import { getDb } from '../client'
-import { listHabitConfigVersions, listHabitEntriesBulk, listHabits } from './habits'
+import { getHabit, listHabitConfigVersions, listHabitEntriesBulk, listHabits } from './habits'
 import { countRetentionActiveDays, listRecentRetentionSourceIdentities } from './retentionActivity'
 import { fetchWeeklyReviewHistoryCard, habitAchievementsForWindow } from './home'
+import { fetchUserPreferences } from './userPreferences'
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress'
 import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory'
 import { localDateKey } from '~~/lib/domain/reminders'
@@ -35,6 +36,8 @@ import {
   type WeeklyReviewChronologyItem,
   type WeeklyReviewSourceRef
 } from '~~/lib/domain/weeklyReview'
+
+const WEEKLY_REVIEW_MAX_ACHIEVEMENT_REPORTS = 5000
 
 function utcWindow(start: string, end: string, timezone: string) {
   const startDate = parseCalendarDateKey(start)!
@@ -54,8 +57,8 @@ function boundedChronology(items: WeeklyReviewChronologyItem[]) {
   const priority = (item: WeeklyReviewChronologyItem) => item.ref.kind === 'journal-day' ? 0
     : item.ref.kind === 'habit-achievement' ? 2 : 1
   const unique = [...new Map(items.map(item => [sourceRefKey(item.ref), item])).values()]
-    .sort((left, right) => left.date.localeCompare(right.date)
-      || priority(left) - priority(right)
+    .sort((left, right) => priority(left) - priority(right)
+      || left.date.localeCompare(right.date)
       || sourceRefKey(left.ref).localeCompare(sourceRefKey(right.ref)))
   const selected: WeeklyReviewChronologyItem[] = []
   const deferred: WeeklyReviewChronologyItem[] = []
@@ -98,6 +101,12 @@ async function resolveWindow(userId: string, requested: string | null | undefine
   }
   const latestStoredIsCompleted = Boolean(latestStored
     && Date.parse(utcWindow(latestStored.weekStart, latestStored.weekEndExclusive, latestStored.timezone).end) <= now.getTime())
+  const earliest = requested ? await earliestRealContentWeek(userId) : null
+  const hasSavedReflection = Boolean(existing?.note || existing?.selectedSourceId)
+  if (requested && !hasSavedReflection
+    && (earliest ? requested < earliest : requested < latest.weekStart)) {
+    throw createError({ statusCode: 400, statusMessage: 'Choose a review week containing your history.' })
+  }
   return {
     weekStart,
     weekEndExclusive: existing?.weekEndExclusive ?? reviewWeekEndExclusive(weekStart),
@@ -108,6 +117,28 @@ async function resolveWindow(userId: string, requested: string | null | undefine
   }
 }
 
+async function selectedSourceExists(userId: string, ref: WeeklyReviewSourceRef | null) {
+  if (!ref) return false
+  if (ref.kind === 'journal-day') {
+    const row = await getDb().select({ text: days.text, journalEntry: days.journalEntry }).from(days)
+      .where(and(eq(days.userId, userId), eq(days.date, ref.id))).get()
+    if (semanticPlainText(row?.text) || semanticPlainText(row?.journalEntry)) return true
+    const attachment = await getDb().select({ id: dayMedia.mediaId }).from(dayMedia)
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, ref.id))).limit(1).get()
+    return Boolean(attachment)
+  }
+  if (ref.kind === 'story-event') {
+    return Boolean(await getDb().select({ id: storyEvents.id }).from(storyEvents)
+      .where(and(eq(storyEvents.userId, userId), eq(storyEvents.id, ref.id))).get())
+  }
+  if (ref.kind === 'story-phase') {
+    return Boolean(await getDb().select({ id: storyPhases.id }).from(storyPhases)
+      .where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, ref.id))).get())
+  }
+  const habitId = ref.id.startsWith('habit:') ? ref.id.split(':')[1] : null
+  return Boolean(habitId && await getHabit(userId, habitId))
+}
+
 export async function getWeeklyReviewNotificationEligibility(
   userId: string,
   now = new Date(),
@@ -115,17 +146,30 @@ export async function getWeeklyReviewNotificationEligibility(
 ) {
   const window = await resolveWindow(userId, null, now)
   const utc = utcWindow(window.weekStart, window.weekEndExclusive, window.timezone)
-  const [activeDays, activityState, journalCount, habits, mediaCount, storyCount] = await Promise.all([
+  const [activeDays, activityState] = await Promise.all([
     countRetentionActiveDays(userId, window.weekStart, window.weekEndExclusive),
     getDb().select({ createdAt: retentionActivityState.createdAt }).from(retentionActivityState)
-      .where(eq(retentionActivityState.userId, userId)).get(),
-    journaledDayCount(userId, window.weekStart, window.weekEndExclusive),
-    habitFacts(userId, window.weekStart, window.weekEndExclusive),
-    mediaAddedCount(userId, utc.start, utc.end),
-    storyAddedCount(userId, utc.start, utc.end)
+      .where(eq(retentionActivityState.userId, userId)).get()
   ])
   const reliableActiveDays = activeDays >= 2 || (activityState?.createdAt && activityState.createdAt < utc.start)
     ? activeDays : null
+  const activityEligibility = weeklyReviewEligibility(reliableActiveDays, window.existing?.viewedAt)
+  if (!activityEligibility.eligible) {
+    return {
+      weekStart: window.weekStart,
+      weekEndExclusive: window.weekEndExclusive,
+      timezone: window.timezone,
+      eligibility: activityEligibility,
+      hasVisibleContent: false,
+      hasReflection: Boolean(window.existing?.note || window.existing?.selectedSourceId)
+    }
+  }
+  const [journalCount, habits, mediaCount, storyCount] = await Promise.all([
+    journaledDayCount(userId, window.weekStart, window.weekEndExclusive),
+    habitFacts(userId, window.weekStart, window.weekEndExclusive, { includeAchievements: false }),
+    mediaAddedCount(userId, utc.start, utc.end),
+    storyAddedCount(userId, utc.start, utc.end)
+  ])
   const hasVisibleContent = journalCount > 0 || habits.eligible > 0 || mediaCount > 0 || storyCount > 0
   const eligibility = weeklyReviewEligibility(reliableActiveDays, window.existing?.viewedAt, hasVisibleContent)
   if (options.materialize !== false && eligibility.eligible && !window.existing) {
@@ -152,7 +196,7 @@ export async function getWeeklyReviewNotificationEligibility(
   }
 }
 
-async function earliestContentDate(userId: string, fallback: string) {
+async function earliestRealContentWeek(userId: string) {
   const [journal, habits, events, phases] = await Promise.all([
     getDb().select({ date: sql<string | null>`min(${days.date})` }).from(days).where(and(
       eq(days.userId, userId),
@@ -168,11 +212,16 @@ async function earliestContentDate(userId: string, fallback: string) {
     getDb().select({ date: sql<string | null>`min(${storyEvents.eventDate})` }).from(storyEvents).where(eq(storyEvents.userId, userId)).get(),
     getDb().select({ date: sql<string | null>`min(${storyPhases.startDate})` }).from(storyPhases).where(eq(storyPhases.userId, userId)).get()
   ])
-  const earliest = [journal?.date, habits?.date, events?.date, phases?.date].filter(Boolean).sort()[0] ?? fallback
+  const earliest = [journal?.date, habits?.date, events?.date, phases?.date].filter(Boolean).sort()[0]
+  if (!earliest) return null
   const parsed = parseCalendarDateKey(earliest)
-  if (!parsed) return fallback
+  if (!parsed) return null
   const weekStart = parsed.subtract({ days: getDayOfWeek(parsed, 'en-US', 'sun') })
   return `${String(weekStart.year).padStart(4, '0')}-${String(weekStart.month).padStart(2, '0')}-${String(weekStart.day).padStart(2, '0')}`
+}
+
+async function earliestContentDate(userId: string, fallback: string) {
+  return await earliestRealContentWeek(userId) ?? fallback
 }
 
 async function journalItems(userId: string, start: string, end: string) {
@@ -203,7 +252,7 @@ async function journalItems(userId: string, start: string, end: string) {
         WHERE preview.user_id=${dayMedia.userId} AND preview.media_id=${dayMedia.mediaId}
           AND preview.role='preview' AND preview.status='stored')`
     ))
-    .orderBy(asc(dayMedia.dayDate), asc(dayMedia.sortOrder)).all() : []
+    .orderBy(asc(dayMedia.dayDate), asc(dayMedia.sortOrder)).limit(28).all() : []
 
   const grouped = new Map<string, WeeklyReviewChronologyItem>()
   for (const row of rows) {
@@ -213,6 +262,8 @@ async function journalItems(userId: string, start: string, end: string) {
       grouped.set(row.date, {
         ref: { kind: 'journal-day', id: row.date },
         date: row.date,
+        datePrecision: 'day',
+        dateApproximate: false,
         label: 'Journal',
         title: summary,
         description: journal || null,
@@ -264,7 +315,7 @@ async function storyItems(userId: string, startUtc: string, endUtc: string) {
         sql`EXISTS (SELECT 1 FROM media_storage_objects preview
           WHERE preview.user_id=${storyEventMedia.userId} AND preview.media_id=${storyEventMedia.mediaId}
             AND preview.role='preview' AND preview.status='stored')`))
-      .orderBy(asc(storyEventMedia.sortOrder)).all() : [],
+      .orderBy(asc(storyEventMedia.sortOrder)).limit(80).all() : [],
     phaseIds.length ? getDb().select({ ownerId: storyPhaseMedia.phaseId, id: media.id,
       mediaKind: media.mediaKind, width: media.originalWidth, height: media.originalHeight })
       .from(storyPhaseMedia).innerJoin(media, and(eq(media.userId, storyPhaseMedia.userId), eq(media.id, storyPhaseMedia.mediaId)))
@@ -275,7 +326,7 @@ async function storyItems(userId: string, startUtc: string, endUtc: string) {
         sql`EXISTS (SELECT 1 FROM media_storage_objects preview
           WHERE preview.user_id=${storyPhaseMedia.userId} AND preview.media_id=${storyPhaseMedia.mediaId}
             AND preview.role='preview' AND preview.status='stored')`))
-      .orderBy(asc(storyPhaseMedia.sortOrder)).all() : []
+      .orderBy(asc(storyPhaseMedia.sortOrder)).limit(80).all() : []
   ])
   const mediaFor = (ownerId: string, rows: typeof eventMedia) => rows.filter(row => row.ownerId === ownerId).slice(0, 4).map(row => ({
     id: row.id,
@@ -288,25 +339,31 @@ async function storyItems(userId: string, startUtc: string, endUtc: string) {
   return [
     ...events.map((item): WeeklyReviewChronologyItem => ({
       ref: { kind: 'story-event', id: item.id }, date: item.eventDate, label: 'Added to My Story',
+      datePrecision: item.eventDatePrecision as 'day' | 'month' | 'year', dateApproximate: item.eventDateApproximate,
       title: item.title, description: semanticPlainText(item.description) || null, media: mediaFor(item.id, eventMedia)
     })),
     ...phases.map((item): WeeklyReviewChronologyItem => ({
       ref: { kind: 'story-phase', id: item.id }, date: item.startDate, label: 'Added to My Story',
+      datePrecision: item.startDatePrecision as 'day' | 'month' | 'year', dateApproximate: item.startDateApproximate,
       title: item.title, description: semanticPlainText(item.description) || null, media: mediaFor(item.id, phaseMedia)
     }))
   ]
 }
 
-async function habitFacts(userId: string, start: string, endExclusive: string) {
-  const allHabits = await listHabits(userId)
-  const entries = await listHabitEntriesBulk(userId, allHabits.map(item => item.id), { from: start, to: endExclusive })
-  const entriesByHabit = new Map<string, typeof entries>()
-  for (const entry of entries) entriesByHabit.set(entry.habitId, [...(entriesByHabit.get(entry.habitId) ?? []), entry])
-  const entryRecord = Object.fromEntries(entriesByHabit)
-  let eligible = 0
-  let completed = 0
-  for (const habit of allHabits) {
-    const configs = await listHabitConfigVersions(userId, habit.id)
+async function habitFacts(
+  userId: string,
+  start: string,
+  endExclusive: string,
+  options: { includeAchievements?: boolean } = {}
+) {
+  const [allHabits, preferences] = await Promise.all([listHabits(userId), fetchUserPreferences(userId)])
+  const periodOptions = { weekStartsOn: preferences.prefs.weekStartsOn }
+  const histories = await Promise.all(allHabits.map(async habit => ({
+    habit,
+    configs: await listHabitConfigVersions(userId, habit.id)
+  })))
+  const periods: Array<{ habit: typeof allHabits[number], config: ReturnType<typeof resolveHabitConfigForDate>, start: string, end: string }> = []
+  for (const { habit, configs } of histories) {
     const seen = new Set<string>()
     let cursor = parseCalendarDateKey(start)!
     const end = parseCalendarDateKey(endExclusive)!
@@ -314,24 +371,60 @@ async function habitFacts(userId: string, start: string, endExclusive: string) {
       const key = `${String(cursor.year).padStart(4, '0')}-${String(cursor.month).padStart(2, '0')}-${String(cursor.day).padStart(2, '0')}`
       const config = resolveHabitConfigForDate(configs, key, habit.currentConfig)
       const historicalHabit = habitWithConfig(habit, config)
-      const bounds = getHabitPeriodBounds(historicalHabit, key)
+      const bounds = getHabitPeriodBounds(historicalHabit, key, periodOptions)
       const identity = `${habit.id}:${config?.id ?? 'none'}:${bounds.start}:${bounds.end}`
+      const endConfig = resolveHabitConfigForDate(configs, bounds.end, habit.currentConfig)
+      const archivedOn = habit.archivedAt?.slice(0, 10) ?? null
       if (!seen.has(identity) && bounds.end >= start && bounds.end < endExclusive
-        && bounds.end >= habit.startDate && (!habit.endDate || bounds.start <= habit.endDate)) {
+        && bounds.start >= habit.startDate
+        && (!habit.endDate || bounds.end <= habit.endDate)
+        && (!archivedOn || bounds.end < archivedOn)
+        && endConfig?.id === config?.id) {
         seen.add(identity)
-        const status = getHabitPeriodStatus(historicalHabit, entriesByHabit.get(habit.id) ?? [], bounds.end)
-        if (status.required != null) {
-          eligible += 1
-          if (status.satisfied === true && status.hasReports) completed += 1
-        }
+        periods.push({ habit, config, start: bounds.start, end: bounds.end })
       }
       cursor = cursor.add({ days: 1 })
+    }
+  }
+  const periodStart = periods.map(item => item.start).sort()[0] ?? start
+  const periodEntries = await listHabitEntriesBulk(userId, allHabits.map(item => item.id), {
+    from: periodStart,
+    to: endExclusive
+  })
+  const entriesByHabit = new Map<string, typeof periodEntries>()
+  for (const entry of periodEntries) entriesByHabit.set(entry.habitId, [...(entriesByHabit.get(entry.habitId) ?? []), entry])
+  let eligible = 0
+  let completed = 0
+  for (const period of periods) {
+    const status = getHabitPeriodStatus(
+      habitWithConfig(period.habit, period.config),
+      entriesByHabit.get(period.habit.id) ?? [],
+      period.end,
+      periodOptions
+    )
+    if (status.required != null) {
+      eligible += 1
+      if (status.satisfied === true && status.hasReports) completed += 1
+    }
+  }
+  let achievements: ReturnType<typeof habitAchievementsForWindow> = []
+  if (options.includeAchievements !== false) {
+    const achievementEntries = await listHabitEntriesBulk(userId, allHabits.map(item => item.id), {
+      to: endExclusive,
+      limit: WEEKLY_REVIEW_MAX_ACHIEVEMENT_REPORTS + 1
+    })
+    if (achievementEntries.length <= WEEKLY_REVIEW_MAX_ACHIEVEMENT_REPORTS) {
+      const achievementEntriesByHabit = new Map<string, typeof achievementEntries>()
+      for (const entry of achievementEntries) {
+        achievementEntriesByHabit.set(entry.habitId, [...(achievementEntriesByHabit.get(entry.habitId) ?? []), entry])
+      }
+      achievements = habitAchievementsForWindow(allHabits, Object.fromEntries(achievementEntriesByHabit), start, endExclusive)
     }
   }
   return {
     eligible,
     completed,
-    achievements: habitAchievementsForWindow(allHabits, entryRecord, start, endExclusive)
+    achievements
   }
 }
 
@@ -414,6 +507,8 @@ export async function getWeeklyReview(
   const achievements = habits.achievements.map((item): WeeklyReviewChronologyItem => ({
     ref: { kind: 'habit-achievement', id: item.sourceId },
     date: item.date,
+    datePrecision: 'day',
+    dateApproximate: false,
     label: 'Habit achievement',
     title: item.habitTitle,
     description: `${item.headline} ${item.metricLabel}`,
@@ -425,7 +520,7 @@ export async function getWeeklyReview(
   const selectedRef = stored?.selectedSourceKind && stored.selectedSourceId
     ? { kind: stored.selectedSourceKind, id: stored.selectedSourceId } as WeeklyReviewSourceRef
     : null
-  const selectedAvailable = Boolean(selectedRef && chronology.some(item => sourceRefKey(item.ref) === sourceRefKey(selectedRef)))
+  const selectedAvailable = await selectedSourceExists(userId, selectedRef)
   const result = {
     version: 1 as const,
     weekStart: window.weekStart,
@@ -443,7 +538,7 @@ export async function getWeeklyReview(
     },
     chronology,
     history,
-    reflection: stored && (stored.note || selectedRef) ? {
+    reflection: stored ? {
       note: stored.note,
       selectedSource: selectedRef,
       selectedSourceAvailable: selectedAvailable,
@@ -456,8 +551,13 @@ export async function getWeeklyReview(
   return weeklyReviewSchema.parse(result)
 }
 
-export async function saveWeeklyReviewReflection(userId: string, input: SaveWeeklyReviewReflection) {
-  const review = await getWeeklyReview(userId, { weekStart: input.weekStart, markViewed: false })
+export async function saveWeeklyReviewReflection(
+  userId: string,
+  input: SaveWeeklyReviewReflection,
+  options: { now?: Date } = {}
+) {
+  const now = options.now ?? new Date()
+  const review = await getWeeklyReview(userId, { weekStart: input.weekStart, markViewed: false, now })
   const current = await getDb().select().from(weeklyReviews).where(and(
     eq(weeklyReviews.userId, userId), eq(weeklyReviews.weekStart, input.weekStart)
   )).get()
@@ -475,17 +575,17 @@ export async function saveWeeklyReviewReflection(userId: string, input: SaveWeek
       || (current.selectedSourceKind === input.selectedSource.kind && current.selectedSourceId === input.selectedSource.id)
     if (!permitted) throw createError({ statusCode: 400, statusMessage: 'Choose an item from this review.' })
   }
-  const now = new Date().toISOString()
+  const nowText = now.toISOString()
   const updated = await getDb().update(weeklyReviews).set({
     note: input.note,
     selectedSourceKind: input.selectedSource?.kind ?? null,
     selectedSourceId: input.selectedSource?.id ?? null,
     reflectionRevision: current.reflectionRevision + 1,
-    updatedAt: now
+    updatedAt: nowText
   }).where(and(
     eq(weeklyReviews.userId, userId), eq(weeklyReviews.weekStart, input.weekStart),
     eq(weeklyReviews.reflectionRevision, input.expectedRevision)
   )).returning({ revision: weeklyReviews.reflectionRevision }).get()
   if (!updated) throw createError({ statusCode: 409, statusMessage: 'This reflection changed elsewhere.' })
-  return await getWeeklyReview(userId, { weekStart: input.weekStart, markViewed: false })
+  return await getWeeklyReview(userId, { weekStart: input.weekStart, markViewed: false, now })
 }
