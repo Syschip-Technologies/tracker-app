@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
+import './notification-retention-client.test'
 import { createEvent as createH3Event } from 'h3'
 import { compileScript, compileTemplate, parse as parseVueSfc } from 'vue/compiler-sfc'
 import { createClient } from '@libsql/client'
@@ -41,6 +42,7 @@ import { getWeeklyReview, getWeeklyReviewNotificationEligibility, saveWeeklyRevi
 import { fetchResurfacingCard } from '../server/db/repositories/home'
 import {
   createReminderSchedule,
+  deleteReminderSchedule,
   ensureReminderAccountSettings,
   listReminderSchedules,
   updateReminderAccountSettings,
@@ -52,7 +54,7 @@ import { createEvent, createPhase, updateEvent, updatePhase } from '../server/db
 import { habitEntryMutationChangesReport, habitEntryMutationIncludesReport } from '../lib/domain/habits'
 import { upsertPushDeviceToken } from '../server/db/repositories/pushDeviceTokens'
 import { evaluateAndDispatchReminders, setReminderSenderForTesting } from '../server/utils/reminderScheduler'
-import { reserveReminderSubmission } from '../server/db/repositories/reminderDelivery'
+import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '../server/db/repositories/reminderDelivery'
 import notificationResolverHandler from '../server/api/notifications/occurrences/[id].get'
 import notificationObservationHandler from '../server/api/notifications/occurrences/[id]/observe.post'
 import weeklyReviewHandler from '../server/api/reviews/weekly/index.get'
@@ -977,6 +979,118 @@ test('reactivation sends only exact day three and seven, deduplicates, and skips
   }
 })
 
+test('habit reminders and daily check-ins use the account week-start preference', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-13T20:30:00Z')
+    for (const kind of ['habit', 'checkin'] as const) {
+      const userId = `monday-${kind}`
+      await enableAccount(db, userId)
+      await grantProjectedPro(db, userId)
+      await db.client.execute({ sql: 'INSERT INTO user_preferences(user_id,prefs,updated_at) VALUES (?,?,?)',
+        args: [userId, JSON.stringify({ weekStartsOn: 1 }), now.toISOString()] })
+      const habit = await createHabit(userId, { ...dailyHabit('Weekly'), config: {
+        trackingMode: 'boolean', direction: 'at-least', boolean: { count: 1, oncePerDay: false, interval: 1, unit: 'week' }
+      } })
+      assert.ok(habit)
+      await createHabitEntry(userId, habit.id, { entryDate: '2026-09-07', valueCount: 1 })
+      await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,color,created_at,updated_at)
+        VALUES (?,'2026-09-13','Today captured','none',?,?)`, args: [userId, now.toISOString(), now.toISOString()] })
+      await dueSchedule(db, userId, { kind, ...(kind === 'habit' ? { habitId: habit.id } : {}),
+        destination: kind === 'habit' ? 'habits' : 'home', time: '20:30', daysOfWeek: [0,1,2,3,4,5,6], timezone: 'UTC' }, now)
+    }
+    let sends = 0
+    setReminderSenderForTesting((async () => { sends += 1; return { ok: true, messageId: 'unexpected' } }) as any)
+    await evaluateAndDispatchReminders(undefined, now)
+    assert.equal(sends, 0)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('reactivation delivers its selected memory while automatic memories are paused', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'reactivation-memory'
+    const now = new Date('2026-09-13T20:30:00.000Z')
+    await enableAccount(db, userId, { reactivation: true })
+    await recordRetentionActivity(userId, { actionKind: 'journal', now: new Date('2026-09-10T12:00:00Z') })
+    await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+      VALUES (?,'2025-09-13','A memory','A meaningful day with enough remembered detail to make this moment worth revisiting together one year later.','none',?,?)`,
+      args: [userId, now.toISOString(), now.toISOString()] })
+    await dueSchedule(db, userId, { kind: 'resurfacing', destination: 'home', time: '20:30',
+      daysOfWeek: [0,1,2,3,4,5,6], timezone: 'UTC' }, now)
+    const messages: any[] = []
+    setReminderSenderForTesting((async (_event: unknown, message: unknown) => {
+      messages.push(message)
+      return { ok: true, messageId: 'memory' }
+    }) as any)
+    assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 1)
+    assert.deepEqual(messages.map(message => [message.data.kind, message.data.destination, message.data.date]),
+      [['reactivation', 'journal', '2025-09-13']])
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('schedule edits and deletion preserve the uncertain submission boundary', async () => {
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-13T20:30:00Z')
+    for (const action of ['edit', 'delete']) {
+      const pending = await insertPendingCheckin(db, `uncertain-${action}`, now)
+      await db.client.execute({ sql: `UPDATE reminder_delivery_outbox
+        SET status='processing',submitted_at=?,lease_token='lease',lease_expires_at=? WHERE id=?`,
+        args: [now.toISOString(), now.toISOString(), pending.occurrenceId] })
+      if (action === 'edit') await updateReminderSchedule('uncertain-edit', pending.schedule.id, { time: '21:00' }, { now })
+      else await deleteReminderSchedule('uncertain-delete', pending.schedule.id)
+      await recoverUnknownReminderSubmissions(now)
+      assert.deepEqual((await db.client.execute({ sql: `SELECT status,diagnostic_code,submitted_at
+        FROM reminder_delivery_outbox WHERE id=?`, args: [pending.occurrenceId] })).rows[0], {
+        status: 'unknown', diagnostic_code: 'submission_worker_lost', submitted_at: now.toISOString()
+      })
+    }
+  } finally { db.close() }
+})
+
+test('action and preference analytics remain distinct across accounts at the same instant', async () => {
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-13T12:00:00Z')
+    for (const userId of ['analytics-a', 'analytics-b']) {
+      await recordRetentionActivity(userId, { actionKind: 'journal', now })
+      await updateReminderAccountSettings(userId, { deliveryOptIn: true }, { now })
+    }
+    const rows = await db.client.execute(`SELECT event_name,count(*) AS n FROM billing_analytics_outbox
+      WHERE event_name IN ('retention_action_completed','notification_preference_changed') GROUP BY event_name ORDER BY event_name`)
+    assert.deepEqual(rows.rows, [{ event_name: 'notification_preference_changed', n: 2 }, { event_name: 'retention_action_completed', n: 2 }])
+  } finally { db.close() }
+})
+
+test('carry-forward memory reads current source content and cannot resurrect deleted text', async () => {
+  const db = await setup()
+  try {
+    const stamp = '2026-09-13T12:00:00Z'
+    await ensureReminderAccountSettings('carry-current')
+    await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+      VALUES ('carry-current','2025-09-13','Memory','A long remembered moment worth revisiting together one year later, with enough detail to qualify as a real memory.','none',?,?)`, args: [stamp, stamp] })
+    assert.ok(await fetchResurfacingCard('carry-current', '2026-09-13'))
+    assert.ok(await fetchResurfacingCard('carry-current', '2026-09-14'))
+    await db.client.execute("DELETE FROM days WHERE user_id='carry-current'")
+    assert.equal(await fetchResurfacingCard('carry-current', '2026-09-14'), null)
+  } finally { db.close() }
+})
+
 test('re-enabling delivery and changing check-in time only schedule future inactivity stages', async () => {
   const db = await setup()
   try {
@@ -1472,6 +1586,24 @@ test('weekly review distinguishes journal text, media-only days, additions, and 
     await db.client.execute("UPDATE media_storage_objects SET status='pending_delete' WHERE media_id='stale-image' AND role='original'")
     const summary = await getWeeklyReviewNotificationEligibility(userId, now, { materialize: false })
     assert.equal(summary.eligibility.eligible, true)
+    const queries: string[] = []
+    const tracedClient = new Proxy(db.client, { get(target, key) {
+      if (key === 'execute') return (input: any) => {
+        queries.push(typeof input === 'string' ? input : input.sql)
+        return target.execute(input)
+      }
+      const value = Reflect.get(target, key)
+      return typeof value === 'function' ? value.bind(target) : value
+    } })
+    setDbClientForTesting(drizzle(tracedClient, { schema }) as any)
+    const exactWeek = await getWeeklyReviewNotificationEligibility(userId, new Date('2026-09-20T10:00:00Z'), {
+      weekStart: summary.weekStart, materialize: false
+    })
+    assert.equal(exactWeek.weekStart, '2026-09-06')
+    assert.equal(exactWeek.eligibility.eligible, true)
+    assert.equal(queries.some(query => /"value_count"|"value_number"|"original_pathname"/.test(query)), false,
+      'notification revalidation must not hydrate habit reports or private media')
+    setDbClientForTesting(drizzle(db.client, { schema }) as any)
     const review = await getWeeklyReview(userId, { now, markViewed: false })
     assert.deepEqual([review.weekStart, review.weekEndExclusive], ['2026-09-06', '2026-09-13'])
     await db.client.execute("UPDATE reminder_account_settings SET timezone='America/Los_Angeles' WHERE user_id='reviewer'")

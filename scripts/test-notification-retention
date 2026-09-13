@@ -12,6 +12,8 @@ node_modules/.bin/esbuild tests/notification-retention.test.ts \
   --format=cjs \
   --external:@libsql/client \
   --external:vue/compiler-sfc \
+  --external:vue \
+  --external:typescript \
   --alias:#imports=./tests/support/nuxt-imports.ts \
   --alias:#supabase/server=./tests/support/supabase-server.ts \
   --alias:hub:blob=./tests/support/hub-blob.ts \

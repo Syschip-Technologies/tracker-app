@@ -140,7 +140,7 @@ export async function recordRetentionActivity(
     await Promise.all([
       captureNotificationAttributedAction(userId, input.actionKind, now),
       enqueueBillingAnalytics(userId, 'retention_action_completed',
-        `retention-action:${input.actionKind}:${nowText}`, { action_kind: input.actionKind }).catch(() => undefined)
+        `retention-action:${userId}:${input.actionKind}:${nowText}`, { action_kind: input.actionKind }).catch(() => undefined)
     ])
   }
   return recorded ? { recorded: true, localDate: day } : { recorded: false, coalesced: true }
@@ -212,7 +212,9 @@ export async function processRetentionActivityIntents(
         updatedAt: nowText
       }).where(and(
         eq(retentionActivityIntents.id, claimed.id),
-        eq(retentionActivityIntents.leaseToken, leaseToken)
+        eq(retentionActivityIntents.leaseToken, leaseToken),
+        sql`NOT EXISTS (SELECT 1 FROM account_lifecycle lifecycle
+          WHERE lifecycle.user_id=${retentionActivityIntents.userId} AND lifecycle.state!='active')`
       )).run()
       deferred += 1
       console.warn('[retention] activity intent deferred', {

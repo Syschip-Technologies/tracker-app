@@ -57,8 +57,8 @@ const aspectRatio = (width: number | null | undefined, height: number | null | u
   </div>
   <div v-else-if="review" class="space-y-5">
     <nav class="flex items-center justify-between gap-3" aria-label="Review week navigation">
-      <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-left" :disabled="!canPrevious" @click="emit('previous')">Previous week</UButton>
-      <UButton color="neutral" variant="ghost" trailing-icon="i-lucide-chevron-right" :disabled="!canNext" @click="emit('next')">Next week</UButton>
+      <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-left" :disabled="saving || !canPrevious" @click="emit('previous')">Previous week</UButton>
+      <UButton color="neutral" variant="ghost" trailing-icon="i-lucide-chevron-right" :disabled="saving || !canNext" @click="emit('next')">Next week</UButton>
     </nav>
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -124,7 +124,7 @@ const aspectRatio = (width: number | null | undefined, height: number | null | u
           </div>
         </template>
       </UAlert>
-      <div class="flex justify-end"><UButton color="primary" :loading="saving" @click="emit('save')">Save reflection</UButton></div>
+      <div class="flex justify-end"><UButton color="primary" :loading="saving" :disabled="conflict" @click="emit('save')">Save reflection</UButton></div>
     </section>
 
     <div class="text-center"><UButton to="/app" color="neutral" variant="ghost">Go to Today</UButton></div>

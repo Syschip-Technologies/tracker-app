@@ -1,6 +1,6 @@
 # T0031 - Notifications, Weekly Review, and Resurfacing Retention
 
-Status: Reopened after review; Part 2 corrections required
+Status: Implementation reviewed and corrected; focused checks passed; external release qualification pending
 Owner: One worker, implemented in the ordered stages below
 Baseline: Root repository inspected 2026-09-12; extends the existing T0029 reminder foundation and T0030 account-data lifecycle.
 
@@ -285,4 +285,13 @@ Retention/behavior-design guidance applied: make the reward actual personal hist
 
 ## Worker Completion Report
 
-Update this ticket with changed owners, focused test command/results, migration/runbook locations, meaningful deviations and unresolved release prerequisites. Keep implementation completion distinct from external native/provider qualification. Do not claim downstream retention improvement without observed cohort data.
+Final review of Part 2 (`4b4a49981`) completed 2026-09-13 in slot `w5`. Remaining corrections were implemented directly; no further worker continuation is required for the reviewed implementation scope.
+
+- Retained the atomic outbox submission boundary, additive migrations, durable activity-intent queue, bounded review readers, and shared web/mobile composition. No new provider, product policy, or architectural owner was introduced.
+- Fixed inactivity-memory revalidation incorrectly applying the automatic-memory pause, account week-start handling in habit/check-in eligibility, and schedule edit/delete/expiry suppression overwriting uncertain submitted work. Activity intents run before minute scheduling; deletion races cannot requeue inactive-account intents.
+- Revalidated carried-forward memories against current sources rather than reviving deleted cached text. Stored-media checks exclude unavailable attachments; report-cap overflow omits uncertain habit candidates; mixed historical configurations no longer fabricate achievements. Saved reflections remain reachable after source deletion. Stored-week notification revalidation uses the lightweight exact-week reader without loading report values or full review media.
+- Fixed reflection typing loss during conflict recovery, overlapping saves, stale owner/week responses, and imprecise Story dates. Conflict recovery requires an explicit choice before saving; week controls pause during saves.
+- Coalesced native taps through durable observation/resolution, fenced async session/results by account generation and deletion epoch, and mark replay completion only after successful work. Foreground reporting handles native background/resume and Today transitions without counting same-account auth refresh. Optional native-listener failure cannot interrupt mounting.
+- Scoped action/preference analytics deduplication by account and completed the activity-intent/resurfacing-suppression ownership registry.
+- Verification: `pnpm -s test:notification-retention` passed **49/49**, covering real client-script behavior for editing, delayed saves, repeated taps, account changes, foreground transitions and resume; SQLite migration chains and repository/scheduler transitions; and deterministic SFC/design contracts. `git diff --check` passed. The inspected final slot-log tail contained no new relevant errors or warnings.
+- Read-only w5 schema inspection found none of `weekly_reviews`, `retention_source_exposures`, or `retention_activity_intents`. Apply migrations through `0036`, then `0037`, following `docs/notification-retention-runbook.md` before runtime qualification. No live migrations, provider activation, physical-device checks, browser inspection, broad build/lint/typecheck, landing gate, sync, or PR were performed. External release prerequisites and downstream retention improvement are not claimed complete.

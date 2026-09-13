@@ -1147,6 +1147,12 @@ async function loadPastDaySources(
     .where(and(
       eq(dayMedia.userId, userId),
       lt(dayMedia.dayDate, forDate),
+      sql`EXISTS (SELECT 1 FROM media_storage_objects original
+        WHERE original.user_id=${media.userId} AND original.media_id=${media.id}
+          AND original.role='original' AND original.status='stored')`,
+      sql`EXISTS (SELECT 1 FROM media_storage_objects preview
+        WHERE preview.user_id=${media.userId} AND preview.media_id=${media.id}
+          AND preview.role='preview' AND preview.status='stored')`,
       options.sourceMonthDays ? inArray(dayMedia.dayDate, dayRows.map(row => row.date)) : undefined
     ))
     .orderBy(asc(dayMedia.dayDate), asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
@@ -1484,7 +1490,10 @@ function buildCarryForwardCandidate(
   };
 }
 
-function buildCarryForwardCandidates(recentCaches: DailyCacheRow[], forDate: string, seenKeys: Set<string>): InternalCandidate[] {
+function buildCarryForwardCandidates(
+  recentCaches: DailyCacheRow[], forDate: string, seenKeys: Set<string>,
+  rehydrate: (payload: ResurfacingCardPayload, shownDate: string) => ResurfacingCardPayload | null
+): InternalCandidate[] {
   const candidates: InternalCandidate[] = [];
   const seenCandidateKeys = new Set<string>();
 
@@ -1498,7 +1507,9 @@ function buildCarryForwardCandidates(recentCaches: DailyCacheRow[], forDate: str
     if (!payload.resurfacingKey || seenKeys.has(payload.resurfacingKey)) continue;
     if (seenCandidateKeys.has(payload.resurfacingKey)) continue;
 
-    const candidate = buildCarryForwardCandidate(payload, row.forDate, forDate);
+    const current = rehydrate(payload, row.forDate);
+    if (!current || current.sourceKind !== payload.sourceKind || current.sourceDate !== payload.sourceDate) continue;
+    const candidate = buildCarryForwardCandidate({ ...current, resurfacingKey: payload.resurfacingKey }, row.forDate, forDate);
     if (!candidate) continue;
 
     seenCandidateKeys.add(payload.resurfacingKey);
@@ -2055,7 +2066,18 @@ async function selectResurfacingCard(
     }
   }
 
-  candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys)
+  candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys, (payload, shownDate) => {
+    if (payload.sourceKind === 'journal-day' || payload.sourceKind === 'media-day') {
+      const source = daySources.find(item => item.sourceId === payload.sourceId);
+      return source ? buildJournalCandidate(source, shownDate, payload.lookbackKind, 'non-exact')?.card ?? null : null;
+    }
+    if (payload.sourceKind === 'story-event') {
+      const source = eventSources.find(item => item.sourceId === payload.sourceId);
+      return source ? buildEventCandidate(source, shownDate, payload.lookbackKind, 'non-exact').card : null;
+    }
+    const source = phaseStartSources.find(item => item.sourceId === payload.sourceId);
+    return source ? buildPhaseStartCandidate(source, shownDate, payload.lookbackKind, 'non-exact').card : null;
+  })
     .filter(candidate => !isExcludedResurfacingSource(exclusions, candidate.sourceKind, candidate.sourceId)));
 
   if (frozenAllowed && frozenSnapshot) {
@@ -2094,7 +2116,7 @@ async function selectResurfacingCard(
  * frozen selection and exclusions without loading dashboard cards or initializing
  * first-load preferences. Callers must never treat fetching as a view. */
 export async function fetchResurfacingCard(userId: string, forDate: string) {
-  const sourceMonthDays = resurfacingSourceMonthDays(forDate);
+  const sourceMonthDays = [...new Set([0, -1, -2].flatMap(offset => resurfacingSourceMonthDays(addDays(forDate, offset))))];
   const [dismissed, exclusions, daySources, events, phases, habitRows, recentSources] = await Promise.all([
     isResurfacingDismissedForDate(userId, forDate),
     readResurfacingExclusionKeys(userId),
@@ -2115,7 +2137,8 @@ export async function fetchResurfacingCard(userId: string, forDate: string) {
     return result;
   }, {});
   return await selectResurfacingCard(
-    userId, forDate, daySources, events, phases, habitRows, byHabit, exclusions,
+    userId, forDate, daySources, events, phases,
+    entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : habitRows, byHabit, exclusions,
     { excludedSourceIdentities: recentSources, preserveFrozenSelection: true }
   );
 }
@@ -2150,7 +2173,8 @@ export async function fetchWeeklyReviewHistoryCard(
   const allowedLookbackKinds = new Set<ResurfacingLookbackKind>(['exact-year', 'elapsed-anniversary', 'week-year']);
   for (const date of reviewDates) {
     const card = await selectResurfacingCard(
-      userId, date, daySources, events, phases, habitRows, byHabit, exclusions,
+      userId, date, daySources, events, phases,
+      entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : habitRows, byHabit, exclusions,
       { persistDailySelection: false, excludedSourceIdentities, allowedLookbackKinds, preserveFrozenSelection: false }
     );
     if (card && !cards.some(item => item.sourceId === card.sourceId)) cards.push(card);

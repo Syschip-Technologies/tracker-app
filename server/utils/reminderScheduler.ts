@@ -15,13 +15,14 @@ import {
 import { getBillingRuntimeState, getProjectedPlan, syncBillingRuntimeProjection } from '~~/server/db/repositories/billing';
 import { getHabit, listHabitConfigVersions, listHabitEntries, listHabits } from '~~/server/db/repositories/habits';
 import { fetchResurfacingCard } from '~~/server/db/repositories/home';
+import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { listEnabledPushDeviceTokens, revokePushDeviceToken } from '~~/server/db/repositories/pushDeviceTokens';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
 import { isHabitScheduledOnDate } from '~~/lib/domain/homeHabits';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
 import { isPushEligibleResurfacingCard } from '~~/lib/domain/home';
-import { getWeeklyReview, getWeeklyReviewNotificationEligibility } from '~~/server/db/repositories/weeklyReviews';
+import { getWeeklyReviewNotificationEligibility } from '~~/server/db/repositories/weeklyReviews';
 import { semanticPlainText } from '~~/lib/domain/weeklyReview';
 import {
   MAX_DAILY_DELIVERIES_BUDGET,
@@ -106,6 +107,7 @@ async function accountDeliveryEnabled(userId: string) {
 
 async function checkinEligible(userId: string, date: string, now: Date): Promise<Evaluation> {
   const db = getDb();
+  const periodOptions = { weekStartsOn: (await fetchUserPreferences(userId)).prefs.weekStartsOn };
   const [day, media] = await Promise.all([
     db.select({
       text: days.text,
@@ -130,12 +132,12 @@ async function checkinEligible(userId: string, date: string, now: Date): Promise
       const configs = await listHabitConfigVersions(userId, storedHabit.id);
       const habit = habitWithConfig(storedHabit, resolveHabitConfigForDate(configs, date, storedHabit.currentConfig));
       if (!isHabitScheduledOnDate(habit, date)) return false;
-      const bounds = getHabitPeriodBounds(habit, date);
+      const bounds = getHabitPeriodBounds(habit, date, periodOptions);
       const entries = await listHabitEntries(userId, habit.id, { from: bounds.start, to: bounds.end });
-      const status = getHabitPeriodStatus(habit, entries, date);
+      const status = getHabitPeriodStatus(habit, entries, date, periodOptions);
       if (status.required == null) return false;
       const atMost = String(habit.currentConfig?.direction ?? '').replace('_', '-').includes('most');
-      const todayStatus = getHomeHabitStatusSummary(habit, entries, date);
+      const todayStatus = getHomeHabitStatusSummary(habit, entries, date, periodOptions);
       return atMost ? !status.hasReports && todayStatus.needsAttention : todayStatus.needsAttention;
     }))).some(Boolean);
   return hasContent && !activeHabits
@@ -152,14 +154,15 @@ async function habitEligible(schedule: ScheduleRow, date: string): Promise<Evalu
   const configs = await listHabitConfigVersions(schedule.userId, storedHabit.id);
   const habit = habitWithConfig(storedHabit, resolveHabitConfigForDate(configs, date, storedHabit.currentConfig));
   if (!isHabitScheduledOnDate(habit, date)) return { eligible: false, code: 'habit_not_active_or_due' };
-  const bounds = getHabitPeriodBounds(habit, date);
+  const periodOptions = { weekStartsOn: (await fetchUserPreferences(schedule.userId)).prefs.weekStartsOn };
+  const bounds = getHabitPeriodBounds(habit, date, periodOptions);
   const entries = await listHabitEntries(schedule.userId, schedule.habitId, {
     from: bounds.start,
     to: bounds.end
   });
-  const status = getHabitPeriodStatus(habit, entries, date);
+  const status = getHabitPeriodStatus(habit, entries, date, periodOptions);
   const atMost = String(habit.currentConfig?.direction ?? '').replace('_', '-').includes('most');
-  const todayStatus = getHomeHabitStatusSummary(habit, entries, date);
+  const todayStatus = getHomeHabitStatusSummary(habit, entries, date, periodOptions);
   const actionable = status.required != null
     && (atMost ? !status.hasReports && todayStatus.needsAttention : todayStatus.needsAttention);
   if (!actionable) {
@@ -688,11 +691,9 @@ async function evaluateStoredSchedule(schedule: ScheduleRow, payload: ReminderOu
   if (!payload.weekStart || await getProjectedPlan(schedule.userId, now.toISOString()) !== 'pro') {
     return { eligible: false, code: 'pro_required' };
   }
-  const review = await getWeeklyReview(schedule.userId, {
+  const review = await getWeeklyReviewNotificationEligibility(schedule.userId, now, {
     weekStart: payload.weekStart,
-    markViewed: false,
-    materialize: false,
-    now
+    materialize: false
   }).catch((error: any) => {
     if (error?.statusCode === 400 || error?.statusCode === 404) return null;
     throw error;
@@ -708,8 +709,8 @@ async function reactivationPayloadEligible(row: OutboxRow, payload: ReminderOutb
   const settings = await getDb().select().from(reminderAccountSettings).where(eq(reminderAccountSettings.userId, row.userId)).get();
   if (!state || state.cycleGeneration !== payload.activityGeneration || !settings?.reactivationEnabled) return false;
   if (payload.weekStart) {
-    const review = await getWeeklyReview(row.userId, {
-      weekStart: payload.weekStart, markViewed: false, materialize: false, now
+    const review = await getWeeklyReviewNotificationEligibility(row.userId, now, {
+      weekStart: payload.weekStart, materialize: false
     }).catch((error: any) => {
       if (error?.statusCode === 400 || error?.statusCode === 404) return null;
       throw error;
@@ -723,7 +724,9 @@ async function reactivationPayloadEligible(row: OutboxRow, payload: ReminderOutb
       eq(reminderSchedules.enabled, 1)
     )).limit(1).get();
     if (!schedule) return false;
-    const memory = await evaluateSchedule(schedule, now, payload.resurfacingKey);
+    // Reactivation replaces automatic memories during a break; source policy
+    // still applies, but the automatic category's inactivity pause does not.
+    const memory = await resurfacingEligible(schedule, payload.localDate, payload.resurfacingKey);
     return memory.eligible
       && memory.sourceIdentity === payload.sourceIdentity
       && memory.sourceKind === payload.sourceKind;
@@ -963,7 +966,8 @@ async function dispatchOutbox(now: Date) {
     updatedAt: now.toISOString()
   }).where(and(
     sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
-    lte(reminderDeliveryOutbox.expiresAt, now.toISOString())
+    lte(reminderDeliveryOutbox.expiresAt, now.toISOString()),
+    sql`${reminderDeliveryOutbox.submittedAt} IS NULL`
   )).run();
   void expired;
 

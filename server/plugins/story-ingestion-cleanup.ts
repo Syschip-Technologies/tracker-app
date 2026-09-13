@@ -16,8 +16,10 @@ async function runMinuteWork() {
     const results = await Promise.allSettled([
       processDueRevenueCatInboxEvents(20),
       reconcileDueEntitlements(10),
-      processRetentionActivityIntents(),
-      evaluateAndDispatchReminders(),
+      (async () => {
+        await processRetentionActivityIntents();
+        return evaluateAndDispatchReminders();
+      })(),
       deliverDueBillingAnalytics(25)
     ]);
     const failures = results.filter(result => result.status === 'rejected');
