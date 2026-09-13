@@ -2,6 +2,7 @@ import { createError, readBody } from 'h3';
 import { updateHabitEntry } from '~~/server/db/repositories/habits';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { habitEntryUpdateSchema } from '~~/lib/domain/habits';
+import { recordRetentionActivity } from '~~/server/db/repositories/retentionActivity';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -17,5 +18,6 @@ export default defineEventHandler(async (event) => {
   if (!entry) {
     throw createError({ statusCode: 404, statusMessage: 'Entry not found' });
   }
+  await Promise.allSettled([recordRetentionActivity(userId, { actionKind: 'habit' })]);
   return entry;
 });

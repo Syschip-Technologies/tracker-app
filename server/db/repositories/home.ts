@@ -32,6 +32,7 @@ import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { fetchUserPreferences, upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { parseImageDimensions } from '~~/server/utils/imageDimensions';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
+import { listRecentRetentionSourceIdentities } from './retentionActivity';
 import { getDb } from '../client';
 import {
   dayMedia,
@@ -883,6 +884,23 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
 function isMajorHabitMilestone(source: HabitMilestoneSource): boolean {
   if (source.milestoneKind === 'streak' || source.milestoneKind === 'success-streak') return source.threshold >= 50;
   return source.threshold >= 100;
+}
+
+export function habitAchievementsForWindow(
+  habits: Habit[],
+  entriesByHabitId: Record<string, HabitEntry[]>,
+  start: string,
+  endExclusive: string
+) {
+  return buildHabitMilestoneSources(habits, entriesByHabitId, endExclusive)
+    .filter(source => source.date >= start && source.date < endExclusive)
+    .map(source => ({
+      sourceId: source.sourceId,
+      date: source.date,
+      headline: source.headline,
+      habitTitle: source.habitTitle,
+      metricLabel: habitAchievementLabel(source)
+    }));
 }
 
 function recentHabitLookbacksForSource(sourceDate: string, forDate: string, hasBeenSeen: boolean): ResurfacingLookbackKind[] {
@@ -1839,11 +1857,21 @@ async function selectResurfacingCard(
   phases: StoryPhase[],
   habits: Habit[],
   entriesByHabitId: Record<string, HabitEntry[]>,
-  exclusions: Set<string>
+  exclusions: Set<string>,
+  options: {
+    persistDailySelection?: boolean
+    excludedSourceIdentities?: ReadonlySet<string>
+    allowedLookbackKinds?: ReadonlySet<ResurfacingLookbackKind>
+    preserveFrozenSelection?: boolean
+  } = {}
 ): Promise<ResurfacingCardPayload | null> {
+  const persistDailySelection = options.persistDailySelection !== false;
   const cached = await readDailyCache(userId, forDate);
   const frozenSnapshot = readFrozenDailyResurfacingSnapshot(cached);
-  if (frozenSnapshot && !isExcludedResurfacingSource(exclusions, frozenSnapshot.sourceKind, frozenSnapshot.sourceId)) {
+  if (frozenSnapshot
+    && (!options.allowedLookbackKinds || options.allowedLookbackKinds.has(frozenSnapshot.lookbackKind))
+    && (options.preserveFrozenSelection !== false || !options.excludedSourceIdentities?.has(frozenSnapshot.sourceId))
+    && !isExcludedResurfacingSource(exclusions, frozenSnapshot.sourceKind, frozenSnapshot.sourceId)) {
     return frozenSnapshot;
   }
 
@@ -2004,14 +2032,80 @@ async function selectResurfacingCard(
   }
 
   const history = await readResurfacingHistory(userId, addDays(forDate, -HOME_RESURFACING.historyPenaltyDays));
-  const scoredCandidates = applyHistoryPenalties(candidates, history, forDate).sort(compareCandidates);
+  const lookbackCandidates = options.allowedLookbackKinds
+    ? candidates.filter(candidate => options.allowedLookbackKinds!.has(candidate.lookbackKind))
+    : candidates;
+  const availableCandidates = options.excludedSourceIdentities?.size
+    ? lookbackCandidates.filter(candidate => !options.excludedSourceIdentities!.has(candidate.sourceId))
+    : lookbackCandidates;
+  const scoredCandidates = applyHistoryPenalties(availableCandidates, history, forDate).sort(compareCandidates);
   const selected = await hydrateCandidateMediaDimensions(
     userId,
     scoredCandidates[0] && scoredCandidates[0].score >= HOME_RESURFACING.scoreThreshold ? scoredCandidates[0] : null
   );
 
-  await writeDailyCache(userId, forDate, sourceHash, selected);
+  if (persistDailySelection) await writeDailyCache(userId, forDate, sourceHash, selected);
   return selected?.card ?? null;
+}
+
+/** Narrow resurfacing boundary for notification/review policy. It shares Home's
+ * frozen selection and exclusions without loading dashboard cards or initializing
+ * first-load preferences. Callers must never treat fetching as a view. */
+export async function fetchResurfacingCard(userId: string, forDate: string) {
+  const [dismissed, exclusions, daySources, events, phases, habitRows, recentSources] = await Promise.all([
+    isResurfacingDismissedForDate(userId, forDate),
+    readResurfacingExclusionKeys(userId),
+    loadPastDaySources(userId, forDate),
+    listEvents(userId),
+    listPhases(userId),
+    listHabits(userId),
+    listRecentRetentionSourceIdentities(userId, addDays(forDate, -6))
+  ]);
+  if (dismissed) return null;
+  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id));
+  const byHabit = entries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
+    (result[entry.habitId] ||= []).push(entry);
+    return result;
+  }, {});
+  return await selectResurfacingCard(
+    userId, forDate, daySources, events, phases, habitRows, byHabit, exclusions,
+    { excludedSourceIdentities: recentSources, preserveFrozenSelection: true }
+  );
+}
+
+/** Review-only selection across a completed week. It reuses Home candidate
+ * semantics without creating/fixing any Home daily selection. */
+export async function fetchWeeklyReviewHistoryCard(
+  userId: string,
+  reviewDates: string[],
+  excludedSourceIdentities: ReadonlySet<string>
+) {
+  const forDate = reviewDates.at(-1);
+  if (!forDate || reviewDates.length > 7) return null;
+  const [exclusions, daySources, events, phases, habitRows] = await Promise.all([
+    readResurfacingExclusionKeys(userId),
+    loadPastDaySources(userId, forDate),
+    listEvents(userId),
+    listPhases(userId),
+    listHabits(userId)
+  ]);
+  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id));
+  const byHabit = entries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
+    (result[entry.habitId] ||= []).push(entry);
+    return result;
+  }, {});
+  const cards: ResurfacingCardPayload[] = [];
+  const allowedLookbackKinds = new Set<ResurfacingLookbackKind>(['exact-year', 'elapsed-anniversary', 'week-year']);
+  for (const date of reviewDates) {
+    const card = await selectResurfacingCard(
+      userId, date, daySources, events, phases, habitRows, byHabit, exclusions,
+      { persistDailySelection: false, excludedSourceIdentities, allowedLookbackKinds, preserveFrozenSelection: false }
+    );
+    if (card && !cards.some(item => item.sourceId === card.sourceId)) cards.push(card);
+  }
+  return cards.find(card => card.lookbackKind === 'exact-year' || card.lookbackKind === 'elapsed-anniversary')
+    ?? cards.find(card => card.lookbackKind === 'week-year')
+    ?? null;
 }
 
 export async function fetchHomePayload(userId: string, requestedDate?: string | null): Promise<HomePayload> {
@@ -2019,7 +2113,7 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
     : loadDate;
-  const [journal, phases, events, habits, daySources, preferences, resurfacingDismissed, resurfacingExclusions] = await Promise.all([
+  const [journal, phases, events, habits, daySources, preferences, resurfacingDismissed, resurfacingExclusions, recentSources] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
     listEvents(userId),
@@ -2027,7 +2121,8 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     loadPastDaySources(userId, forDate),
     fetchUserPreferences(userId),
     isResurfacingDismissedForDate(userId, forDate),
-    readResurfacingExclusionKeys(userId)
+    readResurfacingExclusionKeys(userId),
+    listRecentRetentionSourceIdentities(userId, addDays(forDate, -6))
   ]);
 
   const habitIds = habits.map((habit) => habit.id);
@@ -2043,7 +2138,8 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     Promise.resolve(buildHomeHabitsSummary(habits, entriesByHabitId, forDate)),
     resurfacingDismissed
       ? Promise.resolve(null)
-      : selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId, resurfacingExclusions)
+      : selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId, resurfacingExclusions,
+          { excludedSourceIdentities: recentSources, preserveFrozenSelection: true })
   ]);
   const resolvedPreferences = preferences.prefs.examplesFirstLoadedDate
     ? preferences

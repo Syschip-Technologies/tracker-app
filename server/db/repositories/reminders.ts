@@ -6,7 +6,8 @@ import {
   habits,
   reminderAccountSettings,
   reminderDeliveryOutbox,
-  reminderSchedules
+  reminderSchedules,
+  retentionActivityState
 } from '../schema';
 import { getAccountBillingStatus } from '~~/server/utils/entitlements';
 import { fetchLegacyReminderPreference } from './userPreferences';
@@ -21,6 +22,7 @@ import {
   type ReminderKind,
   type ReminderSchedule
 } from '~~/lib/domain/reminders';
+import { reactivationDueUtc } from '~~/lib/domain/retention';
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6] as const;
 const MAX_CUSTOM_LABEL_LENGTH = 60;
@@ -52,6 +54,8 @@ export interface UpdateScheduleInput {
 export interface UpdateReminderAccountSettingsInput {
   deliveryOptIn?: boolean;
   timezone?: string;
+  reactivationEnabled?: boolean;
+  contextualOfferState?: 'shown' | 'dismissed';
 }
 
 function parseDays(value: string): number[] {
@@ -89,9 +93,10 @@ function normalizedDays(days: number[]): number[] {
 }
 
 function defaultDestination(kind: ReminderKind): ReminderDestination {
-  if (kind === 'checkin') return 'journal';
+  if (kind === 'checkin') return 'home';
   if (kind === 'habit') return 'habits';
-  if (kind === 'weekly_reflection' || kind === 'resurfacing') return 'story';
+  if (kind === 'weekly_reflection') return 'review';
+  if (kind === 'resurfacing') return 'home';
   return 'home';
 }
 
@@ -155,6 +160,12 @@ function assertScheduleShape(input: {
   if (input.kind === 'habit' && input.destination !== 'habits') {
     throw createError({ statusCode: 400, statusMessage: 'Habit reminders open Habits.' });
   }
+  if (input.kind === 'checkin' && input.destination !== 'home') {
+    throw createError({ statusCode: 400, statusMessage: 'Daily check-ins open Today.' });
+  }
+  if (input.kind === 'weekly_reflection' && input.destination !== 'review') {
+    throw createError({ statusCode: 400, statusMessage: 'Weekly Review reminders open Weekly Review.' });
+  }
 }
 
 function isAdvanced(kind: ReminderKind) {
@@ -215,7 +226,9 @@ export async function ensureReminderAccountSettings(userId: string): Promise<Rem
     return {
       deliveryOptIn: Boolean(row.deliveryOptIn),
       timezone: row.timezone,
-      legacyMigratedAt: row.legacyMigratedAt ?? null
+      legacyMigratedAt: row.legacyMigratedAt ?? null,
+      reactivationEnabled: Boolean(row.reactivationEnabled),
+      contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
     };
   }
 
@@ -239,7 +252,7 @@ export async function ensureReminderAccountSettings(userId: string): Promise<Rem
     statements.push({
       sql: `INSERT INTO reminder_schedules
         (id, user_id, kind, destination, time, days_of_week, timezone, enabled, revision, next_due_utc, created_at, updated_at)
-        SELECT ?, ?, 'checkin', 'journal', ?, ?, ?, 0, 1, ?, ?, ?
+        SELECT ?, ?, 'checkin', 'home', ?, ?, ?, 0, 1, ?, ?, ?
         WHERE NOT EXISTS (SELECT 1 FROM reminder_account_settings WHERE user_id=?)
           AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind NOT IN ('habit', 'resurfacing'))`,
       params: [crypto.randomUUID(), userId, time, JSON.stringify(EVERY_DAY), timezone,
@@ -254,7 +267,9 @@ export async function ensureReminderAccountSettings(userId: string): Promise<Rem
   return {
     deliveryOptIn: Boolean(row.deliveryOptIn),
     timezone: row.timezone,
-    legacyMigratedAt: row.legacyMigratedAt ?? null
+    legacyMigratedAt: row.legacyMigratedAt ?? null,
+    reactivationEnabled: Boolean(row.reactivationEnabled),
+    contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
   };
 }
 
@@ -272,6 +287,8 @@ export async function updateReminderAccountSettings(
   const statements = [db.update(reminderAccountSettings).set({
     ...(input.deliveryOptIn === undefined ? {} : { deliveryOptIn: input.deliveryOptIn ? 1 : 0 }),
     ...(input.timezone === undefined ? {} : { timezone }),
+    ...(input.reactivationEnabled === undefined ? {} : { reactivationEnabled: input.reactivationEnabled ? 1 : 0 }),
+    ...(input.contextualOfferState === undefined ? {} : { contextualOfferState: input.contextualOfferState }),
     updatedAt: now
   }).where(eq(reminderAccountSettings.userId, userId)).toSQL()];
   if (input.timezone !== undefined && timezone !== current.timezone) {
@@ -283,16 +300,45 @@ export async function updateReminderAccountSettings(
       }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, schedule.id),
         eq(reminderSchedules.revision, schedule.revision))).toSQL());
     }
+    const activity = await db.select().from(retentionActivityState)
+      .where(eq(retentionActivityState.userId, userId)).get();
+    const stage = activity?.completedStage === 0 ? 3 : activity?.completedStage === 3 ? 7 : null;
+    if (activity && stage) {
+      const checkinTime = schedules.find(schedule => schedule.kind === 'checkin')?.time ?? '20:30';
+      statements.push(db.update(retentionActivityState).set({
+        nextDueUtc: reactivationDueUtc(new Date(activity.baselineAt), timezone, checkinTime, stage),
+        updatedAt: now
+      }).where(and(
+        eq(retentionActivityState.userId, userId),
+        eq(retentionActivityState.cycleGeneration, activity.cycleGeneration)
+      )).toSQL());
+    }
   }
-  if (input.deliveryOptIn === false || timezone !== current.timezone) {
+  if (input.deliveryOptIn === false || input.reactivationEnabled === false || timezone !== current.timezone) {
     statements.push(db.update(reminderDeliveryOutbox).set({
       status: 'suppressed', diagnosticCode: 'account_settings_changed', updatedAt: now
     }).where(and(eq(reminderDeliveryOutbox.userId, userId),
       sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
+      input.deliveryOptIn === false || timezone !== current.timezone
+        ? sql`1=1`
+        : eq(reminderDeliveryOutbox.kind, 'reactivation'),
       sql`${reminderDeliveryOutbox.submittedAt} IS NULL`)).toSQL());
   }
   await executeD1Batch(statements);
   return ensureReminderAccountSettings(userId);
+}
+
+export async function claimContextualReminderOffer(userId: string) {
+  await ensureReminderAccountSettings(userId);
+  const now = nowIso();
+  const claimed = await getDb().update(reminderAccountSettings).set({
+    contextualOfferState: 'shown',
+    updatedAt: now
+  }).where(and(
+    eq(reminderAccountSettings.userId, userId),
+    eq(reminderAccountSettings.contextualOfferState, 'available')
+  )).returning({ userId: reminderAccountSettings.userId }).get();
+  return Boolean(claimed);
 }
 
 export async function listReminderSchedules(userId: string): Promise<ReminderSchedule[]> {

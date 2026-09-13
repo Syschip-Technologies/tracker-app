@@ -10,7 +10,9 @@ import {
 
 export const REMINDER_KINDS = ['checkin', 'weekly_reflection', 'custom', 'habit', 'resurfacing'] as const;
 export type ReminderKind = typeof REMINDER_KINDS[number];
-export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story'] as const;
+export const NOTIFICATION_KINDS = [...REMINDER_KINDS, 'reactivation'] as const;
+export type NotificationKind = typeof NOTIFICATION_KINDS[number];
+export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story', 'review'] as const;
 export type ReminderDestination = typeof REMINDER_DESTINATIONS[number];
 
 export const QUIET_HOURS_START_HOUR = 22; // 10:00 PM
@@ -42,24 +44,30 @@ export type ReminderSchedule = z.infer<typeof reminderScheduleSchema>;
 export const reminderAccountSettingsSchema = z.object({
   deliveryOptIn: z.boolean(),
   timezone: z.string().min(1),
-  legacyMigratedAt: z.string().nullable()
+  legacyMigratedAt: z.string().nullable(),
+  reactivationEnabled: z.boolean().default(false),
+  contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']).default('unseen')
 });
 export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
 
 export const reminderOutboxPayloadSchema = z.object({
-  version: z.literal(1),
-  kind: z.enum(REMINDER_KINDS),
+  version: z.union([z.literal(1), z.literal(2)]),
+  kind: z.enum(NOTIFICATION_KINDS),
   destination: z.enum(REMINDER_DESTINATIONS),
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
-  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone']).nullable().default(null),
+  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone', 'habit-reminder']).nullable().default(null),
   opaqueRecordId: z.string().min(1).max(200).nullable(),
   occurrenceId: z.string().uuid(),
   scheduleRefs: z.array(z.object({
     id: z.string().min(1),
     revision: z.number().int().positive()
-  })).min(1).max(20),
-  resurfacingKey: z.string().min(1).max(500).nullable()
+  })).max(20),
+  resurfacingKey: z.string().min(1).max(500).nullable(),
+  sourceIdentity: z.string().min(1).max(300).nullable().default(null),
+  categoryRef: z.enum(['reactivation']).nullable().default(null),
+  activityGeneration: z.number().int().positive().nullable().default(null),
+  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null)
 });
 export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
 
@@ -68,8 +76,10 @@ export const reminderNotificationDataSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   recordId: z.string().max(200),
   occurrenceId: z.string().uuid(),
-  kind: z.enum(REMINDER_KINDS),
-  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone']).or(z.literal(''))
+  kind: z.enum(NOTIFICATION_KINDS),
+  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone', 'habit-reminder']).or(z.literal('')),
+  routeVersion: z.coerce.number().int().min(1).max(10).default(1),
+  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).default('')
 });
 export type ReminderNotificationData = z.infer<typeof reminderNotificationDataSchema>;
 

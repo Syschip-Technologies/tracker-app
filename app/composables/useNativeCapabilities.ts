@@ -262,7 +262,8 @@ export function useNativeCapabilities() {
         deviceId,
         fcmToken: token,
         platform: getCapacitorNativePlatform(),
-        provider: 'fcm'
+        provider: 'fcm',
+        routingVersion: 2
       }
     })
     if (activeUserId() !== expectedUserId) {

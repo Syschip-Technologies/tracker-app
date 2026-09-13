@@ -5,7 +5,7 @@ import { executeD1Batch, getDb } from '../client';
 import {
   accountExportArtifacts, accountExportJobs, accountLifecycle,
   dayHabits, dayMedia, days, habitConfigVersions, habitEntries, habits, media,
-  reminderAccountSettings, reminderSchedules, storyEvents,
+  reminderAccountSettings, reminderSchedules, storyEvents, weeklyReviews,
   storyEventMedia, storyPhaseMedia, storyPhases, storyPlans, userPreferences
 } from '../schema';
 import { userPreferencesSchema } from '~~/lib/domain/userPreferences';
@@ -13,7 +13,7 @@ import {
   ACCOUNT_EXPORT_FORMAT, ACCOUNT_EXPORT_SCHEMA_VERSION,
   accountExportManifestSchema, exportHabitConfigSchema, exportHabitEntrySchema,
   exportHabitBaseSchema, exportJournalEntrySchema, exportMediaSchema, exportStoryEventSchema,
-  exportStoryPhaseSchema, exportStoryPlanSchema, markdownLabel, parseStoredJson, safeExportMediaPath,
+  exportStoryPhaseSchema, exportStoryPlanSchema, exportWeeklyReflectionSchema, markdownLabel, parseStoredJson, safeExportMediaPath,
   accountExportStatusSchema, type AccountExportManifest
 } from '~~/lib/domain/accountExport';
 
@@ -127,6 +127,7 @@ async function reminderExport(userId: string) {
   return {
     account: account ? {
       deliveryOptIn: Boolean(account.deliveryOptIn), timezone: account.timezone,
+      reactivationEnabled: Boolean(account.reactivationEnabled), contextualOfferState: account.contextualOfferState,
       createdAt: account.createdAt, updatedAt: account.updatedAt
     } : null,
     schedules: schedules.map(row => ({
@@ -138,6 +139,35 @@ async function reminderExport(userId: string) {
       createdAt: row.createdAt, updatedAt: row.updatedAt
     }))
   };
+}
+
+async function* weeklyReflectionRows(userId: string, cursor: string | null = null, maxRows = Number.POSITIVE_INFINITY) {
+  let current = cursor
+  let emitted = 0
+  while (emitted < maxRows) {
+    const limit = Math.min(PAGE_SIZE, maxRows - emitted)
+    const rows = await getDb().select().from(weeklyReviews).where(and(
+      eq(weeklyReviews.userId, userId), current ? gt(weeklyReviews.weekStart, current) : undefined,
+      sql`(${weeklyReviews.note} != '' OR ${weeklyReviews.selectedSourceId} IS NOT NULL)`
+    )).orderBy(asc(weeklyReviews.weekStart)).limit(limit).all()
+    for (const row of rows) {
+      yield exportWeeklyReflectionSchema.parse({
+        weekStart: row.weekStart,
+        weekEndExclusive: row.weekEndExclusive,
+        timezone: row.timezone,
+        note: row.note,
+        selectedSource: row.selectedSourceKind && row.selectedSourceId
+          ? { kind: row.selectedSourceKind, id: row.selectedSourceId }
+          : null,
+        revision: row.reflectionRevision,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt
+      })
+      emitted += 1
+    }
+    if (rows.length < limit) return
+    current = rows.at(-1)!.weekStart
+  }
 }
 
 async function mediaIdsForDay(userId: string, date: string) {
@@ -466,6 +496,7 @@ export async function* accountExportDataChunks(userId: string, snapshotAt: strin
     settings: { ...preferenceExport.settings, reminders },
     metadata: preferenceExport.metadata
   }).slice(0, -1);
+  yield ',"weeklyReflections":'; yield* jsonArray(weeklyReflectionRows(userId));
   yield ',"journalEntries":'; yield* jsonArray(journalRows(userId, prefs));
   yield ',"habits":'; yield* habitJsonChunks(userId);
   yield ',"story":{"phases":'; yield* jsonArray(phaseRows(userId, knownCategoryIds));
@@ -478,6 +509,7 @@ export async function* accountExportDataChunks(userId: string, snapshotAt: strin
 type PairCursor = { first: string; id: string };
 export type AccountExportDataCursor =
   | { section: 'header' }
+  | { section: 'weekly-reflections'; cursor: string | null; first: boolean }
   | { section: 'journal'; cursor: string | null; first: boolean }
   | { section: 'habits'; cursor: string | null; first: boolean }
   | { section: 'habit-configurations'; habitId: string; habitCursor: string; cursor: PairCursor | null; first: boolean }
@@ -540,8 +572,21 @@ export async function nextAccountExportDataFragment(
       metadata: preferenceExport.metadata
     }).slice(0, -1);
     return {
-      fragment: boundedFragment(`${header},"journalEntries":[`),
-      next: { section: 'journal', cursor: null, first: true }
+      fragment: boundedFragment(`${header},"weeklyReflections":[`),
+      next: { section: 'weekly-reflections', cursor: null, first: true }
+    };
+  }
+
+  if (cursor.section === 'weekly-reflections') {
+    const rows = await collectPage(weeklyReflectionRows(userId, cursor.cursor, SNAPSHOT_PAGE_ROWS));
+    const page = boundedJsonValues(rows, cursor.first, '],"journalEntries":[');
+    const included = rows.slice(0, page.consumed);
+    const final = page.consumed === rows.length && rows.length < SNAPSHOT_PAGE_ROWS;
+    return {
+      fragment: `${arrayFragment(page.values, cursor.first)}${final ? '],"journalEntries":[' : ''}`,
+      next: final
+        ? { section: 'journal', cursor: null, first: true }
+        : { section: 'weekly-reflections', cursor: included.at(-1)!.weekStart, first: false }
     };
   }
 

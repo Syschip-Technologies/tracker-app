@@ -134,7 +134,7 @@ export function useReminders() {
     }
   }
 
-  async function updateSettings(patch: Partial<Pick<ReminderAccountSettings, 'deliveryOptIn' | 'timezone'>>) {
+  async function updateSettings(patch: Partial<Pick<ReminderAccountSettings, 'deliveryOptIn' | 'timezone' | 'reactivationEnabled' | 'contextualOfferState'>>) {
     isLoading.value = true;
     error.value = null;
     try {

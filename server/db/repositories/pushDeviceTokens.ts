@@ -11,6 +11,7 @@ export type UpsertPushDeviceTokenInput = {
   platform: PushDevicePlatform;
   provider?: PushProvider;
   appVersion?: string | null;
+  routingVersion?: number;
 };
 
 export type RevokePushDeviceTokenInput = {
@@ -41,6 +42,7 @@ export async function upsertPushDeviceToken(userId: string, input: UpsertPushDev
     platform: input.platform,
     provider: input.provider ?? 'fcm',
     appVersion: input.appVersion ?? null,
+    routingVersion: input.routingVersion ?? 1,
     enabled: 1,
     createdAt: now,
     updatedAt: now,
@@ -58,6 +60,7 @@ export async function upsertPushDeviceToken(userId: string, input: UpsertPushDev
         platform: payload.platform,
         provider: payload.provider,
         appVersion: payload.appVersion,
+        routingVersion: payload.routingVersion,
         enabled: payload.enabled,
         updatedAt: payload.updatedAt,
         lastSeenAt: payload.lastSeenAt,

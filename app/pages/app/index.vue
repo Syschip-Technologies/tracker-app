@@ -11,6 +11,7 @@ import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeJournalAccent } from '~/utils/homeAccent';
 import { todayKey as resolveTodayKey } from '~/utils/dates';
 import { createHabitResolutionMotion, type HabitLogIdleEvent, type HabitLogMutationEvent, type HabitResolutionMotion } from '~/types/habitMotion';
+import { reviewWeekLastDay } from '~~/lib/domain/weeklyReview';
 
 definePageMeta({ appView: 'home' });
 
@@ -21,6 +22,7 @@ const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
 const nativeLifecycle = useNativeLifecycle();
 const nativeNetwork = useNativeNetworkState();
 const appApi = useAppApi();
+const contextualReminderOffer = useContextualReminderOffer();
 
 const supabaseUser = useSupabaseUser();
 const {
@@ -49,6 +51,29 @@ const {
   dismissExample
 } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
+type WeeklyReviewSummary = {
+  weekStart: string
+  eligibility: { meaningfulActivity: boolean }
+  hasVisibleContent: boolean
+  hasReflection: boolean
+}
+const { data: latestReviewData } = await useAsyncData(
+  `home-weekly-review:${String((supabaseUser.value as { id?: string; sub?: string } | null)?.id || (supabaseUser.value as { id?: string; sub?: string } | null)?.sub || 'session')}`,
+  () => isDemoMode.value
+    ? Promise.resolve(null)
+    : appApi.fetchApi<{ summary: WeeklyReviewSummary }>('/api/reviews/weekly/summary')
+);
+const latestReview = computed(() => latestReviewData.value?.summary ?? null);
+const formatReviewDate = (key: string) => new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+}).format(new Date(`${key}T00:00:00.000Z`));
+const latestReviewDateRange = computed(() => latestReview.value
+  ? `${formatReviewDate(latestReview.value.weekStart)} – ${formatReviewDate(reviewWeekLastDay(latestReview.value.weekStart))}`
+  : '');
+const showLatestReview = computed(() => Boolean(
+  (latestReview.value?.eligibility.meaningfulActivity && latestReview.value?.hasVisibleContent)
+    || latestReview.value?.hasReflection
+));
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
 
@@ -539,6 +564,7 @@ const persistQuickJournal = async (next: { text: string; statusSelections: Journ
       journalEntry: current.journalEntry,
       statusSelections: metadata.statusSelections
     });
+    void contextualReminderOffer.checkAfterMeaningfulAction();
     patchHomeJournal({
       summary: next.text,
       journalEntry: current.journalEntry,
@@ -935,6 +961,7 @@ const handleHabitDayOptimistic = (event: HabitLogMutationEvent) => {
 
 const handleHabitDaySaved = (event: HabitLogMutationEvent) => {
   homeHabitResolutionGate.settle(event, true);
+  void contextualReminderOffer.checkAfterMeaningfulAction();
 };
 
 const handleHabitDayFailed = (event: HabitLogMutationEvent) => {
@@ -1066,6 +1093,8 @@ const handleHabitDayClosed = () => {
           @create-phase="openStoryPhaseComposer"
           @create-event="openStoryEventComposer"
         />
+
+        <WeeklyReviewRow v-if="showLatestReview" :date-range="latestReviewDateRange" mobile />
       </div>
 
       <div v-else class="home-dashboard-single-column space-y-5 lg:hidden">
@@ -1227,6 +1256,12 @@ const handleHabitDayClosed = () => {
           />
         </div>
       </div>
+
+      <WeeklyReviewRow
+        v-if="!useMobileShell && showLatestReview"
+        class="mt-5"
+        :date-range="latestReviewDateRange"
+      />
 
       <ClientOnly>
   <HabitDayModal
