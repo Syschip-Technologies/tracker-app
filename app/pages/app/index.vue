@@ -667,7 +667,7 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
         return;
       } catch {
         if (attempt < HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.length - 1) continue;
-        console.warn('[home] failed to mark resurfacing card seen', card.resurfacingKey);
+        console.warn('[home] resurfacing_seen_write_failed');
       }
     }
   })();
@@ -729,7 +729,7 @@ async function handleResurfacingSuppression(
       description: 'Please check your connection and try again.',
       color: 'error'
     });
-    console.warn('[home] failed to suppress resurfacing card', error);
+    console.warn('[home] resurfacing_suppression_failed');
   } finally {
     if (suppressingResurfacingKey.value === card.resurfacingKey) {
       suppressingResurfacingKey.value = null;
@@ -891,7 +891,7 @@ const openHabitDayForToday = async (habitId: string) => {
     homeHabitResolutionGate.begin({ habitId, dateKey: todayKey });
     habitDayModalOpen.value = true;
   } catch (error) {
-    console.error('[home] failed to refresh habit entry before opening', error);
+    console.error('[home] habit_entry_refresh_failed');
     toast.add({
       title: 'Could not load this entry',
       description: 'Check your connection and try again.',
@@ -921,7 +921,7 @@ const handleHabitDayDateUpdate = async (date: string | null) => {
     }
   } catch (error) {
     if (request !== habitDayDateRequest) return;
-    console.error('[home] failed to load habit cadence before changing day', error);
+    console.error('[home] habit_cadence_load_failed');
     toast.add({
       title: 'Could not load this day',
       description: 'Check your connection and try again.',
@@ -942,7 +942,7 @@ const refreshAndReconcileHomeHabit = async (habitId: string) => {
   try {
     await refreshHome({ force: true, silent: true, forDate: todayKey });
   } catch (error) {
-    console.error('[home] failed to refresh after habit save', error);
+    console.error('[home] post_save_refresh_failed');
   } finally {
     // A deduplicated refresh may have started before the latest autosave.
     // The shared entry cache is mutation-aware, so it must win the final paint.

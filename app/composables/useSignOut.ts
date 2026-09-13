@@ -42,7 +42,7 @@ const clearClientAuthState = () => {
       localStorage.removeItem(key)
     }
   } catch (error) {
-    console.warn('Failed to clear local auth cache', error)
+    console.warn('[signout] auth_cache_clear_failed')
   }
 }
 
@@ -73,7 +73,7 @@ const cleanupNativeSignOutState = async (
   try {
     await withTimeout(native.revokeDeviceToken(authorizationToken), NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS)
   } catch (error) {
-    console.warn('[native] sign-out cleanup did not finish before redirect', error)
+    console.warn('[signout] native_cleanup_timeout')
   }
 }
 
@@ -153,7 +153,7 @@ export const useSignOut = () => {
         await Promise.race([revoke, timeout])
       } catch (err: any) {
         if (!handleExpectedError(err) && !isAbortAuthError(err)) {
-          console.warn('Global sign-out error (ignored):', err?.message || err)
+          console.warn('[signout] global_signout_failed')
         }
       }
 
@@ -170,10 +170,10 @@ export const useSignOut = () => {
       await redirectToLogin()
       return 'success'
     } catch (error: any) {
-      console.error('Sign out failed', error)
+      console.error('[signout] request_failed')
       toast.add({
         title: 'Sign out failed',
-        description: error?.message ?? 'Failed to sign out. Please try again.',
+        description: 'Failed to sign out. Please try again.',
         color: 'error',
         icon: 'i-lucide-x-circle',
       })

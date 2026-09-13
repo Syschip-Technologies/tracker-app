@@ -46,7 +46,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       if (disposed) await handle.remove()
       else nativeHandle = handle
     } catch (error) {
-      console.warn('[retention] native activity listener unavailable', error)
+      console.warn('[retention] native_activity_listener_unavailable')
     }
   })
 

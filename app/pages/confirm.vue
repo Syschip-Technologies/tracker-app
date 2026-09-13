@@ -8,7 +8,10 @@ definePageMeta({
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
-const { capture: captureAnalytics, identifyUser } = useAnalytics();
+const { identifyUser } = useAnalytics();
+const analyticsConsent = useAnalyticsConsent();
+const analyticsAcquisition = useAnalyticsAcquisition();
+const appApi = useAppApi();
 const { ready: authBootstrapReady } = useAuthBootstrap();
 const route = useRoute();
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
@@ -136,7 +139,7 @@ const recoveryRedirectTarget = computed(() =>
   (route.query.redirectTo as string) || '/update-password'
 );
 
-const trackSignupCompleted = (userId: string | null | undefined) => {
+const trackSignupCompleted = async (userId: string | null | undefined) => {
   if (!isFromSignup.value || !userId) {
     return;
   }
@@ -148,8 +151,13 @@ const trackSignupCompleted = (userId: string | null | undefined) => {
 
   trackedSignupCompletionKeys.add(userId);
   sessionStorage.setItem(storageKey, '1');
+  if (analyticsConsent.ownerId.value !== userId) await analyticsConsent.refreshAccount(userId);
+  await analyticsConsent.adoptAnonymousChoiceForSignup();
   identifyUser(userId);
-  captureAnalytics('signup_completed', { source: 'confirm' });
+  await appApi.fetchApi('/api/analytics/session', {
+    method: 'POST',
+    body: { mode: 'session', acquisition: analyticsAcquisition.read() ?? undefined }
+  }).catch(() => undefined);
 };
 
 // State management
@@ -204,7 +212,7 @@ const verifyOtp = async () => {
           });
         }
       } catch { /* ignore */ }
-      trackSignupCompleted(verifiedUserId);
+      void trackSignupCompleted(verifiedUserId);
       isVerified.value = true;
 
       if (isRecoveryFlow.value) {
@@ -333,7 +341,7 @@ const handleLinkVerification = async () => {
           });
         }
       } catch { /* ignore */ }
-      trackSignupCompleted(verifiedUserId);
+      void trackSignupCompleted(verifiedUserId);
       isVerified.value = true;
       isProcessing.value = false;
 
@@ -361,7 +369,7 @@ const handleLinkVerification = async () => {
       // Check final session status
       if (session) {
         const verifiedUserId = (session.user as { id?: string } | undefined)?.id;
-        trackSignupCompleted(verifiedUserId);
+        void trackSignupCompleted(verifiedUserId);
         isVerified.value = true;
         isProcessing.value = false;
 
@@ -465,7 +473,7 @@ onMounted(async () => {
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
       // User signed in (verified email on another device and logged in)
       if (event === 'SIGNED_IN' && session) {
-        trackSignupCompleted((session.user as { id?: string } | undefined)?.id);
+        void trackSignupCompleted((session.user as { id?: string } | undefined)?.id);
         toastSuccess('Email verified', 'Redirecting to your dashboard...');
 
         // Short delay then redirect

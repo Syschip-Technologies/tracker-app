@@ -191,6 +191,22 @@ export const accountExportDataSchema = z.object({
     storyBirthDate: date.nullable(),
     storyLifeExpectancyYears: z.number().int()
   }).strict(),
+  privacy: z.object({
+    optionalUsageAnalytics: z.object({
+      state: z.enum(['unknown', 'allowed', 'denied']),
+      revision: z.number().int().nonnegative(),
+      decidedAt: timestamp.nullable(),
+      source: z.enum(['account', 'anonymous']).nullable()
+    }).strict(),
+    activationMeasurement: z.object({
+      version: z.literal(1), observedFromAt: timestamp, verifiedSignupAt: timestamp.nullable(),
+      cohortEligible: z.boolean(), signupEmittedAt: timestamp.nullable(), storyThresholdAt: timestamp.nullable(),
+      qualifyingActionAt: timestamp.nullable(), storyViewedAt: timestamp.nullable(), activatedAt: timestamp.nullable(),
+      acquisition: z.object({
+        source: nullableString, medium: nullableString, campaign: nullableString
+      }).strict()
+    }).strict().nullable()
+  }).strict().optional(),
   settings: exportSettingsSchema,
   metadata: z.object({
     journalStatusGroups: z.array(journalStatusMetadataSchema),

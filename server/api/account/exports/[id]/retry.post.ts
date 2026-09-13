@@ -4,10 +4,12 @@ import { publicExportStatus, retryExport } from '~~/server/db/repositories/accou
 import { getAccountDataFeatureFlags } from '~~/server/db/repositories/accountLifecycle';
 import { assertAccountArchiveExportCapabilities } from '~~/server/utils/accountArchiveStorage';
 import { assertTrustedMutationOrigin } from '~~/server/utils/mutationOrigin';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
   const userId = await requireUserId(event, { allowDemo: false });
+  await enforceBurstRateLimit(event, 'account', `export:${userId}`);
   disableCache(event);
   if (!(await getAccountDataFeatureFlags(event)).exportRequestsEnabled) {
     throw createError({ statusCode: 503, statusMessage: 'Account export requests are temporarily unavailable' });

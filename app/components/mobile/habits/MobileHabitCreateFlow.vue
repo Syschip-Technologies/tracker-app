@@ -505,7 +505,7 @@ async function saveHabit() {
             ? { path: '/app/habits', query: { mobileShell: '1' } }
             : '/app/habits')
         } catch (navigationError) {
-          console.error('[Habits] created habit detail navigation failed', navigationError)
+          console.error('[Habits] created_habit_navigation_failed')
           detailNavigationFailed = true
         }
       }

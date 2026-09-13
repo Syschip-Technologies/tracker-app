@@ -3,6 +3,6 @@ import { handleReservedMultipartUpload } from '~~/server/utils/reservedMultipart
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
   return await handleReservedMultipartUpload(event, session.userId, 'phone');
 });

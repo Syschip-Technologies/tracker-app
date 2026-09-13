@@ -1,8 +1,9 @@
 import * as Sentry from '@sentry/nuxt'
 
 export type HandledErrorCaptureContext = {
-  feature: string
-  operation: string
+  feature: 'preferences' | 'journal_search' | 'journal' | 'habits'
+  operation: 'persist_preferences' | 'load_preferences' | 'search' | 'load_data' | 'save_day' | 'refresh'
+    | 'update_habit' | 'create_habit' | 'delete_habit' | 'persist_order'
   level?: 'warning' | 'error'
   statusCode?: number | null
   tags?: Record<string, string | number | boolean | null | undefined>
@@ -14,11 +15,12 @@ type ErrorLikeWithStatus = {
 }
 
 const asError = (value: unknown, feature: string, operation: string) => {
-  if (value instanceof Error) {
-    return value
-  }
-
-  return new Error(`Handled ${feature}.${operation} failure`)
+  void value
+  void feature
+  void operation
+  const sanitized = new Error('application_error')
+  sanitized.name = 'HandledError'
+  return sanitized
 }
 
 export const extractStatusCode = (value: unknown) => {
@@ -53,6 +55,7 @@ export const captureHandledError = (error: unknown, context: HandledErrorCapture
 
     if (context.tags) {
       for (const [key, rawValue] of Object.entries(context.tags)) {
+        if (key !== 'query_len' && key !== 'has_content') continue
         if (rawValue === null || typeof rawValue === 'undefined') {
           continue
         }

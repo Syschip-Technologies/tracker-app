@@ -116,7 +116,7 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
     try {
       await refreshEntryStats();
     } catch (err) {
-      console.error('[AddHabitModal] Failed to preload entries for edit habit', err);
+      console.error('[AddHabitModal] preload_entries_failed');
     }
   }
   if (!open) {
@@ -1009,7 +1009,7 @@ function discardChanges() {
 	    try {
 	      await fetchEntries([initialHabit.value.id]);
     } catch (err) {
-      console.error('[AddHabitModal] Failed to fetch entries before validating start date', err);
+      console.error('[AddHabitModal] validation_entries_fetch_failed');
     }
     const earliest = earliestEntryDate.value;
     if (earliest && startDate.value > earliest) {
@@ -1088,7 +1088,7 @@ function discardChanges() {
   // Final validation: ensure safe for persistence
   const parsed = habitSchema.safeParse(habit);
   if (!parsed.success) {
-    console.error('Habit validation failed', parsed.error);
+    console.error('[AddHabitModal] validation_failed');
     if (toast && toast.add) toast.add({ title: 'Please correct invalid inputs', description: 'One or more fields are out of bounds.', color: 'error' });
     currentStep.value = firstInvalidStep.value ?? 3;
     saving.value = false;
@@ -1117,7 +1117,7 @@ function discardChanges() {
         close();
       }
     } catch (e: any) {
-      console.error('[AddHabit] save failed', e);
+      console.error('[AddHabit] save_failed');
       const billingProblem = billingPaywall.handleMutationError(e);
       if (billingProblem) {
         toast?.add({

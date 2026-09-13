@@ -15,7 +15,9 @@ const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
 const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
 const isCapacitorTarget = appTarget === 'capacitor'
 const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
+const webOrigin = (process.env.NUXT_PUBLIC_WEB_ORIGIN || (isLocalDev ? 'http://localhost:3000' : '')).replace(/\/+$/, '')
 const capacitorHubBlobStub = fileURLToPath(new URL('./stubs/capacitorHubBlobStub.ts', import.meta.url))
+const apiErrorHandler = fileURLToPath(new URL('./server/error.ts', import.meta.url))
 const vidstackProdPlayer = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player.js', import.meta.url))
 const vidstackProdPlayerUi = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player-ui.js', import.meta.url))
 const vidstackProdPlyrLayout = fileURLToPath(new URL('./node_modules/vidstack/prod/define/plyr-layout.js', import.meta.url))
@@ -26,32 +28,7 @@ const billingEnvironment = process.env.NUXT_BILLING_ENVIRONMENT
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
 const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
 const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
-const posthogModule = posthogPublicKey
-  ? ([
-      '@posthog/nuxt',
-      {
-        publicKey: posthogPublicKey,
-        host: posthogHost,
-        debug: isLocalDev && analyticsEnabled,
-        clientConfig: {
-          autocapture: false,
-          capture_pageview: false,
-          capture_pageleave: false,
-          disable_session_recording: true,
-          opt_out_capturing_by_default: !analyticsEnabled,
-          disable_persistence: !analyticsEnabled
-        },
-        serverConfig: {
-          enableExceptionAutocapture: false
-        }
-      }
-    ] as [string, Record<string, unknown>])
-  : null
 const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
-const sentryTracesSampleRate = Number.parseFloat(
-  process.env.NUXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE
-    || (isProductionApp ? '0.1' : appEnv === 'preview' ? '0.02' : '0')
-)
 const sentryEnabled = sentryDsn.length > 0
 const sentryRelease =
   process.env.SENTRY_RELEASE
@@ -222,7 +199,6 @@ export default defineNuxtConfig({
     '@nuxt/ui',
     '@nuxtjs/supabase',
     '@nuxtjs/color-mode',
-    ...(posthogModule ? [posthogModule] : []),
     '@sentry/nuxt/module',
     'nuxt-security',
     '@nuxtjs/robots'
@@ -386,6 +362,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     storyLifeSetup: {
       enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true',
+      providerPolicyAttested: process.env.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED === 'true',
+      requireProviderPolicyAttestation: appEnv === 'production' || appEnv === 'preview',
       geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
       model: 'gemini-2.5-flash',
       globalDailyAttempts: 100
@@ -411,7 +389,6 @@ export default defineNuxtConfig({
     },
     sentry: {
       dsn: sentryDsn,
-      tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
       release: sentryRelease,
       dist: sentryDist
     },
@@ -441,10 +418,17 @@ export default defineNuxtConfig({
         revenueCatAndroidKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY || ''
       },
       analytics: {
-        enabled: analyticsEnabled
+        enabled: analyticsEnabled,
+        sources: process.env.NUXT_PUBLIC_ANALYTICS_SOURCES || '',
+        media: process.env.NUXT_PUBLIC_ANALYTICS_MEDIA || '',
+        campaigns: process.env.NUXT_PUBLIC_ANALYTICS_CAMPAIGNS || '',
+        referrerMap: process.env.NUXT_PUBLIC_ANALYTICS_REFERRER_MAP || '',
+        productIds: process.env.NUXT_PUBLIC_ANALYTICS_PRODUCT_IDS || '',
+        offeringIds: process.env.NUXT_PUBLIC_ANALYTICS_OFFERING_IDS || ''
       },
       appTarget,
       mobileApiOrigin,
+      webOrigin,
       posthog: {
         publicKey: posthogPublicKey,
         host: posthogHost,
@@ -452,7 +436,6 @@ export default defineNuxtConfig({
       },
       sentry: {
         dsn: sentryDsn,
-        tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
         release: sentryRelease,
         dist: sentryDist
       }
@@ -560,12 +543,6 @@ export default defineNuxtConfig({
           maxUploadFileRequestInBytes: 30_000_000,
           throwError: true
         },
-        rateLimiter: {
-          tokensPerInterval: 40,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST', 'PUT', 'DELETE'],
           throwError: true
@@ -601,12 +578,6 @@ export default defineNuxtConfig({
         requestSizeLimiter: {
           maxRequestSizeInBytes: 30_000_000,
           maxUploadFileRequestInBytes: 30_000_000,
-          throwError: true
-        },
-        rateLimiter: {
-          tokensPerInterval: 80,
-          interval: 60_000,
-          headers: true,
           throwError: true
         },
         allowedMethodsRestricter: {
@@ -684,6 +655,7 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    errorHandler: apiErrorHandler,
     compressPublicAssets: true,
     experimental: {
       openAPI: false,

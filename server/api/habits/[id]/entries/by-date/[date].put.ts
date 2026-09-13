@@ -1,9 +1,10 @@
-import { createError, readBody } from 'h3';
+import { createError } from 'h3';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { habitEntryInputSchema } from '~~/lib/domain/habits';
 import { upsertHabitEntryForDateWithOutcome } from '~~/server/db/repositories/habits';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { recordRetentionActivityAfterCommit } from '~~/server/db/repositories/retentionActivity';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const entryDate = dateKeySchema.parse(rawDate);
-  const body = await readBody(event);
+  const body = await readBoundedJsonBody(event, 16 * 1024, 'Habit entry is too large');
   const payload = habitEntryInputSchema.parse({ ...(body ?? {}), entryDate });
   const entry = await upsertHabitEntryForDateWithOutcome(userId, habitId, entryDate, payload);
   if (entry.meaningfulReportChanged) {

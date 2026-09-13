@@ -46,7 +46,7 @@ export function useDemoMode() {
       clearDemoClientCaches()
       await navigateTo('/login', { replace: true })
     } catch (err) {
-      console.error('[demo] failed to exit demo mode', err)
+      console.error('[demo] exit_failed')
     } finally {
       exitLoading.value = false
     }
