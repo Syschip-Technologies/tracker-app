@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
     const recordId = payload.opaqueRecordId
     const owned = recordId ? await getDb().select({ id: habits.id, archivedAt: habits.archivedAt }).from(habits)
       .where(and(eq(habits.userId, userId), eq(habits.id, recordId))).get() : null
-    const actionable = owned && !owned.archivedAt
+    const actionable = owned && !owned.archivedAt ? owned : null
     unavailable = Boolean(recordId && (!owned || (payload.sourceKind === 'habit-reminder' && !actionable)))
     target = actionable
       ? { path: '/app/habits', query: { habitId: actionable.id, date: payload.targetDate ?? payload.localDate } }

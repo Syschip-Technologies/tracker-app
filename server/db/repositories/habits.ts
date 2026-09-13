@@ -571,7 +571,10 @@ export async function listHabitConfigVersions(userId: string, habitId: string) {
     .orderBy(desc(habitConfigVersions.effectiveFrom), desc(habitConfigVersions.createdAt))
     .all() as HabitConfigRow[];
 
-  return rows.map((row) => mapConfig(row));
+  return rows.flatMap((row) => {
+    const config = mapConfig(row);
+    return config ? [config] : [];
+  });
 }
 
 export async function listHabitEntries(userId: string, habitId: string, opts?: { from?: string; to?: string }) {

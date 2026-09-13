@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StoryEventMediaItem } from '~~/lib/domain/story'
 import { buildStoryMediaMasonryColumns, storyMediaAspectRatio } from '~~/lib/domain/storyMediaLayout'
+import { appIcons } from '~/utils/appIcons'
 
 const props = defineProps<{ media: StoryEventMediaItem[]; title: string }>()
 const emit = defineEmits<{ activate: [index: number] }>()
