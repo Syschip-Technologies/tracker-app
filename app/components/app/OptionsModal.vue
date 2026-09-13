@@ -31,9 +31,7 @@ const emit = defineEmits<{
 const user = useSupabaseUser()
 const { signOut, signingOut } = useSignOut()
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
-const toast = useToast()
 const appApi = useAppApi()
-const native = useNativeCapabilities()
 
 type TopSection = 'appearance' | 'views' | 'profile' | 'billing' | 'reminders' | 'account';
 type ViewSection = 'journal' | 'habits' | 'story';
@@ -42,7 +40,7 @@ const topSections = [
   { value: 'appearance', label: 'Appearance' },
   { value: 'profile', label: 'Profile' },
   { value: 'billing', label: 'Plan & Usage' },
-  { value: 'reminders', label: 'Reminders' },
+  { value: 'reminders', label: 'Notifications' },
   { value: 'account', label: 'Account' }
 ] as const;
 
@@ -123,8 +121,6 @@ const {
   neutralPalette,
   displayName,
   setDisplayName,
-  notificationsEnabled,
-  setNotificationsEnabled,
   journalCardStatusColoringMode,
   setJournalCardStatusColoringMode,
   journalCardTintStatusSeriesId,
@@ -146,9 +142,6 @@ const statusGroupRowRefs = ref<Record<string, HTMLElement | null>>({});
 const statusGroupDraft = ref<JournalStatusSeries | null>(null);
 const deletedStatusOptionIds = ref<Array<{ seriesId: string; optionId: string }>>([]);
 const statusGroupSaving = ref(false);
-const nativePushRegistering = ref(false);
-const nativePushStatus = ref<string | null>(null);
-const nativePushAvailable = computed(() => import.meta.client && isCapacitorNativeRuntime());
 const showDevelopmentOptions = import.meta.dev;
 const hideHomeResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
 
@@ -841,50 +834,6 @@ const handleSignOut = async () => {
   }
 };
 
-const enableNativePushNotifications = async () => {
-  if (!nativePushAvailable.value || nativePushRegistering.value) return;
-
-  nativePushRegistering.value = true;
-  nativePushStatus.value = null;
-  try {
-    const result = await native.requestAndRegisterPushDevice();
-    if (result.ok) {
-      setNotificationsEnabled(true);
-      await persistNow();
-      nativePushStatus.value = 'Notifications are enabled for this device.';
-      toast.add({
-        title: 'Notifications enabled',
-        description: 'This device is registered for push notification tests.',
-        color: 'success',
-        icon: 'i-lucide-bell'
-      });
-      return;
-    }
-
-    const message = result.reason === 'permission-denied'
-      ? 'Notification permission was not granted.'
-      : result.message || 'Could not register this device for notifications.';
-    nativePushStatus.value = message;
-    toast.add({
-      title: 'Notifications not enabled',
-      description: message,
-      color: 'warning',
-      icon: 'i-lucide-bell-off'
-    });
-  } catch (error) {
-    const message = String((error as any)?.message || error || 'Could not enable notifications.');
-    nativePushStatus.value = message;
-    toast.add({
-      title: 'Notifications not enabled',
-      description: message,
-      color: 'error',
-      icon: 'i-lucide-circle-alert'
-    });
-  } finally {
-    nativePushRegistering.value = false;
-  }
-};
-
 </script>
 
 <template>
@@ -1532,26 +1481,6 @@ const enableNativePushNotifications = async () => {
                 <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Email</label>
                   <div class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</div>
-                </div>
-
-                <div v-if="nativePushAvailable && user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
-                  <label class="pt-2 text-sm font-medium">Notifications</label>
-                  <div class="space-y-2">
-                    <div class="flex flex-wrap gap-2">
-                      <UButton
-                        color="neutral"
-                        variant="outline"
-                        icon="i-lucide-bell"
-                        :loading="nativePushRegistering"
-                        @click="enableNativePushNotifications"
-                      >
-                        {{ notificationsEnabled ? 'Refresh Device Registration' : 'Enable Notifications' }}
-                      </UButton>
-                    </div>
-                    <p v-if="nativePushStatus" class="text-xs text-muted">
-                      {{ nativePushStatus }}
-                    </p>
-                  </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">

@@ -48,7 +48,9 @@ export const expectedSchema = {
       'description',
       'sort_order',
       'created_at',
-      'updated_at'
+      'updated_at',
+      'revision',
+      'detail_prompt_dismissed'
     ],
     createSql: `CREATE TABLE story_phases (
       id TEXT NOT NULL,
@@ -66,6 +68,8 @@ export const expectedSchema = {
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+      detail_prompt_dismissed INTEGER NOT NULL DEFAULT 0 CHECK (detail_prompt_dismissed IN (0,1)),
       PRIMARY KEY (user_id, id)
     )`
   },
@@ -83,7 +87,9 @@ export const expectedSchema = {
       'description',
       'phase_id',
       'created_at',
-      'updated_at'
+      'updated_at',
+      'revision',
+      'detail_prompt_dismissed'
     ],
     createSql: `CREATE TABLE story_events (
       id TEXT NOT NULL,
@@ -99,6 +105,8 @@ export const expectedSchema = {
       phase_id TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+      detail_prompt_dismissed INTEGER NOT NULL DEFAULT 0 CHECK (detail_prompt_dismissed IN (0,1)),
       PRIMARY KEY (user_id, id),
       FOREIGN KEY (user_id, phase_id) REFERENCES story_phases(user_id, id) ON DELETE SET NULL
     )`
@@ -668,12 +676,14 @@ export const expectedSchema = {
     )`
   },
   reminder_account_settings: {
-    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at'],
+    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'reactivation_enabled', 'contextual_offer_state', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE reminder_account_settings (
       user_id TEXT PRIMARY KEY NOT NULL,
-      delivery_opt_in INTEGER NOT NULL DEFAULT 0,
+      delivery_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (delivery_opt_in IN (0,1)),
       timezone TEXT NOT NULL,
       legacy_migrated_at TEXT,
+      reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
+      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed')),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`
@@ -687,16 +697,16 @@ export const expectedSchema = {
     createSql: `CREATE TABLE reminder_schedules (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL,
-      kind TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('checkin','weekly_reflection','custom','habit','resurfacing')),
       habit_id TEXT,
       title TEXT,
-      destination TEXT NOT NULL DEFAULT 'home',
+      destination TEXT NOT NULL DEFAULT 'home' CHECK (destination IN ('home','journal','habits','story','review')),
       time TEXT NOT NULL,
       days_of_week TEXT NOT NULL,
       timezone TEXT NOT NULL,
-      enabled INTEGER NOT NULL DEFAULT 0,
-      paused_due_to_downgrade INTEGER NOT NULL DEFAULT 0,
-      revision INTEGER NOT NULL DEFAULT 1,
+      enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)),
+      paused_due_to_downgrade INTEGER NOT NULL DEFAULT 0 CHECK (paused_due_to_downgrade IN (0,1)),
+      revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
       next_due_utc TEXT NOT NULL,
       last_delivered_at TEXT,
       created_at TEXT NOT NULL,
@@ -706,23 +716,25 @@ export const expectedSchema = {
   reminder_delivery_outbox: {
     columns: [
       'id', 'occurrence_key', 'schedule_id', 'schedule_revision', 'user_id', 'kind', 'local_day',
-      'resurfacing_key', 'due_utc', 'expires_at', 'target_device_id', 'status', 'attempts', 'next_attempt_at',
+      'resurfacing_key', 'category_ref', 'activity_generation', 'due_utc', 'expires_at', 'target_device_id', 'status', 'attempts', 'next_attempt_at',
       'lease_token', 'lease_expires_at', 'diagnostic_code', 'payload', 'submitted_at', 'delivered_at',
-      'created_at', 'updated_at'
+      'received_at', 'opened_at', 'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE reminder_delivery_outbox (
       id TEXT PRIMARY KEY NOT NULL,
       occurrence_key TEXT NOT NULL UNIQUE,
-      schedule_id TEXT NOT NULL,
-      schedule_revision INTEGER NOT NULL,
+      schedule_id TEXT,
+      schedule_revision INTEGER,
       user_id TEXT NOT NULL,
-      kind TEXT NOT NULL CHECK (kind IN ('checkin', 'weekly_reflection', 'custom', 'habit', 'resurfacing')),
+      kind TEXT NOT NULL CHECK (kind IN ('checkin','weekly_reflection','custom','habit','resurfacing','reactivation')),
       local_day TEXT NOT NULL,
       resurfacing_key TEXT,
+      category_ref TEXT,
+      activity_generation INTEGER,
       due_utc TEXT NOT NULL,
       expires_at TEXT NOT NULL,
       target_device_id TEXT,
-      status TEXT NOT NULL DEFAULT 'pending',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','accepted','delivered','failed','unknown','suppressed')),
       attempts INTEGER NOT NULL DEFAULT 0,
       next_attempt_at TEXT,
       lease_token TEXT,
@@ -731,8 +743,48 @@ export const expectedSchema = {
       payload TEXT NOT NULL,
       submitted_at TEXT,
       delivered_at TEXT,
+      received_at TEXT,
+      opened_at TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      CHECK ((kind='reactivation' AND schedule_id IS NULL AND schedule_revision IS NULL AND category_ref='reactivation' AND activity_generation IS NOT NULL)
+        OR (kind!='reactivation' AND schedule_id IS NOT NULL AND schedule_revision IS NOT NULL AND category_ref IS NULL AND activity_generation IS NULL))
+    )`
+  },
+  retention_activity_state: {
+    columns: ['user_id','last_foreground_at','last_today_foreground_at','last_action_at','baseline_at','cycle_generation','completed_stage','next_due_utc','created_at','updated_at'],
+    createSql: `CREATE TABLE retention_activity_state (
+      user_id TEXT PRIMARY KEY NOT NULL, last_foreground_at TEXT, last_today_foreground_at TEXT, last_action_at TEXT,
+      baseline_at TEXT NOT NULL, cycle_generation INTEGER NOT NULL DEFAULT 1 CHECK (cycle_generation > 0),
+      completed_stage INTEGER NOT NULL DEFAULT 0 CHECK (completed_stage IN (0,3,7)), next_due_utc TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )`
+  },
+  retention_activity_days: {
+    columns: ['user_id','local_date','action_kind','occurred_at'],
+    createSql: `CREATE TABLE retention_activity_days (
+      user_id TEXT NOT NULL, local_date TEXT NOT NULL,
+      action_kind TEXT NOT NULL CHECK (action_kind IN ('journal','habit','story','media')),
+      occurred_at TEXT NOT NULL, PRIMARY KEY (user_id,local_date,action_kind)
+    )`
+  },
+  weekly_reviews: {
+    columns: ['user_id','week_start','week_end_exclusive','timezone','viewed_at','note','selected_source_kind','selected_source_id','reflection_revision','created_at','updated_at'],
+    createSql: `CREATE TABLE weekly_reviews (
+      user_id TEXT NOT NULL, week_start TEXT NOT NULL, week_end_exclusive TEXT NOT NULL, timezone TEXT NOT NULL,
+      viewed_at TEXT, note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 1000),
+      selected_source_kind TEXT CHECK (selected_source_kind IS NULL OR selected_source_kind IN ('journal-day','story-event','story-phase','habit-achievement')),
+      selected_source_id TEXT, reflection_revision INTEGER NOT NULL DEFAULT 1 CHECK (reflection_revision > 0),
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id,week_start),
+      CHECK ((selected_source_kind IS NULL) = (selected_source_id IS NULL))
+    )`
+  },
+  retention_source_exposures: {
+    columns: ['user_id','source_identity','surface','exposed_on','exposed_at'],
+    createSql: `CREATE TABLE retention_source_exposures (
+      user_id TEXT NOT NULL, source_identity TEXT NOT NULL,
+      surface TEXT NOT NULL CHECK (surface IN ('home','review','notification')),
+      exposed_on TEXT NOT NULL, exposed_at TEXT NOT NULL, PRIMARY KEY (user_id,source_identity,surface)
     )`
   },
   account_runtime_state: {
@@ -861,7 +913,7 @@ export const expectedSchema = {
   push_device_tokens: {
     columns: [
       'user_id', 'device_id', 'fcm_token', 'platform', 'provider',
-      'app_version', 'enabled', 'created_at', 'updated_at',
+      'app_version', 'routing_version', 'enabled', 'created_at', 'updated_at',
       'last_seen_at', 'revoked_at'
     ],
     createSql: `CREATE TABLE push_device_tokens (
@@ -871,6 +923,7 @@ export const expectedSchema = {
       platform TEXT NOT NULL DEFAULT 'unknown',
       provider TEXT NOT NULL DEFAULT 'fcm',
       app_version TEXT,
+      routing_version INTEGER NOT NULL DEFAULT 1 CHECK (routing_version BETWEEN 1 AND 10),
       enabled INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
@@ -909,7 +962,8 @@ const accountProducerInsertGuardTables = [
   'reminder_delivery_outbox', 'story_ingestion_drafts', 'story_ingestion_attempts',
   'story_event_media_drafts', 'story_mutation_versions', 'story_commit_guards',
   'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen',
-  'billing_analytics_outbox'
+  'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_days',
+  'weekly_reviews', 'retention_source_exposures'
 ] as const;
 
 const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
@@ -921,7 +975,8 @@ const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table)
 const accountProducerUpdateGuardTables = [
   'billing_entitlements', 'billing_access_projection', 'billing_acquisition_offers',
   'story_ingestion_drafts', 'story_event_media_drafts', 'story_mutation_versions',
-  'home_resurfacing_daily_cache', 'home_resurfacing_seen'
+  'home_resurfacing_daily_cache', 'home_resurfacing_seen', 'retention_activity_state',
+  'retention_activity_days', 'weekly_reviews', 'retention_source_exposures'
 ] as const;
 
 const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table) => (
@@ -1099,12 +1154,18 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_reservations_pathname ON media_upload_reservations(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_user_created_at ON media(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_day_media_day_sort ON day_media(user_id, day_date, sort_order, created_at)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_entries_user_habit_date_unique ON habit_entries(user_id, habit_id, entry_date)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_user_kind ON reminder_schedules(user_id, kind, enabled)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_habit_once ON reminder_schedules(user_id, habit_id) WHERE kind = 'habit'`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_due ON reminder_schedules(enabled, next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_due ON reminder_delivery_outbox(status, next_attempt_at, due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_user_day ON reminder_delivery_outbox(user_id, local_day, status)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_outbox_resurfacing_once ON reminder_delivery_outbox(user_id, resurfacing_key) WHERE resurfacing_key IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_occurrence_owner ON reminder_delivery_outbox(user_id, id)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_activity_due ON retention_activity_state(next_due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_activity_days_user_date ON retention_activity_days(user_id, local_date)`,
+  `CREATE INDEX IF NOT EXISTS idx_weekly_reviews_user_date ON weekly_reviews(user_id, week_start)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_recent ON retention_source_exposures(user_id, exposed_on)`,
 
   `CREATE TRIGGER IF NOT EXISTS media_allocation_immutable BEFORE UPDATE OF user_id, original_pathname, display_pathname, thumb_pathname ON media
   WHEN OLD.user_id != NEW.user_id OR OLD.original_pathname != NEW.original_pathname
@@ -1431,6 +1492,10 @@ export const expectedTriggersAndIndexes: string[] = [
    BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
   `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_revision_delete AFTER DELETE ON reminder_schedules
    BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=OLD.user_id; END`,
+  `CREATE TRIGGER IF NOT EXISTS weekly_reviews_account_revision_insert AFTER INSERT ON weekly_reviews
+   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
+  `CREATE TRIGGER IF NOT EXISTS weekly_reviews_account_revision_update AFTER UPDATE OF note,selected_source_kind,selected_source_id ON weekly_reviews
+   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
   ...accountRevisionTriggers,
   ...accountProducerInsertGuards,
   ...accountProducerUpdateGuards
@@ -1447,6 +1512,10 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS account_export_jobs',
   'DROP TABLE IF EXISTS account_lifecycle',
   'DROP TABLE IF EXISTS account_runtime_state',
+  'DROP TABLE IF EXISTS retention_source_exposures',
+  'DROP TABLE IF EXISTS weekly_reviews',
+  'DROP TABLE IF EXISTS retention_activity_days',
+  'DROP TABLE IF EXISTS retention_activity_state',
   'DROP TABLE IF EXISTS reminder_delivery_outbox',
   'DROP TABLE IF EXISTS reminder_schedules',
   'DROP TABLE IF EXISTS push_device_tokens',

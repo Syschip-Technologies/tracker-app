@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "userScopedTables": {
     "habits": "export-delete",
     "habit_config_versions": "export-delete",
@@ -34,6 +34,10 @@
     "reminder_account_settings": "export-delete",
     "reminder_schedules": "export-delete",
     "reminder_delivery_outbox": "delete-temporary",
+    "retention_activity_state": "delete-derived",
+    "retention_activity_days": "delete-derived",
+    "weekly_reviews": "export-reflections-delete",
+    "retention_source_exposures": "delete-temporary",
     "account_lifecycle": "retain-until-tombstone-retirement",
     "account_storage_producers": "retain-until-storage-reconciled",
     "account_export_jobs": "delete-export-state",

@@ -10,7 +10,6 @@ const user = useSupabaseUser()
 const { displayName } = useUserPreferences()
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 const { signOut, signingOut } = useSignOut()
-const { isNative, isPreview } = useMobileShellRuntime()
 const signOutConfirmOpen = ref(false)
 useMobileOverlayBack(signOutConfirmOpen, () => { signOutConfirmOpen.value = false })
 
@@ -24,7 +23,6 @@ const accountName = computed(() => {
   return resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile')
 })
 const initial = computed(() => accountName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
-const showNotifications = computed(() => isNative.value || isPreview.value)
 
 const confirmSignOut = async () => {
   if (isDemoMode.value) await exitDemo()
@@ -63,8 +61,7 @@ const confirmSignOut = async () => {
       <MobileRowGroup label="Account">
         <MobileListRow title="Plan & Usage" icon="i-lucide-sparkles" icon-style="plain" :to="destination('/app/settings/billing')" />
         <MobileListRow title="Your data and account" icon="i-lucide-database" icon-style="plain" :to="destination('/app/settings/data')" />
-        <MobileListRow title="Reminders" icon="i-lucide-clock" icon-style="plain" :to="destination('/app/settings/reminders')" />
-        <MobileListRow v-if="showNotifications" title="Notifications" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
+        <MobileListRow title="Notifications" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
         <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>
       </div>

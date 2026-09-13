@@ -1,7 +1,7 @@
 import { and, eq, gte, sql } from 'drizzle-orm'
 import {
-  compactAnalyticsProperties,
   compactAnalyticsUserProperties,
+  sanitizeAnalyticsProperties,
   type AnalyticsEventName,
   type AnalyticsProperties,
   type AnalyticsUserProperties
@@ -64,7 +64,7 @@ export async function deliverBillingAnalyticsEvent(
       distinct_id: userId,
       $insert_id: dedupeId,
       $lib: 'tracker-app-server',
-      ...compactAnalyticsProperties(properties)
+      ...sanitizeAnalyticsProperties(eventName, properties)
     },
     timestamp: new Date().toISOString()
   })
@@ -85,7 +85,7 @@ export async function captureServerAnalyticsEvent(
       token,
       distinct_id: userId,
       $lib: 'tracker-app-server',
-      ...compactAnalyticsProperties(properties)
+      ...sanitizeAnalyticsProperties(eventName, properties)
     },
     timestamp: new Date().toISOString()
   })

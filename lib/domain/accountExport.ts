@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const ACCOUNT_EXPORT_FORMAT = 'all-my-days-export' as const;
-export const ACCOUNT_EXPORT_SCHEMA_VERSION = 1 as const;
+export const ACCOUNT_EXPORT_SCHEMA_VERSION = 2 as const;
 export const ACCOUNT_EXPORT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const nullableString = z.string().nullable();
@@ -107,6 +107,20 @@ export const exportStoryPlanSchema = z.object({
   status: z.string(), color: nullableString, createdAt: timestamp, updatedAt: timestamp
 }).strict();
 
+export const exportWeeklyReflectionSchema = z.object({
+  weekStart: date,
+  weekEndExclusive: date,
+  timezone: z.string().min(1),
+  note: z.string().max(1000),
+  selectedSource: z.object({
+    kind: z.enum(['journal-day', 'story-event', 'story-phase', 'habit-achievement']),
+    id: z.string().min(1)
+  }).strict().nullable(),
+  revision: z.number().int().positive(),
+  createdAt: timestamp,
+  updatedAt: timestamp
+}).strict();
+
 const journalStatusMetadataSchema = z.object({
   id: z.string(), label: z.string(), source: z.enum(['preset', 'custom']), enabled: z.boolean(),
   options: z.array(z.object({
@@ -152,13 +166,14 @@ const exportSettingsSchema = z.object({
   reminders: z.object({
     account: z.object({
       deliveryOptIn: z.boolean(), timezone: z.string().min(1),
+      reactivationEnabled: z.boolean(), contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']),
       createdAt: timestamp, updatedAt: timestamp
     }).strict().nullable(),
     schedules: z.array(z.object({
       id: z.string().min(1),
       kind: z.enum(['checkin', 'weekly_reflection', 'custom', 'habit', 'resurfacing']),
       habitId: nullableString, title: nullableString,
-      destination: z.enum(['home', 'journal', 'habits', 'story']),
+      destination: z.enum(['home', 'journal', 'habits', 'story', 'review']),
       time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
       daysOfWeek: z.array(z.number().int().min(0).max(6)),
       timezone: z.string().min(1), enabled: z.boolean(), pausedDueToDowngrade: z.boolean(),
@@ -189,7 +204,8 @@ export const accountExportDataSchema = z.object({
     events: z.array(exportStoryEventSchema),
     plans: z.array(exportStoryPlanSchema)
   }).strict(),
-  media: z.array(exportMediaSchema)
+  media: z.array(exportMediaSchema),
+  weeklyReflections: z.array(exportWeeklyReflectionSchema)
 }).strict();
 
 export type AccountExportData = z.infer<typeof accountExportDataSchema>;

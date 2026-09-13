@@ -24,14 +24,27 @@ export async function reserveReminderSubmission(id: string, leaseToken: string, 
         AND lease_expires_at > ? AND expires_at > ?
         AND EXISTS (SELECT 1 FROM reminder_account_settings a
           WHERE a.user_id=reminder_delivery_outbox.user_id AND a.delivery_opt_in=1 AND a.timezone=?)
-        AND json_array_length(reminder_delivery_outbox.payload, '$.scheduleRefs') > 0
-        AND NOT EXISTS (
-          SELECT 1 FROM json_each(reminder_delivery_outbox.payload, '$.scheduleRefs') ref
-          WHERE NOT EXISTS (
-            SELECT 1 FROM reminder_schedules s WHERE s.id=json_extract(ref.value, '$.id')
-              AND s.user_id=reminder_delivery_outbox.user_id AND s.enabled=1
-              AND s.revision=json_extract(ref.value, '$.revision')
-          )
+        AND NOT EXISTS (SELECT 1 FROM account_lifecycle lifecycle
+          WHERE lifecycle.user_id=reminder_delivery_outbox.user_id AND lifecycle.state!='active')
+        AND (
+          (reminder_delivery_outbox.kind='reactivation'
+            AND reminder_delivery_outbox.category_ref='reactivation'
+            AND EXISTS (SELECT 1 FROM retention_activity_state r
+              JOIN reminder_account_settings rs ON rs.user_id=r.user_id
+              WHERE r.user_id=reminder_delivery_outbox.user_id
+                AND r.cycle_generation=reminder_delivery_outbox.activity_generation
+                AND rs.reactivation_enabled=1))
+          OR
+          (reminder_delivery_outbox.kind!='reactivation'
+            AND json_array_length(reminder_delivery_outbox.payload, '$.scheduleRefs') > 0
+            AND NOT EXISTS (
+              SELECT 1 FROM json_each(reminder_delivery_outbox.payload, '$.scheduleRefs') ref
+              WHERE NOT EXISTS (
+                SELECT 1 FROM reminder_schedules s WHERE s.id=json_extract(ref.value, '$.id')
+                  AND s.user_id=reminder_delivery_outbox.user_id AND s.enabled=1
+                  AND s.revision=json_extract(ref.value, '$.revision')
+              )
+            ))
         )
         AND NOT EXISTS (SELECT 1 FROM reminder_delivery_outbox other
           WHERE other.user_id=reminder_delivery_outbox.user_id AND other.id != reminder_delivery_outbox.id

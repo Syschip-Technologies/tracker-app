@@ -10,6 +10,7 @@ import {
 } from '~~/server/utils/analytics';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
+import { recordRetentionActivity } from '~~/server/db/repositories/retentionActivity';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
 const PatchSchema = z.object({
@@ -52,6 +53,7 @@ export default defineEventHandler(async (event) => {
   }
 
   if (saved !== null && hasJournalLikeContent(analyticsEntry)) {
+    analyticsTasks.push(recordRetentionActivity(userId, { actionKind: 'journal' }));
     analyticsTasks.push(armAcquisitionOffer(event, userId));
     try {
       const journalEntriesCount = await countJournalEntries(userId);
@@ -62,7 +64,6 @@ export default defineEventHandler(async (event) => {
       console.warn('[api/day] Failed to count journal entries after save', error);
     }
   }
-
   await Promise.allSettled(analyticsTasks);
 
   // If deleted, return 204 No Content; otherwise return the saved entry

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+test_bundle="$(mktemp --suffix=.cjs)"
+trap 'rm -f "$test_bundle"' EXIT
+
+cd "$project_root"
+node_modules/.bin/esbuild tests/notification-retention.test.ts \
+  --bundle \
+  --platform=node \
+  --format=cjs \
+  --external:@libsql/client \
+  --external:vue/compiler-sfc \
+  --alias:#imports=./tests/support/nuxt-imports.ts \
+  --alias:#supabase/server=./tests/support/supabase-server.ts \
+  --alias:hub:blob=./tests/support/hub-blob.ts \
+  --outfile="$test_bundle" \
+  --log-level=error
+NODE_ENV=test NODE_PATH="$project_root/node_modules" node --test "$test_bundle"

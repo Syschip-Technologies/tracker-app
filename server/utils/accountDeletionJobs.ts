@@ -203,6 +203,7 @@ async function processStorage(job: DeletionJob) {
 
 export const ACCOUNT_DELETION_DATABASE_TABLES = [
   'story_commit_guards',
+  'retention_source_exposures', 'weekly_reviews', 'retention_activity_days', 'retention_activity_state',
   'reminder_delivery_outbox', 'reminder_schedules', 'reminder_account_settings', 'push_device_tokens',
   'billing_analytics_outbox', 'billing_acquisition_offers', 'billing_access_projection',
   'billing_entitlements', 'billing_webhook_inbox', 'billing_customers',

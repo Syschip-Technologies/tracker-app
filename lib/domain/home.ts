@@ -4,6 +4,7 @@ import { firstLoadExamplesObjectSchema } from './firstLoadExamples';
 import { journalStatusSelectionsSchema, journalStatusSeriesSchema, journalTagIdsSchema } from './journal';
 import { MEDIA_KIND_VALUES } from './media';
 import { storyDatePrecisionSchema } from './storyDates';
+import { CalendarDate } from '@internationalized/date';
 
 export const homeToneSchema = z.enum(['success', 'warning', 'error', 'neutral']);
 export const homeHabitBucketSchema = z.enum(['due-today', 'in-progress', 'completed', 'behind']);
@@ -260,3 +261,28 @@ export type ResurfacingCandidate = z.infer<typeof resurfacingCandidateSchema>;
 export type HomePayload = z.infer<typeof homePayloadSchema>;
 export type MarkResurfacingSeenInput = z.infer<typeof markResurfacingSeenSchema>;
 export type ResurfacingSuppressionAction = z.infer<typeof resurfacingSuppressionActionSchema>;
+
+export function isPushEligibleResurfacingCard(card: ResurfacingCardPayload, today: string) {
+  if (card.sourceId === 'example-resurfacing' || card.resurfacingKey.startsWith('example-resurfacing:')) return false
+  if (card.sourceKind === 'habit-milestone') {
+    const [sy, sm, sd] = card.sourceDate.split('-').map(Number)
+    const [ty, tm, td] = today.split('-').map(Number)
+    const source = new CalendarDate(sy!, sm!, sd!)
+    const target = new CalendarDate(ty!, tm!, td!)
+    return card.lookbackKind === 'recent-day'
+      && source.compare(target.subtract({ days: 2 })) >= 0
+      && source.compare(target) < 0
+  }
+  if (card.lookbackKind !== 'exact-year' && card.lookbackKind !== 'elapsed-anniversary') return false
+  if (card.sourceKind === 'story-event') {
+    return card.storyDetails?.kind === 'event'
+      && card.storyDetails.eventDatePrecision === 'day'
+      && !card.storyDetails.eventDateApproximate
+  }
+  if (card.sourceKind === 'phase-start') {
+    return card.storyDetails?.kind === 'phase'
+      && card.storyDetails.startDatePrecision === 'day'
+      && !card.storyDetails.startDateApproximate
+  }
+  return card.sourceKind === 'journal-day' || card.sourceKind === 'media-day'
+}
