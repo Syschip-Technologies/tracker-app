@@ -1141,7 +1141,7 @@ function readPersistedMedia(uid: string): Record<string, CachedDayMedia> {
       out[k] = { items: items as DayMediaItem[], fetchedAt };
     }
     return out;
-  } catch (err) {
+  } catch {
     console.warn('[JournalModal] media_cache_read_failed');
     return {};
   }
@@ -1153,7 +1153,7 @@ function persistMediaCache() {
   if (!uid) return;
   try {
     localStorage.setItem(mediaStorageKey(uid), JSON.stringify(mediaCache.value));
-  } catch (err) {
+  } catch {
     console.warn('[JournalModal] media_cache_write_failed');
   }
 }

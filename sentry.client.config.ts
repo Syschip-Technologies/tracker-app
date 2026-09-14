@@ -23,5 +23,5 @@ Sentry.init({
   replaysOnErrorSampleRate: 0,
   beforeSendTransaction: () => null,
   beforeBreadcrumb: sanitizeSentryBreadcrumb,
-  beforeSend: sanitizeSentryEvent
+  beforeSend: event => sanitizeSentryEvent(event) as typeof event | null
 })

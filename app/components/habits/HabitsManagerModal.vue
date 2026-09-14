@@ -220,7 +220,7 @@ const confirmDeleteHabit = async (habit: any) => {
     await removeHabit(habit.id);
     deleteConfirmOpen.value = false;
     deleteConfirmHabit.value = null;
-  } catch (e: any) {
+  } catch {
     console.error('[Habits] delete_failed');
   } finally {
     deletingId.value = null;

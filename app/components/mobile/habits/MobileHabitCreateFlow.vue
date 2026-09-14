@@ -504,7 +504,7 @@ async function saveHabit() {
           await navigateTo(route.query.mobileShell === '1'
             ? { path: '/app/habits', query: { mobileShell: '1' } }
             : '/app/habits')
-        } catch (navigationError) {
+        } catch {
           console.error('[Habits] created_habit_navigation_failed')
           detailNavigationFailed = true
         }

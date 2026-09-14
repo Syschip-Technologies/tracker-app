@@ -281,7 +281,7 @@ test('burst limiter uses opaque trusted keys and fails safe only for protected h
   setBurstRateLimitTestBindings({ RATE_LIMIT_PUBLIC: { limit: async () => ({ success: false }) } })
   const limited = event()
   await assert.rejects(enforceBurstRateLimit(limited.event, 'public'), (reason: any) => reason?.statusCode === 429)
-  assert.equal(limited.headers.get('retry-after'), '60')
+  assert.equal(limited.headers.get('retry-after'), 60)
 
   setBurstRateLimitTestBindings({})
   await assert.rejects(enforceBurstRateLimit(event().event, 'public'), (reason: any) => reason?.statusCode === 503)
@@ -434,7 +434,7 @@ test('installed PostHog identify links the anonymous ID and late failures cannot
     get_property: (key: string) => props[key],
     register: (values: any) => Object.assign(props, values),
     _register_single: (key: string, value: unknown) => { props[key] = value },
-    unregister: (key: string) => { delete props[key] },
+    unregister: (key: string) => { Reflect.deleteProperty(props, key) },
     setPersonPropertiesForFlags() {}, reloadFeatureFlags() {},
     capture: (event: string, properties: any, config: any) => {
       const sanitized = options.before_send({ event, properties: { ...props, ...properties, ...config } })

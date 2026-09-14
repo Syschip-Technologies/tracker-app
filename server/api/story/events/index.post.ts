@@ -1,4 +1,3 @@
-import { readBody } from 'h3';
 import { createEvent } from '~~/server/db/repositories/story';
 import {
   captureServerAnalyticsEvent,

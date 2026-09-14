@@ -103,7 +103,7 @@ export function useNativeCapabilities() {
     try {
       const capabilities = await nativeConfigPlugin.getCapabilities()
       pushConfigured.value = capabilities.pushNotificationsConfigured === true
-    } catch (error) {
+    } catch {
       console.warn('[native] capabilities_unavailable')
       pushConfigured.value = false
     }
@@ -291,7 +291,7 @@ export function useNativeCapabilities() {
           }
         })
       }
-    } catch (error) {
+    } catch {
       console.warn('[native] push_token_revoke_failed')
     } finally {
       const currentOwner = activeUserId()
@@ -388,7 +388,7 @@ export function useNativeCapabilities() {
     try {
       await registerDeviceToken(token, expectedUserId)
       return true
-    } catch (error) {
+    } catch {
       console.warn('[native] stale_push_refresh_ignored')
       return false
     }

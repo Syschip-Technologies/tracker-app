@@ -720,7 +720,7 @@ async function handleResurfacingSuppression(
         examples: { ...current.examples, resurfacing: null }
       });
     }
-  } catch (error) {
+  } catch {
     const next = new Set(locallySuppressedResurfacingKeys.value);
     next.delete(card.resurfacingKey);
     locallySuppressedResurfacingKeys.value = next;
@@ -890,7 +890,7 @@ const openHabitDayForToday = async (habitId: string) => {
     habitDayModalDate.value = todayKey;
     homeHabitResolutionGate.begin({ habitId, dateKey: todayKey });
     habitDayModalOpen.value = true;
-  } catch (error) {
+  } catch {
     console.error('[home] habit_entry_refresh_failed');
     toast.add({
       title: 'Could not load this entry',
@@ -919,7 +919,7 @@ const handleHabitDayDateUpdate = async (date: string | null) => {
       habitDayModalDate.value = date;
       homeHabitResolutionGate.begin({ habitId: habit.id, dateKey: date });
     }
-  } catch (error) {
+  } catch {
     if (request !== habitDayDateRequest) return;
     console.error('[home] habit_cadence_load_failed');
     toast.add({
@@ -941,7 +941,7 @@ const reconcileHomeHabitFromEntries = (habitId: string, animate = false) => {
 const refreshAndReconcileHomeHabit = async (habitId: string) => {
   try {
     await refreshHome({ force: true, silent: true, forDate: todayKey });
-  } catch (error) {
+  } catch {
     console.error('[home] post_save_refresh_failed');
   } finally {
     // A deduplicated refresh may have started before the latest autosave.

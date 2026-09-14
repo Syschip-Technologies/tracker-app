@@ -70,7 +70,7 @@ export async function enforceBurstRateLimit(
     const result = await binding.limit({ key: `${policy}:${await opaqueKey(keySource)}` })
     if (result.success) return true
     if (options.telemetry) return false
-    setResponseHeader(event, 'Retry-After', '60')
+    setResponseHeader(event, 'Retry-After', 60)
     throw createError({ statusCode: 429, statusMessage: 'Too many requests' })
   } catch (error: any) {
     if (error?.statusCode === 429) throw error

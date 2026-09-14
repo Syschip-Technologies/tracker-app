@@ -247,7 +247,7 @@ export function useJournalData() {
           Number.isFinite(last) ? last : null
         )
       };
-    } catch (err) {
+    } catch {
       console.warn('[useJournalData] cache_read_failed');
       return null;
     }
@@ -320,7 +320,7 @@ export function useJournalData() {
         removeStorageKey('local', 'tracker.journal.v2');
         removeStorageKey('local', 'tracker.journal.last.v2');
         removeStorageKey('local', 'tracker.journal.range.v2');
-      } catch (err) {
+      } catch {
         console.warn('[useJournalData] cache_clear_failed');
       }
     }
@@ -728,7 +728,7 @@ export function useJournalData() {
           // Supabase runs auth callbacks while holding its session lock.
           setTimeout(() => {
             // On sign-in, always ensure we have a fresh snapshot for this user.
-            void loadData({ silent: true, force: true }).catch((err) => {
+            void loadData({ silent: true, force: true }).catch(() => {
               console.warn('[useJournalData] auth_refresh_failed');
             });
           }, 0);

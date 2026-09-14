@@ -129,7 +129,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
         items: parsed,
         lastFetchedAt: Number.isFinite(last) ? last : null
       };
-    } catch (err) {
+    } catch {
       console.warn('[useHabitsApi] cache_read_failed');
       return null;
     }
@@ -178,7 +178,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
         // Back-compat cleanup (old unscoped keys).
         removeStorageKey('local', 'tracker.habits');
         removeStorageKey('local', 'tracker.habits.last');
-      } catch (err) {
+      } catch {
         console.warn('[useHabitsApi] cache_clear_failed');
       }
     }
@@ -808,7 +808,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
           }
           // Supabase runs auth callbacks while holding its session lock.
           setTimeout(() => {
-            void refresh({ silent: true, force: true }).catch((err) => {
+            void refresh({ silent: true, force: true }).catch(() => {
               console.warn('[useHabitsApi] auth_refresh_failed');
             });
           }, 0);

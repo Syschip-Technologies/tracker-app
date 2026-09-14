@@ -41,10 +41,13 @@ async function evaluateActivation(userId: string, now = new Date()) {
   if (!row || row.activatedAt || row.cohortEligible !== 1 || !validTimestamp(row.verifiedSignupAt)
     || !validTimestamp(row.storyThresholdAt) || !validTimestamp(row.qualifyingActionAt)
     || !validTimestamp(row.storyViewedAt)) return false
+  const storyThresholdAt = row.storyThresholdAt!
+  const qualifyingActionAt = row.qualifyingActionAt!
+  const storyViewedAt = row.storyViewedAt!
   const completedAt = new Date(Math.max(
-    Date.parse(row.storyThresholdAt), Date.parse(row.qualifyingActionAt), Date.parse(row.storyViewedAt)
+    Date.parse(storyThresholdAt), Date.parse(qualifyingActionAt), Date.parse(storyViewedAt)
   ))
-  if (Date.parse(row.storyViewedAt) < Date.parse(row.storyThresholdAt)) return false
+  if (Date.parse(storyViewedAt) < Date.parse(storyThresholdAt)) return false
   const elapsed = completedAt.getTime() - Date.parse(row.verifiedSignupAt!)
   if (elapsed < 0 || elapsed > ACTIVATION_WINDOW_MS) return false
   const activatedAt = completedAt.toISOString()

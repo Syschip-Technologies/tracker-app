@@ -531,7 +531,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
     if (signUpData?.user && !signUpData.user.email_confirmed_at) {
       try {
         sessionStorage.setItem('pendingVerificationEmail', email)
-      } catch (storageError) {
+      } catch {
         console.warn('[login] pending_verification_storage_failed')
       }
       await navigateTo({ path: '/confirm', query: confirmationQuery })
