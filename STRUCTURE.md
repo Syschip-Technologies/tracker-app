@@ -73,6 +73,15 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Operational activity/attribution/exposure state and the durable post-commit activity-intent queue: `server/db/repositories/retentionActivity.ts`, `server/api/retention/`; lifecycle processing/cleanup runs from `server/plugins/story-ingestion-cleanup.ts`
 - Analytics definitions and operations: `lib/domain/analytics.ts`, `docs/notification-retention-analytics.md`, `docs/notification-retention-runbook.md`
 
+## Privacy analytics and observability
+
+- Optional analytics consent and client initialization: `app/composables/useAnalyticsConsent.ts`, `useAnalyticsAcquisition.ts`, `useAnalytics.ts`, `app/plugins/analytics.client.ts`, `app/utils/analyticsClientControl.ts`; shared controls: `app/components/analytics/`
+- Closed event/transport contracts: `lib/domain/analytics.ts`, `lib/domain/analyticsTransport.ts`; consent and activation persistence: `server/db/repositories/analyticsConsent.ts`, `analyticsMeasurement.ts`; authenticated measurement handshake: `server/api/analytics/`
+- Durable optional-event outbox and delivery: `server/db/repositories/billingAnalytics.ts`, `server/utils/billingAnalyticsDelivery.ts`; strict Sentry collection boundary: `lib/observability/sentry-scrub.ts`, `server/api/bridge/envelope.post.ts`
+- API error response boundary: `server/error.ts` (generic opaque-ID responses for unexpected failures; safe handled domain errors retain their status contract)
+- Burst-abuse owner and deployment bindings: `server/utils/burstRateLimit.ts`, `wrangler.jsonc`, `wrangler.staging.jsonc`; cookie/public mutation-origin policy: `server/utils/mutationOrigin.ts`, `server/middleware/02.public-mutation-origin.ts`
+- Review, deployment/privacy operations, and report definitions: `docs/production-security-review.md`, `docs/production-security-operations.md`, `docs/lean-analytics.md`
+
 ## Account data ownership
 
 - Canonical export contract: `lib/domain/accountExport.ts`; ZIP STORE/ZIP64 primitives: `lib/archive/zipStore.ts`

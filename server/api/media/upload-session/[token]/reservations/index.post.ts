@@ -16,7 +16,7 @@ const reservationInputSchema = z.object({
 export default defineEventHandler(async (event) => {
   disableCache(event);
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
   const parsed = reservationInputSchema.safeParse(
     await readBoundedJsonBody(event, 16 * 1024, 'Reservation request is too large')
   );

@@ -41,9 +41,9 @@ export function useHabitsManager() {
     try {
       const next = [...reorderedActive, ...reorderedArchived]
       await api.reorderItems(next, snapshot)
-    } catch (err) {
+    } catch {
       api.items.value = snapshot
-      console.error('[Habits] reorder persist failed, rolling back', err)
+      console.error('[Habits] reorder_persist_failed_rollback')
     }
   }
 

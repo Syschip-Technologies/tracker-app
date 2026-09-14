@@ -720,13 +720,13 @@ async function resetDayToDefaults() {
     await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
     if (saveTokens.get(key) !== token) return;
     emit('saved', mutation);
-  } catch (err) {
+  } catch {
     if (saveTokens.get(key) !== token) return;
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
     initDefaults();
     emit('optimistic', mutation);
     emit('failed', mutation);
-    console.error('[HabitDayModal] failed to reset entry', err);
+    console.error('[HabitDayModal] reset_entry_failed');
     toast?.add?.({ title: 'Reset failed', description: 'Could not reset this day. Your previous entry was restored.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);
@@ -883,14 +883,14 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
       await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
       if (saveTokens.get(key) !== token) return;
       emit('saved', mutation);
-    } catch (err) {
+    } catch {
       if (saveTokens.get(key) !== token) return;
       if (existing) {
         upsertLocal(existing);
         emit('optimistic', mutation);
       }
       emit('failed', mutation);
-      console.error('[HabitDayModal] failed to clear empty entry', err);
+      console.error('[HabitDayModal] clear_empty_entry_failed');
       toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
     } finally {
       if (saveTokens.get(key) === token) saveTokens.delete(key);
@@ -936,14 +936,14 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
     }
 
     emit('saved', mutation);
-  } catch (err) {
+  } catch {
     if (saveTokens.get(key) !== token) return;
 
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
     initDefaults();
     emit('optimistic', mutation);
     emit('failed', mutation);
-    console.error('[HabitDayModal] failed to save entry', err);
+    console.error('[HabitDayModal] save_entry_failed');
     toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);

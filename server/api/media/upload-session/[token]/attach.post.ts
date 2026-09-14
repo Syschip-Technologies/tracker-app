@@ -34,7 +34,7 @@ const BodySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
   const parsed = BodySchema.parse(await readBoundedJsonBody(event, 32 * 1024, 'Media attachment request is too large'));
   const requestedDayDate = parsed.dayDate || (session.scope === 'journal' ? session.dayDate : '');
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireUserId, disableCache } from '~~/server/utils/auth';
 import { createMediaUploadReservation } from '~~/server/db/repositories/usage';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 const reservationInputSchema = z.object({
   mediaId: z.string().min(1),
@@ -15,6 +16,7 @@ const reservationInputSchema = z.object({
 export default defineEventHandler(async (event) => {
   disableCache(event);
   const userId = await requireUserId(event);
+  await enforceBurstRateLimit(event, 'upload', userId);
 
   const rawBody = await readBoundedJsonBody(event, 16 * 1024, 'Reservation request is too large');
   const parsed = reservationInputSchema.safeParse(rawBody);
