@@ -1,7 +1,6 @@
 import { z } from 'zod'
-import { requireUserId } from '~~/server/utils/auth'
+import { getVerifiedAccountCreatedAt, requireUserId } from '~~/server/utils/auth'
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody'
-import { getVerifiedAccountCreatedAt } from '~~/server/utils/auth'
 import { analyticsPolicyFromRuntime } from '~~/lib/domain/analyticsTransport'
 import { sanitizeAnalyticsProperties } from '~~/lib/domain/analytics'
 import { initializeAnalyticsMeasurement, recordAnalyticsStoryView } from '~~/server/db/repositories/analyticsMeasurement'

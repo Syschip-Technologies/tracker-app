@@ -91,7 +91,7 @@ function sentryStackLocation(value?: string | null) {
   const route = sentryRouteTemplate(value)
   if (route?.startsWith('/_nuxt/')) return route
   const normalized = String(value).split(/[?#]/, 1)[0].replaceAll('\\', '/')
-  const match = /(?:^|\/)(app|server|lib)\/([A-Za-z0-9_./\[\]-]{1,220})$/.exec(normalized)
+  const match = /(?:^|\/)(app|server|lib)\/([A-Za-z0-9_./[\]-]{1,220})$/.exec(normalized)
   return match ? `/${match[1]}/${match[2]}` : route
 }
 
@@ -195,10 +195,10 @@ export const stripUrlQuery = sentryRouteTemplate
 export const stripSensitiveUrl = sentryRouteTemplate
 export const stripSentryUserPii = (user: SentryValue | null | undefined) => {
   if (!user) return
-  for (const key of Object.keys(user)) if (key !== 'id') delete user[key]
+  for (const key of Object.keys(user)) if (key !== 'id') Reflect.deleteProperty(user, key)
 }
 export const stripLifeSetupRequestContent = (request: SentryValue | null | undefined) => {
   if (!request) return
-  for (const key of ['data', 'query_string', 'cookies', 'headers']) delete request[key]
+  for (const key of ['data', 'query_string', 'cookies', 'headers']) Reflect.deleteProperty(request, key)
 }
 export const stripSensitiveAccountRequestContent = stripLifeSetupRequestContent

@@ -41,7 +41,7 @@ const clearClientAuthState = () => {
     for (const key of keysToRemove) {
       localStorage.removeItem(key)
     }
-  } catch (error) {
+  } catch {
     console.warn('[signout] auth_cache_clear_failed')
   }
 }
@@ -72,7 +72,7 @@ const cleanupNativeSignOutState = async (
 
   try {
     await withTimeout(native.revokeDeviceToken(authorizationToken), NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS)
-  } catch (error) {
+  } catch {
     console.warn('[signout] native_cleanup_timeout')
   }
 }
@@ -169,7 +169,7 @@ export const useSignOut = () => {
 
       await redirectToLogin()
       return 'success'
-    } catch (error: any) {
+    } catch {
       console.error('[signout] request_failed')
       toast.add({
         title: 'Sign out failed',

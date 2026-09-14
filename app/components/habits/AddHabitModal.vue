@@ -115,7 +115,7 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
     furthestStep.value = 5;
     try {
       await refreshEntryStats();
-    } catch (err) {
+    } catch {
       console.error('[AddHabitModal] preload_entries_failed');
     }
   }
@@ -1008,7 +1008,7 @@ function discardChanges() {
 	  if (editingExisting && hasEntries.value && initialHabit.value?.id) {
 	    try {
 	      await fetchEntries([initialHabit.value.id]);
-    } catch (err) {
+    } catch {
       console.error('[AddHabitModal] validation_entries_fetch_failed');
     }
     const earliest = earliestEntryDate.value;

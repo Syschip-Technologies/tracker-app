@@ -78,7 +78,7 @@ const readLocalCache = (
     const prefs = userPreferencesSchema.parse(parsed.prefs ?? {});
     const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
     return { prefs, updatedAt };
-  } catch (error) {
+  } catch {
     console.warn('[useUserPreferences] cache_read_failed');
     // Fall through to legacy cache migration attempt below.
   }
@@ -95,7 +95,7 @@ const readLocalCache = (
       localStorage.removeItem(LEGACY_LOCAL_CACHE_KEY);
     } catch { /* ignore */ }
     return { prefs, updatedAt };
-  } catch (error) {
+  } catch {
     console.warn('[useUserPreferences] legacy_cache_read_failed');
     return null;
   }
@@ -117,7 +117,7 @@ const writeLocalCache = (
       localCacheKeyForUser(userId),
       JSON.stringify({ prefs, updatedAt })
     );
-  } catch (error) {
+  } catch {
     console.warn('[useUserPreferences] cache_write_failed');
   }
 };

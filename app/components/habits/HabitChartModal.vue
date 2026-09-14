@@ -2582,7 +2582,7 @@ watch(
       await scrollToEnd();
       initializing.value = false;
       persistChartPreference();
-    } catch (e: any) {
+    } catch {
       // If initialization throws (usually due to unexpected data), don't leave
       // the modal overlay trapping the UI.
       console.error('[HabitChartModal] open_failed');

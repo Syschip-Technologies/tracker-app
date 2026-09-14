@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
 
   // Account existence and provider diagnostics are never reflected publicly.
   if (error && Number(error.status) === 429) {
-    setResponseHeader(event, 'Retry-After', '60')
+    setResponseHeader(event, 'Retry-After', 60)
   }
 
   return { success: true }

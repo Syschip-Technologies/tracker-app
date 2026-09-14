@@ -54,10 +54,6 @@ type CompactMediaUploadSession = CompactJournalMediaUploadSession | CompactStory
 
 const PACKED_TOKEN_DELIMITER = '~';
 
-function encodeBase64UrlUtf8(value: string) {
-  return Buffer.from(value, 'utf8').toString('base64url');
-}
-
 function decodeBase64UrlUtf8(value: string) {
   return Buffer.from(value, 'base64url').toString('utf8');
 }

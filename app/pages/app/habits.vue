@@ -1312,7 +1312,7 @@ if (import.meta.client) {
       if (status === 'pending') return;
       try {
         await habitsApi.refresh({ force: true });
-      } catch (error) {
+      } catch {
         console.warn('[Habits] auth_ready_refresh_failed');
       }
     },
@@ -1367,7 +1367,7 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
       groupedReminderDate.value = null
       await clearReminderDestinationQuery()
     }
-  } catch (error) {
+  } catch {
     console.error('[Habits] entry_refresh_failed');
     toast.add({
       title: 'Could not load this entry',
@@ -1669,7 +1669,7 @@ async function updateModalDate(dateKey: string | null) {
       modalResolutionBaseline.value = cards.value.find(card => card.habit.id === habit.id) ?? null
       habitResolutionGate.begin({ habitId: habit.id, dateKey })
     }
-  } catch (error) {
+  } catch {
     if (request !== modalDateRequest) return
     console.error('[Habits] selected_day_refresh_failed')
     toast.add({ title: 'Could not load this day', description: 'Check your connection and try again.', color: 'error' })
@@ -1705,7 +1705,7 @@ async function confirmDeleteHabit(habit: Habit) {
     deletedHabitId.value = habit.id;
     deleteConfirmOpen.value = false;
     deleteConfirmHabit.value = null;
-  } catch (error) {
+  } catch {
     console.error('[Habits] delete_failed');
   } finally {
     deletingId.value = null;

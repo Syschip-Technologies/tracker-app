@@ -720,7 +720,7 @@ async function resetDayToDefaults() {
     await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
     if (saveTokens.get(key) !== token) return;
     emit('saved', mutation);
-  } catch (err) {
+  } catch {
     if (saveTokens.get(key) !== token) return;
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
     initDefaults();
@@ -883,7 +883,7 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
       await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
       if (saveTokens.get(key) !== token) return;
       emit('saved', mutation);
-    } catch (err) {
+    } catch {
       if (saveTokens.get(key) !== token) return;
       if (existing) {
         upsertLocal(existing);
@@ -936,7 +936,7 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
     }
 
     emit('saved', mutation);
-  } catch (err) {
+  } catch {
     if (saveTokens.get(key) !== token) return;
 
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };

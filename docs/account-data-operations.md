@@ -24,15 +24,15 @@ Cloudflare D1 Time Travel is always on, but its documented restore window depend
 Immediately before each migration, record a pre-migration bookmark in restricted release evidence. Use the database and config for the target environment; these commands are examples and must be run by the release owner, not this ticket:
 
 ```sh
-pnpm exec wrangler d1 time-travel info tracker-app-preview --remote --config wrangler.staging.jsonc --timestamp '<RFC3339-before-migration>' --json
-pnpm exec wrangler d1 time-travel info tracker-app --remote --config wrangler.jsonc --timestamp '<RFC3339-before-migration>' --json
+pnpm exec wrangler d1 time-travel info tracker-app-preview --config wrangler.staging.jsonc --timestamp '<RFC3339-before-migration>' --json
+pnpm exec wrangler d1 time-travel info tracker-app --config wrangler.jsonc --timestamp '<RFC3339-before-migration>' --json
 ```
 
 Restore only during an incident-approved maintenance window, using the reviewed bookmark returned by `info`:
 
 ```sh
-pnpm exec wrangler d1 time-travel restore tracker-app-preview --remote --config wrangler.staging.jsonc --bookmark '<BOOKMARK>'
-pnpm exec wrangler d1 time-travel restore tracker-app --remote --config wrangler.jsonc --bookmark '<BOOKMARK>'
+pnpm exec wrangler d1 time-travel restore tracker-app-preview --config wrangler.staging.jsonc --bookmark '<BOOKMARK>'
+pnpm exec wrangler d1 time-travel restore tracker-app --config wrangler.jsonc --bookmark '<BOOKMARK>'
 ```
 
 Restore checklist:
