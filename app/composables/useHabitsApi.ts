@@ -65,9 +65,9 @@ export type ModalHabit = {
   }
 }
 
-export function useHabitsApi() {
+export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } = {}) {
   const nuxtApp = useNuxtApp();
-  const appApi = useAppApi();
+  const appApi = options.appApi ?? useAppApi();
   const items = useState<Habit[]>('habits.api.items', () => []);
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
@@ -129,8 +129,8 @@ export function useHabitsApi() {
         items: parsed,
         lastFetchedAt: Number.isFinite(last) ? last : null
       };
-    } catch (err) {
-      console.warn('[useHabitsApi] Failed to read cached habits', err);
+    } catch {
+      console.warn('[useHabitsApi] cache_read_failed');
       return null;
     }
   };
@@ -178,8 +178,8 @@ export function useHabitsApi() {
         // Back-compat cleanup (old unscoped keys).
         removeStorageKey('local', 'tracker.habits');
         removeStorageKey('local', 'tracker.habits.last');
-      } catch (err) {
-        console.warn('[useHabitsApi] Failed to clear habits cache', err);
+      } catch {
+        console.warn('[useHabitsApi] cache_clear_failed');
       }
     }
   };
@@ -259,9 +259,8 @@ export function useHabitsApi() {
           {
             maxRetries: 3,
             initialDelay: 300,
-            onRetry: (attempt, err) => {
-              const message = err instanceof Error ? err.message : String(err ?? '');
-              console.warn(`[useHabitsApi] Retry attempt ${attempt}/3 after error:`, message);
+            onRetry: (attempt) => {
+              console.warn('[useHabitsApi] request_retry', { attempt });
             }
           }
         );
@@ -282,10 +281,8 @@ export function useHabitsApi() {
           // Keep existing state instead of blanking the UI.
           return;
         }
-        const dataMessage = (e as { data?: string })?.data;
-        const message = e instanceof Error ? e.message : undefined;
-        error.value = dataMessage ?? message ?? 'Failed to load habits (after retries)';
-        console.error('[useHabitsApi] refresh failed after all retries:', e);
+        error.value = 'Failed to load habits. Please try again.';
+        console.error('[useHabitsApi] refresh_failed_after_retries');
         captureHandledError(e, {
           feature: 'habits',
           operation: 'refresh',
@@ -579,7 +576,7 @@ export function useHabitsApi() {
         }
       } catch (err) {
         // Roll back optimistic update
-        console.error('[useHabitsApi] updateHabitFromModal failed, rolling back', err);
+        console.error('[useHabitsApi] update_failed_rollback');
         captureHandledError(err, {
           feature: 'habits',
           operation: 'update_habit',
@@ -679,7 +676,7 @@ export function useHabitsApi() {
       try {
         await appApi.fetchApi(`/api/habits/${id}`, { method: 'DELETE' });
       } catch (err) {
-        console.error('[useHabitsApi] deleteHabit failed, rolling back', err);
+        console.error('[useHabitsApi] delete_failed_rollback');
         captureHandledError(err, {
           feature: 'habits',
           operation: 'delete_habit',
@@ -710,7 +707,7 @@ export function useHabitsApi() {
       lastFetchedAt.value = Date.now();
       persist();
     } catch (err) {
-      console.error('[useHabitsApi] reorderItems failed, rolling back', err);
+      console.error('[useHabitsApi] reorder_failed_rollback');
       captureHandledError(err, {
         feature: 'habits',
         operation: 'persist_order',
@@ -743,6 +740,34 @@ export function useHabitsApi() {
       persistCache: options.persistCache
     });
     return true;
+  };
+
+  const setArchived = async (habitId: string, archivedAt: string | null) => {
+    beginMutation();
+    const snapshot = items.value.slice();
+    const existing = snapshot.find(habit => habit.id === habitId);
+    if (!existing) {
+      endMutation();
+      throw new Error('Habit not found');
+    }
+    items.value = snapshot.map(habit => habit.id === habitId ? { ...habit, archivedAt } : habit);
+    persist();
+    try {
+      const updated = await appApi.fetchApi<Habit>(`/api/habits/${habitId}`, {
+        method: 'PUT',
+        body: { archivedAt }
+      });
+      items.value = items.value.map(habit => habit.id === habitId ? { ...habit, ...updated } : habit);
+      lastFetchedAt.value = Date.now();
+      persist();
+      return updated;
+    } catch (error) {
+      items.value = items.value.map(habit => habit.id === habitId ? existing : habit);
+      persist();
+      throw error;
+    } finally {
+      endMutation();
+    }
   };
 
   // Auth integration: mirror journal behavior so caches reset per session
@@ -783,8 +808,8 @@ export function useHabitsApi() {
           }
           // Supabase runs auth callbacks while holding its session lock.
           setTimeout(() => {
-            void refresh({ silent: true, force: true }).catch((err) => {
-              console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
+            void refresh({ silent: true, force: true }).catch(() => {
+              console.warn('[useHabitsApi] auth_refresh_failed');
             });
           }, 0);
         }
@@ -798,6 +823,7 @@ export function useHabitsApi() {
     hasLoaded,
     error,
     refresh,
+    setArchived,
     setItems,
     setItemsFromSnapshot,
     createFromModal,

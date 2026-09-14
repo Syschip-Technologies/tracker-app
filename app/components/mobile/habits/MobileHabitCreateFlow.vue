@@ -17,6 +17,7 @@ const { weekStartsOn } = useUserPreferences()
 const toast = useToast()
 const { useMobileShell } = useMobileShellRuntime()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
+const billingPaywall = useBillingPaywall()
 
 const flowOpen = computed({
   get: () => isOpen.value,
@@ -503,8 +504,8 @@ async function saveHabit() {
           await navigateTo(route.query.mobileShell === '1'
             ? { path: '/app/habits', query: { mobileShell: '1' } }
             : '/app/habits')
-        } catch (navigationError) {
-          console.error('[Habits] created habit detail navigation failed', navigationError)
+        } catch {
+          console.error('[Habits] created_habit_navigation_failed')
           detailNavigationFailed = true
         }
       }
@@ -517,6 +518,11 @@ async function saveHabit() {
     reset()
     close()
   } catch (cause) {
+    const billingProblem = billingPaywall.handleMutationError(cause)
+    if (billingProblem) {
+      error.value = billingProblem.message
+      return
+    }
     const message = cause instanceof Error ? cause.message : String(cause ?? '')
     if (/already exists|duplicate/i.test(message)) {
       step.value = 1
@@ -584,7 +590,7 @@ async function saveHabit() {
             <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
           </UFormField>
           <UFormField label="Description">
-            <UTextarea v-model="description" :rows="3" maxlength="240" class="w-full" placeholder="Optional notes…" />
+            <UTextarea v-model="description" size="lg" :rows="3" maxlength="240" class="w-full" placeholder="Optional notes…" />
           </UFormField>
         </div>
       </section>

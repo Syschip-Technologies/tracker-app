@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
-import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
+import { getResurfacingExclusionIdentity, type ResurfacingCardPayload, type ResurfacingMedia } from '~~/lib/domain/home'
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
@@ -13,14 +13,17 @@ import { isCapacitorNativeRuntime } from '~/utils/capacitorRuntime'
 const props = withDefaults(defineProps<{
   card: ResurfacingCardPayload
   example?: boolean
+  suppressing?: boolean
 }>(), {
-  example: false
+  example: false,
+  suppressing: false
 })
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload]
   seen: [card: ResurfacingCardPayload]
   hideExample: []
+  suppress: [card: ResurfacingCardPayload, action: 'dismiss' | 'never']
 }>()
 
 const cardMediaIndex = ref(0)
@@ -34,10 +37,16 @@ const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 const exportingCard = ref(false)
 const sharing = ref(false)
+const neverResurfaceConfirmOpen = ref(false)
 const downloadConfirmation = ref(false)
 const journalQuoteElement = ref<HTMLElement | null>(null)
 const displayedJournalQuote = ref('')
 const toast = useToast()
+const authUser = useSupabaseUser()
+const authUserId = computed(() => {
+  const current = authUser.value as { id?: string, sub?: string } | null
+  return current?.id || current?.sub || ''
+})
 let exportFontEmbedCss: string | null = null
 let downloadConfirmationTimer: ReturnType<typeof setTimeout> | null = null
 let journalQuoteResizeObserver: ResizeObserver | null = null
@@ -81,6 +90,47 @@ const exportFileName = computed(() => {
   return `from-your-journey-${sourcePart}-${datePart}.png`
 })
 const cardImageBusy = computed(() => exportingCard.value || sharing.value)
+const canPermanentlyExclude = computed(() => Boolean(
+  getResurfacingExclusionIdentity(props.card.sourceKind, props.card.sourceId)
+))
+
+const suppressionMenuOpen = ref(false)
+const suppressionMenuItems = computed(() => [[
+  {
+    label: 'Dismiss for today',
+    icon: 'i-lucide-eye-off',
+    disabled: props.suppressing,
+    onSelect: () => emit('suppress', props.card, 'dismiss')
+  },
+  ...(canPermanentlyExclude.value ? [{
+    label: 'Never resurface this memory',
+    icon: 'i-lucide-ban',
+    color: 'error' as const,
+    disabled: props.suppressing,
+    onSelect: () => { neverResurfaceConfirmOpen.value = true; }
+  }] : [])
+]])
+
+const shareMenuOpen = ref(false)
+const shareMenuItems = computed(() => [[
+  {
+    label: 'Save image',
+    icon: 'i-lucide-download',
+    disabled: cardImageBusy.value,
+    onSelect: () => downloadCardImage()
+  },
+  {
+    label: 'Share image',
+    icon: 'i-lucide-share-2',
+    disabled: cardImageBusy.value,
+    onSelect: () => shareMemory()
+  }
+]])
+
+function confirmPermanentSuppression() {
+  neverResurfaceConfirmOpen.value = false
+  emit('suppress', props.card, 'never')
+}
 
 const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   id: item.mediaId,
@@ -226,7 +276,7 @@ const shareMemory = async () => {
   try {
     const blob = await renderBrandedCardImage()
     if (isCapacitorNativeRuntime()) {
-      const shareableFile = await cacheBlobForSharing(blob, exportFileName.value)
+      const shareableFile = await cacheBlobForSharing(blob, exportFileName.value, authUserId.value)
       await Share.share({
         title: 'From Your Journey',
         files: [shareableFile.uri],
@@ -337,41 +387,51 @@ onBeforeUnmount(() => {
 
       <template #start-action>
         <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
-          <button
-            type="button"
-            class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
-            :disabled="cardImageBusy"
-            aria-label="Download resurfacing memory"
-            title="Download memory"
-            @click="downloadCardImage"
+          <UDropdownMenu
+            v-model:open="shareMenuOpen"
+            :items="shareMenuItems"
+            :content="{ align: 'center', side: 'bottom', sideOffset: 6, collisionPadding: 18 }"
           >
-            <UIcon :name="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4.5" :class="exportingCard ? 'animate-spin' : ''" />
-          </button>
-          <button
-            type="button"
-            class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
-            :disabled="cardImageBusy"
-            aria-label="Share resurfacing memory"
-            title="Share memory"
-            @click="shareMemory"
+            <button
+              type="button"
+              class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+              :disabled="cardImageBusy"
+              aria-label="Export or share memory"
+              title="Export or share memory"
+            >
+              <UIcon :name="cardImageBusy ? 'i-lucide-loader-circle' : 'i-lucide-share'" class="size-4.5" :class="cardImageBusy ? 'animate-spin' : ''" />
+            </button>
+          </UDropdownMenu>
+          <UDropdownMenu
+            v-model:open="suppressionMenuOpen"
+            :items="suppressionMenuItems"
+            :content="{ align: 'center', side: 'bottom', sideOffset: 6, collisionPadding: 18 }"
           >
-            <UIcon :name="sharing ? 'i-lucide-loader-circle' : 'i-lucide-share-2'" class="size-4.5" :class="sharing ? 'animate-spin' : ''" />
-          </button>
+            <button
+              type="button"
+              class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+              :disabled="props.suppressing"
+              aria-label="Resurfacing options"
+              title="Resurfacing options"
+            >
+              <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-x'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
+            </button>
+          </UDropdownMenu>
         </div>
       </template>
 
       <template #action>
-        <button
-          v-if="!props.example"
-          type="button"
-          class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
-          :aria-label="sourceActionLabel"
-          :title="sourceActionLabel"
-          data-export-ignore="true"
-          @click="emit('openSource', card)"
-        >
-          <UIcon name="i-lucide-arrow-up-right" class="size-5" />
-        </button>
+        <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
+          <button
+            type="button"
+            class="inline-flex size-9 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+            :aria-label="sourceActionLabel"
+            :title="sourceActionLabel"
+            @click="emit('openSource', card)"
+          >
+            <UIcon name="i-lucide-arrow-up-right" class="size-5" />
+          </button>
+        </div>
       </template>
 
       <article class="mobile-today-resurfacing-content">
@@ -509,9 +569,7 @@ onBeforeUnmount(() => {
 
         <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption line-clamp-3">{{ mediaCaption }}</p>
         <div class="mobile-today-resurfacing-export-brand" aria-hidden="true">
-          <span>Made with</span>
-          <img src="/icon-192.png" alt="" width="192" height="192">
-          <strong>All My Days</strong>
+          <AppExportBrand class="w-full" />
         </div>
       </article>
     </MobileLedgerCard>
@@ -549,6 +607,16 @@ onBeforeUnmount(() => {
     mobile
     title="From Your Journey"
     description="Browse media from this memory."
+  />
+
+  <MobileConfirmDialog
+    v-model:open="neverResurfaceConfirmOpen"
+    title="Never show this memory again?"
+    description="It will stay in your journal or My Story, but it will no longer appear in From Your Journey."
+    confirm-label="Never resurface"
+    confirm-icon="i-lucide-ban"
+    :loading="props.suppressing"
+    @confirm="confirmPermanentSuppression"
   />
 </template>
 

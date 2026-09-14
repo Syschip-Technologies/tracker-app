@@ -9,6 +9,7 @@ export type AppPhotoSlideshowItem = {
   posterUrl?: string;
   kind?: MediaKind;
   contentType?: string | null;
+  downloadUrl?: string | null;
   downloadName?: string | null;
   durationMs?: number | null;
   alt?: string;
@@ -148,13 +149,17 @@ async function downloadActiveMedia() {
 
   downloadBusy.value = true;
   try {
-    const response = item.url.startsWith('/api/')
-      ? await appApi.fetchApi<Blob>(item.url, { responseType: 'blob' })
-      : await fetch(item.url, { credentials: 'include' }).then(async (result) => {
+    // Image view URLs may serve a display-safe derivative. The paired media
+    // endpoint returns the retained original bytes for explicit download.
+    const downloadUrl = item.downloadUrl
+      || (item.url.startsWith('/api/media/') ? item.url.replace(/\/display(?=\?|$)/, '') : item.url);
+    const response = downloadUrl.startsWith('/api/')
+      ? await appApi.fetchApi<Blob>(downloadUrl, { responseType: 'blob' })
+      : await fetch(downloadUrl, { credentials: 'include' }).then(async (result) => {
           if (!result.ok) throw new Error('Could not download this media.')
           return await result.blob()
         });
-    const extension = extForMediaContentType(item.contentType || response.type || (item.kind === 'video' ? 'video/mp4' : 'image/jpeg'));
+    const extension = extForMediaContentType(response.type || item.contentType || (item.kind === 'video' ? 'video/mp4' : 'image/jpeg'));
     const fallback = `all-my-days-media-${item.id.slice(0, 8)}.${extension}`;
     const baseName = safeDownloadFileName(item.downloadName, fallback.replace(/\.[^.]+$/, ''));
     const fileName = /\.[a-z0-9]{2,5}$/i.test(baseName) ? baseName : `${baseName}.${extension}`;

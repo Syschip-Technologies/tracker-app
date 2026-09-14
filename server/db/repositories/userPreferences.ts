@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../client';
 import { userPreferences as userPreferencesTable } from '../schema';
 import {
@@ -44,8 +44,8 @@ function safeParsePrefs(raw: string | null | undefined): UserPreferences {
   try {
     const parsed = JSON.parse(raw);
     return userPreferencesSchema.parse(parsed);
-  } catch (error) {
-    console.warn('[userPreferences] Failed to parse stored preferences, returning defaults', error);
+  } catch {
+    console.warn('[userPreferences] invalid_stored_preferences', { code: 'schema_invalid' });
     return { ...DEFAULT_PREFERENCES };
   }
 }
@@ -74,15 +74,37 @@ export async function fetchUserPreferences(userId: string): Promise<{
   };
 }
 
+export async function fetchLegacyReminderPreference(userId: string): Promise<{
+  present: boolean;
+  enabled: boolean;
+  time: string;
+  storyTimeZone: string | null;
+}> {
+  const row = await getDb()
+    .select({ prefs: userPreferencesTable.prefs })
+    .from(userPreferencesTable)
+    .where(eq(userPreferencesTable.userId, userId))
+    .get() as Pick<PreferencesRow, 'prefs'> | undefined;
+  const raw = parseRawPrefsObject(row?.prefs);
+  const parsed = safeParsePrefs(row?.prefs);
+  return {
+    present: Object.hasOwn(raw, 'dailyReminderEnabled') || Object.hasOwn(raw, 'dailyReminderTime'),
+    enabled: parsed.dailyReminderEnabled,
+    time: parsed.dailyReminderTime,
+    storyTimeZone: parsed.storyTimeZone
+  };
+}
+
 export async function upsertUserPreferences(
   userId: string,
   patch: unknown
 ): Promise<{
   prefs: UserPreferences;
-  updatedAt: string;
+  updatedAt: string | null;
 }> {
   const parsedPatch = userPreferencesPatchSchema.parse(patch ?? {});
   const db = getDb();
+  const patchEntries = Object.entries(parsedPatch) as Array<[keyof UserPreferences, UserPreferences[keyof UserPreferences]]>;
   const row = await db
     .select()
     .from(userPreferencesTable)
@@ -93,6 +115,10 @@ export async function upsertUserPreferences(
   const existingPrefs = row
     ? safeParsePrefs(row.prefs)
     : { ...DEFAULT_PREFERENCES };
+
+  if (!patchEntries.length) {
+    return { prefs: existingPrefs, updatedAt: row?.updatedAt ?? null };
+  }
 
   const mergedCandidate = userPreferencesSchema.parse({
     ...existingPrefs,
@@ -113,6 +139,26 @@ export async function upsertUserPreferences(
   const updatedAt = nowIso();
   const payload = toPersistablePrefsPayload(rawExisting, merged);
 
+  // Apply only explicitly supplied top-level fields to the current row. This
+  // makes independent settings writes commute instead of replacing a newer row
+  // with the stale snapshot read above.
+  let persistedPayload = sql`${userPreferencesTable.prefs}`;
+  for (const [key, value] of patchEntries) {
+    if (key === 'examplesDismissed') continue;
+    persistedPayload = sql`json_set(${persistedPayload}, ${`$.${key}`}, json(${JSON.stringify(value)}))`;
+  }
+
+  // Example dismissals are irreversible per account and merge per child key.
+  if (parsedPatch.examplesDismissed) {
+    for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
+      const path = `$.examplesDismissed.${key}`;
+      persistedPayload = sql`json_set(${persistedPayload}, ${path}, json(CASE
+        WHEN json_extract(${userPreferencesTable.prefs}, ${path}) = 1
+          OR ${parsedPatch.examplesDismissed[key] ? 1 : 0} = 1
+        THEN 'true' ELSE 'false' END))`;
+    }
+  }
+
   await db
     .insert(userPreferencesTable)
     .values({
@@ -123,14 +169,12 @@ export async function upsertUserPreferences(
     .onConflictDoUpdate({
       target: userPreferencesTable.userId,
       set: {
-        prefs: payload,
+        ...(patchEntries.length ? { prefs: persistedPayload } : {}),
         updatedAt
       }
     })
     .run();
 
-  return {
-    prefs: merged,
-    updatedAt
-  };
+  const saved = await fetchUserPreferences(userId);
+  return { prefs: saved.prefs, updatedAt: saved.updatedAt ?? updatedAt };
 }

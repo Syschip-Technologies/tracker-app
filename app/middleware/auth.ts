@@ -1,22 +1,24 @@
 import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
 
-export default defineNuxtRouteMiddleware((to) => {
+export default defineNuxtRouteMiddleware(async (to) => {
   const user = useSupabaseUser()
   const session = useSupabaseSession()
   const {
     ready: authBootstrapReady,
     resolving: authResolving,
-    ssrPending
+    ssrPending,
+    waitUntilReady
   } = useAuthBootstrap()
+  const nuxtApp = useNuxtApp()
   const demoFlag = useCookie<string | null>(DEMO_MODE_COOKIE)
   const expiresAt = Number(demoFlag.value ?? '')
   const isDemo = Number.isFinite(expiresAt) && expiresAt > Date.now()
-  const isAuthenticated = !!user.value || !!session.value || isDemo
+  const isAuthenticated = () => !!user.value || !!session.value || isDemo
 
-  if (isAuthenticated) {
+  if (isAuthenticated()) {
     authBootstrapReady.value = true
     authResolving.value = false
-    if (import.meta.server || !useNuxtApp().isHydrating) {
+    if (import.meta.server || !nuxtApp.isHydrating) {
       ssrPending.value = false
     }
     return
@@ -30,7 +32,12 @@ export default defineNuxtRouteMiddleware((to) => {
 
   if (import.meta.client && !authBootstrapReady.value) {
     authResolving.value = true
-    return
+    await waitUntilReady()
+    if (isAuthenticated()) {
+      authResolving.value = false
+      ssrPending.value = false
+      return
+    }
   }
 
   authBootstrapReady.value = true

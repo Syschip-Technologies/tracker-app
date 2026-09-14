@@ -8,10 +8,11 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
+const esbuildBinary = process.env.ALL_MY_DAYS_ESBUILD_BINARY || resolve(root, 'node_modules/.bin/esbuild');
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'life-setup-eval-'));
 const output = join(temporaryDirectory, 'runner.cjs');
 try {
-  execFileSync(resolve(root, 'node_modules/.bin/esbuild'), [
+  execFileSync(esbuildBinary, [
     'tools/eval-life-setup-models-runner.ts', '--bundle', '--platform=node', '--format=cjs', '--target=node20',
     `--outfile=${output}`, '--log-level=error'
   ], { cwd: root, stdio: 'inherit' });

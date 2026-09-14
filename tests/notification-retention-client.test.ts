@@ -1,0 +1,408 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import test from 'node:test'
+import ts from 'typescript'
+import { computed, effectScope, nextTick, ref, watch } from 'vue'
+import { parse } from 'vue/compiler-sfc'
+import * as weeklyDomain from '../lib/domain/weeklyReview'
+import * as storyDates from '../lib/domain/storyDates'
+import * as reminderDomain from '../lib/domain/reminders'
+
+function deferred() {
+  let resolve!: (value: any) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<any>((yes, no) => { resolve = yes; reject = no })
+  return { promise, resolve, reject }
+}
+const flushRequests = () => new Promise<void>(resolve => setImmediate(resolve))
+function transpile(source: string) {
+  return ts.transpileModule(source.replaceAll('import.meta.client', 'true').replaceAll('import.meta.hot', 'undefined'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText
+}
+const fixtureReview = (note = '', revision = 1, weekStart = '2026-09-06') => ({
+  weekStart, chronology: [], history: null, earliestWeekStart: '2026-01-04', latestWeekStart: '2026-09-06',
+  reflection: { note, revision, selectedSource: null, selectedSourceAvailable: false }
+})
+
+async function reviewHarness() {
+  const source = parse(readFileSync(resolve(process.cwd(), 'app/pages/app/review.vue'), 'utf8')).descriptor.scriptSetup!.content
+  const user = ref<any>({ id: 'a' }), data = ref<any>({ review: fixtureReview() })
+  const requests: Array<ReturnType<typeof deferred> & { body?: any }> = []
+  const guards: Array<() => boolean> = []
+  const scope = effectScope()
+  const globals = {
+    exports: {}, require: (name: string) => name.includes('storyDates') ? storyDates : weeklyDomain,
+    definePageMeta() {}, useRoute: () => ({ query: {} }), useRouter: () => ({ push() {}, back() {} }),
+    useAppApi: () => ({ fetchApi: (_path: string, options: any) => {
+      const request = { ...deferred(), body: options?.body }; requests.push(request); return request.promise
+    } }),
+    useMobileShellRuntime: () => ({ useMobileShell: ref(false), isPreview: ref(false) }),
+    useToast: () => ({ add() {} }), useSupabaseUser: () => user, computed, ref, nextTick,
+    watch: (...args: any[]) => scope.run(() => (watch as any)(...args)),
+    useAsyncData: async () => ({ data, pending: ref(false), error: ref(null), refresh() {} }),
+    onBeforeRouteUpdate: (guard: () => boolean) => guards.push(guard),
+    onBeforeRouteLeave: (guard: () => boolean) => guards.push(guard),
+    onMounted() {}, onBeforeUnmount() {}, navigateTo() {}, window: { confirm: () => false }
+  }
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
+  const runtime = await new AsyncFunction(...Object.keys(globals), transpile(source)
+    + '\nreturn { note, saving, conflict, dirty, saveReflection, keepConflictingDraft, reloadConflictingReflection, saveError };')(...Object.values(globals))
+  return { runtime, requests, data, user, guards, close: () => scope.stop() }
+}
+
+test('review conflict preserves typing during save and reload and requires explicit recovery', async () => {
+  const h = await reviewHarness()
+  try {
+    h.runtime.note.value = 'submitted'
+    const save = h.runtime.saveReflection()
+    h.runtime.note.value = 'typed during save'
+    assert.ok(h.guards.every(guard => guard() === false))
+    h.requests[0]!.reject({ statusCode: 409 })
+    await nextTick()
+    assert.equal(h.requests.length, 2)
+    h.runtime.note.value = 'typed while fetching conflict'
+    h.requests[1]!.resolve({ review: fixtureReview('other device', 2) })
+    await save
+    assert.equal(h.runtime.note.value, 'typed while fetching conflict')
+    assert.equal(h.runtime.conflict.value, true)
+    await h.runtime.saveReflection()
+    assert.equal(h.requests.length, 2)
+    h.runtime.keepConflictingDraft()
+    const retry = h.runtime.saveReflection()
+    assert.equal(h.requests[2]!.body.expectedRevision, 2)
+    h.requests[2]!.resolve({ review: fixtureReview('typed while fetching conflict', 3) })
+    await retry
+    assert.equal(h.runtime.dirty.value, false)
+  } finally { h.close() }
+})
+
+test('review delayed saves preserve new typing and cannot replace another week or account', async () => {
+  const h = await reviewHarness()
+  try {
+    h.runtime.note.value = 'submitted'
+    const save = h.runtime.saveReflection()
+    h.runtime.note.value = 'new typing'
+    h.requests[0]!.resolve({ review: fixtureReview('submitted', 2) })
+    await save
+    assert.equal(h.runtime.note.value, 'new typing')
+    assert.equal(h.runtime.dirty.value, true)
+    assert.ok(h.guards.every(guard => guard() === false))
+    const stale = h.runtime.saveReflection()
+    h.user.value = { id: 'b' }
+    h.data.value = { review: fixtureReview('B note', 1, '2026-08-30') }
+    await nextTick()
+    h.requests[1]!.reject({ statusCode: 409 })
+    await stale
+    assert.equal(h.runtime.note.value, 'B note')
+    assert.equal(h.runtime.saveError.value, null)
+    assert.equal(h.requests.length, 2)
+  } finally { h.close() }
+})
+
+async function nativeHarness() {
+  const source = readFileSync(resolve(process.cwd(), 'app/plugins/capacitor-native.client.ts'), 'utf8')
+    .replace('  native.attachSafeAreaClass()', '  testExpose({ openReminderDestination });\n  native.attachSafeAreaClass()')
+  const user = ref<any>({ id: 'a' }), scope = effectScope(), state = new Map<string, any>()
+  const sessions: ReturnType<typeof deferred>[] = [], requests: Array<ReturnType<typeof deferred> & { path: string }> = [], routes: any[] = []
+  const exports: any = {}
+  let runtime: any, epoch = 0
+  const globals = {
+    exports, require: (name: string) => {
+      if (name === '@capacitor/app') return { App: { addListener: async () => ({ remove: async () => {} }) } }
+      if (name.includes('accountDeletionClient')) return {
+        AccountClientOperationInvalidatedError: class extends Error {}, currentAccountClientEpoch: () => epoch
+      }
+      if (name.includes('reminders')) return reminderDomain
+      return { todayKey: () => '2026-09-13' }
+    },
+    testExpose: (value: any) => { runtime = value }, defineNuxtPlugin: (fn: any) => fn,
+    isCapacitorNativeRuntime: () => true,
+    useNativeCapabilities: () => ({ attachSafeAreaClass() {}, configureStatusBar: async () => {},
+      setupKeyboard: async () => [], registerPushIfAlreadyPermitted: async () => {} }),
+    useColorMode: () => ref('light'), useRouter: () => ({ currentRoute: ref({ path: '/app', query: {} }),
+      push: async (target: any) => { routes.push(target) } }),
+    useSupabaseClient: () => ({ auth: { getSession: () => {
+      const pending = deferred(); sessions.push(pending); return pending.promise
+    } } }),
+    useToast: () => ({ add() {} }), useAppApi: () => ({ fetchApi: (path: string) => {
+      const pending = { ...deferred(), path }; requests.push(pending); return pending.promise
+    } }),
+    useHomeData: () => ({}), useUserPreferences: () => ({}), useTodayKeyState: () => ref('2026-09-13'),
+    useSupabaseUser: () => user,
+    useState: (key: string, initialize: () => any) => {
+      if (!state.has(key)) state.set(key, ref(initialize()))
+      return state.get(key)
+    },
+    watch: (...args: any[]) => scope.run(() => (watch as any)(...args)), window: { addEventListener() {} }
+  }
+  new Function(...Object.keys(globals), transpile(source))(...Object.values(globals))
+  await exports.default({ hook() {} })
+  const payload = reminderDomain.reminderNotificationDataSchema.parse({ destination: 'home', date: '2026-09-13',
+    recordId: '', occurrenceId: crypto.randomUUID(), kind: 'checkin', sourceKind: '', routeVersion: 2 })
+  return { runtime, payload, user, sessions, requests, routes, state, invalidate: () => { epoch += 1 }, close: () => scope.stop() }
+}
+
+test('native repeated taps await durable open observation before resolving and navigating', async () => {
+  const h = await nativeHarness()
+  try {
+    const first = h.runtime.openReminderDestination(h.payload), second = h.runtime.openReminderDestination(h.payload)
+    assert.equal(first, second)
+    h.sessions[0]!.resolve({ data: { session: { user: { id: 'a' } } } })
+    await flushRequests()
+    assert.equal(h.requests.length, 1)
+    assert.match(h.requests[0]!.path, /observe$/)
+    assert.equal(h.routes.length, 0)
+    assert.equal(h.state.get('native.reported-opened-reminder-occurrences').value.size, 0)
+    h.requests[0]!.resolve({ ok: true })
+    await flushRequests()
+    assert.equal(h.state.get('native.reported-opened-reminder-occurrences').value.size, 1)
+    assert.equal(h.state.get('native.opened-reminder-occurrences').value.size, 0)
+    h.requests[1]!.resolve({ target: { path: '/app' }, unavailable: false })
+    await Promise.all([first, second])
+    assert.deepEqual(h.routes, [{ path: '/app' }])
+    assert.equal(h.state.get('native.opened-reminder-occurrences').value.size, 1)
+    const replay = h.runtime.openReminderDestination(h.payload)
+    h.sessions[1]!.resolve({ data: { session: { user: { id: 'a' } } } })
+    await replay
+    assert.equal(h.requests.length, 2)
+    assert.equal(h.routes.length, 1)
+  } finally { h.close() }
+})
+
+test('native account changes during session lookup and resolver response cannot navigate', async () => {
+  const h = await nativeHarness()
+  try {
+    const staleSession = h.runtime.openReminderDestination(h.payload)
+    h.user.value = { id: 'b' }
+    h.sessions[0]!.resolve({ data: { session: null } })
+    await staleSession
+    assert.equal(h.requests.length, 0)
+    assert.equal(h.routes.length, 0)
+    const staleResolver = h.runtime.openReminderDestination(h.payload)
+    h.sessions[1]!.resolve({ data: { session: { user: { id: 'b' } } } })
+    await flushRequests()
+    h.requests[0]!.resolve({ ok: true })
+    await flushRequests()
+    h.invalidate()
+    h.requests[1]!.resolve({ target: { path: '/app/story' }, unavailable: false })
+    await staleResolver
+    assert.equal(h.routes.length, 0)
+  } finally { h.close() }
+})
+
+test('foreground reporting records Today transitions and native resume without counting auth refresh', async () => {
+  const source = readFileSync(resolve(process.cwd(), 'app/plugins/retention-activity.client.ts'), 'utf8')
+  const scope = effectScope(), user = ref<any>({ id: 'a' }), route = ref({ path: '/app/story' })
+  const requests: any[] = [], exports: any = {}
+  let clock = 1_000_000, navigate!: () => void, mounted!: () => Promise<void>, nativeState!: (event: { isActive: boolean }) => void
+  let cleanup!: () => void, removed = false
+  const globals = {
+    exports, require: () => ({ App: { addListener: async (_name: string, callback: typeof nativeState) => {
+      nativeState = callback
+      return { remove: async () => { removed = true } }
+    } } }), defineNuxtPlugin: (fn: any) => fn,
+    useAppApi: () => ({ fetchApi: async (_path: string, options: any) => { requests.push(options.body) } }),
+    useSupabaseUser: () => user,
+    useRouter: () => ({ currentRoute: route, afterEach: (callback: () => void) => { navigate = callback; return () => {} } }),
+    watch: (...args: any[]) => scope.run(() => (watch as any)(...args)),
+    isCapacitorNativeRuntime: () => true, Date: { now: () => clock },
+    document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+    window: { addEventListener: (_name: string, callback: () => void) => { cleanup = callback } }
+  }
+  try {
+    new Function(...Object.keys(globals), transpile(source))(...Object.values(globals))
+    exports.default({ hook: (_name: string, callback: () => Promise<void>) => { mounted = callback } })
+    await mounted()
+    assert.deepEqual(requests, [{ surface: 'other' }])
+    user.value = { id: 'a', refreshed: true }
+    await nextTick()
+    assert.equal(requests.length, 1)
+    route.value = { path: '/app' }
+    navigate()
+    navigate()
+    assert.deepEqual(requests, [{ surface: 'other' }, { surface: 'today' }])
+    nativeState({ isActive: false })
+    clock += 6 * 60_000
+    navigate()
+    assert.equal(requests.length, 2)
+    nativeState({ isActive: true })
+    assert.equal(requests.length, 3)
+    cleanup()
+    assert.equal(removed, true)
+  } finally { scope.stop() }
+})
+
+function analyticsAcquisitionHarness() {
+  const source = readFileSync(resolve(process.cwd(), 'app/composables/useAnalyticsAcquisition.ts'), 'utf8')
+  const storage = new Map<string, string>()
+  const config = { public: { analytics: {
+    sources: 'newsletter', media: 'email', campaigns: 'launch',
+    referrerMap: JSON.stringify({ 'search.example': 'newsletter' })
+  } } }
+  const location = { search: '?utm_source=PRIVATE&utm_medium=email&utm_campaign=launch&utm_term=PRIVATE&utm_content=PRIVATE', origin: 'https://app.example.test' }
+  const document = { referrer: '' }
+  const exports: any = {}
+  const globals = {
+    exports, useRuntimeConfig: () => config, location, document,
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key)
+    }
+  }
+  new Function(...Object.keys(globals), transpile(source))(...Object.values(globals))
+  return { acquisition: exports.useAnalyticsAcquisition(), storage, location, document }
+}
+
+test('acquisition keeps immutable configured first-touch codes and discards private browser values', () => {
+  const h = analyticsAcquisitionHarness()
+  const first = h.acquisition.captureFirstTouch()
+  assert.deepEqual({ source: first.source, medium: first.medium, campaign: first.campaign }, {
+    source: 'other', medium: 'email', campaign: 'launch'
+  })
+  assert.equal(JSON.stringify(first).includes('PRIVATE'), false)
+  h.location.search = '?utm_source=newsletter'
+  assert.equal(h.acquisition.captureFirstTouch().source, 'other')
+
+  h.acquisition.clear()
+  h.location.search = ''
+  h.document.referrer = 'https://search.example/private?token=PRIVATE'
+  assert.deepEqual(h.acquisition.captureFirstTouch().source, 'newsletter')
+  assert.equal([...h.storage.values()].join('').includes('search.example'), false)
+
+  h.storage.set('all-my-days:analytics-first-touch:v1', JSON.stringify({
+    source: 'PRIVATE', medium: 'PRIVATE', campaign: 'PRIVATE', capturedAt: new Date().toISOString()
+  }))
+  assert.deepEqual(h.acquisition.read(), {
+    source: 'other', medium: 'unknown', campaign: 'unknown', capturedAt: h.acquisition.read().capturedAt
+  })
+  h.storage.set('all-my-days:analytics-first-touch:v1', JSON.stringify({
+    source: 'newsletter', medium: 'email', campaign: 'launch', capturedAt: '2999-01-01T00:00:00.000Z'
+  }))
+  assert.equal(h.acquisition.read(), null)
+  assert.equal(h.storage.size, 0)
+})
+
+async function analyticsConsentHarness() {
+  const source = readFileSync(resolve(process.cwd(), 'app/composables/useAnalyticsConsent.ts'), 'utf8')
+  const state = new Map<string, any>()
+  const session = ref<any>({
+    user: { id: '11111111-1111-4111-8111-111111111111' },
+    access_token: 'token-a'
+  })
+  const requests: Array<ReturnType<typeof deferred> & { path: string; options: any }> = []
+  const controlCalls: Array<[string, string?]> = []
+  const storage = new Map<string, string>([['all-my-days:analytics-consent:v1', JSON.stringify({
+    state: 'allowed', decidedAt: '2026-09-13T00:00:00.000Z', consumed: false
+  })]])
+  let acquisitionClears = 0
+  let storageWritesFail = false
+  const exports: any = {}
+  const globals = {
+    exports,
+    useState: (key: string, initialize: () => any) => {
+      if (!state.has(key)) state.set(key, ref(initialize()))
+      return state.get(key)
+    },
+    useRuntimeConfig: () => ({ public: { mobileApiOrigin: 'https://api.example.test' } }),
+    useSupabaseSession: () => session,
+    useNuxtApp: () => ({ $analyticsControl: {
+      activate: async (id?: string) => { controlCalls.push(['activate', id]); return {} },
+      suspend: () => controlCalls.push(['suspend'])
+    } }),
+    useAnalyticsAcquisition: () => ({ clear: () => { acquisitionClears += 1 }, read: () => ({ source: 'newsletter' }) }),
+    isCapacitorNativeRuntime: () => false,
+    $fetch: (path: string, options: any = {}) => {
+      const request = { ...deferred(), path, options }
+      requests.push(request)
+      return request.promise
+    },
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (storageWritesFail) throw new Error('storage unavailable')
+        storage.set(key, value)
+      },
+      removeItem: (key: string) => storage.delete(key)
+    },
+    computed,
+    readonly: (value: unknown) => value
+  }
+  new Function(...Object.keys(globals), transpile(source))(...Object.values(globals))
+  return {
+    consent: exports.useAnalyticsConsent(), session, requests, controlCalls, storage,
+    acquisitionClears: () => acquisitionClears,
+    setStorageWritesFail: (value: boolean) => { storageWritesFail = value }
+  }
+}
+
+test('analytics consent fences account switches and keeps a failed revocation off locally', async () => {
+  const h = await analyticsConsentHarness()
+  const accountA = '11111111-1111-4111-8111-111111111111'
+  const accountB = '22222222-2222-4222-8222-222222222222'
+  const staleA = h.consent.refreshAccount(accountA)
+  h.session.value = { user: { id: accountB }, access_token: 'token-b' }
+  const currentB = h.consent.refreshAccount(accountB)
+  h.requests[0]!.resolve({ consent: { state: 'allowed', revision: 1, decidedAt: '', source: 'account' } })
+  assert.equal(await staleA, false)
+  assert.equal(h.controlCalls.some(call => call[0] === 'activate' && call[1] === accountA), false)
+  h.requests[1]!.resolve({ consent: { state: 'allowed', revision: 1, decidedAt: '', source: 'account' } })
+  await flushRequests()
+  h.requests[2]!.resolve({ accepted: true })
+  await currentB
+  assert.equal(h.controlCalls.filter(call => call[0] === 'activate' && call[1] === accountB).length, 1)
+  assert.equal(h.acquisitionClears(), 2)
+
+  const denial = h.consent.setAccountConsent('denied')
+  assert.equal(h.consent.state.value, 'denied')
+  assert.equal(h.storage.get(`all-my-days:analytics-account-denied:v1:${accountB}`), '1')
+  h.requests[3]!.reject(new Error('offline'))
+  assert.equal(await denial, false)
+  assert.equal(h.consent.denialPending.value, true)
+  const activationsBeforeRefresh = h.controlCalls.filter(call => call[0] === 'activate').length
+  const refresh = h.consent.refreshAccount(accountB)
+  h.requests[4]!.resolve({ consent: { state: 'allowed', revision: 1, decidedAt: '', source: 'account' } })
+  await refresh
+  assert.equal(h.consent.state.value, 'denied')
+  assert.equal(h.controlCalls.filter(call => call[0] === 'activate').length, activationsBeforeRefresh)
+  assert.match(h.consent.error.value, /still needs to be saved/)
+
+  const retry = h.consent.setAccountConsent('denied')
+  h.requests[5]!.resolve({ consent: { state: 'denied', revision: 2, decidedAt: '', source: 'account' } })
+  assert.equal(await retry, true)
+  assert.equal(h.storage.has(`all-my-days:analytics-account-denied:v1:${accountB}`), false)
+  assert.equal(h.consent.denialPending.value, false)
+  assert.equal(await h.consent.adoptAnonymousChoiceForSignup(), false)
+})
+
+test('an account refresh preserves same-device acquisition for adopted anonymous consent', async () => {
+  const h = await analyticsConsentHarness()
+  const account = '11111111-1111-4111-8111-111111111111'
+  const refresh = h.consent.refreshAccount(account)
+  h.requests[0]!.resolve({ consent: { state: 'allowed', revision: 1, decidedAt: '', source: 'anonymous' } })
+  await flushRequests()
+  assert.deepEqual(h.requests[1]!.options.body, { mode: 'session', acquisition: { source: 'newsletter' } })
+  h.requests[1]!.resolve({ accepted: true })
+  assert.equal(await refresh, true)
+  assert.equal(h.acquisitionClears(), 1)
+})
+
+test('anonymous denial suspends immediately even when browser persistence fails', async () => {
+  const h = await analyticsConsentHarness()
+  await h.consent.initializeAnonymous()
+  assert.equal(h.consent.state.value, 'allowed')
+  h.setStorageWritesFail(true)
+  assert.equal(await h.consent.setAnonymousConsent('denied'), false)
+  assert.equal(h.consent.state.value, 'denied')
+  assert.equal(h.controlCalls.at(-1)?.[0], 'suspend')
+  const activationCount = h.controlCalls.filter(call => call[0] === 'activate').length
+  assert.equal(await h.consent.setAnonymousConsent('allowed'), false)
+  assert.equal(h.consent.state.value, 'unknown')
+  assert.equal(h.controlCalls.filter(call => call[0] === 'activate').length, activationCount)
+  assert.equal(h.controlCalls.at(-1)?.[0], 'suspend')
+  h.consent.pauseForSessionResolution()
+  assert.equal(h.consent.state.value, 'unknown')
+  assert.equal(h.consent.loading.value, true)
+})

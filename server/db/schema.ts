@@ -1,5 +1,5 @@
-import { sqliteTable, text, primaryKey, integer, real, index, uniqueIndex, foreignKey } from 'drizzle-orm/sqlite-core';
-import { relations } from 'drizzle-orm';
+import { sqliteTable, text, primaryKey, integer, real, index, uniqueIndex, foreignKey, check } from 'drizzle-orm/sqlite-core';
+import { relations, sql } from 'drizzle-orm';
 
 export const habits = sqliteTable('habits', {
   id: text('id').notNull(),
@@ -100,14 +100,20 @@ export const media = sqliteTable('media', {
   userId: text('user_id').notNull(),
   id: text('id').notNull(),
   mediaKind: text('media_kind').notNull().default('image'),
+  originalFidelity: text('original_fidelity').notNull().default('legacy-stored'),
   originalPathname: text('original_pathname').notNull(),
+  displayPathname: text('display_pathname'),
   thumbPathname: text('thumb_pathname').notNull(),
   originalContentType: text('original_content_type').notNull(),
+  displayContentType: text('display_content_type'),
   thumbContentType: text('thumb_content_type').notNull(),
   originalBytes: integer('original_bytes'),
+  displayBytes: integer('display_bytes'),
   thumbBytes: integer('thumb_bytes'),
   originalWidth: integer('original_width'),
   originalHeight: integer('original_height'),
+  displayWidth: integer('display_width'),
+  displayHeight: integer('display_height'),
   thumbWidth: integer('thumb_width'),
   thumbHeight: integer('thumb_height'),
   durationMs: integer('duration_ms'),
@@ -155,7 +161,9 @@ export const storyPhases = sqliteTable('story_phases', {
   categoryId: text('category_id'),
   colorKey: text('color_key').notNull().default('violet'),
   description: text('description'),
+  detailPromptDismissed: integer('detail_prompt_dismissed').notNull().default(0),
   sortOrder: integer('sort_order').notNull().default(0),
+  revision: integer('revision').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
@@ -175,7 +183,9 @@ export const storyEvents = sqliteTable('story_events', {
   categoryId: text('category_id'),
   colorKey: text('color_key'),
   description: text('description'),
+  detailPromptDismissed: integer('detail_prompt_dismissed').notNull().default(0),
   phaseId: text('phase_id'),
+  revision: integer('revision').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
@@ -360,6 +370,20 @@ export const homeResurfacingSeen = sqliteTable('home_resurfacing_seen', {
   sourceIdx: index('idx_home_resurfacing_seen_source').on(table.userId, table.sourceKind, table.sourceId)
 }));
 
+export const homeResurfacingSuppressions = sqliteTable('home_resurfacing_suppressions', {
+  userId: text('user_id').notNull(),
+  scope: text('scope').notNull(),
+  suppressionKey: text('suppression_key').notNull(),
+  sourceKind: text('source_kind'),
+  sourceId: text('source_id'),
+  forDate: text('for_date').notNull(),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.scope, table.suppressionKey] }),
+  dateIdx: index('idx_home_resurfacing_suppressions_date').on(table.userId, table.forDate),
+  sourceIdx: index('idx_home_resurfacing_suppressions_source').on(table.userId, table.sourceKind, table.sourceId)
+}));
+
 // Backward compatibility: older API endpoints still reference "bucket items".
 // TODO: remove once UI + endpoints are fully migrated to plans.
 export const storyBucketItems = storyPlans;
@@ -456,9 +480,585 @@ export const pushDeviceTokens = sqliteTable('push_device_tokens', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
   lastSeenAt: text('last_seen_at').notNull(),
-  revokedAt: text('revoked_at')
+  revokedAt: text('revoked_at'),
+  routingVersion: integer('routing_version').notNull().default(1)
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.deviceId] }),
   userEnabledIdx: index('idx_push_device_tokens_user_enabled').on(table.userId, table.enabled),
   tokenIdx: index('idx_push_device_tokens_token').on(table.fcmToken)
+}));
+
+export const billingPlanLimits = sqliteTable('billing_plan_limits', {
+  plan: text('plan').primaryKey(),
+  policyVersion: integer('policy_version').notNull(),
+  maxActiveHabits: integer('max_active_habits').notNull(),
+  maxStoryItems: integer('max_story_items').notNull(),
+  maxStorageBytes: integer('max_storage_bytes').notNull(),
+  maxAccountSchedules: integer('max_account_schedules').notNull(),
+  maxHabitSchedules: integer('max_habit_schedules').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const billingRuntimeState = sqliteTable('billing_runtime_state', {
+  id: integer('id').primaryKey(),
+  environment: text('environment').notNull(),
+  policyVersion: integer('policy_version').notNull(),
+  quotaEnforcementEnabled: integer('quota_enforcement_enabled').notNull().default(0),
+  reminderDispatchEnabled: integer('reminder_dispatch_enabled').notNull().default(0),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const billingCustomers = sqliteTable('billing_customers', {
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  appUserId: text('app_user_id').notNull(),
+  accountCreatedAt: text('account_created_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.environment, table.userId] }),
+  appUserEnvIdx: uniqueIndex('idx_billing_customers_app_user_env').on(table.environment, table.appUserId)
+}));
+
+export const billingEntitlements = sqliteTable('billing_entitlements', {
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  isPro: integer('is_pro').notNull().default(0),
+  plan: text('plan').notNull().default('free'),
+  cadence: text('cadence'),
+  source: text('source'),
+  status: text('status').notNull(),
+  productId: text('product_id'),
+  subscriptionsJson: text('subscriptions_json').notNull().default('[]'),
+  trialStartsAt: text('trial_starts_at'),
+  trialEndsAt: text('trial_ends_at'),
+  trialEverStartedAt: text('trial_ever_started_at'),
+  trialConvertedAt: text('trial_converted_at'),
+  currentPeriodStartsAt: text('current_period_starts_at'),
+  currentPeriodEndsAt: text('current_period_ends_at'),
+  graceEndsAt: text('grace_ends_at'),
+  billingIssueAt: text('billing_issue_at'),
+  lastBillingIssueAt: text('last_billing_issue_at'),
+  lastBillingRecoveryAt: text('last_billing_recovery_at'),
+  lastRenewalEventAt: text('last_renewal_event_at'),
+  cancelAtPeriodEnd: integer('cancel_at_period_end').notNull().default(0),
+  pendingSync: integer('pending_sync').notNull().default(0),
+  lastEventAt: text('last_event_at'),
+  lastVerifiedAt: text('last_verified_at').notNull(),
+  verifiedProjectId: text('verified_project_id').notNull(),
+  refreshGeneration: integer('refresh_generation').notNull().default(0),
+  refreshLeaseToken: text('refresh_lease_token'),
+  refreshLeaseExpiresAt: text('refresh_lease_expires_at'),
+  lastClientRefreshAt: text('last_client_refresh_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.environment, table.userId] })
+}));
+
+export const billingAccessProjection = sqliteTable('billing_access_projection', {
+  userId: text('user_id').primaryKey(),
+  environment: text('environment').notNull(),
+  plan: text('plan').notNull(),
+  validUntil: text('valid_until'),
+  entitlementGeneration: integer('entitlement_generation').notNull().default(0),
+  policyVersion: integer('policy_version').notNull(),
+  mediaAccountingState: text('media_accounting_state').notNull().default('pending'),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const billingWebhookInbox = sqliteTable('billing_webhook_inbox', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull(),
+  projectId: text('project_id').notNull(),
+  environment: text('environment').notNull(),
+  eventId: text('event_id').notNull(),
+  eventType: text('event_type').notNull(),
+  eventTimestampAt: text('event_timestamp_at').notNull(),
+  appUserId: text('app_user_id'),
+  relatedAppUserIds: text('related_app_user_ids').notNull().default('[]'),
+  userId: text('user_id'),
+  productId: text('product_id'),
+  metadataJson: text('metadata_json').notNull().default('{}'),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  processedAt: text('processed_at'),
+  diagnosticCode: text('diagnostic_code'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  eventIdentityIdx: uniqueIndex('idx_billing_inbox_identity').on(table.provider, table.projectId, table.environment, table.eventId),
+  statusIdx: index('idx_billing_inbox_due').on(table.status, table.nextAttemptAt, table.createdAt),
+  appUserIdx: index('idx_billing_inbox_app_user').on(table.environment, table.appUserId)
+}));
+
+export const billingAcquisitionOffers = sqliteTable('billing_acquisition_offers', {
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  accountCreatedAt: text('account_created_at'),
+  firstQualifyingActionAt: text('first_qualifying_action_at'),
+  eligibleAt: text('eligible_at'),
+  claimedAt: text('claimed_at'),
+  shownAt: text('shown_at'),
+  dismissedAt: text('dismissed_at'),
+  convertedAt: text('converted_at'),
+  lastContextualTouchAt: text('last_contextual_touch_at'),
+  lastContextualResource: text('last_contextual_resource'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.environment, table.userId] })
+}));
+
+export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  eventName: text('event_name').notNull(),
+  dedupeKey: text('dedupe_key').notNull(),
+  propertiesJson: text('properties_json').notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  deliveredAt: text('delivered_at'),
+  diagnosticCode: text('diagnostic_code'),
+  occurredAt: text('occurred_at').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  statusCheck: check('billing_analytics_outbox_status_check', sql`${table.status} IN ('pending','processing','delivered','failed','suppressed','discarded')`),
+  dedupeIdx: uniqueIndex('idx_billing_analytics_dedupe').on(table.environment, table.dedupeKey),
+  dueIdx: index('idx_billing_analytics_due').on(table.status, table.nextAttemptAt, table.createdAt)
+}));
+
+export const mediaStorageObjects = sqliteTable('media_storage_objects', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  pathname: text('pathname').notNull(),
+  mediaId: text('media_id').notNull(),
+  role: text('role').notNull(),
+  byteSize: integer('byte_size'),
+  status: text('status').notNull(),
+  reservationId: text('reservation_id'),
+  deleteAttempts: integer('delete_attempts').notNull().default(0),
+  lastErrorCode: text('last_error_code'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  userStatusIdx: index('idx_media_storage_user_status').on(table.userId, table.status),
+  pathnameIdx: uniqueIndex('idx_media_storage_pathname').on(table.pathname),
+  mediaIdIdx: index('idx_media_storage_media_id').on(table.userId, table.mediaId)
+}));
+
+export const mediaUploadReservations = sqliteTable('media_upload_reservations', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  batchId: text('batch_id'),
+  mediaId: text('media_id').notNull(),
+  pathname: text('pathname').notNull(),
+  expectedBytes: integer('expected_bytes').notNull(),
+  acceptedBytes: integer('accepted_bytes').notNull().default(0),
+  allowedPathnames: text('allowed_pathnames').notNull(),
+  status: text('status').notNull().default('active'),
+  uploadId: text('upload_id'),
+  contentType: text('content_type'),
+  partsJson: text('parts_json').notNull().default('{}'),
+  leaseExpiresAt: text('lease_expires_at').notNull(),
+  absoluteExpiresAt: text('absolute_expires_at').notNull(),
+  lastActivityAt: text('last_activity_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  userStatusIdx: index('idx_media_reservations_user_status').on(table.userId, table.status, table.leaseExpiresAt),
+  pathnameIdx: uniqueIndex('idx_media_reservations_pathname').on(table.pathname)
+}));
+
+export const reminderAccountSettings = sqliteTable('reminder_account_settings', {
+  userId: text('user_id').primaryKey(),
+  deliveryOptIn: integer('delivery_opt_in').notNull().default(0),
+  timezone: text('timezone').notNull(),
+  legacyMigratedAt: text('legacy_migrated_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  reactivationEnabled: integer('reactivation_enabled').notNull().default(0),
+  contextualOfferState: text('contextual_offer_state').notNull().default('unseen')
+});
+
+export const reminderSchedules = sqliteTable('reminder_schedules', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  kind: text('kind').notNull(),
+  habitId: text('habit_id'),
+  title: text('title'),
+  destination: text('destination').notNull().default('home'),
+  time: text('time').notNull(),
+  daysOfWeek: text('days_of_week').notNull(),
+  timezone: text('timezone').notNull(),
+  enabled: integer('enabled').notNull().default(0),
+  pausedDueToDowngrade: integer('paused_due_to_downgrade').notNull().default(0),
+  revision: integer('revision').notNull().default(1),
+  nextDueUtc: text('next_due_utc').notNull(),
+  lastDeliveredAt: text('last_delivered_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  userKindIdx: index('idx_reminder_schedules_user_kind').on(table.userId, table.kind, table.enabled),
+  nextDueIdx: index('idx_reminder_schedules_due').on(table.enabled, table.nextDueUtc)
+}));
+
+export const reminderDeliveryOutbox = sqliteTable('reminder_delivery_outbox', {
+  id: text('id').primaryKey(),
+  occurrenceKey: text('occurrence_key').notNull().unique(),
+  scheduleId: text('schedule_id'),
+  scheduleRevision: integer('schedule_revision'),
+  userId: text('user_id').notNull(),
+  kind: text('kind').notNull(),
+  localDay: text('local_day').notNull(),
+  resurfacingKey: text('resurfacing_key'),
+  categoryRef: text('category_ref'),
+  activityGeneration: integer('activity_generation'),
+  dueUtc: text('due_utc').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  targetDeviceId: text('target_device_id'),
+  status: text('status').notNull().default('pending'),
+  nextAttemptAt: text('next_attempt_at'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  attempts: integer('attempts').notNull().default(0),
+  diagnosticCode: text('diagnostic_code'),
+  payload: text('payload').notNull(),
+  submittedAt: text('submitted_at'),
+  deliveredAt: text('delivered_at'),
+  receivedAt: text('received_at'),
+  openedAt: text('opened_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  statusDueIdx: index('idx_reminder_outbox_due').on(table.status, table.nextAttemptAt, table.dueUtc),
+  userDayIdx: index('idx_reminder_outbox_user_day').on(table.userId, table.localDay, table.status),
+  resurfacingOnceIdx: uniqueIndex('idx_reminder_outbox_resurfacing_once').on(table.userId, table.resurfacingKey)
+}));
+
+export const retentionActivityState = sqliteTable('retention_activity_state', {
+  userId: text('user_id').primaryKey(),
+  lastForegroundAt: text('last_foreground_at'),
+  lastTodayForegroundAt: text('last_today_foreground_at'),
+  lastActionAt: text('last_action_at'),
+  baselineAt: text('baseline_at').notNull(),
+  cycleGeneration: integer('cycle_generation').notNull().default(1),
+  completedStage: integer('completed_stage').notNull().default(0),
+  nextDueUtc: text('next_due_utc'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  dueIdx: index('idx_retention_activity_due').on(table.nextDueUtc)
+}));
+
+export const retentionActivityIntents = sqliteTable('retention_activity_intents', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  actionKind: text('action_kind'),
+  foreground: integer('foreground', { mode: 'boolean' }).notNull().default(false),
+  todaySurface: integer('today_surface', { mode: 'boolean' }).notNull().default(false),
+  occurredAt: text('occurred_at').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at').notNull(),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  dueIdx: index('idx_retention_activity_intents_due').on(table.nextAttemptAt, table.leaseExpiresAt, table.createdAt)
+}));
+
+export const retentionActivityDays = sqliteTable('retention_activity_days', {
+  userId: text('user_id').notNull(),
+  localDate: text('local_date').notNull(),
+  actionKind: text('action_kind').notNull(),
+  occurredAt: text('occurred_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.localDate, table.actionKind] }),
+  userDateIdx: index('idx_retention_activity_days_user_date').on(table.userId, table.localDate)
+}));
+
+export const weeklyReviews = sqliteTable('weekly_reviews', {
+  userId: text('user_id').notNull(),
+  weekStart: text('week_start').notNull(),
+  weekEndExclusive: text('week_end_exclusive').notNull(),
+  timezone: text('timezone').notNull(),
+  viewedAt: text('viewed_at'),
+  note: text('note').notNull().default(''),
+  selectedSourceKind: text('selected_source_kind'),
+  selectedSourceId: text('selected_source_id'),
+  reflectionRevision: integer('reflection_revision').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.weekStart] }),
+  userDateIdx: index('idx_weekly_reviews_user_date').on(table.userId, table.weekStart)
+}));
+
+export const retentionSourceExposures = sqliteTable('retention_source_exposures', {
+  userId: text('user_id').notNull(),
+  sourceIdentity: text('source_identity').notNull(),
+  surface: text('surface').notNull(),
+  exposedOn: text('exposed_on').notNull(),
+  exposedAt: text('exposed_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.sourceIdentity, table.surface] }),
+  recentIdx: index('idx_retention_source_exposures_recent').on(table.userId, table.exposedOn)
+}));
+
+export const accountRuntimeState = sqliteTable('account_runtime_state', {
+  id: integer('id').primaryKey(),
+  exportRequestsEnabled: integer('export_requests_enabled').notNull().default(0),
+  deletionAcceptanceEnabled: integer('deletion_acceptance_enabled').notNull().default(0),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const accountLifecycle = sqliteTable('account_lifecycle', {
+  userId: text('user_id').primaryKey(),
+  state: text('state').notNull().default('active'),
+  contentRevision: integer('content_revision').notNull().default(0),
+  deletionJobId: text('deletion_job_id'),
+  deletionAcceptedAt: text('deletion_accepted_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const analyticsConsent = sqliteTable('analytics_consent', {
+  userId: text('user_id').primaryKey(),
+  state: text('state').notNull(),
+  revision: integer('revision').notNull().default(1),
+  decidedAt: text('decided_at').notNull(),
+  source: text('source').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  stateCheck: check('analytics_consent_state_check', sql`${table.state} IN ('allowed','denied')`),
+  sourceCheck: check('analytics_consent_source_check', sql`${table.source} IN ('account','anonymous')`)
+}));
+
+export const accountAnalyticsMeasurement = sqliteTable('account_analytics_measurement', {
+  userId: text('user_id').primaryKey(),
+  consentRevision: integer('consent_revision').notNull(),
+  observedFromAt: text('observed_from_at').notNull(),
+  verifiedSignupAt: text('verified_signup_at'),
+  cohortEligible: integer('cohort_eligible').notNull().default(0),
+  signupEmittedAt: text('signup_emitted_at'),
+  storyThresholdAt: text('story_threshold_at'),
+  qualifyingActionAt: text('qualifying_action_at'),
+  storyViewedAt: text('story_viewed_at'),
+  activatedAt: text('activated_at'),
+  acquisitionSource: text('acquisition_source'),
+  acquisitionMedium: text('acquisition_medium'),
+  acquisitionCampaign: text('acquisition_campaign'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const analyticsErasureHandoffs = sqliteTable('analytics_erasure_handoffs', {
+  userId: text('user_id').primaryKey(),
+  requestedAt: text('requested_at').notNull(),
+  dueAt: text('due_at').notNull(),
+  status: text('status').notNull().default('pending'),
+  completedAt: text('completed_at'),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const accountExportJobs = sqliteTable('account_export_jobs', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  requestKey: text('request_key').notNull(),
+  state: text('state').notNull().default('queued'),
+  phase: text('phase').notNull().default('snapshot'),
+  generation: integer('generation').notNull().default(1),
+  captureAttempts: integer('capture_attempts').notNull().default(0),
+  snapshotRevision: integer('snapshot_revision'),
+  snapshotAt: text('snapshot_at'),
+  snapshotCursorJson: text('snapshot_cursor_json'),
+  generatedAt: text('generated_at').notNull(),
+  readyAt: text('ready_at'),
+  expiresAt: text('expires_at'),
+  archivePathname: text('archive_pathname'),
+  multipartUploadId: text('multipart_upload_id'),
+  multipartPartSize: integer('multipart_part_size'),
+  archiveBytes: integer('archive_bytes'),
+  progressEntries: integer('progress_entries').notNull().default(0),
+  progressBytes: integer('progress_bytes').notNull().default(0),
+  totalEntries: integer('total_entries'),
+  totalBytes: integer('total_bytes'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  errorCode: text('error_code'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  userRequestIdx: uniqueIndex('idx_account_exports_user_request').on(table.userId, table.requestKey),
+  dueIdx: index('idx_account_exports_due').on(table.state, table.nextAttemptAt, table.createdAt),
+  userCreatedIdx: index('idx_account_exports_user_created').on(table.userId, table.createdAt)
+}));
+
+export const accountExportArtifacts = sqliteTable('account_export_artifacts', {
+  jobId: text('job_id').notNull(),
+  generation: integer('generation').notNull(),
+  artifactKey: text('artifact_key').notNull(),
+  documentPath: text('document_path').notNull(),
+  sequence: integer('sequence').notNull(),
+  pathname: text('pathname').notNull(),
+  byteSize: integer('byte_size').notNull(),
+  crc32: integer('crc32'),
+  entryIndex: integer('entry_index'),
+  zipPath: text('zip_path'),
+  localOffset: integer('local_offset'),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.jobId, table.generation, table.artifactKey] }),
+  localOffsetIdx: index('idx_account_export_artifact_local')
+    .on(table.jobId, table.generation, table.documentPath, table.localOffset)
+}));
+
+export const accountExportParts = sqliteTable('account_export_parts', {
+  jobId: text('job_id').notNull(),
+  generation: integer('generation').notNull(),
+  partNumber: integer('part_number').notNull(),
+  etag: text('etag').notNull(),
+  byteSize: integer('byte_size').notNull(),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.jobId, table.generation, table.partNumber] })
+}));
+
+export const accountExportMediaPins = sqliteTable('account_export_media_pins', {
+  jobId: text('job_id').notNull(),
+  generation: integer('generation').notNull(),
+  userId: text('user_id').notNull(),
+  mediaId: text('media_id').notNull(),
+  pathname: text('pathname').notNull(),
+  byteSize: integer('byte_size').notNull(),
+  crc32: integer('crc32'),
+  crcState: integer('crc_state').notNull().default(4294967295),
+  crcOffset: integer('crc_offset').notNull().default(0),
+  entryIndex: integer('entry_index'),
+  zipPath: text('zip_path'),
+  localOffset: integer('local_offset'),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.jobId, table.generation, table.pathname] }),
+  pathnameIdx: index('idx_account_export_pins_pathname').on(table.pathname, table.expiresAt)
+}));
+
+export const accountStorageProducers = sqliteTable('account_storage_producers', {
+  id: text('id').primaryKey().notNull(),
+  userId: text('user_id').notNull(),
+  pathname: text('pathname').notNull(),
+  operation: text('operation').notNull(),
+  uploadId: text('upload_id'),
+  state: text('state').notNull(),
+  startedAt: text('started_at').notNull(),
+  deadlineAt: text('deadline_at').notNull()
+}, table => ({
+  ownerIdx: index('idx_account_storage_producers_owner').on(table.userId, table.state),
+  uploadIdx: index('idx_account_storage_producers_upload').on(table.pathname, table.uploadId),
+  operationCheck: check('account_storage_producers_operation_check', sql`${table.operation} IN ('put','create','part','complete')`),
+  stateCheck: check('account_storage_producers_state_check', sql`${table.state} IN ('pending','uncertain','multipart')`)
+}));
+
+export const accountExportGenerations = sqliteTable('account_export_generations', {
+  jobId: text('job_id').notNull().references(() => accountExportJobs.id, { onDelete: 'cascade' }),
+  generation: integer('generation').notNull(),
+  snapshotSealedAt: text('snapshot_sealed_at'),
+  planCursorJson: text('plan_cursor_json'),
+  progressAt: text('progress_at').notNull(),
+  scratchExpiresAt: text('scratch_expires_at').notNull(),
+  entryCount: integer('entry_count'),
+  centralOffset: integer('central_offset'),
+  centralSize: integer('central_size'),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.jobId, table.generation] }),
+  progressIdx: index('idx_account_export_generations_progress').on(table.progressAt, table.scratchExpiresAt),
+  entryCountCheck: check('account_export_generations_entry_count_check', sql`${table.entryCount} IS NULL OR ${table.entryCount} >= 0`),
+  centralOffsetCheck: check('account_export_generations_central_offset_check', sql`${table.centralOffset} IS NULL OR ${table.centralOffset} >= 0`),
+  centralSizeCheck: check('account_export_generations_central_size_check', sql`${table.centralSize} IS NULL OR ${table.centralSize} >= 0`)
+}));
+
+export const accountExportEntries = sqliteTable('account_export_entries', {
+  jobId: text('job_id').notNull(),
+  generation: integer('generation').notNull(),
+  entryIndex: integer('entry_index').notNull(),
+  path: text('path').notNull(),
+  byteSize: integer('byte_size').notNull(),
+  crc32: integer('crc32').notNull(),
+  localOffset: integer('local_offset').notNull(),
+  centralOffset: integer('central_offset').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  sourceRef: text('source_ref').notNull(),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.jobId, table.generation, table.entryIndex] }),
+  generationFk: foreignKey({
+    columns: [table.jobId, table.generation],
+    foreignColumns: [accountExportGenerations.jobId, accountExportGenerations.generation]
+  }).onDelete('cascade'),
+  pathIdx: uniqueIndex('idx_account_export_entries_path').on(table.jobId, table.generation, table.path),
+  localOffsetIdx: index('idx_account_export_entries_local').on(table.jobId, table.generation, table.localOffset),
+  centralOffsetIdx: index('idx_account_export_entries_central').on(table.jobId, table.generation, table.centralOffset),
+  entryIndexCheck: check('account_export_entries_entry_index_check', sql`${table.entryIndex} >= 0`),
+  byteSizeCheck: check('account_export_entries_byte_size_check', sql`${table.byteSize} >= 0`),
+  localOffsetCheck: check('account_export_entries_local_offset_check', sql`${table.localOffset} >= 0`),
+  centralOffsetCheck: check('account_export_entries_central_offset_check', sql`${table.centralOffset} >= 0`),
+  sourceKindCheck: check('account_export_entries_source_kind_check', sql`${table.sourceKind} IN ('artifact','media')`)
+}));
+
+export const accountDeletionChallenges = sqliteTable('account_deletion_challenges', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  sessionDigest: text('session_digest').notNull(),
+  emailDigest: text('email_digest').notNull(),
+  state: text('state').notNull().default('pending'),
+  verifyAttempts: integer('verify_attempts').notNull().default(0),
+  proofDigest: text('proof_digest'),
+  proofExpiresAt: text('proof_expires_at'),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  userCreatedIdx: index('idx_account_deletion_challenges_user').on(table.userId, table.createdAt)
+}));
+
+export const accountDeletionJobs = sqliteTable('account_deletion_jobs', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().unique(),
+  requestKey: text('request_key').notNull().unique(),
+  state: text('state').notNull().default('queued'),
+  phase: text('phase').notNull().default('revoke'),
+  authUserDeleted: integer('auth_user_deleted').notNull().default(0),
+  revenueCatDeleted: integer('revenuecat_deleted').notNull().default(0),
+  storageCursor: text('storage_cursor'),
+  storageSweep: integer('storage_sweep').notNull().default(0),
+  lateStorageSweep: integer('late_storage_sweep').notNull().default(0),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  errorCode: text('error_code'),
+  providerRefsJson: text('provider_refs_json').notNull().default('[]'),
+  acceptedAt: text('accepted_at').notNull(),
+  completedAt: text('completed_at'),
+  retireAt: text('retire_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  dueIdx: index('idx_account_deletions_due').on(table.state, table.nextAttemptAt, table.acceptedAt)
 }));

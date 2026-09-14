@@ -91,6 +91,12 @@ export async function renderElementToPngBlob(
       fetchRequestInit,
       filter: includeExportNode,
       style: {
+        position: 'static',
+        inset: 'auto',
+        top: 'auto',
+        right: 'auto',
+        bottom: 'auto',
+        left: 'auto',
         width: `${width}px`,
         height: `${height}px`,
         maxWidth: 'none',

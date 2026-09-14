@@ -1,4 +1,5 @@
 export const MEDIA_KIND_VALUES = ['image', 'video'] as const;
+export const MEDIA_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 export type MediaKind = typeof MEDIA_KIND_VALUES[number];
 
@@ -8,6 +9,12 @@ export const IMAGE_MEDIA_CONTENT_TYPES = [
   'image/jpeg',
   'image/png',
   'image/webp'
+] as const;
+
+export const ORIGINAL_IMAGE_MEDIA_CONTENT_TYPES = [
+  ...IMAGE_MEDIA_CONTENT_TYPES,
+  'image/heic',
+  'image/heif'
 ] as const;
 
 export const VIDEO_MEDIA_CONTENT_TYPES = [
@@ -29,6 +36,10 @@ export const MEDIA_MAX_DIMENSION_PX = 100_000;
 
 export function isImageMediaContentType(type: string): type is typeof IMAGE_MEDIA_CONTENT_TYPES[number] {
   return (IMAGE_MEDIA_CONTENT_TYPES as readonly string[]).includes(type);
+}
+
+export function isOriginalImageMediaContentType(type: string): type is typeof ORIGINAL_IMAGE_MEDIA_CONTENT_TYPES[number] {
+  return (ORIGINAL_IMAGE_MEDIA_CONTENT_TYPES as readonly string[]).includes(type.toLowerCase());
 }
 
 export function isVideoMediaContentType(type: string): type is typeof VIDEO_MEDIA_CONTENT_TYPES[number] {
@@ -54,6 +65,8 @@ export function mediaContentTypeForFilename(name: string): string | null {
 }
 
 export function extForMediaContentType(type: string) {
+  if (type === 'image/heic') return 'heic';
+  if (type === 'image/heif') return 'heif';
   if (type === 'image/png') return 'png';
   if (type === 'image/webp') return 'webp';
   if (type === 'video/mp4') return 'mp4';

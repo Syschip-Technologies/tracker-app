@@ -123,7 +123,7 @@ export function useJournalSearch() {
 
       // Log the real error for debugging, but only show a generic message in the UI.
        
-      console.error('[useJournalSearch] search failed for query:', trimmed, err);
+      console.error('[useJournalSearch] search_failed');
       captureHandledError(err, {
         feature: 'journal_search',
         operation: 'search',

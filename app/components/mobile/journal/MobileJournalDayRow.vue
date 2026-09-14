@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
@@ -14,7 +15,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ open: [dateKey: string] }>()
-const { journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
+const { mobileJournalCardStatusColoringMode: journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
 
 const date = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
 const weekday = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' }).format(date.value))
@@ -28,8 +29,8 @@ const accessibleDate = computed(() => new Intl.DateTimeFormat(undefined, {
   timeZone: 'UTC'
 }).format(date.value))
 
-const showStatusDots = computed(() => ['dots', 'both'].includes(journalCardStatusColoringMode.value))
-const useStatusTint = computed(() => ['tint', 'both'].includes(journalCardStatusColoringMode.value))
+const showStatusDots = computed(() => journalCardStatusColoringMode.value === 'dots')
+const useStatusTint = computed(() => journalCardStatusColoringMode.value === 'tint')
 const tintStatus = computed(() => resolveJournalStatusTint({
   color: props.entry?.color,
   statusSeries: props.statusSeries,
@@ -92,6 +93,13 @@ const visibleTags = computed(() => {
       :aria-label="props.compact ? `Open ${accessibleDate}` : undefined"
       @click="emit('open', props.dateKey)"
     >
+      <span
+        v-if="showStatusDots && statusDots.length"
+        class="relative z-10 inline-flex shrink-0 flex-col gap-1"
+        :aria-label="statusDots.map(item => item.label).join(', ')"
+      >
+        <span v-for="item in statusDots" :key="item.id" class="size-1.5 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(item.swatch) }" aria-hidden="true" />
+      </span>
       <div
         class="relative z-10 flex size-10 shrink-0 flex-col items-center justify-center rounded-md border"
         :class="badgeSwatch ? 'shadow-sm' : ''"
@@ -111,20 +119,7 @@ const visibleTags = computed(() => {
             <span v-else>{{ summaryText }}</span>
             <span v-if="isPlaceholder" class="sr-only">No entry</span>
           </p>
-          <div v-if="(showStatusDots && statusDots.length) || visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
-            <span
-              v-if="showStatusDots && statusDots.length"
-              class="inline-flex items-center gap-0.5"
-              :aria-label="statusDots.map(item => item.label).join(', ')"
-            >
-              <span
-                v-for="item in statusDots.slice(0, 3)"
-                :key="item.id"
-                class="size-1.5 rounded-full"
-                :style="{ backgroundColor: journalSwatchColorValue(item.swatch) }"
-                aria-hidden="true"
-              />
-            </span>
+          <div v-if="visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
             <span
               v-for="tag in visibleTags"
               :key="tag.id"
@@ -134,7 +129,7 @@ const visibleTags = computed(() => {
               {{ tag.label }}
             </span>
             <span v-if="(props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
-              <UIcon name="i-lucide-camera" class="size-3" />{{ props.entry?.mediaCount }}
+              <UIcon :name="appIcons.media" class="size-3" />{{ props.entry?.mediaCount }}
             </span>
           </div>
         </div>

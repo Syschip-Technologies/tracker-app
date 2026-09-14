@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type {
   BodyFont,
-  JournalCardStatusColoringMode,
+  MobileStoryProgressMode,
   NeutralPalette,
+  StoryCardAccentMode,
   StoryDescriptionDisplayMode,
   ThemePreference,
   TitleFont,
@@ -12,11 +13,15 @@ import { dateKeySchema } from '~~/lib/domain/appData'
 import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
-type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'notifications'
+import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
+import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
+
+type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
 
 definePageMeta({
   appView: 'settings',
-  validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'notifications'].includes(String(route.params.section))
+  middleware: ['mobile-only', 'unified-notifications'],
+  validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'billing', 'reminders', 'notifications'].includes(String(route.params.section))
 })
 
 const route = useRoute()
@@ -27,6 +32,8 @@ const title = computed(() => ({
   habits: 'Habits',
   story: 'My Story',
   profile: 'Profile',
+  billing: 'Plan & Usage',
+  reminders: 'Reminders',
   notifications: 'Notifications'
 })[section.value])
 
@@ -87,17 +94,20 @@ const fontItems = [
 const coloringItems = [
   { label: 'Dots', value: 'dots' },
   { label: 'Tint', value: 'tint' },
-  { label: 'Dots + tint', value: 'both' },
   { label: 'None', value: 'none' }
 ]
-const journalCardUsesTint = computed(() => ['tint', 'both'].includes(preferences.journalCardStatusColoringMode.value))
+const journalCardUsesTint = computed(() => preferences.mobileJournalCardStatusColoringMode.value === 'tint')
 const descriptionItems = [
   { label: 'Events + phases', value: 'both' },
   { label: 'Events only', value: 'events' },
   { label: 'Phases only', value: 'phases' },
   { label: 'None', value: 'neither' }
 ]
-
+const storyProgressItems = [
+  { label: 'Life progress', value: 'life' },
+  { label: 'Year progress', value: 'year' },
+  { label: 'None', value: 'none' }
+]
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
 const tintSourceModel = computed(() => {
@@ -115,9 +125,11 @@ const updatePalette = (value: unknown) => {
 }
 const updateBodyFont = (value: unknown) => void commit(() => preferences.setBodyFont(value as BodyFont))
 const updateTitleFont = (value: unknown) => void commit(() => preferences.setTitleFont(value as TitleFont))
-const updateColoring = (value: unknown) => void commit(() => preferences.setJournalCardStatusColoringMode(value as JournalCardStatusColoringMode))
+const updateColoring = (value: unknown) => void commit(() => preferences.setMobileJournalCardStatusColoringMode(value as 'dots' | 'tint' | 'none'))
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
+const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
+const updateStoryProgressMode = (value: string | number) => void commit(() => preferences.setMobileStoryProgressMode(value as MobileStoryProgressMode))
 
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
 const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
@@ -248,15 +260,21 @@ watch(statusSettings.series, (items) => {
 
 // Native push controls are intentionally isolated from the unused daily reminder fields.
 const push = usePushRegistration()
-const appApi = useAppApi()
+const nativeCapabilities = useNativeCapabilities()
+const pushAvailable = ref<boolean | null>(null)
 const pushPermission = ref<'prompt' | 'granted' | 'denied' | 'unknown'>('unknown')
 const pushMessage = ref<string | null>(null)
 const pushTone = ref<'neutral' | 'success' | 'error'>('neutral')
-const testingPush = ref(false)
 
 const refreshPushPermission = async () => {
   if (!isNative.value) {
+    pushAvailable.value = isPreview.value ? true : null
     pushPermission.value = isPreview.value ? 'prompt' : 'unknown'
+    return
+  }
+  pushAvailable.value = await nativeCapabilities.isPushNotificationsConfigured()
+  if (!pushAvailable.value) {
+    pushPermission.value = 'unknown'
     return
   }
   const result = await push.refreshPermission()
@@ -269,8 +287,6 @@ const registerPush = async () => {
   pushMessage.value = null
   const result = await push.register()
   if (result?.ok) {
-    preferences.setNotificationsEnabled(true)
-    await preferences.persistNow()
     pushPermission.value = 'granted'
     pushTone.value = 'success'
     pushMessage.value = 'This device is ready for push notifications.'
@@ -286,40 +302,20 @@ const registerPush = async () => {
   }
 }
 
-const testPush = async () => {
-  testingPush.value = true
-  pushMessage.value = null
-  try {
-    const result = await appApi.fetchApi<{ ok: boolean; sent: number; attempted: number; disabled?: boolean }>('/api/native/push-test', {
-      method: 'POST',
-      body: { title: 'All My Days test', body: 'Push notifications are connected.' }
-    })
-    pushTone.value = result.ok ? 'success' : 'error'
-    pushMessage.value = result.ok ? 'Test notification sent.' : (result.disabled ? 'Push delivery is not configured for this environment.' : 'No registered device accepted the test.')
-    void (result.ok ? haptics.success() : haptics.error())
-  } catch {
-    pushTone.value = 'error'
-    pushMessage.value = 'Could not send a test notification.'
-    void haptics.error()
-  } finally {
-    testingPush.value = false
-  }
-}
-
 onMounted(() => {
   if (section.value === 'notifications') void refreshPushPermission()
 })
 </script>
 
 <template>
-  <div class="contents">
-    <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
+  <div class="mobile-settings-page flex min-h-0 flex-col">
     <MobileSettingsHeader :title="title" :back-to="backTo">
       <template #actions>
         <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile()">Save</UButton>
       </template>
     </MobileSettingsHeader>
-    <div class="min-h-full flex flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
+    <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
+      <div class="flex min-h-full flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
@@ -348,7 +344,7 @@ onMounted(() => {
         </MobileRowGroup>
         <MobileRowGroup label="Status coloring">
           <MobileSettingsControlRow title="Status coloring" description="Choose whether saved statuses appear in Journal as dots, a tinted day, both, or neither.">
-            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
+            <USelect :model-value="preferences.mobileJournalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow v-if="journalCardUsesTint" title="Tint source" description="Choose which status group colors tinted days in Journal and the journal card on Today.">
             <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
@@ -356,9 +352,11 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
-          <div class="flex min-h-7 items-center justify-center gap-1">
-            <p class="mobile-section-label !mb-0">Status groups</p>
-            <MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
+          <div class="flex min-h-7 justify-center">
+            <MobileSettingsLabelWithInfo>
+              <p class="mobile-settings-label-with-info__text mobile-section-label !mb-0"><span>Status groups</span></p>
+              <MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
+            </MobileSettingsLabelWithInfo>
           </div>
           <div ref="statusListEl" class="mobile-group">
             <div v-for="series in statusSeriesOrder" :key="series.id" class="mobile-reorder-row flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0" :data-mobile-reorder-id="series.id" :data-dragging="statusReorder.activeId.value === series.id">
@@ -419,8 +417,11 @@ onMounted(() => {
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
-          <MobileSettingsControlRow title="Show life progress" description="Show the life progress bar in My Story. Phase and memory counts remain visible.">
-            <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
+          <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
+            <USelect :model-value="preferences.storyCardAccentMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
+          </MobileSettingsControlRow>
+          <MobileSettingsControlRow title="Header progress" description="Choose what the thin line under the My Story header tracks. Select None to hide the line.">
+            <USelect :model-value="preferences.mobileStoryProgressMode.value" :items="storyProgressItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="My Story header progress" @update:model-value="updateStoryProgressMode" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Show descriptions" description="Choose which event and phase cards show description previews in My Story.">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
@@ -461,34 +462,38 @@ onMounted(() => {
         <UAlert v-if="profileError" color="error" variant="soft" :title="profileError" />
       </template>
 
-      <template v-else-if="section === 'notifications'">
-        <div v-if="!isNative && !isPreview" class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]">
-          <UIcon name="i-lucide-smartphone" class="size-8" />
-          <strong>Available in the mobile app</strong>
-          <p>Push notifications are registered per installed device.</p>
-        </div>
-        <template v-else>
-          <div class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]" :data-permission="pushPermission">
-            <UIcon :name="pushPermission === 'granted' ? 'i-lucide-bell-ring' : pushPermission === 'denied' ? 'i-lucide-bell-off' : 'i-lucide-bell'" class="size-8" />
-            <strong>{{ pushPermission === 'granted' ? 'Notifications enabled' : pushPermission === 'denied' ? 'Permission blocked' : 'Stay connected' }}</strong>
-            <p>{{ pushPermission === 'granted' ? 'This device can receive All My Days notifications.' : pushPermission === 'denied' ? 'Allow notifications in your device settings, then return here.' : 'Allow this device to receive occasional All My Days notifications.' }}</p>
-          </div>
-          <MobileRowGroup label="This device">
-            <MobileSettingsControlRow title="Push permission" :detail="pushPermission === 'granted' ? 'Granted by the system' : 'Not granted'">
-              <UButton color="primary" :variant="pushPermission === 'granted' ? 'soft' : 'solid'" :loading="push.registering.value" @click="registerPush">
-                {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
-              </UButton>
-            </MobileSettingsControlRow>
-            <MobileSettingsControlRow title="Delivery test">
-              <UButton color="neutral" variant="soft" :loading="testingPush" :disabled="pushPermission !== 'granted'" @click="testPush">Send test</UButton>
-            </MobileSettingsControlRow>
-          </MobileRowGroup>
-          <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
-        </template>
+      <template v-else-if="section === 'billing'">
+        <PlanUsageCard />
       </template>
-    </div>
-    </MobileScrollSurface>
 
+      <template v-else-if="section === 'notifications'">
+        <RemindersSettingsCard>
+          <template #device>
+            <div v-if="!isNative && !isPreview" class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]">
+              <UIcon name="i-lucide-smartphone" class="size-8" />
+              <strong>Available in the mobile app</strong>
+              <p>Push notifications are registered per installed device.</p>
+            </div>
+            <template v-else>
+              <div class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]" :data-permission="pushPermission">
+                <UIcon :name="pushAvailable === false ? 'i-lucide-bell-off' : pushPermission === 'granted' ? 'i-lucide-bell-ring' : pushPermission === 'denied' ? 'i-lucide-bell-off' : 'i-lucide-bell'" class="size-8" />
+                <strong>{{ pushAvailable === false ? 'Unavailable in this build' : pushPermission === 'granted' ? 'Notifications enabled' : pushPermission === 'denied' ? 'Permission blocked' : 'Permission needed' }}</strong>
+                <p>{{ pushAvailable === false ? 'This installed build is not configured for push notifications.' : pushPermission === 'granted' ? 'This device can receive All My Days notifications.' : pushPermission === 'denied' ? 'Allow notifications in your device settings, then return here.' : 'Allow this device to receive All My Days notifications.' }}</p>
+              </div>
+              <MobileRowGroup label="This device">
+                <MobileSettingsControlRow title="Push permission" :detail="pushAvailable === false ? 'Unavailable in this build' : pushPermission === 'granted' ? 'Granted by the system' : 'Not granted'">
+                  <UButton color="primary" :variant="pushPermission === 'granted' ? 'soft' : 'solid'" :loading="push.registering.value" :disabled="pushAvailable === false" @click="registerPush">
+                    {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
+                  </UButton>
+                </MobileSettingsControlRow>
+              </MobileRowGroup>
+              <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
+            </template>
+          </template>
+        </RemindersSettingsCard>
+      </template>
+      </div>
+    </MobileScrollSurface>
     <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />
     <MobileConfirmDialog v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" :description="statusDeleteDescription" @confirm="statusSettings.confirmDelete()" />
     <MobileConfirmDialog v-model:open="birthDateConfirmOpen" title="Change birth date?" description="This re-anchors your My Story timeline without deleting existing memories." confirm-label="Save changes" confirm-icon="i-lucide-check" confirm-color="primary" :loading="profileSaving" @confirm="saveProfile(true)" />

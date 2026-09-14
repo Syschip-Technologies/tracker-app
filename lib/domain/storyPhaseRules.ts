@@ -86,6 +86,15 @@ export function evaluateStoryPhaseRules(args: {
   phaseId?: string | null;
 }): StoryPhaseRuleEvaluation {
   const { phases, draft, todayDate, phaseId = null } = args;
+  if (draft.startDate > todayDate) {
+    return { blockingMessage: 'A phase cannot begin in the future.', advisoryMessage: null, durationDays: null };
+  }
+  if (draft.endDate && draft.endDate < draft.startDate) {
+    return { blockingMessage: 'A phase must end on or after it begins.', advisoryMessage: null, durationDays: null };
+  }
+  if (draft.endDate && draft.endDate > todayDate) {
+    return { blockingMessage: 'A completed phase cannot end in the future.', advisoryMessage: null, durationDays: null };
+  }
   const otherPhases = phases.filter((phase) => phase.id !== phaseId);
   const candidateInterval = phaseInterval(draft);
   const allIntervals = [

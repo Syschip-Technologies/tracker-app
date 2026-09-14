@@ -1,0 +1,75 @@
+# Account data operations
+
+## Rollout
+
+1. Apply migrations `0030_account_data_lifecycle.sql`, `0031_export_reliability.sql`, then `0032_storage_producers.sql` before enabling either feature. Migration 0032 closes both D1 feature gates. Deploy all archive, multipart and phone-upload entry points with producer tracking before reopening them; pause upload admission and drain the old deployment during this transition. Reconcile pre-existing incomplete multipart uploads using the provider's multipart listing before enabling deletion: completed-object listings cannot discover them. The second migration adds durable generation/entry planning. An active pre-0031 attempt is reset by the worker only after its exact multipart/archive/scratch identities are cleaned; an existing READY archive remains downloadable until its original expiry.
+2. Complete the existing bounded media-accounting backfill for every legacy account and confirm `media_accounting_state='ready'`, including every optional display derivative. An account with unknown or missing original-byte metadata deliberately fails export with `media_unavailable`; do not enable exports while legacy reconciliation is incomplete.
+3. Confirm the Worker has private `BLOB` R2 and scheduled triggers, and qualify bounded range plus streamed multipart operations in both deployed Workers and the configured local remote-R2 path. Lifecycle rules are safety nets: delete `account-export-scratch/` after 8 days from object creation, delete `account-exports/` after 15 days from object creation, and abort incomplete multipart uploads after at least 8 days. The app remains responsible for immediate failed/deleted cleanup and seven-day READY authorization; never shorten these rules below a live generation/READY window.
+4. Set runtime secrets `SUPABASE_SERVICE_ROLE_KEY`, an operator bearer `ACCOUNT_DATA_OPERATIONS_SECRET` of at least 32 characters, a separate `ACCOUNT_DELETION_HMAC_SECRET` of at least 32 characters for session/proof binding, and a separate `MEDIA_UPLOAD_SESSION_SECRET` of at least 32 characters for signed phone-upload capabilities. Missing or weak signing configuration fails closed; do not reuse public or client-side secrets.
+5. Set the nested Nuxt runtime switch `NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED=true`, then set `account_runtime_state.export_requests_enabled=1` after staging qualification. Enable deletion separately with `NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED=true` and `account_runtime_state.deletion_acceptance_enabled=1` only after the destructive qualification below. Both switches default off, and each operation requires both its code switch and D1 gate.
+6. Keep account creation/auth available: a verified user without an `account_lifecycle` row is initialized lazily as active. Do not pre-populate lifecycle rows from unverified JWT claims.
+
+For the T0032 telemetry boundary, apply `0038_security_privacy_analytics.sql` after `0037_notification_retention_corrections.sql` and before deploying code that reads consent or measurement state. This data-preserving migration creates account-owned consent, activation measurement and restricted provider-erasure handoff state, rebuilds the existing analytics outbox to add occurrence time and terminal suppression/discard states, and installs lifecycle fences. The global analytics kill switch remains off until the provider configuration and consent checks in [`production-security-operations.md`](./production-security-operations.md) are qualified.
+
+Account deletion uses a typed email OTP. Configure the Supabase email template used by `signInWithOtp` to show `{{ .Token }}` rather than only `{{ .ConfirmationURL }}`, and keep `shouldCreateUser: false`. Qualify delivery and code entry in staging before enabling deletion acceptance.
+
+Feature switches stop accepting new work only. Scheduled processing and authenticated status/download handling continue so disabling a switch cannot strand accepted jobs.
+
+Deploy guard-aware API and worker code everywhere before enabling deletion acceptance. Older workers must not remain able to commit uploads, imports, extraction results, reminders, billing projections, or other user-scoped writes after `account_lifecycle` becomes `deleting`.
+
+## D1 Time Travel and restore safety
+
+Cloudflare D1 Time Travel is always on, but its documented restore window depends on the deployed plan: 30 days for a paid Worker plan and 7 days on the free plan. Record the actual preview and production plan/window in the release evidence; do not assume one from source configuration. Time Travel restores D1 in place. It does not restore R2 objects, Supabase identities/sessions, or provider records.
+
+Immediately before each migration, record a pre-migration bookmark in restricted release evidence. Use the database and config for the target environment; these commands are examples and must be run by the release owner, not this ticket:
+
+```sh
+pnpm exec wrangler d1 time-travel info tracker-app-preview --config wrangler.staging.jsonc --timestamp '<RFC3339-before-migration>' --json
+pnpm exec wrangler d1 time-travel info tracker-app --config wrangler.jsonc --timestamp '<RFC3339-before-migration>' --json
+```
+
+Restore only during an incident-approved maintenance window, using the reviewed bookmark returned by `info`:
+
+```sh
+pnpm exec wrangler d1 time-travel restore tracker-app-preview --config wrangler.staging.jsonc --bookmark '<BOOKMARK>'
+pnpm exec wrangler d1 time-travel restore tracker-app --config wrangler.jsonc --bookmark '<BOOKMARK>'
+```
+
+Restore checklist:
+
+1. Disable account traffic, scheduled processors, webhook consumers and every D1/R2 producer. Preserve current `account_lifecycle` deleting rows, `account_deletion_jobs`, unresolved `account_storage_producers`, `analytics_erasure_handoffs`, and accepted export IDs/expiry in restricted operational storage.
+2. Confirm the exact database, bookmark/timestamp and incident approval. Restore D1, then reapply all migrations after the restored point before starting application code that expects them.
+3. Reapply accepted deletion intents and unresolved storage/provider checkpoints before serving traffic. Never change a deleting lifecycle back to active. Resume deletion and restricted provider-erasure follow-up from the preserved state.
+4. Reconcile D1 against R2 and providers. Remove restored READY export authorization whose seven-day window has expired or whose archive is absent; never make an expired archive downloadable. A restored ledger row does not recreate a deleted R2 object, Supabase identity or provider profile.
+5. Verify lifecycle fences, ownership checks, export expiry, producer obligations and unrelated-account integrity with disposable identities. Resume workers first, inspect their bounded status, then reopen user traffic.
+
+R2 replication and provider durability protect infrastructure availability; they do not undo an application deletion. This repository has no independently restorable media-object backup. That gap is an explicit launch risk requiring owner signoff or a separate bounded-backup task with an erasure-compatible retention policy. Do not represent D1 Time Travel, R2 lifecycle rules, or multipart listings as a media backup.
+
+## Restricted diagnostics and recovery
+
+Use `Authorization: Bearer <ACCOUNT_DATA_OPERATIONS_SECRET>` with exact UUIDs only:
+
+- `POST /api/internal/account-data/process` with `{"kind":"export"}`, `{"kind":"deletion"}`, or `{"kind":"both"}` runs one bounded processor tick for staging qualification. Repeat only after inspecting the returned opaque operation ID/state; the normal cron remains authoritative.
+- `GET /api/internal/account-data/exports/<export-id>` returns safe phase, progress, checkpoint counts, attempts and timing without user IDs, filenames, paths, or content.
+- `POST /api/internal/account-data/exports/<export-id>/retry` creates a clean generation only for a failed export; it never reuses staged bytes from the failed attempt.
+- `GET /api/internal/account-data/deletions/<operation-id>` returns phase, attempts, sanitized error code and timing.
+- `POST /api/internal/account-data/deletions/<operation-id>/retry` retries only a `needs_attention` operation. It never accepts a user ID or storage prefix.
+- `POST /api/internal/account-data/deletions/<operation-id>/resolve` with `{"action":"preserve-shared-provider-identity"}` is only for a reviewed RevenueCat alias shared with another active app account. It preserves that provider identity, marks the provider task resolved, and resumes final verification.
+
+Investigate `auth_cleanup_failed`, `storage_cleanup_failed`, `billing_cleanup_failed`, `completion_verification_failed` or `cleanup_failed` at the responsible provider first. A billing alias conflict requires confirming the identity is genuinely owned by another active account before using the explicit preserve resolution. Never reactivate the D1 lifecycle to work around cleanup. Export failures shown to users are similarly sanitized; inspect internal D1 checkpoints and R2 state without logging archive content or object payloads.
+
+Archive assembly reads keyset pages from durable generation, entry, staged-fragment and media-pin records. Staged paths include the producing lease, while committed rows retain that exact immutable source. Durable multipart part records are the resume checkpoint; a restarted worker does not depend on process memory or splice generations. `progress_at` advances only with committed capture/checksum/plan/part progress. A generation fails after 24 hours without progress or at its absolute seven-day scratch deadline. The implementation rejects more than 100,000 staged artifacts or ZIP entries and any archive that cannot fit within R2's 10,000-part, 5-GiB-part and 5-TiB-object limits with `archive_platform_limit`; operators must not bypass those bounds manually.
+
+## Human release qualification
+
+### Unresolved storage producers
+
+Every archive/phone/media write is admitted atomically against the active account into `account_storage_producers` before invoking storage. Normal completion removes the obligation; multipart creation preserves its upload ID until complete/abort. A timeout does not prove the provider stopped. The underlying response may settle later; pending/uncertain rows survive product-data erasure and block final deletion. The existing 20-minute late sweep is an additional backstop, not authority to discard these rows. Expired or uncertain producers put deletion into `needs_attention` with `storage_cleanup_failed`. The restricted deletion diagnostic lists up to 25 producer IDs, operations, states and deadlines.
+
+After a late successful response settles a row, use the existing deletion retry endpoint. Cleanup aborts retained multipart identities, removes late objects and verifies absence before completing. When a worker terminated or a create/complete response was permanently lost, an operator must reconcile the exact producer ID: inspect its row in restricted D1 access, stop/drain any process that could still execute that operation, and use the provider's exact-key multipart listing plus object HEAD/listing to abort all matching uploads and delete resulting objects. A known upload ID alone is insufficient for a lost create response. Check absence again after producers are confirmed stopped. Only then delete that one ledger row by both `id` and `user_id`, and retry the deletion job. Never clear rows by age, remove the whole user's ledger, treat an empty object listing as multipart absence, or reactivate the account. If producer termination or provider absence cannot be established, keep the obligation and escalate. Bucket lifecycle remains a fallback, not proof of account-erasure completion.
+
+Checksum ticks perform at most eight bounded checksum steps, at most 32 MiB, and stop starting work after the 15-second snapshot budget. Each step checks lease ownership and the generation's absolute deadline; retries resume persisted checksum offsets.
+
+Use disposable, non-personal accounts only. Verify a representative export with Unicode/Markdown content, archived habits and media; unzip it with an independent reader and compare counts/relationships/original hashes. Verify range/resume download and expiry. Then save an export and delete a disposable account: a second session, old phone-upload URL and old export request must all fail, unrelated-account data must remain, and diagnostics must reach verified completion after one injected provider/storage retry.
+
+Before production enablement, confirm the public privacy policy matches actual Supabase, Cloudflare, RevenueCat, Apple/Google/Paddle and backup retention. Account deletion does not cancel a store subscription; the UI directs the user to the relevant subscription manager. Historical PostHog/Sentry erasure automation remains deferred while those integrations are partial; no new request bodies, tokens, journal text or private paths are sent to them by this feature.

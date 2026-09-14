@@ -26,7 +26,7 @@ const accessibleDescription = computed(() => props.description || 'Full screen m
 const modalUi = computed(() => ({
   overlay: props.layer === 'raised' ? 'z-[60]' : undefined,
   content: [
-    '!fixed !inset-0 h-dvh max-h-dvh w-screen max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none',
+    '!fixed !inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none',
     props.layer === 'raised' ? 'z-[70]' : undefined
   ]
 }))
@@ -48,7 +48,7 @@ useFullscreenViewportLock(open)
     <slot name="trigger" />
 
     <template #content>
-      <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
+      <div class="flex h-full w-full min-h-0 min-w-0 max-w-full flex-col bg-[color:var(--mobile-ledger-page)] text-default">
         <slot name="header">
           <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :tone="props.headerTone">
             <template #leading>
@@ -74,20 +74,20 @@ useFullscreenViewportLock(open)
         <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-3.5">
           <MobileSavingState :state="props.saveState" inline />
         </div>
-        <div class="flex min-h-0 flex-1 flex-col">
-          <div v-if="$slots['content-header']" class="shrink-0">
+        <div class="flex w-full min-h-0 min-w-0 max-w-full flex-1 flex-col">
+          <div v-if="$slots['content-header']" class="w-full min-w-0 max-w-full shrink-0">
             <slot name="content-header" />
           </div>
-          <div class="relative min-h-0 flex-1">
+          <div class="relative w-full min-h-0 min-w-0 max-w-full flex-1">
             <div
-              class="h-full min-h-0 overflow-x-clip overflow-y-auto overscroll-y-contain"
+              class="h-full w-full min-h-0 min-w-0 max-w-full overflow-x-clip overflow-y-auto overscroll-y-contain"
               :class="$slots.footer && props.footerVisible ? '' : 'pb-[var(--native-safe-area-bottom)]'"
             >
               <slot />
             </div>
           </div>
         </div>
-        <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer shrink-0 px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
+        <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer w-full min-w-0 max-w-full shrink-0 px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
           <slot name="footer" />
         </div>
       </div>

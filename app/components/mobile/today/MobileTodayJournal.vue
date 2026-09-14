@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal'
 import type { HomeJournalAccent } from '~/utils/homeAccent'
 
@@ -120,7 +121,7 @@ const chooseOption = (optionId: string) => {
 <template>
   <MobileLedgerCard
     label="Journal"
-    icon="i-lucide-notebook-pen"
+    :icon="appIcons.journal"
     context="today-journal"
     class="home-dashboard-card"
     :data-swatch="props.accent?.swatch ?? 'neutral'"

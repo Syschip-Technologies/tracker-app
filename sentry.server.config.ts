@@ -1,28 +1,21 @@
 import * as Sentry from '@sentry/nuxt'
-import { stripLifeSetupRequestContent, stripSentryUserPii, stripUrlQuery } from './lib/observability/sentry-scrub'
+import { sanitizeSentryBreadcrumb, sanitizeSentryEvent } from './lib/observability/sentry-scrub'
 
 const runtimeConfig = useRuntimeConfig()
 const dsn = runtimeConfig.sentry?.dsn || ''
-const tracesSampleRate = runtimeConfig.sentry?.tracesSampleRate ?? 0
-const release = runtimeConfig.sentry?.release || undefined
-const dist = runtimeConfig.sentry?.dist || undefined
 
 Sentry.init({
   dsn,
   enabled: Boolean(dsn),
   environment: runtimeConfig.public.appEnv,
-  release,
-  dist,
-  tracesSampleRate,
+  release: runtimeConfig.sentry?.release || undefined,
+  dist: runtimeConfig.sentry?.dist || undefined,
   sendDefaultPii: false,
-  beforeSend(event) {
-    stripSentryUserPii(event.user as Record<string, unknown> | undefined)
-
-    if (event.request?.url) {
-      event.request.url = stripUrlQuery(event.request.url)
-    }
-    stripLifeSetupRequestContent(event.request as Record<string, unknown> | undefined)
-
-    return event
-  }
+  sendClientReports: false,
+  enableLogs: false,
+  tracesSampleRate: 0,
+  profilesSampleRate: 0,
+  beforeSendTransaction: () => null,
+  beforeBreadcrumb: sanitizeSentryBreadcrumb,
+  beforeSend: event => sanitizeSentryEvent(event) as typeof event | null
 })

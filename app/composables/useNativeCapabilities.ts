@@ -1,4 +1,4 @@
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { registerPlugin } from '@capacitor/core'
 
 export type NativeNetworkState = {
   connected: boolean
@@ -11,8 +11,8 @@ export type NativeKeyboardState = {
 }
 
 export type PushRegistrationResult =
-  | { ok: true; token: string }
-  | { ok: false; reason: 'not-native' | 'not-configured' | 'permission-denied' | 'registration-failed'; message?: string }
+  | { ok: true }
+  | { ok: false; reason: 'not-native' | 'not-configured' | 'permission-denied' | 'signed-out' | 'account-changed' | 'registration-failed'; message?: string }
 
 export type NativeHapticImpactStyle = 'light' | 'medium' | 'heavy'
 export type NativeStatusBarSurfaceTone = 'light' | 'dark'
@@ -86,6 +86,12 @@ export function useNativeCapabilities() {
   const pushConfigured = useState<boolean | null>('native.push.configured', () => null)
   const api = useAppApi()
   const colorMode = useColorMode()
+  const supabaseUser = useSupabaseUser()
+
+  const activeUserId = () => {
+    const user = supabaseUser.value as { id?: string; sub?: string } | null
+    return user?.id || user?.sub || null
+  }
 
   const isNative = () => isCapacitorNativeRuntime()
 
@@ -97,8 +103,8 @@ export function useNativeCapabilities() {
     try {
       const capabilities = await nativeConfigPlugin.getCapabilities()
       pushConfigured.value = capabilities.pushNotificationsConfigured === true
-    } catch (error) {
-      console.warn('[native] could not read native capabilities', error)
+    } catch {
+      console.warn('[native] capabilities_unavailable')
       pushConfigured.value = false
     }
     return pushConfigured.value
@@ -241,29 +247,35 @@ export function useNativeCapabilities() {
       return { receive: 'denied' } as const
     }
 
-    const { PushNotifications } = await import('@capacitor/push-notifications')
-    return await PushNotifications.checkPermissions()
+    const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
+    return await FirebaseMessaging.checkPermissions()
   }
 
-  const registerDeviceToken = async (token: string) => {
+  const registerDeviceToken = async (token: string, expectedUserId: string) => {
     const deviceId = await getNativeAppDeviceId()
     if (!deviceId) return
 
-    await nativeSecureSet(PUSH_TOKEN_KEY, token)
     await api.fetchApi('/api/native/push-token', {
       method: 'POST',
       body: {
+        expectedUserId,
         deviceId,
         fcmToken: token,
         platform: getCapacitorNativePlatform(),
-        provider: 'fcm'
+        provider: 'fcm',
+        routingVersion: 2
       }
     })
+    if (activeUserId() !== expectedUserId) {
+      throw new Error('push_account_changed')
+    }
+    await nativeSecureSet(PUSH_TOKEN_KEY, token)
   }
 
   const revokeDeviceToken = async (authorizationToken?: string | null) => {
     if (!isNative()) return
 
+    const ownerAtStart = activeUserId()
     const deviceId = await getNativeAppDeviceId()
     const token = await nativeSecureGet<string>(PUSH_TOKEN_KEY)
     try {
@@ -279,13 +291,19 @@ export function useNativeCapabilities() {
           }
         })
       }
-    } catch (error) {
-      console.warn('[native] failed to revoke push token', error)
+    } catch {
+      console.warn('[native] push_token_revoke_failed')
     } finally {
-      await nativeSecureRemove(PUSH_TOKEN_KEY)
-      if (await isPushNotificationsConfigured()) {
-        const { PushNotifications } = await import('@capacitor/push-notifications')
-        await PushNotifications.unregister().catch(() => undefined)
+      const currentOwner = activeUserId()
+      const currentToken = await nativeSecureGet<string>(PUSH_TOKEN_KEY)
+      // A delayed logout cleanup must not delete a token that a newly signed-in
+      // account has already rebound on this device.
+      if (currentToken === token && (!currentOwner || currentOwner === ownerAtStart)) {
+        await nativeSecureRemove(PUSH_TOKEN_KEY)
+        if (await isPushNotificationsConfigured()) {
+          const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
+          await FirebaseMessaging.deleteToken().catch(() => undefined)
+        }
       }
     }
   }
@@ -302,66 +320,29 @@ export function useNativeCapabilities() {
       }
     }
 
-    const { PushNotifications } = await import('@capacitor/push-notifications')
-    return await new Promise<PushRegistrationResult>((resolve) => {
-      let settled = false
-      let registrationHandle: PluginListenerHandle | null = null
-      let errorHandle: PluginListenerHandle | null = null
-      let timeout: ReturnType<typeof setTimeout> | null = null
-      const finish = (result: PushRegistrationResult) => {
-        if (settled) return
-        settled = true
-        if (timeout) {
-          clearTimeout(timeout)
-        }
-        void registrationHandle?.remove()
-        void errorHandle?.remove()
-        resolve(result)
+    const expectedUserId = activeUserId()
+    if (!expectedUserId) {
+      return { ok: false, reason: 'signed-out', message: 'Sign in before enabling notifications' }
+    }
+
+    try {
+      const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
+      const result = await FirebaseMessaging.getToken()
+      if (!result?.token) {
+        return { ok: false, reason: 'registration-failed', message: 'No FCM token received' }
       }
-
-      const registrationListener = PushNotifications.addListener('registration', (token) => {
-        void registerDeviceToken(token.value)
-          .then(() => finish({ ok: true, token: token.value }))
-          .catch((error) => finish({
-            ok: false,
-            reason: 'registration-failed',
-            message: String((error as any)?.message || error)
-          }))
-      })
-
-      const errorListener = PushNotifications.addListener('registrationError', (error) => {
-        finish({
-          ok: false,
-          reason: 'registration-failed',
-          message: String(error?.error || 'Push registration failed')
-        })
-      })
-
-      void Promise.all([registrationListener, errorListener]).then(([registration, registrationError]) => {
-        registrationHandle = registration
-        errorHandle = registrationError
-        timeout = setTimeout(() => {
-          finish({
-            ok: false,
-            reason: 'registration-failed',
-            message: 'Push registration timed out'
-          })
-        }, 15_000)
-        void PushNotifications.register().catch((error) => {
-          finish({
-            ok: false,
-            reason: 'registration-failed',
-            message: String((error as any)?.message || error)
-          })
-        })
-      }).catch((error) => {
-        finish({
-          ok: false,
-          reason: 'registration-failed',
-          message: String((error as any)?.message || error)
-        })
-      })
-    })
+      await registerDeviceToken(result.token, expectedUserId)
+      return { ok: true }
+    } catch (error: any) {
+      if (activeUserId() !== expectedUserId || String(error?.message || '').includes('push_account_changed')) {
+        return { ok: false, reason: 'account-changed', message: 'The signed-in account changed. Try again.' }
+      }
+      return {
+        ok: false,
+        reason: 'registration-failed',
+        message: String(error?.message || error)
+      }
+    }
   }
 
   const requestAndRegisterPushDevice = async (): Promise<PushRegistrationResult> => {
@@ -376,8 +357,12 @@ export function useNativeCapabilities() {
       }
     }
 
-    const { PushNotifications } = await import('@capacitor/push-notifications')
-    const permission = await PushNotifications.requestPermissions()
+    const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
+    const permission = await FirebaseMessaging.requestPermissions()
+    useAnalytics().capture('notification_permission_result', {
+      platform: getCapacitorNativePlatform(),
+      result: permission.receive === 'granted' ? 'granted' : permission.receive === 'denied' ? 'denied' : 'unknown'
+    })
     if (permission.receive !== 'granted') {
       return { ok: false, reason: 'permission-denied' }
     }
@@ -388,13 +373,25 @@ export function useNativeCapabilities() {
   const registerPushIfAlreadyPermitted = async () => {
     if (!isNative() || !(await isPushNotificationsConfigured())) return
 
-    const { PushNotifications } = await import('@capacitor/push-notifications')
-    const permission = await PushNotifications.checkPermissions()
+    const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
+    const permission = await FirebaseMessaging.checkPermissions()
     if (permission.receive !== 'granted') {
       return
     }
 
-    void registerCurrentPushDevice()
+    return await registerCurrentPushDevice()
+  }
+
+  const registerRefreshedPushToken = async (token: string) => {
+    const expectedUserId = activeUserId()
+    if (!expectedUserId || !token) return false
+    try {
+      await registerDeviceToken(token, expectedUserId)
+      return true
+    } catch {
+      console.warn('[native] stale_push_refresh_ignored')
+      return false
+    }
   }
 
   return {
@@ -419,6 +416,7 @@ export function useNativeCapabilities() {
     isPushNotificationsConfigured,
     requestAndRegisterPushDevice,
     registerPushIfAlreadyPermitted,
+    registerRefreshedPushToken,
     revokeDeviceToken
   }
 }
