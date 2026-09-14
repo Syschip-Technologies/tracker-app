@@ -57,6 +57,7 @@ import {
   getStoryIngestionDraft,
   patchStoryIngestionDraft
 } from '../server/db/repositories/storyIngestion';
+import { resetStoryForDevelopment } from '../server/db/repositories/storyDevelopment';
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -93,7 +94,7 @@ function draftFixture(overrides: Partial<StoryIngestionDraftV1> = {}): StoryInge
 
 async function productionRepositoryDatabase() {
   const client = createClient({ url: ':memory:' });
-  for (const table of ['story_phases', 'story_events', 'story_mutation_versions', 'story_commit_guards', 'story_ingestion_drafts', 'story_ingestion_attempts'] as const) {
+  for (const table of ['story_phases', 'story_events', 'story_mutation_versions', 'story_commit_guards', 'story_ingestion_drafts', 'story_ingestion_attempts', 'home_resurfacing_daily_cache'] as const) {
     await client.execute(expectedSchema[table].createSql);
   }
   await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)');
@@ -1035,6 +1036,54 @@ test('multi-statement transaction rolls back completely on statement failure', a
 
   const result = await client.execute(`SELECT val FROM test_data WHERE id = 'initial'`);
   assert.equal(result.rows[0]?.val, 'kept');
+});
+
+test('development Story reset is atomic and scoped to one user', async () => {
+  const db = await productionRepositoryDatabase();
+  try {
+    await db.client.execute(`INSERT INTO user_preferences (user_id,prefs,updated_at) VALUES
+      ('user-1','{"theme":"dark","lifeSetupDismissed":true}','2026-09-07T00:00:00.000Z'),
+      ('user-2','{"theme":"light","lifeSetupDismissed":true}','2026-09-07T00:00:00.000Z')`);
+    await db.client.execute(`INSERT INTO story_phases
+      (id,user_id,title,start_date,start_date_precision,start_date_approximate,end_date,end_date_precision,end_date_approximate,color_key,sort_order,created_at,updated_at)
+      VALUES
+      ('phase-1','user-1','First phase','2020','year',0,NULL,NULL,0,'violet',0,'2026-09-07','2026-09-07'),
+      ('phase-2','user-2','Other phase','2021','year',0,NULL,NULL,0,'violet',0,'2026-09-07','2026-09-07')`);
+    await db.client.execute(`INSERT INTO story_events
+      (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at)
+      VALUES
+      ('event-1','user-1','First memory','2020','year',0,'none','violet','2026-09-07','2026-09-07'),
+      ('event-2','user-2','Other memory','2021','year',0,'none','violet','2026-09-07','2026-09-07')`);
+    await db.client.execute(`INSERT INTO story_ingestion_drafts
+      (id,user_id,request_id,state,source_kind,revision,created_at,updated_at,expires_at)
+      VALUES ('11111111-1111-4111-8111-111111111111','user-1','request-1','capturing','life_setup_text',1,
+        '2026-09-07T00:00:00.000Z','2026-09-07T00:00:00.000Z','2026-09-08T00:00:00.000Z')`);
+    await claimStoryIngestionAttempt({
+      userId: 'user-1', draftId: '11111111-1111-4111-8111-111111111111', expectedRevision: 1,
+      attemptId: '22222222-2222-4222-8222-222222222222',
+      sourceKind: 'life_setup_text', contentDigest: 'digest-1', leaseExpiresAt: '2026-09-07T01:00:00.000Z',
+      userDailyLimit: 3, globalDailyLimit: 100, clock: { now: () => new Date('2026-09-07T00:00:00.000Z') }
+    });
+
+    await resetStoryForDevelopment('user-1');
+
+    const userOneCounts = await db.client.execute(`SELECT
+      (SELECT count(*) FROM story_phases WHERE user_id='user-1') AS phases,
+      (SELECT count(*) FROM story_events WHERE user_id='user-1') AS events,
+      (SELECT count(*) FROM story_ingestion_drafts WHERE user_id='user-1') AS drafts,
+      (SELECT count(*) FROM story_ingestion_attempts WHERE user_id='user-1') AS attempts`);
+    assert.deepEqual(userOneCounts.rows[0], { phases: 0, events: 0, drafts: 0, attempts: 0 });
+
+    const otherUserCounts = await db.client.execute(`SELECT
+      (SELECT count(*) FROM story_phases WHERE user_id='user-2') AS phases,
+      (SELECT count(*) FROM story_events WHERE user_id='user-2') AS events`);
+    assert.deepEqual(otherUserCounts.rows[0], { phases: 1, events: 1 });
+
+    const preferences = await db.client.execute(`SELECT prefs FROM user_preferences WHERE user_id='user-1'`);
+    assert.deepEqual(JSON.parse(String(preferences.rows[0]?.prefs)), { theme: 'dark', lifeSetupDismissed: false });
+  } finally {
+    db.close();
+  }
 });
 
 test('production repository enforces receipt expiry and preserves committed terminal state', async () => {

@@ -52,6 +52,7 @@ const {
   dismissExample,
   dismissLifeSetup,
   setStoryBirthDate,
+  refresh: refreshPreferences,
   persistNow,
   loading: prefsLoading
 } = useUserPreferences();
@@ -260,6 +261,10 @@ const handledResurfacingSourceKey = ref<string | null>(null);
 const deleteConfirmOpen = ref(false);
 const pendingDeleteTarget = ref<StoryDeleteTarget | null>(null);
 const deleteConfirmLoading = ref(false);
+const developmentResetOpen = ref(false);
+const developmentResetLoading = ref(false);
+const developmentResetError = ref<string | null>(null);
+const showDevelopmentReset = import.meta.dev;
 
 const editingPhase = computed(() => phases.value.find((p) => p.id === editingPhaseId.value) ?? null);
 const editingEvent = computed(() => events.value.find((e) => e.id === editingEventId.value) ?? null);
@@ -273,6 +278,44 @@ const usedStoryCategoryIds = computed(() => {
   }
   return [...ids];
 });
+const developmentResetAvailable = computed(() => showDevelopmentReset
+  && dataReady.value
+  && (phases.value.length > 0 || events.value.length > 0 || lifeSetupDismissed.value || lifeSetupHasDraft.value));
+
+const openDevelopmentReset = () => {
+  developmentResetError.value = null;
+  developmentResetOpen.value = true;
+};
+
+const confirmDevelopmentReset = async () => {
+  if (!import.meta.dev || developmentResetLoading.value) return;
+  developmentResetLoading.value = true;
+  developmentResetError.value = null;
+
+  try {
+    await appApi.fetchApi('/api/dev/story-reset', { method: 'POST' });
+    lifeSetup.closeFlow();
+    const [storyRefresh] = await Promise.allSettled([
+      loadStory({ force: true, throwOnError: true }),
+      refreshPreferences(),
+      lifeSetup.loadCapabilities(),
+      refreshHome({ force: true, silent: true })
+    ]);
+    developmentResetOpen.value = false;
+    const invitationReady = storyRefresh.status === 'fulfilled' && !lifeSetupDismissed.value;
+    toast.add({
+      title: 'My Story test data reset',
+      description: invitationReady
+        ? 'The Life Setup invitation is ready to test again.'
+        : 'The reset succeeded. Refresh the page to reload the Life Setup invitation.',
+      color: invitationReady ? 'success' : 'warning'
+    });
+  } catch (error: any) {
+    developmentResetError.value = error?.statusMessage ?? error?.message ?? 'Could not reset My Story test data.';
+  } finally {
+    developmentResetLoading.value = false;
+  }
+};
 
 const openCreatePhase = (startDate?: string | null) => {
   editingPhaseId.value = null;
@@ -947,6 +990,7 @@ const handleConfirm = () => {
                   :section-mode="sectionMode"
                   :life-setup-available="lifeSetup.capabilities.value?.available ?? false"
                   :life-setup-resume="lifeSetupHasDraft"
+                  :development-reset-available="developmentResetAvailable"
                   @hover-phase="hoveredPhaseId = $event"
                   @hover-month="hoveredMonthKey = $event"
                   @update:section-mode="sectionMode = $event"
@@ -958,6 +1002,7 @@ const handleConfirm = () => {
                   @create-event="openCreateEvent"
                   @edit-event="openEditEvent"
                   @open-life-setup="openLifeSetup"
+                  @reset-story-development="openDevelopmentReset"
                 />
               </div>
             </div>
@@ -1082,6 +1127,40 @@ const handleConfirm = () => {
         :loading="deleteConfirmLoading"
         @confirm="confirmStoryDelete"
       />
+
+      <UModal
+        v-if="showDevelopmentReset"
+        v-model:open="developmentResetOpen"
+        title="Reset My Story test data?"
+        description="This development-only action cannot be undone."
+        :dismissible="!developmentResetLoading"
+        :ui="{
+          content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg',
+          header: 'p-4',
+          body: 'p-4',
+          footer: 'p-4'
+        }"
+      >
+        <template #body>
+          <div class="space-y-3">
+            <p class="text-sm leading-6 text-muted">
+              This deletes all phases and memories for this account, clears unfinished Life Setup drafts and test quota, and restores the Life Setup invitation. Uploaded media files are not deleted.
+            </p>
+            <UAlert v-if="developmentResetError" color="error" variant="soft" :title="developmentResetError" />
+          </div>
+        </template>
+
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton color="neutral" variant="outline" :disabled="developmentResetLoading" @click="developmentResetOpen = false">
+              Cancel
+            </UButton>
+            <UButton color="error" variant="solid" icon="i-lucide-trash-2" :loading="developmentResetLoading" @click="confirmDevelopmentReset">
+              Reset My Story
+            </UButton>
+          </div>
+        </template>
+      </UModal>
     </ClientOnly>
   </section>
 </template>

@@ -15,6 +15,7 @@ const props = defineProps<{
   sectionMode: StorySectionMode;
   lifeSetupAvailable?: boolean;
   lifeSetupResume?: boolean;
+  developmentResetAvailable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   'edit-phase': [id: string];
   'create-event': [dateKey?: string];
   'open-life-setup': [];
+  'reset-story-development': [];
   'edit-event': [id: string];
   'update:section-mode': [value: StorySectionMode];
   'jump-year': [year: number];
@@ -489,6 +491,17 @@ const lifeProgress = computed(() => {
           @click="emit('open-life-setup')"
         >
           {{ props.lifeSetupResume ? 'Continue Life Setup' : 'Life Setup' }}
+        </UButton>
+        <UButton
+          v-if="props.developmentResetAvailable"
+          block
+          color="error"
+          variant="ghost"
+          icon="i-lucide-trash-2"
+          class="justify-center"
+          @click="emit('reset-story-development')"
+        >
+          Reset My Story test data
         </UButton>
       </div>
 
