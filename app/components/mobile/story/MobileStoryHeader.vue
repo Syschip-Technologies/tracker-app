@@ -6,11 +6,13 @@ const props = withDefaults(defineProps<{
   density?: StoryTimelineDensity
   progress?: number | null
   progressLabel?: string
+  showActions?: boolean
 }>(), {
   loading: false,
   density: 'compact',
   progress: null,
-  progressLabel: 'Life progress'
+  progressLabel: 'Life progress',
+  showActions: true
 })
 const emit = defineEmits<{ density: []; add: []; search: []; life: [] }>()
 const isExpanded = computed(() => props.density === 'expanded')
@@ -45,6 +47,7 @@ const normalizedProgress = computed(() => props.progress == null
           </slot>
         </div>
         <UButton
+          v-if="showActions"
           :key="props.density"
           class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
           color="neutral"
@@ -56,8 +59,8 @@ const normalizedProgress = computed(() => props.progress == null
           :aria-pressed="isExpanded"
           @click="emit('density')"
         />
-        <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-search" aria-label="Search My Story" @click="emit('search')" />
-        <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add to My Story" @click="emit('add')" />
+        <UButton v-if="showActions" class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-search" aria-label="Search My Story" @click="emit('search')" />
+        <UButton v-if="showActions" class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add to My Story" @click="emit('add')" />
       </template>
     </div>
     <div

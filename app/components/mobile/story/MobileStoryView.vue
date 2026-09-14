@@ -83,8 +83,6 @@ const deleting = ref(false)
 const dismissingDetailPrompt = ref(false)
 const visibleRows = ref(100)
 const density = ref<StoryTimelineDensity>('compact')
-const birthDateDraft = ref('')
-const setupError = ref('')
 const toast = useToast()
 const loadSentinel = ref<HTMLElement | null>(null)
 let loadObserver: IntersectionObserver | null = null
@@ -276,17 +274,10 @@ async function scrollToYear(year: number, behavior: ScrollBehavior) {
   window.scrollBy({ top: targetBounds.top + (targetBounds.height / 2) - viewportCenter, behavior })
 }
 
-async function saveSetup() {
-  setupError.value = ''
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDateDraft.value) || birthDateDraft.value > today.value) {
-    setupError.value = 'Choose a birth date that is not in the future.'
-    return
-  }
-  try {
-    await props.saveBirthDate(birthDateDraft.value)
-  } catch (error: any) {
-    setupError.value = error?.message ?? 'Could not save your birth date. Please try again.'
-  }
+async function completeInitialSetup(date: string, path: 'guided' | 'manual') {
+  await props.saveBirthDate(date)
+  if (path === 'guided') openLifeSetup()
+  else openEditor('memory')
 }
 
 function revealInitial() {
@@ -348,6 +339,7 @@ onBeforeUnmount(() => {
       :density="density"
       :progress="headerProgress"
       :progress-label="headerProgressLabel"
+      :show-actions="!!birthDate"
       @density="setDensity(density === 'compact' ? 'expanded' : 'compact')"
       @add="addSheetOpen = true"
       @search="searchOpen = true"
@@ -384,19 +376,13 @@ onBeforeUnmount(() => {
     </MobileStoryHeader>
 
     <div v-if="!birthDate && !loading" class="mobile-page flex min-h-0 flex-1 items-center justify-center py-8">
-      <section class="w-full max-w-md text-center">
-        <span class="mx-auto grid size-12 place-items-center rounded-full bg-primary/10 text-primary">
-          <UIcon name="i-lucide-waypoints" class="size-6" />
-        </span>
-        <h2 class="mt-4 text-balance font-display text-2xl font-extrabold tracking-tight text-[color:var(--mobile-ledger-heading)]">Start your story</h2>
-        <p class="mx-auto mt-2 max-w-xs text-pretty text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Choose your birth date to place memories and life phases on your timeline. It stays private and can be changed later.</p>
-        <div class="mobile-group mx-auto mt-6 max-w-sm p-4 text-left">
-          <UFormField label="Birth date" :error="setupError || undefined">
-            <DatePopoverPicker v-model="birthDateDraft" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
-          </UFormField>
-        </div>
-        <UButton color="primary" variant="solid" size="lg" class="mt-5 min-h-11 justify-center rounded-full px-7" icon="i-lucide-arrow-right" trailing @click="saveSetup">Continue</UButton>
-      </section>
+      <StoryInitialSetup
+        :week-starts-on="weekStartsOn"
+        :life-setup-available="lifeSetupAvailable"
+        :life-setup-resume="lifeSetupResume"
+        :complete="completeInitialSetup"
+        mobile
+      />
     </div>
 
     <div v-else-if="loading" class="mobile-page flex-1 space-y-2.5 py-4" aria-label="Loading My Story">
