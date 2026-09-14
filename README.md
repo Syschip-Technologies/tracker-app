@@ -11,6 +11,8 @@ Guided Story Life Setup is disabled by default. To enable it, configure server-o
 
 Run the ticket-scoped offline verification with `pnpm -s test:life-setup`. Paid model qualification is separate and opt-in: inspect `node tools/eval-life-setup-models.mjs --help`; never pass credentials as command-line arguments.
 
+The synthetic evaluator prints a private temporary report directory containing `report.md` and `report.json`, saved after every case. Reports include the exact generation request/schema, provider response, normalized draft, expectations and failure reasons; HTTP headers/API keys are excluded. Copy reports you want to retain before temporary-directory cleanup. Run all 12 cases with `--run-paid-eval --max-spend=0.75`; optionally pass `--thinking-level=medium`. Recheck a saved result without further charges using `--replay-report=/path/to/report.json`. Scores count unmatched expectations and forbidden phrases, not a comprehensive hallucination audit. The fixed corpus does not certify audio/device behavior or unseen histories.
+
 ```bash
 pnpm install
 pnpm dev

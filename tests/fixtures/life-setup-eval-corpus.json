@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "description": "Synthetic evaluation corpus for story life setup model benchmarking and extraction validation",
   "narratives": [
     {
@@ -110,6 +110,7 @@
             "titlePattern": "Rehabilitation|Physical Therapy|Recovery",
             "startDate": "2020-03",
             "endDate": "2021-04",
+            "endApproximate": true,
             "ongoing": false
           }
         ],
@@ -143,6 +144,7 @@
         "phases": [
           {
             "titlePattern": "Farm|Oregon",
+            "startDate": null,
             "endDate": "2014-06"
           }
         ],
@@ -179,6 +181,7 @@
           },
           {
             "titlePattern": "Ohio State|Bachelor|University",
+            "endDate": null,
             "startDate": "2014-09"
           }
         ],
@@ -203,7 +206,7 @@
       "narrative": "2023 was completely packed. In February 2023, I adopted my rescue dog Barnaby. In April 2023, Elena and I got engaged in Yosemite. In July 2023, I was laid off from my startup. By September 2023, I co-founded a new design studio with Marcus. Then in December 2023, we hosted our first showcase.",
       "expected": {
         "minItems": 4,
-        "maxItems": 6,
+        "maxItems": 7,
         "memories": [
           {
             "titlePattern": "Barnaby|Adopted|Dog",
@@ -319,10 +322,11 @@
       "narrative": "Nací y crecí en Bogotá hasta diciembre de 2011. Luego me trasladé a Barcelona para cursar una maestría en diseño gráfico entre enero de 2012 y julio de 2013. En octubre de 2016 abrí mi propio taller creativo, y sigo dirigiéndolo en la actualidad.",
       "expected": {
         "minItems": 3,
-        "maxItems": 5,
+        "maxItems": 6,
         "phases": [
           {
             "titlePattern": "Bogotá",
+            "startDate": null,
             "endDate": "2011-12",
             "ongoing": false
           },

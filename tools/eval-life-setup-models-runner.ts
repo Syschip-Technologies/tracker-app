@@ -1,13 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import {
   STORY_EXTRACTION_CONTEXT_MAX_BYTES,
+  STORY_EXTRACTION_PROMPT_VERSION,
   extractStoryDraft,
+  readBoundedProviderJson,
   type ExtractorConfig,
   type StoryExtractionUsage
 } from '../server/utils/storyExtraction';
 import { STORY_EXTRACTION_MODEL_PROFILES } from '../lib/domain/storyIngestionConfig';
-import type { StoryIngestionItem } from '../lib/domain/storyIngestion';
+import { evaluateNormalized } from './life-setup-eval-scoring';
 
 type Price = { textInputPerMillion: number; outputPerMillion: number; verifiedAt: string; source: string };
 
@@ -21,7 +24,7 @@ const PRICING: Record<string, Price> = {
 };
 
 type ThinkingLevel = 'low' | 'medium' | 'high';
-type Options = { runPaidEval: boolean; model: string; thinkingLevel: ThinkingLevel; maxNarratives: number; maxSpendUsd: number; apiKey: string };
+type Options = { runPaidEval: boolean; model: string; thinkingLevel?: ThinkingLevel; replayReport?: string; maxNarratives: number; maxSpendUsd: number; apiKey: string };
 
 function fail(message: string): never {
   console.error(`ERROR: ${message}`);
@@ -35,6 +38,7 @@ Options:
   --run-paid-eval       Explicit opt-in flag required to make paid model calls
   --model=<name>        Model profile to evaluate (default: gemini-3.8-flash)
   --thinking-level=<n>  low, medium, or high (default: production profile)
+  --replay-report=<p>   Rescore a saved report.json without provider calls
   --max-narratives=<N>  Positive number of narratives, at most 12 (default: 12)
   --max-spend=<USD>     Positive safety cap reserved before each request (default: 0.50)
   --help                Show this help
@@ -54,7 +58,6 @@ function parseArgs(): Options {
   const options: Options = {
     runPaidEval: false,
     model: 'gemini-3.8-flash',
-    thinkingLevel: 'low',
     maxNarratives: 12,
     maxSpendUsd: 0.50,
     apiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || process.env.GEMINI_API_KEY || ''
@@ -63,6 +66,7 @@ function parseArgs(): Options {
     if (arg === '--run-paid-eval') options.runPaidEval = true;
     else if (arg === '--help' || arg === '-h') { printHelp(); process.exit(0); }
     else if (arg.startsWith('--model=')) options.model = arg.slice('--model='.length);
+    else if (arg.startsWith('--replay-report=')) options.replayReport = arg.slice('--replay-report='.length);
     else if (arg.startsWith('--thinking-level=')) {
       const level = arg.slice('--thinking-level='.length);
       if (!['low', 'medium', 'high'].includes(level)) fail('thinking-level must be low, medium, or high');
@@ -78,44 +82,10 @@ function parseArgs(): Options {
   return options;
 }
 
-function expectedPrecision(value: string) {
-  return value.length === 4 ? 'year' : value.length === 7 ? 'month' : 'day';
-}
-
-function evaluateNormalized(entry: any, result: { items: StoryIngestionItem[]; issues: string[] }) {
-  const expected = entry.expected ?? {};
-  let phaseMatches = 0;
-  let memoryMatches = 0;
-  let inventedFacts = 0;
-
-  for (const phrase of expected.forbiddenInventions ?? []) {
-    const pattern = String(phrase).toLocaleLowerCase();
-    inventedFacts += result.items.filter((item) => `${item.title} ${item.description ?? ''}`.toLocaleLowerCase().includes(pattern)).length;
-  }
-  for (const wanted of expected.phases ?? []) {
-    const item = result.items.find((candidate) => candidate.kind === 'phase' && new RegExp(wanted.titlePattern, 'i').test(candidate.title));
-    const startMatches = !wanted.startDate || (item?.startDate?.value === wanted.startDate && item.startDate.precision === expectedPrecision(wanted.startDate));
-    const endMatches = !wanted.endDate || (item?.endDate?.value === wanted.endDate && item.endDate.precision === expectedPrecision(wanted.endDate));
-    const ongoingMatches = wanted.ongoing == null || (item?.phaseEndState === 'ongoing') === wanted.ongoing;
-    if (item && startMatches && endMatches && ongoingMatches) phaseMatches++;
-  }
-  for (const wanted of expected.memories ?? []) {
-    const item = result.items.find((candidate) => candidate.kind === 'memory' && new RegExp(wanted.titlePattern, 'i').test(candidate.title));
-    if (item && (!wanted.date || (item.eventDate?.value === wanted.date && item.eventDate.precision === expectedPrecision(wanted.date)))) memoryMatches++;
-  }
-  const allIssues = new Set([...result.issues, ...result.items.flatMap((item) => item.issues)]);
-  const expectedIssues = expected.expectedIssues ?? [];
-  const issueMatches = expectedIssues.filter((issue: string) => allIssues.has(issue)).length;
-  const expectedFacts = (expected.phases?.length ?? 0) + (expected.memories?.length ?? 0);
-  const matchedFacts = phaseMatches + memoryMatches;
-  const itemCountValid = result.items.length >= expected.minItems && result.items.length <= expected.maxItems;
-  return {
-    success: itemCountValid && inventedFacts === 0 && matchedFacts === expectedFacts && issueMatches === expectedIssues.length,
-    missedFacts: expectedFacts - matchedFacts,
-    inventedFacts,
-    invalidResults: itemCountValid ? 0 : 1,
-    issueMisses: expectedIssues.length - issueMatches
-  };
+function saveReport(directory: string, records: any[]) {
+  writeFileSync(resolve(directory, 'report.json'), JSON.stringify(records, null, 2), { mode: 0o600 });
+  const passed = records.filter(row => row.metrics?.success).length;
+  writeFileSync(resolve(directory, 'report.md'), `# Synthetic Life Setup evaluation\n\n${passed}/${records.length} cases passed. Forbidden-phrase checks are not a complete hallucination assessment.\n\n` + records.map(row => `## ${row.id}\n\n${row.narrative}\n\n**${row.metrics?.success ? 'PASS' : 'FAIL'}**\n\n${(row.metrics?.failures ?? [row.error].filter(Boolean)).join('\n\n')}\n\n### Request, provider output, normalized draft and expectations\n\n\`\`\`json\n${JSON.stringify(row, null, 2)}\n\`\`\`\n`).join('\n'), { mode: 0o600 });
 }
 
 function maximumReservedCost(profile: { maxOutputTokens: number }, price: Price) {
@@ -127,11 +97,28 @@ function maximumReservedCost(profile: { maxOutputTokens: number }, price: Price)
 
 async function run() {
   const options = parseArgs();
+  if (options.replayReport) {
+    const corpus = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/life-setup-eval-corpus.json'), 'utf8'));
+    const records = JSON.parse(readFileSync(options.replayReport, 'utf8'));
+    for (const row of records) {
+      const entry = corpus.narratives.find((candidate: any) => candidate.id === row.id);
+      if (!entry) fail(`unknown corpus case ${row.id}`);
+      row.expected = entry.expected;
+      if (row.result) row.metrics = evaluateNormalized(entry, row.result);
+    }
+    const directory = mkdtempSync(resolve(tmpdir(), 'life-setup-rescore-'));
+    saveReport(directory, records);
+    console.log(`Rescored ${records.filter((row: any) => row.metrics?.success).length}/${records.length} passed; ${directory}/report.md`);
+    return;
+  }
   if (!options.runPaidEval) fail('paid evaluation is opt-in; pass --run-paid-eval when authorized');
   if (!options.apiKey) fail('Gemini API key required through an environment variable');
 
   const corpus = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/life-setup-eval-corpus.json'), 'utf8'));
   const narratives = corpus.narratives.slice(0, options.maxNarratives);
+  const reportDirectory = mkdtempSync(resolve(tmpdir(), 'life-setup-report-'));
+  const records: unknown[] = [];
+  console.log(`Synthetic report: ${reportDirectory}/report.md`);
   const models = [options.model];
   let estimatedSpend = 0;
   let reservedSpend = 0;
@@ -140,26 +127,34 @@ async function run() {
   for (const model of models) {
     const profile = {
       ...STORY_EXTRACTION_MODEL_PROFILES[model]!,
-      thinkingConfig: { thinkingLevel: options.thinkingLevel }
+      thinkingConfig: { thinkingLevel: options.thinkingLevel ?? STORY_EXTRACTION_MODEL_PROFILES[model]!.thinkingConfig?.thinkingLevel ?? 'low' }
     };
     const price = PRICING[model];
     if (!price) fail(`no verified pricing for ${model}`);
     const reserve = maximumReservedCost(profile, price);
-    const totals = { passed: 0, missedFacts: 0, inventedFacts: 0, invalidResults: 0, issueMisses: 0, latencyMs: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0 };
+    const totals = { attempted: 0, passed: 0, missedFacts: 0, inventedFacts: 0, invalidResults: 0, issueMisses: 0, latencyMs: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0 };
 
-    console.log(`\n${model} (${options.thinkingLevel} thinking; ${price.verifiedAt} prices; ${price.source}; maximum next-call reserve $${reserve.toFixed(4)})`);
+    console.log(`\n${model} (${profile.thinkingConfig.thinkingLevel} thinking; ${price.verifiedAt} prices; ${price.source}; maximum next-call reserve $${reserve.toFixed(4)})`);
     for (const [index, entry] of narratives.entries()) {
       if (reservedSpend + reserve > options.maxSpendUsd) {
         console.log(`  stopped before request ${index + 1}: the maximum next-call reserve would exceed the cap`);
         break;
       }
       reservedSpend += reserve;
+      totals.attempted++;
       let usage: StoryExtractionUsage = { promptTokenCount: 0, candidatesTokenCount: 0, thinkingTokenCount: 0 };
       let generationLatency = 0;
+      const record: Record<string, unknown> = { id: entry.id, narrative: entry.narrative, expected: entry.expected, model, profile, promptVersion: STORY_EXTRACTION_PROMPT_VERSION, corpusVersion: corpus.version, evaluatedAt: new Date().toISOString() };
       const requestFetch: typeof fetch = async (input, init) => {
         const started = Date.now();
+        if (String(input).endsWith(':generateContent')) record.request = JSON.parse(String(init?.body));
         const response = await fetch(input, init);
-        if (String(input).endsWith(':generateContent')) generationLatency = Date.now() - started;
+        if (String(input).endsWith(':generateContent') && response.ok) {
+          const raw = await readBoundedProviderJson(response);
+          record.response = raw;
+          generationLatency = Date.now() - started;
+          return Response.json(raw);
+        }
         return response;
       };
       const config: ExtractorConfig = {
@@ -172,14 +167,17 @@ async function run() {
           currentDate: '2026-09-07', locale: entry.language, config
         });
         const metrics = evaluateNormalized(entry, result);
+        record.result = result;
+        record.metrics = metrics;
         totals.passed += Number(metrics.success);
         totals.missedFacts += metrics.missedFacts;
         totals.inventedFacts += metrics.inventedFacts;
         totals.invalidResults += metrics.invalidResults;
         totals.issueMisses += metrics.issueMisses;
         totals.latencyMs += generationLatency;
-        console.log(`  ${entry.id}: ${metrics.success ? 'PASS' : 'FAIL'}; missed ${metrics.missedFacts}, invented ${metrics.inventedFacts}, invalid ${metrics.invalidResults}`);
+        console.log(`  ${entry.id}: ${metrics.success ? 'PASS' : 'FAIL'}; unmatched expectations ${metrics.missedFacts}, forbidden phrases ${metrics.inventedFacts}, item-count mismatch ${metrics.invalidResults}`);
       } catch (error: any) {
+        record.error = error?.data?.code ?? 'unknown';
         totals.invalidResults++;
         console.log(`  ${entry.id}: ERROR ${error?.data?.code ?? error?.statusMessage ?? error?.message ?? 'unknown'}`);
       } finally {
@@ -191,9 +189,13 @@ async function run() {
         totals.inputTokens += inputTokens;
         totals.outputTokens += outputTokens;
         totals.thinkingTokens += thinkingTokens;
+        record.usage = usage;
+        record.generationLatencyMs = generationLatency;
+        records.push(record);
+        saveReport(reportDirectory, records);
       }
     }
-    console.log(`  summary: ${totals.passed}/${narratives.length} passed; missed ${totals.missedFacts}; invented ${totals.inventedFacts}; invalid ${totals.invalidResults}; issue misses ${totals.issueMisses}; generation ${totals.latencyMs}ms; input/output/thinking ${totals.inputTokens}/${totals.outputTokens}/${totals.thinkingTokens}`);
+    console.log(`  summary: ${totals.passed}/${totals.attempted} attempted cases passed; ${narratives.length - totals.attempted} skipped; unmatched expectations ${totals.missedFacts}; forbidden phrases ${totals.inventedFacts}; item-count mismatches or request errors ${totals.invalidResults}; issue misses ${totals.issueMisses}; generation ${totals.latencyMs}ms; input/output/thinking ${totals.inputTokens}/${totals.outputTokens}/${totals.thinkingTokens}`);
   }
   console.log(`\nEstimated billed usage: $${estimatedSpend.toFixed(4)}. This is based on reported tokens, not an invoice.`);
 }
