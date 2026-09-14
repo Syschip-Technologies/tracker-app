@@ -1289,7 +1289,10 @@ const handleHabitDayClosed = () => {
 .home-dashboard-grid--resurfacing {
   grid-template-columns:
     minmax(max(24rem, 33cqi), 1fr)
-    fit-content(var(--resurface-card-max-width, 100%));
+    minmax(
+      min(100%, var(--resurface-card-min-width, 24rem)),
+      var(--resurface-card-max-width, 100%)
+    );
 }
 
 .home-dashboard-resurfacing-column {
