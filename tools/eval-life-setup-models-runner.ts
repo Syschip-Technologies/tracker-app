@@ -20,7 +20,8 @@ const PRICING: Record<string, Price> = {
   }
 };
 
-type Options = { runPaidEval: boolean; model: string; maxNarratives: number; maxSpendUsd: number; apiKey: string };
+type ThinkingLevel = 'low' | 'medium' | 'high';
+type Options = { runPaidEval: boolean; model: string; thinkingLevel: ThinkingLevel; maxNarratives: number; maxSpendUsd: number; apiKey: string };
 
 function fail(message: string): never {
   console.error(`ERROR: ${message}`);
@@ -33,6 +34,7 @@ function printHelp() {
 Options:
   --run-paid-eval       Explicit opt-in flag required to make paid model calls
   --model=<name>        Model profile to evaluate (default: gemini-3.8-flash)
+  --thinking-level=<n>  low, medium, or high (default: production profile)
   --max-narratives=<N>  Positive number of narratives, at most 12 (default: 12)
   --max-spend=<USD>     Positive safety cap reserved before each request (default: 0.50)
   --help                Show this help
@@ -52,6 +54,7 @@ function parseArgs(): Options {
   const options: Options = {
     runPaidEval: false,
     model: 'gemini-3.8-flash',
+    thinkingLevel: 'low',
     maxNarratives: 12,
     maxSpendUsd: 0.50,
     apiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || process.env.GEMINI_API_KEY || ''
@@ -60,6 +63,11 @@ function parseArgs(): Options {
     if (arg === '--run-paid-eval') options.runPaidEval = true;
     else if (arg === '--help' || arg === '-h') { printHelp(); process.exit(0); }
     else if (arg.startsWith('--model=')) options.model = arg.slice('--model='.length);
+    else if (arg.startsWith('--thinking-level=')) {
+      const level = arg.slice('--thinking-level='.length);
+      if (!['low', 'medium', 'high'].includes(level)) fail('thinking-level must be low, medium, or high');
+      options.thinkingLevel = level as ThinkingLevel;
+    }
     else if (arg.startsWith('--max-narratives=')) options.maxNarratives = parsePositiveNumber(arg.slice('--max-narratives='.length), 'max-narratives', true);
     else if (arg.startsWith('--max-spend=')) options.maxSpendUsd = parsePositiveNumber(arg.slice('--max-spend='.length), 'max-spend');
     else if (arg.startsWith('--api-key=')) fail('API keys are accepted only through environment variables, not command-line arguments');
@@ -130,13 +138,16 @@ async function run() {
 
   console.log(`Evaluating ${narratives.length} synthetic narratives; spend cap $${options.maxSpendUsd.toFixed(2)}.`);
   for (const model of models) {
-    const profile = STORY_EXTRACTION_MODEL_PROFILES[model]!;
+    const profile = {
+      ...STORY_EXTRACTION_MODEL_PROFILES[model]!,
+      thinkingConfig: { thinkingLevel: options.thinkingLevel }
+    };
     const price = PRICING[model];
     if (!price) fail(`no verified pricing for ${model}`);
     const reserve = maximumReservedCost(profile, price);
     const totals = { passed: 0, missedFacts: 0, inventedFacts: 0, invalidResults: 0, issueMisses: 0, latencyMs: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0 };
 
-    console.log(`\n${model} (${price.verifiedAt} prices; ${price.source}; maximum next-call reserve $${reserve.toFixed(4)})`);
+    console.log(`\n${model} (${options.thinkingLevel} thinking; ${price.verifiedAt} prices; ${price.source}; maximum next-call reserve $${reserve.toFixed(4)})`);
     for (const [index, entry] of narratives.entries()) {
       if (reservedSpend + reserve > options.maxSpendUsd) {
         console.log(`  stopped before request ${index + 1}: the maximum next-call reserve would exceed the cap`);
