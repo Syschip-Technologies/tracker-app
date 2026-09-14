@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 
 import { formatTimePartsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 
@@ -6,8 +7,29 @@ const emit = defineEmits<{
   'add-habit': []
 }>();
 
-const { isOpen, close, open, activeHabits, archivedHabits, reorderHabits, removeHabit } = useHabitsManager();
+const { isOpen, close, open, activeHabits, archivedHabits, reorderHabits, removeHabit, restoreHabit } = useHabitsManager();
 const { openEdit: openEditHabitModal } = useAddHabit();
+const toast = useToast();
+const billingPaywall = useBillingPaywall();
+const restoringId = ref<string | null>(null);
+
+const handleRestoreHabit = async (habit: any) => {
+  if (!habit?.id || restoringId.value) return;
+  restoringId.value = habit.id;
+  try {
+    await restoreHabit(habit.id);
+    toast.add({ title: 'Habit restored', color: 'success' });
+  } catch (error) {
+    const problem = billingPaywall.handleMutationError(error);
+    toast.add({
+      title: problem?.code === 'quota_exceeded' ? 'Habit allowance reached' : 'Habit not restored',
+      description: problem?.message ?? 'Try again when your connection is stable.',
+      color: problem?.code === 'quota_exceeded' ? 'warning' : 'error'
+    });
+  } finally {
+    restoringId.value = null;
+  }
+};
 
 const draggedIndex = ref<number | null>(null);
 const dropIndex = ref<number | null>(null);
@@ -198,8 +220,8 @@ const confirmDeleteHabit = async (habit: any) => {
     await removeHabit(habit.id);
     deleteConfirmOpen.value = false;
     deleteConfirmHabit.value = null;
-  } catch (e: any) {
-    console.error('[Habits] delete failed', e);
+  } catch {
+    console.error('[Habits] delete_failed');
   } finally {
     deletingId.value = null;
   }
@@ -384,7 +406,7 @@ function displayMeasurement(habit: any) {
 		                        ]]"
 		                        :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
 		                      >
-		                        <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" :loading="deletingId === row.habit.id" :disabled="deletingId === row.habit.id" />
+		                        <UButton :icon="appIcons.more" color="neutral" variant="ghost" size="sm" :loading="deletingId === row.habit.id" :disabled="deletingId === row.habit.id" />
 		                      </UDropdownMenu>
 	                    </div>
 	                  </template>
@@ -413,7 +435,8 @@ function displayMeasurement(habit: any) {
                 <div v-else class="max-h-72 overflow-y-auto">
                   <ul class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
                     <li v-for="habit in archivedHabits" :key="habit.id" class="px-4 py-3 flex items-center justify-between gap-2">
-                      <div class="text-default">{{ habit.title }}</div>
+                      <div class="min-w-0 break-words text-default">{{ habit.title }}</div>
+                      <UButton color="primary" variant="ghost" size="xs" label="Restore" :loading="restoringId === habit.id" :disabled="!!restoringId" @click="handleRestoreHabit(habit)" />
                     </li>
                   </ul>
                 </div>

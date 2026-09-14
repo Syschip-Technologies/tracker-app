@@ -11,26 +11,34 @@ function queryToPreview(value: unknown): boolean | null {
   return null
 }
 
+export function isMobileShellPreviewRoute(path: string, queryValue: unknown): boolean {
+  const queryPreference = queryToPreview(queryValue)
+  if (queryPreference !== null) return queryPreference
+  return path === MOBILE_SHELL_PREVIEW_ROUTE
+}
+
 export function useMobileShellRuntime() {
   const route = useRoute()
 
-  const routePreview = computed(() => {
-    const queryPreference = queryToPreview(route.query.mobileShell)
-    if (queryPreference !== null) return queryPreference
-    return route.path === MOBILE_SHELL_PREVIEW_ROUTE
-  })
+  const routePreview = computed(() => isMobileShellPreviewRoute(route.path, route.query.mobileShell))
 
   const isNative = computed(() => import.meta.client && isCapacitorNativeRuntime())
   const isPreview = computed(() => routePreview.value)
   const useMobileShell = computed(() => isNative.value || isPreview.value)
 
   if (import.meta.client) {
-    localStorage.removeItem(LEGACY_MOBILE_SHELL_PREVIEW_KEY)
-
-    watchEffect(() => {
-      localStorage.removeItem(LEGACY_MOBILE_SHELL_PREVIEW_KEY)
-      document.documentElement.classList.toggle('is-mobile-shell-preview', isPreview.value)
-    })
+    const nuxtApp = useNuxtApp() as unknown as { __mobileShellEffectsReady?: boolean }
+    if (!nuxtApp.__mobileShellEffectsReady) {
+      nuxtApp.__mobileShellEffectsReady = true
+      try {
+        localStorage.removeItem(LEGACY_MOBILE_SHELL_PREVIEW_KEY)
+      } catch {
+        // Storage may be unavailable in a restricted browser context.
+      }
+      watchEffect(() => {
+        document.documentElement.classList.toggle('is-mobile-shell-preview', isPreview.value)
+      })
+    }
   }
 
   return {

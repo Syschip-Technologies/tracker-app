@@ -79,6 +79,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   const committing = ref(false);
   const saving = ref(false);
   const error = ref<string | null>(null);
+  const lastCommitError = shallowRef<unknown>(null);
   const conflict = ref(false);
   const reviewSaveFailed = ref(false);
   const problemItemIds = ref<string[]>([]);
@@ -550,7 +551,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     if (!draft.value || committing.value) return null;
     const commitGeneration = generation;
     const draftId = draft.value.id;
-    committing.value = true; error.value = null;
+    committing.value = true; error.value = null; lastCommitError.value = null;
     try {
       await flushReview(items);
       if (!ownsOpenDraft(commitGeneration, draftId)) return null;
@@ -564,16 +565,24 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       });
       if (!ownsOpenDraft(commitGeneration, draftId)) return null;
       await reconcileReceipt(current.id, receipt);
+      lastCommitError.value = null;
       return receipt;
     } catch (reason: any) {
       if (!ownsOpenDraft(commitGeneration, draftId)) return null;
       const errData = apiErrorDetails(reason);
+      lastCommitError.value = reason;
       problemItemIds.value = Array.isArray(errData.itemIds) ? errData.itemIds.filter((id: unknown): id is string => typeof id === 'string') : [];
       error.value = apiErrorMessage(reason, 'Could not add these items.');
       return null;
     } finally {
       if (generation === commitGeneration) committing.value = false;
     }
+  };
+
+  const clearCommitError = () => {
+    lastCommitError.value = null;
+    problemItemIds.value = [];
+    if (!conflict.value && !reviewSaveFailed.value) error.value = null;
   };
 
   const discard = async () => {
@@ -636,6 +645,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     saving.value = false;
     statusCheckAvailable.value = false;
     error.value = null;
+    lastCommitError.value = null;
     conflict.value = false;
     reviewSaveFailed.value = false;
     problemItemIds.value = [];
@@ -651,7 +661,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
   if (options.registerLifecycle !== false) onMounted(() => { void recoverPendingCommit(); });
   if (options.registerLifecycle !== false) onBeforeUnmount(dispose);
-  return { capabilities, draft, open, sourceKind, typedText, processing, committing, saving, error, conflict, problemItemIds, statusCheckAvailable,
+  return { capabilities, draft, open, sourceKind, typedText, processing, committing, saving, error, lastCommitError, conflict, problemItemIds, statusCheckAvailable,
     loadCapabilities, applyCapabilities, openFlow, closeFlow, reloadLatest, saveCapture, replaceSource, processSource,
-    scheduleReviewSave, flushReview, commit, discard, addItem, checkStatus, recoverPendingCommit };
+    scheduleReviewSave, flushReview, commit, clearCommitError, discard, addItem, checkStatus, recoverPendingCommit };
 }

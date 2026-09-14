@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 type MobileTabItem = {
   key: 'journal' | 'habits' | 'today' | 'story' | 'settings'
   label: string
@@ -15,11 +16,11 @@ const haptics = useNativeHaptics()
 const route = useRoute()
 
 const tabs: MobileTabItem[] = [
-  { key: 'journal', label: 'Journal', icon: 'i-lucide-notebook-pen', to: '/app/journal' },
-  { key: 'habits', label: 'Habits', icon: 'i-lucide-check-circle-2', to: '/app/habits' },
+  { key: 'journal', label: 'Journal', icon: appIcons.journal, to: '/app/journal' },
+  { key: 'habits', label: 'Habits', icon: appIcons.habits, to: '/app/habits' },
   { key: 'today', label: 'Today', to: '/app', primary: true },
-  { key: 'story', label: 'My Story', icon: 'ri:signpost-line', to: '/app/story' },
-  { key: 'settings', label: 'Settings', icon: 'i-lucide-settings-2', to: '/app/settings' }
+  { key: 'story', label: 'My Story', icon: appIcons.story, to: '/app/story' },
+  { key: 'settings', label: 'Settings', icon: appIcons.settings, to: '/app/settings' }
 ]
 
 const isActive = (tab: MobileTabItem) => props.activeKey === tab.key

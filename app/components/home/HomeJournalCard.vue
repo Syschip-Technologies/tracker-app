@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { HomeJournalCard as HomeJournalCardModel } from '~~/lib/domain/home';
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal';
 import { journalSelectedStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
@@ -114,7 +115,7 @@ onBeforeUnmount(() => {
         class="-ml-1 inline-flex min-h-6 items-center gap-1.5 rounded-full px-1 py-0.5 text-left align-middle transition-colors duration-150 hover:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus:outline-none focus-visible:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Journal page"
       >
-        <UIcon name="i-lucide-book-marked" class="size-4 mr-1" />
+        <UIcon :name="appIcons.journal" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
       </NuxtLink>
     </template>
@@ -173,7 +174,7 @@ onBeforeUnmount(() => {
             v-if="journal.mediaCount > 0"
             class="inline-flex h-9 min-w-[3.9rem] items-center justify-center gap-1.5 rounded-full border border-default/60 bg-default/45 px-3 text-xs font-semibold leading-none text-muted"
           >
-            <UIcon name="i-lucide-image" class="size-3.5" />
+            <UIcon :name="appIcons.media" class="size-3.5" />
             <span>{{ journal.mediaCount }}</span>
           </span>
           <span
@@ -181,7 +182,7 @@ onBeforeUnmount(() => {
             class="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-default/60 bg-default/45 px-3 text-xs font-semibold leading-none text-muted"
             aria-label="Long journal entry saved"
           >
-            <UIcon name="i-lucide-book-marked" class="size-3.5" />
+            <UIcon :name="appIcons.journal" class="size-3.5" />
           </span>
         </div>
 

@@ -9,6 +9,7 @@
 		import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
+		import type { HabitLogIdleEvent, HabitLogMutationEvent } from '~/types/habitMotion';
 
 const props = defineProps<{
   open: boolean
@@ -20,7 +21,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
   (e: 'update:date', value: string | null): void
-  (e: 'optimistic' | 'saved' | 'closed'): void
+  (e: 'optimistic' | 'saved' | 'failed', event: HabitLogMutationEvent): void
+  (e: 'idle', event: HabitLogIdleEvent): void
+  (e: 'closed'): void
 }>();
 
 const saving = ref(false);
@@ -30,7 +33,6 @@ const saveTokens = new Map<string, string>();
 const MAX_ENTRIES_PER_DAY = 10;
 const entries = ref<number[]>([0]);
 const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh: 0, mm: 0, ss: 0 }]);
-const showAnimation = ref(false);
 const today = useTodayKeyState();
 const haptics = useNativeHaptics();
 const { weekStartsOn } = useUserPreferences();
@@ -375,7 +377,6 @@ watch(() => [props.open, props.date] as const, ([open]) => {
 }, { immediate: true });
 
 function initDefaults() {
-  showAnimation.value = false;
   oncePerDaySelectionTouched.value = false;
   if (!props.habit || !props.date) {
     entries.value = [0];
@@ -620,7 +621,6 @@ function startMobileStep(direction: -1 | 1) {
 async function selectMobileBooleanState(status: 'done' | 'not-done') {
   oncePerDayStatus.value = status;
   oncePerDaySelectionTouched.value = true;
-  showAnimation.value = isAvoidOncePerDay.value ? status === 'not-done' : status === 'done';
   void persistDraft();
   await haptics.impact('medium');
 }
@@ -708,26 +708,29 @@ async function resetDayToDefaults() {
 
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}:reset`;
+  const mutation = { habitId, dateKey, mutationId: token };
   saveTokens.set(key, token);
 
   // Optimistic remove + reset UI.
   removeLocal(habitId, dateKey);
   initDefaults();
-  emit('optimistic');
+  emit('optimistic', mutation);
 
   try {
     await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
     if (saveTokens.get(key) !== token) return;
-    emit('saved');
-  } catch (err) {
+    emit('saved', mutation);
+  } catch {
     if (saveTokens.get(key) !== token) return;
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
     initDefaults();
-    emit('optimistic');
-    console.error('[HabitDayModal] failed to reset entry', err);
+    emit('optimistic', mutation);
+    emit('failed', mutation);
+    console.error('[HabitDayModal] reset_entry_failed');
     toast?.add?.({ title: 'Reset failed', description: 'Could not reset this day. Your previous entry was restored.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);
+    emit('idle', { habitId, dateKey });
   }
 }
 
@@ -835,6 +838,10 @@ function updateSaving(delta: 1 | -1) {
   saving.value = activeSaveCount > 0;
 }
 
+function emitIdleWhenSettled(habitId: string, dateKey: string) {
+  if (activeSaveCount === 0 && !mobileAutosaveTimer) emit('idle', { habitId, dateKey });
+}
+
 async function persistDraft(options: { closeDrawer?: boolean } = {}) {
   const habit = props.habit;
   const dateKey = props.date;
@@ -859,6 +866,7 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
 
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}`;
+  const mutation = { habitId, dateKey, mutationId: token };
   saveTokens.set(key, token);
   updateSaving(1);
 
@@ -866,27 +874,28 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
     if (existing) {
       removeLocal(habitId, dateKey);
       noteChartEntry(habitId, dateKey);
-      emit('optimistic');
+      emit('optimistic', mutation);
     }
 
-    showAnimation.value = false;
     if (options.closeDrawer) emit('update:open', false);
 
     try {
       await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
       if (saveTokens.get(key) !== token) return;
-      emit('saved');
-    } catch (err) {
+      emit('saved', mutation);
+    } catch {
       if (saveTokens.get(key) !== token) return;
       if (existing) {
         upsertLocal(existing);
-        emit('optimistic');
+        emit('optimistic', mutation);
       }
-      console.error('[HabitDayModal] failed to clear empty entry', err);
+      emit('failed', mutation);
+      console.error('[HabitDayModal] clear_empty_entry_failed');
       toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
     } finally {
       if (saveTokens.get(key) === token) saveTokens.delete(key);
       updateSaving(-1);
+      emitIdleWhenSettled(habitId, dateKey);
     }
     return;
   }
@@ -908,9 +917,8 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
   // clobbering a newer save if the modal is reopened quickly.
   upsertLocal(optimistic);
   noteChartEntry(habitId, dateKey);
-  emit('optimistic');
+  emit('optimistic', mutation);
 
-  showAnimation.value = false;
   if (options.closeDrawer) emit('update:open', false);
 
   try {
@@ -927,18 +935,20 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
       upsertLocal(optimistic);
     }
 
-    emit('saved');
-  } catch (err) {
+    emit('saved', mutation);
+  } catch {
     if (saveTokens.get(key) !== token) return;
 
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
     initDefaults();
-    emit('optimistic');
-    console.error('[HabitDayModal] failed to save entry', err);
+    emit('optimistic', mutation);
+    emit('failed', mutation);
+    console.error('[HabitDayModal] save_entry_failed');
     toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);
     updateSaving(-1);
+    emitIdleWhenSettled(habitId, dateKey);
   }
 }
 
@@ -1115,6 +1125,7 @@ watch(total, (value, previous) => {
     :content="{ onCloseAutoFocus: handleCloseAutoFocus }"
     :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90] border-0 ring-0 shadow-none' }"
     @update:open="emit('update:open', $event)"
+    @after:leave="emit('closed')"
   >
 	    <template #content>
 	      <UCard :ui="{ root: 'border-0 ring-0 shadow-none', body: 'p-5 sm:p-6 space-y-5' }">

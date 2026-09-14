@@ -158,6 +158,9 @@ export function useAppRouteWarmup(targetPath?: MaybeRefOrGetter<string | null | 
   };
 
   const schedule = () => {
+    const nuxtApp = useNuxtApp();
+    const app = nuxtApp as unknown as { __cancelRouteWarmup?: () => void };
+    app.__cancelRouteWarmup?.();
     if (shouldSkipWarmup()) return;
 
     const win = window as IdleWindow;
@@ -165,29 +168,39 @@ export function useAppRouteWarmup(targetPath?: MaybeRefOrGetter<string | null | 
     if (!tasks.length) return;
 
     let index = 0;
+    let cancelled = false;
+    let idleId: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cancel = () => {
+      cancelled = true;
+      if (idleId !== undefined) window.cancelIdleCallback?.(idleId);
+      if (timer !== undefined) clearTimeout(timer);
+    };
+    app.__cancelRouteWarmup = cancel;
+
+    const enqueue = () => {
+      if (cancelled) return;
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(() => runNext());
+      } else {
+        timer = setTimeout(runNext, 500);
+      }
+    };
 
     const runNext = () => {
-      if (index >= tasks.length) return;
+      if (cancelled || index >= tasks.length || shouldSkipWarmup() || document.hidden) return;
       const task = tasks[index++];
       Promise.resolve(task())
         .catch(() => {})
         .finally(() => {
-          if (index >= tasks.length) return;
-          if (typeof win.requestIdleCallback === 'function') {
-            win.requestIdleCallback(() => runNext(), { timeout: 1500 });
-            return;
-          }
-          window.setTimeout(runNext, 180);
+          if (index < tasks.length) enqueue();
         });
     };
 
-    if (typeof win.requestIdleCallback === 'function') {
-      win.requestIdleCallback(() => runNext(), { timeout: 1200 });
-      return;
-    }
-
-    window.setTimeout(runNext, 300);
+    enqueue();
   };
 
-  return { schedule };
+  const nuxtApp = useNuxtApp();
+  const cancel = () => (nuxtApp as unknown as { __cancelRouteWarmup?: () => void }).__cancelRouteWarmup?.();
+  return { schedule, cancel };
 }

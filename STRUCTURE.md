@@ -12,7 +12,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - HTTP handlers: `server/api/`
 - Database schema, client, migrations, and repositories: `server/db/`
 - Native Capacitor projects and configuration: `android/`, `ios/`, `capacitor.config.ts`
-- Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth and warmup middleware.
+- Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth middleware. Background route warmup is scheduled after mounting/navigation by `app/plugins/route-warmup.client.ts` and `useAppRouteWarmup.ts`.
 - Web and mobile normally share route pages and data flows. `useMobileShellRuntime()` selects mobile composition where UX differs.
 
 ## App shell and Home
@@ -22,7 +22,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Mobile shell/navigation: `app/components/mobile/MobileAppShell.vue`, `MobileBottomTabs.vue`
 - Home data boundary: `app/composables/useHomePageData.ts`, `useHomeData.ts`
 - Home API and queries: `server/api/home/index.get.ts`, `server/db/repositories/home.ts`
-- Home/resurfacing contracts: `lib/domain/home.ts`, `lib/domain/homeHabits.ts`
+- Home/resurfacing contracts: `lib/domain/home.ts`, `lib/domain/homeHabits.ts`; daily dismissals and permanent source exclusions are owned by `server/db/repositories/home.ts` and `server/api/home/resurfacing/`
 
 ## Journal
 
@@ -48,17 +48,48 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Route and orchestration: `app/pages/app/story.vue`
 - Web owners: `app/components/story/StoryCanvas.vue`, `StoryRightPanel.vue`
+- Mobile owners: `app/components/mobile/story/MobileStoryView.vue`, `MobileStoryTimeline.vue`, `MobileStoryDetail.vue`, `MobileStoryEditor.vue`, `MobileStoryLifeArc.vue`
+- Shared state/media operations: `app/composables/useStoryData.ts`, `useStoryMediaUpload.ts`
 - Guided setup UI/recording: `app/components/story/setup/`, `app/composables/useStoryLifeSetup.ts`, `useLifeSetupRecorder.ts`
 - Client data boundary: `app/composables/useStoryPageData.ts`, `useStoryData.ts`
-- Shared rules/layout: `lib/domain/story.ts`, `storyDates.ts`, `storyIngestion.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`
+- Shared rules/layout: `lib/domain/story.ts`, `storyDates.ts`, `storyIngestion.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`, `storyMobileTimeline.ts`, `storyLifeArc.ts`
 - APIs: `server/api/story/`; persistence: `server/db/repositories/story.ts`, `storyIngestion.ts`; extraction: `server/utils/storyExtraction.ts`
 
 ## Settings and preferences
 
-- Settings routes: `app/pages/app/settings/index.vue`, `app/pages/app/settings/[section].vue`
+- Mobile-only settings routes: `app/pages/app/settings/index.vue`, `app/pages/app/settings/[section].vue`, and `app/pages/app/settings/journal/status/[id].vue`; `app/middleware/mobile-only.ts` keeps them out of the web runtime while allowing the development mobile-shell preview.
+- Web settings surface: `app/components/app/OptionsModal.vue`
 - Preference state and synchronization: `app/composables/useUserPreferences.ts`, `useSettingsPersistence.ts`
 - Shared preference schema: `lib/domain/userPreferences.ts`
 - API: `server/api/preferences/`; persistence: `server/db/repositories/userPreferences.ts`
+
+## Weekly Review, notifications, and retention
+
+- Shared policy/contracts: `lib/domain/weeklyReview.ts`, `lib/domain/reminders.ts`, `lib/domain/retention.ts`
+- Weekly Review route/composition: `app/pages/app/review.vue`, `app/components/reviews/`; API: `server/api/reviews/weekly/`; persistence: `server/db/repositories/weeklyReviews.ts`
+- Unified notification settings: `app/components/reminders/RemindersSettingsCard.vue`, `app/composables/useReminders.ts`; schedule/account persistence: `server/db/repositories/reminders.ts`
+- Cloudflare evaluation, atomic dispatch, and FCM boundary: `server/utils/reminderScheduler.ts`, `server/db/repositories/reminderDelivery.ts`, `server/utils/fcm.ts`
+- Native registration, validated tap/receipt routing, and auth continuation: `app/composables/useNativeCapabilities.ts`, `app/plugins/capacitor-native.client.ts`, `server/api/native/push-token.post.ts`, `server/api/notifications/`
+- Operational activity/attribution/exposure state and the durable post-commit activity-intent queue: `server/db/repositories/retentionActivity.ts`, `server/api/retention/`; lifecycle processing/cleanup runs from `server/plugins/story-ingestion-cleanup.ts`
+- Analytics definitions and operations: `lib/domain/analytics.ts`, `docs/notification-retention-analytics.md`, `docs/notification-retention-runbook.md`
+
+## Privacy analytics and observability
+
+- Optional analytics consent and client initialization: `app/composables/useAnalyticsConsent.ts`, `useAnalyticsAcquisition.ts`, `useAnalytics.ts`, `app/plugins/analytics.client.ts`, `app/utils/analyticsClientControl.ts`; shared controls: `app/components/analytics/`
+- Closed event/transport contracts: `lib/domain/analytics.ts`, `lib/domain/analyticsTransport.ts`; consent and activation persistence: `server/db/repositories/analyticsConsent.ts`, `analyticsMeasurement.ts`; authenticated measurement handshake: `server/api/analytics/`
+- Durable optional-event outbox and delivery: `server/db/repositories/billingAnalytics.ts`, `server/utils/billingAnalyticsDelivery.ts`; strict Sentry collection boundary: `lib/observability/sentry-scrub.ts`, `server/api/bridge/envelope.post.ts`
+- API error response boundary: `server/error.ts` (generic opaque-ID responses for unexpected failures; safe handled domain errors retain their status contract)
+- Burst-abuse owner and deployment bindings: `server/utils/burstRateLimit.ts`, `wrangler.jsonc`, `wrangler.staging.jsonc`; cookie/public mutation-origin policy: `server/utils/mutationOrigin.ts`, `server/middleware/02.public-mutation-origin.ts`
+- Review, deployment/privacy operations, and report definitions: `docs/production-security-review.md`, `docs/production-security-operations.md`, `docs/lean-analytics.md`
+
+## Account data ownership
+
+- Canonical export contract: `lib/domain/accountExport.ts`; ZIP STORE/ZIP64 primitives: `lib/archive/zipStore.ts`
+- Export/deletion persistence: `server/db/repositories/accountExports.ts`, `accountLifecycle.ts`; durable workers: `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`
+- Authenticated account-data APIs: `server/api/account/exports/`, `server/api/account/deletion/`; restricted recovery: `server/api/internal/account-data/`
+- Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings owner: `app/components/account/AccountDataCard.vue`, `app/composables/useAccountData.ts`
+- Storage write admission and unresolved producer obligations: `server/utils/accountStorageProducers.ts`; shared by archive and media uploads, reconciled before account deletion completes.
+- Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-data-operations.md`
 
 ## Auth, API access, and media
 
@@ -67,6 +98,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - All app API requests, including native origin/auth handling: `app/composables/useAppApi.ts`
 - Multipart upload client: `app/composables/useAppMultipartUpload.ts`
 - Media APIs: `server/api/media/`; blob/session lifecycle: `server/utils/blobMedia.ts`, `mediaUploadSession.ts`
+- Video UI loads its browser runtime on demand through `app/components/ui/AppVideoPlayer.vue` and `app/utils/videoPlayerRuntime.client.ts`.
 - Media persistence: `server/db/repositories/media.ts`
 
 ## Persistence foundations

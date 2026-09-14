@@ -1,6 +1,6 @@
 import { createError } from 'h3';
-import { blob } from 'hub:blob';
 import { requireUserId } from '~~/server/utils/auth';
+import { handleReservedMultipartUpload, removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -19,9 +19,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'Forbidden' });
   }
 
-  return blob.handleMultipartUpload(event, {
-    access: 'private',
-    customMetadata: { userId }
-  });
+  if (event.context.params?.action === 'remove') {
+    return await removeOwnedMediaBlob(userId, pathname);
+  }
+  return await handleReservedMultipartUpload(event, userId, 'desktop');
 });
-

@@ -36,10 +36,13 @@ import {
   readBoundedProviderJson
 } from '../server/utils/storyExtraction';
 import { readBoundedJsonBody, readBoundedRequestBytes } from '../server/utils/boundedRequestBody';
-import { cleanupStaleLifeSetupRecordings, createLifeSetupRecorderController } from '../app/composables/useLifeSetupRecorder';
+import {
+  cleanupAllLifeSetupRecordings, cleanupStaleLifeSetupRecordings, createLifeSetupRecorderController
+} from '../app/composables/useLifeSetupRecorder';
 import { useStoryLifeSetup } from '../app/composables/useStoryLifeSetup';
 import { createStorySetupDateFieldController } from '../app/utils/storySetupDateField';
 import { reconcileLifeSetupReviewItems } from '../app/utils/lifeSetupReview';
+import { evaluateStorySetupQuota } from '../app/utils/storySetupQuota';
 import { parseStoryIngestionProcessParts } from '../server/utils/storyIngestionProcessRequest';
 import { analyticsEventNames } from '../lib/domain/analytics';
 import { stripLifeSetupRequestContent } from '../lib/observability/sentry-scrub';
@@ -94,11 +97,15 @@ function draftFixture(overrides: Partial<StoryIngestionDraftV1> = {}): StoryInge
 
 async function productionRepositoryDatabase() {
   const client = createClient({ url: ':memory:' });
-  for (const table of ['story_phases', 'story_events', 'story_mutation_versions', 'story_commit_guards', 'story_ingestion_drafts', 'story_ingestion_attempts', 'home_resurfacing_daily_cache'] as const) {
+  for (const table of Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>) {
     await client.execute(expectedSchema[table].createSql);
   }
   await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)');
   for (const statement of expectedTriggersAndIndexes) await client.execute(statement);
+  await client.execute(`INSERT OR IGNORE INTO billing_plan_limits (plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
+    VALUES
+      ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
+      ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
   setDbClientForTesting(drizzle(client, { schema: databaseSchema }) as any);
   const binding = {
     prepare(sql: string) {
@@ -179,6 +186,18 @@ test('Story dates validate, project, and render without invented precision', () 
   assert.equal(isExactStoryAnniversary({ precision: 'day', approximate: true }), false);
   assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'year', endDate: '2026-12-31', endDatePrecision: 'year' }, '2026-09-07'), false);
   assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'year', endDate: null }, '2026-09-07'), true);
+});
+
+test('Life Setup selection quota preserves review access while blocking only oversized commits', () => {
+  assert.deepEqual(evaluateStorySetupQuota(3, 6, 8), {
+    ready: true, remaining: 2, overage: 1, blocksCommit: true
+  });
+  assert.deepEqual(evaluateStorySetupQuota(0, 8, 8), {
+    ready: true, remaining: 0, overage: 0, blocksCommit: false
+  });
+  assert.deepEqual(evaluateStorySetupQuota(1, null, null), {
+    ready: false, remaining: null, overage: 0, blocksCommit: false
+  });
 });
 
 test('coarse phase ranges are checked conservatively for overlap', () => {
@@ -273,6 +292,14 @@ test('provider enablement is fail-closed, off-by-default, and parses boolean run
   // Enabled with API key and valid baseline model is true
   assert.equal(resolveStoryIngestionConfig({ enabled: 'true', geminiApiKey: 'secret', model: 'gemini-3.8-flash' }).enabled, true);
   assert.equal(resolveStoryIngestionConfig({ enabled: '1', geminiApiKey: 'secret' }).enabled, true);
+  assert.equal(resolveStoryIngestionConfig({
+    enabled: true, geminiApiKey: 'secret', requireProviderPolicyAttestation: true,
+    providerPolicyAttested: false
+  }).enabled, false);
+  assert.equal(resolveStoryIngestionConfig({
+    enabled: true, geminiApiKey: 'secret', requireProviderPolicyAttestation: true,
+    providerPolicyAttested: true
+  }).enabled, true);
   // Rejects untested latest models
   assert.equal(resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-latest' }).enabled, false);
 
@@ -949,17 +976,18 @@ test('provider normalization isolates one invalid date and rejects an entirely m
 
 test('database schema triggers and partial unique index enforce invariants in SQLite', async () => {
   const client = createClient({ url: ':memory:' });
-  await client.execute(expectedSchema.story_phases.createSql);
-  await client.execute(expectedSchema.story_events.createSql);
-  await client.execute(expectedSchema.story_mutation_versions.createSql);
-  await client.execute(expectedSchema.story_commit_guards.createSql);
-  await client.execute(expectedSchema.story_ingestion_drafts.createSql);
-  await client.execute(expectedSchema.story_ingestion_attempts.createSql);
+  for (const table of Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>) {
+    await client.execute(expectedSchema[table].createSql);
+  }
   await client.execute(`CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)`);
 
   for (const triggerSql of expectedTriggersAndIndexes) {
     await client.execute(triggerSql);
   }
+  await client.execute(`INSERT OR IGNORE INTO billing_plan_limits (plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
+    VALUES
+      ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
+      ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
 
   // 1. Test partial unique index: only 1 active draft per user
   await client.execute(`INSERT INTO story_ingestion_drafts (id, user_id, request_id, state, revision, source_kind, created_at, updated_at, expires_at)
@@ -1592,6 +1620,44 @@ test('production controller reads nested H3 conflict status and affected item ID
   assert.match(conflict.error.value ?? '', /local edits are preserved/i);
 });
 
+test('Life Setup keeps the same draft and confirmation identity across quota recovery', async () => {
+  const item: StoryIngestionItem = {
+    id: '61111111-1111-4111-8111-111111111111', canonicalId: '62111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Moved home', description: null, categoryId: null,
+    eventDate: { value: '2020', precision: 'year', approximate: true },
+    startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+  };
+  const confirmationId = '63111111-1111-4111-8111-111111111111';
+  const receipts = {
+    confirmationId, commitHash: '0123456789abcdef', storyVersion: 2,
+    committedAt: '2026-09-08T12:00:00.000Z', expiresAt: '2026-10-08T12:00:00.000Z',
+    items: [{ draftItemId: item.id, canonicalId: item.canonicalId, kind: 'memory' as const }]
+  };
+  const attempts: Array<{ url: string; body: any }> = [];
+  const quotaError = { response: { status: 409, _data: { statusCode: 409,
+    statusMessage: 'Your Story allowance is full.', data: { code: 'quota_exceeded', resource: 'story_items', remainingCapacity: 0 } } } };
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), randomUUID: () => confirmationId, registerLifecycle: false,
+    api: { fetchApi: async (url, options): Promise<any> => {
+      attempts.push({ url, body: options?.body });
+      if (attempts.length === 1) throw quotaError;
+      return receipts;
+    } }
+  });
+  setup.draft.value = draftFixture({ state: 'review', items: [item] });
+  setup.open.value = true;
+
+  assert.equal(await setup.commit([item]), null);
+  assert.equal(setup.draft.value?.state, 'review');
+  assert.equal(setup.lastCommitError.value, quotaError);
+  assert.equal(await setup.commit([item]), receipts);
+  assert.equal(setup.lastCommitError.value, null);
+  const commitAttempts = attempts.filter(attempt => attempt.body?.confirmationId);
+  assert.equal(commitAttempts.length, 2);
+  assert.deepEqual(commitAttempts.map(attempt => attempt.body.confirmationId), [confirmationId, confirmationId]);
+  assert.equal(new Set(commitAttempts.map(attempt => attempt.url)).size, 1);
+});
+
 test('production native cleanup retains failed paths for a bounded later retry', async () => {
   const owned = 'file:///cache/capacitor-audio-recorder/recording-20260907-120000.m4a';
   const fresh = 'file:///tmp/CapacitorAudioRecorder/AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE.m4a';
@@ -1614,4 +1680,41 @@ test('production native cleanup retains failed paths for a bounded later retry',
   assert.equal(JSON.parse(stored).some((item: any) => item.uri === owned), false);
   assert.equal(JSON.parse(stored).some((item: any) => item.uri === fresh), true);
   assert.equal(deleted.includes(unrelated), false);
+});
+
+test('account deletion removes only owned recordings and stops at an account switch', async () => {
+  const a1 = 'file:///tmp/CapacitorAudioRecorder/account-a-one.m4a';
+  const a2 = 'file:///tmp/CapacitorAudioRecorder/account-a-two.m4a';
+  const b1 = 'file:///tmp/CapacitorAudioRecorder/account-b-one.m4a';
+  const legacy = 'file:///tmp/CapacitorAudioRecorder/legacy-ownerless.m4a';
+  let currentOwner = 'account-a';
+  let stored = JSON.stringify([
+    { uri: a1, createdAt: 1, ownerUserId: 'account-a' },
+    { uri: a2, createdAt: 2, ownerUserId: 'account-a' },
+    { uri: b1, createdAt: 3, ownerUserId: 'account-b' },
+    { uri: legacy, createdAt: 4 }
+  ]);
+  const storage = { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; } };
+  const deleted: string[] = [];
+  await cleanupAllLifeSetupRecordings('account-a', {
+    client: true,
+    native: true,
+    storage,
+    ownerUserId: () => currentOwner,
+    deleteNativeFile: async (uri) => {
+      deleted.push(uri);
+      currentOwner = 'account-b';
+      return 'deleted';
+    }
+  });
+  assert.deepEqual(deleted, [a1]);
+  assert.deepEqual(JSON.parse(stored).map((item: any) => item.uri), [a2, b1, legacy]);
+
+  currentOwner = 'account-a';
+  await cleanupAllLifeSetupRecordings('account-a', {
+    client: true, native: true, storage, ownerUserId: () => currentOwner,
+    deleteNativeFile: async (uri) => { deleted.push(uri); return 'deleted'; }
+  });
+  assert.deepEqual(deleted, [a1, a2]);
+  assert.deepEqual(JSON.parse(stored).map((item: any) => item.uri), [b1, legacy]);
 });

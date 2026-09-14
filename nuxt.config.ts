@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { STORY_EXTRACTION_DEFAULT_MODEL } from './lib/domain/storyIngestionConfig'
+import { appIcons } from './app/utils/appIcons'
+import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -14,41 +16,20 @@ const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
 const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
 const isCapacitorTarget = appTarget === 'capacitor'
 const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
+const webOrigin = (process.env.NUXT_PUBLIC_WEB_ORIGIN || (isLocalDev ? 'http://localhost:3000' : '')).replace(/\/+$/, '')
 const capacitorHubBlobStub = fileURLToPath(new URL('./stubs/capacitorHubBlobStub.ts', import.meta.url))
+const apiErrorHandler = fileURLToPath(new URL('./server/error.ts', import.meta.url))
 const vidstackProdPlayer = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player.js', import.meta.url))
 const vidstackProdPlayerUi = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player-ui.js', import.meta.url))
 const vidstackProdPlyrLayout = fileURLToPath(new URL('./node_modules/vidstack/prod/define/plyr-layout.js', import.meta.url))
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
+const billingEnvironment = process.env.NUXT_BILLING_ENVIRONMENT
+  || (appEnv === 'production' ? 'production' : appEnv === 'preview' ? 'staging' : 'development')
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
 const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
 const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
-const posthogModule = posthogPublicKey
-  ? ([
-      '@posthog/nuxt',
-      {
-        publicKey: posthogPublicKey,
-        host: posthogHost,
-        debug: isLocalDev && analyticsEnabled,
-        clientConfig: {
-          autocapture: false,
-          capture_pageview: false,
-          capture_pageleave: false,
-          disable_session_recording: true,
-          opt_out_capturing_by_default: !analyticsEnabled,
-          disable_persistence: !analyticsEnabled
-        },
-        serverConfig: {
-          enableExceptionAutocapture: false
-        }
-      }
-    ] as [string, Record<string, unknown>])
-  : null
 const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
-const sentryTracesSampleRate = Number.parseFloat(
-  process.env.NUXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE
-    || (isProductionApp ? '0.1' : appEnv === 'preview' ? '0.02' : '0')
-)
 const sentryEnabled = sentryDsn.length > 0
 const sentryRelease =
   process.env.SENTRY_RELEASE
@@ -219,7 +200,6 @@ export default defineNuxtConfig({
     '@nuxt/ui',
     '@nuxtjs/supabase',
     '@nuxtjs/color-mode',
-    ...(posthogModule ? [posthogModule] : []),
     '@sentry/nuxt/module',
     'nuxt-security',
     '@nuxtjs/robots'
@@ -247,6 +227,7 @@ export default defineNuxtConfig({
     clientBundle: {
       scan: false,
       icons: [
+        ...new Set(Object.values(appIcons).map(icon => icon.replace('i-lucide-', 'lucide:'))),
         'ion:footsteps',
         'lucide:arrow-right',
         'lucide:calendar',
@@ -259,6 +240,8 @@ export default defineNuxtConfig({
         'lucide:house',
         'lucide:layout-panel-top',
         'lucide:log-out',
+        'lucide:list-chevrons-down-up',
+        'lucide:list-chevrons-up-down',
         'lucide:menu',
         'lucide:moon-star',
         'lucide:more-vertical',
@@ -266,6 +249,7 @@ export default defineNuxtConfig({
         'lucide:palette',
         'lucide:panel-right-close',
         'lucide:panel-right-open',
+        'ph:intersection-duotone',
         'lucide:pin',
         'lucide:pencil-line',
         'lucide:plus-circle',
@@ -325,13 +309,13 @@ export default defineNuxtConfig({
       {
         name: 'IBM Plex Sans',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
         name: 'Figtree',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
@@ -349,7 +333,7 @@ export default defineNuxtConfig({
       {
         name: 'Inter',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
@@ -379,6 +363,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     storyLifeSetup: {
       enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true',
+      providerPolicyAttested: process.env.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED === 'true',
+      requireProviderPolicyAttestation: appEnv === 'production' || appEnv === 'preview',
       geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
       model: STORY_EXTRACTION_DEFAULT_MODEL,
       globalDailyAttempts: 100
@@ -388,6 +374,15 @@ export default defineNuxtConfig({
       clientEmail: process.env.FCM_CLIENT_EMAIL || '',
       privateKey: process.env.FCM_PRIVATE_KEY || ''
     },
+    reminders: {
+      enabled: process.env.NUXT_REMINDERS_ENABLED === 'true'
+    },
+    accountData: {
+      ...ACCOUNT_DATA_RUNTIME_DEFAULTS,
+      operationsSecret: process.env.ACCOUNT_DATA_OPERATIONS_SECRET || '',
+      deletionHmacSecret: process.env.ACCOUNT_DELETION_HMAC_SECRET || '',
+      supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+    },
     hubRemoteDev: {
       previewD1DatabaseId: previewD1DatabaseId ?? '',
       previewKvNamespaceId: previewKvNamespaceId ?? '',
@@ -395,17 +390,46 @@ export default defineNuxtConfig({
     },
     sentry: {
       dsn: sentryDsn,
-      tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
       release: sentryRelease,
       dist: sentryDist
     },
+    billing: {
+      enabled: process.env.NUXT_BILLING_ENABLED === 'true',
+      quotaEnforcementEnabled: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT === 'true',
+      environment: billingEnvironment,
+      paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+      appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
+      googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
+      operationsSecret: process.env.BILLING_OPERATIONS_SECRET || '',
+      acquisitionRolloutAt: process.env.BILLING_ACQUISITION_ROLLOUT_AT || '',
+      revenueCatSecretKey: process.env.REVENUECAT_SECRET_KEY || '',
+      revenueCatWebhookSecret: process.env.REVENUECAT_WEBHOOK_SECRET || '',
+      revenueCatWebhookAuthSecret: process.env.REVENUECAT_WEBHOOK_AUTH_SECRET || '',
+      revenueCatProjectId: process.env.REVENUECAT_PROJECT_ID || ''
+    },
     public: {
       appEnv,
+      billing: {
+        enabled: process.env.NUXT_BILLING_ENABLED === 'true',
+        paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+        appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
+        googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
+        revenueCatWebKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY || '',
+        revenueCatIosKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY || '',
+        revenueCatAndroidKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY || ''
+      },
       analytics: {
-        enabled: analyticsEnabled
+        enabled: analyticsEnabled,
+        sources: process.env.NUXT_PUBLIC_ANALYTICS_SOURCES || '',
+        media: process.env.NUXT_PUBLIC_ANALYTICS_MEDIA || '',
+        campaigns: process.env.NUXT_PUBLIC_ANALYTICS_CAMPAIGNS || '',
+        referrerMap: process.env.NUXT_PUBLIC_ANALYTICS_REFERRER_MAP || '',
+        productIds: process.env.NUXT_PUBLIC_ANALYTICS_PRODUCT_IDS || '',
+        offeringIds: process.env.NUXT_PUBLIC_ANALYTICS_OFFERING_IDS || ''
       },
       appTarget,
       mobileApiOrigin,
+      webOrigin,
       posthog: {
         publicKey: posthogPublicKey,
         host: posthogHost,
@@ -413,7 +437,6 @@ export default defineNuxtConfig({
       },
       sentry: {
         dsn: sentryDsn,
-        tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
         release: sentryRelease,
         dist: sentryDist
       }
@@ -521,12 +544,6 @@ export default defineNuxtConfig({
           maxUploadFileRequestInBytes: 30_000_000,
           throwError: true
         },
-        rateLimiter: {
-          tokensPerInterval: 40,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST', 'PUT', 'DELETE'],
           throwError: true
@@ -562,12 +579,6 @@ export default defineNuxtConfig({
         requestSizeLimiter: {
           maxRequestSizeInBytes: 30_000_000,
           maxUploadFileRequestInBytes: 30_000_000,
-          throwError: true
-        },
-        rateLimiter: {
-          tokensPerInterval: 80,
-          interval: 60_000,
-          headers: true,
           throwError: true
         },
         allowedMethodsRestricter: {
@@ -645,6 +656,7 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    errorHandler: apiErrorHandler,
     compressPublicAssets: true,
     experimental: {
       openAPI: false,

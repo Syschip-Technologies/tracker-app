@@ -1,5 +1,8 @@
 <script setup lang="ts">
-definePageMeta({ appView: 'settings' })
+definePageMeta({
+  appView: 'settings',
+  middleware: 'mobile-only'
+})
 
 const route = useRoute()
 const status = useJournalStatusSettings()
@@ -68,14 +71,14 @@ const optionReorder = useMobileListReorder({
 </script>
 
 <template>
-  <div class="contents">
-    <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
+  <div class="mobile-settings-page flex min-h-0 flex-col">
     <MobileSettingsHeader :title="isNew ? 'New Status Group' : 'Edit Status Group'" back-to="/app/settings/journal">
       <template #actions>
         <UButton color="primary" variant="ghost" :loading="status.saving.value" :disabled="!dirty" @click="save">Save</UButton>
       </template>
     </MobileSettingsHeader>
-    <div class="min-h-full flex flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
+    <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
+      <div class="flex min-h-full flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
       <template v-if="status.draft.value">
         <MobileRowGroup label="Group">
@@ -124,9 +127,8 @@ const optionReorder = useMobileListReorder({
       <MobileErrorState v-else title="Status group unavailable" message="It may have been removed on another device.">
         <UButton :to="destination('/app/settings/journal')" color="primary" variant="soft">Back to journal</UButton>
       </MobileErrorState>
-    </div>
+      </div>
     </MobileScrollSurface>
-
     <MobileConfirmDialog v-model:open="deleteConfirmOpen" title="Delete status option?" :description="deleteDescription" @confirm="status.confirmDelete()" />
   </div>
 </template>

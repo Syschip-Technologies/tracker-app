@@ -72,5 +72,7 @@ onBeforeUnmount(() => {
   --ui-text-highlighted: var(--auth-text);
   --ui-card-bg: var(--auth-surface);
   --ui-card-border: var(--auth-border);
+  --ui-primary: var(--auth-primary);
+  --ui-primary-foreground: var(--auth-primary-text);
 }
 </style>

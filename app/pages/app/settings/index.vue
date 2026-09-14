@@ -1,12 +1,15 @@
 <script setup lang="ts">
-definePageMeta({ appView: 'settings' })
+import { appIcons } from '~/utils/appIcons'
+definePageMeta({
+  appView: 'settings',
+  middleware: 'mobile-only'
+})
 
 const route = useRoute()
 const user = useSupabaseUser()
 const { displayName } = useUserPreferences()
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 const { signOut, signingOut } = useSignOut()
-const { isNative, isPreview } = useMobileShellRuntime()
 const signOutConfirmOpen = ref(false)
 useMobileOverlayBack(signOutConfirmOpen, () => { signOutConfirmOpen.value = false })
 
@@ -20,7 +23,6 @@ const accountName = computed(() => {
   return resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile')
 })
 const initial = computed(() => accountName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
-const showNotifications = computed(() => isNative.value || isPreview.value)
 
 const confirmSignOut = async () => {
   if (isDemoMode.value) await exitDemo()
@@ -30,10 +32,10 @@ const confirmSignOut = async () => {
 </script>
 
 <template>
-  <div class="contents">
-    <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
+  <div class="mobile-settings-page flex min-h-0 flex-col">
     <MobileSettingsHeader title="Settings" />
-    <div class="min-h-full flex flex-col gap-5 px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
+    <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
+      <div class="flex min-h-full flex-col gap-5 px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
       <UButton
         :to="destination('/app/settings/profile')"
@@ -51,18 +53,19 @@ const confirmSignOut = async () => {
 
       <MobileRowGroup label="Customise">
         <MobileListRow title="Appearance" icon="i-lucide-paintbrush-vertical" icon-style="plain" :to="destination('/app/settings/appearance')" />
-        <MobileListRow title="Journal" icon="i-lucide-notebook-pen" icon-style="plain" :to="destination('/app/settings/journal')" />
-        <MobileListRow title="Habits" icon="i-lucide-circle-check-big" icon-style="plain" :to="destination('/app/settings/habits')" />
-        <MobileListRow title="My Story" icon="ri:signpost-line" icon-style="plain" :to="destination('/app/settings/story')" />
+        <MobileListRow title="Journal" :icon="appIcons.journal" icon-style="plain" :to="destination('/app/settings/journal')" />
+        <MobileListRow title="Habits" :icon="appIcons.habits" icon-style="plain" :to="destination('/app/settings/habits')" />
+        <MobileListRow title="My Story" :icon="appIcons.story" icon-style="plain" :to="destination('/app/settings/story')" />
       </MobileRowGroup>
 
       <MobileRowGroup label="Account">
-        <MobileListRow v-if="showNotifications" title="Notifications" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
+        <MobileListRow title="Plan & Usage" icon="i-lucide-sparkles" icon-style="plain" :to="destination('/app/settings/billing')" />
+        <MobileListRow title="Your data and account" icon="i-lucide-database" icon-style="plain" :to="destination('/app/settings/data')" />
+        <MobileListRow title="Notifications" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
         <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>
-    </div>
+      </div>
     </MobileScrollSurface>
-
     <MobileConfirmDialog
       v-model:open="signOutConfirmOpen"
       :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"

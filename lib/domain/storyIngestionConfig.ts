@@ -36,6 +36,7 @@ export function resolveStoryIngestionConfig(raw?: Record<string, unknown>) {
   const userDailyAttempts = boundedInteger(raw?.userDailyAttempts, 3, 1, 20);
   const globalDailyAttempts = boundedInteger(raw?.globalDailyAttempts, 100, userDailyAttempts, 10_000);
   const enabled = parseConfigBoolean(raw?.enabled)
+    && (!parseConfigBoolean(raw?.requireProviderPolicyAttestation) || parseConfigBoolean(raw?.providerPolicyAttested))
     && apiKey.length > 0
     && matchedProfile !== undefined
     && profile.model.length > 0

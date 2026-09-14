@@ -49,11 +49,18 @@ type UploadItem = {
   error: string | null;
   attempts: number;
   preparedOriginal: File | null;
+  preparedDisplay: File | null;
   preparedThumb: File | null;
   originalPathname: string | null;
+  displayPathname: string | null;
   thumbPathname: string | null;
+  originalReservationId: string | null;
+  displayReservationId: string | null;
+  thumbReservationId: string | null;
   originalWidth: number | null;
   originalHeight: number | null;
+  displayWidth: number | null;
+  displayHeight: number | null;
   thumbWidth: number | null;
   thumbHeight: number | null;
   durationMs: number | null;
@@ -360,11 +367,18 @@ function queueBatch(files: File[], targetDayDate: string) {
       error: null,
       attempts: 0,
       preparedOriginal: null,
+      preparedDisplay: null,
       preparedThumb: null,
       originalPathname: null,
+      displayPathname: null,
       thumbPathname: null,
+      originalReservationId: null,
+      displayReservationId: null,
+      thumbReservationId: null,
       originalWidth: null,
       originalHeight: null,
+      displayWidth: null,
+      displayHeight: null,
       thumbWidth: null,
       thumbHeight: null,
       durationMs: null,
@@ -512,6 +526,23 @@ async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>)
   return results.every(Boolean);
 }
 
+async function cancelUploadReservations(item: UploadItem) {
+  const ids = [item.originalReservationId, item.displayReservationId, item.thumbReservationId]
+    .filter((id): id is string => Boolean(id));
+  if (!ids.length) return true;
+  const results = await Promise.all(ids.map(async (id) => {
+    try {
+      await $fetch(`/api/media/upload-session/${encodeURIComponent(token.value)}/reservations/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }));
+  return results.every(Boolean);
+}
+
 async function deleteAttachedMedia(item: UploadItem) {
   const mediaId = item.attachedMediaId;
   if (!mediaId) return true;
@@ -534,8 +565,9 @@ async function rollbackBatch(batchId: string) {
     const results = await Promise.all(batch.map(async (item) => {
       const attachedRemoved = await deleteAttachedMedia(item);
       if (!attachedRemoved) return false;
-      const pathsRemoved = await cleanupUploadedPaths([item.originalPathname, item.thumbPathname]);
-      return item.cleanupSucceeded && pathsRemoved;
+      const pathsRemoved = await cleanupUploadedPaths([item.originalPathname, item.displayPathname, item.thumbPathname]);
+      const reservationsCanceled = await cancelUploadReservations(item);
+      return item.cleanupSucceeded && pathsRemoved && reservationsCanceled;
     }));
     uploads.value = uploads.value.filter((item) => item.batchId !== batchId);
     return results.every(Boolean);
@@ -551,8 +583,14 @@ function friendlyUploadFailure(message: string, rollbackSucceeded: boolean) {
     ? 'Storage limit exceeded.'
     : lowered.includes('too large') || lowered.includes('larger than') || lowered.includes('file too large')
       ? 'One selected file is over the upload limit.'
-      : message || 'Upload failed.';
-  return `${reason} ${rollbackSucceeded ? 'Cleanup completed.' : 'Some uploaded media could not be removed.'}`;
+      : lowered.includes('expired') || lowered.includes('invalid upload token')
+        ? EXPIRED_LINK_BANNER
+        : /network|timed out|timeout|failed to fetch|connection/.test(lowered)
+          ? 'The connection was interrupted. Check your connection and try again.'
+          : /unsupported|file type|format/.test(lowered)
+            ? 'One selected file could not be processed. Choose a supported photo or video.'
+            : 'We could not upload your media. Please try again shortly.';
+  return rollbackSucceeded ? reason : `${reason} Some files from this batch could not be removed. Check your media before retrying.`;
 }
 
 async function failAndRetainBatch(batchId: string, message: string) {
@@ -634,12 +672,17 @@ async function prepareOne(item: UploadItem) {
       type: prepared.originalFile.type || 'image/jpeg',
       lastModified: prepared.originalFile.lastModified
     });
+    item.preparedDisplay = prepared.displayFile
+      ? new File([prepared.displayFile], 'display.jpg', { type: 'image/jpeg', lastModified: Date.now() })
+      : null;
     item.preparedThumb = new File([prepared.previewFile], 'thumb.jpg', {
       type: 'image/jpeg',
       lastModified: Date.now()
     });
     item.originalWidth = prepared.originalWidth;
     item.originalHeight = prepared.originalHeight;
+    item.displayWidth = prepared.displayWidth;
+    item.displayHeight = prepared.displayHeight;
     item.thumbWidth = prepared.previewWidth;
     item.thumbHeight = prepared.previewHeight;
     item.durationMs = prepared.durationMs;
@@ -766,6 +809,56 @@ async function uploadOne(item: UploadItem) {
       if (item.mediaKind === 'video') {
         res = await uploadVideoDirectOnce(item);
       } else {
+        const s = session.value;
+        if (!s?.uploadPrefix) throw new Error('Upload session is not ready');
+        const reservationEndpoint = `/api/media/upload-session/${encodeURIComponent(token.value)}/reservations`;
+        const originalPathname = `${s.uploadPrefix}/${item.mediaId}/${original.name}`;
+        const displayPathname = item.preparedDisplay
+          ? `${s.uploadPrefix}/${item.mediaId}/${item.preparedDisplay.name}`
+          : null;
+        const thumbPathname = `${s.uploadPrefix}/${item.mediaId}/${thumb.name}`;
+        if (!item.originalReservationId) {
+          const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
+            method: 'POST',
+            body: {
+              mediaId: item.mediaId,
+              expectedBytes: original.size,
+              contentType: original.type,
+              allowedPathnames: [originalPathname],
+              batchId: item.batchId
+            }
+          });
+          item.originalReservationId = reservation.id;
+          item.originalPathname = originalPathname;
+        }
+        if (item.preparedDisplay && displayPathname && !item.displayReservationId) {
+          const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
+            method: 'POST',
+            body: {
+              mediaId: item.mediaId,
+              expectedBytes: item.preparedDisplay.size,
+              contentType: item.preparedDisplay.type,
+              allowedPathnames: [displayPathname],
+              batchId: item.batchId
+            }
+          });
+          item.displayReservationId = reservation.id;
+          item.displayPathname = displayPathname;
+        }
+        if (!item.thumbReservationId) {
+          const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
+            method: 'POST',
+            body: {
+              mediaId: item.mediaId,
+              expectedBytes: thumb.size,
+              contentType: thumb.type,
+              allowedPathnames: [thumbPathname],
+              batchId: item.batchId
+            }
+          });
+          item.thumbReservationId = reservation.id;
+          item.thumbPathname = thumbPathname;
+        }
         const abortController = new AbortController();
         item.abortUpload = () => abortController.abort();
         const form = new FormData();
@@ -773,11 +866,25 @@ async function uploadOne(item: UploadItem) {
           form.append('dayDate', item.targetDayDate);
         }
         form.append('mediaKind', item.mediaKind);
+        form.append('mediaId', item.mediaId);
+        form.append('originalPathname', originalPathname);
+        if (displayPathname && item.displayReservationId && item.preparedDisplay) {
+          form.append('displayPathname', displayPathname);
+          form.append('displayReservationId', item.displayReservationId);
+          form.append('display', item.preparedDisplay, item.preparedDisplay.name);
+        }
+        form.append('thumbPathname', thumbPathname);
+        form.append('originalReservationId', item.originalReservationId);
+        form.append('thumbReservationId', item.thumbReservationId);
         form.append('original', original, original.name);
         form.append('thumb', thumb, thumb.name);
         if (item.originalWidth && item.originalHeight) {
           form.append('originalWidth', String(item.originalWidth));
           form.append('originalHeight', String(item.originalHeight));
+        }
+        if (item.displayWidth && item.displayHeight) {
+          form.append('displayWidth', String(item.displayWidth));
+          form.append('displayHeight', String(item.displayHeight));
         }
         if (item.thumbWidth && item.thumbHeight) {
           form.append('thumbWidth', String(item.thumbWidth));
@@ -790,8 +897,14 @@ async function uploadOne(item: UploadItem) {
           form.append('posterTimeMs', String(item.posterTimeMs));
         }
 
+        const uploadQuery = new URLSearchParams({
+          mediaId: item.mediaId,
+          originalReservationId: item.originalReservationId,
+          ...(item.displayReservationId ? { displayReservationId: item.displayReservationId } : {}),
+          thumbReservationId: item.thumbReservationId
+        });
         res = await postFormDataWithProgress<{ ok: boolean; error?: string; mediaId?: string; dayDate?: string }>(
-          url,
+          `${url}?${uploadQuery.toString()}`,
           form,
           (p) => (item.progress = p),
           abortController.signal
@@ -1024,7 +1137,7 @@ onBeforeUnmount(() => {
 
           <div
             v-if="showUploadPill"
-            class="rounded-xl border p-3 text-sm text-default transition-colors"
+            class="rounded-lg border p-4 text-sm text-default transition-colors"
             :class="uploadPillClass"
             role="status"
             aria-live="polite"
@@ -1032,10 +1145,10 @@ onBeforeUnmount(() => {
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 font-medium">
-                  <UIcon :name="uploadPillIcon" :class="uploadPillIconClass" />
+                  <UIcon :name="uploadPillIcon" class="size-5 shrink-0" :class="uploadPillIconClass" />
                   <span>{{ uploadPillTitle }}</span>
                 </div>
-                <div v-if="uploadPillDetail" class="mt-1 break-words text-xs text-muted">{{ uploadPillDetail }}</div>
+                <div v-if="uploadPillDetail" class="mt-2 break-words text-sm leading-relaxed text-muted">{{ uploadPillDetail }}</div>
               </div>
               <button
                 v-if="queueRunning && !rollbackRunning"
@@ -1045,37 +1158,34 @@ onBeforeUnmount(() => {
               >
                 Cancel
               </button>
-              <button
+              <UButton
                 v-else-if="banner"
-                class="min-h-11 shrink-0 rounded-md border border-default bg-default/70 px-3 py-2 text-xs font-medium text-default"
-                type="button"
+                class="min-h-11 min-w-11 shrink-0 justify-center"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-x"
+                aria-label="Dismiss upload message"
                 @click="dismissUploadMessage"
-              >
-                Dismiss
-              </button>
+              />
             </div>
             <div v-if="failedBatch && !processingUpload" class="mt-3 flex flex-wrap gap-2 border-t border-default pt-3">
-              <button
-                class="min-h-11 rounded-md bg-primary px-3 py-2 text-sm font-medium text-inverted"
-                type="button"
+              <UButton
+                class="min-h-11 justify-center"
+                color="primary"
+                variant="subtle"
+                icon="i-lucide-rotate-cw"
                 @click="retryFailedBatch"
               >
                 Retry batch
-              </button>
-              <button
-                class="min-h-11 rounded-md border border-default bg-default/70 px-3 py-2 text-sm font-medium text-default"
-                type="button"
-                @click="dismissFailedBatch"
-              >
-                Dismiss
-              </button>
-              <button
-                class="min-h-11 rounded-md border border-default bg-default/70 px-3 py-2 text-sm font-medium text-default"
-                type="button"
+              </UButton>
+              <UButton
+                class="min-h-11 justify-center whitespace-normal"
+                color="neutral"
+                variant="subtle"
                 @click="chooseDifferentFiles"
               >
-                Choose different
-              </button>
+                Choose other files
+              </UButton>
             </div>
           </div>
 

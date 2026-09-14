@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
-import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
+import { getResurfacingExclusionIdentity, type ResurfacingCardPayload, type ResurfacingMedia } from '~~/lib/domain/home';
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay';
@@ -11,12 +11,14 @@ import { downloadImageBlob, renderElementToPngBlob } from '~/utils/exportElement
 const props = defineProps<{
   card: ResurfacingCardPayload;
   example?: boolean;
+  suppressing?: boolean;
 }>();
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload];
   seen: [card: ResurfacingCardPayload];
   hideExample: [];
+  suppress: [card: ResurfacingCardPayload, action: 'dismiss' | 'never'];
 }>();
 
 const cardShell = ref<HTMLElement | null>(null);
@@ -30,6 +32,7 @@ const { markSeen: markResurfacingSeen } = useMeaningfulVisibility(
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const exportingCard = ref(false);
+const neverResurfaceConfirmOpen = ref(false);
 const toast = useToast();
 
 const mediaItems = computed(() => props.card.media ?? []);
@@ -41,6 +44,24 @@ const isStorySource = computed(() => (
   props.card.sourceKind === 'story-event'
   || props.card.sourceKind === 'phase-start'
 ));
+const canPermanentlyExclude = computed(() => Boolean(
+  getResurfacingExclusionIdentity(props.card.sourceKind, props.card.sourceId)
+));
+const suppressionMenuItems = computed(() => [[
+  {
+    label: 'Dismiss for today',
+    icon: 'i-lucide-eye-off',
+    disabled: props.suppressing,
+    onSelect: () => emit('suppress', props.card, 'dismiss')
+  },
+  ...(canPermanentlyExclude.value ? [{
+    label: 'Never resurface this memory',
+    icon: 'i-lucide-ban',
+    color: 'error' as const,
+    disabled: props.suppressing,
+    onSelect: () => { neverResurfaceConfirmOpen.value = true; }
+  }] : [])
+]]);
 const storyDateRangeLabel = computed(() => {
   const details = props.card.storyDetails;
   if (details?.kind !== 'phase') return '';
@@ -270,6 +291,8 @@ async function downloadCardImage() {
   exportingCard.value = true;
 
   try {
+    exportRoot.dataset.exportSnapshot = 'true';
+    await nextTick();
     const blob = await renderElementToPngBlob(exportRoot);
     if (!blob) throw new Error('Failed to render card image');
     downloadImageBlob(blob, exportFileName.value);
@@ -280,6 +303,7 @@ async function downloadCardImage() {
       color: 'error'
     });
   } finally {
+    delete exportRoot.dataset.exportSnapshot;
     exportingCard.value = false;
   }
 }
@@ -327,7 +351,7 @@ async function downloadCardImage() {
             <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
               From Your Journey
             </h2>
-            <div class="flex shrink-0 items-center gap-0.5">
+            <div class="flex shrink-0 items-center gap-1">
               <UTooltip text="Download card" :content="{ side: 'bottom' }">
                 <UButton
                   v-if="!example"
@@ -335,7 +359,7 @@ async function downloadCardImage() {
                   color="neutral"
                   variant="ghost"
                   size="xs"
-                  class="rounded-full"
+                  class="rounded-full !p-0.5"
                   :class="exportingCard ? 'animate-spin' : ''"
                   :disabled="exportingCard"
                   aria-label="Download From Your Journey card"
@@ -343,6 +367,23 @@ async function downloadCardImage() {
                   @click="downloadCardImage"
                 />
               </UTooltip>
+              <UDropdownMenu
+                v-if="!example"
+                :items="suppressionMenuItems"
+                :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
+              >
+                <UButton
+                  icon="i-lucide-x"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full !p-0.5"
+                  :loading="suppressing"
+                  aria-label="Resurfacing options"
+                  title="Resurfacing options"
+                  data-export-ignore="true"
+                />
+              </UDropdownMenu>
             </div>
           </div>
           <div class="col-start-2 row-start-1 flex items-center justify-end gap-2">
@@ -606,6 +647,10 @@ async function downloadCardImage() {
             <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
           </div>
         </div>
+
+        <div class="home-resurfacing-export-brand" aria-hidden="true">
+          <AppExportBrand class="w-full" />
+        </div>
       </article>
     </UCard>
 
@@ -617,6 +662,31 @@ async function downloadCardImage() {
       description="Browse the media shown on this resurfacing card."
     />
   </div>
+
+  <UModal
+    v-model:open="neverResurfaceConfirmOpen"
+    title="Never show this memory again?"
+    description="This journal day or My Story item will remain in your archive, but it will no longer appear in From Your Journey."
+    :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-md' }"
+  >
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <AppButton tone="secondary" size="sm" :disabled="suppressing" @click="neverResurfaceConfirmOpen = false">
+          Cancel
+        </AppButton>
+        <UButton
+          color="error"
+          variant="solid"
+          size="sm"
+          icon="i-lucide-ban"
+          :loading="suppressing"
+          @click="emit('suppress', card, 'never'); neverResurfaceConfirmOpen = false"
+        >
+          Never resurface
+        </UButton>
+      </div>
+    </template>
+  </UModal>
 </template>
 
 <style scoped>
@@ -637,6 +707,19 @@ async function downloadCardImage() {
   max-width: var(--resurface-card-max-width, 100%);
   min-width: min(100%, var(--resurface-card-min-width, 24rem));
   margin-inline: auto;
+}
+
+.home-resurfacing-export-brand {
+  display: none;
+}
+
+[data-export-snapshot='true'] .home-resurfacing-export-brand {
+  --story-export-muted: var(--ui-text-muted);
+  --story-export-heading: var(--ui-text-highlighted);
+  display: block;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--resurface-accent) 18%, transparent);
 }
 
 .home-resurfacing-card--journal,

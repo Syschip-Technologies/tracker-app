@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { HabitCardSummary, HabitHistoryItem } from '~/components/habits/habitCardModels'
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText'
-import type { HabitResolutionMotion } from '~/types/habitMotion'
+import {
+  HABIT_RESOLUTION_FILL_MS,
+  HABIT_RESOLUTION_HANDOFF_MS,
+  type HabitResolutionMotion
+} from '~/types/habitMotion'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
@@ -13,6 +18,7 @@ const props = withDefaults(defineProps<{
   historyVisibleCount?: number
   showStreakPill?: boolean
   resolutionMotion?: HabitResolutionMotion | null
+  logOverlayVisible?: boolean
 }>(), {
   historyLoading: false,
   historyNavigating: false,
@@ -41,7 +47,7 @@ const selectedKey = ref<string | null>(null)
 const pendingOlderPeriodStart = ref<string | null>(null)
 const tabs = [
   { label: 'Progress', value: 'progress', icon: 'i-lucide-gauge' },
-  { label: 'Chart', value: 'chart', icon: 'i-lucide-chart-no-axes-column-increasing' }
+  { label: 'Chart', value: 'chart', icon: 'i-lucide-bar-chart-3' }
 ] as const
 const historyItems = computed(() => props.summary?.historyItems ?? [])
 const currentItem = computed(() => historyItems.value.find(item => item.isCurrent) ?? null)
@@ -71,8 +77,11 @@ const selectedPercent = computed(() => {
   const percentage = (selectedProgress.value?.ring.ratio ?? 0) * 100
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
-const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
+const selectedGoalMet = computed(() => selectedHasReports.value && selectedProgress.value?.ring.tone === 'success')
 const resolutionFeedback = ref<'completed' | 'behind' | null>(null)
+const fillFeedback = ref<HabitResolutionMotion | null>(null)
+const heldTideScale = ref<number | null>(null)
+const heldTideTone = ref<string | null>(null)
 let resolutionFeedbackTimer: ReturnType<typeof setTimeout> | null = null
 const haptics = useNativeHaptics()
 const usedResolutionTokens = new Map<string, number>()
@@ -95,8 +104,17 @@ const metricSize = computed(() => (
           : 'lg'
 ))
 const tideFillStyle = computed(() => ({
-  '--mobile-habit-fill-scale': selectedHasReports.value ? selectedPercent.value / 100 : 0
+  '--mobile-habit-fill-scale': heldTideScale.value ?? (selectedHasReports.value ? selectedPercent.value / 100 : 0),
+  '--mobile-habit-fill-from': (fillFeedback.value?.fromProgress ?? selectedPercent.value) / 100,
+  '--habit-resolution-fill-duration': `${HABIT_RESOLUTION_FILL_MS}ms`
 }))
+
+watch(() => props.logOverlayVisible, (visible) => {
+  heldTideTone.value = visible ? selectedProgress.value?.ring.tone ?? null : null
+  heldTideScale.value = visible
+    ? (selectedHasReports.value ? selectedPercent.value / 100 : 0)
+    : null
+}, { flush: 'sync' })
 const selectedDayKey = ref<string | null>(null)
 const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
 const selectedMarker = computed(() => selectedMarkers.value.find(marker => marker.key === selectedDayKey.value) ?? null)
@@ -257,24 +275,39 @@ watch(() => props.summary?.habit.id, habitId => {
   if (habitId && token) usedResolutionTokens.set(habitId, token)
 }, { flush: 'sync' })
 watch(
-  () => props.resolutionMotion,
-  (motion) => {
-    const habitId = props.summary?.habit.id
-    if (!open.value || !habitId || !motion || motion.outcome === 'progress') return
-    const outcome = motion.outcome
+  () => [
+    props.resolutionMotion,
+    open.value,
+    props.summary?.habit.id,
+    selectedItem.value?.startDate,
+    selectedItem.value?.endDate,
+    selectedHasReports.value,
+    selectedProgress.value?.ring.tone
+  ] as const,
+  ([motion, isOpen, habitId, periodStart, periodEnd]) => {
+    if (!isOpen || !habitId || !motion || !periodStart || !periodEnd) return
     if (motion.token <= (usedResolutionTokens.get(habitId) ?? 0)) return
-    if (outcome === 'completed' && !selectedGoalMet.value) return
-    if (outcome === 'behind' && selectedProgress.value?.ring.tone !== 'error') return
+    if (motion.habitId !== habitId) return
+    if (motion.dateKey < periodStart || motion.dateKey > periodEnd) {
+      usedResolutionTokens.set(habitId, motion.token)
+      return
+    }
+    if (motion.outcome === 'completed' && !selectedGoalMet.value) return
+    if (motion.outcome === 'behind' && selectedProgress.value?.ring.tone !== 'error') return
     usedResolutionTokens.set(habitId, motion.token)
+    fillFeedback.value = motion
     resolutionFeedback.value = null
     void nextTick(() => {
-      resolutionFeedback.value = outcome
-      if (outcome === 'completed') void haptics.success()
+      resolutionFeedback.value = motion.outcome === 'progress' ? null : motion.outcome
+      if (motion.outcome === 'completed') void haptics.success()
       if (resolutionFeedbackTimer) clearTimeout(resolutionFeedbackTimer)
-      resolutionFeedbackTimer = setTimeout(() => { resolutionFeedback.value = null }, 760)
+      resolutionFeedbackTimer = setTimeout(() => {
+        resolutionFeedback.value = null
+        fillFeedback.value = null
+      }, HABIT_RESOLUTION_HANDOFF_MS)
     })
   },
-  { flush: 'post' }
+  { flush: 'pre' }
 )
 watch(open, value => {
   if (!value) {
@@ -283,6 +316,7 @@ watch(open, value => {
     selectedDayKey.value = null
     pendingOlderPeriodStart.value = null
     resolutionFeedback.value = null
+    fillFeedback.value = null
   }
 })
 onBeforeUnmount(() => {
@@ -322,7 +356,7 @@ onBeforeUnmount(() => {
           variant="soft"
           size="xs"
           square
-          icon="i-lucide-ellipsis-vertical"
+          :icon="appIcons.more"
           aria-label="Habit actions"
         />
       </UDropdownMenu>
@@ -352,13 +386,10 @@ onBeforeUnmount(() => {
       <section
         v-if="selectedProgress"
         class="mobile-habit-detail-overview"
-        :data-tone="selectedProgress.ring.tone"
-        :data-resolution="resolutionFeedback ?? undefined"
+        :data-tone="heldTideTone ?? selectedProgress.ring.tone"
       >
-        <div class="mobile-habit-detail-tide" :style="tideFillStyle" aria-hidden="true" />
-        <span v-if="resolutionFeedback === 'completed'" class="mobile-habit-detail-completion-seal" aria-hidden="true">
-          <UIcon name="i-lucide-check" class="size-3" />
-        </span>
+        <div :key="fillFeedback?.token ?? 0" class="mobile-habit-detail-tide" :class="{ 'mobile-habit-detail-tide--feedback': fillFeedback }" :style="tideFillStyle" aria-hidden="true" />
+        <HabitResolutionOutline v-if="fillFeedback && resolutionFeedback" :motion="fillFeedback" />
         <button type="button" class="mobile-habit-detail-metric" :data-size="metricSize" :aria-label="metricAriaLabel" @click="logSelected">
           <span class="mobile-habit-detail-metric-line">
             <strong class="mobile-habit-detail-metric-actual">{{ selectedActualLabel }}</strong>

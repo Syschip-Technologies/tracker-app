@@ -1,4 +1,5 @@
 import type { ResurfacingSourceKind } from '~~/lib/domain/home'
+import { appIcons } from '~/utils/appIcons'
 
 export type HomeResurfacingTheme = {
   label: string
@@ -17,13 +18,13 @@ const HOME_RESURFACING_THEMES: Record<ResurfacingSourceKind, HomeResurfacingThem
   'media-day': {
     label: 'Journal Media',
     detailLabel: 'Captured that day',
-    icon: 'i-lucide-image',
+    icon: appIcons.media,
     supportingLabel: 'Saved memory'
   },
   'story-event': {
     label: 'Story Event',
     detailLabel: 'Saved in My Story',
-    icon: 'i-lucide-flag',
+    icon: appIcons.event,
     supportingLabel: 'Story event'
   },
   'phase-start': {

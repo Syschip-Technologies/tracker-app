@@ -4,7 +4,7 @@ import { Browser } from '@capacitor/browser';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { authErrorAlertClass, authPrimaryButtonClass } from '~/utils/authUi';
+import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonClass } from '~/utils/authUi';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
@@ -23,8 +23,10 @@ const {
   serviceUnavailable
 } = useAuthBootstrap();
 const route = useRoute();
+const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
+const analyticsConsent = useAnalyticsConsent();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
@@ -63,6 +65,12 @@ watch([authBootstrapReady, user, session], ([ready]) => {
 
 const activeTab = ref(0);
 const runtimePlatform = ref<'ios' | 'android' | 'web' | 'unknown'>('unknown');
+
+const trackSignupCandidate = async (userId: string | null | undefined) => {
+  // Session synchronization owns identity and the measurement handshake.
+  if (!userId || analyticsConsent.ownerId.value !== userId) return;
+  await analyticsConsent.adoptAnonymousChoiceForSignup();
+};
 
 watchEffect(() => {
   if (route.query.tab === 'signup') {
@@ -156,9 +164,22 @@ const setNativeAuthPending = () => {
   }
 
   try {
-    sessionStorage.setItem(NATIVE_AUTH_PENDING_KEY, String(Date.now()));
+    sessionStorage.setItem(NATIVE_AUTH_PENDING_KEY, JSON.stringify({
+      startedAt: Date.now(),
+      signupCandidate: activeTab.value === 1
+    }));
   } catch {
     // ignore unavailable storage
+  }
+};
+
+const nativeAuthWasSignupCandidate = () => {
+  if (!import.meta.client) return false;
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(NATIVE_AUTH_PENDING_KEY) || 'null');
+    return pending?.signupCandidate === true;
+  } catch {
+    return false;
   }
 };
 
@@ -222,6 +243,7 @@ const handleNativeAuthCallback = async (url: string) => {
   error.value = '';
 
   try {
+    const signupCandidate = nativeAuthWasSignupCandidate();
     const params = getNativeAuthParams(url);
     const errorCode = params.get('error_code') || params.get('error');
     if (errorCode) {
@@ -230,8 +252,9 @@ const handleNativeAuthCallback = async (url: string) => {
 
     const code = params.get('code');
     if (code) {
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+      const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
+      if (signupCandidate) await trackSignupCandidate(data.session?.user?.id);
       markNativeCallbackHandled(callbackKey);
       clearNativeAuthPending();
       await finishNativeAuthSuccess();
@@ -241,11 +264,12 @@ const handleNativeAuthCallback = async (url: string) => {
     const accessToken = params.get('access_token');
     const refreshToken = params.get('refresh_token');
     if (accessToken && refreshToken) {
-      const { error: sessionError } = await supabase.auth.setSession({
+      const { data, error: sessionError } = await supabase.auth.setSession({
         access_token: accessToken,
         refresh_token: refreshToken
       });
       if (sessionError) throw sessionError;
+      if (signupCandidate) await trackSignupCandidate(data.session?.user?.id);
       markNativeCallbackHandled(callbackKey);
       clearNativeAuthPending();
       await finishNativeAuthSuccess();
@@ -507,8 +531,8 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
     if (signUpData?.user && !signUpData.user.email_confirmed_at) {
       try {
         sessionStorage.setItem('pendingVerificationEmail', email)
-      } catch (storageError) {
-        console.warn('Failed to store pending verification email', storageError)
+      } catch {
+        console.warn('[login] pending_verification_storage_failed')
       }
       await navigateTo({ path: '/confirm', query: confirmationQuery })
       return
@@ -516,6 +540,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
 
     // Auto-confirmed (rare). Route straight to the app.
     if (signUpData?.user?.email_confirmed_at) {
+      await trackSignupCandidate(signUpData.user.id)
       await navigateTo(authRedirectTarget.value, { replace: true })
       return
     }
@@ -563,6 +588,7 @@ const handleGoogleSignIn = async () => {
     const callbackUrl = new URL('/confirm', window.location.origin);
     callbackUrl.searchParams.set('flow', 'oauth');
     callbackUrl.searchParams.set('popup', '1');
+    if (activeTab.value === 1) callbackUrl.searchParams.set('source', 'signup');
     if (authRedirectTarget.value !== '/app') {
       callbackUrl.searchParams.set('redirect', authRedirectTarget.value);
     }
@@ -677,10 +703,10 @@ const providers = computed(() => runtimePlatform.value === 'ios' ? [] : [
   {
     label: 'Google',
     icon: 'i-simple-icons-google',
-    color: 'neutral' as const,
-    variant: 'soft' as const,
+    color: 'primary' as const,
+    variant: 'solid' as const,
     size: 'lg' as const,
-    class: 'border-[color-mix(in_srgb,var(--color-slate-400)_38%,var(--auth-border))] bg-[var(--auth-control-fill)] py-3 text-[var(--auth-text)] hover:bg-[var(--auth-control-fill-hover)] focus-visible:bg-[var(--auth-control-fill-hover)]',
+    class: authProviderPrimaryButtonClass,
     onClick: handleGoogleSignIn,
   },
 ]);
@@ -704,13 +730,14 @@ watch(activeTab, () => {
         v-model="activeTab"
         :items="tabs"
         :content="false"
-        color="primary"
+        color="neutral"
         variant="pill"
-        class="w-full"
+        class="auth-login-tabs w-full"
         :ui="{
-          list: 'w-full gap-0 rounded-xl bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
-          indicator: 'inset-y-[3px] rounded-[10px] border border-[var(--auth-tab-active-bg)] bg-[var(--auth-tab-active-bg)] shadow-[0_2px_7px_rgb(15_23_42/0.14)]',
-          trigger: 'min-h-10 flex-1 px-3 py-2 font-semibold text-[var(--auth-text-muted)] data-[state=active]:text-[var(--auth-tab-active-text)]'
+          root: 'flex w-full flex-col',
+          list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
+          indicator: 'hidden',
+          trigger: 'min-h-10 flex-1 !rounded-[10px] px-3 py-2 font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:bg-[var(--auth-tab-active-bg)] data-[state=active]:text-[var(--auth-tab-active-text)] data-[state=active]:shadow-[0_2px_7px_rgb(15_23_42/0.14)]'
         }"
       />
 
@@ -720,6 +747,14 @@ watch(activeTab, () => {
         variant="subtle"
         title="Authentication is temporarily unavailable"
         :description="authServiceUnavailableMessage"
+      />
+      <UAlert
+        v-if="accountDeletionConfirmed"
+        color="success"
+        variant="subtle"
+        icon="i-lucide-circle-check"
+        title="Account deletion started"
+        description="You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background."
       />
       <UAlert
         v-if="error"

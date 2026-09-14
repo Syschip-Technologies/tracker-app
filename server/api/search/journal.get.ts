@@ -225,14 +225,8 @@ export default defineEventHandler(async (event) => {
           `)
         : Promise.resolve([])
     ]);
-  } catch (err: any) {
-    console.error('[search/journal] query failed', {
-      userId,
-      query: trimmed,
-      ftsQuery,
-      limit,
-      error: err?.message || err
-    });
+  } catch {
+    console.error('[search/journal] query_failed', { code: 'query_failed' });
     throw createError({ statusCode: 500, statusMessage: 'Search temporarily unavailable. Please try again.' });
   }
 

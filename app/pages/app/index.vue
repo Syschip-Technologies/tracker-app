@@ -10,7 +10,8 @@ import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeJournalAccent } from '~/utils/homeAccent';
 import { todayKey as resolveTodayKey } from '~/utils/dates';
-import type { HabitResolutionMotion } from '~/types/habitMotion';
+import { createHabitResolutionMotion, type HabitLogIdleEvent, type HabitLogMutationEvent, type HabitResolutionMotion } from '~/types/habitMotion';
+import { reviewWeekLastDay } from '~~/lib/domain/weeklyReview';
 
 definePageMeta({ appView: 'home' });
 
@@ -21,6 +22,7 @@ const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
 const nativeLifecycle = useNativeLifecycle();
 const nativeNetwork = useNativeNetworkState();
 const appApi = useAppApi();
+const contextualReminderOffer = useContextualReminderOffer();
 
 const supabaseUser = useSupabaseUser();
 const {
@@ -49,6 +51,29 @@ const {
   dismissExample
 } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
+type WeeklyReviewSummary = {
+  weekStart: string
+  eligibility: { meaningfulActivity: boolean }
+  hasVisibleContent: boolean
+  hasReflection: boolean
+}
+const { data: latestReviewData } = await useAsyncData(
+  `home-weekly-review:${String((supabaseUser.value as { id?: string; sub?: string } | null)?.id || (supabaseUser.value as { id?: string; sub?: string } | null)?.sub || 'session')}`,
+  () => isDemoMode.value
+    ? Promise.resolve(null)
+    : appApi.fetchApi<{ summary: WeeklyReviewSummary }>('/api/reviews/weekly/summary')
+);
+const latestReview = computed(() => latestReviewData.value?.summary ?? null);
+const formatReviewDate = (key: string) => new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+}).format(new Date(`${key}T00:00:00.000Z`));
+const latestReviewDateRange = computed(() => latestReview.value
+  ? `${formatReviewDate(latestReview.value.weekStart)} – ${formatReviewDate(reviewWeekLastDay(latestReview.value.weekStart))}`
+  : '');
+const showLatestReview = computed(() => Boolean(
+  (latestReview.value?.eligibility.meaningfulActivity && latestReview.value?.hasVisibleContent)
+    || latestReview.value?.hasReflection
+));
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
 
@@ -75,21 +100,8 @@ const habitDayOpeningId = ref<string | null>(null);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitResolutionMotions = ref<Record<string, HabitResolutionMotion>>({});
-const pendingMobileHabitReconciliations = new Set<string>();
-const habitDayModalClosing = ref(false);
-const closingHabitDayId = ref<string | null>(null);
 const HABIT_DAY_OPEN_TIMEOUT_MS = 8_000;
-
-watch(habitDayModalOpen, (open, wasOpen) => {
-  if (!useMobileShell.value) return;
-  if (wasOpen && !open) {
-    habitDayModalClosing.value = true;
-    closingHabitDayId.value = habitDayModalHabit.value?.id ?? null;
-  } else if (open) {
-    habitDayModalClosing.value = false;
-    closingHabitDayId.value = null;
-  }
-});
+const homeHabitResolutionGate = useHabitResolutionSaveGate(releaseHomeHabitResolution);
 
 const withHabitDayOpenTimeout = async <T,>(operation: Promise<T>): Promise<T> => {
   let timeout: ReturnType<typeof setTimeout> | null = null;
@@ -304,13 +316,21 @@ watch(
 
 const canToggleResurfacing = import.meta.dev;
 const hideResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
+const locallySuppressedResurfacingKeys = ref<Set<string>>(new Set());
+const suppressingResurfacingKey = ref<string | null>(null);
+const currentResurfacingLocallySuppressed = computed(() => {
+  const key = homePayload.value?.resurfacing?.resurfacingKey;
+  return Boolean(key && locallySuppressedResurfacingKeys.value.has(key));
+});
 const visibleResurfacingExample = computed(() => {
+  if (homePayload.value?.resurfacingSuppressed || currentResurfacingLocallySuppressed.value) return null;
   const examples = homePayload.value?.examples;
   return examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
 });
 const visibleRealResurfacingCard = computed(() => {
   if (canToggleResurfacing && hideResurfacing.value) return null;
-  return homePayload.value?.resurfacing ?? null;
+  const card = homePayload.value?.resurfacing ?? null;
+  return card && !locallySuppressedResurfacingKeys.value.has(card.resurfacingKey) ? card : null;
 });
 const visibleResurfacingCard = computed(() => {
   if (canToggleResurfacing && hideResurfacing.value) return null;
@@ -464,21 +484,32 @@ const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: H
 
   if (!previousItem || !nextItem) return;
   const progressChanged = Math.abs(previousItem.progressFill - nextItem.progressFill) > 0.001;
-  if (previousItem.bucket === nextItem.bucket && (!useMobileShell.value || !progressChanged)) return;
+  const toneChanged = previousItem.progressTone !== nextItem.progressTone;
+  if (previousItem.bucket === nextItem.bucket && !progressChanged && !toneChanged) return;
+
+  const habit = habits.value.find(item => item.id === habitId);
+  const period = habit
+    ? getHabitPeriodBounds(habit, todayKey, { weekStartsOn: weekStartsOn.value })
+    : { start: todayKey, end: todayKey };
 
   const previousMotion = homeHabitResolutionMotions.value[habitId];
   homeHabitResolutionMotions.value = {
     ...homeHabitResolutionMotions.value,
-    [habitId]: {
-      token: (previousMotion?.token ?? 0) + 1,
+    [habitId]: createHabitResolutionMotion(previousMotion, {
+      habitId,
+      dateKey: todayKey,
+      periodStart: period.start,
+      periodEnd: period.end,
       fromProgress: previousItem.progressFill * 100,
       toProgress: nextItem.progressFill * 100,
       outcome: nextItem.bucket === 'completed'
         ? 'completed'
         : nextItem.bucket === 'behind'
           ? 'behind'
-          : 'progress'
-    }
+          : 'progress',
+      before: { progress: previousItem.progressFill * 100, tone: previousItem.progressTone, section: previousItem.bucket },
+      after: { progress: nextItem.progressFill * 100, tone: nextItem.progressTone, section: nextItem.bucket }
+    })
   };
 };
 
@@ -533,6 +564,7 @@ const persistQuickJournal = async (next: { text: string; statusSelections: Journ
       journalEntry: current.journalEntry,
       statusSelections: metadata.statusSelections
     });
+    void contextualReminderOffer.checkAfterMeaningfulAction();
     patchHomeJournal({
       summary: next.text,
       journalEntry: current.journalEntry,
@@ -635,7 +667,7 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
         return;
       } catch {
         if (attempt < HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.length - 1) continue;
-        console.warn('[home] failed to mark resurfacing card seen', card.resurfacingKey);
+        console.warn('[home] resurfacing_seen_write_failed');
       }
     }
   })();
@@ -646,6 +678,61 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
   } finally {
     if (resurfacingSeenRequests.get(card.resurfacingKey) === request) {
       resurfacingSeenRequests.delete(card.resurfacingKey);
+    }
+  }
+}
+
+async function handleResurfacingSuppression(
+  card: ResurfacingCardPayload,
+  action: 'dismiss' | 'never'
+) {
+  if (suppressingResurfacingKey.value || card.resurfacingKey !== homePayload.value?.resurfacing?.resurfacingKey) return;
+
+  suppressingResurfacingKey.value = card.resurfacingKey;
+  locallySuppressedResurfacingKeys.value = new Set([
+    ...locallySuppressedResurfacingKeys.value,
+    card.resurfacingKey
+  ]);
+
+  if (isDemoMode.value) {
+    suppressingResurfacingKey.value = null;
+    return;
+  }
+
+  try {
+    await appApi.fetchApi('/api/home/resurfacing/action', {
+      method: 'POST',
+      body: {
+        action,
+        resurfacingKey: card.resurfacingKey,
+        sourceKind: card.sourceKind,
+        sourceId: card.sourceId,
+        forDate: homePayload.value?.forDate ?? todayKey
+      }
+    });
+
+    const current = homePayload.value;
+    if (current?.resurfacing?.resurfacingKey === card.resurfacingKey) {
+      setHomePayload({
+        ...current,
+        resurfacing: null,
+        resurfacingSuppressed: true,
+        examples: { ...current.examples, resurfacing: null }
+      });
+    }
+  } catch {
+    const next = new Set(locallySuppressedResurfacingKeys.value);
+    next.delete(card.resurfacingKey);
+    locallySuppressedResurfacingKeys.value = next;
+    toast.add({
+      title: 'Could not hide this memory',
+      description: 'Please check your connection and try again.',
+      color: 'error'
+    });
+    console.warn('[home] resurfacing_suppression_failed');
+  } finally {
+    if (suppressingResurfacingKey.value === card.resurfacingKey) {
+      suppressingResurfacingKey.value = null;
     }
   }
 }
@@ -801,9 +888,10 @@ const openHabitDayForToday = async (habitId: string) => {
     );
     habitDayModalHabit.value = habit;
     habitDayModalDate.value = todayKey;
+    homeHabitResolutionGate.begin({ habitId, dateKey: todayKey });
     habitDayModalOpen.value = true;
-  } catch (error) {
-    console.error('[home] failed to refresh habit entry before opening', error);
+  } catch {
+    console.error('[home] habit_entry_refresh_failed');
     toast.add({
       title: 'Could not load this entry',
       description: 'Check your connection and try again.',
@@ -827,10 +915,13 @@ const handleHabitDayDateUpdate = async (date: string | null) => {
   const period = getHabitPeriodBounds(habit, date, { weekStartsOn: weekStartsOn.value });
   try {
     await fetchHabitEntries([habit.id], { from: period.start, to: period.end }, { force: true });
-    if (request === habitDayDateRequest) habitDayModalDate.value = date;
-  } catch (error) {
+    if (request === habitDayDateRequest) {
+      habitDayModalDate.value = date;
+      homeHabitResolutionGate.begin({ habitId: habit.id, dateKey: date });
+    }
+  } catch {
     if (request !== habitDayDateRequest) return;
-    console.error('[home] failed to load habit cadence before changing day', error);
+    console.error('[home] habit_cadence_load_failed');
     toast.add({
       title: 'Could not load this day',
       description: 'Check your connection and try again.',
@@ -850,8 +941,8 @@ const reconcileHomeHabitFromEntries = (habitId: string, animate = false) => {
 const refreshAndReconcileHomeHabit = async (habitId: string) => {
   try {
     await refreshHome({ force: true, silent: true, forDate: todayKey });
-  } catch (error) {
-    console.error('[home] failed to refresh after habit save', error);
+  } catch {
+    console.error('[home] post_save_refresh_failed');
   } finally {
     // A deduplicated refresh may have started before the latest autosave.
     // The shared entry cache is mutation-aware, so it must win the final paint.
@@ -859,40 +950,30 @@ const refreshAndReconcileHomeHabit = async (habitId: string) => {
   }
 };
 
-const handleHabitDaySaved = () => {
-  const habitId = habitDayModalHabit.value?.id;
-  if (!habitId) return;
-
-  if (useMobileShell.value) {
-    if (habitDayModalOpen.value || habitDayModalClosing.value || pendingMobileHabitReconciliations.has(habitId)) return;
-    void refreshAndReconcileHomeHabit(habitId);
-    return;
-  }
-
+function releaseHomeHabitResolution({ habitId }: { habitId: string }) {
   reconcileHomeHabitFromEntries(habitId, true);
   void refreshAndReconcileHomeHabit(habitId);
+}
+
+const handleHabitDayOptimistic = (event: HabitLogMutationEvent) => {
+  homeHabitResolutionGate.noteMutation(event);
 };
 
-const handleHabitDayOptimistic = () => {
-  const habitId = habitDayModalHabit.value?.id;
-  if (!habitId) return;
+const handleHabitDaySaved = (event: HabitLogMutationEvent) => {
+  homeHabitResolutionGate.settle(event, true);
+  void contextualReminderOffer.checkAfterMeaningfulAction();
+};
 
-  if (useMobileShell.value && (habitDayModalOpen.value || habitDayModalClosing.value)) {
-    pendingMobileHabitReconciliations.add(habitId);
-    return;
-  }
+const handleHabitDayFailed = (event: HabitLogMutationEvent) => {
+  homeHabitResolutionGate.settle(event, false);
+};
 
-  reconcileHomeHabitFromEntries(habitId, true);
+const handleHabitDayIdle = (event: HabitLogIdleEvent) => {
+  homeHabitResolutionGate.markIdle(event);
 };
 
 const handleHabitDayClosed = () => {
-  const habitId = closingHabitDayId.value;
-  habitDayModalClosing.value = false;
-  closingHabitDayId.value = null;
-  if (!habitId || !pendingMobileHabitReconciliations.delete(habitId)) return;
-
-  reconcileHomeHabitFromEntries(habitId, true);
-  void refreshAndReconcileHomeHabit(habitId);
+  homeHabitResolutionGate.finishOverlay();
 };
 </script>
 
@@ -980,8 +1061,10 @@ const handleHabitDayClosed = () => {
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
           :example="!homePayload.resurfacing"
+          :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
+          @suppress="handleResurfacingSuppression"
           @hide-example="hideExample('resurfacing')"
         />
 
@@ -1010,6 +1093,8 @@ const handleHabitDayClosed = () => {
           @create-phase="openStoryPhaseComposer"
           @create-event="openStoryEventComposer"
         />
+
+        <WeeklyReviewRow v-if="showLatestReview" :date-range="latestReviewDateRange" mobile />
       </div>
 
       <div v-else class="home-dashboard-single-column space-y-5 lg:hidden">
@@ -1036,8 +1121,10 @@ const handleHabitDayClosed = () => {
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
           :example="!homePayload.resurfacing"
+          :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
+          @suppress="handleResurfacingSuppression"
           @hide-example="hideExample('resurfacing')"
         />
 
@@ -1139,8 +1226,10 @@ const handleHabitDayClosed = () => {
               class="home-dashboard-order-resurfacing"
               :card="visibleResurfacingCard"
               :example="!homePayload.resurfacing"
+              :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
               @open-source="openResurfacingSource"
               @seen="handleResurfacingSeen"
+              @suppress="handleResurfacingSuppression"
               @hide-example="hideExample('resurfacing')"
             />
 
@@ -1168,6 +1257,12 @@ const handleHabitDayClosed = () => {
         </div>
       </div>
 
+      <WeeklyReviewRow
+        v-if="!useMobileShell && showLatestReview"
+        class="mt-5"
+        :date-range="latestReviewDateRange"
+      />
+
       <ClientOnly>
   <HabitDayModal
     v-model:open="habitDayModalOpen"
@@ -1177,6 +1272,8 @@ const handleHabitDayClosed = () => {
           @update:date="handleHabitDayDateUpdate"
           @optimistic="handleHabitDayOptimistic"
           @saved="handleHabitDaySaved"
+          @failed="handleHabitDayFailed"
+          @idle="handleHabitDayIdle"
           @closed="handleHabitDayClosed"
         />
       </ClientOnly>

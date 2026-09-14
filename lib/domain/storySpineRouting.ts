@@ -28,6 +28,8 @@ export type StoryRibbonFillPath = {
   linecap?: 'round' | 'butt' | 'square';
   linejoin?: 'round' | 'miter' | 'bevel';
   fillOpacity?: number;
+  /** Straight neutral-time span, exposed for platform-specific discontinuities. */
+  defaultTimeSpan?: { x: number; startY: number; endY: number };
   gradient?: {
     id: string;
     x1: number;
@@ -131,7 +133,8 @@ const BAND_THICKNESS_PX = STORY_RIBBON_BAND_THICKNESS_PX;
 // width constant.
 const TRACK_EDGE_OVERLAP_PX = 0.35;
 const TRACK_GAP_PX = -TRACK_EDGE_OVERLAP_PX;
-const TRACK_PITCH_PX = BAND_THICKNESS_PX + TRACK_GAP_PX;
+export const STORY_RIBBON_TRACK_PITCH_PX = BAND_THICKNESS_PX + TRACK_GAP_PX;
+const TRACK_PITCH_PX = STORY_RIBBON_TRACK_PITCH_PX;
 const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 const LANE_TRANSITION_HALF_PX = Math.max(2.5, BAND_THICKNESS_PX * 0.24);
 const MIN_DEFAULT_VISUAL_GAP_PX = Math.max(2, BAND_THICKNESS_PX * 0.16);
@@ -982,6 +985,7 @@ export function buildStoryRibbonModel(params: {
     if (!d) return;
     fillPaths.push({
       id: `pipe-default-time-${slice.id}`,
+      defaultTimeSpan: { x: centerX, startY: slice.startY, endY: slice.endY },
       phaseId: DEFAULT_TIME_PHASE_ID,
       d,
       zIndex: 50,
@@ -1014,6 +1018,7 @@ export function buildStoryRibbonModel(params: {
     if (!d) continue;
     fillPaths.push({
       id: `pipe-default-time-transition-${sliceIndex}`,
+      defaultTimeSpan: { x: centerX, startY, endY },
       phaseId: DEFAULT_TIME_PHASE_ID,
       d,
       zIndex: 49.5,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
@@ -19,9 +20,9 @@ const emit = defineEmits<{
   open: [dateKey: string]
   'update:summaryOpen': [value: boolean]
 }>()
-const { journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
-const showStatusDots = computed(() => ['dots', 'both'].includes(journalCardStatusColoringMode.value))
-const useStatusTint = computed(() => ['tint', 'both'].includes(journalCardStatusColoringMode.value))
+const { mobileJournalCardStatusColoringMode: journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
+const showStatusDots = computed(() => journalCardStatusColoringMode.value === 'dots')
+const useStatusTint = computed(() => journalCardStatusColoringMode.value === 'tint')
 const weekdays = computed(() => orderWeekdayLabels(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], props.weekStartsOn).map(label => label.slice(0, 1)))
 const leadingSlots = computed(() => props.month.days[0] ? weekdayIndexUTC(props.month.days[0], props.weekStartsOn) : 0)
 const cells = computed(() => [
@@ -156,12 +157,12 @@ const dayAriaLabel = (dateKey: string) => {
               >
                 <UIcon
                   v-if="(props.entries[dateKey]?.mediaCount ?? 0) > 0"
-                  name="i-lucide-camera"
+                  :name="appIcons.media"
                   class="size-2.5 shrink-0"
                 />
                 <UIcon
                   v-if="hasLongJournal(props.entries[dateKey])"
-                  name="i-lucide-notebook-pen"
+                  :name="appIcons.journal"
                   class="size-2.5 shrink-0"
                 />
               </span>

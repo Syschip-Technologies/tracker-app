@@ -4,6 +4,7 @@ import { firstLoadExamplesObjectSchema } from './firstLoadExamples';
 import { journalStatusSelectionsSchema, journalStatusSeriesSchema, journalTagIdsSchema } from './journal';
 import { MEDIA_KIND_VALUES } from './media';
 import { storyDatePrecisionSchema } from './storyDates';
+import { CalendarDate } from '@internationalized/date';
 
 export const homeToneSchema = z.enum(['success', 'warning', 'error', 'neutral']);
 export const homeHabitBucketSchema = z.enum(['due-today', 'in-progress', 'completed', 'behind']);
@@ -81,6 +82,30 @@ export const resurfacingSourceKindSchema = z.preprocess(
     'habit-milestone'
   ])
 );
+
+export type ResurfacingExclusionIdentity = {
+  sourceKind: 'journal-day' | 'story-event' | 'story-phase';
+  sourceId: string;
+};
+
+export function getResurfacingExclusionIdentity(
+  sourceKind: 'journal-day' | 'media-day' | 'story-event' | 'phase-start' | 'habit-milestone',
+  sourceId: string
+): ResurfacingExclusionIdentity | null {
+  if (sourceKind === 'journal-day' || sourceKind === 'media-day') {
+    return { sourceKind: 'journal-day', sourceId: sourceId.replace(/^day:/, '') };
+  }
+  if (sourceKind === 'story-event') {
+    return { sourceKind: 'story-event', sourceId: sourceId.replace(/^event:/, '') };
+  }
+  if (sourceKind === 'phase-start') {
+    return {
+      sourceKind: 'story-phase',
+      sourceId: sourceId.replace(/^phase:/, '').replace(/:start$/, '')
+    };
+  }
+  return null;
+}
 
 export const resurfacingLookbackKindSchema = z.enum([
   'recent-day',
@@ -192,6 +217,8 @@ export const homePayloadSchema = z.object({
   activePhases: z.array(homeActivePhaseSchema).default([]),
   habits: homeHabitsSummarySchema,
   resurfacing: resurfacingCardPayloadSchema.nullable(),
+  // Optional while native clients and the server roll out independently.
+  resurfacingSuppressed: z.boolean().default(false),
   examples: firstLoadExamplesObjectSchema.extend({
     resurfacing: resurfacingCardPayloadSchema.nullable().default(null)
   }).default({
@@ -203,6 +230,14 @@ export const homePayloadSchema = z.object({
 });
 
 export const markResurfacingSeenSchema = z.object({
+  resurfacingKey: z.string().min(1),
+  sourceKind: resurfacingSourceKindSchema,
+  sourceId: z.string().min(1),
+  forDate: dateKeySchema
+});
+
+export const resurfacingSuppressionActionSchema = z.object({
+  action: z.enum(['dismiss', 'never']),
   resurfacingKey: z.string().min(1),
   sourceKind: resurfacingSourceKindSchema,
   sourceId: z.string().min(1),
@@ -225,3 +260,29 @@ export type ResurfacingCardPayload = z.infer<typeof resurfacingCardPayloadSchema
 export type ResurfacingCandidate = z.infer<typeof resurfacingCandidateSchema>;
 export type HomePayload = z.infer<typeof homePayloadSchema>;
 export type MarkResurfacingSeenInput = z.infer<typeof markResurfacingSeenSchema>;
+export type ResurfacingSuppressionAction = z.infer<typeof resurfacingSuppressionActionSchema>;
+
+export function isPushEligibleResurfacingCard(card: ResurfacingCardPayload, today: string) {
+  if (card.sourceId === 'example-resurfacing' || card.resurfacingKey.startsWith('example-resurfacing:')) return false
+  if (card.sourceKind === 'habit-milestone') {
+    const [sy, sm, sd] = card.sourceDate.split('-').map(Number)
+    const [ty, tm, td] = today.split('-').map(Number)
+    const source = new CalendarDate(sy!, sm!, sd!)
+    const target = new CalendarDate(ty!, tm!, td!)
+    return (card.lookbackKind === 'recent-day' || card.lookbackKind === 'recent-two-days')
+      && source.compare(target.subtract({ days: 2 })) >= 0
+      && source.compare(target) < 0
+  }
+  if (card.lookbackKind !== 'exact-year' && card.lookbackKind !== 'elapsed-anniversary') return false
+  if (card.sourceKind === 'story-event') {
+    return card.storyDetails?.kind === 'event'
+      && card.storyDetails.eventDatePrecision === 'day'
+      && !card.storyDetails.eventDateApproximate
+  }
+  if (card.sourceKind === 'phase-start') {
+    return card.storyDetails?.kind === 'phase'
+      && card.storyDetails.startDatePrecision === 'day'
+      && !card.storyDetails.startDateApproximate
+  }
+  return card.sourceKind === 'journal-day' || card.sourceKind === 'media-day'
+}

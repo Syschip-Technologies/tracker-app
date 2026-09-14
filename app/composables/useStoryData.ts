@@ -29,36 +29,61 @@ type StoryEventMediaAttachInput = {
 };
 
 type StoryEventMediaResponse = { items: StoryEventMediaItem[] };
+const STORY_CACHE_TTL_MS = 2 * 60 * 1000;
 
 export function useStoryData() {
   const nuxtApp = useNuxtApp();
   const appApi = useAppApi();
+  const user = useSupabaseUser();
   const phases = useState<StoryPhase[]>('story.phases', () => []);
   const events = useState<StoryEvent[]>('story.events', () => []);
   const isLoading = useState<boolean>('story.loading', () => false);
   const isReady = useState<boolean>('story.ready', () => false);
   const error = useState<string | null>('story.error', () => null);
   const lastFetchedAt = useState<number | null>('story.lastFetchedAt', () => null);
-  const inflightKey = '__trackerStoryInFlight';
+  const mutationRevision = useState<number>('story.mutationRevision', () => 0);
+  const loadedAccountKey = useState<string>('story.accountKey', () => '');
+  const accountKey = computed(() => {
+    const value = user.value as { id?: string; sub?: string } | null;
+    return value?.id ?? value?.sub ?? 'anonymous';
+  });
+  const inflightKey = '__trackerStoryInFlightByAccount';
 
-  const getInFlight = (): Promise<StoryPayload | null> | null =>
-    ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<StoryPayload | null> | null) ?? null;
-  const setInFlight = (next: Promise<StoryPayload | null> | null) => {
-    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = next;
+  const inFlightByAccount = () => {
+    const app = nuxtApp as unknown as Record<string, unknown>;
+    if (!(app[inflightKey] instanceof Map)) app[inflightKey] = new Map<string, Promise<StoryPayload | null>>();
+    return app[inflightKey] as Map<string, Promise<StoryPayload | null>>;
   };
+
+  const resetForAccount = (nextAccountKey: string) => {
+    if (loadedAccountKey.value === nextAccountKey) return;
+    phases.value = [];
+    events.value = [];
+    isLoading.value = false;
+    isReady.value = false;
+    error.value = null;
+    lastFetchedAt.value = null;
+    mutationRevision.value += 1;
+    loadedAccountKey.value = nextAccountKey;
+  };
+
+  resetForAccount(accountKey.value);
+  watch(accountKey, resetForAccount);
 
   const isStale = (now = Date.now()) => {
     const ts = lastFetchedAt.value ?? 0;
-    return now - ts > 30_000;
+    return now - ts > STORY_CACHE_TTL_MS;
   };
 
-  const setPayload = (payload: StoryPayload, options: { fetchedAt?: number } = {}) => {
+  const setPayload = (payload: StoryPayload, options: { fetchedAt?: number; requestRevision?: number } = {}) => {
+    if (options.requestRevision != null && options.requestRevision !== mutationRevision.value) return false;
     phases.value = payload.phases;
     events.value = payload.events;
     isReady.value = true;
     isLoading.value = false;
     error.value = null;
     lastFetchedAt.value = options.fetchedAt ?? Date.now();
+    return true;
   };
 
   const replaceEventMedia = (eventId: string, items: StoryEventMediaItem[]) => {
@@ -82,7 +107,10 @@ export function useStoryData() {
   };
 
   const load = async (options: LoadOptions = {}) => {
-    const existing = getInFlight();
+    const requestAccountKey = accountKey.value;
+    resetForAccount(requestAccountKey);
+    const requests = inFlightByAccount();
+    const existing = requests.get(requestAccountKey);
     if (existing) return existing;
 
     const mustFetch = options.force || !isReady.value || isStale();
@@ -96,38 +124,41 @@ export function useStoryData() {
     }
     error.value = null;
 
-    const request = (async () => {
+    const revisionAtRequest = mutationRevision.value;
+    const request = Promise.resolve().then(async (): Promise<StoryPayload | null> => {
       try {
         const payload = await appApi.fetchApi('/api/story');
         const parsed = storyPayloadSchema.parse(payload ?? {});
-        setPayload(parsed);
+        if (accountKey.value === requestAccountKey && (!isReady.value || revisionAtRequest === mutationRevision.value)) setPayload(parsed);
         return parsed;
       } catch (err: any) {
-        error.value = err?.message ? String(err.message) : 'Failed to load My Story';
+        if (accountKey.value === requestAccountKey && !isReady.value) {
+          error.value = err?.message ? String(err.message) : 'Failed to load My Story';
+        }
         if (options.throwOnError) {
           throw err;
         }
         return null;
       } finally {
-        if (!silent) {
+        if (!silent && accountKey.value === requestAccountKey) {
           isLoading.value = false;
         }
-        setInFlight(null);
+        if (requests.get(requestAccountKey) === request) requests.delete(requestAccountKey);
       }
-    })();
+    });
 
-    setInFlight(request);
+    requests.set(requestAccountKey, request);
     return request;
   };
 
   const createPhase = async (payload: StoryPhaseCreateInput) => {
     const nowIso = new Date().toISOString();
     const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
-    const tempId = `temp-${tempSuffix}`;
+    const recordId = payload.id ?? globalThis.crypto?.randomUUID?.() ?? `temp-${tempSuffix}`;
 
     const nextSortOrder = (phases.value || []).reduce((max, p) => Math.max(max, p.sortOrder ?? 0), -1) + 1;
     const optimistic: StoryPhase = {
-      id: tempId,
+      id: recordId,
       title: payload.title,
       startDate: payload.startDate,
       startDatePrecision: payload.startDatePrecision ?? 'day',
@@ -138,27 +169,34 @@ export function useStoryData() {
       categoryId: payload.categoryId ?? null,
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
+      detailPromptDismissed: false,
       media: [],
       sortOrder: payload.sortOrder ?? nextSortOrder,
+      revision: 1,
       createdAt: nowIso,
       updatedAt: nowIso
     };
 
-    phases.value = [...(phases.value || []), optimistic];
+    const existingOptimistic = phases.value.find((phase) => phase.id === recordId) ?? null;
+    phases.value = existingOptimistic
+      ? phases.value.map(phase => phase.id === recordId ? { ...optimistic, media: phase.media, revision: phase.revision } : phase)
+      : [...(phases.value || []), optimistic];
     isReady.value = true;
+    mutationRevision.value += 1;
 
     try {
-      const created = await appApi.fetchApi<StoryPhase>('/api/story/phases', { method: 'POST', body: payload });
-      phases.value = (phases.value || []).map((p) => (p.id === tempId ? created : p));
+      const created = await appApi.fetchApi<StoryPhase>('/api/story/phases', { method: 'POST', body: { ...payload, id: recordId } });
+      phases.value = (phases.value || []).map((p) => (p.id === recordId ? created : p));
       return created;
     } catch (err) {
-      phases.value = (phases.value || []).filter((p) => p.id !== tempId);
+      phases.value = existingOptimistic
+        ? phases.value.map(phase => phase.id === recordId ? existingOptimistic : phase)
+        : (phases.value || []).filter((p) => p.id !== recordId);
       throw err;
     }
   };
 
   const updatePhase = async (id: string, patch: StoryPhaseUpdateInput) => {
-    const snapshot = [...(phases.value || [])];
     const idx = phases.value.findIndex((p) => p.id === id);
     if (idx === -1) return null;
 
@@ -187,9 +225,10 @@ export function useStoryData() {
     const next = [...phases.value];
     next.splice(idx, 1, optimistic);
     phases.value = next;
+    mutationRevision.value += 1;
 
     try {
-      const updated = await appApi.fetchApi<StoryPhase>(`/api/story/phases/${id}`, { method: 'PUT', body: patch });
+      const updated = await appApi.fetchApi<StoryPhase>(`/api/story/phases/${id}`, { method: 'PUT', body: { ...patch, expectedRevision: existing.revision } });
       const idx2 = phases.value.findIndex((p) => p.id === id);
       if (idx2 !== -1) {
         const next2 = [...phases.value];
@@ -198,19 +237,25 @@ export function useStoryData() {
       }
       return updated;
     } catch (err) {
-      phases.value = snapshot;
+      const rollbackIndex = phases.value.findIndex((p) => p.id === id);
+      if (rollbackIndex !== -1 && phases.value[rollbackIndex]?.updatedAt === optimistic.updatedAt) {
+        const rollback = [...phases.value];
+        rollback.splice(rollbackIndex, 1, existing);
+        phases.value = rollback;
+      }
       throw err;
     }
   };
 
   const deletePhase = async (id: string) => {
-    const snapshot = [...(phases.value || [])];
+    const removed = phases.value.find((p) => p.id === id) ?? null;
     phases.value = (phases.value || []).filter((p) => p.id !== id);
+    mutationRevision.value += 1;
 
     try {
       await appApi.fetchApi(`/api/story/phases/${id}`, { method: 'DELETE' });
     } catch (err) {
-      phases.value = snapshot;
+      if (removed && !phases.value.some((p) => p.id === id)) phases.value = [...phases.value, removed];
       throw err;
     }
   };
@@ -218,10 +263,10 @@ export function useStoryData() {
   const createEvent = async (payload: StoryEventCreateInput) => {
     const nowIso = new Date().toISOString();
     const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
-    const tempId = `temp-${tempSuffix}`;
+    const recordId = payload.id ?? globalThis.crypto?.randomUUID?.() ?? `temp-${tempSuffix}`;
 
     const optimistic: StoryEvent = {
-      id: tempId,
+      id: recordId,
       title: payload.title,
       eventDate: payload.eventDate,
       eventDatePrecision: payload.eventDatePrecision ?? 'day',
@@ -229,26 +274,33 @@ export function useStoryData() {
       categoryId: payload.categoryId ?? null,
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
+      detailPromptDismissed: false,
       media: [],
+      revision: 1,
       createdAt: nowIso,
       updatedAt: nowIso
     };
 
-    events.value = [...(events.value || []), optimistic];
+    const existingOptimistic = events.value.find((event) => event.id === recordId) ?? null;
+    events.value = existingOptimistic
+      ? events.value.map(event => event.id === recordId ? { ...optimistic, media: event.media, revision: event.revision } : event)
+      : [...(events.value || []), optimistic];
     isReady.value = true;
+    mutationRevision.value += 1;
 
     try {
-      const created = await appApi.fetchApi<StoryEvent>('/api/story/events', { method: 'POST', body: payload });
-      events.value = (events.value || []).map((e) => (e.id === tempId ? created : e));
+      const created = await appApi.fetchApi<StoryEvent>('/api/story/events', { method: 'POST', body: { ...payload, id: recordId } });
+      events.value = (events.value || []).map((e) => (e.id === recordId ? created : e));
       return created;
     } catch (err) {
-      events.value = (events.value || []).filter((e) => e.id !== tempId);
+      events.value = existingOptimistic
+        ? events.value.map(event => event.id === recordId ? existingOptimistic : event)
+        : (events.value || []).filter((e) => e.id !== recordId);
       throw err;
     }
   };
 
   const updateEvent = async (id: string, patch: StoryEventUpdateInput) => {
-    const snapshot = [...(events.value || [])];
     const idx = events.value.findIndex((e) => e.id === id);
     if (idx === -1) return null;
 
@@ -269,9 +321,10 @@ export function useStoryData() {
     const next = [...events.value];
     next.splice(idx, 1, optimistic);
     events.value = next;
+    mutationRevision.value += 1;
 
     try {
-      const updated = await appApi.fetchApi<StoryEvent>(`/api/story/events/${id}`, { method: 'PUT', body: patch });
+      const updated = await appApi.fetchApi<StoryEvent>(`/api/story/events/${id}`, { method: 'PUT', body: { ...patch, expectedRevision: existing.revision } });
       const idx2 = events.value.findIndex((e) => e.id === id);
       if (idx2 !== -1) {
         const next2 = [...events.value];
@@ -280,19 +333,25 @@ export function useStoryData() {
       }
       return updated;
     } catch (err) {
-      events.value = snapshot;
+      const rollbackIndex = events.value.findIndex((e) => e.id === id);
+      if (rollbackIndex !== -1 && events.value[rollbackIndex]?.updatedAt === optimistic.updatedAt) {
+        const rollback = [...events.value];
+        rollback.splice(rollbackIndex, 1, existing);
+        events.value = rollback;
+      }
       throw err;
     }
   };
 
   const deleteEvent = async (id: string) => {
-    const snapshot = [...(events.value || [])];
+    const removed = events.value.find((e) => e.id === id) ?? null;
     events.value = (events.value || []).filter((e) => e.id !== id);
+    mutationRevision.value += 1;
 
     try {
       await appApi.fetchApi(`/api/story/events/${id}`, { method: 'DELETE' });
     } catch (err) {
-      events.value = snapshot;
+      if (removed && !events.value.some((e) => e.id === id)) events.value = [...events.value, removed];
       throw err;
     }
   };
@@ -305,6 +364,7 @@ export function useStoryData() {
   };
 
   const attachEventMedia = async (eventId: string, payload: StoryEventMediaAttachInput) => {
+    mutationRevision.value += 1;
     const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/events/${eventId}/media`, {
       method: 'POST',
       body: payload
@@ -315,8 +375,20 @@ export function useStoryData() {
   };
 
   const detachEventMedia = async (eventId: string, mediaId: string) => {
+    mutationRevision.value += 1;
     const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/events/${eventId}/media/${mediaId}`, {
       method: 'DELETE'
+    });
+    const items = res.items ?? [];
+    replaceEventMedia(eventId, items);
+    return items;
+  };
+
+  const reorderEventMedia = async (eventId: string, mediaIds: string[]) => {
+    mutationRevision.value += 1;
+    const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/events/${eventId}/media/order`, {
+      method: 'PUT',
+      body: { mediaIds }
     });
     const items = res.items ?? [];
     replaceEventMedia(eventId, items);
@@ -331,6 +403,7 @@ export function useStoryData() {
   };
 
   const attachPhaseMedia = async (phaseId: string, payload: StoryEventMediaAttachInput) => {
+    mutationRevision.value += 1;
     const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media`, {
       method: 'POST',
       body: payload
@@ -341,6 +414,7 @@ export function useStoryData() {
   };
 
   const detachPhaseMedia = async (phaseId: string, mediaId: string) => {
+    mutationRevision.value += 1;
     const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media/${mediaId}`, {
       method: 'DELETE'
     });
@@ -349,12 +423,37 @@ export function useStoryData() {
     return items;
   };
 
+  const reorderPhaseMedia = async (phaseId: string, mediaIds: string[]) => {
+    mutationRevision.value += 1;
+    const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media/order`, {
+      method: 'PUT',
+      body: { mediaIds }
+    });
+    const items = res.items ?? [];
+    replacePhaseMedia(phaseId, items);
+    return items;
+  };
+
+  const clearCategoryReferences = async (categoryIds: string[]) => {
+    const ids = new Set(categoryIds);
+    if (!ids.size) return;
+    await appApi.fetchApi('/api/story/categories/references', { method: 'DELETE', body: { categoryIds: [...ids] } });
+    phases.value = phases.value.map(phase => phase.categoryId && ids.has(phase.categoryId)
+      ? { ...phase, categoryId: null, colorKey: 'neutral', revision: phase.revision + 1 }
+      : phase);
+    events.value = events.value.map(event => event.categoryId && ids.has(event.categoryId)
+      ? { ...event, categoryId: null, colorKey: 'neutral', revision: event.revision + 1 }
+      : event);
+    mutationRevision.value += 1;
+  };
+
   return {
     phases,
     events,
     loading: isLoading,
     dataReady: isReady,
     error,
+    mutationRevision: readonly(mutationRevision),
     load,
     setPayload,
     createPhase,
@@ -366,8 +465,11 @@ export function useStoryData() {
     listEventMedia,
     attachEventMedia,
     detachEventMedia,
+    reorderEventMedia,
     listPhaseMedia,
     attachPhaseMedia,
-    detachPhaseMedia
+    detachPhaseMedia,
+    reorderPhaseMedia,
+    clearCategoryReferences
   };
 }

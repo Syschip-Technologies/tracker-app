@@ -3,6 +3,7 @@ type MobileListReorderOptions<T> = {
   setItems: (items: T[]) => void
   itemKey: (item: T) => string
   listElement: Ref<HTMLElement | null>
+  axis?: 'vertical' | 'horizontal' | 'grid'
   disabled?: () => boolean
   onCommit?: (items: T[], previousItems: T[]) => void | Promise<void>
   onCommitError?: (error: unknown) => void
@@ -28,6 +29,7 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
   let initialItems: T[] | null = null
   let activationTimer: ReturnType<typeof setTimeout> | null = null
   let pointerY: number | null = null
+  let pointerX: number | null = null
   let autoScrollFrame: number | null = null
 
   const keysMatch = (left: readonly T[], right: readonly T[]) => (
@@ -54,6 +56,7 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
     if (autoScrollFrame !== null) cancelAnimationFrame(autoScrollFrame)
     autoScrollFrame = null
     pointerY = null
+    pointerX = null
     pointer = null
     initialItems = null
     activeId.value = null
@@ -66,7 +69,7 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
     if (previousItems) options.setItems(previousItems)
   }
 
-  const reorderAt = (clientY: number) => {
+  const reorderAt = (clientX: number, clientY: number) => {
     const itemId = activeId.value
     const list = options.listElement.value
     if (!itemId || !list) return
@@ -75,14 +78,26 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
     const moved = current.find(item => options.itemKey(item) === itemId)
     if (!moved) return
 
-    const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-mobile-reorder-id]'))
-      .filter(row => row.dataset.mobileReorderId !== itemId)
-    const insertionIndex = rows.findIndex((row) => {
-      const bounds = row.getBoundingClientRect()
-      return clientY < bounds.top + (bounds.height / 2)
-    })
     const next = current.filter(item => options.itemKey(item) !== itemId)
-    next.splice(insertionIndex < 0 ? next.length : insertionIndex, 0, moved)
+    if (options.axis === 'grid') {
+      const target = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-mobile-reorder-id]')
+      const targetId = target?.dataset.mobileReorderId
+      if (!target || !list.contains(target) || !targetId || targetId === itemId) return
+      const targetIndex = current.findIndex(item => options.itemKey(item) === targetId)
+      if (targetIndex < 0) return
+      next.splice(targetIndex, 0, moved)
+    } else {
+      const clientPosition = options.axis === 'horizontal' ? clientX : clientY
+      const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-mobile-reorder-id]'))
+        .filter(row => row.dataset.mobileReorderId !== itemId)
+      const insertionIndex = rows.findIndex((row) => {
+        const bounds = row.getBoundingClientRect()
+        return options.axis === 'horizontal'
+          ? clientPosition < bounds.left + (bounds.width / 2)
+          : clientPosition < bounds.top + (bounds.height / 2)
+      })
+      next.splice(insertionIndex < 0 ? next.length : insertionIndex, 0, moved)
+    }
     if (keysMatch(next, current)) return
     options.setItems(next)
     void haptics.selection()
@@ -90,10 +105,14 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
 
   const scrollOwner = () => {
     if (!import.meta.client) return null
-    let candidate = options.listElement.value?.parentElement ?? null
+    let candidate = options.axis === 'horizontal'
+      ? options.listElement.value ?? null
+      : options.listElement.value?.parentElement ?? null
     while (candidate && candidate !== document.body) {
-      const overflowY = getComputedStyle(candidate).overflowY
-      if (/(auto|scroll)/.test(overflowY) && candidate.scrollHeight > candidate.clientHeight + 1) return candidate
+      const style = getComputedStyle(candidate)
+      if (options.axis === 'horizontal') {
+        if (/(auto|scroll)/.test(style.overflowX) && candidate.scrollWidth > candidate.clientWidth + 1) return candidate
+      } else if (/(auto|scroll)/.test(style.overflowY) && candidate.scrollHeight > candidate.clientHeight + 1) return candidate
       candidate = candidate.parentElement
     }
     return null
@@ -101,22 +120,27 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
 
   const runAutoScroll = () => {
     autoScrollFrame = null
-    if (!dragging.value || pointerY === null) return
+    const pointerPosition = options.axis === 'horizontal' ? pointerX : pointerY
+    if (!dragging.value || pointerPosition === null) return
     const owner = scrollOwner()
     if (!owner) return
 
     const bounds = owner.getBoundingClientRect()
-    const edgeSize = Math.min(56, bounds.height * 0.18)
-    const topPressure = Math.max(0, bounds.top + edgeSize - pointerY)
-    const bottomPressure = Math.max(0, pointerY - (bounds.bottom - edgeSize))
-    const direction = bottomPressure > 0 ? 1 : topPressure > 0 ? -1 : 0
+    const start = options.axis === 'horizontal' ? bounds.left : bounds.top
+    const end = options.axis === 'horizontal' ? bounds.right : bounds.bottom
+    const size = options.axis === 'horizontal' ? bounds.width : bounds.height
+    const edgeSize = Math.min(56, size * 0.18)
+    const startPressure = Math.max(0, start + edgeSize - pointerPosition)
+    const endPressure = Math.max(0, pointerPosition - (end - edgeSize))
+    const direction = endPressure > 0 ? 1 : startPressure > 0 ? -1 : 0
     if (!direction) return
 
-    const pressure = Math.max(topPressure, bottomPressure) / edgeSize
-    const previousScrollTop = owner.scrollTop
-    owner.scrollTop += direction * Math.max(2, pressure * 10)
-    if (owner.scrollTop === previousScrollTop) return
-    reorderAt(pointerY)
+    const pressure = Math.max(startPressure, endPressure) / edgeSize
+    const previousScroll = options.axis === 'horizontal' ? owner.scrollLeft : owner.scrollTop
+    if (options.axis === 'horizontal') owner.scrollLeft += direction * Math.max(2, pressure * 10)
+    else owner.scrollTop += direction * Math.max(2, pressure * 10)
+    if ((options.axis === 'horizontal' ? owner.scrollLeft : owner.scrollTop) === previousScroll) return
+    if (pointerX !== null && pointerY !== null) reorderAt(pointerX, pointerY)
     autoScrollFrame = requestAnimationFrame(runAutoScroll)
   }
 
@@ -132,7 +156,8 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
     }
     if (event.cancelable) event.preventDefault()
     pointerY = event.clientY
-    reorderAt(event.clientY)
+    pointerX = event.clientX
+    reorderAt(event.clientX, event.clientY)
     scheduleAutoScroll()
   }
 

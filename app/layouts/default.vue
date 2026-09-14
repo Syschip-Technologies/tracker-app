@@ -7,8 +7,21 @@ const { pinned, width } = useSidebarState();
 const { useMobileShell } = useMobileShellRuntime();
 
 // Habits modals: centralize sequencing
-useHabitsManager();
-const { openCreate: openAddHabit } = useAddHabit();
+const { isOpen: managerOpen } = useHabitsManager();
+const { openCreate: openAddHabit, isOpen: addHabitOpen } = useAddHabit();
+// Mount optional flows on first demand, then retain them through leave transitions.
+const optionsRequested = ref(false);
+const managerRequested = ref(false);
+const habitEditorRequested = ref(false);
+const optionsMounted = ref(false);
+const managerMounted = ref(false);
+const habitEditorMounted = ref(false);
+const openingFlow = computed(() => (isOptionsModalOpen.value && !optionsMounted.value)
+  || (managerOpen.value && !managerMounted.value)
+  || (addHabitOpen.value && !habitEditorMounted.value));
+watch(isOptionsModalOpen, value => { if (value) optionsRequested.value = true }, { immediate: true });
+watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
+watch(addHabitOpen, value => { if (value) habitEditorRequested.value = true }, { immediate: true });
 
 const launchAddHabitModal = async (_keepOpen?: boolean | Event) => {
   if (import.meta.client) console.debug('[Habits] Launching AddHabit modal');
@@ -61,14 +74,21 @@ onBeforeUnmount(() => {
         <slot />
       </main>
     </div>
-    <OptionsModal
-      v-if="!useMobileShell"
+    <LazyOptionsModal
+      v-if="!useMobileShell && optionsRequested"
       v-model:open="isOptionsModalOpen"
+      @vue:mounted="optionsMounted = true"
     />
-    <HabitsManagerModal v-if="!useMobileShell" @add-habit="() => launchAddHabitModal(true)" />
-    <MobileHabitsManager v-else @add="() => launchAddHabitModal(true)" />
+    <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add-habit="() => launchAddHabitModal(true)" />
+    <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
-    <AddHabitModal v-if="!useMobileShell" />
-    <MobileHabitCreateFlow v-if="useMobileShell" />
+    <LazyAddHabitModal v-if="!useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
+    <LazyMobileHabitCreateFlow v-if="useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
+    <div v-if="openingFlow" role="status" class="pointer-events-none fixed inset-x-0 top-1/2 z-[300] flex justify-center">
+      <span class="flex items-center gap-2 rounded-full bg-elevated px-4 py-2 text-sm text-default shadow-md">
+        <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        Opening…
+      </span>
+    </div>
   </div>
 </template>

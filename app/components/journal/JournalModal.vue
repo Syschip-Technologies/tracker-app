@@ -104,11 +104,15 @@ type UploadItem = {
   progressOriginal: number;
   progressThumb: number;
   originalPathname: string | null;
+  displayPathname: string | null;
   thumbPathname: string | null;
   preparedOriginal: File | null;
+  preparedDisplay: File | null;
   preparedThumb: File | null;
   originalWidth: number | null;
   originalHeight: number | null;
+  displayWidth: number | null;
+  displayHeight: number | null;
   thumbWidth: number | null;
   thumbHeight: number | null;
   durationMs: number | null;
@@ -1137,8 +1141,8 @@ function readPersistedMedia(uid: string): Record<string, CachedDayMedia> {
       out[k] = { items: items as DayMediaItem[], fetchedAt };
     }
     return out;
-  } catch (err) {
-    console.warn('[JournalModal] Failed to read media cache', err);
+  } catch {
+    console.warn('[JournalModal] media_cache_read_failed');
     return {};
   }
 }
@@ -1149,8 +1153,8 @@ function persistMediaCache() {
   if (!uid) return;
   try {
     localStorage.setItem(mediaStorageKey(uid), JSON.stringify(mediaCache.value));
-  } catch (err) {
-    console.warn('[JournalModal] Failed to persist media cache', err);
+  } catch {
+    console.warn('[JournalModal] media_cache_write_failed');
   }
 }
 
@@ -1412,11 +1416,15 @@ function enqueueDesktopFiles(files: File[]) {
       progressOriginal: 0,
       progressThumb: 0,
       originalPathname: null,
+      displayPathname: null,
       thumbPathname: null,
       preparedOriginal: null,
+      preparedDisplay: null,
       preparedThumb: null,
       originalWidth: null,
       originalHeight: null,
+      displayWidth: null,
+      displayHeight: null,
       thumbWidth: null,
       thumbHeight: null,
       durationMs: null,
@@ -1499,12 +1507,17 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
       type: prepared.originalFile.type || 'image/jpeg',
       lastModified: prepared.originalFile.lastModified
     });
+    item.preparedDisplay = prepared.displayFile
+      ? new File([prepared.displayFile], 'display.jpg', { type: 'image/jpeg', lastModified: Date.now() })
+      : null;
     item.preparedThumb = new File([prepared.previewFile], 'thumb.jpg', {
       type: 'image/jpeg',
       lastModified: Date.now()
     });
     item.originalWidth = prepared.originalWidth;
     item.originalHeight = prepared.originalHeight;
+    item.displayWidth = prepared.displayWidth;
+    item.displayHeight = prepared.displayHeight;
     item.thumbWidth = prepared.previewWidth;
     item.thumbHeight = prepared.previewHeight;
     item.durationMs = prepared.durationMs;
@@ -1537,23 +1550,29 @@ async function uploadPreparedOnce(item: UploadItem) {
 
   item.status = 'uploading';
   const originalUpload = uploader(item.preparedOriginal);
+  const displayUpload = item.preparedDisplay ? uploader(item.preparedDisplay) : null;
   const thumbUpload = uploader(item.preparedThumb);
 
   const stopOriginal = watch(originalUpload.progress, (p) => (item.progressOriginal = Math.round(p)));
   const stopThumb = watch(thumbUpload.progress, (p) => (item.progressThumb = Math.round(p)));
 
   let originalPathname: string | null = null;
+  let displayPathname: string | null = null;
   let thumbPathname: string | null = null;
 
   try {
-    const [originalRes, thumbRes] = await Promise.all([originalUpload.completed, thumbUpload.completed]);
-    if (!originalRes?.pathname || !thumbRes?.pathname) {
+    const [originalRes, displayRes, thumbRes] = await Promise.all([
+      originalUpload.completed, displayUpload?.completed ?? Promise.resolve(null), thumbUpload.completed
+    ]);
+    if (!originalRes?.pathname || (item.preparedDisplay && !displayRes?.pathname) || !thumbRes?.pathname) {
       throw new Error('Upload failed');
     }
 
     originalPathname = originalRes.pathname;
+    displayPathname = displayRes?.pathname ?? null;
     thumbPathname = thumbRes.pathname;
     item.originalPathname = originalPathname;
+    item.displayPathname = displayPathname;
     item.thumbPathname = thumbPathname;
 
     item.status = 'attaching';
@@ -1564,9 +1583,12 @@ async function uploadPreparedOnce(item: UploadItem) {
         mediaKind: item.mediaKind,
         originalFilename: item.originalName || null,
         originalPathname,
+        displayPathname,
         thumbPathname,
         originalWidth: item.originalWidth,
         originalHeight: item.originalHeight,
+        displayWidth: item.displayWidth,
+        displayHeight: item.displayHeight,
         thumbWidth: item.thumbWidth,
         thumbHeight: item.thumbHeight,
         durationMs: item.durationMs,
@@ -1586,8 +1608,9 @@ async function uploadPreparedOnce(item: UploadItem) {
     scheduleUploadItemClear(item.localId);
     return true;
   } catch (err) {
-    await cleanupUploadedPaths([originalPathname, thumbPathname, item.originalPathname, item.thumbPathname]);
+    await cleanupUploadedPaths([originalPathname, displayPathname, thumbPathname, item.originalPathname, item.displayPathname, item.thumbPathname]);
     item.originalPathname = null;
+    item.displayPathname = null;
     item.thumbPathname = null;
     throw err;
   } finally {

@@ -32,6 +32,7 @@ const props = withDefaults(defineProps<{
   initialHistoryVisibleCount?: number
   deletedHabitId?: string | null
   resolutionMotions?: Record<string, HabitResolutionMotion>
+  logOverlayVisible?: boolean
 }>(), {
   divideIntoSections: true
 })
@@ -250,6 +251,7 @@ watch(() => props.deletedHabitId, (deletedHabitId) => {
         : props.initialHistoryVisibleCount ?? 5"
       :show-streak-pill="props.showStreakPill"
       :resolution-motion="selected ? props.resolutionMotions?.[selected.habit.id] ?? null : null"
+      :log-overlay-visible="props.logOverlayVisible"
       @log="emit('log', $event)"
       @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
       @navigate-older="selected && emit('navigateOlderPeriod', selected.habit.id)"
