@@ -9,7 +9,10 @@ const backTo = '/app/settings'
     <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
       <MobileSettingsHeader title="Your data and account" :back-to="backTo" />
       <div class="min-h-full px-[var(--mobile-page-x)] pb-7 pt-4">
-        <AccountDataCard />
+        <div class="space-y-5">
+          <MobileRowGroup label="Privacy"><AnalyticsConsentControl mobile /></MobileRowGroup>
+          <AccountDataCard />
+        </div>
       </div>
     </MobileScrollSurface>
   </div>
@@ -19,5 +22,6 @@ const backTo = '/app/settings'
       <p class="mt-1 text-sm text-muted">Download your saved history or permanently close your account.</p>
     </div>
     <AccountDataCard />
+    <div class="mt-6"><AnalyticsConsentControl /></div>
   </div>
 </template>

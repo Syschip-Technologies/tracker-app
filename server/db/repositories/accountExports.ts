@@ -3,7 +3,7 @@ import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
-  accountExportArtifacts, accountExportJobs, accountLifecycle,
+  accountAnalyticsMeasurement, accountExportArtifacts, accountExportJobs, accountLifecycle, analyticsConsent,
   dayHabits, dayMedia, days, habitConfigVersions, habitEntries, habits, media,
   reminderAccountSettings, reminderSchedules, storyEvents, weeklyReviews,
   storyEventMedia, storyPhaseMedia, storyPhases, storyPlans, userPreferences
@@ -65,6 +65,29 @@ async function rawPreferences(userId: string) {
   let parsed: unknown;
   try { parsed = JSON.parse(row.prefs); } catch { throw new Error('export_invalid_json:preferences'); }
   return userPreferencesSchema.parse(parsed);
+}
+
+async function privacyExport(userId: string) {
+  const [consent, measurement] = await Promise.all([
+    getDb().select().from(analyticsConsent).where(eq(analyticsConsent.userId, userId)).get(),
+    getDb().select().from(accountAnalyticsMeasurement).where(eq(accountAnalyticsMeasurement.userId, userId)).get()
+  ]);
+  return {
+    optionalUsageAnalytics: consent
+      ? { state: consent.state, revision: consent.revision, decidedAt: consent.decidedAt, source: consent.source }
+      : { state: 'unknown', revision: 0, decidedAt: null, source: null },
+    activationMeasurement: measurement ? {
+      version: 1, observedFromAt: measurement.observedFromAt, verifiedSignupAt: measurement.verifiedSignupAt,
+      cohortEligible: Boolean(measurement.cohortEligible), signupEmittedAt: measurement.signupEmittedAt,
+      storyThresholdAt: measurement.storyThresholdAt, qualifyingActionAt: measurement.qualifyingActionAt,
+      storyViewedAt: measurement.storyViewedAt, activatedAt: measurement.activatedAt,
+      acquisition: {
+        source: measurement.acquisitionSource,
+        medium: measurement.acquisitionMedium,
+        campaign: measurement.acquisitionCampaign
+      }
+    } : null
+  } as const;
 }
 
 function settingsFromPreferences(prefs: ReturnType<typeof userPreferencesSchema.parse>) {
@@ -488,11 +511,13 @@ export async function* accountExportDataChunks(userId: string, snapshotAt: strin
   const knownCategoryIds = new Set(prefs.storyCategories.map(category => category.id));
   const preferenceExport = settingsFromPreferences(prefs);
   const reminders = await reminderExport(userId);
+  const privacy = await privacyExport(userId);
   yield JSON.stringify({
     format: ACCOUNT_EXPORT_FORMAT,
     schemaVersion: ACCOUNT_EXPORT_SCHEMA_VERSION,
     snapshotAt,
     profile: preferenceExport.profile,
+    privacy,
     settings: { ...preferenceExport.settings, reminders },
     metadata: preferenceExport.metadata
   }).slice(0, -1);
@@ -563,11 +588,13 @@ export async function nextAccountExportDataFragment(
     const prefs = await rawPreferences(userId);
     const preferenceExport = settingsFromPreferences(prefs);
     const reminders = await reminderExport(userId);
+    const privacy = await privacyExport(userId);
     const header = JSON.stringify({
       format: ACCOUNT_EXPORT_FORMAT,
       schemaVersion: ACCOUNT_EXPORT_SCHEMA_VERSION,
       snapshotAt,
       profile: preferenceExport.profile,
+      privacy,
       settings: { ...preferenceExport.settings, reminders },
       metadata: preferenceExport.metadata
     }).slice(0, -1);

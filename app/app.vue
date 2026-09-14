@@ -20,6 +20,7 @@ const toaster = computed(() => useMobileShell.value
       <NuxtLayout>
         <NuxtPage />
       </NuxtLayout>
+      <AnalyticsConsentPrompt />
     </Body>
   </UApp>
 </template>

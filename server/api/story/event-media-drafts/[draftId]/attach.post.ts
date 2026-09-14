@@ -4,6 +4,7 @@ import { attachEventDraftMediaToEvent, attachEventDraftMediaToPhase } from '~~/s
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { invalidateStoryCaches } from '~~/server/utils/storyCache';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 const BodySchema = z.object({
   eventId: z.string().min(1).optional(),
@@ -15,6 +16,7 @@ const BodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   disableCache(event);
+  await enforceBurstRateLimit(event, 'upload', userId);
 
   const draftId = getRouterParam(event, 'draftId');
   if (!draftId || !/^[A-Za-z0-9_-]{8,96}$/.test(draftId)) {

@@ -103,8 +103,8 @@ export function useNativeCapabilities() {
     try {
       const capabilities = await nativeConfigPlugin.getCapabilities()
       pushConfigured.value = capabilities.pushNotificationsConfigured === true
-    } catch (error) {
-      console.warn('[native] could not read native capabilities', error)
+    } catch {
+      console.warn('[native] capabilities_unavailable')
       pushConfigured.value = false
     }
     return pushConfigured.value
@@ -291,8 +291,8 @@ export function useNativeCapabilities() {
           }
         })
       }
-    } catch (error) {
-      console.warn('[native] failed to revoke push token', error)
+    } catch {
+      console.warn('[native] push_token_revoke_failed')
     } finally {
       const currentOwner = activeUserId()
       const currentToken = await nativeSecureGet<string>(PUSH_TOKEN_KEY)
@@ -359,6 +359,10 @@ export function useNativeCapabilities() {
 
     const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
     const permission = await FirebaseMessaging.requestPermissions()
+    useAnalytics().capture('notification_permission_result', {
+      platform: getCapacitorNativePlatform(),
+      result: permission.receive === 'granted' ? 'granted' : permission.receive === 'denied' ? 'denied' : 'unknown'
+    })
     if (permission.receive !== 'granted') {
       return { ok: false, reason: 'permission-denied' }
     }
@@ -384,8 +388,8 @@ export function useNativeCapabilities() {
     try {
       await registerDeviceToken(token, expectedUserId)
       return true
-    } catch (error) {
-      console.warn('[native] ignored stale push token refresh', error)
+    } catch {
+      console.warn('[native] stale_push_refresh_ignored')
       return false
     }
   }

@@ -78,8 +78,8 @@ const readLocalCache = (
     const prefs = userPreferencesSchema.parse(parsed.prefs ?? {});
     const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
     return { prefs, updatedAt };
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to read local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] cache_read_failed');
     // Fall through to legacy cache migration attempt below.
   }
 
@@ -95,8 +95,8 @@ const readLocalCache = (
       localStorage.removeItem(LEGACY_LOCAL_CACHE_KEY);
     } catch { /* ignore */ }
     return { prefs, updatedAt };
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to read legacy local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] legacy_cache_read_failed');
     return null;
   }
 };
@@ -117,8 +117,8 @@ const writeLocalCache = (
       localCacheKeyForUser(userId),
       JSON.stringify({ prefs, updatedAt })
     );
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to write local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] cache_write_failed');
   }
 };
 
@@ -605,7 +605,7 @@ export function useUserPreferences() {
       pendingPatch.value = { ...prefs, ...pendingPatch.value };
       isDirty.value = true;
       pendingServerPush.value = true;
-      console.error('[useUserPreferences] Failed to persist preferences', error);
+      console.error('[useUserPreferences] persist_failed');
       captureHandledError(error, {
         feature: 'preferences',
         operation: 'persist_preferences',
@@ -753,7 +753,7 @@ export function useUserPreferences() {
           await pushPreferences({ examplesDismissed: state.value.examplesDismissed });
         }
       } catch (error) {
-        console.error('[useUserPreferences] Failed to load preferences', error);
+        console.error('[useUserPreferences] load_failed');
         captureHandledError(error, {
           feature: 'preferences',
           operation: 'load_preferences',

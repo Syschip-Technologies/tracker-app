@@ -16,6 +16,7 @@ import { isImageMediaContentType, isOriginalImageMediaContentType, isVideoMediaC
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
 import { forgetSettledMultipart, runOwnedStorageProducer } from './accountStorageProducers';
+import { enforceBurstRateLimit } from './burstRateLimit';
 
 function reservationIdFromEvent(event: H3Event) {
   const value = getQuery(event).reservationId;
@@ -64,6 +65,9 @@ export async function handleReservedMultipartUpload(
   const requiredMethod = action === 'upload' ? 'PUT' : action === 'abort' ? 'DELETE' : 'POST';
   if (event.method !== requiredMethod) {
     throw createError({ statusCode: 405, statusMessage: 'Unsupported upload method' });
+  }
+  if (action !== 'abort' && (event.context as any).__uploadBurstAccount !== userId) {
+    await enforceBurstRateLimit(event, 'upload', userId);
   }
 
   const reservationId = reservationIdFromEvent(event);

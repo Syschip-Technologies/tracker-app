@@ -36,9 +36,9 @@ import { setAccountDeletionClientFactoryForTesting } from '../server/utils/accou
 import { combineCrc32, crc32, planZipEntries, zipCentralRecord, zipFooter, zipLocalHeader } from '../lib/archive/zipStore';
 import { mediaHeaderMatchesContentType } from '../server/utils/mediaFormatValidation';
 import { parseSingleByteRange } from '../lib/http/singleByteRange';
-import { assertTrustedMutationOrigin } from '../server/utils/mutationOrigin';
+import { assertTrustedMutationOrigin, assertTrustedPublicMutationOrigin } from '../server/utils/mutationOrigin';
 import { requireUserId } from '../server/utils/auth';
-import { stripSensitiveAccountRequestContent, stripSensitiveUrl } from '../lib/observability/sentry-scrub';
+import { sanitizeSentryEvent, sentryRouteTemplate } from '../lib/observability/sentry-scrub';
 import {
   accountClientOperationIsCurrent, currentAccountClientEpoch, invalidateCurrentAccountClientOperations,
   isAuthoritativeMissingAccountError,
@@ -325,8 +325,15 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     })) as any, 'write');
     await client.batch(Array.from({ length: 101 }, (_, index) => ({
       sql: `INSERT INTO habit_entries(id,user_id,habit_id,entry_date,value_count,note,created_at,updated_at)
-        VALUES (?,'u1','h1','2026-09-07',?,?,?,?)`,
-      args: [`e${String(index).padStart(3, '0')}`, index === 0 ? 0 : null, index === 0 ? '' : null, now, now]
+        VALUES (?,'u1','h1',?,?,?, ?,?)`,
+      args: [
+        `e${String(index).padStart(3, '0')}`,
+        new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10),
+        index === 0 ? 0 : null,
+        index === 0 ? '' : null,
+        now,
+        now
+      ]
     })) as any, 'write');
     await client.execute({
       sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,start_date_approximate,
@@ -389,7 +396,7 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(JSON.parse(`[${historyPage.fragment}]`).length, 25);
     assert.deepEqual(historyPage.next, {
       section: 'habit-entries', habitId: 'h1', habitCursor: 'h1',
-      cursor: { first: '2026-09-07', id: 'e024' }, first: false
+      cursor: { first: '2026-01-25', id: 'e024' }, first: false
     });
     await assert.rejects(client.execute({
       sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
@@ -1151,7 +1158,7 @@ test('account mutations require same-origin cookies while allowing bearer-authen
     headers: { host: 'app.example.test', ...headers }, method: 'POST', url: '/api/account/exports'
   } as any, {} as any);
   assert.doesNotThrow(() => assertTrustedMutationOrigin(event({ origin: 'http://app.example.test' })));
-  assert.doesNotThrow(() => assertTrustedMutationOrigin(event({ 'sec-fetch-site': 'same-origin' })));
+  assert.doesNotThrow(() => assertTrustedMutationOrigin(event({ referer: 'http://app.example.test/app' })));
   assert.doesNotThrow(() => assertTrustedMutationOrigin(event({
     origin: 'capacitor://localhost', authorization: 'Bearer signed-token'
   })));
@@ -1159,8 +1166,28 @@ test('account mutations require same-origin cookies while allowing bearer-authen
     () => assertTrustedMutationOrigin(event({ origin: 'https://evil.example' })),
     (reason: any) => reason?.statusCode === 403
   );
+  for (const origin of ['null', 'not-an-origin', 'http://app.example.test/path', 'http://app.example.test/']) {
+    assert.throws(
+      () => assertTrustedMutationOrigin(event({ origin, referer: 'http://app.example.test/app' })),
+      (reason: any) => reason?.statusCode === 403
+    );
+  }
   assert.throws(
     () => assertTrustedMutationOrigin(event({})),
+    (reason: any) => reason?.statusCode === 403
+  );
+  assert.doesNotThrow(() => assertTrustedPublicMutationOrigin(event({ origin: 'capacitor://localhost' })));
+  assert.doesNotThrow(() => assertTrustedPublicMutationOrigin(event({ origin: 'http://app.example.test' })));
+  assert.throws(
+    () => assertTrustedPublicMutationOrigin(event({
+      origin: 'https://evil.example', authorization: 'Bearer attacker-controlled'
+    })),
+    (reason: any) => reason?.statusCode === 403
+  );
+  assert.throws(
+    () => assertTrustedPublicMutationOrigin(event({
+      origin: 'null', referer: 'http://app.example.test/app'
+    })),
     (reason: any) => reason?.statusCode === 403
   );
 });
@@ -1195,8 +1222,28 @@ test('explicit bearer auth survives stale SSR refresh cookies and invalid cookie
       allowDemo: false
     }), 'u1');
 
+    setSupabaseServerAuthForTesting({
+      user: { id: 'u1' },
+      client: { auth: { getUser: async () => ({ data: { user: null }, error: new Error('invalid bearer') }) } }
+    });
     await assert.rejects(
-      requireUserId(requestEvent({ cookie: 'sb-project-auth-token=stale' }), { allowDemo: false }),
+      requireUserId(requestEvent({ authorization: 'Bearer invalid-token' }), { allowDemo: false }),
+      (error: any) => error?.statusCode === 401
+    );
+    await assert.rejects(
+      requireUserId(requestEvent({ authorization: 'Basic malformed' }), { allowDemo: false }),
+      (error: any) => error?.statusCode === 401
+    );
+
+    setSupabaseServerAuthForTesting({
+      userError: Object.assign(new Error('Invalid Refresh Token: Already Used'), {
+        code: 'refresh_token_already_used'
+      })
+    });
+    await assert.rejects(
+      requireUserId(requestEvent({
+        cookie: 'sb-project-auth-token=stale', origin: 'http://app.example.test'
+      }), { allowDemo: false }),
       (error: any) => error?.statusCode === 401
     );
   } finally {
@@ -1206,25 +1253,42 @@ test('explicit bearer auth survives stale SSR refresh cookies and invalid cookie
 
 test('sensitive account and media requests are scrubbed before telemetry', () => {
   assert.equal(
-    stripSensitiveUrl('https://app.test/api/media/upload-session/private-token/blob/users/u/media/m/original.jpg?part=1'),
-    'https://app.test/api/media/upload-session/[redacted]'
+    sentryRouteTemplate('https://app.test/api/media/upload-session/private-token/blob/users/u/media/m/original.jpg?part=1'),
+    '/api/media/upload-session/[capability]/blob/[id]/[id]/media/[id]/[id]'
   );
   assert.equal(
-    stripSensitiveUrl('https://app.test/api/media/blob/users/u/media/m/original.jpg?reservationId=secret'),
-    'https://app.test/api/media/blob/[private-media]'
+    sentryRouteTemplate('https://app.test/api/media/blob/users/u/media/m/original.jpg?reservationId=secret'),
+    '/api/media/blob/[private]'
   );
-  const request: Record<string, any> = {
-    url: 'https://app.test/api/internal/account-data/deletions/operation-id/resolve',
-    data: { action: 'preserve-shared-provider-identity' },
-    query_string: 'proof=secret', cookies: { session: 'secret' },
-    headers: { authorization: 'Bearer operator-secret', 'Idempotency-Key': 'secret-key' }
-  };
-  stripSensitiveAccountRequestContent(request);
-  assert.equal(request.url, 'https://app.test/api/internal/account-data/deletions/[operation]/resolve');
-  assert.equal('data' in request, false);
-  assert.equal('query_string' in request, false);
-  assert.equal('cookies' in request, false);
-  assert.deepEqual(request.headers, {});
+  const privateCanary = 'PRIVATE-CANARY-DO-NOT-SEND';
+  const sanitized = sanitizeSentryEvent({
+    event_id: '0123456789abcdef0123456789abcdef',
+    level: 'error', platform: 'node', environment: 'test', release: '1.2.3',
+    message: privateCanary,
+    exception: { values: [{ type: 'TypeError', value: privateCanary, mechanism: { data: privateCanary },
+      stacktrace: { frames: [{ filename: '/workspace/server/api/day/[date].put.ts', lineno: 12,
+        context_line: privateCanary, vars: { body: privateCanary } }] } }] },
+    request: {
+      url: `https://app.test/api/internal/account-data/deletions/${privateCanary}/resolve?proof=${privateCanary}`,
+      method: 'POST', data: { body: privateCanary }, query_string: privateCanary,
+      cookies: { session: privateCanary }, headers: { authorization: privateCanary }
+    },
+    breadcrumbs: [
+      { category: 'console', message: privateCanary },
+      { category: 'fetch', data: { url: `https://app.test/api/day/${privateCanary}?q=${privateCanary}`, method: 'PUT', body: privateCanary } }
+    ],
+    extra: { content: privateCanary }, contexts: { private: { value: privateCanary } },
+    tags: { arbitrary: privateCanary, http_status: 403 }, user: { id: '66666666-6666-4666-8666-666666666666', email: privateCanary }
+  });
+  const outbound = JSON.stringify(sanitized);
+  assert.equal(outbound.includes(privateCanary), false);
+  assert.equal(sanitized?.event_id, '0123456789abcdef0123456789abcdef');
+  assert.equal(sanitized?.release, '1.2.3');
+  assert.equal(sanitized?.request?.url, '/api/internal/account-data/deletions/[id]/resolve');
+  assert.equal(sanitized?.request?.method, 'POST');
+  assert.equal(sanitized?.exception?.values?.[0]?.stacktrace?.frames?.[0]?.filename, '/server/api/day/[date].put.ts');
+  assert.deepEqual(sanitized?.user, { id: '66666666-6666-4666-8666-666666666666' });
+  assert.equal(sanitizeSentryEvent({ user: { id: 'private_email_example_com' } })?.user, undefined);
 });
 
 test('account client purge classifies scoped and legacy private storage without clearing another account', () => {
@@ -1235,6 +1299,7 @@ test('account client purge classifies scoped and legacy private storage without 
   assert.equal(shouldPurgeAccountStorageKey('tracker.habits.v2', userId), true);
   assert.equal(shouldPurgeAccountStorageKey('tracker.story.setup.v1.anon', userId), true);
   assert.equal(shouldPurgeAccountStorageKey('story.lifeSetup.tempAudio.v1', userId), false);
+  assert.equal(shouldPurgeAccountStorageKey(`all-my-days:analytics-account-denied:v1:${userId}`, userId), true);
   assert.equal(shouldPurgeAccountStorageKey('sb-project-auth-token', userId), true);
   assert.equal(shouldPurgeAccountStorageKey(
     'tracker.journal.cache.v2.22222222-2222-4222-8222-222222222222', userId
@@ -1751,6 +1816,9 @@ test('invalid deletion proof cannot trigger side effects and an accepted request
     assert.equal((await state.client.execute(
       "SELECT state FROM account_deletion_challenges WHERE id='challenge'"
     )).rows[0]?.state, 'verified');
+    assert.equal((await state.client.execute(
+      "SELECT count(*) AS n FROM analytics_erasure_handoffs WHERE user_id='u1'"
+    )).rows[0]?.n, 0);
 
     const acceptedRequest = { ...request, proofDigest: 'valid-proof' };
     const first = await acceptAccountDeletion(acceptedRequest);
@@ -1759,6 +1827,14 @@ test('invalid deletion proof cannot trigger side effects and an accepted request
     assert.equal((await state.client.execute(
       "SELECT count(*) AS n FROM account_deletion_jobs WHERE user_id='u1'"
     )).rows[0]?.n, 1);
+    assert.deepEqual((await state.client.execute(
+      "SELECT requested_at,due_at,status,updated_at FROM analytics_erasure_handoffs WHERE user_id='u1'"
+    )).rows[0], {
+      requested_at: now,
+      due_at: '2026-10-08T00:00:00.000Z',
+      status: 'pending',
+      updated_at: now
+    });
   } finally {
     state.close();
   }
@@ -2085,7 +2161,8 @@ test('ownership inventory classifies every user-scoped reset table', () => {
   assert.deepEqual([...inventory.globalTables].sort(), ['account_runtime_state', 'billing_plan_limits', 'billing_runtime_state']);
   const deletionOwned = new Set<string>(ACCOUNT_DELETION_DATABASE_TABLES);
   const separatelyOwned = new Set([
-    'account_lifecycle', 'account_deletion_jobs', 'account_storage_producers', 'media_storage_objects', 'media_upload_reservations'
+    'account_lifecycle', 'account_deletion_jobs', 'account_storage_producers', 'media_storage_objects', 'media_upload_reservations',
+    'analytics_erasure_handoffs'
   ]);
   assert.deepEqual(
     Object.keys(inventory.userScopedTables).filter(name => !deletionOwned.has(name) && !separatelyOwned.has(name)),

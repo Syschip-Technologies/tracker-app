@@ -3,9 +3,11 @@ import { commitStoryIngestionDraft } from '~~/server/db/repositories/storyIngest
 import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event, { allowDemo: false });
+  await enforceBurstRateLimit(event, 'ai', userId);
   disableCache(event);
   const id = event.context.params?.id;
   if (!id) throw createError({ statusCode: 400, statusMessage: 'Missing draft id' });

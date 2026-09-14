@@ -649,8 +649,8 @@ watch(
     const earlierRange = earlierMobileMonthsRange(rangeYear, rangeMonth);
     if (earlierRange.to < earlierRange.from) return;
 
-    void prefetchRange(earlierRange).catch((err) => {
-      console.warn('[journal] journal history prefetch failed', err);
+    void prefetchRange(earlierRange).catch(() => {
+      console.warn('[journal] history_prefetch_failed');
     });
   },
   { immediate: true }
@@ -1031,8 +1031,8 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
     await upsertDay(dateKey, patch);
     clearJournalDetailsDraft();
     void contextualReminderOffer.checkAfterMeaningfulAction();
-  } catch (err) {
-    console.error('Failed to save:', err);
+  } catch {
+    console.error('[journal] save_failed');
   }
 };
 
