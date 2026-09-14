@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import { evaluateNormalized } from '../tools/life-setup-eval-scoring';
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
 import { reactive, ref } from 'vue';
@@ -783,8 +784,8 @@ test('production extractor counts source separately and accepts a normal five-mi
   const responses = [
     { totalTokens: 9600 },
     {
-      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year', approximate: true } }] }) }] } }],
-      usageMetadata: { promptTokenCount: 9700, candidatesTokenCount: 300, thinkingTokenCount: 100 }
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ thought: true, text: 'A thought summary is not response JSON.' }, { text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year', approximate: true } }] }) }] } }],
+      usageMetadata: { promptTokenCount: 9700, candidatesTokenCount: 300, thoughtsTokenCount: 100 }
     }
   ];
   const result = await extractStoryDraft({
@@ -805,7 +806,25 @@ test('production extractor counts source separately and accepts a normal five-mi
   assert.equal(requests[0]?.body.contents[0].parts.length, 1);
   assert.equal(requests[0]?.body.contents[0].parts[0].text, undefined);
   assert.equal(requests[1]?.body.contents[0].parts.length, 2);
+  assert.deepEqual(requests[1]?.body.generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+  const fields = requests[1]?.body.generationConfig.responseSchema.properties.items.items;
+  assert.ok(fields.required.includes('endDate'));
+  assert.ok(fields.required.includes('phaseEndState'));
+  assert.match(fields.properties.eventDate.properties.value.description, /YYYY-MM/);
   assert.deepEqual(reportedUsage, { promptTokenCount: 9700, candidatesTokenCount: 300, thinkingTokenCount: 100 });
+});
+
+test('evaluation searches all matching facts and rejects wrong precision, unknowns and uncertainty', () => {
+  const result = normalizeProviderOutput({ items: [
+    { kind: 'memory', title: 'Austin move', eventDate: { value: '2018-05', precision: 'month', approximate: false } },
+    { kind: 'memory', title: 'First home', description: 'Bought a condo in Austin', eventDate: { value: '2020-11', precision: 'month', approximate: true } }
+  ] }, [], { phases: [], events: [] }, '2026-09-07');
+  const expected = { minItems: 1, maxItems: 3, memories: [{ titlePattern: 'Austin|condo', date: '2020-11', approximate: true }] };
+  assert.equal(evaluateNormalized({ expected }, result).success, true);
+  assert.equal(evaluateNormalized({ expected: { ...expected, memories: [{ ...expected.memories[0]!, date: '2020' }] } }, result).success, false);
+  assert.equal(evaluateNormalized({ expected: { ...expected, memories: [{ ...expected.memories[0]!, approximate: false }] } }, result).success, false);
+  assert.equal(evaluateNormalized({ expected: { ...expected, memories: [{ ...expected.memories[0]!, date: null }] } }, result).success, false);
+  assert.equal(evaluateNormalized({ expected: { ...expected, memories: [expected.memories[0]!, expected.memories[0]!] } }, result).success, false);
 });
 
 test('production provider adapter bounds responses and sanitizes provider failures', async () => {
@@ -1048,7 +1067,7 @@ test('production repository enforces receipt expiry and preserves committed term
 test('life setup synthetic evaluation corpus contains 12 diverse narratives with structured criteria', () => {
   const corpusPath = resolve(process.cwd(), 'tests/fixtures/life-setup-eval-corpus.json');
   const corpus = JSON.parse(readFileSync(corpusPath, 'utf-8'));
-  assert.equal(corpus.version, 1);
+  assert.equal(corpus.version, 2);
   assert.equal(corpus.narratives.length, 12);
 
   const categories = new Set(corpus.narratives.map((n: any) => n.category));
