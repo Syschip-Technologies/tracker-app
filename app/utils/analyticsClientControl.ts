@@ -3,6 +3,7 @@ import type { AnalyticsPropertyPolicy } from '~~/lib/domain/analytics'
 import { sanitizePostHogCapture } from '~~/lib/domain/analyticsTransport'
 
 type AnalyticsPostHog = Pick<PostHog, 'identify' | 'opt_in_capturing' | 'opt_out_capturing' | 'reset' | 'set_config'> & {
+  _send_retriable_request?: (options: Record<string, unknown>) => void
   _requestQueue?: { _queue?: unknown[]; _clearFlushTimeout?: () => void }
   _retryQueue?: { _queue?: unknown[]; _poller?: ReturnType<typeof setTimeout> }
 }
@@ -35,11 +36,14 @@ export function createAnalyticsClientControl(input: {
 }) {
   let client: AnalyticsPostHog | null = null
   let generation = 0
+  let active = false
   const loadPostHog = input.loadPostHog ?? (() => import('posthog-js') as unknown as Promise<PostHogModule>)
 
-  const suspend = () => {
+  const suspend = (preserveIdentity = false) => {
+    active = false
     generation += 1
     try { clearPostHogQueues(client) } catch { /* continue every fail-closed cleanup step */ }
+    if (preserveIdentity) return
     try { client?.opt_out_capturing() } catch { /* continue cleanup */ }
     try { client?.reset(true) } catch { /* continue cleanup */ }
     try { client?.set_config({ disable_persistence: true, request_batching: false }) } catch { /* continue cleanup */ }
@@ -76,18 +80,31 @@ export function createAnalyticsClientControl(input: {
         save_referrer: false,
         save_campaign_params: false,
         cross_subdomain_cookie: false,
-        person_profiles: 'never',
+        // identify() is disabled by 'never'. Only explicit identification may
+        // create a profile; before_send strips all person properties.
+        person_profiles: 'identified_only',
+        ip: false,
         request_batching: false,
         persistence: 'localStorage',
-        before_send: (event: unknown) => sanitizePostHogCapture(event, input.policy, input.publicKey)
+        before_send: (event: unknown) => active
+          ? sanitizePostHogCapture(event, input.policy, input.publicKey)
+          : null
       })
+      // The installed SDK retries after asynchronous failures even after opt-out.
+      // Optional browser events use one attempt; durable server events own retries.
+      const send = client._send_retriable_request?.bind(client)
+      if (send) client._send_retriable_request = (options) => {
+        if (!active || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
+        send({ ...options, retriesPerformedSoFar: 10 })
+      }
     }
     if (expected !== generation || !client) return null
+    active = true
     client.set_config({ disable_persistence: false, request_batching: false })
     client.opt_in_capturing({ captureEventName: false })
     if (userId) client.identify(userId)
     return client
   }
 
-  return { activate, suspend, generation: () => generation, client: () => client ?? undefined }
+  return { activate, suspend, generation: () => generation, client: () => active ? client ?? undefined : undefined }
 }

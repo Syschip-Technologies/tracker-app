@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { useRuntimeConfig } from '#imports';
+import { analyticsPolicyFromRuntime } from '~~/lib/domain/analyticsTransport';
 import { and, asc, eq, lte, or, sql } from 'drizzle-orm';
 import { executeD1Batch, getDb } from '../client';
 import {
@@ -407,7 +409,9 @@ export async function saveBillingEntitlement(
     }
   ];
   if (inbox) {
-    for (const event of lifecycle?.events ?? []) {
+    const analyticsRuntime = useRuntimeConfig();
+    const analyticsEnabled = analyticsRuntime.public.analytics?.enabled && analyticsRuntime.public.posthog?.publicKey;
+    for (const event of analyticsEnabled ? lifecycle?.events ?? [] : []) {
       statements.push({
         sql: `INSERT OR IGNORE INTO billing_analytics_outbox
           (id, user_id, environment, event_name, dedupe_key, properties_json, status, attempts, next_attempt_at, occurred_at, created_at, updated_at)
@@ -418,6 +422,7 @@ export async function saveBillingEntitlement(
           ) AND EXISTS (
             SELECT 1 FROM analytics_consent consent JOIN account_lifecycle lifecycle ON lifecycle.user_id=consent.user_id
             WHERE consent.user_id=? AND consent.state='allowed' AND lifecycle.state='active'
+              AND ?>=COALESCE((SELECT observed_from_at FROM account_analytics_measurement WHERE user_id=consent.user_id),consent.decided_at)
           )`,
         params: [
           crypto.randomUUID(),
@@ -428,7 +433,7 @@ export async function saveBillingEntitlement(
           JSON.stringify(sanitizeAnalyticsProperties(event.name as AnalyticsEventName, { provider: snapshot.source, cadence: snapshot.cadence, product_id: inbox.productId ?? snapshot.productId,
             platform: snapshot.source === 'paddle' ? 'web' : snapshot.source,
             attributed_touch_at: attributed ? touchAt : null,
-            attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null })),
+            attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null }, analyticsPolicyFromRuntime(analyticsRuntime))),
           now,
           inbox.eventTimestampAt,
           now,
@@ -437,7 +442,8 @@ export async function saveBillingEntitlement(
           userId,
           lease.generation,
           committedLeaseToken,
-          userId
+          userId,
+          inbox.eventTimestampAt
         ]
       });
     }

@@ -6,6 +6,7 @@ import { billingAccessProjection } from '~~/server/db/schema';
 import { asc, sql } from 'drizzle-orm';
 import { getAccountUsage } from './entitlements';
 import { getBillingConfig } from './billingConfig';
+import { useRuntimeConfig } from '#imports';
 
 const allowed = new Set<string>(analyticsEventNames);
 
@@ -38,11 +39,16 @@ export async function deliverDueBillingAnalytics(limit = 25) {
 }
 
 export async function enqueueDailyBillingUsage(limit = 100, now = new Date()) {
+  const runtime = useRuntimeConfig();
+  if (!runtime.public.analytics?.enabled || !runtime.public.posthog?.publicKey) return;
   const day = now.toISOString().slice(0, 10);
   const environment = getBillingConfig().environment;
   const usagePrefix = `usage:${day}:`;
   const users = await getDb().select({ userId: billingAccessProjection.userId }).from(billingAccessProjection)
-    .where(sql`NOT EXISTS (
+    .where(sql`EXISTS (SELECT 1 FROM analytics_consent consent
+      JOIN account_lifecycle lifecycle ON lifecycle.user_id=consent.user_id
+      WHERE consent.user_id=${billingAccessProjection.userId} AND consent.state='allowed' AND lifecycle.state='active')
+    AND NOT EXISTS (
       SELECT 1 FROM billing_analytics_outbox queued
       WHERE queued.environment = ${environment}
         AND queued.dedupe_key = ${usagePrefix} || ${billingAccessProjection.userId}

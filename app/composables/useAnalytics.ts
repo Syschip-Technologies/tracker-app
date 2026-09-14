@@ -20,12 +20,14 @@ export function useAnalytics() {
     if (!enabled.value || !isAnalyticsEventName(eventName)) return false
     const posthog = getPostHogClient()
     if (!posthog) return false
-    posthog.capture(eventName, sanitizeAnalyticsProperties(eventName, properties, policy))
-    return true
+    try {
+      posthog.capture(eventName, sanitizeAnalyticsProperties(eventName, properties, policy))
+      return true
+    } catch { return false }
   }
   const identifyUser = (userId: string, _properties?: AnalyticsUserProperties | null) => {
-    if (!enabled.value || !isOpaqueAnalyticsId(userId)) return false
-    void (useNuxtApp() as any).$analyticsControl?.activate(userId)
+    if (!enabled.value || !isOpaqueAnalyticsId(userId) || consent.ownerId.value !== userId) return false
+    void (useNuxtApp() as any).$analyticsControl?.activate(userId).catch(() => undefined)
     return true
   }
   const resetAnalyticsUser = () => {

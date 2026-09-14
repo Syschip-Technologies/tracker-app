@@ -24,16 +24,34 @@ export async function enqueueBillingAnalytics(
   if (!await isAnalyticsAllowed(userId)) return false;
   const environment = getBillingConfig().environment;
   const now = nowIso();
-  await getDb().insert(billingAnalyticsOutbox).values({
-    id: crypto.randomUUID(), userId, environment, eventName, dedupeKey,
-    propertiesJson: JSON.stringify(sanitizeAnalyticsProperties(eventName, properties, analyticsPolicyFromRuntime(runtimeConfig))), status: 'pending', attempts: 0,
-    nextAttemptAt: now, occurredAt, createdAt: now, updatedAt: now
-  }).onConflictDoNothing({ target: [billingAnalyticsOutbox.environment, billingAnalyticsOutbox.dedupeKey] }).run();
+  if (!Number.isFinite(Date.parse(occurredAt))) return false;
+  const payload = JSON.stringify(sanitizeAnalyticsProperties(eventName, properties, analyticsPolicyFromRuntime(runtimeConfig)));
+  // Check consent in the insertion statement so a revocation cannot interleave
+  // between an application check and persistence. Delayed facts before opt-in
+  // are unobserved; only the verified signup anchor has a bounded exception.
+  await getDb().run(sql`INSERT INTO billing_analytics_outbox
+    (id,user_id,environment,event_name,dedupe_key,properties_json,status,attempts,next_attempt_at,occurred_at,created_at,updated_at)
+    SELECT ${crypto.randomUUID()},${userId},${environment},${eventName},${dedupeKey},${payload},'pending',0,${now},${occurredAt},${now},${now}
+    WHERE EXISTS (
+      SELECT 1 FROM analytics_consent consent
+      JOIN account_lifecycle lifecycle ON lifecycle.user_id=consent.user_id
+      LEFT JOIN account_analytics_measurement measurement ON measurement.user_id=consent.user_id
+      WHERE consent.user_id=${userId} AND consent.state='allowed' AND lifecycle.state='active'
+        AND (${occurredAt}>=COALESCE(measurement.observed_from_at,consent.decided_at)
+          OR (${eventName}='signup_completed' AND consent.source='anonymous'
+            AND measurement.cohort_eligible=1 AND measurement.verified_signup_at=${occurredAt}))
+    ) ON CONFLICT(environment,dedupe_key) DO NOTHING`);
   return true;
 }
 
 export async function claimBillingAnalytics(limit = 25, leaseMs = 30_000) {
   const now = nowIso();
+  const expiry = new Date(Date.parse(now) - 7 * 24 * 60 * 60_000).toISOString();
+  await getDb().run(sql`UPDATE billing_analytics_outbox SET status='discarded',properties_json='{}',
+    next_attempt_at=NULL,lease_token=NULL,lease_expires_at=NULL,diagnostic_code='delivery_expired',updated_at=${now}
+    WHERE environment=${getBillingConfig().environment} AND status IN ('pending','failed','processing')
+      AND (status!='processing' OR lease_expires_at<=${now})
+      AND (created_at<=${expiry} OR attempts>=${MAX_DELIVERY_ATTEMPTS})`);
   await getDb().run(sql`UPDATE billing_analytics_outbox SET status='suppressed',properties_json='{}',
     next_attempt_at=NULL,lease_token=NULL,lease_expires_at=NULL,diagnostic_code='consent_revoked',updated_at=${now}
     WHERE status IN ('pending','failed','processing') AND NOT EXISTS (
@@ -51,7 +69,8 @@ export async function claimBillingAnalytics(limit = 25, leaseMs = 30_000) {
     const token = crypto.randomUUID();
     await getDb().update(billingAnalyticsOutbox).set({ status: 'processing', leaseToken: token,
       leaseExpiresAt: new Date(Date.now() + leaseMs).toISOString(), attempts: sql`${billingAnalyticsOutbox.attempts} + 1`, updatedAt: now })
-      .where(and(eq(billingAnalyticsOutbox.id, item.id), or(
+      .where(and(eq(billingAnalyticsOutbox.id, item.id),
+        sql`${billingAnalyticsOutbox.attempts}<${MAX_DELIVERY_ATTEMPTS} AND ${billingAnalyticsOutbox.createdAt}>${expiry}`, or(
         sql`${billingAnalyticsOutbox.status} IN ('pending', 'failed')`,
         and(eq(billingAnalyticsOutbox.status, 'processing'), lte(billingAnalyticsOutbox.leaseExpiresAt, now))
       ))).run();
@@ -88,7 +107,10 @@ export async function suppressBillingAnalytics(id: string, leaseToken: string, c
 
 export async function cleanupAnalyticsOutbox(now = new Date()) {
   const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60_000).toISOString();
-  const result = await getDb().delete(billingAnalyticsOutbox)
-    .where(and(sql`${billingAnalyticsOutbox.status} IN ('delivered','suppressed','discarded')`, lte(billingAnalyticsOutbox.updatedAt, cutoff))).run();
+  // Keep the minimal account-owned dedupe tombstone: durable sources may replay
+  // after payload retention expires. Account erasure removes these rows.
+  const result = await getDb().update(billingAnalyticsOutbox).set({ propertiesJson: '{}', diagnosticCode: null })
+    .where(and(sql`${billingAnalyticsOutbox.status} IN ('delivered','suppressed','discarded')`,
+      lte(billingAnalyticsOutbox.updatedAt, cutoff), sql`(${billingAnalyticsOutbox.propertiesJson}!='{}' OR ${billingAnalyticsOutbox.diagnosticCode} IS NOT NULL)`)).run();
   return Number((result as any)?.rowsAffected ?? (result as any)?.meta?.changes ?? 0);
 }

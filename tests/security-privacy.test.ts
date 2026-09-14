@@ -3,6 +3,7 @@ import crypto from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import { createEnvelope, getEnvelopeEndpointWithUrlEncodedAuth, makeDsn, parseEnvelope, serializeEnvelope } from '@sentry/core'
 import { createClient } from '@libsql/client'
@@ -20,8 +21,9 @@ import {
   recordAnalyticsStoryThreshold,
   recordAnalyticsStoryView
 } from '../server/db/repositories/analyticsMeasurement'
-import { enqueueBillingAnalytics } from '../server/db/repositories/billingAnalytics'
-import { deliverDueBillingAnalytics } from '../server/utils/billingAnalyticsDelivery'
+import { claimBillingAnalytics, enqueueBillingAnalytics } from '../server/db/repositories/billingAnalytics'
+import { deliverDueBillingAnalytics, enqueueDailyBillingUsage } from '../server/utils/billingAnalyticsDelivery'
+import { recordRetentionActivity } from '../server/db/repositories/retentionActivity'
 import { enforceBurstRateLimit, setBurstRateLimitTestBindings } from '../server/utils/burstRateLimit'
 import {
   createStoryEventDraftMediaUploadSession,
@@ -34,9 +36,16 @@ import { sanitizePostHogCapture } from '../lib/domain/analyticsTransport'
 import sentryTunnelHandler from '../server/api/bridge/envelope.post'
 import nativeCorsHandler from '../server/middleware/01.native-cors'
 import apiErrorHandler from '../server/error'
-import { disableCache } from '../server/utils/auth'
+import { disableCache, requireUserId } from '../server/utils/auth'
+import { setSupabaseServerAuthForTesting } from './support/supabase-server'
 import { deliverBillingAnalyticsEvent } from '../server/utils/analytics'
 import { setRuntimeConfigForTesting } from './support/nuxt-imports'
+import { fetchAppData, saveAppData, upsertDayEntry } from '../server/db/repositories/appData'
+import { getHabit, listHabitEntries, listHabitEntriesBulk, updateHabit, updateHabitEntry, deleteHabitEntry, reorderHabits } from '../server/db/repositories/habits'
+import { updatePhase, updateEvent, listMediaForEventDraft, attachEventDraftMediaToEvent, discardEventMediaDraft } from '../server/db/repositories/story'
+import { createStoryIngestionDraft, getStoryIngestionDraft, patchStoryIngestionDraft } from '../server/db/repositories/storyIngestion'
+import { getMediaRow, detachMediaFromDay, reorderMediaForDay } from '../server/db/repositories/media'
+import { createMediaUploadReservation, completeMediaUploadReservation } from '../server/db/repositories/usage'
 
 const projectRoot = process.cwd()
 
@@ -167,6 +176,92 @@ test('native CORS is exact, preflight succeeds, Vary appends, and private respon
   disableCache(owned.event)
   assert.equal(owned.headers.get('cache-control'), 'no-store, no-cache, must-revalidate, proxy-revalidate')
   assert.equal(owned.headers.get('pragma'), 'no-cache')
+})
+
+test('auth gives explicit bearer authority precedence and rejects native cookie fallback and malformed headers', async () => {
+  const db = await analyticsDb()
+  const now = new Date().toISOString()
+  try {
+    for (const userId of ['account-a', 'account-b']) await db.client.execute({
+      sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,'active',0,?,?)`, args: [userId, now, now]
+    })
+    setSupabaseServerAuthForTesting({ user: { id: 'account-a' }, client: { auth: { getUser: async (token: string) => ({
+      data: { user: token === 'valid-b' ? { id: 'account-b' } : null }, error: token === 'valid-b' ? null : { code: 'invalid' }
+    }) } } })
+    assert.equal(await requireUserId(event({ headers: { authorization: 'Bearer valid-b', origin: 'capacitor://localhost' } }).event), 'account-b')
+    for (const authorization of ['', 'Basic valid-b', 'Bearer', 'Bearer invalid', 'Bearer bad token']) {
+      const denied = event({ headers: { authorization, origin: 'http://app.example.test' } })
+      await assert.rejects(requireUserId(denied.event), (reason: any) => reason.statusCode === 401)
+      assert.match(String(denied.headers.get('cache-control')), /no-store/)
+    }
+    await assert.rejects(requireUserId(event({ method: 'GET', headers: { origin: 'capacitor://localhost' } }).event), (reason: any) => reason.statusCode === 401)
+    await assert.rejects(requireUserId(event({ headers: { origin: 'https://evil.example.test' } }).event), (reason: any) => reason.statusCode === 403)
+    assert.equal(await requireUserId(event({ headers: { origin: 'http://app.example.test' } }).event), 'account-a')
+    await db.client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='account-b'")
+    await assert.rejects(requireUserId(event({ headers: { authorization: 'Bearer valid-b' } }).event), (reason: any) => reason.statusCode === 410)
+  } finally { setSupabaseServerAuthForTesting(null); db.close() }
+})
+
+test('two-owner content matrix prevents foreign reads, forged parent-child writes, ordering and snapshot bypass', async () => {
+  const db = await analyticsDb()
+  const now = new Date().toISOString(), date = '2026-01-01'
+  const denied = async (work: Promise<unknown>) => assert.rejects(work, (reason: any) => reason.statusCode === 404)
+  try {
+    for (const userId of ['a', 'b']) {
+      await db.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,'active',0,?,?)`, args: [userId, now, now] })
+      await upsertDayEntry(userId, date, { text: `${userId} PRIVATE JOURNAL`, journalEntry: `${userId} PRIVATE BODY` })
+      await db.client.execute({ sql: `INSERT INTO habits(id,user_id,title,start_date,created_at,updated_at) VALUES (?,?,?, ?,?,?)`, args: [`habit-${userId}`, userId, `${userId} PRIVATE HABIT`, date, now, now] })
+      await db.client.execute({ sql: `INSERT INTO habit_entries(id,user_id,habit_id,entry_date,note,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`, args: [`entry-${userId}`, userId, `habit-${userId}`, date, `${userId} PRIVATE NOTE`, now, now] })
+      await db.client.execute({ sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at) VALUES (?,?,? ,?,'day',0,'none','violet',?,?)`, args: [`event-${userId}`, userId, `${userId} PRIVATE EVENT`, date, now, now] })
+      await db.client.execute({ sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,start_date_approximate,end_date_approximate,color_key,sort_order,created_at,updated_at) VALUES (?,?,?,?,'day',0,0,'violet',0,?,?)`, args: [`phase-${userId}`, userId, `${userId} PRIVATE PHASE`, date, now, now] })
+    }
+    for (const [pathname, role] of [['users/a/media/media-a/original.jpg', 'original'], ['users/a/media/media-a/thumb.jpg', 'preview']] as const) {
+      const reservation = await createMediaUploadReservation({ userId: 'a', mediaId: 'media-a', expectedBytes: 10, contentType: 'image/jpeg', allowedPathnames: [pathname] })
+      await completeMediaUploadReservation(reservation.id, [{ pathname, mediaId: 'media-a', role, byteSize: 10 }], 'a')
+    }
+    await db.client.execute({ sql: `INSERT INTO media(user_id,id,original_pathname,thumb_pathname,original_content_type,thumb_content_type,source,created_at,updated_at) VALUES ('a','media-a','users/a/media/media-a/original.jpg','users/a/media/media-a/thumb.jpg','image/jpeg','image/jpeg','desktop',?,?)`, args: [now, now] })
+    await db.client.execute({ sql: `INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES ('a',?,'media-a',0,?)`, args: [date, now] })
+    await db.client.execute({ sql: `INSERT INTO story_event_media_drafts(user_id,draft_id,media_id,created_at) VALUES ('a','draft-a','media-a',?)`, args: [now] })
+    const draft = await createStoryIngestionDraft({ userId: 'a', requestId: crypto.randomUUID(), sourceKind: 'life_setup_text', typedText: 'a PRIVATE DRAFT' })
+    // Warm the existing schema compatibility check before asserting unchanged data.
+    await getHabit('b', 'habit-b')
+    const snapshotA = async () => {
+      const result: Record<string, unknown> = {}
+      for (const [table, definition] of Object.entries(expectedSchema)) {
+        if (!definition.columns.includes('user_id')) continue
+        result[table] = (await db.client.execute(`SELECT * FROM ${table} WHERE user_id='a'`)).rows.map(row => JSON.stringify(row)).sort()
+      }
+      return result
+    }
+    const cases: Array<[string, () => Promise<unknown>]> = [
+      ['journal read', async () => assert.equal(JSON.stringify(await fetchAppData('b')).includes('a PRIVATE'), false)],
+      ['journal same-date write', () => upsertDayEntry('b', date, { text: 'b UPDATED' })],
+      ['habit parent read', async () => assert.equal(await getHabit('b', 'habit-a'), null)],
+      ['habit child read', async () => assert.deepEqual(await listHabitEntries('b', 'habit-a'), [])],
+      ['habit bulk read', async () => assert.equal(JSON.stringify(await listHabitEntriesBulk('b', ['habit-a', 'habit-b'])).includes('a PRIVATE'), false)],
+      ['habit parent write', async () => assert.equal(await updateHabit('b', 'habit-a', { title: 'FORGED' }), null)],
+      ['habit foreign parent and child', async () => assert.equal(await updateHabitEntry('b', 'habit-a', 'entry-a', { note: 'FORGED' }), null)],
+      ['habit own parent foreign child', async () => assert.equal(await updateHabitEntry('b', 'habit-b', 'entry-a', { note: 'FORGED' }), null)],
+      ['habit foreign child deletion', () => deleteHabitEntry('b', 'habit-b', 'entry-a')],
+      ['habit ordering', () => reorderHabits('b', ['habit-a', 'habit-b'])],
+      ['Story phase write', () => denied(updatePhase('b', 'phase-a', { title: 'FORGED' }))],
+      ['Story event write', () => denied(updateEvent('b', 'event-a', { title: 'FORGED' }))],
+      ['Story draft media read', async () => assert.deepEqual(await listMediaForEventDraft('b', 'draft-a'), [])],
+      ['Story draft media attach', () => attachEventDraftMediaToEvent('b', 'draft-a', 'event-b')],
+      ['Story draft cleanup', async () => assert.deepEqual(await discardEventMediaDraft('b', 'draft-a'), [])],
+      ['Life Setup draft read', () => denied(getStoryIngestionDraft('b', draft.id))],
+      ['Life Setup draft write', () => denied(patchStoryIngestionDraft('b', draft.id, { expectedRevision: 1, typedText: 'FORGED' }))],
+      ['media read', async () => assert.equal(await getMediaRow('b', 'media-a'), null)],
+      ['media rollback', () => detachMediaFromDay('b', date, 'media-a')],
+      ['media ordering', async () => assert.deepEqual(await reorderMediaForDay('b', date, ['media-a']), [])],
+      ['snapshot identity fields', () => saveAppData('b', { version: 1, userId: 'a', habits: [{ id: 'habit-a', userId: 'a', title: 'FORGED', startDate: date }], days: [{ date, userId: 'a', text: 'FORGED', color: 'neutral', completedHabits: ['habit-a'] }] })]
+    ]
+    for (const [name, run] of cases) {
+      const before = await snapshotA()
+      try { await run() } catch (error) { throw new Error(`ownership matrix: ${name}`, { cause: error }) }
+      assert.deepEqual(await snapshotA(), before, `${name} changed foreign account state or storage cleanup records`)
+    }
+  } finally { db.close() }
 })
 
 test('burst limiter uses opaque trusted keys and fails safe only for protected hosted work', async () => {
@@ -301,7 +396,11 @@ test('PostHog client control is lazy, generation-fenced, content-free, and revoc
   assert.equal(options.disable_session_recording, true)
   assert.equal(options.disable_external_dependency_loading, true)
   assert.equal(options.advanced_disable_flags, true)
-  assert.equal(options.person_profiles, 'never')
+  assert.equal(options.person_profiles, 'identified_only')
+  assert.equal(options.ip, false)
+  assert.equal(options.before_send({ event: 'public_entry_viewed', properties: {
+    distinct_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', surface: 'landing', $process_person_profile: false
+  } }).properties.$process_person_profile, false)
   control.suspend()
   assert.deepEqual(fakeClient._requestQueue._queue, [])
   assert.deepEqual(fakeClient._retryQueue._queue, [])
@@ -318,6 +417,64 @@ test('PostHog client control is lazy, generation-fenced, content-free, and revoc
   })
   assert.equal(await globallyOff.activate('33333333-3333-4333-8333-333333333333'), null)
   assert.equal(loaded, false)
+})
+
+test('installed PostHog identify links the anonymous ID and late failures cannot enqueue retries', async () => {
+  const sdkRequire = createRequire(resolve(projectRoot, 'package.json'))
+  const { PostHog } = sdkRequire(resolve(projectRoot, 'node_modules/posthog-js/lib/src/posthog-core.js'))
+  const { RetryQueue } = sdkRequire(resolve(projectRoot, 'node_modules/posthog-js/lib/src/retry-queue.js'))
+  const anonymousId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  const accountId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const props: Record<string, any> = { distinct_id: anonymousId, $device_id: anonymousId }
+  const outbound: any[] = [], requests: any[] = []
+  let options: any
+  const instance = Object.assign(Object.create(PostHog.prototype), {
+    __loaded: true,
+    persistence: { get_property: (key: string) => props[key], set_property: (key: string, value: unknown) => { props[key] = value } },
+    get_property: (key: string) => props[key],
+    register: (values: any) => Object.assign(props, values),
+    _register_single: (key: string, value: unknown) => { props[key] = value },
+    unregister: (key: string) => { delete props[key] },
+    setPersonPropertiesForFlags() {}, reloadFeatureFlags() {},
+    capture: (event: string, properties: any, config: any) => {
+      const sanitized = options.before_send({ event, properties: { ...props, ...properties, ...config } })
+      if (sanitized) outbound.push(sanitized)
+    },
+    set_config: (config: any) => { instance.config = { ...instance.config, ...config } },
+    opt_in_capturing() {}, opt_out_capturing() {}, reset: () => { props.distinct_id = anonymousId },
+    _send_request: (request: any) => requests.push(request)
+  })
+  instance._retryQueue = new RetryQueue(instance)
+  instance._send_retriable_request = (request: any) => instance._retryQueue.retriableRequest(request)
+  const control = createAnalyticsClientControl({
+    globallyEnabled: true, publicKey: 'key', policy: {}, storage: { length: 0, key: () => null, removeItem() {} },
+    loadPostHog: async () => ({ default: { init: (_key, config) => { options = config; instance.config = config; return instance } } })
+  })
+  await control.activate()
+  control.suspend(true)
+  assert.equal(control.client(), undefined)
+  assert.equal(options.before_send({ event: 'public_entry_viewed', properties: props }), null)
+  await control.activate(accountId)
+  assert.equal(props.distinct_id, accountId)
+  assert.deepEqual(outbound.map(item => item.properties), [{ distinct_id: accountId, $anon_distinct_id: anonymousId, $device_id: anonymousId }])
+  instance._send_retriable_request({ url: 'https://analytics.example.test/i/v0/e/', data: 'safe' })
+  assert.equal(requests.length, 1)
+  control.suspend()
+  requests[0].callback({ statusCode: 503 })
+  assert.deepEqual(instance._retryQueue._queue, [])
+  instance._send_retriable_request({ url: 'https://analytics.example.test/i/v0/e/' })
+  assert.equal(requests.length, 1)
+  const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  try {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { onLine: false } })
+    await control.activate()
+    instance._send_retriable_request({ url: 'https://analytics.example.test/i/v0/e/' })
+    assert.equal(requests.length, 1)
+  } finally {
+    control.suspend()
+    if (navigatorDescriptor) Object.defineProperty(globalThis, 'navigator', navigatorDescriptor)
+    else Reflect.deleteProperty(globalThis, 'navigator')
+  }
 })
 
 test('runtime event contracts reject enriched private values and arbitrary identify properties', () => {
@@ -375,10 +532,10 @@ test('the actual analytics wrapper rejects unknown events and private identities
   root.useRuntimeConfig = () => ({ public: {
     analytics: { enabled: true, sources: 'newsletter' }, posthog: { publicKey: 'project-key' }
   } })
-  root.useAnalyticsConsent = () => ({ enabled: ref(true) })
+  root.useAnalyticsConsent = () => ({ enabled: ref(true), ownerId: ref('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') })
   root.useNuxtApp = () => ({
     $posthog: () => ({ capture: (name: string, properties: Record<string, unknown>) => captures.push([name, properties]) }),
-    $analyticsControl: { activate: (id: string) => { activations.push(id) } }
+    $analyticsControl: { activate: async (id: string) => { activations.push(id) } }
   })
   root.computed = computed
   try {
@@ -389,6 +546,7 @@ test('the actual analytics wrapper rejects unknown events and private identities
     } as any), true)
     assert.deepEqual(captures, [['public_entry_viewed', { surface: 'landing', source: 'newsletter' }]])
     assert.equal(analytics.identifyUser('person@example.test'), false)
+    assert.equal(analytics.identifyUser('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), false)
     assert.equal(analytics.identifyUser('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'), true)
     assert.deepEqual(activations, ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'])
   } finally {
@@ -540,6 +698,57 @@ test('consent, signup, activation, occurrence time, revocation, and global-off d
   }
 })
 
+test('delayed facts cannot backfill consent gaps, exceed retry limits, or fabricate an early Story threshold', async () => {
+  const db = await analyticsDb()
+  setRuntimeConfigForTesting({ public: { analytics: { enabled: true }, posthog: { publicKey: 'key' } } })
+  const userId = '11111111-1111-4111-8111-111111111111'
+  const start = '2026-09-13T00:00:00.000Z', later = '2026-09-13T01:00:00.000Z'
+  try {
+    await db.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,'active',0,?,?)`, args: [userId, start, start] })
+    await updateAnalyticsConsent({ userId, state: 'allowed', expectedRevision: 0, source: 'account', now: later })
+    await recordRetentionActivity(userId, { actionKind: 'journal', now: new Date(start) })
+    assert.equal((await db.client.execute('SELECT count(*) n FROM billing_analytics_outbox')).rows[0]?.n, 0)
+    assert.equal((await db.client.execute('SELECT last_action_at FROM retention_activity_state')).rows[0]?.last_action_at, start, 'operational ledger still records pre-consent work')
+    await recordRetentionActivity(userId, { actionKind: 'journal', now: new Date(later) })
+    assert.equal((await db.client.execute('SELECT occurred_at FROM billing_analytics_outbox')).rows[0]?.occurred_at, later)
+    await updateAnalyticsConsent({ userId, state: 'denied', expectedRevision: 1, source: 'account', now: '2026-09-13T02:00:00.000Z' })
+    await assert.rejects(updateAnalyticsConsent({ userId, state: 'allowed', expectedRevision: 2, source: 'anonymous' }), (reason: any) => reason.statusCode === 409)
+    const resumed = '2026-09-13T04:00:00.000Z'
+    await updateAnalyticsConsent({ userId, state: 'allowed', expectedRevision: 2, source: 'account', now: resumed })
+    await enqueueBillingAnalytics(userId, 'retention_action_completed', 'gap-action', { action_kind: 'habit' }, '2026-09-13T03:00:00.000Z')
+    assert.equal((await db.client.execute("SELECT count(*) n FROM billing_analytics_outbox WHERE dedupe_key='gap-action'")).rows[0]?.n, 0)
+    for (const [index, stamp] of [resumed, '2026-09-13T05:00:00.000Z', '2026-09-13T06:00:00.000Z'].entries()) {
+      await db.client.execute({ sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at) VALUES (?,?,'private','2020-01-01','day',0,'none','violet',?,?)`, args: [`delayed-${index}`, userId, stamp, stamp] })
+    }
+    assert.equal(await recordAnalyticsStoryThreshold(userId, new Date(resumed)), false)
+    assert.equal(await recordAnalyticsStoryThreshold(userId, new Date('2026-09-13T06:00:00.000Z')), true)
+    assert.equal((await db.client.execute('SELECT story_threshold_at FROM account_analytics_measurement')).rows[0]?.story_threshold_at, '2026-09-13T06:00:00.000Z')
+    for (const key of ['too-old', 'attempt-cap']) await enqueueBillingAnalytics(userId, 'day_logged', key, { source: 'journal' })
+    await db.client.execute("UPDATE billing_analytics_outbox SET created_at='2020-01-01T00:00:00.000Z' WHERE dedupe_key='too-old'")
+    await db.client.execute("UPDATE billing_analytics_outbox SET status='processing',attempts=10,lease_expires_at='2020-01-01T00:00:00.000Z' WHERE dedupe_key='attempt-cap'")
+    assert.deepEqual(await claimBillingAnalytics(), [])
+    assert.ok((await db.client.execute("SELECT status,properties_json FROM billing_analytics_outbox WHERE dedupe_key IN ('too-old','attempt-cap')")).rows.every(row => row.status === 'discarded' && row.properties_json === '{}'))
+    setRuntimeConfigForTesting({ public: { analytics: { enabled: false }, posthog: { publicKey: 'key' } } })
+    assert.equal(await initializeAnalyticsMeasurement({ userId, verifiedSignupAt: start, signupHandshake: true }), false)
+    assert.equal((await db.client.execute('SELECT verified_signup_at FROM account_analytics_measurement')).rows[0]?.verified_signup_at, null)
+  } finally { setRuntimeConfigForTesting(null); db.close() }
+})
+
+test('daily usage batches select consenting accounts before the limit', async () => {
+  const db = await analyticsDb()
+  setRuntimeConfigForTesting({ public: { analytics: { enabled: true }, posthog: { publicKey: 'key' } } })
+  const stamp = '2026-01-01T00:00:00.000Z'
+  try {
+    for (const userId of ['a-denied', 'b-allowed']) {
+      await db.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,'active',0,?,?)`, args: [userId, stamp, stamp] })
+      await db.client.execute({ sql: `INSERT INTO billing_access_projection(user_id,environment,plan,policy_version,media_accounting_state,updated_at) VALUES (?,'sandbox','free',1,'ready',?)`, args: [userId, stamp] })
+      await updateAnalyticsConsent({ userId, state: userId === 'a-denied' ? 'denied' : 'allowed', expectedRevision: 0, source: 'account', now: stamp })
+    }
+    await enqueueDailyBillingUsage(1)
+    assert.deepEqual((await db.client.execute("SELECT user_id FROM billing_analytics_outbox WHERE event_name='billing_usage_snapshot'")).rows, [{ user_id: 'b-allowed' }])
+  } finally { setRuntimeConfigForTesting(null); db.close() }
+})
+
 test('activation is order-independent at 168 hours and rejects an expired or empty cohort', async () => {
   const db = await analyticsDb()
   setRuntimeConfigForTesting({
@@ -660,7 +869,7 @@ test('server analytics final transport keeps only safe properties and opaque UUI
     assert.equal(body.uuid, body.properties.$insert_id)
     assert.deepEqual(body.properties, {
       token: 'public-test-key', distinct_id: userId, $insert_id: body.uuid,
-      $lib: 'tracker-app-server', source: 'journal'
+      $lib: 'tracker-app-server', $geoip_disable: true, source: 'journal'
     })
     assert.equal((await deliverBillingAnalyticsEvent(
       'person@example.test', 'day_logged', 'another-id', { source: 'journal' }, now
@@ -728,6 +937,10 @@ test('Sentry tunnel rebuilds one bounded event and always targets the configured
     const unsupported = event({ body: serializeEnvelope(transaction) as any, headers: { 'cf-connecting-ip': '203.0.113.9' } })
     assert.equal(await sentryTunnelHandler(unsupported.event), 'Unsupported envelope')
     assert.equal(unsupported.response.statusCode, 400)
+    const disguised = event({ body: serializeEnvelope(createEnvelope<any>({}, [[{ type: 'event' }, { type: 'transaction', transaction: canary }]])) as any,
+      headers: { 'cf-connecting-ip': '203.0.113.9' } })
+    assert.equal(await sentryTunnelHandler(disguised.event), 'Invalid event')
+    assert.equal(disguised.response.statusCode, 400)
     const oversize = event({ body: new Uint8Array(), headers: {
       'cf-connecting-ip': '203.0.113.9', 'content-length': String(256 * 1024 + 1)
     } })

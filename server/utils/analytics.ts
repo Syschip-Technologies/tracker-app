@@ -82,6 +82,7 @@ export async function deliverBillingAnalyticsEvent(
       distinct_id: userId,
       $insert_id: deliveryId,
       $lib: 'tracker-app-server',
+      $geoip_disable: true,
       ...sanitizeAnalyticsProperties(eventName, properties, policy)
     },
     timestamp: occurredAt
@@ -107,6 +108,7 @@ export async function captureServerAnalyticsEvent(
       token,
       distinct_id: userId,
       $lib: 'tracker-app-server',
+      $geoip_disable: true,
       ...sanitizeAnalyticsProperties(eventName, properties, policy)
     },
     timestamp: new Date().toISOString()

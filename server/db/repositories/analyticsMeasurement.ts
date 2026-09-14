@@ -1,10 +1,18 @@
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, eq, gte, lte, sql } from 'drizzle-orm'
 import { getDb } from '../client'
 import { accountAnalyticsMeasurement, analyticsConsent, storyEvents, storyPhases } from '../schema'
 import { enqueueBillingAnalytics } from './billingAnalytics'
 import { isAnalyticsAllowed } from './analyticsConsent'
+import { useRuntimeConfig } from '#imports'
+import { sanitizeAnalyticsProperties } from '~~/lib/domain/analytics'
+import { analyticsPolicyFromRuntime } from '~~/lib/domain/analyticsTransport'
 
 const ACTIVATION_WINDOW_MS = 168 * 60 * 60_000
+
+async function measurementAllowed(userId: string) {
+  const config = useRuntimeConfig()
+  return Boolean(config.public.analytics?.enabled && config.public.posthog?.publicKey) && await isAnalyticsAllowed(userId)
+}
 
 function validTimestamp(value: string | null | undefined) {
   return Boolean(value && Number.isFinite(Date.parse(value)))
@@ -14,19 +22,20 @@ function storyCountBand(count: number) {
   return count >= 8 ? '8+' : count >= 4 ? '4-7' : count >= 3 ? '3' : undefined
 }
 
-async function observedStoryCount(userId: string, observedFromAt: string) {
+async function observedStoryCount(userId: string, observedFromAt: string, occurredAt?: string) {
   const [events, phases] = await Promise.all([
     getDb().select({ count: sql<number>`count(*)` }).from(storyEvents)
-      .where(and(eq(storyEvents.userId, userId), gte(storyEvents.createdAt, observedFromAt))).get(),
+      .where(and(eq(storyEvents.userId, userId), gte(storyEvents.createdAt, observedFromAt),
+        occurredAt ? lte(storyEvents.createdAt, occurredAt) : undefined)).get(),
     getDb().select({ count: sql<number>`count(*)` }).from(storyPhases)
-      .where(and(eq(storyPhases.userId, userId), gte(storyPhases.createdAt, observedFromAt))).get()
+      .where(and(eq(storyPhases.userId, userId), gte(storyPhases.createdAt, observedFromAt),
+        occurredAt ? lte(storyPhases.createdAt, occurredAt) : undefined)).get()
   ])
   return Number(events?.count ?? 0) + Number(phases?.count ?? 0)
 }
 
 async function evaluateActivation(userId: string, now = new Date()) {
-  void now
-  if (!await isAnalyticsAllowed(userId)) return false
+  if (!await measurementAllowed(userId)) return false
   const row = await getDb().select().from(accountAnalyticsMeasurement)
     .where(eq(accountAnalyticsMeasurement.userId, userId)).get()
   if (!row || row.activatedAt || row.cohortEligible !== 1 || !validTimestamp(row.verifiedSignupAt)
@@ -43,10 +52,10 @@ async function evaluateActivation(userId: string, now = new Date()) {
   await enqueueBillingAnalytics(userId, 'activation_completed', `activation:v1:${userId}`, {
     activation_version: 1,
     hours_to_activation: Math.min(168, Math.max(0, Math.round(elapsed / 3_600_000))),
-    story_count_band: storyCountBand(count)
+    story_count_band: storyCountBand(Math.max(3, count))
   }, activatedAt)
   const activated = await getDb().update(accountAnalyticsMeasurement).set({ activatedAt, updatedAt: now.toISOString() })
-    .where(and(eq(accountAnalyticsMeasurement.userId, userId), sql`${accountAnalyticsMeasurement.activatedAt} IS NULL`))
+    .where(and(eq(accountAnalyticsMeasurement.userId, userId), eq(accountAnalyticsMeasurement.consentRevision, row.consentRevision), sql`${accountAnalyticsMeasurement.activatedAt} IS NULL`))
     .returning({ activatedAt: accountAnalyticsMeasurement.activatedAt }).get()
   if (!activated) return false
   return true
@@ -59,7 +68,8 @@ export async function initializeAnalyticsMeasurement(input: {
   signupHandshake?: boolean
   now?: Date
 }) {
-  if (!await isAnalyticsAllowed(input.userId)) return false
+  if (!await measurementAllowed(input.userId)) return false
+  const acquisition = sanitizeAnalyticsProperties('signup_completed', input.acquisition, analyticsPolicyFromRuntime(useRuntimeConfig()))
   const now = input.now ?? new Date()
   const [row, consent] = await Promise.all([
     getDb().select().from(accountAnalyticsMeasurement)
@@ -75,40 +85,42 @@ export async function initializeAnalyticsMeasurement(input: {
   const cohortEligible = Boolean(input.signupHandshake
     && consent.source === 'anonymous' && age >= 0 && age <= ACTIVATION_WINDOW_MS)
   const update = {
-    verifiedSignupAt: row.verifiedSignupAt ?? input.verifiedSignupAt,
-    cohortEligible: row.cohortEligible === 1 || cohortEligible ? 1 : 0,
-    acquisitionSource: row.acquisitionSource ?? input.acquisition?.source ?? null,
-    acquisitionMedium: row.acquisitionMedium ?? input.acquisition?.medium ?? null,
-    acquisitionCampaign: row.acquisitionCampaign ?? input.acquisition?.campaign ?? null,
+    verifiedSignupAt: sql`COALESCE(${accountAnalyticsMeasurement.verifiedSignupAt},${input.verifiedSignupAt})`,
+    cohortEligible: sql`MAX(${accountAnalyticsMeasurement.cohortEligible},${cohortEligible ? 1 : 0})`,
+    acquisitionSource: sql`COALESCE(${accountAnalyticsMeasurement.acquisitionSource},${acquisition.source ?? null})`,
+    acquisitionMedium: sql`COALESCE(${accountAnalyticsMeasurement.acquisitionMedium},${acquisition.medium ?? null})`,
+    acquisitionCampaign: sql`COALESCE(${accountAnalyticsMeasurement.acquisitionCampaign},${acquisition.campaign ?? null})`,
     updatedAt: now.toISOString()
   }
   await getDb().update(accountAnalyticsMeasurement).set(update)
-    .where(eq(accountAnalyticsMeasurement.userId, input.userId)).run()
+    .where(and(eq(accountAnalyticsMeasurement.userId, input.userId), eq(accountAnalyticsMeasurement.consentRevision, row.consentRevision))).run()
   if (!row.signupEmittedAt && cohortEligible && input.signupHandshake) {
-    await enqueueBillingAnalytics(input.userId, 'signup_completed', `signup:${input.userId}`, input.acquisition, input.verifiedSignupAt!)
+    await enqueueBillingAnalytics(input.userId, 'signup_completed', `signup:${input.userId}`, acquisition, input.verifiedSignupAt!)
     await getDb().update(accountAnalyticsMeasurement).set({ signupEmittedAt: now.toISOString(), updatedAt: now.toISOString() })
-      .where(and(eq(accountAnalyticsMeasurement.userId, input.userId), sql`${accountAnalyticsMeasurement.signupEmittedAt} IS NULL`)).run()
+      .where(and(eq(accountAnalyticsMeasurement.userId, input.userId), eq(accountAnalyticsMeasurement.consentRevision, row.consentRevision), sql`${accountAnalyticsMeasurement.signupEmittedAt} IS NULL`)).run()
   }
   await evaluateActivation(input.userId, now)
   return true
 }
 
 export async function recordAnalyticsStoryThreshold(userId: string, occurredAt = new Date()) {
-  if (!await isAnalyticsAllowed(userId)) return false
+  if (!await measurementAllowed(userId)) return false
   const row = await getDb().select().from(accountAnalyticsMeasurement)
     .where(eq(accountAnalyticsMeasurement.userId, userId)).get()
-  if (!row || row.storyThresholdAt) return false
-  const count = await observedStoryCount(userId, row.observedFromAt)
+  if (!row || (row.storyThresholdAt && row.storyThresholdAt <= occurredAt.toISOString())
+    || occurredAt.toISOString() < row.observedFromAt) return false
+  const count = await observedStoryCount(userId, row.observedFromAt, occurredAt.toISOString())
   if (count < 3) return false
   const timestamp = occurredAt.toISOString()
   await getDb().update(accountAnalyticsMeasurement).set({ storyThresholdAt: timestamp, updatedAt: timestamp })
-    .where(and(eq(accountAnalyticsMeasurement.userId, userId), sql`${accountAnalyticsMeasurement.storyThresholdAt} IS NULL`)).run()
+    .where(and(eq(accountAnalyticsMeasurement.userId, userId), eq(accountAnalyticsMeasurement.consentRevision, row.consentRevision),
+      sql`(${accountAnalyticsMeasurement.storyThresholdAt} IS NULL OR ${accountAnalyticsMeasurement.storyThresholdAt}>${timestamp})`)).run()
   await evaluateActivation(userId, occurredAt)
   return true
 }
 
 export async function recordAnalyticsQualifyingAction(userId: string, occurredAt = new Date()) {
-  if (!await isAnalyticsAllowed(userId)) return false
+  if (!await measurementAllowed(userId)) return false
   const timestamp = occurredAt.toISOString()
   await getDb().run(sql`UPDATE account_analytics_measurement SET
     qualifying_action_at=CASE WHEN qualifying_action_at IS NULL OR qualifying_action_at>${timestamp} THEN ${timestamp} ELSE qualifying_action_at END,
@@ -119,12 +131,12 @@ export async function recordAnalyticsQualifyingAction(userId: string, occurredAt
 }
 
 export async function recordAnalyticsStoryView(userId: string, occurrenceId: string, source: 'story', now = new Date()) {
-  if (!await isAnalyticsAllowed(userId)) return false
+  if (!await measurementAllowed(userId)) return false
   let row = await getDb().select().from(accountAnalyticsMeasurement)
     .where(eq(accountAnalyticsMeasurement.userId, userId)).get()
   const timestamp = now.toISOString()
   if (!row) return false
-  let count = await observedStoryCount(userId, row.observedFromAt)
+  const count = await observedStoryCount(userId, row.observedFromAt)
   await enqueueBillingAnalytics(userId, 'story_viewed', `story-view:${userId}:${occurrenceId}`, {
     source, occurrence_id: occurrenceId, story_count_band: storyCountBand(count)
   }, timestamp)
@@ -138,7 +150,7 @@ export async function recordAnalyticsStoryView(userId: string, occurrenceId: str
   await getDb().run(sql`UPDATE account_analytics_measurement SET
     story_viewed_at=CASE WHEN story_viewed_at IS NULL OR story_viewed_at>${timestamp} THEN ${timestamp} ELSE story_viewed_at END,
     updated_at=CASE WHEN updated_at<${timestamp} THEN ${timestamp} ELSE updated_at END
-    WHERE user_id=${userId} AND story_threshold_at IS NOT NULL AND story_threshold_at<=${timestamp}`)
+    WHERE user_id=${userId} AND consent_revision=${row.consentRevision} AND story_threshold_at IS NOT NULL AND story_threshold_at<=${timestamp}`)
   await evaluateActivation(userId, now)
   return true
 }

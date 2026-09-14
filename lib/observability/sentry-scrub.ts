@@ -153,6 +153,7 @@ export function sanitizeSentryBreadcrumb(breadcrumb: SentryValue | null | undefi
 
 export function sanitizeSentryEvent(event: SentryValue | null | undefined) {
   if (!event || typeof event !== 'object') return null
+  if (event.type !== undefined && event.type !== 'error') return null
   const tags = sanitizeTags(event.tags)
   const values = Array.isArray(event.exception?.values)
     ? event.exception.values.slice(0, 4).map((item: SentryValue) => ({

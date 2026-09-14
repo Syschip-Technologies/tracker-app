@@ -38,7 +38,7 @@ export async function captureNotificationAttributedAction(userId: string, action
     action_kind: actionKind,
     occurrence_id: occurrence.id,
     delay_ms: Math.max(0, now.getTime() - Date.parse(occurrence.openedAt))
-  }).catch(() => undefined)
+  }, now.toISOString()).catch(() => undefined)
   return true
 }
 
@@ -138,10 +138,10 @@ export async function recordRetentionActivity(
   }).from(retentionActivityState).where(eq(retentionActivityState.userId, userId)).get()
   const recorded = input.actionKind ? current?.lastActionAt === nowText : current?.lastForegroundAt === nowText
   if (input.actionKind) {
-    await Promise.all([
+    await Promise.allSettled([
       captureNotificationAttributedAction(userId, input.actionKind, now),
       enqueueBillingAnalytics(userId, 'retention_action_completed',
-        `retention-action:${userId}:${input.actionKind}:${nowText}`, { action_kind: input.actionKind }).catch(() => undefined)
+        `retention-action:${userId}:${input.actionKind}:${nowText}`, { action_kind: input.actionKind }, nowText).catch(() => undefined)
     ])
   }
   return recorded ? { recorded: true, localDate: day } : { recorded: false, coalesced: true }

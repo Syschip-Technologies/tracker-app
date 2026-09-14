@@ -22,7 +22,7 @@ export function analyticsPolicyFromRuntime(config: any): AnalyticsPropertyPolicy
 
 function protocolFields(payload: any, projectKey?: string): {
   uuid?: string
-  properties: Record<string, string>
+  properties: Record<string, string | boolean>
 } {
   const uuid = isOpaqueAnalyticsId(payload?.uuid) ? payload.uuid : undefined
   const token = projectKey && payload?.properties?.token === projectKey ? projectKey : undefined
@@ -33,7 +33,9 @@ function protocolFields(payload: any, projectKey?: string): {
     ...(uuid ? { uuid } : {}),
     properties: {
       ...(token ? { token } : {}),
-      ...(deviceId ? { $device_id: deviceId } : {})
+      ...(deviceId ? { $device_id: deviceId } : {}),
+      ...(typeof payload?.properties?.$process_person_profile === 'boolean'
+        ? { $process_person_profile: payload.properties.$process_person_profile } : {})
     }
   }
 }

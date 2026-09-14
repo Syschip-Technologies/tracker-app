@@ -1,6 +1,6 @@
 # Production security review
 
-This is the T0032 launch-baseline review, not a certification. It records source evidence and focused isolated regressions as of 2026-09-13. Deployed provider settings, edge behavior, and recovery exercises still require the human qualification in [`production-security-operations.md`](./production-security-operations.md).
+This is the T0032 launch-baseline review, not a certification. It records source evidence and focused isolated regressions as of 2026-09-14. Deployed provider settings, edge behavior, and recovery exercises still require the human qualification in [`production-security-operations.md`](./production-security-operations.md).
 
 ## Common boundaries
 
@@ -62,3 +62,26 @@ The inventory command `find server/api -type f` discovers 145 handlers and no `s
 | Deferred | E2EE, pinning, jailbreak/root controls, SIEM, broad dependency upgrades | Deliberately outside the resolved ticket scope; server-readable data and provider limits are disclosed | Revisit only with a concrete threat/product requirement |
 
 The focused command proves isolated code contracts, not deployed qualification. It does not use live users, production data, provider APIs, remote databases, browser formatting inspection, or a security scanner.
+
+## Completion review corrections (2026-09-14)
+
+The existing ownership, separate revisioned consent, strict telemetry schemas, and durable outbox approach remains the implementation boundary. The completion review corrected these concrete gaps:
+
+- **Snapshot import regression:** raw SQL used `days.text` although Drizzle maps the property to `days.summary`. Corrected both insert and conflict-update columns. The table-driven A/B suite now exercises real journal, habit parent/child/bulk/order, Story phase/event/draft, Life Setup draft, media rollback/order, and snapshot owners, checking foreign rows and storage-cleanup records remain unchanged. Existing account-data tests cover export/deletion ownership and storage effects.
+- **Identity and consent:** installed PostHog `identify()` was disabled by `person_profiles: 'never'`. Explicit-only identification now survives the final property boundary, while arbitrary person properties do not. Refresh preserves an allowed anonymous identifier until signup; account switches clear it. Signup handshakes send only acquisition codes, not the local capture timestamp, and auth pages no longer duplicate the session owner's handshake. Stale saves/handshakes, storage failure, consumed anonymous choices, failed-denial CAS retries, foreground refresh, native background/resume, and late native-listener disposal have behavioral regressions.
+- **SDK delivery:** optional client events use one online attempt. The installed SDK can otherwise enqueue a failed in-flight request after opt-out. The small existing SDK boundary guards its retry entry point; a test uses the installed `PostHog.identify` and `RetryQueue`, so dependency upgrades must requalify this internal contract. Requests already sent cannot be recalled.
+- **Durable measurement:** queue insertion rechecks consent/lifecycle in the SQL statement, including billing reconciliation and its global switch/configuration allowlists. Original action/notification occurrence time survives delayed processing; pre-consent and revoked-period facts remain unobserved. Threshold calculation excludes Story rows created after the historical action, and revision-fenced updates preserve earliest facts. Measurement honors global-off. Retry age/attempt limits apply before claims as well as after failures; terminal cleanup retains payload-free dedupe tombstones. Daily batches filter eligible users before applying their limit.
+- **Request and telemetry edges:** empty/malformed Authorization cannot fall back to cookies; native-origin protected reads require bearer authority; auth failures receive no-store. All four Life Setup create/process/patch/commit paths use the shared AI burst binding, leaving discard/cleanup accessible. Sentry rejects unsupported event types even inside an error envelope. Client/server PostHog transport explicitly disables IP/GeoIP enrichment.
+
+Verification: `./scripts/test-security-privacy` runs the security core, client consent/native lifecycle, account-data, billing, Life Setup, and notification/retention suites against isolated SQLite and stubbed external services. UI templates/styles are unchanged by this review; existing deterministic UI contract checks remain in the focused command. No landing gate, lint/typecheck, browser, sync, PR, deploy, or production migration is part of this review. Human staging/vendor/edge inspection and the documented recovery/media-backup signoff remain launch conditions.
+
+Review change inventory (relative to the worker's completed implementation):
+
+Final local result: **221 tests passed, 0 failed** (18 security core, 7 consent/native lifecycle, 43 account-data, 43 billing, 57 Life Setup, 53 notification/retention). The slot server log showed no new relevant errors during the review. Capacitor guidance informed lazy native listener registration, background suspension, and cleanup of listeners resolving after disposal; no plugin upgrade or native sync was introduced.
+
+- Client consent/identity: `app/composables/useAnalytics.ts`, `app/composables/useAnalyticsConsent.ts`, `app/plugins/analytics.client.ts`, `app/plugins/observability-user.client.ts`, `app/utils/analyticsClientControl.ts`, `app/pages/login.vue`, `app/pages/confirm.vue`.
+- Shared transports: `lib/domain/analyticsTransport.ts`, `lib/observability/sentry-scrub.ts`.
+- Server owners: `server/db/repositories/analyticsConsent.ts`, `analyticsMeasurement.ts`, `appData.ts`, `billing.ts`, `billingAnalytics.ts`, `retentionActivity.ts`; `server/utils/auth.ts`, `analytics.ts`, `billingAnalyticsDelivery.ts`.
+- Life Setup handlers: `server/api/story/ingestions/index.post.ts`, `server/api/story/ingestions/[id]/index.patch.ts`, `server/api/story/ingestions/[id]/commit.post.ts`.
+- Verification: `scripts/test-security-privacy`, `tests/security-privacy.test.ts`, `tests/analytics-consent-client.test.ts`, `tests/billing.test.ts`.
+- Documentation: this review, `docs/production-security-operations.md`, `docs/lean-analytics.md`. No new dependency, migration, native project configuration, UI template, or style change was needed.
