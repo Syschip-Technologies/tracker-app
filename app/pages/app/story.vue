@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
-import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
-import { dateKeySchema } from '~~/lib/domain/appData';
 import { buildStoryExampleEvent, buildStoryExamplePhase } from '~~/lib/domain/firstLoadExamples';
 import type { StoryEvent, StoryEventCreateInput, StoryEventMediaItem, StoryEventUpdateInput, StoryPhase, StoryPhaseCreateInput, StoryPhaseUpdateInput } from '~~/lib/domain/story';
 import type { StoryIngestionItem } from '~~/lib/domain/storyIngestion';
@@ -186,7 +184,10 @@ const lifeSetup = useStoryLifeSetup({
   }
 });
 const lifeSetupBillingCommitProblem = computed(() => billingMutationProblem(lifeSetup.lastCommitError.value));
-const { data: hydratedLifeSetupCapabilities } = useAsyncData(
+const {
+  data: hydratedLifeSetupCapabilities,
+  pending: lifeSetupCapabilitiesPending
+} = useAsyncData(
   'page:story:life-setup-capabilities',
   () => lifeSetup.loadCapabilities(),
   { lazy: true }
@@ -196,6 +197,10 @@ watch(hydratedLifeSetupCapabilities, (value) => {
 }, { immediate: true });
 const lifeSetupCanOpen = computed(() => !!lifeSetup.capabilities.value?.available || !!lifeSetup.capabilities.value?.activeDraft);
 const lifeSetupHasDraft = computed(() => !!lifeSetup.capabilities.value?.activeDraft);
+const initialLifeSetupAvailable = computed(() => (
+  lifeSetupHasDraft.value
+  || (!!lifeSetup.capabilities.value?.available && !lifeSetupDismissed.value)
+));
 const showLifeSetupInvitation = computed(() => dataReady.value
   && phases.value.length === 0
   && events.value.length === 0
@@ -263,7 +268,13 @@ const handleLifeSetupReplaceSource = async (items: StoryIngestionItem[]) => {
 };
 const lifeSetupFlowRef = ref<{ requestClose: () => Promise<void>; discardRecording: () => Promise<void> } | null>(null);
 let lifeSetupOfferedTracked = false;
-watch(showLifeSetupInvitation, (offered) => {
+const lifeSetupOfferVisible = computed(() => showLifeSetupInvitation.value || (
+  !birthDateReady.value
+  && !prefsLoading.value
+  && !lifeSetupCapabilitiesPending.value
+  && initialLifeSetupAvailable.value
+));
+watch(lifeSetupOfferVisible, (offered) => {
   if (offered && !lifeSetupOfferedTracked) {
     lifeSetupOfferedTracked = true;
     captureAnalytics('life_setup_offered', { platform: lifeSetupPlatform.value });
@@ -741,46 +752,6 @@ watch(eventModalOpen, (isOpen) => {
   clearMemoryDetailsDraft();
 });
 
-// Setup form (only shown until birthdate is set)
-const formBirthDate = ref<string>(storyBirthDate.value ?? '');
-const formError = ref<string | null>(null);
-const didAttemptSubmit = ref(false);
-const maxBirthDateIso = computed(() => {
-  const now = new Date();
-  const y = String(now.getFullYear()).padStart(4, '0');
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-});
-const minBirthDateIso = '1900-01-01';
-
-const setupSchema = z.object({
-  birthDate: dateKeySchema.refine((d) => d <= maxBirthDateIso.value, {
-    message: 'Birth date cannot be in the future'
-  })
-});
-
-const birthDateInvalid = computed(() => {
-  if (!didAttemptSubmit.value) return false;
-  return !setupSchema.shape.birthDate.safeParse(formBirthDate.value).success;
-});
-
-const handleConfirm = () => {
-  didAttemptSubmit.value = true;
-  formError.value = null;
-
-  const parsed = setupSchema.safeParse({
-    birthDate: formBirthDate.value
-  });
-  if (!parsed.success) {
-    formError.value = parsed.error.issues[0]?.message ?? 'Invalid values';
-    return;
-  }
-
-  setStoryBirthDate(parsed.data.birthDate);
-  void persistNow();
-};
-
 const mobileInitialKind = computed<'memory' | 'phase' | null>(() => {
   const source = firstQueryValue(route.query.source);
   return source === 'event' ? 'memory' : source === 'phase' ? 'phase' : null;
@@ -910,9 +881,28 @@ const dismissMobileStoryDetailPrompt = async (selection: Exclude<MobileStorySele
   return updated;
 };
 
-const saveMobileBirthDate = async (date: string) => {
+const saveInitialBirthDate = async (date: string) => {
+  const saved = await persistNow({ storyBirthDate: date });
+  if (!saved) {
+    throw new Error('Could not save your birth date. Check your connection and try again.');
+  }
   setStoryBirthDate(date);
-  await persistNow();
+  await loadStory({ force: true, throwOnError: true });
+};
+const completeWebInitialSetup = async (date: string, path: 'guided' | 'manual') => {
+  await saveInitialBirthDate(date);
+  if (path === 'manual') {
+    openCreateEvent(todayKey());
+    return;
+  }
+  await openLifeSetup();
+  if (!lifeSetup.open.value) {
+    toast.add({
+      title: 'Could not open Life Setup',
+      description: lifeSetup.error.value ?? 'Please try again from Add to My Story.',
+      color: 'error'
+    });
+  }
 };
 const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
   await clearCategoryReferences(categoryIds);
@@ -931,12 +921,12 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :show-stats="storyShowStats"
         :progress-mode="mobileStoryProgressMode"
         :card-accent-mode="storyCardAccentMode"
-        :life-setup-available="lifeSetup.capabilities.value?.available ?? false"
+        :life-setup-available="initialLifeSetupAvailable"
         :life-setup-resume="lifeSetupHasDraft"
         :show-life-setup-invitation="showLifeSetupInvitation"
         :development-reset-available="developmentResetAvailable"
         :week-starts-on="weekStartsOn"
-        :loading="(prefsLoading && !birthDateReady) || storyLoading || storyWaitingForData"
+        :loading="(prefsLoading && !birthDateReady) || (!birthDateReady && lifeSetupCapabilitiesPending) || storyLoading || storyWaitingForData"
         :error="storyLoadError"
         :example="!!storyExample"
         :initial-kind="mobileInitialKind"
@@ -946,7 +936,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :save-item="saveMobileStoryItem"
         :delete-item="deleteMobileStoryItem"
         :dismiss-detail-prompt="dismissMobileStoryDetailPrompt"
-        :save-birth-date="saveMobileBirthDate"
+        :save-birth-date="saveInitialBirthDate"
         :retry="() => loadStory({ force: true })"
         :clear-category-references="clearMobileStoryCategoryReferences"
         @dismiss-example="dismissExample('story')"
@@ -979,7 +969,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
       </template>
 
       <div>
-        <div v-if="prefsLoading && !birthDateReady" class="px-4 sm:px-6 lg:px-8 py-8">
+        <div v-if="!birthDateReady && (prefsLoading || lifeSetupCapabilitiesPending)" class="px-4 sm:px-6 lg:px-8 py-8">
           <div class="space-y-4">
             <USkeleton class="app-skeleton h-6 w-44" />
             <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
@@ -990,56 +980,15 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 
         <div
           v-else-if="!birthDateReady"
-          class="flex items-center justify-center"
+          class="flex items-center justify-center px-4 py-8 sm:px-6 lg:px-8"
           style="min-height: calc(100dvh - var(--app-header-h, 56px) - 1.5rem);"
         >
-          <UCard
-            class="w-full max-w-xl text-center"
-            :ui="{
-              root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
-              header: 'px-6 pt-6 pb-3 sm:px-7 sm:pt-7',
-              body: 'px-6 py-4 sm:px-7',
-              footer: 'px-6 py-4 sm:px-7 sm:py-5'
-            }"
-          >
-            <template #header>
-              <div class="space-y-2">
-                <h1 class="font-display text-2xl font-semibold tracking-tight text-highlighted">Set up My Story</h1>
-                <p class="mx-auto max-w-md text-sm text-muted leading-relaxed">
-                  Add your birth date to anchor your timeline.
-                </p>
-              </div>
-            </template>
-
-            <div class="space-y-4">
-              <div class="flex justify-center">
-                <div class="flex flex-col items-center space-y-2">
-                  <div class="text-sm font-medium text-default">Date of Birth</div>
-                  <DatePopoverPicker
-                    v-model="formBirthDate"
-                    :week-starts-on="weekStartsOn"
-                    size="md"
-                    trigger-class="!w-36"
-                    overlay-gap-class="gap-1.5 -translate-x-1"
-                    :min="minBirthDateIso"
-                    :max="maxBirthDateIso"
-                    :invalid="birthDateInvalid"
-                    aria-label="Select date of birth"
-                  />
-                </div>
-              </div>
-
-              <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
-            </div>
-
-            <template #footer>
-              <div class="flex min-h-10 items-center justify-center">
-                <AppButton class="px-6" @click="handleConfirm">
-                  Confirm
-                </AppButton>
-              </div>
-            </template>
-          </UCard>
+          <StoryInitialSetup
+            :week-starts-on="weekStartsOn"
+            :life-setup-available="initialLifeSetupAvailable"
+            :life-setup-resume="lifeSetupHasDraft"
+            :complete="completeWebInitialSetup"
+          />
         </div>
 
         <div
