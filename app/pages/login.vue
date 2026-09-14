@@ -27,9 +27,6 @@ const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
 const analyticsConsent = useAnalyticsConsent();
-const analyticsAcquisition = useAnalyticsAcquisition();
-const { identifyUser } = useAnalytics();
-const appApi = useAppApi();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
@@ -70,14 +67,9 @@ const activeTab = ref(0);
 const runtimePlatform = ref<'ios' | 'android' | 'web' | 'unknown'>('unknown');
 
 const trackSignupCandidate = async (userId: string | null | undefined) => {
-  if (!userId) return;
-  if (analyticsConsent.ownerId.value !== userId) await analyticsConsent.refreshAccount(userId);
+  // Session synchronization owns identity and the measurement handshake.
+  if (!userId || analyticsConsent.ownerId.value !== userId) return;
   await analyticsConsent.adoptAnonymousChoiceForSignup();
-  identifyUser(userId);
-  await appApi.fetchApi('/api/analytics/session', {
-    method: 'POST',
-    body: { mode: 'session', acquisition: analyticsAcquisition.read() ?? undefined }
-  }).catch(() => undefined);
 };
 
 watchEffect(() => {

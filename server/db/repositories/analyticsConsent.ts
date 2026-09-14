@@ -31,6 +31,9 @@ export async function updateAnalyticsConsent(input: {
   expectedRevision: number
   now?: string
 }) {
+  if (input.source === 'anonymous' && input.expectedRevision !== 0) {
+    throw createError({ statusCode: 409, statusMessage: 'Anonymous preference could not be linked' })
+  }
   const now = input.now ?? new Date().toISOString()
   const nextRevision = input.expectedRevision + 1
   const write = input.expectedRevision === 0

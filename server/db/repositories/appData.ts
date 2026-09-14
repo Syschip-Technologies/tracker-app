@@ -451,9 +451,9 @@ export async function saveAppData(userId: string, payload: unknown) {
     });
     statements.push({
       sql: `INSERT INTO days
-        (date, text, journal_entry, color, status_selections_json, tag_ids_json, created_at, updated_at, user_id)
+        (date, summary, journal_entry, color, status_selections_json, tag_ids_json, created_at, updated_at, user_id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(user_id, date) DO UPDATE SET text=excluded.text, journal_entry=excluded.journal_entry,
+        ON CONFLICT(user_id, date) DO UPDATE SET summary=excluded.summary, journal_entry=excluded.journal_entry,
           color=excluded.color, status_selections_json=excluded.status_selections_json,
           tag_ids_json=excluded.tag_ids_json, updated_at=excluded.updated_at`,
       params: [day.date, day.text ?? '', day.journalEntry ?? null, metadata.color,

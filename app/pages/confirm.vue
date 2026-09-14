@@ -8,10 +8,7 @@ definePageMeta({
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
-const { identifyUser } = useAnalytics();
 const analyticsConsent = useAnalyticsConsent();
-const analyticsAcquisition = useAnalyticsAcquisition();
-const appApi = useAppApi();
 const { ready: authBootstrapReady } = useAuthBootstrap();
 const route = useRoute();
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
@@ -34,7 +31,6 @@ const goToSignUp = () => {
     }
   });
 };
-const trackedSignupCompletionKeys = new Set<string>();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 
 const isInvalidSessionError = (value: unknown) => {
@@ -140,24 +136,8 @@ const recoveryRedirectTarget = computed(() =>
 );
 
 const trackSignupCompleted = async (userId: string | null | undefined) => {
-  if (!isFromSignup.value || !userId) {
-    return;
-  }
-
-  const storageKey = `analytics:signup-completed:${userId}`;
-  if (trackedSignupCompletionKeys.has(userId) || sessionStorage.getItem(storageKey) === '1') {
-    return;
-  }
-
-  trackedSignupCompletionKeys.add(userId);
-  sessionStorage.setItem(storageKey, '1');
-  if (analyticsConsent.ownerId.value !== userId) await analyticsConsent.refreshAccount(userId);
+  if (!userId || analyticsConsent.ownerId.value !== userId) return;
   await analyticsConsent.adoptAnonymousChoiceForSignup();
-  identifyUser(userId);
-  await appApi.fetchApi('/api/analytics/session', {
-    method: 'POST',
-    body: { mode: 'session', acquisition: analyticsAcquisition.read() ?? undefined }
-  }).catch(() => undefined);
 };
 
 // State management

@@ -1545,7 +1545,7 @@ test('client reconciliation refresh is coalesced per account', async () => {
   } finally { db.close(); }
 });
 
-test('billing analytics outbox deduplicates, leases, bounds retries and cleans terminal rows', async () => {
+test('billing analytics outbox deduplicates, leases, bounds retries and retains payload-free tombstones', async () => {
   const db = await setup();
   try {
     await allowAnalytics(db, 'u');
@@ -1577,6 +1577,10 @@ test('billing analytics outbox deduplicates, leases, bounds retries and cleans t
 
     await db.client.execute("UPDATE billing_analytics_outbox SET updated_at='2025-01-01T00:00:00.000Z'");
     assert.equal(await cleanupAnalyticsOutbox(new Date('2025-02-01T00:00:00.001Z')), 2);
-    assert.equal(await db.count('billing_analytics_outbox'), 0);
+    assert.equal(await db.count('billing_analytics_outbox'), 2);
+    assert.ok((await db.client.execute('SELECT properties_json,diagnostic_code FROM billing_analytics_outbox')).rows
+      .every(row => row.properties_json === '{}' && row.diagnostic_code === null));
+    await enqueueBillingAnalytics('u', 'quota_hit', 'quota:u:story:8', { resource: 'story_items', usage: 8, limit: 8 });
+    assert.equal((await claimBillingAnalytics(10)).length, 0, 'a delayed source cannot replay a purged payload');
   } finally { db.close(); }
 });

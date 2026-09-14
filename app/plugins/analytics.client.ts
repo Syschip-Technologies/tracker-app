@@ -10,7 +10,11 @@ export default defineNuxtPlugin(() => {
     publicKey: config.public.posthog.publicKey || '',
     host: config.public.posthog.host,
     policy,
-    storage: localStorage
+    storage: {
+      get length() { try { return localStorage.length } catch { return 0 } },
+      key: (index) => { try { return localStorage.key(index) } catch { return null } },
+      removeItem: (key) => { try { localStorage.removeItem(key) } catch { /* unavailable storage */ } }
+    }
   })
 
   return {

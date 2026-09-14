@@ -9,7 +9,7 @@ type ConsentResponse = { consent: { state: AnalyticsConsentChoice; revision: num
 function control() {
   return (useNuxtApp() as any).$analyticsControl as {
     activate: (userId?: string | null) => Promise<unknown>
-    suspend: () => void
+    suspend: (preserveIdentity?: boolean) => void
   } | undefined
 }
 
@@ -52,6 +52,21 @@ export function useAnalyticsConsent() {
   const saving = useState<boolean>('analytics-consent.saving', () => false)
   const error = useState<string | null>('analytics-consent.error', () => null)
   const operationGeneration = useState<number>('analytics-consent.generation', () => 0)
+  const anonymousConsumed = useState<boolean>('analytics-consent.anonymous-consumed', () => false)
+  const pendingDenials = useState<string[]>('analytics-consent.pending-denials', () => [])
+  const isLocallyDenied = (userId: string) => pendingDenials.value.includes(userId) || hasLocalAccountDenial(userId)
+  const rememberDenial = (userId: string, denied: boolean) => {
+    pendingDenials.value = pendingDenials.value.filter(id => id !== userId)
+    if (denied) pendingDenials.value.push(userId)
+    setLocalAccountDenial(userId, denied)
+  }
+  const consumeAnonymousChoice = () => {
+    anonymousConsumed.value = true
+    const choice = readAnonymousChoice()
+    if (choice) {
+      try { writeAnonymousChoice({ ...choice, consumed: true }) } catch { /* in-memory fence remains */ }
+    }
+  }
   const config = useRuntimeConfig()
   const session = useSupabaseSession()
 
@@ -69,39 +84,52 @@ export function useAnalyticsConsent() {
   }
   const sendSessionHandshake = async (userId: string, headers: HeadersInit | null, acquisition?: Record<string, string>) => {
     if (!headers || ownerId.value !== userId || state.value !== 'allowed') return false
-    return await $fetch(sessionEndpoint(), { method: 'POST', headers, body: { mode: 'session', acquisition } })
+    const expected = operationGeneration.value
+    const codes = acquisition ? {
+      ...(acquisition.source ? { source: acquisition.source } : {}),
+      ...(acquisition.medium ? { medium: acquisition.medium } : {}),
+      ...(acquisition.campaign ? { campaign: acquisition.campaign } : {})
+    } : undefined
+    return await $fetch(sessionEndpoint(), { method: 'POST', headers, body: { mode: 'session', acquisition: codes } })
       .then(() => {
-        useAnalyticsAcquisition().clear()
+        if (expected === operationGeneration.value && ownerId.value === userId) useAnalyticsAcquisition().clear()
         return true
       }).catch(() => false)
   }
 
   const initializeAnonymous = async () => {
-    if (!import.meta.client || ownerId.value) return
+    if (!import.meta.client || ownerId.value || anonymousConsumed.value) return
     const choice = readAnonymousChoice()
     state.value = choice && !choice.consumed ? choice.state : 'unknown'
     revision.value = 0
-    if (choice?.state === 'allowed' && !choice.consumed) await control()?.activate(null)
+    if (choice?.state === 'allowed' && !choice.consumed) await control()?.activate(null).catch(() => null)
     else control()?.suspend()
   }
 
   const refreshAccount = async (userId: string) => {
+    if (saving.value && ownerId.value === userId) return false
     const expected = ++operationGeneration.value
     const headers = accountHeaders(userId)
-    const locallyDenied = hasLocalAccountDenial(userId)
-    if (ownerId.value && ownerId.value !== userId) useAnalyticsAcquisition().clear()
+    const locallyDenied = isLocallyDenied(userId)
+    const previousOwner = ownerId.value
+    if (previousOwner && previousOwner !== userId) {
+      consumeAnonymousChoice()
+      useAnalyticsAcquisition().clear()
+    }
     ownerId.value = userId
+    saving.value = false
     state.value = 'unknown'
     loading.value = true
     error.value = null
-    control()?.suspend()
+    control()?.suspend(!previousOwner || previousOwner === userId)
     try {
       if (!headers) throw new Error('account_session_unavailable')
       const response = await $fetch<ConsentResponse>(endpoint(), { headers })
       if (expected !== operationGeneration.value || ownerId.value !== userId) return false
       revision.value = response.consent.revision
+      if (response.consent.state !== 'unknown') consumeAnonymousChoice()
       if (response.consent.state === 'denied') {
-        setLocalAccountDenial(userId, false)
+        rememberDenial(userId, false)
         state.value = 'denied'
       } else if (locallyDenied) {
         state.value = 'denied'
@@ -110,6 +138,7 @@ export function useAnalyticsConsent() {
         state.value = response.consent.state
       }
       if (state.value === 'allowed') {
+        if (!previousOwner && response.consent.source !== 'anonymous') control()?.suspend()
         await control()?.activate(userId)
         if (expected === operationGeneration.value && ownerId.value === userId) {
           const acquisition = response.consent.source === 'anonymous'
@@ -120,7 +149,13 @@ export function useAnalyticsConsent() {
       }
       return true
     } catch {
-      if (expected === operationGeneration.value) error.value = 'Analytics preference could not be refreshed. It remains off.'
+      if (expected === operationGeneration.value) {
+        state.value = locallyDenied ? 'denied' : 'unknown'
+        control()?.suspend(true)
+        error.value = locallyDenied
+          ? 'Analytics is off on this device, but the account preference still needs to be saved. Retry to finish.'
+          : 'Analytics preference could not be refreshed. It remains off.'
+      }
       return false
     } finally {
       if (expected === operationGeneration.value) loading.value = false
@@ -129,13 +164,13 @@ export function useAnalyticsConsent() {
 
   const setAccountConsent = async (next: 'allowed' | 'denied', source: 'account' | 'anonymous' = 'account') => {
     const userId = ownerId.value
-    if (!userId) return false
+    if (!userId || loading.value || saving.value) return false
     const expected = ++operationGeneration.value
     const headers = accountHeaders(userId)
     saving.value = true
     error.value = null
     if (next === 'denied') {
-      setLocalAccountDenial(userId, true)
+      rememberDenial(userId, true)
       state.value = 'denied'
       control()?.suspend()
     }
@@ -149,19 +184,21 @@ export function useAnalyticsConsent() {
       state.value = response.consent.state
       revision.value = response.consent.revision
       if (next === 'allowed') {
-        setLocalAccountDenial(userId, false)
+        rememberDenial(userId, false)
         await control()?.activate(userId)
         if (source === 'account' && expected === operationGeneration.value && ownerId.value === userId) {
           await sendSessionHandshake(userId, headers)
         }
       } else {
-        setLocalAccountDenial(userId, false)
+        rememberDenial(userId, false)
       }
       return true
-    } catch {
+    } catch (failure: any) {
       if (expected === operationGeneration.value) {
+        const current = failure?.data?.data?.consent ?? failure?.data?.consent
+        if (Number.isSafeInteger(current?.revision) && current.revision >= revision.value) revision.value = current.revision
         control()?.suspend()
-        if (next === 'allowed') state.value = hasLocalAccountDenial(userId) ? 'denied' : 'unknown'
+        if (next === 'allowed') state.value = isLocallyDenied(userId) ? 'denied' : 'unknown'
         error.value = next === 'denied'
           ? 'Analytics is off on this device, but the account preference could not be saved. Retry to finish.'
           : 'Analytics could not be enabled. Retry when you are online.'
@@ -175,6 +212,7 @@ export function useAnalyticsConsent() {
   const setAnonymousConsent = async (next: 'allowed' | 'denied') => {
     if (!import.meta.client || ownerId.value) return false
     state.value = next
+    anonymousConsumed.value = false
     if (next === 'denied') control()?.suspend()
     try {
       writeAnonymousChoice({ state: next, decidedAt: new Date().toISOString(), consumed: false })
@@ -195,15 +233,17 @@ export function useAnalyticsConsent() {
     loading.value = true
     saving.value = false
     error.value = null
-    control()?.suspend()
+    control()?.suspend(true)
   }
 
   const adoptAnonymousChoiceForSignup = async () => {
-    if (!ownerId.value || state.value !== 'unknown') return false
+    if (!ownerId.value || state.value !== 'unknown' || loading.value || anonymousConsumed.value) return false
+    const userId = ownerId.value
     const choice = readAnonymousChoice()
     if (!choice || choice.consumed) return false
     const saved = await setAccountConsent(choice.state, 'anonymous')
-    if (saved) {
+    if (saved && ownerId.value === userId) {
+      anonymousConsumed.value = true
       try { writeAnonymousChoice({ ...choice, consumed: true }) } catch { /* server consent remains authoritative */ }
       if (choice.state === 'allowed' && ownerId.value) {
         const acquisition = useAnalyticsAcquisition().read() ?? undefined
@@ -214,7 +254,14 @@ export function useAnalyticsConsent() {
   }
 
   const clearIdentity = async () => {
+    const hadAccount = Boolean(ownerId.value)
+    if (!hadAccount) {
+      loading.value = false
+      await initializeAnonymous()
+      return
+    }
     operationGeneration.value += 1
+    consumeAnonymousChoice()
     ownerId.value = null
     state.value = 'unknown'
     revision.value = 0
@@ -230,7 +277,7 @@ export function useAnalyticsConsent() {
     state: readonly(state), revision: readonly(revision), ownerId: readonly(ownerId),
     loading: readonly(loading), saving: readonly(saving), error: readonly(error),
     enabled: computed(() => state.value === 'allowed'),
-    denialPending: computed(() => Boolean(ownerId.value && state.value === 'denied' && hasLocalAccountDenial(ownerId.value))),
+    denialPending: computed(() => Boolean(ownerId.value && state.value === 'denied' && isLocallyDenied(ownerId.value))),
     initializeAnonymous, refreshAccount, setAccountConsent, setAnonymousConsent,
     adoptAnonymousChoiceForSignup, clearIdentity, pauseForSessionResolution
   }
