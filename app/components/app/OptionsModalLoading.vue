@@ -6,11 +6,8 @@
     aria-label="Opening settings"
   >
     <div class="flex w-full max-w-64 flex-col items-center gap-3 rounded-md bg-elevated px-6 py-5 text-center shadow-md" aria-busy="true">
-      <Logo class="size-9" aria-hidden="true" />
+      <span class="options-modal-loading__spinner size-7 rounded-full border-2" aria-hidden="true" />
       <p class="font-display text-sm font-semibold text-highlighted">Opening settings…</p>
-      <div class="h-1 w-full overflow-hidden rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_16%,var(--ui-bg-muted))]" aria-hidden="true">
-        <span class="options-modal-loading__progress block h-full w-[38%] rounded-full bg-primary" />
-      </div>
     </div>
   </div>
 </template>
@@ -22,22 +19,20 @@
   -webkit-backdrop-filter: blur(var(--app-modal-overlay-blur));
 }
 
-.options-modal-loading__progress {
-  animation: optionsModalLoadingProgress 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+.options-modal-loading__spinner {
+  border-color: color-mix(in srgb, var(--ui-primary) 22%, transparent);
+  border-top-color: var(--ui-primary);
+  animation: optionsModalLoadingSpin 0.72s linear infinite;
   will-change: transform;
 }
 
-@keyframes optionsModalLoadingProgress {
-  from { transform: translateX(-105%); }
-  to { transform: translateX(265%); }
+@keyframes optionsModalLoadingSpin {
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .options-modal-loading__progress {
-    width: 100%;
+  .options-modal-loading__spinner {
     animation: none;
-    opacity: 0.72;
-    transform: none;
   }
 }
 </style>
