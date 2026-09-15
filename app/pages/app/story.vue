@@ -898,8 +898,7 @@ const saveInitialBirthDate = async (date: string) => {
   }
   setStoryBirthDate(date);
 };
-const completeWebInitialSetup = async (date: string, path: 'guided' | 'manual' | 'dismiss') => {
-  await saveInitialBirthDate(date);
+const completeWebInitialSetup = async (path: 'guided' | 'manual' | 'dismiss') => {
   if (path === 'dismiss') {
     await dismissLifeSetupInvitation();
     return;
@@ -1009,16 +1008,19 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           class="relative transition-[margin-right] duration-300 ease"
           :style="{ marginRight: canvasReservedRight }"
         >
-          <StoryInitialSetup
-            v-if="showLifeSetupInvitation"
-            class="mx-4 mb-4 mt-4 sm:mx-6 lg:mx-8"
-            :initial-birth-date="storyBirthDate"
-            :week-starts-on="weekStartsOn"
-            :life-setup-available="initialLifeSetupAvailable"
-            :life-setup-resume="lifeSetupHasDraft"
-            :example-visible="!!storyExample"
-            :complete="completeWebInitialSetup"
-          />
+          <template v-if="showLifeSetupInvitation">
+            <div class="mx-auto mt-4 w-full max-w-lg px-4">
+              <StoryInitialSetup
+                :life-setup-available="initialLifeSetupAvailable"
+                :life-setup-resume="lifeSetupHasDraft"
+                :example-visible="!!storyExample"
+                :complete="completeWebInitialSetup"
+              />
+            </div>
+            <div class="my-8 w-full px-0">
+              <div class="h-px w-full bg-[color:var(--story-right-panel-divider,var(--ui-border))]" />
+            </div>
+          </template>
           <StoryCanvas
             ref="storyCanvasRef"
             :birth-date="birthDateForCanvas"
@@ -1033,6 +1035,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             :example-mode="!!storyExample"
             :show-birth-marker="birthDateReady"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
+            :class="showLifeSetupInvitation ? '!mt-0' : ''"
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"
             @viewport-year-change="storyViewportYear = $event"
@@ -1165,12 +1168,13 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
       <UModal
         v-else
         v-model:open="lifeSetup.open.value"
-        title="Life Setup"
+        title="Story View Setup"
+        description="Share key moments and chapters to draft your story timeline."
         :close="false"
         :dismissible="false"
-        :ui="{ header: 'sr-only', content: 'w-[calc(100vw-1.5rem)] max-w-3xl h-[min(48rem,calc(100dvh-1.5rem))] p-0 overflow-hidden', body: 'h-full p-0' }"
+        :ui="{ header: 'sr-only', content: 'w-[calc(100vw-1.5rem)] max-w-lg max-h-[min(52rem,calc(100dvh-2.5rem))] p-0 overflow-hidden rounded-[1.25rem] border-0 ring-0 shadow-xl' }"
       >
-        <template #body>
+        <template #content>
           <LifeSetupFlow
             v-if="lifeSetup.draft.value"
             ref="lifeSetupFlowRef"

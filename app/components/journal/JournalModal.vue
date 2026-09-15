@@ -3029,11 +3029,11 @@ onBeforeUnmount(() => {
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
           <UButton
-            color="neutral"
-            variant="ghost"
+            class="mobile-icon-button mobile-icon-button--close -mr-1.5 shrink-0"
+            color="error"
+            variant="soft"
+            square
             icon="i-lucide-x"
-            size="sm"
-            class="-mr-1.5 shrink-0"
             aria-label="Close"
             @click="phoneDialogOpen = false"
           />
