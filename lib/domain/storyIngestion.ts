@@ -5,9 +5,11 @@ import { storyDateInputSchema } from './storyDates';
 export const STORY_INGESTION_TEXT_MAX_LENGTH = 12_000;
 export const STORY_INGESTION_MAX_ITEMS = 40;
 export const STORY_INGESTION_DRAFT_MAX_BYTES = 256 * 1024;
-export const STORY_INGESTION_AUDIO_MAX_BYTES = 6 * 1024 * 1024;
-export const STORY_INGESTION_REQUEST_MAX_BYTES = 7 * 1024 * 1024;
-export const STORY_INGESTION_AUDIO_MAX_DURATION_MS = 5 * 60 * 1000;
+// 14 MiB remains below Gemini's inline request ceiling after base64 expansion.
+export const STORY_INGESTION_AUDIO_MAX_BYTES = 14 * 1024 * 1024;
+export const STORY_INGESTION_REQUEST_MAX_BYTES = 15 * 1024 * 1024;
+export const STORY_INGESTION_AUDIO_MAX_DURATION_MS = 10 * 60 * 1000;
+export const STORY_INGESTION_AUDIO_MAX_SOURCE_TOKENS = 20_000;
 export const STORY_INGESTION_DRAFT_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 export const STORY_INGESTION_RECEIPT_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 

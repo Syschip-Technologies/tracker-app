@@ -806,14 +806,14 @@ test('production multipart parser rejects duplicate, unknown, and mixed source f
   ]), (reason: any) => reason?.statusCode === 400);
 });
 
-test('production extractor counts source separately and accepts a normal five-minute token count', async () => {
+test('production extractor counts source separately and accepts a normal ten-minute token count', async () => {
   const requests: Array<{ url: string; body: any }> = [];
   let reportedUsage: unknown = null;
   const responses = [
-    { totalTokens: 9600 },
+    { totalTokens: 19_200 },
     {
       candidates: [{ finishReason: 'STOP', content: { parts: [{ thought: true, text: 'A thought summary is not response JSON.' }, { text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year', approximate: true } }] }) }] } }],
-      usageMetadata: { promptTokenCount: 9700, candidatesTokenCount: 300, thoughtsTokenCount: 100 }
+      usageMetadata: { promptTokenCount: 19_300, candidatesTokenCount: 300, thoughtsTokenCount: 100 }
     }
   ];
   const result = await extractStoryDraft({
@@ -828,7 +828,7 @@ test('production extractor counts source separately and accepts a normal five-mi
       onUsage: (usage) => { reportedUsage = usage; }
     }
   });
-  assert.equal(result.tokenCount, 9600);
+  assert.equal(result.tokenCount, 19_200);
   assert.equal(result.items[0]?.title, 'Moved home');
   assert.equal(requests.length, 2);
   assert.equal(requests[0]?.body.contents[0].parts.length, 1);
@@ -839,7 +839,7 @@ test('production extractor counts source separately and accepts a normal five-mi
   assert.ok(fields.required.includes('endDate'));
   assert.ok(fields.required.includes('phaseEndState'));
   assert.match(fields.properties.eventDate.properties.value.description, /YYYY-MM/);
-  assert.deepEqual(reportedUsage, { promptTokenCount: 9700, candidatesTokenCount: 300, thinkingTokenCount: 100 });
+  assert.deepEqual(reportedUsage, { promptTokenCount: 19_300, candidatesTokenCount: 300, thinkingTokenCount: 100 });
 });
 
 test('evaluation searches all matching facts and rejects wrong precision, unknowns and uncertainty', () => {
@@ -1170,7 +1170,7 @@ test('life setup synthetic evaluation corpus contains 12 diverse narratives with
   }
 });
 
-test('production recorder auto-stops once at five minutes and excludes paused time', async () => {
+test('production recorder auto-stops once at ten minutes and excludes paused time', async () => {
   const fake = fakeRecorder();
   let now = 0;
   const controller = recorderController(fake, { now: () => now, setInterval: () => 1, clearInterval: () => undefined });
@@ -1181,11 +1181,11 @@ test('production recorder auto-stops once at five minutes and excludes paused ti
   await controller.pause();
   now = 240_000;
   await controller.resume();
-  now = 420_000;
+  now = 720_000;
   controller.advanceClock();
   await tickPromises();
   assert.equal(fake.calls.stop, 1);
-  assert.equal(controller.elapsedMs.value, 300_000);
+  assert.equal(controller.elapsedMs.value, 600_000);
   assert.equal(controller.status.value, 'stopped');
 });
 
@@ -1411,8 +1411,8 @@ test('production controller polls an already-processing draft only after opening
   const api = {
     async fetchApi(url: string) {
       if (url.endsWith('/capabilities')) return {
-        available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
-        audioMaxDurationMs: 300_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
+        available: true, textMaxLength: 12_000, audioMaxBytes: 14 * 1024 * 1024,
+        audioMaxDurationMs: 600_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
       };
       draftReads += 1;
       return draftReads === 1 ? processing : review;
@@ -1458,8 +1458,8 @@ test('production controller exits a disconnected processing lease into manual st
   const api = {
     async fetchApi(url: string) {
       if (url.endsWith('/capabilities')) return {
-        available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
-        audioMaxDurationMs: 300_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
+        available: true, textMaxLength: 12_000, audioMaxBytes: 14 * 1024 * 1024,
+        audioMaxDurationMs: 600_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
       };
       if (!connected && clock > 0) throw new Error('offline');
       return clock === 0 ? processing : failed;
@@ -1535,7 +1535,7 @@ test('production controller persists a dropped commit identity and reloads the o
   const reloaded = useStoryLifeSetup({
     user: ref({ id: 'user-1' }), recoveryStore, registerLifecycle: false,
     api: { fetchApi: async (url) => url.endsWith('/capabilities')
-      ? { available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024, audioMaxDurationMs: 300_000, activeDraft: null }
+      ? { available: true, textMaxLength: 12_000, audioMaxBytes: 14 * 1024 * 1024, audioMaxDurationMs: 600_000, activeDraft: null }
       : committed },
     onCommitted: (ids) => { callbacks += 1; assert.deepEqual(ids, [item.canonicalId]); }
   });
@@ -1555,8 +1555,8 @@ test('production controller recovers a committed receipt once on reload', async 
   const committed = draftFixture({ revision: 4, state: 'committed', receipt });
   let committedCallbacks = 0;
   const capabilities = {
-    available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
-    audioMaxDurationMs: 300_000, activeDraft: null
+    available: true, textMaxLength: 12_000, audioMaxBytes: 14 * 1024 * 1024,
+    audioMaxDurationMs: 600_000, activeDraft: null
   };
   const stored = new Map<string, string>();
   stored.set('all-my-days:life-setup-commit:v1:user-1', JSON.stringify({ draftId: committed.id, id: receipt.confirmationId }));

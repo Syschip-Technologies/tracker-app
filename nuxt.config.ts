@@ -568,8 +568,8 @@ export default defineNuxtConfig({
     '/api/story/ingestions/**/process': {
       security: {
         requestSizeLimiter: {
-          maxRequestSizeInBytes: 7340032,
-          maxUploadFileRequestInBytes: 7340032,
+          maxRequestSizeInBytes: 15 * 1024 * 1024,
+          maxUploadFileRequestInBytes: 15 * 1024 * 1024,
           throwError: true
         }
       }
