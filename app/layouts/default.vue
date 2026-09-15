@@ -62,13 +62,13 @@ onBeforeUnmount(() => {
     >
       <slot />
     </MobileAppShell>
-    <div v-else class="min-h-screen bg-default text-default flex flex-col">
+    <div v-else class="min-h-screen min-w-0 overflow-x-clip bg-default text-default flex flex-col">
       <!-- Thin sticky app header -->
       <AppHeader/>
       <!-- Sidebar shell overlays/pushes content -->
       <SidebarShell />
       <main
-        :class="'flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
+        :class="'min-w-0 flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
         :style="Object.assign(pinned ? { marginLeft: width + 'px' } : {})"
       >
         <slot />

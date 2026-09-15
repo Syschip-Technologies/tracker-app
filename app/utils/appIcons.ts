@@ -1,6 +1,6 @@
 // Shared meanings; platform components retain ownership of size and button style.
 export const appIcons = {
-  journal: 'i-lucide-book-marked',
+  journal: 'i-lucide-pen',
   habits: 'i-lucide-circle-check-big',
   story: 'i-lucide-milestone',
   settings: 'i-lucide-settings-2',

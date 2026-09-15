@@ -3,6 +3,7 @@ import type { StoryCategory, StoryEvent, StoryEventMediaItem, StoryPhase } from 
 import { storyCategoryColorKey } from '~~/lib/domain/story'
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media'
 import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
+import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { appIcons } from '~/utils/appIcons'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
@@ -57,6 +58,8 @@ const mediaSection = ref<HTMLElement | null>(null)
 const initialSignature = ref('')
 const clientId = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
+const selectingMedia = ref(false)
+const mediaPickerError = ref('')
 const discardOpen = ref(false)
 const today = computed(() => todayKey())
 const mediaReorder = useMobileListReorder<DraftMedia>({
@@ -109,6 +112,7 @@ function clearObjectUrls() {
 
 function resetDraft() {
   clearObjectUrls()
+  mediaPickerError.value = ''
   const item = props.item
   title.value = item?.title ?? props.defaultTitle
   date.value = item
@@ -154,16 +158,39 @@ function requestClose() {
   else open.value = false
 }
 
-function addFiles(event: Event) {
-  const input = event.target as HTMLInputElement
+function appendFiles(files: File[]) {
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - media.value.length)
-  const files = Array.from(input.files ?? []).slice(0, remaining)
-  media.value = [...media.value, ...files.map(file => ({
+  media.value = [...media.value, ...files.slice(0, remaining).map(file => ({
     key: `file:${makeClientId()}`,
     previewUrl: URL.createObjectURL(file),
     file
   }))]
+}
+
+function addFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  appendFiles(Array.from(input.files ?? []))
   input.value = ''
+}
+
+async function openMediaPicker() {
+  if (props.saving || selectingMedia.value) return
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - media.value.length)
+  if (remaining <= 0) return
+  if (!usesAndroidNativeMediaPicker()) {
+    fileInput.value?.click()
+    return
+  }
+
+  selectingMedia.value = true
+  mediaPickerError.value = ''
+  try {
+    appendFiles(await chooseAndroidMediaFiles(remaining))
+  } catch {
+    mediaPickerError.value = 'Media could not be opened. Please try again.'
+  } finally {
+    selectingMedia.value = false
+  }
 }
 
 function removeMedia(index: number) {
@@ -262,9 +289,11 @@ function save() {
           class="sticky top-0 z-20 bg-[color:var(--mobile-ledger-card)] pt-0.5"
           :count="media.length"
           :limit="MAX_DAY_MEDIA_ITEMS"
-          :disabled="props.saving"
-          @add="fileInput?.click()"
+          :disabled="props.saving || selectingMedia"
+          :loading="selectingMedia"
+          @add="openMediaPicker"
         />
+        <UAlert v-if="mediaPickerError" color="error" variant="soft" title="Could not open media" :description="mediaPickerError" />
         <div ref="mediaGrid" class="contents">
           <TransitionGroup tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid min-w-0 grid-cols-2 gap-2.5">
             <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative aspect-square min-w-0 select-none overflow-hidden rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[0.96] opacity-40 ring-2 ring-primary' : ''" @pointerdown="mediaReorder.start($event, entry.key)">
