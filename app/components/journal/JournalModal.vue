@@ -170,6 +170,7 @@ const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
 const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
+const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
@@ -1887,6 +1888,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   }
 
   phoneSessionCreating.value = true;
+  phoneSessionError.value = null;
   try {
     const localNow = new Date();
     const localToday = [
@@ -1934,13 +1936,15 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
     startPhonePolling();
   } catch (err: any) {
-    toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+    const errorMsg = err?.statusMessage || err?.data?.statusMessage || err?.data?.message || err?.message || 'Failed to create phone upload link';
+    phoneSessionError.value = errorMsg;
   } finally {
     phoneSessionCreating.value = false;
   }
 }
 
 function openPhoneUploadDialog() {
+  phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
 }
@@ -2677,38 +2681,38 @@ onBeforeUnmount(() => {
                 </section>
 
                 <section class="relative mt-3 min-h-11 border-t border-default/60 pt-3">
-                  <div class="flex justify-center px-[3.75rem]">
+                  <div class="flex justify-center">
                     <div class="flex h-11 max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
-                  <button
-                    type="button"
-                    class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('memories')"
-                  >
-                    <span>Media</span>
-	                    <span
-	                      v-if="expectedMediaCount > 0"
-	                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
-                        :class="footerActivePanel === 'memories' ? 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface-hover)] text-[var(--app-primary-surface-text)]' : 'border-default/70 text-muted'"
-	                    >
-	                      {{ expectedMediaCount }}
-	                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        :class="footerActivePanel === 'memories' ? 'gap-1.5 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-1.5 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                        @click="togglePanel('memories')"
+                      >
+                        <span>Media</span>
+                        <span
+                          v-if="expectedMediaCount > 0"
+                          class="flex size-5 items-center justify-center rounded-full border text-[10px] font-semibold"
+                          :class="footerActivePanel === 'memories' ? 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface-hover)] text-[var(--app-primary-surface-text)]' : 'border-default/70 text-muted'"
+                        >
+                          {{ expectedMediaCount }}
+                        </span>
+                      </button>
 
-                  <button
-                    type="button"
-                    class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('journal')"
-                  >
-                    <span>Journal</span>
-                    <span
-                      v-if="hasJournalContent"
-                      class="inline-flex items-center justify-center"
-                    >
-                      <UIcon name="hugeicons:content-writing"/>
-                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        :class="footerActivePanel === 'journal' ? 'gap-1.5 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-1.5 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                        @click="togglePanel('journal')"
+                      >
+                        <span>Journal</span>
+                        <span
+                          v-if="hasJournalContent"
+                          class="inline-flex items-center justify-center"
+                        >
+                          <UIcon name="hugeicons:content-writing" />
+                        </span>
+                      </button>
                     </div>
                   </div>
 
@@ -3017,16 +3021,40 @@ onBeforeUnmount(() => {
 
   <UModal
     v-model:open="phoneDialogOpen"
-    title="Upload media from phone"
-    description="Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates."
+    :close="false"
     :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"
   >
+    <template #header>
+      <div class="w-full space-y-1">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-x"
+            size="sm"
+            class="-mr-1.5 shrink-0"
+            aria-label="Close"
+            @click="phoneDialogOpen = false"
+          />
+        </div>
+        <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates.</p>
+      </div>
+    </template>
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-loader-2" class="w-4 h-4 animate-spin" />
           Creating secure upload link…
         </div>
+
+        <UAlert
+          v-else-if="phoneSessionError"
+          color="error"
+          variant="soft"
+          title="Failed to create phone upload link"
+          :description="phoneSessionError"
+        />
 
         <template v-else-if="phoneSession">
           <div class="text-xs text-muted">
@@ -3056,10 +3084,10 @@ onBeforeUnmount(() => {
           </div>
         </template>
 
-        <div class="flex justify-end">
-          <AppButton tone="secondary" @click="phoneDialogOpen = false">
-            Close
-          </AppButton>
+        <div v-if="phoneSessionError" class="flex justify-end">
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+            Try again
+          </UButton>
         </div>
       </div>
     </template>

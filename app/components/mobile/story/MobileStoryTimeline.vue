@@ -21,6 +21,7 @@ const props = defineProps<{
   cardAccentMode: StoryCardAccentMode
   birthDate: string
   todayDate: string
+  showBirthMarker?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -263,7 +264,7 @@ onBeforeUnmount(() => {
             <span :style="{ width: `${MOBILE_STORY_SPINE_X}px` }" class="shrink-0" />
             <span class="mx-2 h-px w-4 shrink-0 border-t border-dashed border-[color:var(--story-decade-marker-line)]" aria-hidden="true" />
             <span class="min-w-0 font-display text-[11px] font-bold tracking-[0.08em] text-[color:var(--story-decade-marker-text)]">
-              <template v-if="placement.row.marker === 'birth'">
+              <template v-if="placement.row.marker === 'birth' && showBirthMarker !== false">
                 <span class="uppercase">Birth</span> · {{ placement.row.year }}
               </template>
               <template v-else>
