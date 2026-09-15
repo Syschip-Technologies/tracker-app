@@ -142,9 +142,11 @@ async function run() {
       }
       reservedSpend += reserve;
       totals.attempted++;
+      const birthDate = entry.birthDate;
+      if (typeof birthDate !== 'string') fail(`missing synthetic birthDate for ${entry.id}`);
       let usage: StoryExtractionUsage = { promptTokenCount: 0, candidatesTokenCount: 0, thinkingTokenCount: 0 };
       let generationLatency = 0;
-      const record: Record<string, unknown> = { id: entry.id, narrative: entry.narrative, expected: entry.expected, model, profile, promptVersion: STORY_EXTRACTION_PROMPT_VERSION, corpusVersion: corpus.version, evaluatedAt: new Date().toISOString() };
+      const record: Record<string, unknown> = { id: entry.id, birthDate, narrative: entry.narrative, expected: entry.expected, model, profile, promptVersion: STORY_EXTRACTION_PROMPT_VERSION, corpusVersion: corpus.version, evaluatedAt: new Date().toISOString() };
       const requestFetch: typeof fetch = async (input, init) => {
         const started = Date.now();
         if (String(input).endsWith(':generateContent')) record.request = JSON.parse(String(init?.body));
@@ -164,7 +166,7 @@ async function run() {
       try {
         const result = await extractStoryDraft({
           source: { kind: 'life_setup_text', text: entry.narrative }, categories: [], existing: { phases: [], events: [] },
-          currentDate: '2026-09-07', locale: entry.language, config
+          birthDate, currentDate: '2026-09-07', locale: entry.language, config
         });
         const metrics = evaluateNormalized(entry, result);
         record.result = result;
