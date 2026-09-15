@@ -113,6 +113,7 @@ const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
 const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
+const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
@@ -473,6 +474,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!force && hasPackedToken && existingSession && existingSession.targetTitle === targetTitle && existingSession.targetId === targetId && Date.now() < existingSession.expiresAt - 10_000) return;
 
   phoneSessionCreating.value = true;
+  phoneSessionError.value = null;
   try {
     const res = await appApi.fetchApi<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
       method: 'POST',
@@ -513,13 +515,15 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
     }
     startPhonePolling();
   } catch (err: any) {
-    toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+    const errorMsg = err?.statusMessage || err?.data?.statusMessage || err?.data?.message || err?.message || 'Failed to create phone upload link';
+    phoneSessionError.value = errorMsg;
   } finally {
     phoneSessionCreating.value = false;
   }
 }
 
 function openPhoneUploadDialog() {
+  phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
 }
@@ -951,16 +955,40 @@ watch(
 
   <UModal
     v-model:open="phoneDialogOpen"
-    title="Upload from phone"
-    description="Scan the QR code or open the link on your phone. Keep this memory modal open for live updates."
+    :close="false"
     :ui="{ content: 'sm:max-w-lg' }"
   >
+    <template #header>
+      <div class="w-full space-y-1">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-highlighted">Upload from phone</h2>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-x"
+            size="sm"
+            class="-mr-1.5 shrink-0"
+            aria-label="Close"
+            @click="phoneDialogOpen = false"
+          />
+        </div>
+        <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep this memory modal open for live updates.</p>
+      </div>
+    </template>
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin" />
           Creating secure upload link…
         </div>
+
+        <UAlert
+          v-else-if="phoneSessionError"
+          color="error"
+          variant="soft"
+          title="Failed to create phone upload link"
+          :description="phoneSessionError"
+        />
 
         <template v-else-if="phoneSession">
           <div class="text-xs text-muted">
@@ -990,9 +1018,9 @@ watch(
           </div>
         </template>
 
-        <div class="flex justify-end">
-          <UButton color="neutral" variant="soft" @click="phoneDialogOpen = false">
-            Close
+        <div v-if="phoneSessionError" class="flex justify-end">
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+            Try again
           </UButton>
         </div>
       </div>

@@ -102,8 +102,9 @@ const {
 } = useHomeComposerDrafts();
 
 const birthDateReady = computed(() => !!storyBirthDate.value);
-const birthDateForCanvas = computed(() => storyBirthDate.value ?? '1970-01-01');
-const storyPageData = useStoryPageData(storyBirthDate);
+const EXAMPLE_STORY_BIRTH_DATE = '1990-01-01';
+const birthDateForCanvas = computed(() => storyBirthDate.value ?? EXAMPLE_STORY_BIRTH_DATE);
+const storyPageData = useStoryPageData();
 const storyLoading = computed(() => (
   (storyStoreLoading.value || storyPageData.pending.value)
   && !dataReady.value
@@ -118,8 +119,8 @@ const storyLoadError = computed(() => {
   }
   return storyStoreError.value;
 });
-const storyCanvasReady = computed(() => birthDateReady.value && dataReady.value && !storyLoading.value);
-const storyWaitingForData = computed(() => birthDateReady.value && !dataReady.value && !storyLoadError.value);
+const storyCanvasReady = computed(() => dataReady.value && !storyLoading.value);
+const storyWaitingForData = computed(() => !dataReady.value && !storyLoadError.value);
 const storyExample = computed(() => (
   dataReady.value
   && phases.value.length === 0
@@ -195,17 +196,26 @@ const {
 watch(hydratedLifeSetupCapabilities, (value) => {
   if (value) lifeSetup.applyCapabilities(value);
 }, { immediate: true });
-const lifeSetupCanOpen = computed(() => !!lifeSetup.capabilities.value?.available || !!lifeSetup.capabilities.value?.activeDraft);
 const lifeSetupHasDraft = computed(() => !!lifeSetup.capabilities.value?.activeDraft);
 const initialLifeSetupAvailable = computed(() => (
   lifeSetupHasDraft.value
   || (!!lifeSetup.capabilities.value?.available && !lifeSetupDismissed.value)
 ));
-const showLifeSetupInvitation = computed(() => dataReady.value
-  && phases.value.length === 0
-  && events.value.length === 0
-  && !lifeSetupDismissed.value
-  && lifeSetupCanOpen.value);
+const storySetupCandidate = computed(() => (
+  !birthDateReady.value
+  || (
+    phases.value.length === 0
+    && events.value.length === 0
+    && !lifeSetupDismissed.value
+  )
+));
+const showLifeSetupInvitation = computed(() => dataReady.value && storySetupCandidate.value);
+const storyPageLoading = computed(() => (
+  prefsLoading.value
+  || storyLoading.value
+  || storyWaitingForData.value
+  || (storySetupCandidate.value && lifeSetupCapabilitiesPending.value)
+));
 const dismissLifeSetupInvitation = async () => {
   dismissLifeSetup();
   await persistNow({ lifeSetupDismissed: true });
@@ -268,10 +278,8 @@ const handleLifeSetupReplaceSource = async (items: StoryIngestionItem[]) => {
 };
 const lifeSetupFlowRef = ref<{ requestClose: () => Promise<void>; discardRecording: () => Promise<void> } | null>(null);
 let lifeSetupOfferedTracked = false;
-const lifeSetupOfferVisible = computed(() => showLifeSetupInvitation.value || (
-  !birthDateReady.value
-  && !prefsLoading.value
-  && !lifeSetupCapabilitiesPending.value
+const lifeSetupOfferVisible = computed(() => (
+  showLifeSetupInvitation.value
   && initialLifeSetupAvailable.value
 ));
 watch(lifeSetupOfferVisible, (offered) => {
@@ -301,6 +309,7 @@ if (import.meta.client && rightPanelWidthPx.value !== STORY_RIGHT_PANEL_DEFAULT_
 }
 const rightPanelWidthClamped = computed(() => STORY_RIGHT_PANEL_DEFAULT_WIDTH);
 const sectionMode = useState<StorySectionMode>('story.sectionMode', () => 'calendar');
+const storyCanvasSectionMode = computed<StorySectionMode>(() => birthDateReady.value ? sectionMode.value : 'calendar');
 const canvasReservedRight = computed(() => {
   if (!birthDateReady.value) return '0px';
   if (!rightPanelOpen.value) return '0px';
@@ -882,15 +891,19 @@ const dismissMobileStoryDetailPrompt = async (selection: Exclude<MobileStorySele
 };
 
 const saveInitialBirthDate = async (date: string) => {
+  if (storyBirthDate.value === date) return;
   const saved = await persistNow({ storyBirthDate: date });
   if (!saved) {
     throw new Error('Could not save your birth date. Check your connection and try again.');
   }
   setStoryBirthDate(date);
-  await loadStory({ force: true, throwOnError: true });
 };
-const completeWebInitialSetup = async (date: string, path: 'guided' | 'manual') => {
+const completeWebInitialSetup = async (date: string, path: 'guided' | 'manual' | 'dismiss') => {
   await saveInitialBirthDate(date);
+  if (path === 'dismiss') {
+    await dismissLifeSetupInvitation();
+    return;
+  }
   if (path === 'manual') {
     openCreateEvent(todayKey());
     return;
@@ -921,12 +934,13 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :show-stats="storyShowStats"
         :progress-mode="mobileStoryProgressMode"
         :card-accent-mode="storyCardAccentMode"
+        :timeline-birth-date="birthDateForCanvas"
         :life-setup-available="initialLifeSetupAvailable"
         :life-setup-resume="lifeSetupHasDraft"
         :show-life-setup-invitation="showLifeSetupInvitation"
         :development-reset-available="developmentResetAvailable"
         :week-starts-on="weekStartsOn"
-        :loading="(prefsLoading && !birthDateReady) || (!birthDateReady && lifeSetupCapabilitiesPending) || storyLoading || storyWaitingForData"
+        :loading="storyPageLoading"
         :error="storyLoadError"
         :example="!!storyExample"
         :initial-kind="mobileInitialKind"
@@ -969,37 +983,9 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
       </template>
 
       <div>
-        <div v-if="!birthDateReady && (prefsLoading || lifeSetupCapabilitiesPending)" class="px-4 sm:px-6 lg:px-8 py-8">
+        <div v-if="storyPageLoading" class="px-4 sm:px-6 lg:px-8 py-8">
           <div class="space-y-4">
             <USkeleton class="app-skeleton h-6 w-44" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
-          </div>
-        </div>
-
-        <div
-          v-else-if="!birthDateReady"
-          class="flex items-center justify-center px-4 py-8 sm:px-6 lg:px-8"
-          style="min-height: calc(100dvh - var(--app-header-h, 56px) - 1.5rem);"
-        >
-          <StoryInitialSetup
-            :week-starts-on="weekStartsOn"
-            :life-setup-available="initialLifeSetupAvailable"
-            :life-setup-resume="lifeSetupHasDraft"
-            :complete="completeWebInitialSetup"
-          />
-        </div>
-
-        <div
-          v-else-if="storyLoading || storyWaitingForData"
-          class="px-4 sm:px-6 lg:px-8 py-8"
-        >
-          <div class="space-y-4">
-            <div class="flex items-center gap-3">
-              <USkeleton class="app-skeleton h-6 w-36" />
-              <USkeleton class="app-skeleton h-6 w-20" />
-            </div>
             <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
             <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
             <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
@@ -1023,23 +1009,16 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           class="relative transition-[margin-right] duration-300 ease"
           :style="{ marginRight: canvasReservedRight }"
         >
-          <UCard
+          <StoryInitialSetup
             v-if="showLifeSetupInvitation"
             class="mx-4 mb-4 mt-4 sm:mx-6 lg:mx-8"
-            :ui="{ root: 'rounded-lg border border-default shadow-none', body: 'p-4 sm:p-5' }"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-4">
-              <div class="min-w-0 max-w-2xl">
-                <h2 class="font-display text-lg font-semibold text-highlighted">Make this story yours</h2>
-                <p class="mt-1 text-sm leading-relaxed text-muted">Share a few memories or periods of your life. We'll arrange a draft for you to check. You can skip this and add things manually anytime.</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <UButton @click="openLifeSetup">{{ lifeSetupHasDraft ? 'Continue Life Setup' : 'Start Life Setup' }}</UButton>
-                <UButton color="neutral" variant="outline" @click="openCreateEvent(todayKey())">Add manually</UButton>
-                <UButton color="neutral" variant="ghost" @click="dismissLifeSetupInvitation">Not now</UButton>
-              </div>
-            </div>
-          </UCard>
+            :initial-birth-date="storyBirthDate"
+            :week-starts-on="weekStartsOn"
+            :life-setup-available="initialLifeSetupAvailable"
+            :life-setup-resume="lifeSetupHasDraft"
+            :example-visible="!!storyExample"
+            :complete="completeWebInitialSetup"
+          />
           <StoryCanvas
             ref="storyCanvasRef"
             :birth-date="birthDateForCanvas"
@@ -1050,8 +1029,10 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             :card-accent-mode="storyCardAccentMode"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
-            :section-mode="sectionMode"
+            :section-mode="storyCanvasSectionMode"
             :example-mode="!!storyExample"
+            :show-example-actions="!showLifeSetupInvitation"
+            :show-birth-marker="birthDateReady"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"
@@ -1068,7 +1049,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 
       <!-- Right-side My Story panel (sidebar-like) -->
       <Transition name="sidebar-slide-right">
-        <div v-if="storyCanvasReady" v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
+        <div v-if="storyCanvasReady && birthDateReady" v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
           <div
             class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
             :style="{

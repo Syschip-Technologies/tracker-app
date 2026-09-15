@@ -12,6 +12,7 @@ const props = withDefaults(defineProps<{
   events: StoryEvent[]
   categories: StoryCategory[]
   birthDate: string | null
+  timelineBirthDate: string
   lifespanYears: number
   weekStartsOn: number
   loading?: boolean
@@ -127,14 +128,12 @@ async function setDensity(value: StoryTimelineDensity) {
   if (nextAnchor) window.scrollBy({ top: nextAnchor.getBoundingClientRect().top - top })
 }
 
-const timeline = computed(() => props.birthDate
-  ? buildMobileStoryTimeline({
-      phases: props.phases,
-      events: props.events,
-      birthDate: props.birthDate,
-      todayDate: today.value
-    })
-  : { rows: [], laneCount: 1 })
+const timeline = computed(() => buildMobileStoryTimeline({
+  phases: props.phases,
+  events: props.events,
+  birthDate: props.timelineBirthDate,
+  todayDate: today.value
+}))
 const rows = computed(() => timeline.value.rows.slice(0, visibleRows.value))
 const canLoadMore = computed(() => visibleRows.value < timeline.value.rows.length)
 const lifeSummary = computed(() => props.birthDate ? buildStoryLifeArc({ birthDate: props.birthDate, todayDate: today.value, lifespanYears: props.lifespanYears, phases: props.phases, events: props.events }) : null)
@@ -147,7 +146,7 @@ const headerProgressLabel = computed(() => props.progressMode === 'year' ? 'Year
 const hasStoryItems = computed(() => props.phases.length > 0 || props.events.length > 0)
 const timelineYears = computed(() => {
   const newest = Number(today.value.slice(0, 4))
-  const oldest = Number((props.birthDate ?? today.value).slice(0, 4))
+  const oldest = Number(props.timelineBirthDate.slice(0, 4))
   return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index)
 })
 const selectedCategory = computed(() => selection.value ? resolveStoryCategory(props.categories, selection.value.item.categoryId) : null)
@@ -274,10 +273,15 @@ async function scrollToYear(year: number, behavior: ScrollBehavior) {
   window.scrollBy({ top: targetBounds.top + (targetBounds.height / 2) - viewportCenter, behavior })
 }
 
-async function completeInitialSetup(date: string, path: 'guided' | 'manual') {
+async function completeInitialSetup(date: string, path: 'guided' | 'manual' | 'dismiss') {
   await props.saveBirthDate(date)
-  if (path === 'guided') openLifeSetup()
-  else openEditor('memory')
+  if (path === 'guided') {
+    openLifeSetup()
+  } else if (path === 'manual') {
+    openEditor('memory')
+  } else {
+    emit('dismissLifeSetupInvitation')
+  }
 }
 
 function revealInitial() {
@@ -375,17 +379,7 @@ onBeforeUnmount(() => {
       </template>
     </MobileStoryHeader>
 
-    <div v-if="!birthDate && !loading" class="mobile-page flex min-h-0 flex-1 items-center justify-center py-8">
-      <StoryInitialSetup
-        :week-starts-on="weekStartsOn"
-        :life-setup-available="lifeSetupAvailable"
-        :life-setup-resume="lifeSetupResume"
-        :complete="completeInitialSetup"
-        mobile
-      />
-    </div>
-
-    <div v-else-if="loading" class="mobile-page flex-1 space-y-2.5 py-4" aria-label="Loading My Story">
+    <div v-if="loading" class="mobile-page flex-1 space-y-2.5 py-4" aria-label="Loading My Story">
       <div v-for="index in 5" :key="index" class="grid grid-cols-[52px_minmax(0,1fr)]">
         <div class="relative"><USkeleton class="app-skeleton absolute left-5 top-5 size-2.5 rounded-full" /></div>
         <USkeleton class="app-skeleton h-[68px] w-full rounded-[var(--mobile-surface-radius)]" />
@@ -401,30 +395,28 @@ onBeforeUnmount(() => {
 
     <template v-else>
       <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && headerProgress != null ? 'pt-3' : ''">
-        <div v-if="example" class="mobile-group mx-[var(--mobile-page-x)] mt-4 flex items-center gap-3 px-3.5 py-3">
+        <StoryInitialSetup
+          v-if="showLifeSetupInvitation"
+          class="mx-[var(--mobile-page-x)] mt-4"
+          :initial-birth-date="birthDate"
+          :week-starts-on="weekStartsOn"
+          :life-setup-available="lifeSetupAvailable"
+          :life-setup-resume="lifeSetupResume"
+          :example-visible="example"
+          :complete="completeInitialSetup"
+          mobile
+        />
+        <div v-if="example && !showLifeSetupInvitation" class="mobile-group mx-[var(--mobile-page-x)] mt-4 flex items-center gap-3 px-3.5 py-3">
           <UIcon name="i-lucide-info" class="size-4 shrink-0 text-primary" aria-hidden="true" />
           <p class="min-w-0 flex-1 text-[13px] leading-snug text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
           <UButton color="neutral" variant="soft" size="xs" label="Hide" class="shrink-0 rounded-full" @click="emit('dismissExample')" />
         </div>
-        <MobileStoryTimeline v-if="hasStoryItems && rows.length && birthDate" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="birthDate" :today-date="today" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" />
-        <div v-else class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center py-10 text-center">
+        <MobileStoryTimeline v-if="hasStoryItems && rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="timelineBirthDate" :today-date="today" :show-birth-marker="!!birthDate" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" />
+        <div v-else-if="!showLifeSetupInvitation" class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center py-10 text-center">
           <span class="grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-waypoints" class="size-6" /></span>
-          <template v-if="showLifeSetupInvitation">
-            <h2 class="mt-4 text-balance font-display text-xl font-extrabold text-[color:var(--mobile-ledger-heading)]">Make this story yours</h2>
-            <p class="mt-2 max-w-xs text-pretty text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Share a few memories or periods of your life. We'll arrange a draft for you to check.</p>
-            <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
-              <UButton color="primary" variant="solid" class="min-h-11 rounded-full px-6" icon="i-lucide-sparkles" @click="openLifeSetup">
-                {{ lifeSetupResume ? 'Continue Life Setup' : 'Start Life Setup' }}
-              </UButton>
-              <UButton color="neutral" variant="outline" class="min-h-11 rounded-full px-5" label="Add manually" icon="i-lucide-plus" @click="addSheetOpen = true" />
-            </div>
-            <UButton color="neutral" variant="ghost" class="mt-2 min-h-11 rounded-full px-5" label="Not now" @click="emit('dismissLifeSetupInvitation')" />
-          </template>
-          <template v-else>
-            <h2 class="mt-4 text-balance font-display text-xl font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
-            <p class="mt-2 max-w-xs text-pretty text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Add a memory from one day or a phase that spans part of your life.</p>
-            <UButton color="primary" variant="solid" class="mt-5 min-h-11 rounded-full px-6" label="Add to My Story" icon="i-lucide-plus" @click="addSheetOpen = true" />
-          </template>
+          <h2 class="mt-4 text-balance font-display text-xl font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
+          <p class="mt-2 max-w-xs text-pretty text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Add a memory from one day or a phase that spans part of your life.</p>
+          <UButton color="primary" variant="solid" class="mt-5 min-h-11 rounded-full px-6" label="Add to My Story" icon="i-lucide-plus" @click="addSheetOpen = true" />
         </div>
         <div v-if="canLoadMore" ref="loadSentinel" class="flex justify-center pb-24 pt-2">
           <UButton color="neutral" variant="soft" icon="i-lucide-chevron-down" label="Load more" class="rounded-full" @click="visibleRows += 100" />

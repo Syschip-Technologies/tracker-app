@@ -32,7 +32,6 @@ playwright/.auth
 /.codebase-memory/
 .cursor
 .omp
-.github
 
 # Playwright output
 playwright-report

@@ -2,21 +2,24 @@
 import { isValidStoryDateValue } from '~~/lib/domain/storyDates'
 import { todayKey } from '~/utils/dates'
 
-type InitialSetupPath = 'guided' | 'manual'
+type InitialSetupPath = 'guided' | 'manual' | 'dismiss'
 
 const props = withDefaults(defineProps<{
+  initialBirthDate?: string | null
   weekStartsOn: number
   lifeSetupAvailable?: boolean
   lifeSetupResume?: boolean
+  exampleVisible?: boolean
   mobile?: boolean
   complete: (birthDate: string, path: InitialSetupPath) => Promise<void>
 }>(), {
   lifeSetupAvailable: false,
   lifeSetupResume: false,
+  exampleVisible: false,
   mobile: false
 })
 
-const birthDate = ref('')
+const birthDate = ref(props.initialBirthDate ?? '')
 const attempted = ref(false)
 const error = ref<string | null>(null)
 const activePath = ref<InitialSetupPath | null>(null)
@@ -30,6 +33,10 @@ const birthDateValid = computed(() => (
 const birthDateInvalid = computed(() => attempted.value && (
   !birthDateValid.value
 ))
+
+watch(() => props.initialBirthDate, (value) => {
+  if (!activePath.value) birthDate.value = value ?? ''
+})
 
 async function submitSetup(path: InitialSetupPath) {
   if (activePath.value) return
@@ -53,29 +60,30 @@ async function submitSetup(path: InitialSetupPath) {
 </script>
 
 <template>
-  <section
-    class="w-full max-w-xl"
-    :class="props.mobile
-      ? 'mobile-group px-5 py-6 text-left'
-      : 'rounded-xl border border-default bg-default px-6 py-7 sm:px-8 sm:py-9'"
+  <UCard
+    class="w-full"
+    :style="{ '--home-card-accent': 'var(--ui-primary)' }"
+    :ui="{
+      root: `home-dashboard-card overflow-hidden border border-transparent ring-0 shadow-none ${props.mobile ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-md'}`,
+      body: 'p-5 sm:p-6'
+    }"
     aria-labelledby="story-initial-setup-title"
   >
-    <div class="flex items-start gap-4">
-      <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
-        <UIcon name="i-lucide-waypoints" class="size-5" />
-      </span>
-      <div class="min-w-0">
+    <div class="grid min-w-0 gap-5 sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-start">
+      <div class="min-w-0 max-w-2xl">
         <h1 id="story-initial-setup-title" class="text-balance font-display text-2xl font-semibold tracking-tight text-highlighted">
           Make this story yours
         </h1>
         <p class="mt-2 max-w-lg text-pretty text-sm leading-relaxed text-muted">
-          Start with your birth date so memories and life phases have a place on your timeline. It stays private and can be changed later.
+          {{ guidedAvailable
+            ? 'Share a few memories or periods of your life. We’ll arrange a draft for you to check, and nothing is added until you confirm.'
+            : 'Add a memory from one day or a phase that spans part of your life.' }}
+        </p>
+        <p v-if="exampleVisible" class="mt-2 max-w-lg text-pretty text-xs leading-relaxed text-toned">
+          The example timeline below shows how memories and phases come together.
         </p>
       </div>
-    </div>
-
-    <div class="mt-7 border-t border-default pt-6">
-      <UFormField label="Birth date" :error="error || undefined" class="max-w-sm">
+      <UFormField label="Birth date" hint="Private · editable later" :error="error || undefined" class="w-full">
         <DatePopoverPicker
           v-model="birthDate"
           min="1900-01-01"
@@ -86,50 +94,48 @@ async function submitSetup(path: InitialSetupPath) {
           aria-label="Select your birth date"
         />
       </UFormField>
-
-      <p class="mt-5 max-w-lg text-sm leading-relaxed text-muted">
-        {{ guidedAvailable
-          ? 'Next, share a few memories by writing or recording. We’ll arrange them into an editable draft, and nothing is added until you confirm.'
-          : 'Then add your first memory or life phase yourself. You can continue building your story at any time.' }}
-      </p>
-
-      <div class="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <UButton
-          v-if="guidedAvailable"
-          size="lg"
-          class="min-h-11 justify-center sm:min-w-48"
-          :disabled="!!activePath"
-          :loading="activePath === 'guided'"
-          trailing-icon="i-lucide-arrow-right"
-          @click="submitSetup('guided')"
-        >
-          {{ lifeSetupResume ? 'Continue Life Setup' : 'Continue to Life Setup' }}
-        </UButton>
-        <UButton
-          v-if="guidedAvailable"
-          color="neutral"
-          variant="outline"
-          size="lg"
-          class="min-h-11 justify-center sm:min-w-36"
-          :disabled="!!activePath"
-          :loading="activePath === 'manual'"
-          icon="i-lucide-plus"
-          @click="submitSetup('manual')"
-        >
-          Add manually
-        </UButton>
-        <UButton
-          v-else
-          size="lg"
-          class="min-h-11 justify-center sm:min-w-36"
-          :disabled="!!activePath"
-          :loading="activePath === 'manual'"
-          trailing-icon="i-lucide-arrow-right"
-          @click="submitSetup('manual')"
-        >
-          Add manually
-        </UButton>
-      </div>
     </div>
-  </section>
+
+    <div class="mt-5 flex flex-col gap-2 border-t border-default pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+      <UButton
+        v-if="guidedAvailable"
+        class="min-h-11 justify-center"
+        :disabled="!!activePath"
+        :loading="activePath === 'guided'"
+        @click="submitSetup('guided')"
+      >
+        {{ lifeSetupResume ? 'Continue Life Setup' : 'Start Life Setup' }}
+      </UButton>
+      <UButton
+        v-if="guidedAvailable"
+        color="neutral"
+        variant="outline"
+        class="min-h-11 justify-center"
+        :disabled="!!activePath"
+        :loading="activePath === 'manual'"
+        @click="submitSetup('manual')"
+      >
+        Add manually
+      </UButton>
+      <UButton
+        v-else
+        class="min-h-11 justify-center"
+        :disabled="!!activePath"
+        :loading="activePath === 'manual'"
+        @click="submitSetup('manual')"
+      >
+        Add manually
+      </UButton>
+      <UButton
+        color="neutral"
+        variant="ghost"
+        class="min-h-11 justify-center"
+        :disabled="!!activePath"
+        :loading="activePath === 'dismiss'"
+        @click="submitSetup('dismiss')"
+      >
+        Not now
+      </UButton>
+    </div>
+  </UCard>
 </template>

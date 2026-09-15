@@ -1,21 +1,15 @@
-import type { Ref } from 'vue';
-export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
+export function useStoryPageData() {
   const storyData = useStoryData();
 
   const result = useAsyncData(
-    computed(() => storyBirthDate.value ? `page:story:${storyBirthDate.value}` : 'page:story:setup'),
+    'page:story',
     async (_nuxtApp, { signal }) => {
-      if (!storyBirthDate.value) {
-        return null;
-      }
-
       if (signal.aborted) return null;
       return await storyData.load({ silent: storyData.dataReady.value });
     },
     {
       dedupe: 'defer',
-      lazy: true,
-      watch: [storyBirthDate]
+      lazy: true
     }
   );
 

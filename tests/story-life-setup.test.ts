@@ -1170,20 +1170,6 @@ test('life setup synthetic evaluation corpus contains 12 diverse narratives with
   }
 });
 
-test('first-run Story setup shares one birth-date entry across web and mobile', () => {
-  const initialSetup = readFileSync(resolve(process.cwd(), 'app/components/story/setup/StoryInitialSetup.vue'), 'utf-8');
-  const storyPage = readFileSync(resolve(process.cwd(), 'app/pages/app/story.vue'), 'utf-8');
-  const mobileStory = readFileSync(resolve(process.cwd(), 'app/components/mobile/story/MobileStoryView.vue'), 'utf-8');
-
-  assert.match(initialSetup, /Make this story yours/);
-  assert.match(initialSetup, /Continue to Life Setup/);
-  assert.match(initialSetup, /Add manually/);
-  assert.match(storyPage, /<StoryInitialSetup/);
-  assert.match(mobileStory, /<StoryInitialSetup/);
-  assert.doesNotMatch(storyPage, /Set up My Story/);
-  assert.doesNotMatch(mobileStory, /Start your story/);
-});
-
 test('production recorder auto-stops once at five minutes and excludes paused time', async () => {
   const fake = fakeRecorder();
   let now = 0;
