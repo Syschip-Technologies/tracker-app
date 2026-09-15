@@ -363,9 +363,12 @@ watch(sourceKind, async (kind) => {
             />
             <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
           </div>
-          <div v-else class="rounded-md border border-default/70 bg-[color:var(--mobile-ledger-field)] p-6 text-center">
+          <div v-else class="relative rounded-md border border-default/70 bg-[color:var(--mobile-ledger-field)] p-6 text-center">
+            <div class="absolute right-3.5 top-3 text-right text-[11px] leading-tight text-muted">
+              <span class="font-medium tabular-nums text-muted">10:00</span>
+              <span class="block text-[10px] text-muted">Limit</span>
+            </div>
             <p class="font-display text-3xl font-bold tabular-nums text-highlighted">{{ Math.floor(recorder.elapsedMs.value / 60000) }}:{{ String(Math.floor((recorder.elapsedMs.value % 60000) / 1000)).padStart(2, '0') }}</p>
-            <p class="mt-1 text-xs text-muted">10 minute limit</p>
             <div class="mt-4 flex flex-wrap justify-center gap-2">
               <AppButton v-if="recorder.status.value === 'idle'" tone="primary" @click="recorder.start">
                 <UIcon name="i-lucide-mic" class="size-4" />

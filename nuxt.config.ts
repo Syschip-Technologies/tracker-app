@@ -480,6 +480,9 @@ export default defineNuxtConfig({
     },
     hidePoweredBy: true,
     headers: {
+      permissionsPolicy: {
+        microphone: ['self']
+      },
       contentSecurityPolicy: {
         'base-uri': ["'none'"],
         'font-src': ["'self'", 'https:', 'data:'],
