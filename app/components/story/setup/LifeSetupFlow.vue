@@ -321,15 +321,15 @@ watch(sourceKind, async (kind) => {
 
         <div class="space-y-2.5 pt-6">
           <div class="space-y-1.5">
-            <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Life highlights &amp; memories</label>
+            <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Share your story</label>
             <p class="text-sm leading-relaxed text-muted">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate years or timeframes work fine.</p>
           </div>
 
-          <div v-if="!props.mobile" class="flex h-8 w-max items-center gap-1 rounded-full border border-default/70 bg-default/90 p-0.5" role="radiogroup" aria-label="How to share">
+          <div v-if="!props.mobile" class="mx-auto flex h-9 w-max items-center gap-1 rounded-full border border-default/70 bg-default/90 p-0.5" role="radiogroup" aria-label="How to share">
             <button
               type="button"
-              class="inline-flex h-full items-center rounded-full px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              :class="sourceKind === 'life_setup_audio' ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'text-muted hover:text-default'"
+              class="inline-flex h-full items-center rounded-full px-3.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :class="sourceKind === 'life_setup_audio' ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'bg-transparent text-muted hover:text-default'"
               role="radio"
               :aria-checked="sourceKind === 'life_setup_audio'"
               @click="sourceKind = 'life_setup_audio'"
@@ -338,8 +338,8 @@ watch(sourceKind, async (kind) => {
             </button>
             <button
               type="button"
-              class="inline-flex h-full items-center rounded-full px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              :class="sourceKind === 'life_setup_text' ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'text-muted hover:text-default'"
+              class="inline-flex h-full items-center rounded-full px-3.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :class="sourceKind === 'life_setup_text' ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'bg-transparent text-muted hover:text-default'"
               role="radio"
               :aria-checked="sourceKind === 'life_setup_text'"
               @click="sourceKind = 'life_setup_text'"
@@ -357,7 +357,7 @@ watch(sourceKind, async (kind) => {
               :rows="6"
               autoresize
               class="w-full ph-no-capture"
-              placeholder="Start sharing your memories and chapters here…"
+              placeholder="Rough notes or bullet points work fine — doesn't need to be exact or neat…"
               aria-label="Memories and periods from your life"
               :ui="{ base: 'rounded-md border-0 !border-transparent !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-0 focus:!border-transparent focus:outline-none focus:ring-0 focus-visible:!ring-0' }"
             />
@@ -463,20 +463,28 @@ watch(sourceKind, async (kind) => {
           <AppButton tone="secondary" class="text-sm font-medium" :disabled="items.length >= 40 || props.saving || props.committing" @click="emit('add-item', 'phase')"><UIcon name="i-lucide-plus" class="size-4" /><span>Add phase</span></AppButton>
         </div>
       </div>
-      <div v-if="props.error" class="mx-auto mt-4 flex max-w-xl flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive"><p class="flex-1">{{ props.error }}</p><UButton v-if="props.statusCheckAvailable" size="xs" color="error" variant="outline" @click="emit('check-status')">Check status</UButton><UButton v-else-if="step === 'review' && props.commitRetryAvailable && !quotaBlocksCommit" size="xs" color="error" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton><UButton v-else-if="step === 'review' && !props.conflict && !props.commitRetryAvailable" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton></div>
     </main>
 
-    <footer class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5 pb-[max(12px,var(--native-safe-area-bottom,0px))]">
-      <div class="flex items-center gap-2">
-        <p v-if="step === 'review'" class="max-w-md text-xs text-muted">
-          <template v-if="excludedCount">{{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded. </template>
-          Adding your selection completes this setup draft.
-        </p>
+    <footer class="flex flex-col gap-2 border-t border-default bg-default/95 px-4 py-3 sm:px-5 pb-[max(12px,var(--native-safe-area-bottom,0px))]">
+      <div v-if="props.error" class="flex w-full flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive">
+        <p class="min-w-0 flex-1">{{ props.error }}</p>
+        <UButton v-if="props.statusCheckAvailable" size="xs" color="error" variant="outline" @click="emit('check-status')">Check status</UButton>
+        <UButton v-else-if="step === 'share'" size="xs" color="error" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
+        <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="xs" color="error" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
+        <UButton v-else-if="!props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
       </div>
-      <div class="flex items-center gap-2">
-        <UButton variant="ghost" color="neutral" @click="closeRequested">Cancel</UButton>
-        <AppButton v-if="step === 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value" :loading="props.processing" @click="createDraft">Create draft</AppButton>
-        <AppButton v-else-if="step !== 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!canCommit" :loading="props.committing" @click="emit('commit', clonePlainData(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</AppButton>
+      <div class="flex w-full items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <p v-if="step === 'review'" class="max-w-md text-xs text-muted">
+            <template v-if="excludedCount">{{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded. </template>
+            Adding your selection completes this setup draft.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <UButton variant="ghost" color="neutral" @click="closeRequested">Cancel</UButton>
+          <AppButton v-if="step === 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value" :loading="props.processing" @click="createDraft">Create draft</AppButton>
+          <AppButton v-else-if="step !== 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!canCommit" :loading="props.committing" @click="emit('commit', clonePlainData(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</AppButton>
+        </div>
       </div>
     </footer>
 
