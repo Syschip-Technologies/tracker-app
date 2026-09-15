@@ -3,7 +3,12 @@ import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue';
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue';
 import AnalyticsConsentControl from '~/components/analytics/AnalyticsConsentControl.vue';
-import { appIcons } from '~/utils/appIcons';
+import {
+  OPTIONS_MODAL_SIZE_CLASS,
+  OPTIONS_NAV_GROUPS,
+  normalizeOptionsSectionId,
+  type OptionsSectionId
+} from '~/utils/optionsModal';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
@@ -35,55 +40,8 @@ const { signOut, signingOut } = useSignOut();
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
 const appApi = useAppApi();
 
-type SectionId = 'appearance' | 'journal' | 'habits' | 'story' | 'account' | 'reminders' | 'billing';
-
-interface NavItem {
-  id: SectionId;
-  label: string;
-  icon: string;
-}
-
-interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
-const navGroups: NavGroup[] = [
-  {
-    label: 'Customise',
-    items: [
-      { id: 'appearance', label: 'Appearance', icon: 'i-lucide-palette' },
-      { id: 'journal', label: 'Journal', icon: appIcons.journal },
-      { id: 'habits', label: 'Habits', icon: appIcons.habits },
-      { id: 'story', label: 'My Story', icon: appIcons.story }
-    ]
-  },
-  {
-    label: 'Account',
-    items: [
-      { id: 'account', label: 'Account', icon: 'i-lucide-user' },
-      { id: 'reminders', label: 'Notifications', icon: 'i-lucide-bell' },
-      { id: 'billing', label: 'Plan & Usage', icon: 'i-lucide-credit-card' }
-    ]
-  }
-];
-
-const allSectionIds: SectionId[] = ['appearance', 'journal', 'habits', 'story', 'account', 'reminders', 'billing'];
-
-const normalizeSectionId = (saved: string): SectionId => {
-  if (saved.startsWith('views:')) {
-    const view = saved.slice('views:'.length);
-    if (view === 'journal') return 'journal';
-    if (view === 'habits') return 'habits';
-    if (view === 'story') return 'story';
-  }
-  if (saved === 'profile') return 'account';
-  if (saved === 'notifications') return 'reminders';
-  if (allSectionIds.includes(saved as SectionId)) {
-    return saved as SectionId;
-  }
-  return 'appearance';
-};
+type SectionId = OptionsSectionId;
+const navGroups = OPTIONS_NAV_GROUPS;
 
 const settingsSectionCookie = useCookie<string>('tracker-settings-last-section', {
   default: () => 'appearance',
@@ -91,7 +49,7 @@ const settingsSectionCookie = useCookie<string>('tracker-settings-last-section',
   maxAge: 60 * 60 * 24 * 365
 });
 
-const initialSection = normalizeSectionId(settingsSectionCookie.value);
+const initialSection = normalizeOptionsSectionId(settingsSectionCookie.value);
 const activeSection = ref<SectionId>(initialSection);
 const settingsNav = ref<HTMLElement | null>(null);
 
@@ -860,7 +818,7 @@ const handleSignOut = async () => {
       header: 'sr-only',
       content: props.pageMode
         ? 'options-page-modal ring-0 shadow-none'
-        : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-4xl h-[78dvh] max-h-[85dvh] rounded-xl border-0 ring-0 shadow-2xl overflow-hidden'
+        : `top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${OPTIONS_MODAL_SIZE_CLASS} rounded-xl border-0 ring-0 shadow-2xl overflow-hidden`
     }"
   >
     <template #content>

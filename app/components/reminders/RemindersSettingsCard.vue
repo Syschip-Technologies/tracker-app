@@ -3,6 +3,7 @@ import type { ReminderDestination, ReminderKind, ReminderSchedule } from '~~/lib
 import { isTimeInQuietHours } from '~~/lib/domain/reminders'
 import { billingMutationProblem } from '~~/lib/domain/billingErrors'
 import PaywallModal from '~/components/billing/PaywallModal.vue'
+import { detectBrowserTimeZone } from '~/utils/timeZone'
 
 const reminders = useReminders()
 const billing = useBilling()
@@ -26,11 +27,7 @@ const settingsSaving = ref(false)
 const everyDay = [0, 1, 2, 3, 4, 5, 6]
 const weekdayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const detectedTimezone = computed(() => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  } catch {
-    return 'UTC'
-  }
+  return detectBrowserTimeZone() ?? 'UTC'
 })
 const timezoneDiffers = computed(() => Boolean(
   reminders.settings.value

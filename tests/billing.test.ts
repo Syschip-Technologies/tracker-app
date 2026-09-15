@@ -1090,7 +1090,9 @@ test('multipart upload path meters received bytes instead of trusting Content-Le
 test('new reminder configuration requires explicit consent and cannot bypass Free tier', async () => {
   const db = await setup();
   try {
-    assert.equal((await ensureReminderAccountSettings('u')).deliveryOptIn, false);
+    const settings = await ensureReminderAccountSettings('u', 'Asia/Kolkata');
+    assert.equal(settings.deliveryOptIn, false);
+    assert.equal(settings.timezone, 'Asia/Kolkata');
     const input = { kind: 'checkin' as const, time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' };
     const schedule = await createReminderSchedule('u', input);
     assert.equal(schedule.enabled, false);

@@ -5,6 +5,7 @@ import type {
   ReminderKind,
   ReminderSchedule
 } from '~~/lib/domain/reminders';
+import { detectBrowserTimeZone } from '~/utils/timeZone';
 
 export function useReminders() {
   const api = useAppApi();
@@ -48,7 +49,9 @@ export function useReminders() {
       const res = await api.fetchApi<{
         settings: ReminderAccountSettings;
         schedules: ReminderSchedule[];
-      }>('/api/reminders/schedules');
+      }>('/api/reminders/schedules', {
+        query: { timezone: detectBrowserTimeZone() ?? undefined }
+      });
       settings.value = res.settings;
       schedules.value = res.schedules;
       return res.schedules;
