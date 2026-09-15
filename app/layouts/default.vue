@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
       v-model:open="isOptionsModalOpen"
       @vue:mounted="optionsMounted = true"
     />
-    <OptionsModalLoading v-if="openingOptions" />
+    <OptionsModalLoading v-if="openingOptions" @dismiss="isOptionsModalOpen = false" />
     <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add-habit="() => launchAddHabitModal(true)" />
     <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->

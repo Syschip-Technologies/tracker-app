@@ -191,6 +191,12 @@ const headerWeekdayLabel = computed(() => {
   }).format(headerDate.value);
 });
 
+const webHeaderWeekdayLabel = computed(() => {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'long'
+  }).format(headerDate.value);
+});
+
 const headerDateLabel = computed(() => {
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -1045,7 +1051,7 @@ const handleHabitDayClosed = () => {
             class="hidden min-w-[12.5rem] text-right sm:flex lg:w-auto lg:self-end"
           >
             <div class="flex w-full flex-col items-end gap-2">
-              <div class="font-medium leading-none text-toned">{{ headerWeekdayLabel }}</div>
+              <div class="font-medium leading-none text-toned">{{ webHeaderWeekdayLabel }}</div>
               <div class="leading-none text-muted">{{ headerDateLabel }}</div>
             </div>
           </div>

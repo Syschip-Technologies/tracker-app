@@ -38,19 +38,30 @@ async function submitSetup(path: InitialSetupPath) {
     :style="{ '--home-card-accent': 'var(--ui-primary)' }"
     :ui="{
       root: `home-dashboard-card overflow-hidden border border-transparent ring-0 shadow-none ${props.mobile ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-md'}`,
-      body: 'p-6 sm:p-7'
+      body: props.mobile ? 'p-4 sm:p-5' : 'p-6 sm:p-7'
     }"
     aria-labelledby="story-initial-setup-title"
   >
-    <div class="flex flex-col gap-6">
-      <div class="min-w-0 space-y-3">
-        <h1 id="story-initial-setup-title" class="text-balance text-center font-display text-2xl font-bold tracking-tight text-highlighted">
+    <div class="flex flex-col" :class="props.mobile ? 'gap-4' : 'gap-6'">
+      <div class="min-w-0" :class="props.mobile ? 'space-y-2' : 'space-y-3'">
+        <h1
+          id="story-initial-setup-title"
+          class="text-balance text-center font-display font-bold tracking-tight text-highlighted"
+          :class="props.mobile ? 'text-lg sm:text-xl' : 'text-2xl'"
+        >
           Visualize your life story
         </h1>
-        <p class="text-pretty text-base leading-relaxed text-highlighted">
+        <p
+          class="text-pretty leading-relaxed text-highlighted"
+          :class="props.mobile ? 'text-xs sm:text-sm' : 'text-base'"
+        >
           Share a few important moments and chapters from your life. We'll organize it and add it to the timeline. Your data doesn't leave this app.
         </p>
-        <p v-if="exampleVisible" class="text-pretty text-right text-sm leading-relaxed text-muted">
+        <p
+          v-if="exampleVisible"
+          class="text-pretty text-right leading-relaxed text-muted"
+          :class="props.mobile ? 'text-xs' : 'text-sm'"
+        >
           The timeline below shows an illustrative example.
         </p>
         <p v-if="error" class="text-xs text-error">
@@ -58,10 +69,14 @@ async function submitSetup(path: InitialSetupPath) {
         </p>
       </div>
 
-      <div class="flex flex-col-reverse gap-3 border-t border-[color:var(--home-panel-divider)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+      <div
+        class="flex border-t border-[color:var(--home-panel-divider)] sm:flex-row sm:items-center sm:justify-between"
+        :class="props.mobile ? 'flex-col-reverse gap-2 pt-3.5' : 'flex-col-reverse gap-3 pt-5'"
+      >
         <AppButton
           tone="secondary"
-          class="justify-center text-sm font-medium"
+          class="justify-center font-medium"
+          :class="props.mobile ? 'text-xs py-1.5' : 'text-sm'"
           :disabled="!!activePath"
           :loading="activePath === 'dismiss'"
           @click="submitSetup('dismiss')"
@@ -73,18 +88,20 @@ async function submitSetup(path: InitialSetupPath) {
           <AppButton
             v-if="guidedAvailable"
             tone="primary"
-            class="justify-center text-sm font-semibold"
+            class="justify-center font-semibold"
+            :class="props.mobile ? 'text-xs py-1.5' : 'text-sm'"
             :disabled="!!activePath"
             :loading="activePath === 'guided'"
             @click="submitSetup('guided')"
           >
-            <UIcon name="i-lucide-sparkles" class="size-4" />
+            <UIcon name="i-lucide-sparkles" :class="props.mobile ? 'size-3.5' : 'size-4'" />
             <span>{{ lifeSetupResume ? 'Continue Life Setup' : 'Start Life Setup' }}</span>
           </AppButton>
           <AppButton
             v-else
             tone="primary"
-            class="justify-center text-sm font-semibold"
+            class="justify-center font-semibold"
+            :class="props.mobile ? 'text-xs py-1.5' : 'text-sm'"
             :disabled="!!activePath"
             :loading="activePath === 'manual'"
             @click="submitSetup('manual')"

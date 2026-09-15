@@ -9,7 +9,7 @@ const props = withDefaults(defineProps<{
   showActions?: boolean
 }>(), {
   loading: false,
-  density: 'compact',
+  density: 'expanded',
   progress: null,
   progressLabel: 'Life progress',
   showActions: true

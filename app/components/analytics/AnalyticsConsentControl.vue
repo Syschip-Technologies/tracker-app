@@ -4,7 +4,7 @@ const consent = useAnalyticsConsent()
 const checked = computed(() => consent.state.value === 'allowed')
 const detail = computed(() => consent.loading.value
   ? 'Checking your account preference…'
-  : checked.value ? 'Content-free product events are allowed.' : 'Optional analytics is off.')
+  : checked.value ? 'Anonymous usage data is enabled.' : 'Optional analytics is off.')
 const update = (value: boolean) => { void consent.setAccountConsent(value ? 'allowed' : 'denied') }
 </script>
 
@@ -13,7 +13,7 @@ const update = (value: boolean) => { void consent.setAccountConsent(value ? 'all
     <MobileSettingsControlRow
       title="Optional usage analytics"
       :detail="detail"
-      description="Share a small set of content-free product events. Session replay, automatic page tracking, and advertising profiles stay off."
+      description="Helps improve features using anonymous usage data. Your personal entries, habits, and media are never collected."
     >
       <USwitch :model-value="checked" :loading="consent.saving.value" :disabled="consent.loading.value" aria-label="Optional usage analytics" @update:model-value="update" />
     </MobileSettingsControlRow>
@@ -23,13 +23,17 @@ const update = (value: boolean) => { void consent.setAccountConsent(value ? 'all
       </template>
     </UAlert>
   </div>
-  <div v-else class="space-y-3">
-    <div class="grid grid-cols-1 items-center gap-2 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4">
-      <div>
-        <label class="text-sm font-medium">Optional usage analytics</label>
-        <p class="mt-1 max-w-xl text-xs leading-relaxed text-muted">Content-free product events only. No session replay, automatic page tracking, or advertising profiles.</p>
+  <div v-else class="space-y-2">
+    <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+      <div class="flex items-center gap-1.5">
+        <label class="text-sm font-medium text-highlighted">Usage analytics</label>
+        <UTooltip text="Anonymous usage data to help improve features. Your personal entries, habits, and media are never collected." :content="{ side: 'top' }">
+          <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
+        </UTooltip>
       </div>
-      <USwitch :model-value="checked" :loading="consent.saving.value" :disabled="consent.loading.value" aria-label="Optional usage analytics" @update:model-value="update" />
+      <div>
+        <USwitch :model-value="checked" :loading="consent.saving.value" :disabled="consent.loading.value" aria-label="Optional usage analytics" @update:model-value="update" />
+      </div>
     </div>
     <UAlert v-if="consent.error.value" color="error" variant="soft" :title="consent.error.value">
       <template v-if="consent.denialPending.value" #actions>

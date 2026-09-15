@@ -49,18 +49,26 @@
   display: none;
 }
 
-.options-page-nav > div,
+.options-page-nav > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+.options-page-nav > div > div:first-child {
+  display: none;
+}
+
 .options-page-nav > div > div:last-child {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.options-page-nav > div:nth-child(2) > div:first-child {
-  display: none;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
 }
 
 .options-page-nav button {
@@ -68,7 +76,7 @@
   min-height: 36px;
   border-radius: 7px;
   padding: 0 10px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 
 .options-page-content {

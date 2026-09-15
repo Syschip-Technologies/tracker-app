@@ -311,7 +311,7 @@ watch(sourceKind, async (kind) => {
 
     <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5">
       <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
-        <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-loader-circle" class="size-7 animate-spin motion-reduce:animate-none text-primary" />
+        <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
           <h3 class="font-display text-xl font-semibold text-highlighted">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Uploading recording…' : 'Preparing your draft…' }}</h3>
@@ -514,7 +514,7 @@ watch(sourceKind, async (kind) => {
     </footer>
 
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription">
-      <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><AppButton tone="secondary" @click="exitChoiceOpen = false">Keep editing</AppButton><UButton color="error" variant="outline" @click="discardConfirmOpen = true">Discard draft</UButton><AppButton tone="primary" @click="saveAndClose">Save for later</AppButton></div></template>
+      <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><AppButton tone="secondary" @click="exitChoiceOpen = false">Keep editing</AppButton><AppButton tone="danger" @click="discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" @click="saveAndClose">Save for later</AppButton></div></template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
     <MobileConfirmDialog v-model:open="replaceConfirmOpen" title="Replace these proposals?" description="Changing what you shared will replace this review and use another processing attempt." confirm-label="Replace and edit" :loading="false" @confirm="replaceConfirmOpen = false; emit('replace-source', clonePlainData(items))" />
