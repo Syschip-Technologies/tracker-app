@@ -273,8 +273,7 @@ async function scrollToYear(year: number, behavior: ScrollBehavior) {
   window.scrollBy({ top: targetBounds.top + (targetBounds.height / 2) - viewportCenter, behavior })
 }
 
-async function completeInitialSetup(date: string, path: 'guided' | 'manual' | 'dismiss') {
-  await props.saveBirthDate(date)
+async function completeInitialSetup(path: 'guided' | 'manual' | 'dismiss') {
   if (path === 'guided') {
     openLifeSetup()
   } else if (path === 'manual') {
@@ -398,8 +397,6 @@ onBeforeUnmount(() => {
         <StoryInitialSetup
           v-if="showLifeSetupInvitation"
           class="mx-[var(--mobile-page-x)] mt-4"
-          :initial-birth-date="birthDate"
-          :week-starts-on="weekStartsOn"
           :life-setup-available="lifeSetupAvailable"
           :life-setup-resume="lifeSetupResume"
           :example-visible="example"

@@ -455,7 +455,7 @@ const lifeProgress = computed(() => {
               variant="soft"
               icon="i-lucide-plus"
               label="Phase"
-              class="justify-center rounded-sm bg-[color:var(--story-action-phase-bg)] text-[color:var(--story-action-phase-text)] hover:bg-[color:var(--story-action-phase-bg-hover)]"
+              class="justify-center rounded-sm bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
               @click="emit('create-phase')"
             />
           </UTooltip>
@@ -471,17 +471,6 @@ const lifeProgress = computed(() => {
             />
           </UTooltip>
         </div>
-        <UButton
-          v-if="props.lifeSetupAvailable || props.lifeSetupResume"
-          block
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-sparkles"
-          class="justify-center"
-          @click="emit('open-life-setup')"
-        >
-          {{ props.lifeSetupResume ? 'Continue Life Setup' : 'Life Setup' }}
-        </UButton>
         <UButton
           v-if="props.developmentResetAvailable"
           block
