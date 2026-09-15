@@ -47,6 +47,12 @@ function apiErrorMessage(reason: any, fallback: string): string {
   return body.statusMessage ?? body.message ?? reason?.statusMessage ?? reason?.message ?? fallback;
 }
 
+function isNetworkApiError(reason: any): boolean {
+  if (apiErrorStatus(reason)) return false;
+  const message = String(reason?.message ?? reason ?? '');
+  return reason instanceof TypeError || /failed to fetch|networkerror|load failed|no response/i.test(message);
+}
+
 function browserRecoveryStore(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   return {
     getItem: (key) => typeof localStorage === 'undefined' ? null : localStorage.getItem(key),
@@ -351,20 +357,67 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     if (!draft.value || !['capturing', 'failed'].includes(draft.value.state)) return false;
     const current = draft.value;
     const saveGeneration = generation;
+    const chosenKind = sourceKind.value;
+    const chosenText = chosenKind === 'life_setup_text'
+      ? typedText.value.slice(0, STORY_INGESTION_TEXT_MAX_LENGTH)
+      : null;
+    const body = {
+      action: 'saveCapture', expectedRevision: current.revision, sourceKind: chosenKind,
+      ...(chosenText !== null ? { typedText: chosenText } : {})
+    };
+    const send = () => api.fetchApi(`/api/story/ingestions/${current.id}`, { method: 'PATCH', body });
     try {
-      const updated = await api.fetchApi(`/api/story/ingestions/${current.id}`, {
-        method: 'PATCH', body: {
-          action: 'saveCapture', expectedRevision: current.revision, sourceKind: sourceKind.value,
-          ...(sourceKind.value === 'life_setup_text' ? { typedText: typedText.value.slice(0, STORY_INGESTION_TEXT_MAX_LENGTH) } : {})
-        }
-      });
+      const updated = await send();
       if (generation !== saveGeneration) return false;
       setDraft(updated);
       return true;
     } catch (reason: any) {
       if (generation !== saveGeneration || !open.value) return false;
-      conflict.value = apiErrorStatus(reason) === 409;
-      error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : apiErrorMessage(reason, 'Could not save this draft.');
+      let failure = reason;
+      if (isNetworkApiError(reason)) {
+        // The request can reach the server even when its response is lost. Read
+        // back first, then retry once only when the original mutation definitely
+        // did not apply. This keeps revision-based capture saves idempotent.
+        for (let recoveryAttempt = 0; recoveryAttempt < 2; recoveryAttempt += 1) {
+          try {
+            const latest = storyIngestionDraftV1Schema.parse(await api.fetchApi(`/api/story/ingestions/${current.id}`));
+            if (generation !== saveGeneration || !open.value) return false;
+            const applied = latest.revision > current.revision
+              && latest.state === 'capturing'
+              && latest.sourceKind === chosenKind
+              && (chosenKind === 'life_setup_audio' || latest.typedText === chosenText);
+            if (applied) {
+              setDraft(latest);
+              return true;
+            }
+            if (latest.revision !== current.revision || !['capturing', 'failed'].includes(latest.state)) {
+              conflict.value = true;
+              error.value = 'This draft changed elsewhere. Reload it before continuing.';
+              return false;
+            }
+          } catch (recoveryReason: any) {
+            failure = recoveryReason;
+            break;
+          }
+          if (recoveryAttempt === 0) {
+            try {
+              const updated = await send();
+              if (generation !== saveGeneration || !open.value) return false;
+              setDraft(updated);
+              return true;
+            } catch (retryReason: any) {
+              failure = retryReason;
+              if (!isNetworkApiError(retryReason)) break;
+            }
+          }
+        }
+      }
+      conflict.value = apiErrorStatus(failure) === 409;
+      error.value = conflict.value
+        ? 'This draft changed elsewhere. Reload it before continuing.'
+        : isNetworkApiError(failure)
+          ? 'Could not reach Life Setup. Your recording is still on this device—check your connection and try again.'
+          : apiErrorMessage(failure, 'Could not save this draft.');
       return false;
     }
   };
