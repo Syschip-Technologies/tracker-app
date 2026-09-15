@@ -2,7 +2,7 @@
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
 import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
-import { startOfWeekKeyUTC } from '~~/lib/domain/weekStart'
+import { startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart'
 import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalMonth } from '~/types/mobileJournal'
 import type { JournalSearchResult } from '~/composables/useJournalSearch'
 
@@ -62,7 +62,13 @@ const handlePageClick = (event: MouseEvent) => {
   emit('dismissEntry')
 }
 
-const weekGroups = computed(() => {
+type WeekGroup = {
+  key: string
+  days: MobileJournalDay[]
+  slots: Array<MobileJournalDay | null>
+}
+
+const weekGroups = computed<WeekGroup[]>(() => {
   const groups: MobileJournalDay[][] = []
   let activeWeek = ''
   for (const day of props.listDays) {
@@ -73,7 +79,21 @@ const weekGroups = computed(() => {
     }
     groups.at(-1)?.push(day)
   }
-  return groups
+
+  return groups.map((days) => {
+    const slots: Array<MobileJournalDay | null> = [null, null, null, null, null, null, null]
+    for (const day of days) {
+      const colIndex = weekdayIndexUTC(day.dateKey, props.weekStartsOn)
+      if (colIndex >= 0 && colIndex < 7) {
+        slots[colIndex] = day
+      }
+    }
+    return {
+      key: days[0]?.dateKey || activeWeek,
+      days,
+      slots
+    }
+  })
 })
 
 const hasExpandedDayContent = (entry: DayEntry | null) => {
@@ -88,8 +108,8 @@ const hasExpandedDayContent = (entry: DayEntry | null) => {
     || (entry.mediaCount ?? 0) > 0
 }
 
-const isCompactWeek = (week: MobileJournalDay[]) => (
-  week.length > 0 && week.every(day => !hasExpandedDayContent(day.entry))
+const isCompactWeek = (days: MobileJournalDay[]) => (
+  days.length > 0 && days.every(day => !hasExpandedDayContent(day.entry))
 )
 </script>
 
@@ -134,30 +154,32 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
       <template v-else-if="props.view === 'list'">
         <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
         <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
-          <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
-            <div v-if="isCompactWeek(week)" class="flex items-stretch">
-              <MobileJournalDayRow
-                v-for="day in week"
-                :key="day.dateKey"
-                compact
-                :date-key="day.dateKey"
-                :entry="day.entry"
-                :status-series="props.statusSeries"
-                :tags="props.tags"
-                :today="props.today"
-                @open="emit('open', $event)"
-              />
+          <div v-for="week in weekGroups" :key="week.key" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+            <div v-if="isCompactWeek(week.days)" class="grid grid-cols-7 items-stretch">
+              <template v-for="(day, slotIndex) in week.slots" :key="day?.dateKey || `slot-${slotIndex}`">
+                <MobileJournalDayRow
+                  v-if="day"
+                  compact
+                  :date-key="day.dateKey"
+                  :entry="day.entry"
+                  :status-series="props.statusSeries"
+                  :tags="props.tags"
+                  :today="props.today"
+                  @open="emit('open', $event)"
+                />
+                <div v-else class="min-h-14" aria-hidden="true" />
+              </template>
             </div>
             <template v-else>
               <MobileJournalDayRow
-                v-for="(day, index) in week"
+                v-for="(day, index) in week.days"
                 :key="day.dateKey"
                 :date-key="day.dateKey"
                 :entry="day.entry"
                 :status-series="props.statusSeries"
                 :tags="props.tags"
                 :today="props.today"
-                :class="index < week.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
+                :class="index < week.days.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
                 @open="emit('open', $event)"
               />
             </template>

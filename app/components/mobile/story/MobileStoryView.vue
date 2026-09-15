@@ -83,7 +83,7 @@ const deleteOpen = ref(false)
 const deleting = ref(false)
 const dismissingDetailPrompt = ref(false)
 const visibleRows = ref(100)
-const density = ref<StoryTimelineDensity>('compact')
+const density = ref<StoryTimelineDensity>('expanded')
 const toast = useToast()
 const loadSentinel = ref<HTMLElement | null>(null)
 let loadObserver: IntersectionObserver | null = null
@@ -103,7 +103,7 @@ const densityHydrated = ref(false)
 
 function hydrateDensity() {
   const stored = localStorage.getItem(densityStorageKey.value)
-  density.value = stored === 'compact' || stored === 'expanded' ? stored : 'compact'
+  density.value = stored === 'compact' || stored === 'expanded' ? stored : 'expanded'
   densityHydrated.value = true
 }
 
@@ -394,15 +394,15 @@ onBeforeUnmount(() => {
 
     <template v-else>
       <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && headerProgress != null ? 'pt-3' : ''">
-        <StoryInitialSetup
-          v-if="showLifeSetupInvitation"
-          class="mx-[var(--mobile-page-x)] mt-4"
-          :life-setup-available="lifeSetupAvailable"
-          :life-setup-resume="lifeSetupResume"
-          :example-visible="example"
-          :complete="completeInitialSetup"
-          mobile
-        />
+        <div v-if="showLifeSetupInvitation" class="px-[var(--mobile-page-x)] pt-3">
+          <StoryInitialSetup
+            :life-setup-available="lifeSetupAvailable"
+            :life-setup-resume="lifeSetupResume"
+            :example-visible="example"
+            :complete="completeInitialSetup"
+            mobile
+          />
+        </div>
         <div v-if="example" class="mobile-group mx-[var(--mobile-page-x)] mt-4 flex items-center gap-3 px-3.5 py-3">
           <UIcon name="i-lucide-info" class="size-4 shrink-0 text-primary" aria-hidden="true" />
           <p class="min-w-0 flex-1 text-[13px] leading-snug text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>

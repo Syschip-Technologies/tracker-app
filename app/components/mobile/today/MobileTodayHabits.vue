@@ -350,14 +350,30 @@ const openHabit = (habitId: string) => {
       </div>
     </template>
 
-    <div v-else-if="!props.emptyDismissed" class="flex min-h-[76px] items-center gap-2.5 text-[var(--mobile-ledger-muted)]">
-      <UIcon name="i-lucide-list-checks" class="size-6" aria-hidden="true" />
-      <div class="min-w-0 flex-1">
-        <strong class="block text-sm text-[var(--mobile-ledger-heading)]">Build your first daily rhythm</strong>
-        <p class="mt-0.5 text-xs">Add a habit to start tracking it here.</p>
+    <div v-else-if="!props.emptyDismissed" class="flex min-h-[58px] items-center justify-between gap-3 px-3.5 py-3 text-[var(--mobile-ledger-muted)]">
+      <div class="min-w-0 flex-1 space-y-0.5">
+        <strong class="block text-sm font-semibold leading-snug text-[var(--mobile-ledger-heading)]">No habits added yet</strong>
+        <p class="text-xs leading-relaxed text-[var(--mobile-ledger-muted)]">Add one habit to start tracking today.</p>
       </div>
-      <UButton color="primary" variant="soft" size="xs" label="Add habit" class="min-h-[38px] shrink-0 font-bold" @click="emit('addHabit')" />
-      <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-x" class="mobile-icon-button mobile-icon-button--close size-11 shrink-0" aria-label="Dismiss" @click="emit('dismissEmpty')" />
+      <div class="flex shrink-0 items-center gap-2">
+        <AppButton
+          size="xs"
+          class="h-8 px-3 text-xs font-semibold"
+          @click="emit('addHabit')"
+        >
+          Add Habit
+        </AppButton>
+        <UButton
+          color="error"
+          variant="soft"
+          size="xs"
+          square
+          icon="i-lucide-x"
+          class="mobile-icon-button mobile-icon-button--close shrink-0"
+          aria-label="Dismiss habits prompt"
+          @click="emit('dismissEmpty')"
+        />
+      </div>
     </div>
   </MobileLedgerCard>
 </template>
