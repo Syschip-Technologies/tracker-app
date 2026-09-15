@@ -230,7 +230,6 @@ const props = defineProps<{
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
   exampleMode?: boolean;
-  showExampleActions?: boolean;
   showBirthMarker?: boolean;
 }>();
 
@@ -249,7 +248,6 @@ const emit = defineEmits<{
 const showEventDescriptions = computed(() => (
   props.descriptionDisplayMode === 'both' || props.descriptionDisplayMode === 'events'
 ));
-const exampleActionsVisible = computed(() => props.exampleMode && props.showExampleActions !== false);
 const showPhaseDescriptions = computed(() => (
   props.descriptionDisplayMode === 'both' || props.descriptionDisplayMode === 'phases'
 ));
@@ -2386,7 +2384,7 @@ watch(viewportDateKey, (dateKey) => {
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el as Element | null)"
           class="group/card pointer-events-auto absolute rounded-[14px]"
-          :class="exampleActionsVisible ? 'overflow-visible' : 'overflow-hidden'"
+          :class="props.exampleMode ? 'overflow-visible' : 'overflow-hidden'"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
@@ -2471,7 +2469,7 @@ watch(viewportDateKey, (dateKey) => {
           <!-- Text body: distinct surface bg -->
           <div
             class="px-4 pb-4 pt-3"
-            :class="exampleActionsVisible ? 'rounded-b-none' : ''"
+            :class="props.exampleMode ? 'rounded-b-none' : ''"
             :style="eventCardTextSurfaceStyle(layout.entry.event)"
           >
             <div
@@ -2530,7 +2528,7 @@ watch(viewportDateKey, (dateKey) => {
             </button>
           </div>
           <div
-            v-if="exampleActionsVisible"
+            v-if="props.exampleMode"
             class="absolute left-0 right-0 top-full z-40 rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 shadow-lg"
             @click.stop
           >
@@ -2593,7 +2591,7 @@ watch(viewportDateKey, (dateKey) => {
           role="button"
           tabindex="0"
           class="group/phase-card pointer-events-auto absolute rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
-          :class="exampleActionsVisible ? 'overflow-visible' : 'overflow-hidden'"
+          :class="props.exampleMode ? 'overflow-visible' : 'overflow-hidden'"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
@@ -2736,7 +2734,7 @@ watch(viewportDateKey, (dateKey) => {
             </button>
           </div>
           <div
-            v-if="exampleActionsVisible"
+            v-if="props.exampleMode"
             class="absolute left-0 right-0 top-full z-40 rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 shadow-lg"
             @click.stop
           >

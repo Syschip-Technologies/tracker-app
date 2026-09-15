@@ -406,7 +406,7 @@ onBeforeUnmount(() => {
           :complete="completeInitialSetup"
           mobile
         />
-        <div v-if="example && !showLifeSetupInvitation" class="mobile-group mx-[var(--mobile-page-x)] mt-4 flex items-center gap-3 px-3.5 py-3">
+        <div v-if="example" class="mobile-group mx-[var(--mobile-page-x)] mt-4 flex items-center gap-3 px-3.5 py-3">
           <UIcon name="i-lucide-info" class="size-4 shrink-0 text-primary" aria-hidden="true" />
           <p class="min-w-0 flex-1 text-[13px] leading-snug text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
           <UButton color="neutral" variant="soft" size="xs" label="Hide" class="shrink-0 rounded-full" @click="emit('dismissExample')" />
