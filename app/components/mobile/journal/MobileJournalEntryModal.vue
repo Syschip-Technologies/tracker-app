@@ -7,6 +7,7 @@ import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
+import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
@@ -113,6 +114,7 @@ const mediaItems = ref<DayMediaItem[]>([])
 const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
+const selectingMedia = ref(false)
 const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
 const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -183,7 +185,7 @@ const summaryDrawerHeight = computed(() => {
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
   { label: 'Summary', value: 'summary', icon: 'i-lucide-align-left' },
-  { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
+  { label: 'Journal', value: 'journal', icon: appIcons.journal },
   { label: 'Media', value: 'media', icon: appIcons.media }
 ] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
 const journalLauncherDescription = 'Write a diary entry'
@@ -507,6 +509,27 @@ const handleFiles = async (event: Event) => {
   input.value = ''
   if (!files.length) return
   await runUploads(files)
+}
+
+const openMediaPicker = async () => {
+  if (uploading.value || selectingMedia.value) return
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
+  if (remaining <= 0) return
+  if (!usesAndroidNativeMediaPicker()) {
+    fileInput.value?.click()
+    return
+  }
+
+  selectingMedia.value = true
+  mediaError.value = ''
+  try {
+    const files = await chooseAndroidMediaFiles(remaining)
+    if (files.length) await runUploads(files)
+  } catch {
+    mediaError.value = 'Media could not be opened. Please try again.'
+  } finally {
+    selectingMedia.value = false
+  }
 }
 
 const retryFailedUploads = async () => {
@@ -1181,7 +1204,7 @@ watch(metadataControls, (element) => {
           >
             <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
               <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
-                <UIcon name="hugeicons:content-writing" class="size-4" aria-hidden="true" />
+                <UIcon :name="appIcons.journal" class="size-4" aria-hidden="true" />
                 <span
                   v-if="hasJournalContent"
                   class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
@@ -1256,9 +1279,9 @@ watch(metadataControls, (element) => {
           class="sticky top-0 z-20 mb-3 bg-[color:var(--mobile-ledger-card)] pt-0.5"
           :count="mediaItems.length"
           :limit="MAX_DAY_MEDIA_ITEMS"
-          :disabled="uploading"
-          :loading="uploading"
-          @add="fileInput?.click()"
+          :disabled="uploading || selectingMedia"
+          :loading="uploading || selectingMedia"
+          @add="openMediaPicker"
         />
         <div v-if="uploading" class="mb-3 flex justify-center">
           <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary" aria-live="polite">
