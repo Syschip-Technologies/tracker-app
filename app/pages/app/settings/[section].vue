@@ -15,6 +15,7 @@ import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
+import { detectBrowserTimeZone } from '~/utils/timeZone'
 
 type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
 
@@ -212,7 +213,7 @@ const saveProfile = async (birthDateChangeConfirmed = false) => {
   preferences.setStoryBirthDate(profileDraft.birthDate || null)
   preferences.setStoryLifeExpectancyYears(lifespan)
   if (!preferences.storyTimeZone.value && import.meta.client) {
-    preferences.setStoryTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || null)
+    preferences.setStoryTimeZone(detectBrowserTimeZone())
   }
   const saved = await preferences.persistNow({
     displayName: name,

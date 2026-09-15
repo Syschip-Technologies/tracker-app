@@ -1,5 +1,6 @@
 import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
+import { detectBrowserTimeZone } from '~/utils/timeZone';
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
@@ -638,6 +639,19 @@ export function useUserPreferences() {
     return result;
   };
 
+  const persistDetectedStoryTimeZone = async () => {
+    const uid = authUserId.value;
+    if (!import.meta.client || !uid || isDemoMode.value || state.value.storyTimeZone) return;
+    const storyTimeZone = detectBrowserTimeZone();
+    if (!storyTimeZone) return;
+    const stamp = new Date().toISOString();
+    state.value = { ...state.value, storyTimeZone };
+    manualUpdatedAt.value = stamp;
+    writeLocalCache(uid, state.value, stamp);
+    writeStorySetupCache(uid, state.value);
+    await pushPreferences({ storyTimeZone });
+  };
+
   const loadFromServer = async () => {
     const uid = authUserId.value;
     if (!uid || isFetching.value) {
@@ -856,6 +870,7 @@ export function useUserPreferences() {
         }
 
         await loadFromServer();
+        await persistDetectedStoryTimeZone();
       },
       { immediate: true }
     );
