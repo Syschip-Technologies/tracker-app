@@ -16,8 +16,8 @@ const habitEditorRequested = ref(false);
 const optionsMounted = ref(false);
 const managerMounted = ref(false);
 const habitEditorMounted = ref(false);
-const openingFlow = computed(() => (isOptionsModalOpen.value && !optionsMounted.value)
-  || (managerOpen.value && !managerMounted.value)
+const openingOptions = computed(() => isOptionsModalOpen.value && !optionsMounted.value);
+const openingOtherFlow = computed(() => (managerOpen.value && !managerMounted.value)
   || (addHabitOpen.value && !habitEditorMounted.value));
 watch(isOptionsModalOpen, value => { if (value) optionsRequested.value = true }, { immediate: true });
 watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
@@ -79,12 +79,13 @@ onBeforeUnmount(() => {
       v-model:open="isOptionsModalOpen"
       @vue:mounted="optionsMounted = true"
     />
+    <OptionsModalLoading v-if="openingOptions" />
     <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add-habit="() => launchAddHabitModal(true)" />
     <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
     <LazyAddHabitModal v-if="!useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
     <LazyMobileHabitCreateFlow v-if="useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
-    <div v-if="openingFlow" role="status" class="pointer-events-none fixed inset-x-0 top-1/2 z-[300] flex justify-center">
+    <div v-if="openingOtherFlow" role="status" class="pointer-events-none fixed inset-x-0 top-1/2 z-[300] flex justify-center">
       <span class="flex items-center gap-2 rounded-full bg-elevated px-4 py-2 text-sm text-default shadow-md">
         <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         Opening…

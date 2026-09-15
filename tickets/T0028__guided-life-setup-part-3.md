@@ -50,12 +50,12 @@ Owner: app/composables/useLifeSetupRecorder.ts and its real component lifecycle 
 
 - Invalidate pending start/import/permission/listener/normalization work on every actual close, teardown, account change, cancel, and replacement path. Release late resources. A microphone must not start after its owning flow/account is gone.
 - Give each take a stable generation/identity through callbacks and normalization. An old stopped event/result must never publish over a new take or restore discarded audio. Check both event-first and promise-first completion.
-- Return one shared in-flight stop result to concurrent callers, including before the native stop promise settles. Preserve the five-minute recursion fix and exclude paused time.
+- Return one shared in-flight stop result to concurrent callers, including before the native stop promise settles. Preserve the ten-minute recursion fix and exclude paused time.
 - Settle or safely detach pending normalization before clearing its ownership; clearing a promise variable does not cancel the work.
 - Retain registry entries when native deletion fails transiently, distinguish already-missing files, and retry boundedly through existing cleanup. Restrict deletion to verified feature-owned paths. Revoke only the relevant playback URL.
 - Attach/remove web visibility and native listeners through lifecycle-safe ownership; repeated opening must not leak listeners or lose background handling.
 
-Required actual-owner tests: close/account switch during permission and start; concurrent Stop; stop callback/promise in both orders; cancel then late event; old normalization after Record again; five-minute stop once; pause timing; failed deletion retried without deleting unrelated files.
+Required actual-owner tests: close/account switch during permission and start; concurrent Stop; stop callback/promise in both orders; cancel then late event; old normalization after Record again; ten-minute stop once; pause timing; failed deletion retried without deleting unrelated files.
 
 ## 3. Finish processing and receipt recovery
 
@@ -93,7 +93,7 @@ Owners: ingestion HTTP handlers, server/utils/storyExtraction.ts, repositories, 
 - Enforce actual byte limits before unbounded buffering for multipart and JSON, including absent/misleading Content-Length and multipart overhead. Exercise the deployed Cloudflare/H3 request representation as well as the local Node path; attaching a Node data listener is not by itself proof of deployed enforcement.
 - Reject duplicate/unsupported multipart fields and malformed inputs with safe 400 responses before quota reservation.
 - Bound upstream response bytes before JSON parsing; sanitize network, schema, refusal, truncation, quota and timeout errors. Test the actual fake-fetch adapter with a shared deadline and no automatic generation retry.
-- Retain source-token counting separate from prompt overhead, and demonstrate a bounded context allowance. Test a normal five-minute source through actual adapter requests, not the arithmetic 9600 <= 10000.
+- Retain source-token counting separate from prompt overhead, and demonstrate a bounded context allowance. Test a normal ten-minute source through actual adapter requests, not the arithmetic 19200 <= 20000.
 - Test all-invalid output as an actionable failure and a single bad date/timestamp as an isolated partial-result problem. No source-bearing exception or telemetry payload may escape.
 
 ### State and atomicity

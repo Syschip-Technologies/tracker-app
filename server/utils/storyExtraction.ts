@@ -2,6 +2,8 @@ import { createError } from 'h3';
 import { z } from 'zod';
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import {
+  STORY_INGESTION_AUDIO_MAX_DURATION_MS,
+  STORY_INGESTION_AUDIO_MAX_SOURCE_TOKENS,
   STORY_INGESTION_MAX_ITEMS,
   storyIngestionIssueCodeSchema,
   storyIngestionItemDedupeKey,
@@ -275,7 +277,7 @@ export function normalizeProviderOutput(raw: unknown, categories: StoryCategory[
       sourceReference: value.sourceExcerpt || value.audioTimestampMs != null ? {
         excerpt: value.sourceExcerpt?.slice(0, 240),
         audioTimestampMs: typeof value.audioTimestampMs === 'number' && Number.isFinite(value.audioTimestampMs)
-          ? Math.min(300_000, Math.max(0, Math.round(value.audioTimestampMs)))
+          ? Math.min(STORY_INGESTION_AUDIO_MAX_DURATION_MS, Math.max(0, Math.round(value.audioTimestampMs)))
           : undefined
       } : undefined,
       issues
@@ -322,7 +324,7 @@ export async function extractStoryDraft(args: {
     const sourceContents = [{ role: 'user', parts: [sourcePart(args.source)] }];
     const counted = await providerPost(args.config, 'countTokens', { contents: sourceContents }, controller.signal);
     const sourceTokens = Number(counted?.totalTokens ?? 0);
-    const maxTokens = args.source.kind === 'life_setup_audio' ? 10_000 : 6_000;
+    const maxTokens = args.source.kind === 'life_setup_audio' ? STORY_INGESTION_AUDIO_MAX_SOURCE_TOKENS : 6_000;
     if (!Number.isFinite(sourceTokens) || sourceTokens <= 0 || sourceTokens > maxTokens) {
       throw createError({ statusCode: 413, statusMessage: 'What you shared is too large to process', data: { code: 'token_limit' } });
     }
