@@ -2382,7 +2382,7 @@ onBeforeUnmount(() => {
                       :disabled="isReadonlyExample"
                       autofocus
                       class="w-full"
-                      :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                      :ui="{ base: 'rounded-md border-0 !border-transparent !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-0 focus:!border-transparent focus:outline-none focus:ring-0 focus-visible:!ring-0' }"
                     />
                   </div>
 
@@ -2402,7 +2402,7 @@ onBeforeUnmount(() => {
                           >
                             <button
                               type="button"
-                              class="flex h-10 min-h-10 w-full min-w-[8.5rem] items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                              class="flex h-10 min-h-10 w-full min-w-[8.5rem] items-center justify-between gap-2 rounded-md border-0 bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                               :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
                             >
                               <span class="flex min-w-0 items-center gap-2 truncate">
@@ -2411,11 +2411,11 @@ onBeforeUnmount(() => {
                                     class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
                                     :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
                                   />
-                                  <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
+                                  <span class="truncate text-[color:var(--mobile-ledger-heading)]">{{ statusOptionForSeries(series.id)?.label }}</span>
                                 </template>
-                                <span v-else class="truncate text-sm text-muted">{{ `Select ${series.label}` }}</span>
+                                <span v-else class="truncate text-sm text-[color:var(--mobile-ledger-muted)]">{{ `Select ${series.label}` }}</span>
                               </span>
-                              <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                              <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
                             </button>
 
                             <template #content>
@@ -2563,12 +2563,12 @@ onBeforeUnmount(() => {
                       >
                         <button
                           type="button"
-                          class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                          class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border-0 bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                         >
-                          <span class="min-w-0 truncate text-muted">
+                          <span class="min-w-0 truncate" :class="selectedTagItems.length > 0 ? 'text-[color:var(--mobile-ledger-heading)] font-medium' : 'text-[color:var(--mobile-ledger-muted)]'">
                             {{ selectedTagItems.length > 0 ? `${selectedTagItems.length} tag${selectedTagItems.length === 1 ? '' : 's'} selected` : (tagMenuItems.length > 0 ? 'Select tags' : 'No tags yet') }}
                           </span>
-                          <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                          <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
                         </button>
 
                         <template #content>

@@ -1031,7 +1031,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             :hovered-month-key="hoveredMonthKey"
             :section-mode="storyCanvasSectionMode"
             :example-mode="!!storyExample"
-            :show-example-actions="!showLifeSetupInvitation"
             :show-birth-marker="birthDateReady"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
