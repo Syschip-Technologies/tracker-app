@@ -40,8 +40,10 @@ const typedText = defineModel<string>('typedText', { required: true });
 const { storyBirthDate, setStoryBirthDate, persistNow } = useUserPreferences();
 const birthDateDraft = ref(storyBirthDate.value ?? '');
 const birthDateTouched = ref(false);
+const birthDateSaving = ref(false);
+const birthDateError = ref<string | null>(null);
 const birthDateValid = computed(() => (
-  !birthDateDraft.value || (
+  !!birthDateDraft.value && (
     isValidStoryDateValue(birthDateDraft.value, 'day')
     && birthDateDraft.value >= '1900-01-01'
     && birthDateDraft.value <= todayKey()
@@ -54,10 +56,22 @@ watch(storyBirthDate, (val) => {
 });
 
 async function saveBirthDateIfChanged() {
-  if (!birthDateDraft.value || !birthDateValid.value) return;
-  if (birthDateDraft.value === storyBirthDate.value) return;
+  if (!birthDateValid.value) return false;
   setStoryBirthDate(birthDateDraft.value);
-  await persistNow({ storyBirthDate: birthDateDraft.value }).catch(() => undefined);
+  birthDateSaving.value = true;
+  const saved = await persistNow({ storyBirthDate: birthDateDraft.value }).catch(() => false);
+  birthDateSaving.value = false;
+  birthDateError.value = saved ? null : 'Could not save your birth date. Check your connection and try again.';
+  return saved;
+}
+
+async function requireSavedBirthDate() {
+  birthDateTouched.value = true;
+  if (!birthDateValid.value) {
+    birthDateError.value = 'Choose a valid birth date before continuing.';
+    return false;
+  }
+  return await saveBirthDateIfChanged();
 }
 const emit = defineEmits<{
   close: [];
@@ -219,8 +233,13 @@ function refreshIssues(item: StoryIngestionItem) {
 }
 
 async function createDraft() {
-  await saveBirthDateIfChanged();
+  if (!await requireSavedBirthDate()) return;
   emit('process', sourceKind.value === 'life_setup_audio' ? recorder.take.value : null);
+}
+
+async function startRecording() {
+  if (!await requireSavedBirthDate()) return;
+  await recorder.start();
 }
 
 async function stopRecording() {
@@ -303,7 +322,7 @@ watch(sourceKind, async (kind) => {
 
       <div v-else-if="step === 'share'" class="flex flex-col gap-0">
         <div class="space-y-2.5 pb-6">
-          <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Birth date</label>
+          <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Birth date <span class="text-error">Required</span></label>
           <div class="w-full sm:w-56">
             <DatePopoverPicker
               v-model="birthDateDraft"
@@ -312,9 +331,12 @@ watch(sourceKind, async (kind) => {
               :invalid="birthDateInvalid"
               input-class="w-full"
               aria-label="Select your birth date"
-              @update:model-value="birthDateTouched = true; saveBirthDateIfChanged()"
+              :disabled="birthDateSaving || recorder.status.value === 'recording' || recorder.status.value === 'paused'"
+              @update:model-value="birthDateTouched = true; birthDateError = null; saveBirthDateIfChanged()"
             />
           </div>
+          <p v-if="birthDateError" class="text-xs text-error" aria-live="polite">{{ birthDateError }}</p>
+          <p v-else class="text-xs text-muted">Used to place age-based memories on your timeline.</p>
         </div>
 
         <div class="h-px w-full bg-[color:var(--home-panel-divider,var(--ui-border))]" />
@@ -370,7 +392,7 @@ watch(sourceKind, async (kind) => {
             </div>
             <p class="font-display text-3xl font-bold tabular-nums text-highlighted">{{ Math.floor(recorder.elapsedMs.value / 60000) }}:{{ String(Math.floor((recorder.elapsedMs.value % 60000) / 1000)).padStart(2, '0') }}</p>
             <div class="mt-4 flex flex-wrap justify-center gap-2">
-              <AppButton v-if="recorder.status.value === 'idle'" tone="primary" @click="recorder.start">
+              <AppButton v-if="recorder.status.value === 'idle'" tone="primary" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
                 <UIcon name="i-lucide-mic" class="size-4" />
                 <span>Record</span>
               </AppButton>
@@ -384,7 +406,7 @@ watch(sourceKind, async (kind) => {
               <AppButton v-if="recorder.status.value === 'paused'" tone="secondary" @click="recorder.resume">
                 Resume
               </AppButton>
-              <AppButton v-if="recorder.take.value" tone="secondary" @click="recorder.start">
+              <AppButton v-if="recorder.take.value" tone="secondary" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
                 Record again
               </AppButton>
             </div>
@@ -485,7 +507,7 @@ watch(sourceKind, async (kind) => {
         </div>
         <div class="flex items-center gap-2">
           <UButton variant="ghost" color="neutral" @click="closeRequested">Cancel</UButton>
-          <AppButton v-if="step === 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value" :loading="props.processing" @click="createDraft">Create draft</AppButton>
+          <AppButton v-if="step === 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!birthDateValid || birthDateSaving || (sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value)" :loading="props.processing || birthDateSaving" @click="createDraft">Create draft</AppButton>
           <AppButton v-else-if="step !== 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!canCommit" :loading="props.committing" @click="emit('commit', clonePlainData(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</AppButton>
         </div>
       </div>

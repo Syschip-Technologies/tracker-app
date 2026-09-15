@@ -818,7 +818,7 @@ test('production extractor counts source separately and accepts a normal ten-min
   ];
   const result = await extractStoryDraft({
     source: { kind: 'life_setup_audio', bytes: new Uint8Array([1, 2, 3]), mimeType: 'audio/mp4' },
-    categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: {
       apiKey: 'test-key', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async (url, init) => {
@@ -862,7 +862,7 @@ test('production provider adapter bounds responses and sanitizes provider failur
   );
   const privateSource = 'my private employer and address';
   await assert.rejects(extractStoryDraft({
-    source: { kind: 'life_setup_text', text: privateSource }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    source: { kind: 'life_setup_text', text: privateSource }, categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: { apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000, requestFetch: async () => new Response('provider exposed private payload', { status: 429 }) }
   }), (reason: any) => {
     assert.equal(reason?.statusCode, 429);
@@ -874,7 +874,7 @@ test('production provider adapter bounds responses and sanitizes provider failur
   let request = 0;
   let usageReported = false;
   await assert.rejects(extractStoryDraft({
-    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: {
       apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async () => request++ === 0
@@ -889,7 +889,7 @@ test('production provider adapter bounds responses and sanitizes provider failur
 test('production provider adapter shares one deadline, does not retry, and classifies incomplete output', async () => {
   let calls = 0;
   await assert.rejects(extractStoryDraft({
-    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: {
       apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 5,
       requestFetch: async (_url, init) => {
@@ -906,7 +906,7 @@ test('production provider adapter shares one deadline, does not retry, and class
   for (const [finishReason, expectedCode] of [['SAFETY', 'refused'], ['MAX_TOKENS', 'truncated']] as const) {
     let request = 0;
     await assert.rejects(extractStoryDraft({
-      source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+      source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
       config: {
         apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
         requestFetch: async () => Response.json(request++ === 0 ? { totalTokens: 8 } : { candidates: [{ finishReason }] })
@@ -918,13 +918,15 @@ test('production provider adapter shares one deadline, does not retry, and class
 
 test('production extraction prompt keeps bounded context and an allowed-issue structured schema', async () => {
   const categories = Array.from({ length: 30 }, (_, index) => ({ id: `category-${index}`, label: `Category ${index}`, enabled: true, colorKey: 'neutral' }));
-  const prompt = buildStoryExtractionPrompt(categories as any, '2026-09-07', 'en');
+  const prompt = buildStoryExtractionPrompt(categories as any, '2026-09-07', 'en', '1990-01-01');
   assert.ok(new TextEncoder().encode(prompt).byteLength < STORY_EXTRACTION_CONTEXT_MAX_BYTES);
   assert.match(prompt, /at most 40/i);
+  assert.match(prompt, /Trusted user birth date: 1990-01-01/);
+  assert.match(prompt, /do not create a birth proposal/i);
   const requests: any[] = [];
   await extractStoryDraft({
     source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: categories as any,
-    existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: {
       apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async (_url, init) => {
