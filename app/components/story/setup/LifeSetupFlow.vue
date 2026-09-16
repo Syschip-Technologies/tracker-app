@@ -82,7 +82,7 @@ const emit = defineEmits<{
   commit: [items: StoryIngestionItem[]];
   discard: [];
   reload: [];
-  'replace-source': [items: StoryIngestionItem[]];
+  'replace-source': [items: StoryIngestionItem[], take: LifeSetupRecordingTake | null];
   'add-item': [kind: 'memory' | 'phase'];
   'check-status': [];
   upgrade: [];
@@ -93,9 +93,47 @@ const items = ref<StoryIngestionItem[]>(clonePlainData(props.draft.items));
 const editingId = ref<string | null>(null);
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
-const replaceConfirmOpen = ref(false);
 const pendingKindChange = ref<{ id: string; kind: 'phase' | 'memory' } | null>(null);
 let applyingServerDraft = false;
+
+type SetupStep = 'share' | 'review';
+type ReviewedSource = {
+  kind: StoryIngestionSourceKind;
+  text: string;
+  birthDate: string;
+  recording: Blob | null;
+};
+
+const activeStep = ref<SetupStep>(props.draft.state === 'review' || props.draft.state === 'committed' ? 'review' : 'share');
+const reviewedSource = shallowRef<ReviewedSource | null>(null);
+
+function captureSource(): ReviewedSource {
+  return {
+    kind: sourceKind.value,
+    text: typedText.value,
+    birthDate: birthDateDraft.value,
+    recording: recorder.take.value?.blob ?? null
+  };
+}
+
+const sourceChangedSinceReview = computed(() => {
+  const reviewed = reviewedSource.value;
+  if (!reviewed) return false;
+  if (reviewed.kind !== sourceKind.value || reviewed.birthDate !== birthDateDraft.value) return true;
+  if (sourceKind.value === 'life_setup_text') return reviewed.text !== typedText.value;
+  return reviewed.recording !== (recorder.take.value?.blob ?? null);
+});
+const canReuseReview = computed(() => !!reviewedSource.value && !sourceChangedSinceReview.value);
+const sourceReady = computed(() => sourceKind.value === 'life_setup_text'
+  ? !!typedText.value.trim()
+  : !!recorder.take.value);
+const canContinueFromShare = computed(() => birthDateValid.value
+  && !birthDateSaving.value
+  && (canReuseReview.value || sourceReady.value));
+const shareActionLabel = computed(() => {
+  if (!reviewedSource.value) return 'Create draft';
+  return sourceChangedSinceReview.value ? 'Edit draft' : 'Back to review';
+});
 
 watch([() => props.draft.id, () => props.draft.revision, () => props.draft.state, () => props.conflict],
   ([draftId, , state, conflict], [previousDraftId, , previousState, previousConflict]) => {
@@ -120,7 +158,7 @@ watch(items, (next) => {
   emit('save-review', clonePlainData(next));
 }, { deep: true });
 
-const step = computed(() => props.draft.state === 'review' || props.draft.state === 'committed' ? 'review' : 'share');
+const step = computed(() => activeStep.value);
 const selectedCount = computed(() => items.value.filter((item) => item.included).length);
 const excludedCount = computed(() => items.value.length - selectedCount.value);
 const quota = computed(() => evaluateStorySetupQuota(selectedCount.value, props.storyUsage, props.storyLimit));
@@ -243,7 +281,25 @@ function refreshIssues(item: StoryIngestionItem) {
 
 async function createDraft() {
   if (!await requireSavedBirthDate()) return;
+  if (canReuseReview.value) {
+    activeStep.value = 'review';
+    return;
+  }
+  if (reviewedSource.value) {
+    emit('replace-source', clonePlainData(items.value), sourceKind.value === 'life_setup_audio' ? recorder.take.value : null);
+    return;
+  }
   emit('process', sourceKind.value === 'life_setup_audio' ? recorder.take.value : null);
+}
+
+function goToShare() {
+  if (props.processing || props.committing) return;
+  activeStep.value = 'share';
+}
+
+function goToReview() {
+  if (!canReuseReview.value || props.processing || props.committing) return;
+  activeStep.value = 'review';
 }
 
 async function startRecording() {
@@ -271,13 +327,13 @@ async function closeRequested() {
   if (props.committing) return;
   if (recorder.status.value === 'recording' || recorder.status.value === 'paused') await recorder.stop();
   if (props.processing) { discardConfirmOpen.value = true; return; }
-  if (step.value === 'review') { exitChoiceOpen.value = true; return; }
+  if (reviewedSource.value) { exitChoiceOpen.value = true; return; }
   if (recorder.take.value) { exitChoiceOpen.value = true; return; }
   emit('save-later', null);
 }
 
 async function saveAndClose() {
-  emit('save-later', step.value === 'review' ? clonePlainData(items.value) : null);
+  emit('save-later', reviewedSource.value ? clonePlainData(items.value) : null);
   exitChoiceOpen.value = false;
 }
 
@@ -288,9 +344,15 @@ async function discardRequested() {
 
 defineExpose({ requestClose: closeRequested, discardRecording: recorder.discardTake });
 
-watch(() => props.draft.state, async (state) => {
-  if (state === 'review' && recorder.take.value) await recorder.discardTake();
-});
+watch([() => props.draft.id, () => props.draft.state], ([draftId, state], [previousDraftId, previousState]) => {
+  if (state === 'review') {
+    if (draftId !== previousDraftId || previousState !== 'review' || !reviewedSource.value) reviewedSource.value = captureSource();
+    activeStep.value = 'review';
+  } else if (state === 'capturing' && previousState !== 'review') {
+    if (draftId !== previousDraftId) reviewedSource.value = null;
+    activeStep.value = 'share';
+  }
+}, { immediate: true });
 watch(sourceKind, async (kind) => {
   if (kind !== 'life_setup_audio' && (recorder.status.value === 'recording' || recorder.status.value === 'paused')) {
     await recorder.stop();
@@ -300,26 +362,10 @@ watch(sourceKind, async (kind) => {
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-[color:var(--habit-modal-flat-bg)] text-default ph-no-capture" data-private="life-setup">
-    <!-- Header -->
     <div class="relative shrink-0 overflow-hidden bg-default/95 border-b border-default/70">
-      <header class="relative flex h-16 items-center justify-between px-4 sm:px-5" :class="props.mobile ? 'pt-[max(12px,var(--native-safe-area-top,0px))]' : ''">
-        <div class="flex items-center gap-2">
-          <AppButton
-            v-if="step === 'review'"
-            tone="secondary"
-            size="xs"
-            @click="replaceConfirmOpen = true"
-          >
-            <UIcon name="i-lucide-arrow-left" class="size-3.5" />
-            <span class="hidden sm:inline">Edit input</span>
-          </AppButton>
-        </div>
-
-        <h2 class="truncate font-display text-lg font-semibold text-highlighted sm:text-xl">
-          {{ step === 'review' ? 'Review Proposals' : 'Story View Setup' }}
-        </h2>
-
-        <div class="flex items-center justify-end">
+      <header class="relative flex h-16 items-center justify-center px-4 sm:px-5" :class="props.mobile ? 'pt-[max(12px,var(--native-safe-area-top,0px))]' : ''">
+        <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Story View Setup</h2>
+        <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
           <UButton
             class="mobile-icon-button mobile-icon-button--close"
             color="error"
@@ -332,11 +378,43 @@ watch(sourceKind, async (kind) => {
           />
         </div>
       </header>
+
+      <nav aria-label="Setup steps" class="border-t border-default/50 bg-elevated/45 px-4 py-2.5 sm:px-5">
+        <ol class="mx-auto grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <li>
+            <button
+              type="button"
+              class="flex min-h-8 w-full items-center justify-center gap-2 rounded-md px-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+              :class="step === 'share' ? 'bg-primary/15 text-primary' : 'text-default hover:bg-elevated'"
+              :aria-current="step === 'share' ? 'step' : undefined"
+              @click="goToShare"
+            >
+              <span class="grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-bold" :class="step === 'share' ? 'border-primary bg-primary text-inverted' : 'border-primary/60 bg-primary/15 text-primary'">
+                <UIcon v-if="step === 'review'" name="i-lucide-check" class="size-3" />
+                <span v-else>1</span>
+              </span>
+              <span>Share</span>
+            </button>
+          </li>
+          <li aria-hidden="true" class="h-px w-6 bg-default sm:w-10" />
+          <li>
+            <button
+              type="button"
+              class="flex min-h-8 w-full items-center justify-center gap-2 rounded-md px-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
+              :class="step === 'review' ? 'bg-primary/15 text-primary' : canReuseReview ? 'text-default hover:bg-elevated' : 'text-muted'"
+              :disabled="!canReuseReview"
+              :aria-current="step === 'review' ? 'step' : undefined"
+              @click="goToReview"
+            >
+              <span class="grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-bold" :class="step === 'review' ? 'border-primary bg-primary text-inverted' : 'border-default bg-default text-muted'">2</span>
+              <span>Review</span>
+            </button>
+          </li>
+        </ol>
+      </nav>
     </div>
 
-    <!-- Main Content -->
-    <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
-      <!-- Processing State -->
+    <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5">
       <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
@@ -347,10 +425,9 @@ watch(sourceKind, async (kind) => {
         <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>
       </div>
 
-      <!-- Step 1: Share -->
-      <div v-else-if="step === 'share'" class="flex flex-col gap-0 max-w-xl mx-auto">
-        <div class="space-y-2 pb-5">
-          <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Birth date <span class="text-error">Required</span></label>
+      <div v-else-if="step === 'share'" class="mx-auto flex w-full max-w-xl flex-col gap-0">
+        <div class="space-y-2.5 pb-6">
+          <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
           <div class="w-full sm:w-56">
             <DatePopoverPicker
               v-model="birthDateDraft"
@@ -364,15 +441,14 @@ watch(sourceKind, async (kind) => {
             />
           </div>
           <p v-if="birthDateError" class="text-xs text-error" aria-live="polite">{{ birthDateError }}</p>
-          <p v-else class="text-xs text-muted">Used to place age-based memories on your timeline.</p>
         </div>
 
         <div class="h-px w-full bg-[color:var(--home-panel-divider,var(--ui-border))]" />
 
-        <div class="space-y-3 pt-5">
-          <div class="space-y-1">
+        <div class="space-y-2.5 pt-6">
+          <div class="space-y-1.5">
             <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Share your story</label>
-            <p class="text-sm leading-relaxed text-muted">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate years work fine.</p>
+            <p class="text-sm leading-relaxed text-muted">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate years or timeframes work fine.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-9 w-max items-center gap-1 rounded-full border border-default/70 bg-default/90 p-0.5" role="radiogroup" aria-label="How to share">
@@ -414,9 +490,9 @@ watch(sourceKind, async (kind) => {
             <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
           </div>
           <div v-else class="relative rounded-md border border-default/70 bg-[color:var(--mobile-ledger-field)] p-6 text-center">
-            <div class="absolute right-3.5 top-3 text-right text-[11px] leading-tight text-muted">
-              <span class="font-medium tabular-nums text-muted">10:00</span>
-              <span class="block text-[10px] text-muted">Limit</span>
+            <div class="absolute right-3.5 top-3 text-right text-xs leading-tight text-muted">
+              <span class="font-normal tabular-nums text-muted">10:00</span>
+              <span class="block text-xs text-muted">Limit</span>
             </div>
             <p class="font-display text-3xl font-bold tabular-nums text-highlighted">{{ Math.floor(recorder.elapsedMs.value / 60000) }}:{{ String(Math.floor((recorder.elapsedMs.value % 60000) / 1000)).padStart(2, '0') }}</p>
             <div class="mt-4 flex flex-wrap justify-center gap-2">
@@ -444,48 +520,36 @@ watch(sourceKind, async (kind) => {
         </div>
       </div>
 
-      <!-- Step 2: Review & Select -->
-      <div v-else class="space-y-3.5">
+      <div v-else class="mx-auto w-full max-w-2xl space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-default/70 pb-4">
+          <div class="min-w-0 max-w-xl">
+            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Your draft</p>
+            <h3 class="mt-1 font-display text-xl font-semibold text-highlighted">Choose what belongs in My Story</h3>
+            <p class="mt-1 text-sm leading-6 text-muted">Review the suggested memories and phases. Edit anything that needs context, then add only the items you want.</p>
+          </div>
+          <span class="inline-flex shrink-0 items-center rounded-full bg-elevated px-2.5 py-1 text-xs font-semibold text-default ring-1 ring-default">
+            {{ items.length }} {{ items.length === 1 ? 'proposal' : 'proposals' }}
+          </span>
+        </div>
+
         <UAlert v-if="props.draft.issues.length" color="warning" variant="soft" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
         <UAlert v-if="props.conflict" color="warning" variant="soft" title="This draft changed elsewhere" description="Your local edits are preserved. Reload the latest draft before continuing.">
           <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
         </UAlert>
 
-        <!-- Top Bar: Selection Count, Quick Action, and Quota -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-default/60 pb-3">
-          <div class="flex items-center gap-3">
-            <span class="text-sm font-semibold text-highlighted">{{ selectedCount }} of {{ items.length }} selected</span>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md bg-elevated/70 px-3.5 py-2.5 text-xs ring-1 ring-default">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-highlighted">{{ selectedCount }} of {{ items.length }} selected</span>
+            <span class="text-muted/50">·</span>
             <button
               type="button"
-              class="text-xs text-primary hover:underline font-medium focus:outline-none"
+              class="text-primary hover:underline font-medium focus:outline-none"
               @click="toggleSelectAll"
             >
               {{ allSelected ? 'Deselect all' : 'Select all' }}
             </button>
           </div>
-
-          <div class="flex items-center gap-2">
-            <span class="text-xs text-muted tabular-nums" aria-live="polite">{{ quotaSummary }}</span>
-            <div class="h-3.5 w-px bg-default/70" />
-            <AppButton
-              tone="secondary"
-              size="xs"
-              :disabled="items.length >= 40 || props.saving || props.committing"
-              @click="emit('add-item', 'memory')"
-            >
-              <UIcon name="i-lucide-plus" class="size-3" />
-              <span>Memory</span>
-            </AppButton>
-            <AppButton
-              tone="secondary"
-              size="xs"
-              :disabled="items.length >= 40 || props.saving || props.committing"
-              @click="emit('add-item', 'phase')"
-            >
-              <UIcon name="i-lucide-plus" class="size-3" />
-              <span>Phase</span>
-            </AppButton>
-          </div>
+          <span class="text-muted tabular-nums" aria-live="polite">{{ quotaSummary }}</span>
         </div>
 
         <UAlert
@@ -507,26 +571,25 @@ watch(sourceKind, async (kind) => {
           <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
         </UAlert>
 
-        <!-- Proposals List -->
-        <div class="space-y-2">
+        <div class="space-y-2.5">
           <article
             v-for="item in sortedItems"
             :key="item.id"
-            class="group rounded-lg border transition-colors p-3.5 bg-[color:var(--mobile-ledger-field)]"
+            class="group relative rounded-md border bg-[color:var(--mobile-ledger-field)] p-3.5 transition-[border-color,background-color,opacity] duration-150 sm:p-4"
             :class="[
               item.included
-                ? 'border-default/80 bg-default/50'
-                : 'border-default/40 opacity-70 hover:opacity-100',
-              editingId === item.id ? 'ring-1 ring-primary/60' : ''
+                ? 'border-primary/40 shadow-sm'
+                : 'border-default/60 opacity-75 hover:opacity-100',
+              editingId === item.id ? 'ring-1 ring-primary/50' : ''
             ]"
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
             <div class="flex min-w-0 items-start gap-3">
-              <UCheckbox v-model="item.included" class="mt-0.5 shrink-0" :aria-label="`Include ${item.title || 'untitled item'}`" />
+              <UCheckbox v-model="item.included" class="mt-1 shrink-0" :aria-label="`Include ${item.title || 'untitled item'}`" />
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span
-                    class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                    class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
                     :class="item.kind === 'phase'
                       ? 'bg-purple-500/15 text-purple-600 dark:text-purple-300'
                       : 'bg-primary/15 text-primary'"
@@ -534,33 +597,45 @@ watch(sourceKind, async (kind) => {
                     <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3" />
                     <span>{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
                   </span>
-                  <span class="text-xs font-semibold text-highlighted">{{ itemDateLabel(item) }}</span>
+                  <span class="text-xs font-medium text-highlighted">{{ itemDateLabel(item) }}</span>
                   <span
                     v-if="itemCategory(item.categoryId)"
-                    class="text-[11px] text-muted"
+                    class="text-[11px] text-muted flex items-center gap-1"
                   >
-                    · {{ itemCategory(item.categoryId)?.label }}
+                    <span>·</span>
+                    <span>{{ itemCategory(item.categoryId)?.label }}</span>
                   </span>
                 </div>
 
-                <h4 class="mt-1 break-words font-semibold text-sm leading-snug text-highlighted">
+                <h4 class="mt-1.5 break-words font-semibold text-sm leading-snug text-highlighted">
                   {{ item.title || 'Untitled proposal' }}
                 </h4>
 
-                <p v-if="item.description && editingId !== item.id" class="mt-1 text-xs leading-relaxed text-muted line-clamp-2">
+                <p v-if="item.description && editingId !== item.id" class="mt-1.5 text-sm leading-5 text-muted">
                   {{ item.description }}
                 </p>
+
+                <div v-if="item.sourceReference?.excerpt || (sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null)" class="mt-2 space-y-1">
+                  <div v-if="sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null" class="flex items-center gap-1.5 text-[11px] text-muted font-medium">
+                    <UIcon name="i-lucide-mic" class="size-3 text-primary" />
+                    <span>Mentioned at {{ Math.floor(item.sourceReference.audioTimestampMs / 60000) }}:{{ String(Math.floor((item.sourceReference.audioTimestampMs % 60000) / 1000)).padStart(2, '0') }}</span>
+                  </div>
+                  <div v-if="item.sourceReference?.excerpt" class="flex gap-2 rounded-md bg-default/40 px-2.5 py-2 text-xs italic text-muted ring-1 ring-default/60">
+                    <UIcon name="i-lucide-quote" class="mt-0.5 size-3 shrink-0 text-primary" />
+                    <blockquote>{{ item.sourceReference.excerpt }}</blockquote>
+                  </div>
+                </div>
 
                 <div
                   v-if="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)"
                   :id="`issues-${item.id}`"
-                  class="mt-2 flex items-start gap-1.5 text-xs text-warning"
+                  class="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400"
                 >
-                  <UIcon name="i-lucide-alert-circle" class="size-3.5 shrink-0 mt-0.5" />
-                  <span class="min-w-0 flex-1">
-                    {{ item.issues.map((i) => issueLabels[i]).join(' ') }}
-                    <template v-if="phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)">This conflicts with selected or existing Story items.</template>
-                  </span>
+                  <UIcon name="i-lucide-alert-triangle" class="size-4 shrink-0 mt-0.5 text-amber-500" />
+                  <ul class="min-w-0 flex-1 space-y-0.5">
+                    <li v-for="issue in item.issues" :key="issue">{{ issueLabels[issue] }}</li>
+                    <li v-if="phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)">This conflicts with selected or existing Story items.</li>
+                  </ul>
                 </div>
               </div>
 
@@ -576,114 +651,102 @@ watch(sourceKind, async (kind) => {
               </AppButton>
             </div>
 
-            <!-- Inline Edit Drawer -->
-            <div v-if="editingId === item.id" class="mt-3.5 space-y-3 border-t border-default/60 pt-3" @input="refreshIssues(item)" @change="refreshIssues(item)">
-              <div class="grid grid-cols-1 sm:grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
-                <label class="text-xs font-semibold text-highlighted">Title</label>
+            <div v-if="editingId === item.id" class="mt-3.5 space-y-3.5 border-t border-default/70 pt-3.5" @input="refreshIssues(item)" @change="refreshIssues(item)">
+              <div>
+                <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">Title</label>
                 <UInput v-model="item.title" maxlength="120" class="w-full ph-no-capture" placeholder="Title" />
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
-                <label class="text-xs font-semibold text-highlighted">Kind</label>
+              <div>
+                <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">Kind</label>
                 <div class="flex gap-2">
                   <AppButton type="button" size="xs" :tone="item.kind === 'memory' ? 'primary' : 'secondary'" @click="requestKind(item, 'memory')">
-                    <UIcon name="i-lucide-camera" class="size-3" />
+                    <UIcon name="i-lucide-camera" class="size-3.5" />
                     <span>Memory</span>
                   </AppButton>
                   <AppButton type="button" size="xs" :tone="item.kind === 'phase' ? 'primary' : 'secondary'" @click="requestKind(item, 'phase')">
-                    <UIcon name="i-lucide-split" class="size-3" />
+                    <UIcon name="i-lucide-split" class="size-3.5" />
                     <span>Phase</span>
                   </AppButton>
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
-                <label class="text-xs font-semibold text-highlighted">{{ item.kind === 'memory' ? 'Date' : 'Start date' }}</label>
-                <StorySetupDateField v-if="item.kind === 'memory'" v-model="item.eventDate" label="" />
-                <StorySetupDateField v-else v-model="item.startDate" label="" />
-              </div>
-
-              <template v-if="item.kind === 'phase'">
-                <div class="grid grid-cols-1 sm:grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
-                  <label class="text-xs font-semibold text-highlighted">Phase end</label>
-                  <USelect :model-value="item.phaseEndState ?? undefined" :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]" value-key="value" label-key="label" class="w-48 max-w-full" @update:model-value="updatePhaseEndState(item, $event)" />
+              <StorySetupDateField v-if="item.kind === 'memory'" v-model="item.eventDate" label="Date" />
+              <template v-else>
+                <StorySetupDateField v-model="item.startDate" label="Start date" />
+                <div>
+                  <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">Phase end</label>
+                  <USelect :model-value="item.phaseEndState ?? undefined" :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]" value-key="value" label-key="label" class="w-full" @update:model-value="updatePhaseEndState(item, $event)" />
                 </div>
-                <div v-if="item.phaseEndState === 'ended'" class="grid grid-cols-1 sm:grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
-                  <label class="text-xs font-semibold text-highlighted">End date</label>
-                  <StorySetupDateField v-model="item.endDate" label="" />
-                </div>
+                <StorySetupDateField v-if="item.phaseEndState === 'ended'" v-model="item.endDate" label="End date" />
               </template>
 
-              <div class="grid grid-cols-1 sm:grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
-                <label class="text-xs font-semibold text-highlighted">Category</label>
-                <USelect v-model="item.categoryId" :items="categoryOptions" value-key="value" label-key="label" class="w-48 max-w-full" />
+              <div>
+                <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">Category</label>
+                <USelect v-model="item.categoryId" :items="categoryOptions" value-key="value" label-key="label" class="w-full" />
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-[110px_minmax(0,1fr)] items-start gap-2">
-                <label class="pt-2 text-xs font-semibold text-highlighted">Description</label>
-                <UTextarea :model-value="item.description ?? ''" maxlength="2000" :rows="2" autoresize class="w-full ph-no-capture" placeholder="Add description..." @update:model-value="updateDescription(item, $event)" />
+              <div>
+                <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">Description</label>
+                <UTextarea :model-value="item.description ?? ''" maxlength="2000" :rows="3" autoresize class="w-full ph-no-capture" placeholder="Add additional details or memories..." @update:model-value="updateDescription(item, $event)" />
               </div>
 
               <div class="flex justify-end pt-1">
                 <AppButton size="xs" tone="secondary" @click="editingId = null">
-                  Done
+                  Done editing
                 </AppButton>
               </div>
             </div>
           </article>
         </div>
-      </div>
-    </main>
 
-    <!-- Footer -->
-    <footer class="flex flex-col gap-2 border-t border-default/70 bg-default/95 px-4 py-3 sm:px-6 pb-[max(12px,var(--native-safe-area-bottom,0px))]">
-      <div v-if="props.error" class="flex w-full flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive">
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+          <AppButton tone="secondary" class="text-sm font-medium" :disabled="items.length >= 40 || props.saving || props.committing" @click="emit('add-item', 'memory')">
+            <UIcon name="i-lucide-plus" class="size-4" />
+            <span>Add memory</span>
+          </AppButton>
+          <AppButton tone="secondary" class="text-sm font-medium" :disabled="items.length >= 40 || props.saving || props.committing" @click="emit('add-item', 'phase')">
+            <UIcon name="i-lucide-plus" class="size-4" />
+            <span>Add phase</span>
+          </AppButton>
+        </div>
+      </div>
+
+      <div
+        v-if="props.error"
+        class="mx-auto mt-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-sm text-error"
+        role="alert"
+        aria-live="assertive"
+      >
+        <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
         <p class="min-w-0 flex-1">{{ props.error }}</p>
         <UButton v-if="props.statusCheckAvailable" size="xs" color="error" variant="outline" @click="emit('check-status')">Check status</UButton>
         <UButton v-else-if="step === 'share'" size="xs" color="error" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
         <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="xs" color="error" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
         <UButton v-else-if="!props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
       </div>
+    </main>
 
-      <div class="flex w-full items-center justify-between gap-3">
+    <footer class="flex flex-col gap-2 border-t border-default bg-default/95 px-4 py-3 sm:px-5 pb-[max(12px,var(--native-safe-area-bottom,0px))]">
+      <div class="flex w-full items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <p v-if="step === 'review' && excludedCount > 0" class="text-xs text-muted">
-            {{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded.
+          <p v-if="step === 'review'" class="max-w-md text-xs text-muted">
+            <template v-if="excludedCount">{{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded. </template>
+            Adding your selection completes this setup draft.
           </p>
         </div>
-
         <div class="flex items-center gap-2">
-          <UButton variant="ghost" color="neutral" size="sm" @click="closeRequested">Cancel</UButton>
-          <AppButton
-            v-if="step === 'share' && props.draft.state !== 'processing'"
-            tone="primary"
-            size="sm"
-            :disabled="!birthDateValid || birthDateSaving || (sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value)"
-            :loading="props.processing || birthDateSaving"
-            @click="createDraft"
-          >
-            Create draft
-          </AppButton>
-          <AppButton
-            v-else-if="step !== 'share' && props.draft.state !== 'processing'"
-            tone="primary"
-            size="sm"
-            :disabled="!canCommit"
-            :loading="props.committing"
-            @click="emit('commit', clonePlainData(items))"
-          >
-            Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story
-          </AppButton>
+          <UButton variant="ghost" color="neutral" @click="closeRequested">Cancel</UButton>
+          <AppButton v-if="step === 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!canContinueFromShare" :loading="props.processing || birthDateSaving" @click="createDraft">{{ shareActionLabel }}</AppButton>
+          <AppButton v-else-if="step !== 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!canCommit" :loading="props.committing" @click="emit('commit', clonePlainData(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</AppButton>
         </div>
       </div>
     </footer>
 
-    <!-- Dialogs -->
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription">
       <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><AppButton tone="secondary" @click="exitChoiceOpen = false">Keep editing</AppButton><AppButton tone="danger" @click="discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" @click="saveAndClose">Save for later</AppButton></div></template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
-    <MobileConfirmDialog v-model:open="replaceConfirmOpen" title="Replace these proposals?" description="Changing what you shared will replace this review and use another processing attempt." confirm-label="Replace and edit" :loading="false" @confirm="replaceConfirmOpen = false; emit('replace-source', clonePlainData(items))" />
     <UModal :open="!!pendingKindChange" title="Change to a memory?" description="Phase-only end details will be removed.">
       <template #footer><div class="flex w-full justify-end gap-2"><AppButton tone="secondary" @click="pendingKindChange = null">Keep phase</AppButton><AppButton v-if="pendingKindChange" tone="primary" @click="applyKind(items.find((item) => item.id === pendingKindChange!.id)!, pendingKindChange.kind)">Change to memory</AppButton></div></template>
     </UModal>

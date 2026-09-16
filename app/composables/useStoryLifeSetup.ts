@@ -423,7 +423,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
 
   const replaceSource = async () => {
-    if (!draft.value) return;
+    if (!draft.value) return false;
     const current = draft.value;
     const replaceGeneration = generation;
     try {
@@ -433,13 +433,15 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
           ...(sourceKind.value === 'life_setup_text' ? { typedText: typedText.value.slice(0, STORY_INGESTION_TEXT_MAX_LENGTH) } : {})
         }
       });
-      if (generation !== replaceGeneration || !open.value) return;
+      if (generation !== replaceGeneration || !open.value) return false;
       setDraft(updated);
       error.value = null;
+      return true;
     } catch (reason: any) {
-      if (generation !== replaceGeneration || !open.value) return;
+      if (generation !== replaceGeneration || !open.value) return false;
       conflict.value = apiErrorStatus(reason) === 409;
       error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : apiErrorMessage(reason, 'Could not replace this draft.');
+      return false;
     }
   };
 
