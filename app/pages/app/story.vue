@@ -1172,7 +1172,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         description="Share key moments and chapters to draft your story timeline."
         :close="false"
         :dismissible="false"
-        :ui="{ header: 'sr-only', content: 'w-[calc(100vw-1.5rem)] max-w-lg max-h-[min(52rem,calc(100dvh-2.5rem))] p-0 overflow-hidden rounded-[1.25rem] border-0 ring-0 shadow-xl' }"
+        :ui="{ header: 'sr-only', content: 'w-[calc(100vw-2rem)] max-w-2xl max-h-[min(54rem,calc(100dvh-2.5rem))] h-[82dvh] p-0 overflow-hidden rounded-xl border-0 ring-0 shadow-2xl' }"
       >
         <template #content>
           <LifeSetupFlow

@@ -2014,6 +2014,15 @@ body {
   scrollbar-gutter: stable;
 }
 
+/* Pages never use the viewport itself as a horizontal scroll surface. Keep
+   explicit galleries and toolbars locally scrollable without allowing wide or
+   teleported content to pan the whole application. */
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+
 /* Keep downloaded resurfacing cards deterministic across transient UI states. */
 [data-resurface-export-root][data-export-rendering="true"],
 [data-resurface-export-root][data-export-rendering="true"] * {

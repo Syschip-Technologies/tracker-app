@@ -9,6 +9,16 @@ const sources = computed(() => [...new Set(status.value?.subscriptions.map((subs
 const paywallOpen = ref(false);
 const paywallReason = ref<string | null>(null);
 
+function formatStorageMbGb(bytes: number, decimals = 1): string {
+  if (bytes <= 0) return '0 MB';
+  const mb = bytes / 1_000_000;
+  if (mb >= 1000) {
+    const gb = bytes / 1_000_000_000;
+    return `${Number.parseFloat(gb.toFixed(decimals))} GB`;
+  }
+  return `${Number.parseFloat(mb.toFixed(decimals))} MB`;
+}
+
 onMounted(() => {
   if (!status.value) {
     fetchStatus().catch(() => {});
@@ -27,7 +37,7 @@ function openPaywall(reason?: string) {
     <!-- Current Plan Row -->
     <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
       <label class="text-sm font-medium text-highlighted">Plan</label>
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center justify-between gap-3">
         <div class="space-y-1">
           <div class="flex items-center gap-2">
             <UBadge
@@ -53,7 +63,7 @@ function openPaywall(reason?: string) {
           </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center justify-end gap-2 shrink-0">
           <AppButton
             v-if="status?.accessStatus === 'confirmed_free'"
             size="sm"
@@ -99,7 +109,7 @@ function openPaywall(reason?: string) {
           <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Active Habits</span>
-              <span class="text-muted font-mono">
+              <span class="text-muted">
                 {{ usage?.activeHabits?.used ?? 0 }} / {{ usage?.activeHabits?.limit ?? 3 }}
               </span>
             </div>
@@ -116,7 +126,7 @@ function openPaywall(reason?: string) {
           <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Story Items</span>
-              <span class="text-muted font-mono">
+              <span class="text-muted">
                 {{ usage?.storyItems?.used ?? 0 }} / {{ usage?.storyItems?.limit ?? 8 }}
               </span>
             </div>
@@ -130,11 +140,11 @@ function openPaywall(reason?: string) {
           </div>
 
           <!-- Media Storage -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5 sm:col-span-2">
+          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Media Storage</span>
-              <span class="text-muted font-mono">
-                {{ formatBytes(usage.storageBytes.usedBytes) }} used<span v-if="usage.storageBytes.reservedBytes"> + {{ formatBytes(usage.storageBytes.reservedBytes) }} reserved</span> / {{ formatBytes(usage.storageBytes.limitBytes) }}
+              <span class="text-muted">
+                {{ formatStorageMbGb(usage.storageBytes.usedBytes) }}<span v-if="usage.storageBytes.reservedBytes"> + {{ formatStorageMbGb(usage.storageBytes.reservedBytes) }} reserved</span> / {{ formatStorageMbGb(usage.storageBytes.limitBytes) }}
               </span>
             </div>
             <UProgress
@@ -143,7 +153,7 @@ function openPaywall(reason?: string) {
               size="xs"
               :color="(usage?.storageBytes?.usedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? 262144000) ? 'warning' : 'primary'"
             />
-            <p v-else class="text-xs text-warning">{{ formatBytes(usage.storageBytes.totalChargedBytes - usage.storageBytes.limitBytes) }} over limit.</p>
+            <p v-else class="text-xs text-warning">{{ formatStorageMbGb(usage.storageBytes.totalChargedBytes - usage.storageBytes.limitBytes) }} over limit.</p>
           </div>
         </div>
 
