@@ -62,7 +62,7 @@ onBeforeUnmount(() => {
     >
       <slot />
     </MobileAppShell>
-    <div v-else class="min-h-screen min-w-0 overflow-x-clip bg-default text-default flex flex-col">
+    <div v-else class="min-h-screen min-w-0 bg-default text-default flex flex-col">
       <!-- Thin sticky app header -->
       <AppHeader/>
       <!-- Sidebar shell overlays/pushes content -->

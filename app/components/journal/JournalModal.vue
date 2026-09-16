@@ -18,7 +18,6 @@ import {
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
-import { appIcons } from '~/utils/appIcons';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
 const MAX_UPLOAD_ATTEMPTS = 3;
@@ -2711,7 +2710,7 @@ onBeforeUnmount(() => {
                           v-if="hasJournalContent"
                           class="inline-flex items-center justify-center"
                         >
-                          <UIcon :name="appIcons.journal" />
+                          <UIcon name="hugeicons:content-writing" />
                         </span>
                       </button>
                     </div>
@@ -2746,7 +2745,7 @@ onBeforeUnmount(() => {
                       v-if="hasJournalContent"
                       class="inline-flex items-center justify-center text-primary"
                     >
-                      <UIcon :name="appIcons.journal" />
+                      <UIcon name="hugeicons:content-writing" />
                     </span>
                   </div>
                 </div>
