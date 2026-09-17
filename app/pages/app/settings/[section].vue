@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {
   BodyFont,
+  JournalFont,
   MobileStoryProgressMode,
   NeutralPalette,
   StoryCardAccentMode,
@@ -15,7 +16,8 @@ import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
-import { detectBrowserTimeZone } from '~/utils/timeZone'
+import { JOURNAL_FONT_OPTIONS } from '~/utils/journalTypography'
+import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone'
 
 type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
 
@@ -117,6 +119,8 @@ const tintSourceModel = computed(() => {
     ? selected
     : enabledStatusSeries.value[0]?.id
 })
+const detectedTimeZone = computed(() => detectBrowserTimeZone())
+const timeZoneItems = computed(() => buildTimeZoneOptions(preferences.storyTimeZone.value, detectedTimeZone.value))
 
 const updateTheme = (value: string | number) => void commit(() => preferences.setTheme(value as ThemePreference))
 const updateWeek = (value: string | number) => void commit(() => preferences.setWeekStartsOn(value as WeekStartsOn))
@@ -126,11 +130,21 @@ const updatePalette = (value: unknown) => {
 }
 const updateBodyFont = (value: unknown) => void commit(() => preferences.setBodyFont(value as BodyFont))
 const updateTitleFont = (value: unknown) => void commit(() => preferences.setTitleFont(value as TitleFont))
+const updateJournalFont = (value: unknown) => void commit(() => preferences.setJournalFont(value as JournalFont))
 const updateColoring = (value: unknown) => void commit(() => preferences.setMobileJournalCardStatusColoringMode(value as 'dots' | 'tint' | 'none'))
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
 const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
 const updateStoryProgressMode = (value: string | number) => void commit(() => preferences.setMobileStoryProgressMode(value as MobileStoryProgressMode))
+const updateStoryTimeZone = (value: unknown) => {
+  if (!isValidTimeZone(value)) return
+  void commit(() => preferences.setStoryTimeZone(value))
+}
+const useDetectedTimeZone = () => {
+  const detected = detectBrowserTimeZone()
+  if (!detected) return
+  void commit(() => preferences.setStoryTimeZone(detected))
+}
 
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
 const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
@@ -338,6 +352,11 @@ onMounted(() => {
       </template>
 
       <template v-else-if="section === 'journal'">
+        <MobileRowGroup label="Writing">
+          <MobileSettingsControlRow title="Writing font" description="Sets the font used while reading and writing long-form journal entries.">
+            <USelect :model-value="preferences.journalFont.value" :items="JOURNAL_FONT_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-40 max-w-full" aria-label="Journal writing font" @update:model-value="updateJournalFont" />
+          </MobileSettingsControlRow>
+        </MobileRowGroup>
         <MobileRowGroup label="Reading">
           <MobileSettingsControlRow title="Week starts on">
             <MobileSegmentedControl :model-value="preferences.weekStartsOn.value" :items="weekItems" aria-label="First day of the week" @update:model-value="updateWeek" />
@@ -417,6 +436,33 @@ onMounted(() => {
       </template>
 
       <template v-else-if="section === 'story'">
+        <MobileRowGroup label="Time">
+          <MobileSettingsControlRow title="Time zone" description="Detected automatically and used for My Story dates. You can override it here.">
+            <div class="flex max-w-[190px] flex-col items-end gap-2">
+              <USelectMenu
+                :model-value="preferences.storyTimeZone.value"
+                :items="timeZoneItems"
+                value-key="value"
+                label-key="label"
+                :search-input="{ placeholder: 'Search time zones' }"
+                :content="mobileSelectContent"
+                size="sm"
+                class="w-[190px] max-w-full"
+                aria-label="My Story time zone"
+                @update:model-value="updateStoryTimeZone"
+              />
+              <UButton
+                v-if="detectedTimeZone && preferences.storyTimeZone.value !== detectedTimeZone"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                @click="useDetectedTimeZone"
+              >
+                Use device
+              </UButton>
+            </div>
+          </MobileSettingsControlRow>
+        </MobileRowGroup>
         <MobileRowGroup label="Display">
           <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
             <USelect :model-value="preferences.storyCardAccentMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />

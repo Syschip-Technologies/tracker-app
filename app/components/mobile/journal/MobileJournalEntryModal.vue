@@ -6,9 +6,11 @@ import type { MediaKind } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
+import type { JournalFont } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
+import { JOURNAL_FONT_OPTIONS, journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
 type DayMediaItem = {
@@ -97,7 +99,7 @@ const emit = defineEmits<{
   'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
 }>()
 
-const { journalStatusSeries, journalTags } = useUserPreferences()
+const { journalFont, journalStatusSeries, journalTags, setJournalFont, persistNow } = useUserPreferences()
 const supabaseUser = useSupabaseUser()
 const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
@@ -105,6 +107,16 @@ const { visible: keyboardVisible } = useNativeKeyboardState()
 const haptics = useNativeHaptics()
 const summary = ref('')
 const journalEntry = ref('')
+const journalFontModel = computed<JournalFont>({
+  get: () => journalFont.value,
+  set: (value) => {
+    setJournalFont(value)
+    void persistNow({ journalFont: value })
+  }
+})
+const journalEditorStyle = computed(() => ({
+  '--journal-editor-font': journalFontFamily(journalFont.value)
+}))
 const statusSelections = ref<JournalStatusSelections>({})
 const tagIds = ref<string[]>([])
 const picker = ref<{ type: 'status'; seriesId: string } | { type: 'tags' } | null>(null)
@@ -185,7 +197,7 @@ const summaryDrawerHeight = computed(() => {
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
   { label: 'Summary', value: 'summary', icon: 'i-lucide-align-left' },
-  { label: 'Journal', value: 'journal', icon: appIcons.journal },
+  { label: 'Journal', value: 'journal', icon: appIcons.journalEntry },
   { label: 'Media', value: 'media', icon: appIcons.media }
 ] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
 const journalLauncherDescription = 'Write a diary entry'
@@ -1204,7 +1216,7 @@ watch(metadataControls, (element) => {
           >
             <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
               <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
-                <UIcon :name="appIcons.journal" class="size-4" aria-hidden="true" />
+                <UIcon :name="appIcons.journalEntry" class="size-4" aria-hidden="true" />
                 <span
                   v-if="hasJournalContent"
                   class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
@@ -1247,11 +1259,12 @@ watch(metadataControls, (element) => {
           content-type="markdown"
           :editable="!props.example"
           :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+          :style="journalEditorStyle"
           class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
           :ui="{
             root: 'flex min-h-0 flex-1 flex-col',
             content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
-            base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none'
+            base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none [&_hr]:my-6 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
           }"
         >
           <div
@@ -1261,14 +1274,25 @@ watch(metadataControls, (element) => {
             @focusin="revealToolbarScrollbar"
             @scroll="revealToolbarScrollbar"
           >
-            <UEditorToolbar
-              :editor="editor"
-              :items="editorToolbarItems"
-              size="sm"
-              variant="ghost"
-              class="min-w-max px-2 py-2"
-              :ui="{ base: 'w-max min-w-full flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
-            />
+            <div class="flex min-w-max items-center gap-1 px-2 py-2">
+              <USelect
+                v-model="journalFontModel"
+                :items="JOURNAL_FONT_OPTIONS"
+                value-key="value"
+                label-key="label"
+                size="sm"
+                class="w-36 shrink-0"
+                aria-label="Journal writing font"
+              />
+              <UEditorToolbar
+                :editor="editor"
+                :items="editorToolbarItems"
+                size="sm"
+                variant="ghost"
+                class="min-w-max"
+                :ui="{ base: 'w-max flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
+              />
+            </div>
           </div>
         </UEditor>
       </ClientOnly>

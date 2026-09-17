@@ -11,8 +11,10 @@ import {
 } from '~/utils/optionsModal';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
-import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont, JournalFont, WeekStartsOn, JournalCardStatusColoringMode, StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { JOURNAL_FONT_OPTIONS } from '~/utils/journalTypography';
+import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone';
 import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
   JOURNAL_PRESET_SWATCH_VALUES,
@@ -92,6 +94,8 @@ const {
   setWeekStartsOn,
   storyBirthDate,
   setStoryBirthDate,
+  storyTimeZone,
+  setStoryTimeZone,
   storyShowStats,
   setStoryShowStats,
   storyLifeExpectancyYears,
@@ -104,6 +108,8 @@ const {
   setBodyFont,
   titleFont,
   setTitleFont,
+  journalFont,
+  setJournalFont,
   neutralPalette,
   displayName,
   setDisplayName,
@@ -176,6 +182,23 @@ const titleFontModel = computed<TitleFont>({
   get: () => titleFont.value as TitleFont,
   set: (val) => commitOption(() => setTitleFont(val))
 });
+
+const journalFontModel = computed<JournalFont>({
+  get: () => journalFont.value as JournalFont,
+  set: (value) => commitOption(() => setJournalFont(value))
+});
+
+const detectedTimeZone = computed(() => detectBrowserTimeZone());
+const timeZoneOptions = computed(() => buildTimeZoneOptions(storyTimeZone.value, detectedTimeZone.value));
+const commitStoryTimeZone = (value: unknown) => {
+  if (!isValidTimeZone(value)) return;
+  commitOption(() => setStoryTimeZone(value));
+};
+const useDetectedTimeZone = () => {
+  const detected = detectBrowserTimeZone();
+  if (!detected) return;
+  commitOption(() => setStoryTimeZone(detected));
+};
 
 const baseNeutralPaletteOptions = [
   { label: 'Neutral', value: 'neutral' },
@@ -969,6 +992,24 @@ const handleSignOut = async () => {
             <!-- Journal Section -->
             <div v-else-if="activeSection === 'journal'" class="max-w-2xl">
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+                <div class="flex items-center gap-1.5">
+                  <label class="text-sm font-medium text-highlighted">Writing font</label>
+                  <UTooltip text="Sets the font used while reading and writing long-form journal entries." :content="{ side: 'top' }">
+                    <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
+                  </UTooltip>
+                </div>
+                <div>
+                  <USelect
+                    v-model="journalFontModel"
+                    :items="JOURNAL_FONT_OPTIONS"
+                    value-key="value"
+                    label-key="label"
+                    class="w-48 max-w-full"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Default scroll</label>
                 <div>
                   <URadioGroup
@@ -1341,6 +1382,33 @@ const handleSignOut = async () => {
                       </AppButton>
                     </div>
                   </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+                <div class="space-y-1">
+                  <label class="text-sm font-medium text-highlighted">Time zone</label>
+                  <p class="text-xs text-muted">Used for My Story dates.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <USelectMenu
+                    :model-value="storyTimeZone"
+                    :items="timeZoneOptions"
+                    value-key="value"
+                    label-key="label"
+                    :search-input="{ placeholder: 'Search time zones' }"
+                    class="w-72 max-w-full"
+                    aria-label="My Story time zone"
+                    @update:model-value="commitStoryTimeZone"
+                  />
+                  <AppButton
+                    v-if="detectedTimeZone && storyTimeZone !== detectedTimeZone"
+                    size="sm"
+                    tone="secondary"
+                    @click="useDetectedTimeZone"
+                  >
+                    Use device
+                  </AppButton>
                 </div>
               </div>
 

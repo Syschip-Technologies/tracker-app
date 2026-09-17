@@ -31,6 +31,14 @@ export const titleFontSchema = z.preprocess(
   coerceFont,
   z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree', 'inter', 'geist'])
 );
+export const journalFontSchema = z.enum([
+  'source-sans-3',
+  'calibri',
+  'arial',
+  'georgia',
+  'times-new-roman',
+  'ibm-plex-sans'
+]);
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
 export const journalCardStatusColoringModeSchema = z.enum(JOURNAL_CARD_STATUS_COLORING_MODES);
@@ -187,6 +195,7 @@ const userPreferencesShape = z.object({
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
+  journalFont: journalFontSchema.default('source-sans-3'),
   neutralPalette: neutralPaletteSchema.default('neutral'),
   journalCardStatusColoringMode: journalCardStatusColoringModeSchema.default('dots'),
   mobileJournalCardStatusColoringMode: z.enum(['dots', 'tint', 'none']).default('tint'),
@@ -241,6 +250,7 @@ export type JournalMobileView = z.infer<typeof journalMobileViewSchema>;
 export type JournalSortOrder = z.infer<typeof journalSortOrderSchema>;
 export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
+export type JournalFont = z.infer<typeof journalFontSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
 export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
 export type JournalCardStatusColoringMode = z.infer<typeof journalCardStatusColoringModeSchema>;

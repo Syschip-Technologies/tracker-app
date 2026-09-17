@@ -4,6 +4,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind } from '~~/lib/domain/media';
+import type { JournalFont } from '~~/lib/domain/userPreferences';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
   JOURNAL_STATUS_MAX_OPTIONS,
@@ -17,6 +18,8 @@ import {
   resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
+import { appIcons } from '~~/app/utils/appIcons';
+import { JOURNAL_FONT_OPTIONS, journalFontFamily } from '~~/app/utils/journalTypography';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
@@ -64,8 +67,27 @@ const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
 const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
-const { journalStatusSeries, journalTags, setJournalStatusSeries, setJournalTags, persistNow } = useUserPreferences();
+const {
+  journalFont,
+  journalStatusSeries,
+  journalTags,
+  setJournalFont,
+  setJournalStatusSeries,
+  setJournalTags,
+  persistNow
+} = useUserPreferences();
 const { data: journalData, removeMetadataReferences } = useJournalData();
+
+const journalFontModel = computed<JournalFont>({
+  get: () => journalFont.value,
+  set: (value) => {
+    setJournalFont(value);
+    void persistNow({ journalFont: value });
+  }
+});
+const journalEditorStyle = computed(() => ({
+  '--journal-editor-font': journalFontFamily(journalFont.value)
+}));
 
 type DayMediaItem = {
   id: string;
@@ -2745,7 +2767,7 @@ onBeforeUnmount(() => {
                       v-if="hasJournalContent"
                       class="inline-flex items-center justify-center text-primary"
                     >
-                      <UIcon name="hugeicons:content-writing" />
+                      <UIcon :name="appIcons.journalEntry" />
                     </span>
                   </div>
                 </div>
@@ -2756,16 +2778,26 @@ onBeforeUnmount(() => {
                       v-model="journalEntry"
                       content-type="markdown"
                       :editable="!isReadonlyExample"
-                    :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+                      :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+                      :style="journalEditorStyle"
                       class="flex min-h-0 flex-1 flex-col"
                       :ui="{
                         root: 'flex min-h-0 flex-1 flex-col',
                         content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
-                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 pt-6 pb-[clamp(7rem,22vh,12rem)] [font-family:var(--journal-editor-font)] text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_hr]:my-6 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)] [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
                       }"
                     >
                       <div class="-mt-2 bg-default/95 px-4 py-2 sm:px-5">
-                        <div class="mx-auto flex w-full max-w-[43rem] justify-center">
+                        <div class="mx-auto flex w-full max-w-[43rem] flex-wrap items-center justify-center gap-2">
+                          <USelect
+                            v-model="journalFontModel"
+                            :items="JOURNAL_FONT_OPTIONS"
+                            value-key="value"
+                            label-key="label"
+                            size="sm"
+                            class="w-40 max-w-full shrink-0"
+                            aria-label="Journal writing font"
+                          />
                           <UEditorToolbar
                             :editor="editor"
                             :items="editorToolbarItems"
@@ -2773,7 +2805,7 @@ onBeforeUnmount(() => {
                             variant="ghost"
                             active-variant="soft"
                             :ui="{
-                              root: 'w-full bg-transparent',
+                              root: 'min-w-0 flex-1 bg-transparent',
                               base: 'flex-wrap items-center justify-center gap-1.5',
                               group: 'items-center gap-1',
                               separator: 'mx-1 h-5 bg-default/50'
