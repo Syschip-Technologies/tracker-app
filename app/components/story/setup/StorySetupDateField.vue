@@ -28,18 +28,25 @@ function updateApproximate(value: boolean | 'indeterminate') {
 </script>
 
 <template>
-  <fieldset class="space-y-2">
-    <legend class="text-xs font-semibold text-default">{{ props.label }}</legend>
+  <fieldset>
+    <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">{{ props.label }}</label>
     <div class="flex flex-wrap items-center gap-2">
-      <USelect :model-value="selectedPrecision" :items="precisionOptions" value-key="value" label-key="label" class="w-24" aria-label="Date precision" @update:model-value="updatePrecision" />
-      <UInput v-if="selectedPrecision === 'day'" :model-value="localDay" type="date" :max="maxValue" class="min-w-40 flex-1" :aria-label="props.label" @update:model-value="onDayInput" />
-      <UInput v-else-if="selectedPrecision === 'month'" :model-value="localMonth" type="month" :max="maxValue" class="min-w-36 flex-1" :aria-label="props.label" @update:model-value="onMonthInput" />
-      <UInput v-else :model-value="localYear" type="number" min="1" :max="maxValue ?? '9999'" inputmode="numeric" placeholder="Year" class="min-w-28 flex-1" :aria-label="props.label" @update:model-value="onYearInput" />
-      <label class="flex min-h-11 items-center gap-2 text-sm text-muted">
+      <USelect :model-value="selectedPrecision" :items="precisionOptions" value-key="value" label-key="label" class="w-fit min-w-24" aria-label="Date precision" @update:model-value="updatePrecision" />
+      <DatePopoverPicker
+        v-if="selectedPrecision === 'day'"
+        :model-value="localDay"
+        :max="maxValue"
+        fit-content
+        :aria-label="props.label"
+        @update:model-value="onDayInput($event || '')"
+      />
+      <UInput v-else-if="selectedPrecision === 'month'" :model-value="localMonth" type="month" :max="maxValue" class="w-fit min-w-36" :aria-label="props.label" @update:model-value="onMonthInput" />
+      <UInput v-else :model-value="localYear" type="number" min="1" :max="maxValue ?? '9999'" inputmode="numeric" placeholder="Year" class="w-fit min-w-28" :aria-label="props.label" @update:model-value="onYearInput" />
+      <label class="flex items-center gap-2 text-xs text-muted">
         <UCheckbox :model-value="selectedApproximate" :disabled="!model" @update:model-value="updateApproximate" /> Approximate
       </label>
-      <UButton v-if="props.allowUnknown && (model || localYear || localMonth || localDay)" type="button" color="neutral" variant="ghost" size="xs" class="min-h-11" @click="clearToUnknown">Unknown</UButton>
+      <UButton v-if="props.allowUnknown && (model || localYear || localMonth || localDay)" type="button" color="neutral" variant="ghost" size="xs" @click="clearToUnknown">Unknown</UButton>
     </div>
-    <p v-if="fieldIssue" class="text-xs text-warning" aria-live="polite">{{ fieldIssue }}</p>
+    <p v-if="fieldIssue" class="mt-1 text-xs text-warning" aria-live="polite">{{ fieldIssue }}</p>
   </fieldset>
 </template>

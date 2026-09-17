@@ -38,11 +38,11 @@ async function submitSetup(path: InitialSetupPath) {
     :style="{ '--home-card-accent': 'var(--ui-primary)' }"
     :ui="{
       root: `home-dashboard-card overflow-hidden border border-transparent ring-0 shadow-none ${props.mobile ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-md'}`,
-      body: props.mobile ? 'p-4 sm:p-5' : 'p-6 sm:p-7'
+      body: props.mobile ? 'p-4 sm:p-5' : 'p-4 sm:p-5'
     }"
     aria-labelledby="story-initial-setup-title"
   >
-    <div class="flex flex-col" :class="props.mobile ? 'gap-4' : 'gap-6'">
+    <div class="flex flex-col" :class="props.mobile ? 'gap-4' : 'gap-4'">
       <div class="min-w-0" :class="props.mobile ? 'space-y-2' : 'space-y-3'">
         <h1
           id="story-initial-setup-title"
@@ -71,7 +71,7 @@ async function submitSetup(path: InitialSetupPath) {
 
       <div
         class="flex border-t border-[color:var(--home-panel-divider)] sm:flex-row sm:items-center sm:justify-between"
-        :class="props.mobile ? 'flex-col-reverse gap-2 pt-3.5' : 'flex-col-reverse gap-3 pt-5'"
+        :class="props.mobile ? 'flex-col-reverse gap-2 pt-3.5' : 'flex-col-reverse gap-3 pt-3.5'"
       >
         <AppButton
           tone="secondary"
@@ -94,7 +94,6 @@ async function submitSetup(path: InitialSetupPath) {
             :loading="activePath === 'guided'"
             @click="submitSetup('guided')"
           >
-            <UIcon name="i-lucide-sparkles" :class="props.mobile ? 'size-3.5' : 'size-4'" />
             <span>{{ lifeSetupResume ? 'Continue Life Setup' : 'Start Life Setup' }}</span>
           </AppButton>
           <AppButton
