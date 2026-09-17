@@ -923,6 +923,8 @@ test('production extraction prompt keeps bounded context and an allowed-issue st
   assert.match(prompt, /at most 40/i);
   assert.match(prompt, /Trusted user birth date: 1990-01-01/);
   assert.match(prompt, /do not create a birth proposal/i);
+  assert.match(prompt, /Treat description as optional, not as a summary field/i);
+  assert.match(prompt, /Set description to null when the narration supplies only what is already represented/i);
   const requests: any[] = [];
   await extractStoryDraft({
     source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: categories as any,
@@ -937,7 +939,9 @@ test('production extraction prompt keeps bounded context and an allowed-issue st
       }
     }
   });
-  assert.ok(requests[1].generationConfig.responseSchema.properties.items.items.properties.issues.items.enum.includes('unknown_date'));
+  const itemSchema = requests[1].generationConfig.responseSchema.properties.items.items;
+  assert.ok(itemSchema.properties.issues.items.enum.includes('unknown_date'));
+  assert.match(itemSchema.properties.description.description, /Use null unless the narration gives meaningful context/i);
 });
 
 test('normalizeProviderOutput handles array roots and sanitizes non-finite timestamps', () => {
@@ -948,6 +952,7 @@ test('normalizeProviderOutput handles array roots and sanitizes non-finite times
       startDate: { value: '2012', precision: 'year', approximate: false },
       endDate: { value: '2016', precision: 'year', approximate: false },
       phaseEndState: 'ended',
+      description: '   ',
       audioTimestampMs: -100 // invalid negative timestamp
     }
   ], [], { phases: [], events: [] }, '2026-09-07');
@@ -955,6 +960,7 @@ test('normalizeProviderOutput handles array roots and sanitizes non-finite times
   assert.equal(normalized.items.length, 1);
   assert.equal(normalized.items[0]?.title, 'College');
   assert.equal(normalized.items[0]?.kind, 'phase');
+  assert.equal(normalized.items[0]?.description, null);
   // Audio timestamp is clamped to 0
   assert.equal(normalized.items[0]?.sourceReference?.audioTimestampMs, 0);
 });
