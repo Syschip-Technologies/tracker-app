@@ -84,6 +84,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   const processing = ref(false);
   const committing = ref(false);
   const saving = ref(false);
+  const addingKind = ref<'memory' | 'phase' | null>(null);
   const error = ref<string | null>(null);
   const lastCommitError = shallowRef<unknown>(null);
   const conflict = ref(false);
@@ -549,31 +550,40 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
 
   const addItem = async (kind: 'memory' | 'phase' = 'memory') => {
-    if (!draft.value || draft.value.state !== 'review' || saving.value) return null;
+    if (!draft.value || draft.value.state !== 'review' || addingKind.value || committing.value || conflict.value) return null;
     const addGeneration = generation;
     const draftId = draft.value.id;
-    try { await flushReview(); } catch { return null; }
-    if (!ownsOpenDraft(addGeneration, draftId)) return null;
-    const current = draft.value;
-    if (!current) return null;
-    const operationId = pendingAdd?.draftId === current.id && pendingAdd.kind === kind
-      ? pendingAdd.id
-      : randomUUID();
-    pendingAdd = { draftId: current.id, kind, id: operationId };
+    addingKind.value = kind;
     try {
-      const updated = await api.fetchApi(`/api/story/ingestions/${current.id}`, {
-        method: 'PATCH',
-        body: { action: 'addItem', expectedRevision: current.revision, operationId, kind }
-      });
+      try {
+        await flushReview();
+      } catch {
+        return null;
+      }
       if (!ownsOpenDraft(addGeneration, draftId)) return null;
-      setDraft(updated);
-      pendingAdd = null;
-      return updated;
-    } catch (reason: any) {
-      if (!ownsOpenDraft(addGeneration, draftId)) return null;
-      conflict.value = apiErrorStatus(reason) === 409;
-      error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : apiErrorMessage(reason, 'Could not add item.');
-      return null;
+      const current = draft.value;
+      if (!current) return null;
+      const operationId = pendingAdd?.draftId === current.id && pendingAdd.kind === kind
+        ? pendingAdd.id
+        : randomUUID();
+      pendingAdd = { draftId: current.id, kind, id: operationId };
+      try {
+        const updated = await api.fetchApi(`/api/story/ingestions/${current.id}`, {
+          method: 'PATCH',
+          body: { action: 'addItem', expectedRevision: current.revision, operationId, kind }
+        });
+        if (!ownsOpenDraft(addGeneration, draftId)) return null;
+        setDraft(updated);
+        pendingAdd = null;
+        return updated;
+      } catch (reason: any) {
+        if (!ownsOpenDraft(addGeneration, draftId)) return null;
+        conflict.value = apiErrorStatus(reason) === 409;
+        error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : apiErrorMessage(reason, 'Could not add item.');
+        return null;
+      }
+    } finally {
+      if (generation === addGeneration) addingKind.value = null;
     }
   };
 
@@ -644,6 +654,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     const draftId = draft.value?.id;
     const discardGeneration = ++generation;
     processing.value = false;
+    addingKind.value = null;
     statusCheckAvailable.value = false;
     cancelPolling();
     try {
@@ -670,6 +681,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     processing.value = false;
     committing.value = false;
     saving.value = false;
+    addingKind.value = null;
     statusCheckAvailable.value = false;
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
@@ -698,6 +710,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     processing.value = false;
     committing.value = false;
     saving.value = false;
+    addingKind.value = null;
     statusCheckAvailable.value = false;
     error.value = null;
     lastCommitError.value = null;
@@ -716,7 +729,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
   if (options.registerLifecycle !== false) onMounted(() => { void recoverPendingCommit(); });
   if (options.registerLifecycle !== false) onBeforeUnmount(dispose);
-  return { capabilities, draft, open, sourceKind, typedText, processing, committing, saving, error, lastCommitError, conflict, problemItemIds, statusCheckAvailable,
+  return { capabilities, draft, open, sourceKind, typedText, processing, committing, saving, addingKind, error, lastCommitError, conflict, problemItemIds, statusCheckAvailable,
     loadCapabilities, applyCapabilities, openFlow, closeFlow, reloadLatest, saveCapture, replaceSource, processSource,
     scheduleReviewSave, flushReview, commit, clearCommitError, discard, addItem, checkStatus, recoverPendingCommit };
 }

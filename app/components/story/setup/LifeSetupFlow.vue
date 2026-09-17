@@ -25,7 +25,7 @@ const props = defineProps<{
   events: StoryEvent[];
   processing: boolean;
   committing: boolean;
-  saving: boolean;
+  addingKind?: 'memory' | 'phase' | null;
   statusCheckAvailable?: boolean;
   conflict: boolean;
   problemItemIds?: string[];
@@ -195,7 +195,7 @@ const selectedHaveIssues = computed(() => items.value.some((item) => item.includ
   item.issues.some((issue) => STORY_INGESTION_BLOCKING_ISSUES.has(issue)) || phaseConflictIds.value.has(item.canonicalId)
 )));
 const canCommit = computed(() => selectedCount.value > 0 && !selectedHaveIssues.value && !quotaBlocksCommit.value
-  && !props.saving && !props.processing && !props.committing && !props.conflict
+  && !props.processing && !props.committing && !props.addingKind && !props.conflict
   && (!props.error || props.commitRetryAvailable));
 const nearTextLimit = computed(() => typedText.value.length >= STORY_INGESTION_TEXT_MAX_LENGTH - 1000);
 const expiryLabel = computed(() => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(props.draft.expiresAt)));
@@ -613,7 +613,8 @@ watch(sourceKind, async (kind) => {
               icon="i-lucide-plus"
               label="Add memory"
               class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)] font-medium text-xs px-3 py-1.5"
-              :disabled="items.length >= 40 || props.saving || props.committing"
+              :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
+              :loading="props.addingKind === 'memory'"
               @click="emit('add-item', 'memory')"
             />
           </UTooltip>
@@ -624,7 +625,8 @@ watch(sourceKind, async (kind) => {
               icon="i-lucide-plus"
               label="Add phase"
               class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)] font-medium text-xs px-3 py-1.5"
-              :disabled="items.length >= 40 || props.saving || props.committing"
+              :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
+              :loading="props.addingKind === 'phase'"
               @click="emit('add-item', 'phase')"
             />
           </UTooltip>
