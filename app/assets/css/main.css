@@ -152,6 +152,7 @@
   --ui-text-muted: var(--ui-color-neutral-600);
   --ui-text-toned: var(--ui-color-neutral-700);
   --ui-text-highlighted: var(--ui-color-neutral-950);
+  --journal-editor-divider: color-mix(in srgb, var(--ui-text-muted) 42%, var(--ui-border));
 
   /* Shared surface tokens (light) */
   --ui-card-bg: color-mix(in srgb, white 16%, var(--light-palette-100) 84%);
@@ -1423,6 +1424,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --ui-text-muted: var(--ui-color-neutral-200);
   --ui-text-toned: var(--ui-color-neutral-300);
   --ui-text-highlighted: var(--color-neutral-50);
+  --journal-editor-divider: color-mix(in srgb, var(--ui-text-muted) 44%, var(--ui-border));
 
   /* Shared surface tokens (dark) */
   --ui-card-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, black 12%);

@@ -325,6 +325,14 @@ export default defineNuxtConfig({
         global: true
       },
       {
+        name: 'Carlito',
+        fallbacks: ['Calibri', 'Segoe UI', 'Arial', 'system-ui'],
+        weights: [400, 700],
+        styles: ['normal', 'italic'],
+        preload: false,
+        global: true
+      },
+      {
         name: 'Outfit',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
         preload: true,

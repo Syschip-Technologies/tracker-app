@@ -14,6 +14,7 @@ import {
   type ThemePreference,
   type BodyFont,
   type TitleFont,
+  type JournalFont,
   type NeutralPalette,
   type WeekStartsOn,
   type JournalCardStatusColoringMode,
@@ -1149,6 +1150,11 @@ export function useUserPreferences() {
     }
   };
 
+  const setJournalFont = (value: JournalFont) => {
+    if (state.value.journalFont === value) return;
+    state.value = { ...state.value, journalFont: value };
+  };
+
   const setNeutralPalette = (value: NeutralPalette) => {
     if (state.value.neutralPalette === value) return;
     state.value = { ...state.value, neutralPalette: value };
@@ -1412,6 +1418,7 @@ export function useUserPreferences() {
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
+    journalFont: computed(() => state.value.journalFont),
     neutralPalette: computed(() => state.value.neutralPalette),
     tintJournalCards: computed(() => state.value.journalCardStatusColoringMode === 'tint' || state.value.journalCardStatusColoringMode === 'both'),
     journalCardStatusColoringMode: computed(() => state.value.journalCardStatusColoringMode),
@@ -1466,6 +1473,7 @@ export function useUserPreferences() {
     setTheme,
     setBodyFont,
     setTitleFont,
+    setJournalFont,
     setNeutralPalette,
     setTintJournalCards,
     setJournalCardStatusColoringMode,
