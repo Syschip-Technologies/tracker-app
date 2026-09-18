@@ -38,14 +38,12 @@ const dayMonthLabel = (dateKey: string) => dayMonthFormatter.format(new Date(`${
 
 type PhaseDateMetadata = {
   startDatePrecision?: StoryDatePrecision | null;
-  startDateApproximate?: boolean | null;
   endDatePrecision?: StoryDatePrecision | null;
-  endDateApproximate?: boolean | null;
 };
 
 export const formatStoryResurfacingRangeLabel = (startDate: string, endDate: string | null, metadata: PhaseDateMetadata = {}) => {
-  if (!isExactStoryAnniversary({ precision: metadata.startDatePrecision, approximate: metadata.startDateApproximate })
-    || (endDate && !isExactStoryAnniversary({ precision: metadata.endDatePrecision, approximate: metadata.endDateApproximate }))) {
+  if (!isExactStoryAnniversary({ precision: metadata.startDatePrecision })
+    || (endDate && !isExactStoryAnniversary({ precision: metadata.endDatePrecision }))) {
     return formatStoryPhaseRange({ startDate, endDate, ...metadata });
   }
   const start = parseDateKey(startDate);
@@ -58,8 +56,8 @@ export const formatStoryResurfacingRangeLabel = (startDate: string, endDate: str
 };
 
 export const formatStoryPhaseRangeLabel = (startDate: string, endDate: string | null, metadata: PhaseDateMetadata = {}) => {
-  if (!isExactStoryAnniversary({ precision: metadata.startDatePrecision, approximate: metadata.startDateApproximate })
-    || (endDate && !isExactStoryAnniversary({ precision: metadata.endDatePrecision, approximate: metadata.endDateApproximate }))) {
+  if (!isExactStoryAnniversary({ precision: metadata.startDatePrecision })
+    || (endDate && !isExactStoryAnniversary({ precision: metadata.endDatePrecision }))) {
     return formatStoryPhaseRange({ startDate, endDate, ...metadata });
   }
   if (!endDate) return `${monthYearLabel(startDate)} - Present`;
@@ -115,8 +113,8 @@ export const formatStoryPhaseDateSummary = (
   todayDate: string
 ) => {
   const range = formatStoryPhaseRangeLabel(phase.startDate, phase.endDate, phase);
-  const durationIsExact = isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }));
+  const durationIsExact = isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision }));
   if (!durationIsExact) return range;
   const endDate = phase.endDate ?? todayDate;
   return `${range} | ${formatStoryPhaseDurationLabel(phase.startDate, endDate)}`;

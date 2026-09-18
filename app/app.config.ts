@@ -51,6 +51,13 @@ export default defineAppConfig({
         base: 'data-[state=unchecked]:!bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:!bg-[var(--app-toggle-active-bg)]'
       }
     },
+    checkbox: {
+      slots: {
+        base: "relative rounded-full bg-default/40 transition-colors after:absolute after:-inset-2 after:content-['']",
+        indicator: 'rounded-full shadow-xs',
+        icon: 'p-px stroke-[2.5]'
+      }
+    },
     authForm: {
       slots: {
         form: 'gap-4 [&_label]:font-semibold [&_label]:text-[var(--auth-text)]',

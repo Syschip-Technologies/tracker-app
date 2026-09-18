@@ -133,13 +133,13 @@ const formatActivePhaseDuration = (startDate: string, effectiveEndDate: string) 
 };
 
 const activePhaseDateRange = (phase: StoryPhase) => {
-  const exact = isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }));
+  const exact = isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision }));
   return exact ? formatActivePhaseDateRange(phase.startDate, phase.endDate) : formatStoryPhaseRange(phase);
 };
 const activePhaseDuration = (phase: StoryPhase) => {
-  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }))) return '';
+  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision }))) return '';
   const endDate = phase.endDate ?? todayDateKey.value;
   return formatActivePhaseDuration(phase.startDate, endDate);
 };
@@ -268,15 +268,15 @@ const phasesTouchingSelectedYear = computed(() => (
   })
 ));
 
-const formatMonthDay = (dateKey: string, precision: StoryDatePrecision = 'day', approximate = false) => {
-  if (precision !== 'day' || approximate) return formatStoryDate({ date: dateKey, precision, approximate });
+const formatMonthDay = (dateKey: string, precision: StoryDatePrecision = 'day') => {
+  if (precision !== 'day') return formatStoryDate({ date: dateKey, precision });
   const parsed = parseDateKeyToUTC(dateKey);
   const month = shortMonthFormatter.format(parsed);
   return `${parsed.getUTCDate()} ${month === 'Sep' ? 'Sept' : month}`;
 };
 const formatPhaseYearLensRange = (phase: StoryPhase) => {
-  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }))) {
+  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision }))) {
     return formatStoryPhaseRange(phase);
   }
   const startsInYear = phase.startDate >= selectedYearStart.value && phase.startDate <= selectedYearEnd.value;
@@ -319,7 +319,7 @@ const yearTimelineItems = computed<YearTimelineItem[]>(() => {
     kind: 'event' as const,
     title: event.title,
     sortDate: event.eventDate,
-    meta: formatMonthDay(event.eventDate, event.eventDatePrecision, event.eventDateApproximate),
+    meta: formatMonthDay(event.eventDate, event.eventDatePrecision),
     color: eventColor(event),
     event
   }));
@@ -616,7 +616,7 @@ const lifeProgress = computed(() => {
                     <span class="h-3 w-3 shrink-0 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--story-right-panel-block-bg)] shadow-sm" />
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ event.title }}</span>
-                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ formatMonthDay(event.eventDate, event.eventDatePrecision, event.eventDateApproximate) }}</span>
+                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ formatMonthDay(event.eventDate, event.eventDatePrecision) }}</span>
                     </span>
                   </button>
                   <div v-if="!filteredMemories.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">

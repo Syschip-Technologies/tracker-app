@@ -116,7 +116,7 @@ const fixtures: GalleryFixture[] = [
       headline: 'The first prototype went live',
       supportingText: 'Shared it with three close friends. Their reactions made the months ahead feel possible.',
       layout: 'story-feature',
-      storyDetails: { kind: 'event', eventDate: '2025-07-10', eventDatePrecision: 'day', eventDateApproximate: false }
+      storyDetails: { kind: 'event', eventDate: '2025-07-10', eventDatePrecision: 'day' }
     })
   },
   {
@@ -129,7 +129,7 @@ const fixtures: GalleryFixture[] = [
       supportingText: 'Shared it with three close friends. Their reactions made the months ahead feel possible.',
       layout: 'photo-duo',
       media: [eventOne, eventTwo],
-      storyDetails: { kind: 'event', eventDate: '2025-07-10', eventDatePrecision: 'day', eventDateApproximate: false }
+      storyDetails: { kind: 'event', eventDate: '2025-07-10', eventDatePrecision: 'day' }
     })
   },
   {
@@ -145,10 +145,8 @@ const fixtures: GalleryFixture[] = [
         kind: 'phase',
         startDate: '2025-07-10',
         startDatePrecision: 'day',
-        startDateApproximate: false,
         endDate: null,
-        endDatePrecision: null,
-        endDateApproximate: false
+        endDatePrecision: null
       }
     })
   },
@@ -166,10 +164,8 @@ const fixtures: GalleryFixture[] = [
         kind: 'phase',
         startDate: '2025-07-10',
         startDatePrecision: 'day',
-        startDateApproximate: false,
         endDate: null,
-        endDatePrecision: null,
-        endDateApproximate: false
+        endDatePrecision: null
       }
     })
   },

@@ -55,7 +55,7 @@ async function submitSetup(path: InitialSetupPath) {
           class="text-pretty leading-relaxed text-highlighted"
           :class="props.mobile ? 'text-sm sm:text-base' : 'text-base sm:text-lg'"
         >
-          Share a few important moments and chapters from your life. We'll organize it and add it to the timeline. Your data doesn't leave this app.
+          Share a few important moments and chapters from your life. We'll organize it and add it to the timeline. Your data stays private.
         </p>
         <p
           v-if="exampleVisible"

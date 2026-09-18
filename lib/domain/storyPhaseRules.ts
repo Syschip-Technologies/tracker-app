@@ -11,10 +11,8 @@ export type StoryPhaseDraft = {
   id?: string | null;
   startDate: string;
   startDatePrecision?: StoryDatePrecision;
-  startDateApproximate?: boolean;
   endDate: string | null;
   endDatePrecision?: StoryDatePrecision | null;
-  endDateApproximate?: boolean;
 };
 
 export type StoryPhaseRuleEvaluation = {
@@ -113,10 +111,10 @@ export function evaluateStoryPhaseRules(args: {
   }
 
   const exactBoundaries = (phase: StoryPhaseDraft) => [
-    phase.startDatePrecision === undefined || (phase.startDatePrecision === 'day' && !phase.startDateApproximate)
+    phase.startDatePrecision === undefined || phase.startDatePrecision === 'day'
       ? phase.startDate
       : null,
-    phase.endDate && (phase.endDatePrecision === undefined || (phase.endDatePrecision === 'day' && !phase.endDateApproximate))
+    phase.endDate && (phase.endDatePrecision === undefined || phase.endDatePrecision === 'day')
       ? phase.endDate
       : null
   ].filter((value): value is string => value !== null);

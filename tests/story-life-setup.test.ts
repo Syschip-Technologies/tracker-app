@@ -178,12 +178,12 @@ function recorderController(fake: ReturnType<typeof fakeRecorder>, options: Reco
 test('Story dates validate, project, and render without invented precision', () => {
   assert.equal(isValidStoryDateValue('2024-02-29', 'day'), true);
   assert.equal(isValidStoryDateValue('2023-02-29', 'day'), false);
-  assert.equal(projectStoryDate({ value: '2020', precision: 'year', approximate: true }, 'start'), '2020-01-01');
-  assert.equal(projectStoryDate({ value: '2020-02', precision: 'month', approximate: false }, 'end'), '2020-02-29');
+  assert.equal(projectStoryDate({ value: '2020', precision: 'year' }, 'start'), '2020-01-01');
+  assert.equal(projectStoryDate({ value: '2020-02', precision: 'month' }, 'end'), '2020-02-29');
   assert.deepEqual(storyDatePossibleBounds('2020-01-01', 'year'), { earliest: '2020-01-01', latest: '2020-12-31' });
-  assert.equal(formatStoryDate({ date: '2020-01-01', precision: 'year', approximate: true }), 'Around 2020');
-  assert.equal(isExactStoryAnniversary({ precision: 'month', approximate: false }), false);
-  assert.equal(isExactStoryAnniversary({ precision: 'day', approximate: true }), false);
+  assert.equal(formatStoryDate({ date: '2020-01-01', precision: 'year' }), '2020');
+  assert.equal(isExactStoryAnniversary({ precision: 'month' }), false);
+  assert.equal(isExactStoryAnniversary({ precision: 'day' }), true);
   assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'year', endDate: '2026-12-31', endDatePrecision: 'year' }, '2026-09-07'), false);
   assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'year', endDate: null }, '2026-09-07'), true);
 });
@@ -214,7 +214,7 @@ test('coarse phase ranges are checked conservatively for overlap', () => {
   assert.match(result.blockingMessage ?? '', /more than 3 overlapping phases/);
 });
 
-test('coarse and approximate boundaries do not trigger exact dense-boundary rejection', () => {
+test('coarse boundaries do not trigger exact dense-boundary rejection', () => {
   const phases = [
     { id: 'a', startDate: '2020-01-01', endDate: '2020-01-10' },
     { id: 'b', startDate: '2020-01-15', endDate: '2020-01-20' }
@@ -222,8 +222,8 @@ test('coarse and approximate boundaries do not trigger exact dense-boundary reje
   const result = evaluateStoryPhaseRules({
     phases,
     draft: {
-      id: 'c', startDate: '2020-01-01', startDatePrecision: 'year', startDateApproximate: true,
-      endDate: '2020-12-31', endDatePrecision: 'year', endDateApproximate: true
+      id: 'c', startDate: '2020-01-01', startDatePrecision: 'year',
+      endDate: '2020-12-31', endDatePrecision: 'year'
     },
     todayDate: '2025-01-01'
   });
@@ -236,7 +236,7 @@ test('draft schema round-trips precision and dedupes by semantic source date', (
     canonicalId: '22222222-2222-4222-8222-222222222222',
     kind: 'memory' as const,
     title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2019-06', precision: 'month' as const, approximate: true },
+    eventDate: { value: '2019-06', precision: 'month' as const },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const draft = storyIngestionDraftV1Schema.parse({
@@ -263,9 +263,9 @@ test('D1 helpers submit one batch and reject partial statement failures', async 
 
 test('extractor normalization keeps partial, duplicate, relative, and future results explicit', () => {
   const normalized = normalizeProviderOutput({ items: [
-    { kind: 'memory', title: 'Next year', eventDate: { value: '2028', precision: 'year', approximate: false } },
+    { kind: 'memory', title: 'Next year', eventDate: { value: '2028', precision: 'year' } },
     { kind: 'memory', title: 'Someday', eventDate: null, issues: ['relative_date_needs_context'] },
-    { kind: 'memory', title: 'Next year', eventDate: { value: '2028', precision: 'year', approximate: false } },
+    { kind: 'memory', title: 'Next year', eventDate: { value: '2028', precision: 'year' } },
     { kind: 'invalid' }
   ] }, [], { phases: [], events: [] }, '2026-09-06');
   assert.ok(normalized.issues.includes('partial_extraction'));
@@ -318,13 +318,13 @@ test('provider enablement is fail-closed, off-by-default, and parses boolean run
   });
 });
 
-test('legacy Story records default to exact dates and invalid end metadata is rejected', () => {
+test('legacy Story records default to day precision and invalid end metadata is rejected', () => {
   const timestamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
   const phase = storyPhaseSchema.parse({ id: 'p', title: 'Phase', startDate: '2020-01-01', endDate: null, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 0, ...timestamps });
   const event = storyEventSchema.parse({ id: 'e', title: 'Memory', eventDate: '2020-01-01', categoryId: null, colorKey: 'neutral', description: null, media: [], ...timestamps });
   assert.equal(phase.startDatePrecision, 'day');
   assert.equal(event.eventDatePrecision, 'day');
-  assert.equal(storyPhaseUpdateSchema.safeParse({ endDate: null, endDateApproximate: true }).success, false);
+  assert.equal(storyPhaseUpdateSchema.safeParse({ endDate: null, endDatePrecision: 'year' }).success, false);
   assert.equal(storyPhaseUpdateSchema.safeParse({ endDate: '2020-01-01', endDatePrecision: null }).success, false);
   assert.equal(storyPhaseUpdateSchema.safeParse({ startDate: '2020-05-01', endDate: '2020-01-01', endDatePrecision: 'day' }).success, false);
 });
@@ -335,7 +335,7 @@ test('clonePlainData safely strips Vue reactive proxies and preserves plain data
     items: [
       {
         id: 'item-1',
-        title: 'Proxy Title', eventDate: { value: '2020', precision: 'year' as const, approximate: true }
+        title: 'Proxy Title', eventDate: { value: '2020', precision: 'year' as const }
       }
     ]
   });
@@ -347,7 +347,7 @@ test('clonePlainData safely strips Vue reactive proxies and preserves plain data
       {
         id: 'item-1',
         title: 'Proxy Title',
-        eventDate: { value: '2020', precision: 'year', approximate: true }
+        eventDate: { value: '2020', precision: 'year' }
       }
     ]
   });
@@ -357,7 +357,7 @@ test('clonePlainData safely strips Vue reactive proxies and preserves plain data
 });
 
 test('production date field never retains a stale valid year while partial or cleared text is visible', async () => {
-  const model = ref<any>({ value: '1999', precision: 'year', approximate: false });
+  const model = ref<any>({ value: '1999', precision: 'year' });
   const field = createStorySetupDateFieldController(model);
   for (const [typed, expectedIssue] of [['2', 'Enter a 4-digit year'], ['20', 'Enter a 4-digit year'], ['202', 'Enter a 4-digit year']] as const) {
     field.onYearInput(typed);
@@ -367,14 +367,14 @@ test('production date field never retains a stale valid year while partial or cl
     await tickPromises();
   }
   field.onYearInput('2020');
-  assert.deepEqual(model.value, { value: '2020', precision: 'year', approximate: false });
+  assert.deepEqual(model.value, { value: '2020', precision: 'year' });
   field.onYearInput('');
   assert.equal(model.value, null);
   assert.equal(field.fieldIssue.value, null);
 });
 
 test('production date field asks for finer precision and rejects invalid visible dates', async () => {
-  const model = ref<any>({ value: '2020', precision: 'year', approximate: true });
+  const model = ref<any>({ value: '2020', precision: 'year' });
   const field = createStorySetupDateFieldController(model);
   field.onPrecisionChange('month');
   assert.equal(model.value, null);
@@ -385,7 +385,7 @@ test('production date field asks for finer precision and rejects invalid visible
   assert.equal(model.value, null);
   assert.equal(field.fieldIssue.value, 'Incomplete month');
   field.onMonthInput('2020-08');
-  assert.deepEqual(model.value, { value: '2020-08', precision: 'month', approximate: true });
+  assert.deepEqual(model.value, { value: '2020-08', precision: 'month' });
   await tickPromises();
   field.onPrecisionChange('day');
   assert.equal(model.value, null);
@@ -398,12 +398,12 @@ test('production date field asks for finer precision and rejects invalid visible
 test('deriveItemSemanticIssues handles duplicate survivor and retains relative warnings', () => {
   const item1: StoryIngestionItem = {
     id: '1', canonicalId: 'c1', kind: 'memory', title: 'Moved to Austin', description: null, categoryId: null,
-    eventDate: { value: '2020-05', precision: 'month', approximate: false },
+    eventDate: { value: '2020-05', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const item2: StoryIngestionItem = {
     id: '2', canonicalId: 'c2', kind: 'memory', title: 'Moved to Austin', description: null, categoryId: null,
-    eventDate: { value: '2020-05', precision: 'month', approximate: false },
+    eventDate: { value: '2020-05', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
 
@@ -557,7 +557,7 @@ test('production repository replays Add another with stable server IDs and enfor
     id: `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     canonicalId: `20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     kind: 'memory', title: `Memory ${index}`, description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: false },
+    eventDate: { value: '2020', precision: 'year' },
     startDate: null, endDate: null, phaseEndState: null, included: false, issues: []
   }));
   const full = draftFixture({ id: '77777777-7777-4777-8777-777777777777', state: 'review', items: fortyItems });
@@ -582,7 +582,7 @@ test('production review save allows deleting proposals while preserving item ide
     const first: StoryIngestionItem = {
       id: '41111111-1111-4111-8111-111111111111', canonicalId: '42111111-1111-4111-8111-111111111111',
       kind: 'memory', title: 'First memory', description: null, categoryId: null,
-      eventDate: { value: '2020', precision: 'year', approximate: false },
+      eventDate: { value: '2020', precision: 'year' },
       startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
     };
     const second: StoryIngestionItem = {
@@ -682,7 +682,7 @@ test('production commit stays authoritative when cache and analytics effects rej
     const item: StoryIngestionItem = {
       id: '14111111-1111-4111-8111-111111111111', canonicalId: '15111111-1111-4111-8111-111111111111',
       kind: 'memory', title: 'Moved home', description: null, categoryId: null,
-      eventDate: { value: '2020', precision: 'year', approximate: true },
+      eventDate: { value: '2020', precision: 'year' },
       startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
     };
     const base = draftFixture({ state: 'review', items: [item] });
@@ -724,7 +724,7 @@ test('production commit atomically loses to an interleaved discard or expiry cle
   const itemFor = (suffix: string): StoryIngestionItem => ({
     id: `14111111-1111-4111-8111-${suffix}`, canonicalId: `15111111-1111-4111-8111-${suffix}`,
     kind: 'memory', title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: true },
+    eventDate: { value: '2020', precision: 'year' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   });
   const insertReview = async (userId: string, requestId: string, draft: StoryIngestionDraftV1) => {
@@ -792,10 +792,10 @@ test('production commit atomically loses to an interleaved discard or expiry cle
 test('scoped phase overlap boundary checking permits unaffected edits despite legacy overlaps', () => {
   // Legacy phases with an old 4-way overlap in 2010
   const legacyPhases: StoryPhase[] = [
-    { id: 'l1', title: 'P1', startDate: '2010-01-01', startDatePrecision: 'day', startDateApproximate: false, endDate: '2010-12-31', endDatePrecision: 'day', endDateApproximate: false, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 0, createdAt: '', updatedAt: '' },
-    { id: 'l2', title: 'P2', startDate: '2010-02-01', startDatePrecision: 'day', startDateApproximate: false, endDate: '2010-12-31', endDatePrecision: 'day', endDateApproximate: false, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 1, createdAt: '', updatedAt: '' },
-    { id: 'l3', title: 'P3', startDate: '2010-03-01', startDatePrecision: 'day', startDateApproximate: false, endDate: '2010-12-31', endDatePrecision: 'day', endDateApproximate: false, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 2, createdAt: '', updatedAt: '' },
-    { id: 'l4', title: 'P4', startDate: '2010-04-01', startDatePrecision: 'day', startDateApproximate: false, endDate: '2010-12-31', endDatePrecision: 'day', endDateApproximate: false, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 3, createdAt: '', updatedAt: '' }
+    { id: 'l1', title: 'P1', startDate: '2010-01-01', startDatePrecision: 'day', endDate: '2010-12-31', endDatePrecision: 'day', categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 0, createdAt: '', updatedAt: '' },
+    { id: 'l2', title: 'P2', startDate: '2010-02-01', startDatePrecision: 'day', endDate: '2010-12-31', endDatePrecision: 'day', categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 1, createdAt: '', updatedAt: '' },
+    { id: 'l3', title: 'P3', startDate: '2010-03-01', startDatePrecision: 'day', endDate: '2010-12-31', endDatePrecision: 'day', categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 2, createdAt: '', updatedAt: '' },
+    { id: 'l4', title: 'P4', startDate: '2010-04-01', startDatePrecision: 'day', endDate: '2010-12-31', endDatePrecision: 'day', categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 3, createdAt: '', updatedAt: '' }
   ];
 
   // A candidate phase in 2024:
@@ -805,10 +805,8 @@ test('scoped phase overlap boundary checking permits unaffected edits despite le
       id: 'c1',
       startDate: '2024-01-01',
       startDatePrecision: 'day',
-      startDateApproximate: false,
       endDate: '2024-06-01',
-      endDatePrecision: 'day',
-      endDateApproximate: false
+      endDatePrecision: 'day'
     },
     todayDate: '2026-09-07'
   });
@@ -882,7 +880,7 @@ test('production extractor counts source separately and accepts a normal ten-min
   const responses = [
     { totalTokens: 19_200 },
     {
-      candidates: [{ finishReason: 'STOP', content: { parts: [{ thought: true, text: 'A thought summary is not response JSON.' }, { text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year', approximate: true } }] }) }] } }],
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ thought: true, text: 'A thought summary is not response JSON.' }, { text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year' } }] }) }] } }],
       usageMetadata: { promptTokenCount: 19_300, candidatesTokenCount: 300, thoughtsTokenCount: 100 }
     }
   ];
@@ -912,15 +910,14 @@ test('production extractor counts source separately and accepts a normal ten-min
   assert.deepEqual(reportedUsage, { promptTokenCount: 19_300, candidatesTokenCount: 300, thinkingTokenCount: 100 });
 });
 
-test('evaluation searches all matching facts and rejects wrong precision, unknowns and uncertainty', () => {
+test('evaluation searches all matching facts and rejects wrong precision and unknowns', () => {
   const result = normalizeProviderOutput({ items: [
-    { kind: 'memory', title: 'Austin move', eventDate: { value: '2018-05', precision: 'month', approximate: false } },
-    { kind: 'memory', title: 'First home', description: 'Bought a condo in Austin', eventDate: { value: '2020-11', precision: 'month', approximate: true } }
+    { kind: 'memory', title: 'Austin move', eventDate: { value: '2018-05', precision: 'month' } },
+    { kind: 'memory', title: 'First home', description: 'Bought a condo in Austin', eventDate: { value: '2020-11', precision: 'month' } }
   ] }, [], { phases: [], events: [] }, '2026-09-07');
-  const expected = { minItems: 1, maxItems: 3, memories: [{ titlePattern: 'Austin|condo', date: '2020-11', approximate: true }] };
+  const expected = { minItems: 1, maxItems: 3, memories: [{ titlePattern: 'Austin|condo', date: '2020-11' }] };
   assert.equal(evaluateNormalized({ expected }, result).success, true);
   assert.equal(evaluateNormalized({ expected: { ...expected, memories: [{ ...expected.memories[0]!, date: '2020' }] } }, result).success, false);
-  assert.equal(evaluateNormalized({ expected: { ...expected, memories: [{ ...expected.memories[0]!, approximate: false }] } }, result).success, false);
   assert.equal(evaluateNormalized({ expected: { ...expected, memories: [{ ...expected.memories[0]!, date: null }] } }, result).success, false);
   assert.equal(evaluateNormalized({ expected: { ...expected, memories: [expected.memories[0]!, expected.memories[0]!] } }, result).success, false);
 });
@@ -1004,7 +1001,7 @@ test('production extraction prompt keeps bounded context and an allowed-issue st
       requestFetch: async (_url, init) => {
         requests.push(JSON.parse(String(init?.body)));
         return Response.json(requests.length === 1 ? { totalTokens: 8 } : {
-          candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved', eventDate: { value: '2020', precision: 'year', approximate: false } }] }) }] } }]
+          candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved', eventDate: { value: '2020', precision: 'year' } }] }) }] } }]
         });
       }
     }
@@ -1019,8 +1016,8 @@ test('normalizeProviderOutput handles array roots and sanitizes non-finite times
     {
       kind: 'phase',
       title: 'College',
-      startDate: { value: '2012', precision: 'year', approximate: false },
-      endDate: { value: '2016', precision: 'year', approximate: false },
+      startDate: { value: '2012', precision: 'year' },
+      endDate: { value: '2016', precision: 'year' },
       phaseEndState: 'ended',
       description: '   ',
       audioTimestampMs: -100 // invalid negative timestamp
@@ -1037,8 +1034,8 @@ test('normalizeProviderOutput handles array roots and sanitizes non-finite times
 
 test('provider normalization isolates one invalid date and rejects an entirely malformed result', () => {
   const normalized = normalizeProviderOutput({ items: [
-    { kind: 'memory', title: 'Moved home', eventDate: { value: '2020-99', precision: 'month', approximate: false } },
-    { kind: 'memory', title: 'Graduated', eventDate: { value: '2018', precision: 'year', approximate: false } }
+    { kind: 'memory', title: 'Moved home', eventDate: { value: '2020-99', precision: 'month' } },
+    { kind: 'memory', title: 'Graduated', eventDate: { value: '2018', precision: 'year' } }
   ] }, [], { phases: [], events: [] }, '2026-09-07');
   assert.equal(normalized.items.length, 2);
   assert.equal(normalized.items[0]?.title, 'Moved home');
@@ -1151,15 +1148,15 @@ test('development Story reset is atomic and scoped to one user', async () => {
       ('user-1','{"theme":"dark","lifeSetupDismissed":true}','2026-09-07T00:00:00.000Z'),
       ('user-2','{"theme":"light","lifeSetupDismissed":true}','2026-09-07T00:00:00.000Z')`);
     await db.client.execute(`INSERT INTO story_phases
-      (id,user_id,title,start_date,start_date_precision,start_date_approximate,end_date,end_date_precision,end_date_approximate,color_key,sort_order,created_at,updated_at)
+      (id,user_id,title,start_date,start_date_precision,end_date,end_date_precision,color_key,sort_order,created_at,updated_at)
       VALUES
-      ('phase-1','user-1','First phase','2020','year',0,NULL,NULL,0,'violet',0,'2026-09-07','2026-09-07'),
-      ('phase-2','user-2','Other phase','2021','year',0,NULL,NULL,0,'violet',0,'2026-09-07','2026-09-07')`);
+      ('phase-1','user-1','First phase','2020','year',NULL,NULL,'violet',0,'2026-09-07','2026-09-07'),
+      ('phase-2','user-2','Other phase','2021','year',NULL,NULL,'violet',0,'2026-09-07','2026-09-07')`);
     await db.client.execute(`INSERT INTO story_events
-      (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at)
+      (id,user_id,title,event_date,event_date_precision,category,color_key,created_at,updated_at)
       VALUES
-      ('event-1','user-1','First memory','2020','year',0,'none','violet','2026-09-07','2026-09-07'),
-      ('event-2','user-2','Other memory','2021','year',0,'none','violet','2026-09-07','2026-09-07')`);
+      ('event-1','user-1','First memory','2020','year','none','violet','2026-09-07','2026-09-07'),
+      ('event-2','user-2','Other memory','2021','year','none','violet','2026-09-07','2026-09-07')`);
     await db.client.execute(`INSERT INTO story_ingestion_drafts
       (id,user_id,request_id,state,source_kind,revision,created_at,updated_at,expires_at)
       VALUES ('11111111-1111-4111-8111-111111111111','user-1','request-1','capturing','life_setup_text',1,
@@ -1374,7 +1371,7 @@ test('production Add another flushes the pending local review before adding a ro
   const item: StoryIngestionItem = {
     id: '31111111-1111-4111-8111-111111111111', canonicalId: '32111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Original title', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: false },
+    eventDate: { value: '2020', precision: 'year' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const actions: string[] = [];
@@ -1413,7 +1410,7 @@ test('production Add and confirm stop after their owning flow closes during a qu
   const item: StoryIngestionItem = {
     id: '36111111-1111-4111-8111-111111111111', canonicalId: '37111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Edited locally', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: false },
+    eventDate: { value: '2020', precision: 'year' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   for (const operation of ['add', 'commit'] as const) {
@@ -1582,7 +1579,7 @@ test('production controller persists a dropped commit identity and reloads the o
   const item: StoryIngestionItem = {
     id: '21111111-1111-4111-8111-111111111111', canonicalId: '22111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: true },
+    eventDate: { value: '2020', precision: 'year' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const confirmationId = '23111111-1111-4111-8111-111111111111';
@@ -1663,7 +1660,7 @@ test('production controller reads nested H3 conflict status and affected item ID
   const item = {
     id: '21111111-1111-4111-8111-111111111111', canonicalId: '22111111-1111-4111-8111-111111111111',
     kind: 'memory' as const, title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year' as const, approximate: true },
+    eventDate: { value: '2020', precision: 'year' as const },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const fetchError = {
@@ -1702,7 +1699,7 @@ test('Life Setup keeps the same draft and confirmation identity across quota rec
   const item: StoryIngestionItem = {
     id: '61111111-1111-4111-8111-111111111111', canonicalId: '62111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: true },
+    eventDate: { value: '2020', precision: 'year' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const confirmationId = '63111111-1111-4111-8111-111111111111';

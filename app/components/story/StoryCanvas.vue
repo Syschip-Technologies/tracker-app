@@ -951,8 +951,8 @@ const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const metadata = typeof phase === 'string' ? {} : phase;
   const effectiveEndDate = endDate ?? nowKey.value;
   const durationIsExact = typeof phase === 'string'
-    || (isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-      && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate })));
+    || (isExactStoryAnniversary({ precision: phase.startDatePrecision })
+      && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision })));
   const durationLabel = durationIsExact ? formatStoryPhaseDurationLabel(startDate, effectiveEndDate) : '';
   return durationLabel === '<1M'
     ? formatStoryPhaseRangeLabel(startDate, endDate, metadata)
@@ -1700,8 +1700,7 @@ const setMarkerHover = (phaseId: string | null) => {
 };
 const eventDateLabel = (event: StoryEvent) => formatStoryDate({
   date: event.eventDate,
-  precision: event.eventDatePrecision,
-  approximate: event.eventDateApproximate
+  precision: event.eventDatePrecision
 });
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);

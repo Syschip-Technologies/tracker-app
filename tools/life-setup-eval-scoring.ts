@@ -5,9 +5,6 @@ type ExpectedFact = {
   startDate?: string | null;
   endDate?: string | null;
   date?: string | null;
-  startApproximate?: boolean;
-  endApproximate?: boolean;
-  approximate?: boolean;
   ongoing?: boolean;
 };
 type EvaluationEntry = { expected: {
@@ -32,9 +29,6 @@ export function evaluateNormalized(entry: EvaluationEntry, result: { items: Stor
         && new RegExp(fact.titlePattern, 'iu').test(`${item.title} ${item.description ?? ''}`));
       const match = candidates.find(item => matchesDate(item.eventDate, fact.date)
         && matchesDate(item.startDate, fact.startDate) && matchesDate(item.endDate, fact.endDate)
-        && (fact.approximate === undefined || item.eventDate?.approximate === fact.approximate)
-        && (fact.startApproximate === undefined || item.startDate?.approximate === fact.startApproximate)
-        && (fact.endApproximate === undefined || item.endDate?.approximate === fact.endApproximate)
         && (fact.ongoing === undefined || item.phaseEndState === (fact.ongoing ? 'ongoing' : 'ended')));
       if (match) used.add(match.id);
       else {

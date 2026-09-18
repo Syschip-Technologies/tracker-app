@@ -39,10 +39,8 @@ export const expectedSchema = {
       'title',
       'start_date',
       'start_date_precision',
-      'start_date_approximate',
       'end_date',
       'end_date_precision',
-      'end_date_approximate',
       'category_id',
       'color_key',
       'description',
@@ -58,10 +56,8 @@ export const expectedSchema = {
       title TEXT NOT NULL,
       start_date TEXT NOT NULL,
       start_date_precision TEXT NOT NULL DEFAULT 'day',
-      start_date_approximate INTEGER NOT NULL DEFAULT 0,
       end_date TEXT,
       end_date_precision TEXT,
-      end_date_approximate INTEGER NOT NULL DEFAULT 0,
       category_id TEXT,
       color_key TEXT NOT NULL DEFAULT 'violet',
       description TEXT,
@@ -80,7 +76,6 @@ export const expectedSchema = {
       'title',
       'event_date',
       'event_date_precision',
-      'event_date_approximate',
       'category',
       'category_id',
       'color_key',
@@ -97,7 +92,6 @@ export const expectedSchema = {
       title TEXT NOT NULL,
       event_date TEXT NOT NULL,
       event_date_precision TEXT NOT NULL DEFAULT 'day',
-      event_date_approximate INTEGER NOT NULL DEFAULT 0,
       category TEXT NOT NULL DEFAULT 'none',
       category_id TEXT,
       color_key TEXT,
@@ -1136,14 +1130,14 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE TRIGGER IF NOT EXISTS story_phases_dense_boundaries_insert BEFORE INSERT ON story_phases
   WHEN EXISTS (
     SELECT 1 FROM (
-      SELECT NEW.start_date AS candidate WHERE NEW.start_date_precision = 'day' AND NEW.start_date_approximate = 0
-      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day' AND NEW.end_date_approximate = 0
+      SELECT NEW.start_date AS candidate WHERE NEW.start_date_precision = 'day'
+      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day'
     ) candidates
     WHERE (SELECT COUNT(*) FROM (
-      SELECT start_date AS boundary FROM story_phases WHERE user_id = NEW.user_id AND start_date_precision = 'day' AND start_date_approximate = 0
-      UNION ALL SELECT end_date FROM story_phases WHERE user_id = NEW.user_id AND end_date IS NOT NULL AND end_date_precision = 'day' AND end_date_approximate = 0
-      UNION ALL SELECT NEW.start_date WHERE NEW.start_date_precision = 'day' AND NEW.start_date_approximate = 0
-      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day' AND NEW.end_date_approximate = 0
+      SELECT start_date AS boundary FROM story_phases WHERE user_id = NEW.user_id AND start_date_precision = 'day'
+      UNION ALL SELECT end_date FROM story_phases WHERE user_id = NEW.user_id AND end_date IS NOT NULL AND end_date_precision = 'day'
+      UNION ALL SELECT NEW.start_date WHERE NEW.start_date_precision = 'day'
+      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day'
     ) boundaries WHERE abs(julianday(boundary) - julianday(candidates.candidate)) <= 45) > 4
   )
   BEGIN
@@ -1151,17 +1145,17 @@ export const expectedTriggersAndIndexes: string[] = [
   END`,
 
   `CREATE TRIGGER IF NOT EXISTS story_phases_dense_boundaries_update
-  BEFORE UPDATE OF start_date, start_date_precision, start_date_approximate, end_date, end_date_precision, end_date_approximate ON story_phases
+  BEFORE UPDATE OF start_date, start_date_precision, end_date, end_date_precision ON story_phases
   WHEN EXISTS (
     SELECT 1 FROM (
-      SELECT NEW.start_date AS candidate WHERE NEW.start_date_precision = 'day' AND NEW.start_date_approximate = 0
-      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day' AND NEW.end_date_approximate = 0
+      SELECT NEW.start_date AS candidate WHERE NEW.start_date_precision = 'day'
+      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day'
     ) candidates
     WHERE (SELECT COUNT(*) FROM (
-      SELECT start_date AS boundary FROM story_phases WHERE user_id = NEW.user_id AND id != NEW.id AND start_date_precision = 'day' AND start_date_approximate = 0
-      UNION ALL SELECT end_date FROM story_phases WHERE user_id = NEW.user_id AND id != NEW.id AND end_date IS NOT NULL AND end_date_precision = 'day' AND end_date_approximate = 0
-      UNION ALL SELECT NEW.start_date WHERE NEW.start_date_precision = 'day' AND NEW.start_date_approximate = 0
-      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day' AND NEW.end_date_approximate = 0
+      SELECT start_date AS boundary FROM story_phases WHERE user_id = NEW.user_id AND id != NEW.id AND start_date_precision = 'day'
+      UNION ALL SELECT end_date FROM story_phases WHERE user_id = NEW.user_id AND id != NEW.id AND end_date IS NOT NULL AND end_date_precision = 'day'
+      UNION ALL SELECT NEW.start_date WHERE NEW.start_date_precision = 'day'
+      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day'
     ) boundaries WHERE abs(julianday(boundary) - julianday(candidates.candidate)) <= 45) > 4
   )
   BEGIN

@@ -114,7 +114,6 @@
             "titlePattern": "Rehabilitation|Physical Therapy|Recovery",
             "startDate": "2020-03",
             "endDate": "2021-04",
-            "endApproximate": true,
             "ongoing": false
           }
         ],
@@ -155,8 +154,7 @@
         "memories": [
           {
             "titlePattern": "Collarbone|Tree",
-            "date": "2006",
-            "approximate": true
+            "date": "2006"
           },
           {
             "titlePattern": "Graduated|High School",

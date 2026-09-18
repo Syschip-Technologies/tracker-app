@@ -348,7 +348,7 @@ function lifeSetupDraft(userId: string, suffix: string) {
         title: `Life Setup ${suffix}`,
         description: null,
         categoryId: null,
-        eventDate: { value: '2020', precision: 'year', approximate: true },
+        eventDate: { value: '2020', precision: 'year' },
         startDate: null,
         endDate: null,
         phaseEndState: null,
@@ -395,8 +395,8 @@ test('Guided Setup reports a final-slot race as quota and rolls its whole commit
         injected = true;
         await db.client.execute({
           sql: `INSERT INTO story_events
-            (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at)
-            VALUES (?,?,?,?,?,'0','none','neutral',?,?)`,
+            (id,user_id,title,event_date,event_date_precision,category,color_key,created_at,updated_at)
+            VALUES (?,?,?,?,?,'none','neutral',?,?)`,
           args: [crypto.randomUUID(), userId, 'Concurrent final item', '2021-01-01', 'day', fixture.now, fixture.now]
         });
       }
@@ -1393,7 +1393,7 @@ test('Free export streams every page with preferences and date precision, exclud
     await db.client.execute({ sql: 'INSERT INTO user_preferences VALUES (?, ?, ?)',
       args: ['u', JSON.stringify({ storyTimeZone: 'Asia/Kolkata' }), timestamp] });
     await createPhase('u', { title: 'A phase', startDate: '2019-01-01', startDatePrecision: 'year',
-      startDateApproximate: true, endDate: '2019-12-31', endDatePrecision: 'year' });
+      endDate: '2019-12-31', endDatePrecision: 'year' });
     await getOrCreateBillingCustomer('u');
     const text = await new Response(accountExportStream('u')).text();
     const exported = JSON.parse(text);
@@ -1401,7 +1401,6 @@ test('Free export streams every page with preferences and date precision, exclud
     assert.equal(exported.days.length, 205);
     assert.equal(new Set(exported.days.map((day: { date: string }) => day.date)).size, 205);
     assert.equal(exported.phases[0].startDatePrecision, 'year');
-    assert.equal(exported.phases[0].startDateApproximate, true);
     assert.equal(exported.preferences.storyTimeZone, 'Asia/Kolkata');
     assert.equal(text.includes('PRIVATE_OTHER_ACCOUNT'), false);
     assert.equal(Object.hasOwn(exported, 'billingCustomers'), false);
