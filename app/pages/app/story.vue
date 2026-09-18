@@ -295,7 +295,11 @@ const handleLifeSetupReplaceSource = async (
     if (replaced) await handleLifeSetupProcess(take);
   } catch { /* preserve review edits and show the existing save/conflict error */ }
 };
-const lifeSetupFlowRef = ref<{ requestClose: () => Promise<void>; discardRecording: () => Promise<void> } | null>(null);
+const lifeSetupFlowRef = ref<{
+  requestClose: () => Promise<void>;
+  requestBack: () => Promise<void>;
+  discardRecording: () => Promise<void>;
+} | null>(null);
 let lifeSetupOfferedTracked = false;
 const lifeSetupOfferVisible = computed(() => (
   showLifeSetupInvitation.value
@@ -977,7 +981,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         title="Story View Setup"
         :footer-visible="false"
         content-class="!overflow-hidden !pb-0"
-        :native-back="() => lifeSetupFlowRef?.requestClose()"
+        :native-back="() => lifeSetupFlowRef?.requestBack()"
       >
         <template #header>
           <MobileFullscreenHeader title="Story View Setup" layout="centered-actions">

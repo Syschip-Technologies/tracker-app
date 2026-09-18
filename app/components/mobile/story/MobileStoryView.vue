@@ -416,6 +416,11 @@ onBeforeUnmount(() => {
             mobile
           />
         </div>
+        <div
+          v-if="showLifeSetupInvitation && hasStoryItems && rows.length"
+          class="mx-[var(--mobile-page-x)] my-6 h-px bg-[color:var(--story-right-panel-divider,var(--ui-border))]"
+          aria-hidden="true"
+        />
         <MobileStoryTimeline v-if="hasStoryItems && rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="timelineBirthDate" :today-date="today" :show-birth-marker="!!birthDate" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" />
         <div v-else-if="!showLifeSetupInvitation" class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center py-10 text-center">
           <span class="grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-waypoints" class="size-6" /></span>
