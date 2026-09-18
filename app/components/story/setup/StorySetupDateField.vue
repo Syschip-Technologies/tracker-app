@@ -29,7 +29,7 @@ function updateApproximate(value: boolean | 'indeterminate') {
 
 <template>
   <fieldset>
-    <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">{{ props.label }}</label>
+    <label class="mb-2 block text-sm font-semibold text-highlighted">{{ props.label }}</label>
     <div class="flex flex-wrap items-center gap-2">
       <USelect :model-value="selectedPrecision" :items="precisionOptions" value-key="value" label-key="label" class="w-fit min-w-24" aria-label="Date precision" @update:model-value="updatePrecision" />
       <DatePopoverPicker

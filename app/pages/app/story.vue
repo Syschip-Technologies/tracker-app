@@ -1198,7 +1198,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         description="Share key moments and chapters to draft your story timeline."
         :close="false"
         :dismissible="false"
-        :ui="{ header: 'sr-only', content: 'max-h-[min(54rem,calc(100dvh-2.5rem))] w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-xl border-0 p-0 ring-0 shadow-2xl' }"
+        :ui="{ header: 'sr-only', content: 'app-modal-content max-h-[min(54rem,calc(100dvh-2.5rem))] w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-xl p-0 ring-0' }"
         @close:prevent="() => lifeSetupFlowRef?.requestClose()"
         @update:open="(val) => { if (!val) lifeSetupFlowRef?.requestClose(); }"
       >
