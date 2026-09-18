@@ -43,6 +43,11 @@ export const journalFontSchema = z.enum([
   'georgia',
   'times-new-roman'
 ]);
+export const JOURNAL_FONT_SIZE_MIN = 14;
+export const JOURNAL_FONT_SIZE_MAX = 24;
+export const JOURNAL_FONT_SIZE_WEB_DEFAULT = 16;
+export const JOURNAL_FONT_SIZE_MOBILE_DEFAULT = 17;
+export const journalFontSizeSchema = z.number().int().min(JOURNAL_FONT_SIZE_MIN).max(JOURNAL_FONT_SIZE_MAX);
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
 export const journalCardStatusColoringModeSchema = z.enum(JOURNAL_CARD_STATUS_COLORING_MODES);
@@ -200,6 +205,8 @@ const userPreferencesShape = z.object({
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
   journalFont: journalFontSchema.default('source-sans-3'),
+  journalFontSizeWeb: journalFontSizeSchema.default(JOURNAL_FONT_SIZE_WEB_DEFAULT),
+  journalFontSizeMobile: journalFontSizeSchema.default(JOURNAL_FONT_SIZE_MOBILE_DEFAULT),
   neutralPalette: neutralPaletteSchema.default('neutral'),
   journalCardStatusColoringMode: journalCardStatusColoringModeSchema.default('dots'),
   mobileJournalCardStatusColoringMode: z.enum(['dots', 'tint', 'none']).default('tint'),
@@ -255,6 +262,7 @@ export type JournalSortOrder = z.infer<typeof journalSortOrderSchema>;
 export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
 export type JournalFont = z.infer<typeof journalFontSchema>;
+export type JournalFontSize = z.infer<typeof journalFontSizeSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
 export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
 export type JournalCardStatusColoringMode = z.infer<typeof journalCardStatusColoringModeSchema>;

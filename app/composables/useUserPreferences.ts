@@ -15,6 +15,7 @@ import {
   type BodyFont,
   type TitleFont,
   type JournalFont,
+  type JournalFontSize,
   type NeutralPalette,
   type WeekStartsOn,
   type JournalCardStatusColoringMode,
@@ -1155,6 +1156,16 @@ export function useUserPreferences() {
     state.value = { ...state.value, journalFont: value };
   };
 
+  const setJournalFontSizeWeb = (value: JournalFontSize) => {
+    if (state.value.journalFontSizeWeb === value) return;
+    state.value = { ...state.value, journalFontSizeWeb: value };
+  };
+
+  const setJournalFontSizeMobile = (value: JournalFontSize) => {
+    if (state.value.journalFontSizeMobile === value) return;
+    state.value = { ...state.value, journalFontSizeMobile: value };
+  };
+
   const setNeutralPalette = (value: NeutralPalette) => {
     if (state.value.neutralPalette === value) return;
     state.value = { ...state.value, neutralPalette: value };
@@ -1419,6 +1430,8 @@ export function useUserPreferences() {
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
     journalFont: computed(() => state.value.journalFont),
+    journalFontSizeWeb: computed(() => state.value.journalFontSizeWeb),
+    journalFontSizeMobile: computed(() => state.value.journalFontSizeMobile),
     neutralPalette: computed(() => state.value.neutralPalette),
     tintJournalCards: computed(() => state.value.journalCardStatusColoringMode === 'tint' || state.value.journalCardStatusColoringMode === 'both'),
     journalCardStatusColoringMode: computed(() => state.value.journalCardStatusColoringMode),
@@ -1474,6 +1487,8 @@ export function useUserPreferences() {
     setBodyFont,
     setTitleFont,
     setJournalFont,
+    setJournalFontSizeWeb,
+    setJournalFontSizeMobile,
     setNeutralPalette,
     setTintJournalCards,
     setJournalCardStatusColoringMode,

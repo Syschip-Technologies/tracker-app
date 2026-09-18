@@ -2,6 +2,7 @@
 import type {
   BodyFont,
   JournalFont,
+  JournalFontSize,
   MobileStoryProgressMode,
   NeutralPalette,
   StoryCardAccentMode,
@@ -16,7 +17,7 @@ import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
-import { JOURNAL_FONT_OPTIONS } from '~/utils/journalTypography'
+import { JOURNAL_FONT_SIZE_OPTIONS } from '~/utils/journalTypography'
 import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone'
 
 type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
@@ -131,6 +132,7 @@ const updatePalette = (value: unknown) => {
 const updateBodyFont = (value: unknown) => void commit(() => preferences.setBodyFont(value as BodyFont))
 const updateTitleFont = (value: unknown) => void commit(() => preferences.setTitleFont(value as TitleFont))
 const updateJournalFont = (value: unknown) => void commit(() => preferences.setJournalFont(value as JournalFont))
+const updateJournalFontSize = (value: unknown) => void commit(() => preferences.setJournalFontSizeMobile(value as JournalFontSize))
 const updateColoring = (value: unknown) => void commit(() => preferences.setMobileJournalCardStatusColoringMode(value as 'dots' | 'tint' | 'none'))
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
@@ -354,7 +356,10 @@ onMounted(() => {
       <template v-else-if="section === 'journal'">
         <MobileRowGroup label="Writing">
           <MobileSettingsControlRow title="Writing font" description="Sets the font used while reading and writing long-form journal entries.">
-            <USelect :model-value="preferences.journalFont.value" :items="JOURNAL_FONT_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-[10.75rem] max-w-full" aria-label="Journal writing font" @update:model-value="updateJournalFont" />
+            <JournalFontSelect :model-value="preferences.journalFont.value" size="sm" :content="mobileSelectContent" aria-label="Journal writing font" @update:model-value="updateJournalFont" />
+          </MobileSettingsControlRow>
+          <MobileSettingsControlRow title="Writing size" description="Sets long-form journal text on mobile from 14 to 24 px.">
+            <USelect :model-value="preferences.journalFontSizeMobile.value" :items="JOURNAL_FONT_SIZE_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" aria-label="Mobile journal writing font size" @update:model-value="updateJournalFontSize" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Reading">

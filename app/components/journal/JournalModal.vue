@@ -4,7 +4,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind } from '~~/lib/domain/media';
-import type { JournalFont } from '~~/lib/domain/userPreferences';
+import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
   JOURNAL_STATUS_MAX_OPTIONS,
@@ -20,7 +20,7 @@ import {
 import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 import { appIcons } from '~~/app/utils/appIcons';
 import { JOURNAL_EDITOR_STARTER_KIT } from '~~/app/utils/journalEditor';
-import { JOURNAL_FONT_OPTIONS, journalFontFamily } from '~~/app/utils/journalTypography';
+import { JOURNAL_FONT_SIZE_OPTIONS, journalFontFamily } from '~~/app/utils/journalTypography';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
@@ -70,9 +70,11 @@ const supabaseUser = useSupabaseUser();
 const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
 const {
   journalFont,
+  journalFontSizeWeb,
   journalStatusSeries,
   journalTags,
   setJournalFont,
+  setJournalFontSizeWeb,
   setJournalStatusSeries,
   setJournalTags,
   persistNow
@@ -86,8 +88,16 @@ const journalFontModel = computed<JournalFont>({
     void persistNow({ journalFont: value });
   }
 });
+const journalFontSizeModel = computed<JournalFontSize>({
+  get: () => journalFontSizeWeb.value,
+  set: (value) => {
+    setJournalFontSizeWeb(value);
+    void persistNow({ journalFontSizeWeb: value });
+  }
+});
 const journalEditorStyle = computed(() => ({
-  '--journal-editor-font': journalFontFamily(journalFont.value)
+  '--journal-editor-font': journalFontFamily(journalFont.value),
+  '--journal-editor-font-size': `${journalFontSizeWeb.value}px`
 }));
 
 type DayMediaItem = {
@@ -2786,19 +2796,24 @@ onBeforeUnmount(() => {
                       :ui="{
                         root: 'flex min-h-0 flex-1 flex-col',
                         content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
-                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 pt-6 pb-[clamp(7rem,22vh,12rem)] [font-family:var(--journal-editor-font)] text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)] [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 pt-6 pb-[clamp(7rem,22vh,12rem)] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.65] text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-[inherit] [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)] [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
                       }"
                     >
                       <div class="-mt-2 bg-default/95 px-4 py-2 sm:px-5">
                         <div class="mx-auto flex w-full max-w-[43rem] flex-wrap items-center justify-center gap-2">
-                          <USelect
+                          <JournalFontSelect
                             v-model="journalFontModel"
-                            :items="JOURNAL_FONT_OPTIONS"
+                            size="sm"
+                            aria-label="Journal writing font"
+                          />
+                          <USelect
+                            v-model="journalFontSizeModel"
+                            :items="JOURNAL_FONT_SIZE_OPTIONS"
                             value-key="value"
                             label-key="label"
                             size="sm"
-                            class="w-[10.75rem] max-w-full shrink-0"
-                            aria-label="Journal writing font"
+                            class="shrink-0"
+                            aria-label="Journal writing font size"
                           />
                           <UEditorToolbar
                             :editor="editor"

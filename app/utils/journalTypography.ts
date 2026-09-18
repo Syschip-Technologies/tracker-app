@@ -1,30 +1,32 @@
-import type { JournalFont } from '~~/lib/domain/userPreferences';
+import {
+  JOURNAL_FONT_SIZE_MAX,
+  JOURNAL_FONT_SIZE_MIN,
+  type JournalFont,
+  type JournalFontSize
+} from '~~/lib/domain/userPreferences';
 
-type JournalFontSelectItem =
-  | { type: 'label'; label: string }
-  | { label: string; value: JournalFont };
+type JournalFontSelectItem = { label: string; value: JournalFont };
 
-export const JOURNAL_FONT_OPTIONS: JournalFontSelectItem[][] = [
-  [
-    { type: 'label', label: 'Body fonts' },
-    { label: 'Source Sans 3', value: 'source-sans-3' },
-    { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
-    { label: 'Inter', value: 'inter' }
-  ],
-  [
-    { type: 'label', label: 'Title fonts' },
-    { label: 'Outfit', value: 'outfit' },
-    { label: 'Figtree', value: 'figtree' },
-    { label: 'Geist', value: 'geist' }
-  ],
-  [
-    { type: 'label', label: 'Other fonts' },
-    { label: 'Calibri', value: 'calibri' },
-    { label: 'Arial', value: 'arial' },
-    { label: 'Georgia', value: 'georgia' },
-    { label: 'Times New Roman', value: 'times-new-roman' }
-  ]
+export const JOURNAL_FONT_OPTIONS: JournalFontSelectItem[] = [
+  { label: 'Source Sans 3', value: 'source-sans-3' },
+  { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
+  { label: 'Inter', value: 'inter' },
+  { label: 'Outfit', value: 'outfit' },
+  { label: 'Figtree', value: 'figtree' },
+  { label: 'Geist', value: 'geist' },
+  { label: 'Calibri', value: 'calibri' },
+  { label: 'Arial', value: 'arial' },
+  { label: 'Georgia', value: 'georgia' },
+  { label: 'Times New Roman', value: 'times-new-roman' }
 ];
+
+export const JOURNAL_FONT_SIZE_OPTIONS: Array<{ label: string; value: JournalFontSize }> = Array.from(
+  { length: JOURNAL_FONT_SIZE_MAX - JOURNAL_FONT_SIZE_MIN + 1 },
+  (_, index) => {
+    const value = JOURNAL_FONT_SIZE_MIN + index;
+    return { label: `${value} px`, value };
+  }
+);
 
 const JOURNAL_FONT_FAMILIES: Record<JournalFont, string> = {
   'source-sans-3': "'Source Sans 3', 'Segoe UI', Arial, sans-serif",
