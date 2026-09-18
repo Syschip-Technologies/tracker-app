@@ -971,6 +971,65 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         @clear-entry="clearMobileStoryQuery"
         @return-external="returnFromMobileStoryExternal"
       />
+
+      <MobileFullscreenSurface
+        v-model:open="lifeSetup.open.value"
+        title="Story View Setup"
+        :footer-visible="false"
+        content-class="!overflow-hidden !pb-0"
+        :native-back="() => lifeSetupFlowRef?.requestClose()"
+      >
+        <template #header>
+          <MobileFullscreenHeader title="Story View Setup" layout="centered-actions">
+            <template #actions>
+              <UButton
+                class="mobile-icon-button mobile-icon-button--close"
+                color="error"
+                variant="soft"
+                square
+                icon="i-lucide-x"
+                aria-label="Close Story View Setup"
+                :disabled="lifeSetup.committing.value"
+                @click="lifeSetupFlowRef?.requestClose()"
+              />
+            </template>
+          </MobileFullscreenHeader>
+        </template>
+        <LifeSetupFlow
+          v-if="lifeSetup.draft.value"
+          ref="lifeSetupFlowRef"
+          v-model:source-kind="lifeSetup.sourceKind.value"
+          v-model:typed-text="lifeSetup.typedText.value"
+          :draft="lifeSetup.draft.value"
+          :categories="storyCategories"
+          :phases="phases"
+          :events="events"
+          :processing="lifeSetup.processing.value"
+          :committing="lifeSetup.committing.value"
+          :adding-kind="lifeSetup.addingKind.value"
+          :status-check-available="lifeSetup.statusCheckAvailable.value"
+          :conflict="lifeSetup.conflict.value"
+          :error="lifeSetup.error.value"
+          :problem-item-ids="lifeSetup.problemItemIds.value"
+          :commit-retry-available="!!lifeSetupBillingCommitProblem"
+          :story-usage="lifeSetupStoryQuota.used"
+          :story-limit="lifeSetupStoryQuota.limit"
+          mobile
+          @close="lifeSetup.closeFlow"
+          @save-capture="lifeSetup.saveCapture"
+          @save-later="handleLifeSetupSaveLater"
+          @process="handleLifeSetupProcess"
+          @save-review="handleLifeSetupSaveReview"
+          @commit="handleLifeSetupCommit"
+          @discard="lifeSetup.discard"
+          @reload="lifeSetup.reloadLatest"
+          @replace-source="handleLifeSetupReplaceSource"
+          @add-item="lifeSetup.addItem"
+          @check-status="lifeSetup.checkStatus"
+          @upgrade="billingPaywall.open.value = true; billingPaywall.reason.value = 'story_items'"
+        />
+      </MobileFullscreenSurface>
+
       <template #fallback>
         <div class="mobile-page space-y-3 py-4">
           <USkeleton v-for="index in 4" :key="index" class="app-skeleton h-20 rounded-md" />
@@ -1133,67 +1192,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         @category-deleted="handleStoryCategoryDeleted"
       />
 
-      <MobileFullscreenSurface
-        v-if="useMobileShell"
-        v-model:open="lifeSetup.open.value"
-        title="Story View Setup"
-        :footer-visible="false"
-        content-class="!overflow-hidden !pb-0"
-        :native-back="() => lifeSetupFlowRef?.requestClose()"
-      >
-        <template #header>
-          <MobileFullscreenHeader title="Story View Setup" layout="centered-actions">
-            <template #actions>
-              <UButton
-                class="mobile-icon-button mobile-icon-button--close"
-                color="error"
-                variant="soft"
-                square
-                icon="i-lucide-x"
-                aria-label="Close Story View Setup"
-                :disabled="lifeSetup.committing.value"
-                @click="lifeSetupFlowRef?.requestClose()"
-              />
-            </template>
-          </MobileFullscreenHeader>
-        </template>
-        <LifeSetupFlow
-          v-if="lifeSetup.draft.value"
-          ref="lifeSetupFlowRef"
-          v-model:source-kind="lifeSetup.sourceKind.value"
-          v-model:typed-text="lifeSetup.typedText.value"
-          :draft="lifeSetup.draft.value"
-          :categories="storyCategories"
-          :phases="phases"
-          :events="events"
-          :processing="lifeSetup.processing.value"
-          :committing="lifeSetup.committing.value"
-          :adding-kind="lifeSetup.addingKind.value"
-          :status-check-available="lifeSetup.statusCheckAvailable.value"
-          :conflict="lifeSetup.conflict.value"
-          :error="lifeSetup.error.value"
-          :problem-item-ids="lifeSetup.problemItemIds.value"
-          :commit-retry-available="!!lifeSetupBillingCommitProblem"
-          :story-usage="lifeSetupStoryQuota.used"
-          :story-limit="lifeSetupStoryQuota.limit"
-          mobile
-          @close="lifeSetup.closeFlow"
-          @save-capture="lifeSetup.saveCapture"
-          @save-later="handleLifeSetupSaveLater"
-          @process="handleLifeSetupProcess"
-          @save-review="handleLifeSetupSaveReview"
-          @commit="handleLifeSetupCommit"
-          @discard="lifeSetup.discard"
-          @reload="lifeSetup.reloadLatest"
-          @replace-source="handleLifeSetupReplaceSource"
-          @add-item="lifeSetup.addItem"
-          @check-status="lifeSetup.checkStatus"
-          @upgrade="billingPaywall.open.value = true; billingPaywall.reason.value = 'story_items'"
-        />
-      </MobileFullscreenSurface>
-
       <UModal
-        v-else
         :open="lifeSetup.open.value"
         title="Story View Setup"
         description="Share key moments and chapters to draft your story timeline."

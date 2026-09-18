@@ -440,33 +440,6 @@ onMounted(() => {
       </template>
 
       <template v-else-if="section === 'story'">
-        <MobileRowGroup label="Time">
-          <MobileSettingsControlRow title="Time zone" description="Detected automatically and used for My Story dates. You can override it here.">
-            <div class="flex max-w-[190px] flex-col items-end gap-2">
-              <USelectMenu
-                :model-value="preferences.storyTimeZone.value"
-                :items="timeZoneItems"
-                value-key="value"
-                label-key="label"
-                :search-input="{ placeholder: 'Search time zones' }"
-                :content="mobileSelectContent"
-                size="sm"
-                class="w-[190px] max-w-full"
-                aria-label="My Story time zone"
-                @update:model-value="updateStoryTimeZone"
-              />
-              <UButton
-                v-if="detectedTimeZone && preferences.storyTimeZone.value !== detectedTimeZone"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                @click="useDetectedTimeZone"
-              >
-                Use device
-              </UButton>
-            </div>
-          </MobileSettingsControlRow>
-        </MobileRowGroup>
         <MobileRowGroup label="Display">
           <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
             <USelect :model-value="preferences.storyCardAccentMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
