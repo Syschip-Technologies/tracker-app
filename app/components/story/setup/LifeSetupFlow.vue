@@ -389,7 +389,7 @@ watch(sourceKind, async (kind) => {
 <template>
   <div class="flex h-full min-h-0 flex-col bg-[color:var(--habit-modal-flat-bg)] text-default ph-no-capture" data-private="life-setup">
     <div class="relative shrink-0 overflow-hidden">
-      <header class="relative flex h-16 items-center justify-center border-b border-default/40 bg-default/95 px-4 sm:px-5" :class="props.mobile ? 'pt-[max(12px,var(--native-safe-area-top,0px))]' : ''">
+      <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5" :class="props.mobile ? 'pt-[max(12px,var(--native-safe-area-top,0px))]' : ''">
         <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Story View Setup</h2>
         <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
           <UButton
@@ -405,7 +405,7 @@ watch(sourceKind, async (kind) => {
         </div>
       </header>
 
-      <nav aria-label="Setup steps" class="border-b border-default/40 bg-[color:var(--habit-modal-flat-bg)] px-4 py-2.5 sm:px-5">
+      <nav aria-label="Setup steps" class="border-b border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-4 py-2.5 sm:px-5">
         <ol class="mx-auto flex w-fit max-w-full items-center justify-center gap-3">
           <li>
             <button
@@ -547,7 +547,7 @@ watch(sourceKind, async (kind) => {
       </div>
 
       <div v-else class="mx-auto w-full max-w-2xl space-y-4">
-        <div class="border-b border-default/40 px-4 pb-4">
+        <div class="border-b border-default/70 pb-4">
           <div class="min-w-0 max-w-xl">
             <h3 class="font-display text-xl font-semibold text-highlighted">Choose what belongs in My Story</h3>
             <p class="mt-1 text-sm leading-6 text-muted">Review the suggested memories and phases. Edit anything that needs context, then add only the items you want.</p>
@@ -606,28 +606,28 @@ watch(sourceKind, async (kind) => {
         </UAlert>
 
         <div class="flex flex-wrap items-center justify-center gap-2.5">
-          <UTooltip text="A dated event in your life, e.g. Graduation day." :content="{ side: 'top' }">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-plus"
-              label="Add memory"
-              class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)] font-medium text-xs px-3 py-1.5"
-              :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
-              :loading="props.addingKind === 'memory'"
-              @click="emit('add-item', 'memory')"
-            />
-          </UTooltip>
           <UTooltip text="A chapter in your life, e.g. College years." :content="{ side: 'top' }">
             <UButton
               color="neutral"
               variant="soft"
               icon="i-lucide-plus"
-              label="Add phase"
+              label="Add Phase"
               class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)] font-medium text-xs px-3 py-1.5"
               :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
               :loading="props.addingKind === 'phase'"
               @click="emit('add-item', 'phase')"
+            />
+          </UTooltip>
+          <UTooltip text="A dated event in your life, e.g. Graduation day." :content="{ side: 'top' }">
+            <UButton
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-plus"
+              label="Add Memory"
+              class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)] font-medium text-xs px-3 py-1.5"
+              :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
+              :loading="props.addingKind === 'memory'"
+              @click="emit('add-item', 'memory')"
             />
           </UTooltip>
         </div>
@@ -843,7 +843,7 @@ watch(sourceKind, async (kind) => {
       </div>
     </main>
 
-    <footer class="flex flex-col gap-2 border-t border-default bg-default/95 px-4 py-3 sm:px-5 pb-[max(12px,var(--native-safe-area-bottom,0px))]">
+    <footer class="flex flex-col gap-2 border-t border-default/70 bg-default/95 px-4 py-3 sm:px-5 pb-[max(12px,var(--native-safe-area-bottom,0px))]">
       <div class="flex w-full items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <p v-if="step === 'review' && excludedCount" class="max-w-md text-xs text-muted">
