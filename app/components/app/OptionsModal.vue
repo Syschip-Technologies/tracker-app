@@ -29,6 +29,7 @@ import {
 const props = defineProps<{
   open: boolean;
   pageMode?: boolean;
+  transitionEnabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -834,7 +835,7 @@ const handleSignOut = async () => {
     title="Settings"
     description="Update your All My Days preferences."
     :overlay="!props.pageMode"
-    :transition="!props.pageMode"
+    :transition="!props.pageMode && props.transitionEnabled !== false"
     :modal="!props.pageMode"
     :dismissible="!props.pageMode"
     :ui="{
@@ -1524,6 +1525,14 @@ const handleSignOut = async () => {
               <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Email</label>
                 <div class="text-sm font-medium text-highlighted">{{ user.email }}</div>
+              </div>
+
+              <div v-if="!isDemoMode" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+                <div class="space-y-1 pt-2">
+                  <label class="text-sm font-medium text-highlighted">Time zone</label>
+                  <p class="text-xs text-muted">Used to schedule reminders at the correct local time.</p>
+                </div>
+                <ReminderTimeZoneControl />
               </div>
 
               <AnalyticsConsentControl v-if="!isDemoMode" />
