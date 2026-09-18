@@ -71,7 +71,7 @@ async function submitSetup(path: InitialSetupPath) {
 
       <div
         class="flex border-t border-[color:var(--home-panel-divider)] sm:flex-row sm:items-center sm:justify-between"
-        :class="props.mobile ? 'flex-col-reverse gap-2 pt-3.5' : 'flex-col-reverse gap-3 pt-3.5'"
+        :class="props.mobile ? 'flex-col-reverse gap-2 pt-3.5 pb-1' : 'flex-col-reverse gap-3 pt-3.5'"
       >
         <AppButton
           tone="secondary"
