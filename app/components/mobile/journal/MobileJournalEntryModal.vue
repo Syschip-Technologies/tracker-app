@@ -6,12 +6,12 @@ import type { MediaKind } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
-import type { JournalFont } from '~~/lib/domain/userPreferences'
+import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
 import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
-import { JOURNAL_FONT_OPTIONS, journalFontFamily } from '~/utils/journalTypography'
+import { JOURNAL_FONT_SIZE_OPTIONS, journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
 type DayMediaItem = {
@@ -100,7 +100,15 @@ const emit = defineEmits<{
   'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
 }>()
 
-const { journalFont, journalStatusSeries, journalTags, setJournalFont, persistNow } = useUserPreferences()
+const {
+  journalFont,
+  journalFontSizeMobile,
+  journalStatusSeries,
+  journalTags,
+  setJournalFont,
+  setJournalFontSizeMobile,
+  persistNow
+} = useUserPreferences()
 const supabaseUser = useSupabaseUser()
 const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
@@ -116,8 +124,16 @@ const journalFontModel = computed<JournalFont>({
     void persistNow({ journalFont: value })
   }
 })
+const journalFontSizeModel = computed<JournalFontSize>({
+  get: () => journalFontSizeMobile.value,
+  set: (value) => {
+    setJournalFontSizeMobile(value)
+    void persistNow({ journalFontSizeMobile: value })
+  }
+})
 const journalEditorStyle = computed(() => ({
-  '--journal-editor-font': journalFontFamily(journalFont.value)
+  '--journal-editor-font': journalFontFamily(journalFont.value),
+  '--journal-editor-font-size': `${journalFontSizeMobile.value}px`
 }))
 const statusSelections = ref<JournalStatusSelections>({})
 const tagIds = ref<string[]>([])
@@ -1268,34 +1284,40 @@ watch(metadataControls, (element) => {
             :ui="{
               root: 'flex min-h-0 flex-1 flex-col',
               content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
-              base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
+              base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.65] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
             }"
           >
-            <div data-journal-toolbar class="flex shrink-0 items-stretch border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
-              <div class="flex shrink-0 items-center border-r border-[color:var(--mobile-ledger-divider)] px-2 py-2">
-                <USelect
+            <div
+              data-journal-toolbar
+              class="mobile-editor-toolbar-scroll flex shrink-0 items-center overflow-x-auto overscroll-x-contain touch-pan-x border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
+              :data-scroll-active="toolbarScrollActive"
+              @scroll.passive="revealToolbarScrollbar"
+            >
+              <div class="flex min-w-max shrink-0 items-center gap-2 px-2 py-2">
+                <JournalFontSelect
                   v-model="journalFontModel"
-                  :items="JOURNAL_FONT_OPTIONS"
+                  :content="mobileSelectContent"
+                  :ui="{ content: 'z-[120]' }"
+                  size="sm"
+                  aria-label="Journal writing font"
+                />
+                <USelect
+                  v-model="journalFontSizeModel"
+                  :items="JOURNAL_FONT_SIZE_OPTIONS"
                   value-key="value"
                   label-key="label"
                   :content="mobileSelectContent"
                   :ui="{ content: 'z-[120]' }"
                   size="sm"
-                  class="w-[10.75rem] max-w-full shrink-0"
-                  aria-label="Journal writing font"
+                  class="shrink-0"
+                  aria-label="Journal writing font size"
                 />
-              </div>
-              <div
-                class="mobile-editor-toolbar-scroll min-w-0 flex-1 overflow-x-auto overscroll-x-contain touch-pan-x"
-                :data-scroll-active="toolbarScrollActive"
-                @scroll.passive="revealToolbarScrollbar"
-              >
                 <UEditorToolbar
                   :editor="editor"
                   :items="editorToolbarItems"
                   size="sm"
                   variant="ghost"
-                  class="min-w-max px-2 py-2"
+                  class="min-w-max"
                   :ui="{ base: 'w-max flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
                 />
               </div>
