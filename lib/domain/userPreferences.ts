@@ -43,10 +43,10 @@ export const journalFontSchema = z.enum([
   'georgia',
   'times-new-roman'
 ]);
-export const JOURNAL_FONT_SIZE_MIN = 14;
+export const JOURNAL_FONT_SIZE_MIN = 10;
 export const JOURNAL_FONT_SIZE_MAX = 24;
 export const JOURNAL_FONT_SIZE_WEB_DEFAULT = 16;
-export const JOURNAL_FONT_SIZE_MOBILE_DEFAULT = 17;
+export const JOURNAL_FONT_SIZE_MOBILE_DEFAULT = 16;
 export const journalFontSizeSchema = z.number().int().min(JOURNAL_FONT_SIZE_MIN).max(JOURNAL_FONT_SIZE_MAX);
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);

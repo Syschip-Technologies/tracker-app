@@ -17,7 +17,6 @@ import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
-import { JOURNAL_FONT_SIZE_OPTIONS } from '~/utils/journalTypography'
 import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone'
 
 type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
@@ -358,8 +357,8 @@ onMounted(() => {
           <MobileSettingsControlRow title="Writing font" description="Sets the font used while reading and writing long-form journal entries.">
             <JournalFontSelect :model-value="preferences.journalFont.value" size="sm" :content="mobileSelectContent" aria-label="Journal writing font" @update:model-value="updateJournalFont" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Writing size" description="Sets long-form journal text on mobile from 14 to 24 px.">
-            <USelect :model-value="preferences.journalFontSizeMobile.value" :items="JOURNAL_FONT_SIZE_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" aria-label="Mobile journal writing font size" @update:model-value="updateJournalFontSize" />
+          <MobileSettingsControlRow title="Writing size" description="Sets long-form journal text on mobile from 10 to 24 px.">
+            <JournalFontSizeSelect :model-value="preferences.journalFontSizeMobile.value" size="sm" :content="mobileSelectContent" aria-label="Mobile journal writing font size" @update:model-value="updateJournalFontSize" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Reading">

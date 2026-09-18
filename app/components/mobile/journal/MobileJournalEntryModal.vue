@@ -11,7 +11,7 @@ import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/med
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
 import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
-import { JOURNAL_FONT_SIZE_OPTIONS, journalFontFamily } from '~/utils/journalTypography'
+import { journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
 type DayMediaItem = {
@@ -1045,22 +1045,22 @@ watch(metadataControls, (element) => {
     @after:enter="scheduleSummaryResize"
   >
     <div
-      ref="gestureSurface"
-      class="flex h-full min-h-0 w-full flex-col [touch-action:pan-x_pan-y]"
+      class="flex h-full min-h-0 w-full flex-col"
       :class="entryGestureDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'"
       :style="entryGestureOffset ? { transform: `translateY(${entryGestureOffset}px)`, opacity: `${1 - Math.abs(entryGestureOffset) / 220}` } : undefined"
+    >
+    <header
+      ref="gestureSurface"
+      class="mobile-journal-entry-header shrink-0 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] [touch-action:pan-x_pan-y]"
+      :class="[
+        composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-[color:var(--mobile-ledger-header-border)] shadow-[var(--mobile-ledger-header-shadow)]'
+      ]"
       @pointerdown.capture="startHeaderSwipe"
       @pointermove.capture="moveHeaderSwipe"
       @pointerup.capture="endHeaderSwipe"
       @pointercancel.capture="cancelHeaderSwipe"
       @lostpointercapture.capture="cancelHeaderSwipe"
       @click.capture="suppressHeaderClickAfterSwipe"
-    >
-    <header
-      class="mobile-journal-entry-header shrink-0 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)]"
-      :class="[
-        composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-[color:var(--mobile-ledger-header-border)] shadow-[var(--mobile-ledger-header-shadow)]'
-      ]"
     >
       <div
         class="mobile-journal-entry-header-grid grid h-[var(--mobile-page-header-height)] grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
@@ -1284,7 +1284,7 @@ watch(metadataControls, (element) => {
             :ui="{
               root: 'flex min-h-0 flex-1 flex-col',
               content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
-              base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.65] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
+              base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.5] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
             }"
           >
             <div
@@ -1301,15 +1301,11 @@ watch(metadataControls, (element) => {
                   size="sm"
                   aria-label="Journal writing font"
                 />
-                <USelect
+                <JournalFontSizeSelect
                   v-model="journalFontSizeModel"
-                  :items="JOURNAL_FONT_SIZE_OPTIONS"
-                  value-key="value"
-                  label-key="label"
                   :content="mobileSelectContent"
                   :ui="{ content: 'z-[120]' }"
                   size="sm"
-                  class="shrink-0"
                   aria-label="Journal writing font size"
                 />
                 <UEditorToolbar
