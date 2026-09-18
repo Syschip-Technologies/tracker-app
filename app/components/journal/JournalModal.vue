@@ -2774,7 +2774,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
                 <ClientOnly>
-                  <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :style="journalEditorStyle">
                     <UEditor
                       v-slot="{ editor }"
                       v-model="journalEntry"
@@ -2782,7 +2782,6 @@ onBeforeUnmount(() => {
                       :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
                       :editable="!isReadonlyExample"
                       :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
-                      :style="journalEditorStyle"
                       class="flex min-h-0 flex-1 flex-col"
                       :ui="{
                         root: 'flex min-h-0 flex-1 flex-col',
@@ -2798,7 +2797,7 @@ onBeforeUnmount(() => {
                             value-key="value"
                             label-key="label"
                             size="sm"
-                            class="w-40 max-w-full shrink-0"
+                            class="w-[10.75rem] max-w-full shrink-0"
                             aria-label="Journal writing font"
                           />
                           <UEditorToolbar

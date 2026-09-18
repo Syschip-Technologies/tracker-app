@@ -900,7 +900,7 @@ watch(sourceKind, async (kind) => {
     </footer>
 
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription">
-      <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><AppButton tone="secondary" @click="keepEditing">Keep editing</AppButton><AppButton tone="danger" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" @click="saveAndClose">Save for later</AppButton></div></template>
+      <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><AppButton tone="danger" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" @click="saveAndClose">Save for later</AppButton></div></template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
     <UModal :open="!!pendingKindChange" title="Change to a memory?" description="Phase-only end details will be removed.">

@@ -354,7 +354,7 @@ onMounted(() => {
       <template v-else-if="section === 'journal'">
         <MobileRowGroup label="Writing">
           <MobileSettingsControlRow title="Writing font" description="Sets the font used while reading and writing long-form journal entries.">
-            <USelect :model-value="preferences.journalFont.value" :items="JOURNAL_FONT_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-40 max-w-full" aria-label="Journal writing font" @update:model-value="updateJournalFont" />
+            <USelect :model-value="preferences.journalFont.value" :items="JOURNAL_FONT_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-[10.75rem] max-w-full" aria-label="Journal writing font" @update:model-value="updateJournalFont" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Reading">

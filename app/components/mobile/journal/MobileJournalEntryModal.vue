@@ -816,7 +816,7 @@ const returnToOverview = async () => {
 }
 
 const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
-const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id]'
+const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id], [data-journal-toolbar]'
 const stationaryGestureSelector = '[data-drawer-gesture-stationary]'
 const findGestureScrollContainer = (target: EventTarget | null) => {
   const boundary = gestureSurface.value
@@ -1030,7 +1030,7 @@ watch(metadataControls, (element) => {
   >
     <div
       ref="gestureSurface"
-      class="flex h-full min-h-0 w-full flex-col touch-pan-y"
+      class="flex h-full min-h-0 w-full flex-col [touch-action:pan-x_pan-y]"
       :class="entryGestureDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'"
       :style="entryGestureOffset ? { transform: `translateY(${entryGestureOffset}px)`, opacity: `${1 - Math.abs(entryGestureOffset) / 220}` } : undefined"
       @pointerdown.capture="startHeaderSwipe"
@@ -1256,50 +1256,52 @@ watch(metadataControls, (element) => {
 
     <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
       <ClientOnly v-if="activeWorkspace === 'journal'">
-        <UEditor
-          v-slot="{ editor }"
-          v-model="journalEntry"
-          content-type="markdown"
-          :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
-          :editable="!props.example"
-          :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
-          :style="journalEditorStyle"
-          class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
-          :ui="{
-            root: 'flex min-h-0 flex-1 flex-col',
-            content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
-            base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-6 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
-          }"
-        >
-          <div class="flex shrink-0 items-stretch border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
-            <div class="flex shrink-0 items-center border-r border-[color:var(--mobile-ledger-divider)] px-2 py-2">
-              <USelect
-                v-model="journalFontModel"
-                :items="JOURNAL_FONT_OPTIONS"
-                value-key="value"
-                label-key="label"
-                :content="mobileSelectContent"
-                size="sm"
-                class="w-36 shrink-0"
-                aria-label="Journal writing font"
-              />
+        <div class="flex min-h-0 flex-1 flex-col" :style="journalEditorStyle">
+          <UEditor
+            v-slot="{ editor }"
+            v-model="journalEntry"
+            content-type="markdown"
+            :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
+            :editable="!props.example"
+            :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+            class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
+            :ui="{
+              root: 'flex min-h-0 flex-1 flex-col',
+              content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
+              base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-6 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
+            }"
+          >
+            <div data-journal-toolbar class="flex shrink-0 items-stretch border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
+              <div class="flex shrink-0 items-center border-r border-[color:var(--mobile-ledger-divider)] px-2 py-2">
+                <USelect
+                  v-model="journalFontModel"
+                  :items="JOURNAL_FONT_OPTIONS"
+                  value-key="value"
+                  label-key="label"
+                  :content="mobileSelectContent"
+                  :ui="{ content: 'z-[120]' }"
+                  size="sm"
+                  class="w-[10.75rem] max-w-full shrink-0"
+                  aria-label="Journal writing font"
+                />
+              </div>
+              <div
+                class="mobile-editor-toolbar-scroll min-w-0 flex-1 overflow-x-auto overscroll-x-contain touch-pan-x"
+                :data-scroll-active="toolbarScrollActive"
+                @scroll.passive="revealToolbarScrollbar"
+              >
+                <UEditorToolbar
+                  :editor="editor"
+                  :items="editorToolbarItems"
+                  size="sm"
+                  variant="ghost"
+                  class="min-w-max px-2 py-2"
+                  :ui="{ base: 'w-max flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
+                />
+              </div>
             </div>
-            <div
-              class="mobile-editor-toolbar-scroll min-w-0 flex-1 overflow-x-auto"
-              :data-scroll-active="toolbarScrollActive"
-              @scroll.passive="revealToolbarScrollbar"
-            >
-              <UEditorToolbar
-                :editor="editor"
-                :items="editorToolbarItems"
-                size="sm"
-                variant="ghost"
-                class="min-w-max px-2 py-2"
-                :ui="{ base: 'w-max flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
-              />
-            </div>
-          </div>
-        </UEditor>
+          </UEditor>
+        </div>
       </ClientOnly>
 
       <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
