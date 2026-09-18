@@ -522,6 +522,12 @@ test('production repository replays Add another with stable server IDs and enfor
   assert.equal(replay.items[0]?.canonicalId, first.items[0]?.canonicalId);
   assert.equal(replay.items[0]?.included, false);
 
+  const operationId2 = '66666666-6666-4666-8666-666666666667';
+  const second = await patchStoryIngestionDraft('user-repo', base.id, { action: 'addItem', expectedRevision: 2, operationId: operationId2, kind: 'phase' }, now);
+  assert.equal(second.items.length, 2);
+  assert.equal(second.items[0]?.kind, 'phase');
+  assert.equal(second.items[1]?.id, first.items[0]?.id);
+
   const fortyItems = Array.from({ length: 40 }, (_, index): StoryIngestionItem => ({
     id: `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     canonicalId: `20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
@@ -543,6 +549,45 @@ test('production repository replays Add another with stable server IDs and enfor
   );
   setDbClientForTesting(null);
   client.close();
+});
+
+test('production review save allows deleting proposals while preserving item identity checks', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const first: StoryIngestionItem = {
+      id: '41111111-1111-4111-8111-111111111111', canonicalId: '42111111-1111-4111-8111-111111111111',
+      kind: 'memory', title: 'First memory', description: null, categoryId: null,
+      eventDate: { value: '2020', precision: 'year', approximate: false },
+      startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+    };
+    const second: StoryIngestionItem = {
+      ...first,
+      id: '43111111-1111-4111-8111-111111111111', canonicalId: '44111111-1111-4111-8111-111111111111',
+      title: 'Second memory'
+    };
+    const base = draftFixture({ state: 'review', items: [first, second] });
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'review-delete-user', '45111111-1111-4111-8111-111111111111', 'review', 1, 'life_setup_text', JSON.stringify(base), base.createdAt, base.createdAt, base.expiresAt]
+    });
+
+    const updated = await patchStoryIngestionDraft('review-delete-user', base.id, {
+      action: 'saveReview', expectedRevision: 1, items: [{ ...second, title: 'Edited second memory' }]
+    }, { now: () => new Date('2026-09-07T12:00:00.000Z') });
+
+    assert.deepEqual(updated.items.map((item) => item.id), [second.id]);
+    assert.equal(updated.items[0]?.title, 'Edited second memory');
+    assert.equal(updated.reviewEditCount, 2);
+    await assert.rejects(
+      patchStoryIngestionDraft('review-delete-user', base.id, {
+        action: 'saveReview', expectedRevision: 2, items: [{ ...second, id: first.id, canonicalId: second.canonicalId }]
+      }),
+      (reason: any) => reason?.statusCode === 400
+    );
+  } finally {
+    database.close();
+  }
 });
 
 test('production repository atomically claims and replays one processing attempt', async () => {

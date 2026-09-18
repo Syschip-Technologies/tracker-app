@@ -94,6 +94,18 @@ const editingId = ref<string | null>(null);
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
 const pendingKindChange = ref<{ id: string; kind: 'phase' | 'memory' } | null>(null);
+let suppressCloseUntil = 0;
+
+function keepEditing() {
+  suppressCloseUntil = Date.now() + 600;
+  exitChoiceOpen.value = false;
+}
+
+watch([exitChoiceOpen, discardConfirmOpen, pendingKindChange], ([exitOpen, discardOpen, pendingKind], [prevExit, prevDiscard, prevKind]) => {
+  if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard) || (!pendingKind && prevKind)) {
+    suppressCloseUntil = Date.now() + 600;
+  }
+});
 let applyingServerDraft = false;
 
 type SetupStep = 'share' | 'review';
@@ -166,13 +178,7 @@ const quotaReady = computed(() => quota.value.ready);
 const remainingCapacity = computed(() => quota.value.remaining);
 const quotaOverage = computed(() => quota.value.overage);
 const quotaBlocksCommit = computed(() => quota.value.blocksCommit);
-const quotaSummary = computed(() => {
-  if (!quotaReady.value) return 'Checking your Story allowance…';
-  const used = Number(props.storyUsage);
-  const limit = Number(props.storyLimit);
-  const remaining = remainingCapacity.value ?? 0;
-  return `${used} of ${limit} Story items used · ${remaining} ${remaining === 1 ? 'space' : 'spaces'} left`;
-});
+const projectedStoryUsage = computed(() => Number(props.storyUsage ?? 0) + selectedCount.value);
 const selectedPhaseDrafts = computed(() => items.value.flatMap((item): StoryPhaseDraft[] => {
   if (!item.included || item.kind !== 'phase' || !item.startDate) return [];
   return [{
@@ -263,11 +269,18 @@ function removeItem(id: string) {
   }
 }
 
-const sortedItems = computed(() => [...items.value].sort((left, right) => {
-  const leftDate = left.kind === 'memory' ? left.eventDate?.value : left.startDate?.value;
-  const rightDate = right.kind === 'memory' ? right.eventDate?.value : right.startDate?.value;
-  return (leftDate ?? '9999').localeCompare(rightDate ?? '9999') || left.title.localeCompare(right.title);
-}));
+const sortedItems = computed(() => {
+  const newItems: StoryIngestionItem[] = [];
+  const existing: StoryIngestionItem[] = [];
+  for (const item of items.value) {
+    if (item.creationOperationId) {
+      newItems.push(item);
+    } else {
+      existing.push(item);
+    }
+  }
+  return [...newItems, ...existing];
+});
 
 function requestKind(item: StoryIngestionItem, kind: 'phase' | 'memory') {
   if (item.kind === kind) return;
@@ -350,6 +363,8 @@ function updateDescription(item: StoryIngestionItem, value: unknown) {
 
 async function closeRequested() {
   if (props.committing) return;
+  if (exitChoiceOpen.value || discardConfirmOpen.value || pendingKindChange.value) return;
+  if (Date.now() < suppressCloseUntil) return;
   if (recorder.status.value === 'recording' || recorder.status.value === 'paused') await recorder.stop();
   if (props.processing) { discardConfirmOpen.value = true; return; }
   if (activeStep.value === 'review' || reviewedSource.value) { exitChoiceOpen.value = true; return; }
@@ -359,11 +374,13 @@ async function closeRequested() {
 }
 
 async function saveAndClose() {
+  suppressCloseUntil = Date.now() + 1000;
   emit('save-later', reviewedSource.value ? clonePlainData(items.value) : null);
   exitChoiceOpen.value = false;
 }
 
 async function discardRequested() {
+  suppressCloseUntil = Date.now() + 1000;
   await recorder.cancel();
   emit('discard');
 }
@@ -581,7 +598,13 @@ watch(sourceKind, async (kind) => {
             <span class="font-semibold text-highlighted">{{ selectedCount }}/{{ items.length }} selected</span>
           </div>
           <div class="flex items-center tabular-nums" aria-live="polite">
-            <span v-if="quotaReady" class="font-semibold text-highlighted">{{ Number(props.storyUsage) }}/{{ Number(props.storyLimit) }} used</span>
+            <span
+              v-if="quotaReady"
+              class="font-semibold"
+              :class="projectedStoryUsage > Number(props.storyLimit) ? 'text-error' : 'text-highlighted'"
+            >
+              {{ projectedStoryUsage }}/{{ Number(props.storyLimit) }} used
+            </span>
             <span v-else class="text-muted">Checking allowance…</span>
           </div>
         </div>
@@ -605,28 +628,16 @@ watch(sourceKind, async (kind) => {
           <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
         </UAlert>
 
-        <div class="flex flex-wrap items-center justify-center gap-2.5">
-          <UTooltip text="A chapter in your life, e.g. College years." :content="{ side: 'top' }">
+        <div class="flex items-center justify-center">
+          <UTooltip text="Add a new memory or phase to your draft." :content="{ side: 'top' }">
             <UButton
               color="neutral"
               variant="soft"
               icon="i-lucide-plus"
-              label="Add Phase"
-              class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)] font-medium text-xs px-3 py-1.5"
+              label="Add to My Story"
+              class="justify-center rounded-md font-medium text-xs px-3.5 py-1.5"
               :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
-              :loading="props.addingKind === 'phase'"
-              @click="emit('add-item', 'phase')"
-            />
-          </UTooltip>
-          <UTooltip text="A dated event in your life, e.g. Graduation day." :content="{ side: 'top' }">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-plus"
-              label="Add Memory"
-              class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)] font-medium text-xs px-3 py-1.5"
-              :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
-              :loading="props.addingKind === 'memory'"
+              :loading="!!props.addingKind"
               @click="emit('add-item', 'memory')"
             />
           </UTooltip>
@@ -646,49 +657,51 @@ watch(sourceKind, async (kind) => {
             ]"
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
-            <div class="flex min-w-0 items-center gap-4">
-              <button
-                type="button"
-                role="checkbox"
-                :aria-checked="item.included"
-                :aria-label="`Include ${item.title || 'untitled item'}`"
-                class="flex size-5 shrink-0 items-center justify-center rounded-full border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 cursor-pointer"
-                :class="item.included
-                  ? 'border-primary bg-primary text-inverted shadow-xs'
-                  : 'border-default/80 bg-default/40 hover:border-default text-transparent'"
-                @click.stop="item.included = !item.included"
-              >
-                <UIcon name="i-lucide-check" class="size-3.5 stroke-[2.5]" />
-              </button>
+            <div class="grid grid-cols-[auto_1fr] gap-x-4">
+              <div class="flex items-center justify-center">
+                <button
+                  type="button"
+                  role="checkbox"
+                  :aria-checked="item.included"
+                  :aria-label="`Include ${item.title || 'untitled item'}`"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 cursor-pointer"
+                  :class="item.included
+                    ? 'border-primary bg-primary text-inverted shadow-xs'
+                    : 'border-default/80 bg-default/40 hover:border-default text-transparent'"
+                  @click.stop="item.included = !item.included"
+                >
+                  <UIcon name="i-lucide-check" class="size-3.5 stroke-[2.5]" />
+                </button>
+              </div>
 
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center justify-between gap-2.5">
-                  <h4 class="min-w-0 break-words font-semibold text-base leading-snug text-highlighted">
-                    {{ item.title || 'Untitled proposal' }}
-                  </h4>
+              <div class="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
+                <h4 class="min-w-0 break-words font-semibold text-base leading-snug text-highlighted">
+                  {{ item.title || 'Untitled proposal' }}
+                </h4>
 
-                  <div class="inline-flex items-center gap-2 rounded-full border border-default/70 bg-default/50 px-3 py-1.5 text-xs text-muted shrink-0">
-                    <span class="inline-flex items-center gap-1">
-                      <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 text-muted/80" />
-                      <span>{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
-                    </span>
+                <div class="inline-flex items-center gap-2 rounded-full border border-default/70 bg-default/50 px-3 py-1.5 text-xs text-muted shrink-0">
+                  <span class="inline-flex items-center gap-1">
+                    <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 text-muted/80" />
+                    <span>{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
+                  </span>
+                  <span class="h-3.5 w-px bg-default/70" aria-hidden="true" />
+                  <time class="tabular-nums">{{ itemDateLabel(item) }}</time>
+                  <template v-if="itemCategory(item.categoryId)">
                     <span class="h-3.5 w-px bg-default/70" aria-hidden="true" />
-                    <time class="tabular-nums">{{ itemDateLabel(item) }}</time>
-                    <template v-if="itemCategory(item.categoryId)">
-                      <span class="h-3.5 w-px bg-default/70" aria-hidden="true" />
-                      <span class="inline-flex items-center gap-1.5">
-                        <span
-                          v-if="itemCategory(item.categoryId)?.swatch"
-                          class="size-1.5 rounded-full shrink-0"
-                          :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
-                          aria-hidden="true"
-                        />
-                        <span>{{ itemCategory(item.categoryId)?.label }}</span>
-                      </span>
-                    </template>
-                  </div>
+                    <span class="inline-flex items-center gap-1.5">
+                      <span
+                        v-if="itemCategory(item.categoryId)?.swatch"
+                        class="size-1.5 rounded-full shrink-0"
+                        :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
+                        aria-hidden="true"
+                      />
+                      <span>{{ itemCategory(item.categoryId)?.label }}</span>
+                    </span>
+                  </template>
                 </div>
+              </div>
 
+              <div class="col-start-2 min-w-0">
                 <p v-if="item.description && editingId !== item.id" class="mt-2 text-sm leading-relaxed text-muted">
                   {{ item.description }}
                 </p>
@@ -710,34 +723,6 @@ watch(sourceKind, async (kind) => {
                 </div>
 
                 <div
-                  v-if="editingId !== item.id"
-                  class="mt-2 flex items-center justify-end gap-2.5"
-                >
-                  <UButton
-                    variant="subtle"
-                    color="neutral"
-                    size="xs"
-                    icon="i-lucide-square-pen"
-                    class="!py-2 px-2.5"
-                    aria-label="Edit proposal"
-                    @click="editingId = item.id"
-                  >
-                    Edit
-                  </UButton>
-                  <UButton
-                    variant="subtle"
-                    color="error"
-                    size="xs"
-                    icon="i-lucide-trash-2"
-                    class="!py-2 px-2.5"
-                    aria-label="Delete proposal"
-                    @click.stop="removeItem(item.id)"
-                  >
-                    Delete
-                  </UButton>
-                </div>
-
-                <div
                   v-if="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)"
                   :id="`issues-${item.id}`"
                   class="mt-2 flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-700 dark:text-amber-400"
@@ -747,6 +732,34 @@ watch(sourceKind, async (kind) => {
                   <p class="min-w-0 flex-1 truncate">
                     {{ itemIssuesText(item) }}
                   </p>
+                </div>
+
+                <div
+                  v-if="editingId !== item.id"
+                  class="mt-4 flex items-center justify-end gap-2.5"
+                >
+                  <UButton
+                    variant="soft"
+                    color="error"
+                    size="xs"
+                    icon="i-lucide-trash-2"
+                    class="!py-2 px-2.5"
+                    aria-label="Delete proposal"
+                    @click.stop="removeItem(item.id)"
+                  >
+                    Delete
+                  </UButton>
+                  <UButton
+                    variant="soft"
+                    color="neutral"
+                    size="xs"
+                    icon="i-lucide-square-pen"
+                    class="!py-2 px-2.5"
+                    aria-label="Edit proposal"
+                    @click="editingId = item.id"
+                  >
+                    Edit
+                  </UButton>
                 </div>
               </div>
             </div>
@@ -814,14 +827,28 @@ watch(sourceKind, async (kind) => {
                 <UTextarea :model-value="item.description ?? ''" maxlength="2000" :rows="3" autoresize class="w-full ph-no-capture" placeholder="Add additional details or memories..." @update:model-value="updateDescription(item, $event)" />
               </div>
 
-              <div class="flex items-center justify-between border-t border-default/70 pt-3.5">
-                <AppButton type="button" size="xs" tone="danger" @click="removeItem(item.id)">
-                  <UIcon name="i-lucide-trash-2" class="size-3.5" />
-                  <span>Delete</span>
-                </AppButton>
-                <AppButton type="button" size="xs" tone="secondary" @click="editingId = null">
+              <div class="flex items-center justify-end gap-2.5 border-t border-default/70 pt-3.5">
+                <UButton
+                  variant="soft"
+                  color="error"
+                  size="xs"
+                  icon="i-lucide-trash-2"
+                  class="!py-2 px-2.5"
+                  aria-label="Delete proposal"
+                  @click="removeItem(item.id)"
+                >
+                  Delete
+                </UButton>
+                <UButton
+                  variant="soft"
+                  color="neutral"
+                  size="xs"
+                  class="!py-2 px-2.5"
+                  aria-label="Done editing"
+                  @click="editingId = null"
+                >
                   Done
-                </AppButton>
+                </UButton>
               </div>
             </div>
           </article>
@@ -868,7 +895,7 @@ watch(sourceKind, async (kind) => {
     </footer>
 
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription">
-      <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><AppButton tone="secondary" @click="exitChoiceOpen = false">Keep editing</AppButton><AppButton tone="danger" @click="discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" @click="saveAndClose">Save for later</AppButton></div></template>
+      <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><AppButton tone="secondary" @click="keepEditing">Keep editing</AppButton><AppButton tone="danger" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" @click="saveAndClose">Save for later</AppButton></div></template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
     <UModal :open="!!pendingKindChange" title="Change to a memory?" description="Phase-only end details will be removed.">
