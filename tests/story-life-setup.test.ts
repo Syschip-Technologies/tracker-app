@@ -828,7 +828,7 @@ test('production request reader rejects streamed bodies above the actual byte li
   });
   (event as any).web = { request: new Request('https://example.test/api/story/ingestions/id/process', { method: 'POST', body, duplex: 'half' } as any) };
   await assert.rejects(
-    readBoundedRequestBytes(event, 7, 'Life Setup upload is too large'),
+    readBoundedRequestBytes(event, 7, 'Life Setup submission is too large'),
     (reason: any) => reason?.statusCode === 413
   );
 
@@ -839,7 +839,7 @@ test('production request reader rejects streamed bodies above the actual byte li
   nodeStream.socket = {};
   const nodeEvent = createEvent(nodeStream, {} as any);
   await assert.rejects(
-    readBoundedRequestBytes(nodeEvent, 7, 'Life Setup upload is too large'),
+    readBoundedRequestBytes(nodeEvent, 7, 'Life Setup submission is too large'),
     (reason: any) => reason?.statusCode === 413
   );
 });
