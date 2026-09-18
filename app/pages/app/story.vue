@@ -224,15 +224,29 @@ const { capture: captureAnalytics } = useAnalytics();
 const lifeSetupPlatform = computed(() => useMobileShell.value ? getCapacitorNativePlatform() : 'web');
 const trackedLifeSetupReviews = new Set<string>();
 const trackedLifeSetupStarts = new Set<string>();
-const openLifeSetup = async () => {
+const openLifeSetup = async (): Promise<boolean> => {
   const resume = lifeSetupHasDraft.value;
-  if (!(await lifeSetup.openFlow())) return;
+  if (!(await lifeSetup.openFlow())) return false;
   if (!billing.status.value) void billing.fetchStatus().catch(() => undefined);
   const draftId = lifeSetup.draft.value?.id;
   if (draftId && !trackedLifeSetupStarts.has(draftId)) {
     trackedLifeSetupStarts.add(draftId);
     captureAnalytics('life_setup_started', { platform: lifeSetupPlatform.value, outcome_code: resume ? 'resumed' : 'new' });
   }
+  return true;
+};
+const lifeSetupOpenError = () => lifeSetup.error.value ?? 'Please try again from Add to My Story.';
+const openLifeSetupWithFeedback = async () => {
+  if (await openLifeSetup()) return;
+  toast.add({
+    title: 'Could not open Life Setup',
+    description: lifeSetupOpenError(),
+    color: 'error'
+  });
+};
+const openMobileLifeSetup = async () => {
+  if (await openLifeSetup()) return;
+  throw new Error(lifeSetupOpenError());
 };
 const handleLifeSetupProcess = async (take: Parameters<typeof lifeSetup.processSource>[0]) => {
   const openedReview = await lifeSetup.processSource(take);
@@ -912,14 +926,7 @@ const completeWebInitialSetup = async (path: 'guided' | 'manual' | 'dismiss') =>
     openCreateEvent(todayKey());
     return;
   }
-  await openLifeSetup();
-  if (!lifeSetup.open.value) {
-    toast.add({
-      title: 'Could not open Life Setup',
-      description: lifeSetup.error.value ?? 'Please try again from Add to My Story.',
-      color: 'error'
-    });
-  }
+  await openLifeSetupWithFeedback();
 };
 const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
   await clearCategoryReferences(categoryIds);
@@ -939,7 +946,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :progress-mode="mobileStoryProgressMode"
         :card-accent-mode="storyCardAccentMode"
         :timeline-birth-date="birthDateForCanvas"
-        :life-setup-available="initialLifeSetupAvailable"
+        :life-setup-available="lifeSetup.capabilities.value?.available ?? false"
         :life-setup-resume="lifeSetupHasDraft"
         :show-life-setup-invitation="showLifeSetupInvitation"
         :development-reset-available="developmentResetAvailable"
@@ -954,11 +961,11 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :save-item="saveMobileStoryItem"
         :delete-item="deleteMobileStoryItem"
         :dismiss-detail-prompt="dismissMobileStoryDetailPrompt"
+        :open-life-setup="openMobileLifeSetup"
         :save-birth-date="saveInitialBirthDate"
         :retry="() => loadStory({ force: true })"
         :clear-category-references="clearMobileStoryCategoryReferences"
         @dismiss-example="dismissExample('story')"
-        @open-life-setup="openLifeSetup"
         @dismiss-life-setup-invitation="dismissLifeSetupInvitation"
         @reset-story-development="openDevelopmentReset"
         @clear-entry="clearMobileStoryQuery"
@@ -1087,7 +1094,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
                   @edit-phase="openEditPhase"
                   @create-event="openCreateEvent"
                   @edit-event="openEditEvent"
-                  @open-life-setup="openLifeSetup"
+                  @open-life-setup="openLifeSetupWithFeedback"
                   @reset-story-development="openDevelopmentReset"
                 />
               </div>
@@ -1129,12 +1136,27 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
       <MobileFullscreenSurface
         v-if="useMobileShell"
         v-model:open="lifeSetup.open.value"
-        title="Life Setup"
+        title="Story View Setup"
         :footer-visible="false"
         content-class="!overflow-hidden !pb-0"
         :native-back="() => lifeSetupFlowRef?.requestClose()"
       >
-        <template #header><span /></template>
+        <template #header>
+          <MobileFullscreenHeader title="Story View Setup" layout="centered-actions">
+            <template #actions>
+              <UButton
+                class="mobile-icon-button mobile-icon-button--close"
+                color="error"
+                variant="soft"
+                square
+                icon="i-lucide-x"
+                aria-label="Close Story View Setup"
+                :disabled="lifeSetup.committing.value"
+                @click="lifeSetupFlowRef?.requestClose()"
+              />
+            </template>
+          </MobileFullscreenHeader>
+        </template>
         <LifeSetupFlow
           v-if="lifeSetup.draft.value"
           ref="lifeSetupFlowRef"

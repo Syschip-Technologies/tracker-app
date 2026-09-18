@@ -32,6 +32,7 @@ const props = withDefaults(defineProps<{
   saveItem: (payload: MobileStoryEditorSave, onProgress: (current: number, total: number, failedMediaIds?: string[]) => void) => Promise<StoryEvent | StoryPhase>
   deleteItem: (selection: Exclude<MobileStorySelection, null>) => Promise<void>
   dismissDetailPrompt: (selection: Exclude<MobileStorySelection, null>) => Promise<StoryEvent | StoryPhase>
+  openLifeSetup: () => Promise<void>
   saveBirthDate: (date: string) => Promise<void> | void
   retry: () => Promise<unknown>
   clearCategoryReferences: (categoryIds: string[]) => Promise<void>
@@ -55,7 +56,6 @@ const emit = defineEmits<{
   dismissExample: []
   clearEntry: []
   returnExternal: []
-  openLifeSetup: []
   dismissLifeSetupInvitation: []
   resetStoryDevelopment: []
 }>()
@@ -84,6 +84,7 @@ const deleting = ref(false)
 const dismissingDetailPrompt = ref(false)
 const visibleRows = ref(100)
 const density = ref<StoryTimelineDensity>('expanded')
+const openingLifeSetup = ref(false)
 const toast = useToast()
 const loadSentinel = ref<HTMLElement | null>(null)
 let loadObserver: IntersectionObserver | null = null
@@ -177,14 +178,26 @@ function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryPhase |
   editorOpen.value = true
 }
 
-function openLifeSetup() {
-  addSheetOpen.value = false
-  emit('openLifeSetup')
-}
-
 function resetStoryDevelopment() {
   addSheetOpen.value = false
   emit('resetStoryDevelopment')
+}
+
+async function openLifeSetupFromSheet() {
+  if (openingLifeSetup.value) return
+  openingLifeSetup.value = true
+  try {
+    await props.openLifeSetup()
+    addSheetOpen.value = false
+  } catch (error: any) {
+    toast.add({
+      title: 'Could not open Life Setup',
+      description: error?.message ?? 'Please try again.',
+      color: 'error'
+    })
+  } finally {
+    openingLifeSetup.value = false
+  }
 }
 
 function editSelection(focusTarget?: MobileStoryEditorFocusTarget) {
@@ -275,7 +288,7 @@ async function scrollToYear(year: number, behavior: ScrollBehavior) {
 
 async function completeInitialSetup(path: 'guided' | 'manual' | 'dismiss') {
   if (path === 'guided') {
-    openLifeSetup()
+    await props.openLifeSetup()
   } else if (path === 'manual') {
     openEditor('memory')
   } else {
@@ -427,6 +440,19 @@ onBeforeUnmount(() => {
       :avoid-tab-bar="false"
       roomy-bottom
     >
+      <UButton
+        v-if="lifeSetupAvailable || lifeSetupResume"
+        block
+        color="neutral"
+        variant="soft"
+        icon="i-lucide-sparkles"
+        class="mt-2 min-h-11 justify-center rounded-md"
+        :loading="openingLifeSetup"
+        :disabled="openingLifeSetup"
+        @click="openLifeSetupFromSheet"
+      >
+        {{ lifeSetupResume ? 'Continue Life Setup' : 'Life Setup' }}
+      </UButton>
       <div
         class="mt-2 grid min-h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
       >

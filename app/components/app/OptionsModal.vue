@@ -1242,6 +1242,7 @@ const handleSignOut = async () => {
                                   <AppButton
                                     size="xs"
                                     :loading="statusGroupSaving"
+                                    loading-icon="i-lucide-circle-dashed"
                                     @click="saveStatusGroupDraft"
                                   >
                                     Save
@@ -1530,6 +1531,7 @@ const handleSignOut = async () => {
                       size="sm"
                       class="min-w-20 justify-center"
                       :loading="displayNameSaveState === 'saving'"
+                      loading-icon="i-lucide-circle-dashed"
                       :icon="displayNameSaveButtonIcon"
                       :disabled="!displayNameCanSave"
                       @click="saveDisplayName"
@@ -1568,6 +1570,7 @@ const handleSignOut = async () => {
                     :tone="isDemoMode ? 'primary' : 'danger'"
                     size="sm"
                     :loading="isDemoMode ? exitingDemo : signingOut"
+                    loading-icon="i-lucide-circle-dashed"
                     icon="i-lucide-log-out"
                     @click="handleSignOut"
                   >

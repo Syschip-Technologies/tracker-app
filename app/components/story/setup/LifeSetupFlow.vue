@@ -182,6 +182,11 @@ watch(items, (next) => {
 const step = computed(() => activeStep.value);
 const selectedCount = computed(() => items.value.filter((item) => item.included).length);
 const excludedCount = computed(() => items.value.length - selectedCount.value);
+const commitActionLabel = computed(() => {
+  const count = selectedCount.value;
+  const itemLabel = `${count} ${count === 1 ? 'item' : 'items'}`;
+  return props.mobile ? `Add ${itemLabel}` : `Add ${itemLabel} to My Story`;
+});
 const quota = computed(() => evaluateStorySetupQuota(selectedCount.value, props.storyUsage, props.storyLimit));
 const quotaReady = computed(() => quota.value.ready);
 const remainingCapacity = computed(() => quota.value.remaining);
@@ -221,6 +226,13 @@ const categoryOptions = computed(() => [
   { label: 'No category', value: null },
   ...props.categories.filter((category) => category.enabled).map((category) => ({ label: category.label, value: category.id }))
 ]);
+const mobileDialogUi = {
+  overlay: 'z-[130]',
+  content: 'z-[131] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)]',
+  header: 'p-4 pb-2',
+  body: 'px-4 py-2 text-sm leading-relaxed',
+  footer: 'p-4 pt-3'
+};
 
 const issueLabels: Record<StoryIngestionIssueCode, string> = {
   unknown_date: 'Add a date or exclude this item.',
@@ -461,9 +473,13 @@ watch(sourceKind, async (kind) => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col bg-[color:var(--habit-modal-flat-bg)] text-default ph-no-capture" data-private="life-setup">
+  <div
+    class="flex h-full min-h-0 flex-col ph-no-capture"
+    :class="props.mobile ? 'bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]' : 'bg-[color:var(--habit-modal-flat-bg)] text-default'"
+    data-private="life-setup"
+  >
     <div class="relative shrink-0 overflow-hidden">
-      <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5" :class="props.mobile ? 'pt-[max(12px,var(--native-safe-area-top,0px))]' : ''">
+      <header v-if="!props.mobile" class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
         <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Story View Setup</h2>
         <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
           <UButton
@@ -479,13 +495,17 @@ watch(sourceKind, async (kind) => {
         </div>
       </header>
 
-      <nav aria-label="Setup steps" class="border-b border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-4 py-2.5 sm:px-5">
+      <nav
+        aria-label="Setup steps"
+        class="border-b px-4 py-2.5 sm:px-5"
+        :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]' : 'border-default/70 bg-[color:var(--habit-modal-flat-bg)]'"
+      >
         <ol class="mx-auto flex w-fit max-w-full items-center justify-center gap-3">
           <li>
             <button
               type="button"
-              class="flex min-h-9 items-center justify-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-              :class="step === 'share' ? 'bg-primary/15 text-primary' : 'text-default hover:bg-elevated'"
+              class="flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+              :class="[step === 'share' ? 'bg-primary/15 text-primary' : 'text-default hover:bg-elevated', props.mobile ? 'min-h-11' : 'min-h-9']"
               :aria-current="step === 'share' ? 'step' : undefined"
               @click="goToShare"
             >
@@ -500,8 +520,8 @@ watch(sourceKind, async (kind) => {
           <li>
             <button
               type="button"
-              class="flex min-h-9 items-center justify-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
-              :class="step === 'review' ? 'bg-primary/15 text-primary' : canReuseReview ? 'text-default hover:bg-elevated' : 'text-muted'"
+              class="flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
+              :class="[step === 'review' ? 'bg-primary/15 text-primary' : canReuseReview ? 'text-default hover:bg-elevated' : 'text-muted', props.mobile ? 'min-h-11' : 'min-h-9']"
               :disabled="!canReuseReview"
               :aria-current="step === 'review' ? 'step' : undefined"
               @click="goToReview"
@@ -640,12 +660,12 @@ watch(sourceKind, async (kind) => {
               role="checkbox"
               :aria-checked="allSelected ? true : selectedCount > 0 ? 'mixed' : false"
               :aria-label="allSelected ? 'Deselect all' : 'Select all'"
-              class="flex size-5 shrink-0 items-center justify-center rounded-full border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 cursor-pointer"
+              class="relative flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all after:absolute after:-inset-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               :class="allSelected
                 ? 'border-primary bg-primary text-inverted shadow-xs'
                 : selectedCount > 0
                   ? 'border-primary bg-primary/20 text-primary shadow-xs'
-                  : 'border-default/80 bg-default/40 hover:border-default text-transparent'"
+                  : 'border-default/80 bg-default/40 text-transparent hover:border-default'"
               @click="toggleSelectAll"
             >
               <UIcon v-if="allSelected" name="i-lucide-check" class="size-3.5 stroke-[2.5]" />
@@ -685,17 +705,31 @@ watch(sourceKind, async (kind) => {
           <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
         </UAlert>
 
-        <div class="flex items-center justify-center">
-          <UTooltip text="Add a new memory or phase to your draft." :content="{ side: 'top' }">
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <UTooltip text="A dated event in your life, e.g. Graduation day." :content="{ side: 'top' }" :class="props.mobile ? 'min-w-0 flex-1' : ''">
             <UButton
               color="neutral"
               variant="soft"
               icon="i-lucide-plus"
-              label="Add to My Story"
-              class="justify-center rounded-md font-medium text-xs px-3.5 py-1.5"
+              label="Add memory"
+              class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] px-3 py-1.5 text-xs font-medium text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
+              :class="props.mobile ? 'min-h-11 w-full' : ''"
               :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
-              :loading="!!props.addingKind"
+              :loading="props.addingKind === 'memory'"
               @click="emit('add-item', 'memory')"
+            />
+          </UTooltip>
+          <UTooltip text="A chapter in your life, e.g. College years." :content="{ side: 'top' }" :class="props.mobile ? 'min-w-0 flex-1' : ''">
+            <UButton
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-plus"
+              label="Add phase"
+              class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] px-3 py-1.5 text-xs font-medium text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
+              :class="props.mobile ? 'min-h-11 w-full' : ''"
+              :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
+              :loading="props.addingKind === 'phase'"
+              @click="emit('add-item', 'phase')"
             />
           </UTooltip>
         </div>
@@ -704,8 +738,9 @@ watch(sourceKind, async (kind) => {
           <article
             v-for="item in sortedItems"
             :key="item.id"
-            class="group relative rounded-md border bg-[color:var(--mobile-ledger-field)] p-4 transition-[border-color,background-color,opacity] duration-150"
+            class="group relative rounded-md border bg-[color:var(--mobile-ledger-field)] transition-[border-color,background-color,opacity] duration-150"
             :class="[
+              props.mobile ? 'p-3.5' : 'p-4',
               editingId === item.id
                 ? 'border-primary/50 ring-1 ring-primary/30'
                 : item.included
@@ -714,17 +749,17 @@ watch(sourceKind, async (kind) => {
             ]"
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
-            <div class="grid grid-cols-[auto_1fr] gap-x-4">
+            <div class="grid grid-cols-[auto_minmax(0,1fr)]" :class="props.mobile ? 'gap-x-3' : 'gap-x-4'">
               <div class="flex items-center justify-center">
                 <button
                   type="button"
                   role="checkbox"
                   :aria-checked="item.included"
                   :aria-label="`Include ${item.title || 'untitled item'}`"
-                  class="flex size-5 shrink-0 items-center justify-center rounded-full border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 cursor-pointer"
+                  class="relative flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all after:absolute after:-inset-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   :class="item.included
                     ? 'border-primary bg-primary text-inverted shadow-xs'
-                    : 'border-default/80 bg-default/40 hover:border-default text-transparent'"
+                    : 'border-default/80 bg-default/40 text-transparent hover:border-default'"
                   @click.stop="item.included = !item.included"
                 >
                   <UIcon name="i-lucide-check" class="size-3.5 stroke-[2.5]" />
@@ -736,7 +771,10 @@ watch(sourceKind, async (kind) => {
                   {{ item.title || 'Untitled proposal' }}
                 </h4>
 
-                <div class="inline-flex items-center gap-2 rounded-full border border-default/70 bg-default/50 px-3 py-1.5 text-xs text-muted shrink-0">
+                <div
+                  class="inline-flex items-center gap-2 border border-default/70 bg-default/50 px-3 py-1.5 text-xs text-muted"
+                  :class="props.mobile ? 'w-full max-w-full flex-wrap rounded-md' : 'shrink-0 rounded-full'"
+                >
                   <span class="inline-flex items-center gap-1">
                     <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 text-muted/80" />
                     <span>{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
@@ -786,7 +824,7 @@ watch(sourceKind, async (kind) => {
                   :title="itemIssuesText(item)"
                 >
                   <UIcon name="i-lucide-alert-triangle" class="size-3.5 shrink-0 text-amber-500" />
-                  <p class="min-w-0 flex-1 truncate">
+                  <p class="min-w-0 flex-1" :class="props.mobile ? 'whitespace-normal' : 'truncate'">
                     {{ itemIssuesText(item) }}
                   </p>
                 </div>
@@ -801,6 +839,7 @@ watch(sourceKind, async (kind) => {
                     size="xs"
                     icon="i-lucide-trash-2"
                     class="!py-2 px-2.5"
+                    :class="props.mobile ? 'min-h-11' : ''"
                     aria-label="Delete proposal"
                     @click.stop="removeItem(item.id)"
                   >
@@ -812,6 +851,7 @@ watch(sourceKind, async (kind) => {
                     size="xs"
                     icon="i-lucide-square-pen"
                     class="!py-2 px-2.5"
+                    :class="props.mobile ? 'min-h-11' : ''"
                     aria-label="Edit proposal"
                     @click="editingId = item.id"
                   >
@@ -890,6 +930,7 @@ watch(sourceKind, async (kind) => {
                   color="neutral"
                   size="xs"
                   class="!py-2 px-2.5"
+                  :class="props.mobile ? 'min-h-11' : ''"
                   aria-label="Cancel changes"
                   :disabled="!hasEditingChanges"
                   @click="cancelEditing(item)"
@@ -901,6 +942,7 @@ watch(sourceKind, async (kind) => {
                   color="neutral"
                   size="xs"
                   class="!py-2 px-2.5"
+                  :class="props.mobile ? 'min-h-11' : ''"
                   aria-label="Done editing"
                   @click="editingId = null"
                 >
@@ -927,36 +969,40 @@ watch(sourceKind, async (kind) => {
       </div>
     </main>
 
-    <footer class="flex flex-col gap-2 border-t border-default/70 bg-default/95 px-4 py-3 sm:px-5 pb-[max(12px,var(--native-safe-area-bottom,0px))]">
-      <div class="flex w-full items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+    <footer
+      class="flex flex-col gap-2 px-4 py-3 sm:px-5 pb-[max(12px,var(--native-safe-area-bottom,0px))]"
+      :class="props.mobile ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)]' : 'border-t border-default/70 bg-default/95'"
+    >
+      <div class="flex w-full gap-2" :class="props.mobile ? 'flex-col items-stretch' : 'items-center justify-between'">
+        <div class="flex min-w-0 items-center gap-2">
           <p v-if="step === 'review' && excludedCount" class="max-w-md text-xs text-muted">
             {{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded.
           </p>
         </div>
-        <div class="flex items-center gap-2">
-          <UButton variant="ghost" color="neutral" @click="closeRequested">Cancel</UButton>
+        <div class="flex items-center gap-2" :class="props.mobile ? 'w-full' : ''">
+          <UButton variant="ghost" color="neutral" :class="props.mobile ? 'min-h-11 shrink-0 px-4' : ''" @click="closeRequested">Cancel</UButton>
           <AppButton
             v-if="step === 'share' && props.draft.state !== 'processing'"
             tone="primary"
             :disabled="!canContinueFromShare"
             :loading="props.processing || birthDateSaving"
+            :class="props.mobile ? 'min-h-11 min-w-0 flex-1 justify-center' : ''"
             @click="createDraft"
           >
             <span>{{ shareActionLabel }}</span>
             <UIcon name="i-lucide-arrow-right" class="size-4" />
           </AppButton>
-          <AppButton v-else-if="step !== 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!canCommit" :loading="props.committing" @click="emit('commit', clonePlainData(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</AppButton>
+          <AppButton v-else-if="step !== 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!canCommit" :loading="props.committing" :class="props.mobile ? 'min-h-11 min-w-0 flex-1 justify-center' : ''" @click="emit('commit', clonePlainData(items))">{{ commitActionLabel }}</AppButton>
         </div>
       </div>
     </footer>
 
-    <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription">
-      <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><AppButton tone="danger" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" @click="saveAndClose">Save for later</AppButton></div></template>
+    <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription" :ui="props.mobile ? mobileDialogUi : undefined">
+      <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'"><AppButton tone="danger" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="saveAndClose">Save for later</AppButton></div></template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
-    <UModal :open="!!pendingKindChange" title="Change to a memory?" description="Phase-only end details will be removed.">
-      <template #footer><div class="flex w-full justify-end gap-2"><AppButton tone="secondary" @click="pendingKindChange = null">Keep phase</AppButton><AppButton v-if="pendingKindChange" tone="primary" @click="applyKind(items.find((item) => item.id === pendingKindChange!.id)!, pendingKindChange.kind)">Change to memory</AppButton></div></template>
+    <UModal :open="!!pendingKindChange" title="Change to a memory?" description="Phase-only end details will be removed." :ui="props.mobile ? mobileDialogUi : undefined">
+      <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex justify-end'"><AppButton tone="secondary" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="pendingKindChange = null">Keep phase</AppButton><AppButton v-if="pendingKindChange" tone="primary" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="applyKind(items.find((item) => item.id === pendingKindChange!.id)!, pendingKindChange.kind)">Change to memory</AppButton></div></template>
     </UModal>
   </div>
 </template>
