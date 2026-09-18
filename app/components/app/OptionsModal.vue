@@ -13,7 +13,6 @@ import { useTodayKeyState } from '~/composables/useTodayState';
 import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, JournalFont, JournalFontSize, WeekStartsOn, JournalCardStatusColoringMode, StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
-import { JOURNAL_FONT_SIZE_OPTIONS } from '~/utils/journalTypography';
 import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone';
 import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
@@ -1017,16 +1016,13 @@ const handleSignOut = async () => {
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <div class="flex items-center gap-1.5">
                   <label class="text-sm font-medium text-highlighted">Writing size</label>
-                  <UTooltip text="Sets long-form journal text on web from 14 to 24 px." :content="{ side: 'top' }">
+                  <UTooltip text="Sets long-form journal text on web from 10 to 24 px." :content="{ side: 'top' }">
                     <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
                   </UTooltip>
                 </div>
                 <div>
-                  <USelect
+                  <JournalFontSizeSelect
                     v-model="journalFontSizeModel"
-                    :items="JOURNAL_FONT_SIZE_OPTIONS"
-                    value-key="value"
-                    label-key="label"
                     aria-label="Web journal writing font size"
                   />
                 </div>
