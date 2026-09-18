@@ -55,9 +55,9 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       start_date TEXT NOT NULL,
-      start_date_precision TEXT NOT NULL DEFAULT 'day',
+      start_date_precision TEXT NOT NULL DEFAULT 'day' CHECK (start_date_precision IN ('day','month')),
       end_date TEXT,
-      end_date_precision TEXT,
+      end_date_precision TEXT CHECK (end_date_precision IS NULL OR end_date_precision IN ('day','month')),
       category_id TEXT,
       color_key TEXT NOT NULL DEFAULT 'violet',
       description TEXT,
@@ -91,7 +91,7 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       event_date TEXT NOT NULL,
-      event_date_precision TEXT NOT NULL DEFAULT 'day',
+      event_date_precision TEXT NOT NULL DEFAULT 'day' CHECK (event_date_precision IN ('day','month')),
       category TEXT NOT NULL DEFAULT 'none',
       category_id TEXT,
       color_key TEXT,
@@ -1086,6 +1086,31 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE TRIGGER IF NOT EXISTS story_events_version_delete AFTER DELETE ON story_events BEGIN
     INSERT INTO story_mutation_versions(user_id, version) VALUES (OLD.user_id, 1)
     ON CONFLICT(user_id) DO UPDATE SET version = version + 1;
+  END`,
+
+  `CREATE TRIGGER IF NOT EXISTS story_phases_precision_insert BEFORE INSERT ON story_phases
+  WHEN NEW.start_date_precision NOT IN ('day','month')
+    OR (NEW.end_date_precision IS NOT NULL AND NEW.end_date_precision NOT IN ('day','month'))
+  BEGIN
+    SELECT RAISE(ABORT, 'story_date_precision_invalid');
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS story_phases_precision_update
+  BEFORE UPDATE OF start_date_precision, end_date_precision ON story_phases
+  WHEN NEW.start_date_precision NOT IN ('day','month')
+    OR (NEW.end_date_precision IS NOT NULL AND NEW.end_date_precision NOT IN ('day','month'))
+  BEGIN
+    SELECT RAISE(ABORT, 'story_date_precision_invalid');
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS story_events_precision_insert BEFORE INSERT ON story_events
+  WHEN NEW.event_date_precision NOT IN ('day','month')
+  BEGIN
+    SELECT RAISE(ABORT, 'story_date_precision_invalid');
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS story_events_precision_update
+  BEFORE UPDATE OF event_date_precision ON story_events
+  WHEN NEW.event_date_precision NOT IN ('day','month')
+  BEGIN
+    SELECT RAISE(ABORT, 'story_date_precision_invalid');
   END`,
 
   `CREATE TRIGGER IF NOT EXISTS story_phases_overlap_insert BEFORE INSERT ON story_phases

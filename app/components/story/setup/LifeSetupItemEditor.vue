@@ -24,9 +24,9 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div :class="props.mobile ? 'space-y-4' : 'space-y-5'">
     <div>
-      <label class="mb-2 block text-sm font-semibold text-highlighted">Title</label>
+      <label class="mb-2 block font-semibold" :class="props.mobile ? 'text-[13px] text-[color:var(--mobile-ledger-heading)]' : 'text-sm text-highlighted'">Title</label>
       <UInput
         :model-value="props.item.title"
         maxlength="120"
@@ -39,31 +39,38 @@ const emit = defineEmits<{
 
     <div>
       <div class="mb-2 flex items-center gap-1.5">
-        <label class="block text-sm font-semibold text-highlighted">Kind</label>
+        <label class="block font-semibold" :class="props.mobile ? 'text-[13px] text-[color:var(--mobile-ledger-heading)]' : 'text-sm text-highlighted'">Kind</label>
         <UTooltip text="Memory: A single dated moment. Phase: A period or chapter with a date range." :content="{ side: 'top' }">
           <span class="inline-flex cursor-pointer text-muted transition-colors hover:text-highlighted" tabindex="0" role="img" aria-label="Kind details">
             <UIcon name="i-lucide-info" class="size-3.5" />
           </span>
         </UTooltip>
       </div>
+      <MobileSegmentedControl
+        v-if="props.mobile"
+        :model-value="props.item.kind"
+        :items="[{ label: 'Memory', value: 'memory', icon: 'i-lucide-camera' }, { label: 'Phase', value: 'phase', icon: 'i-lucide-split' }]"
+        aria-label="Story item kind"
+        block
+        compact
+        @update:model-value="emit('request-kind', $event)"
+      />
       <div
-        class="inline-flex max-w-full rounded-lg p-1 ring-1"
-        :class="props.mobile
-          ? 'bg-[color:var(--mobile-ledger-field)] ring-[var(--mobile-ledger-border)]'
-          : 'bg-default/70 ring-default'"
+        v-else
+        class="inline-flex max-w-full rounded-lg bg-default/70 p-1 ring-1 ring-default"
       >
         <UTooltip text="A single moment, milestone, or event that happened on a date." :content="{ side: 'top' }">
           <button
             type="button"
             class="flex items-center gap-1.5 rounded-md font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="[
-              props.mobile ? 'min-h-11 px-4 text-sm' : 'min-h-8 px-3 py-1.5 text-xs',
+              'min-h-8 px-3 py-1.5 text-xs',
               props.item.kind === 'memory' ? 'bg-primary text-inverted shadow-xs' : 'text-muted hover:text-highlighted'
             ]"
             :aria-pressed="props.item.kind === 'memory'"
             @click="emit('request-kind', 'memory')"
           >
-            <UIcon name="i-lucide-camera" :class="props.mobile ? 'size-4' : 'size-3.5'" />
+            <UIcon name="i-lucide-camera" class="size-3.5" />
             <span>Memory</span>
           </button>
         </UTooltip>
@@ -72,13 +79,13 @@ const emit = defineEmits<{
             type="button"
             class="flex items-center gap-1.5 rounded-md font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="[
-              props.mobile ? 'min-h-11 px-4 text-sm' : 'min-h-8 px-3 py-1.5 text-xs',
+              'min-h-8 px-3 py-1.5 text-xs',
               props.item.kind === 'phase' ? 'bg-primary text-inverted shadow-xs' : 'text-muted hover:text-highlighted'
             ]"
             :aria-pressed="props.item.kind === 'phase'"
             @click="emit('request-kind', 'phase')"
           >
-            <UIcon name="i-lucide-split" :class="props.mobile ? 'size-4' : 'size-3.5'" />
+            <UIcon name="i-lucide-split" class="size-3.5" />
             <span>Phase</span>
           </button>
         </UTooltip>
@@ -95,13 +102,13 @@ const emit = defineEmits<{
     <template v-else>
       <StorySetupDateField :model-value="props.item.startDate" label="Start date" :mobile="props.mobile" @update:model-value="emit('update-start-date', $event)" />
       <div>
-        <label class="mb-2 block text-sm font-semibold text-highlighted">Phase end</label>
+        <label class="mb-2 block font-semibold" :class="props.mobile ? 'text-[13px] text-[color:var(--mobile-ledger-heading)]' : 'text-sm text-highlighted'">Phase end</label>
         <USelect
           :model-value="props.item.phaseEndState ?? undefined"
           :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]"
           value-key="value"
           label-key="label"
-          class="w-fit min-w-36"
+          :class="props.mobile ? 'w-full' : 'w-fit min-w-36'"
           :ui="props.mobile ? { base: 'min-h-11' } : undefined"
           @update:model-value="emit('update-phase-end-state', $event)"
         />
@@ -116,14 +123,14 @@ const emit = defineEmits<{
     </template>
 
     <div>
-      <label class="mb-2 block text-sm font-semibold text-highlighted">Category</label>
-      <div class="w-full max-w-xs">
+      <label class="mb-2 block font-semibold" :class="props.mobile ? 'text-[13px] text-[color:var(--mobile-ledger-heading)]' : 'text-sm text-highlighted'">Category</label>
+      <div class="w-full" :class="props.mobile ? '' : 'max-w-xs'">
         <StoryCategoryPicker :model-value="props.item.categoryId" @update:model-value="emit('update-category', $event)" />
       </div>
     </div>
 
     <div>
-      <label class="mb-2 block text-sm font-semibold text-highlighted">Description</label>
+      <label class="mb-2 block font-semibold" :class="props.mobile ? 'text-[13px] text-[color:var(--mobile-ledger-heading)]' : 'text-sm text-highlighted'">Description</label>
       <UTextarea
         :model-value="props.item.description ?? ''"
         maxlength="2000"
@@ -138,7 +145,8 @@ const emit = defineEmits<{
 
     <div
       v-if="props.issueText"
-      class="flex items-start gap-2 border-x border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400"
+      class="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-400"
+      :class="props.mobile ? 'text-[13px]' : 'text-sm'"
       role="alert"
       aria-live="polite"
     >

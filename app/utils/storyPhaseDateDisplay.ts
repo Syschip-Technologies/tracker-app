@@ -41,6 +41,11 @@ type PhaseDateMetadata = {
   endDatePrecision?: StoryDatePrecision | null;
 };
 
+export const hasExactStoryPhaseDuration = (phase: PhaseDateMetadata & { endDate: string | null }) => (
+  isExactStoryAnniversary({ precision: phase.startDatePrecision })
+  && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision }))
+);
+
 export const formatStoryResurfacingRangeLabel = (startDate: string, endDate: string | null, metadata: PhaseDateMetadata = {}) => {
   if (!isExactStoryAnniversary({ precision: metadata.startDatePrecision })
     || (endDate && !isExactStoryAnniversary({ precision: metadata.endDatePrecision }))) {
@@ -113,9 +118,7 @@ export const formatStoryPhaseDateSummary = (
   todayDate: string
 ) => {
   const range = formatStoryPhaseRangeLabel(phase.startDate, phase.endDate, phase);
-  const durationIsExact = isExactStoryAnniversary({ precision: phase.startDatePrecision })
-    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision }));
-  if (!durationIsExact) return range;
+  if (!hasExactStoryPhaseDuration(phase)) return range;
   const endDate = phase.endDate ?? todayDate;
   return `${range} | ${formatStoryPhaseDurationLabel(phase.startDate, endDate)}`;
 };

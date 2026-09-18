@@ -84,7 +84,7 @@ export const exportHabitSchema = exportHabitBaseSchema.extend({
   entries: z.array(exportHabitEntrySchema)
 }).strict();
 
-const storyDatePrecision = z.enum(['day', 'month', 'year']);
+const storyDatePrecision = z.enum(['day', 'month']);
 export const exportStoryPhaseSchema = z.object({
   id: z.string(), title: z.string(), description: nullableString, startDate: date,
   startDatePrecision: storyDatePrecision,

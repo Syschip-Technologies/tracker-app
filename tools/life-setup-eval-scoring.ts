@@ -19,7 +19,7 @@ export function evaluateNormalized(entry: EvaluationEntry, result: { items: Stor
   const used = new Set<string>();
   let missedFacts = 0;
   const matchesDate = (actual: StoryIngestionItem['eventDate'], value?: string | null) => value === undefined || (value === null ? actual === null : (
-    actual?.value === value && actual.precision === (value.length === 4 ? 'year' : value.length === 7 ? 'month' : 'day')
+    actual?.value === value && actual.precision === (value.length === 7 ? 'month' : 'day')
   ));
   for (const kind of ['phase', 'memory'] as const) {
     for (const fact of (kind === 'phase' ? expected.phases : expected.memories) ?? []) {

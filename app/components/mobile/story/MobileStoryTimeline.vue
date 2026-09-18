@@ -11,7 +11,7 @@ import {
   MOBILE_STORY_SPINE_X,
   type MobileStoryPositionedRow
 } from '~~/lib/domain/storyMobileRibbons'
-import { formatStoryPhaseDurationLabel } from '~/utils/storyPhaseDateDisplay'
+import { formatStoryPhaseDurationLabel, hasExactStoryPhaseDuration } from '~/utils/storyPhaseDateDisplay'
 
 const props = defineProps<{
   rows: StoryTimelineRow[]
@@ -69,7 +69,9 @@ const memoryMarkerStyle = (placement: MobileStoryPositionedRow) => ({
   width: `${MOBILE_STORY_MEMORY_MARKER_SIZE_PX}px`,
   height: `${MOBILE_STORY_MEMORY_MARKER_SIZE_PX}px`
 })
-const contextPhaseDuration = (phase: StoryPhase) => formatStoryPhaseDurationLabel(phase.startDate, phase.endDate ?? props.todayDate)
+const contextPhaseDuration = (phase: StoryPhase) => hasExactStoryPhaseDuration(phase)
+  ? formatStoryPhaseDurationLabel(phase.startDate, phase.endDate ?? props.todayDate)
+  : ''
 
 function visibleAnchor() {
   if (!root.value) return null
@@ -226,7 +228,7 @@ onBeforeUnmount(() => {
         >
           <span class="h-5 w-1 shrink-0 rounded-full" :style="{ backgroundColor: itemColor(phase) }" aria-hidden="true" />
           <span class="min-w-0 flex-1 truncate text-[13px] font-bold text-[color:var(--mobile-ledger-heading)]">{{ phase.title }}</span>
-          <span class="shrink-0 text-[11px] font-semibold tabular-nums text-[color:var(--mobile-ledger-muted)]">{{ contextPhaseDuration(phase) }}</span>
+          <span v-if="contextPhaseDuration(phase)" class="shrink-0 text-[11px] font-semibold tabular-nums text-[color:var(--mobile-ledger-muted)]">{{ contextPhaseDuration(phase) }}</span>
         </button>
       </div>
     </Transition>

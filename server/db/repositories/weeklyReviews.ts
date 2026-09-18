@@ -347,12 +347,12 @@ async function storyItems(userId: string, startUtc: string, endUtc: string) {
   return [
     ...events.map((item): WeeklyReviewChronologyItem => ({
       ref: { kind: 'story-event', id: item.id }, date: item.eventDate, label: 'Added to My Story',
-      datePrecision: item.eventDatePrecision as 'day' | 'month' | 'year',
+      datePrecision: item.eventDatePrecision as 'day' | 'month',
       title: item.title, description: semanticPlainText(item.description) || null, media: mediaFor(item.id, eventMedia)
     })),
     ...phases.map((item): WeeklyReviewChronologyItem => ({
       ref: { kind: 'story-phase', id: item.id }, date: item.startDate, label: 'Added to My Story',
-      datePrecision: item.startDatePrecision as 'day' | 'month' | 'year',
+      datePrecision: item.startDatePrecision as 'day' | 'month',
       title: item.title, description: semanticPlainText(item.description) || null, media: mediaFor(item.id, phaseMedia)
     }))
   ]

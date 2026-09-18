@@ -338,7 +338,7 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     await client.execute({
       sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,
         end_date,end_date_precision,category_id,color_key,description,sort_order,created_at,updated_at)
-        VALUES ('phase-1','u1','Open chapter','2001-01-01','year',NULL,NULL,'missing-category','violet',NULL,0,?,?)`,
+        VALUES ('phase-1','u1','Open chapter','2001-01-01','month',NULL,NULL,'missing-category','violet',NULL,0,?,?)`,
       args: [now, now]
     });
     await client.execute({

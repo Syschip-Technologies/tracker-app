@@ -851,7 +851,7 @@ watch(
                 </div>
 
                 <div>
-                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" date-picker-class="w-36" :allow-unknown="false" :max-date="todayKey()" />
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="false" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">

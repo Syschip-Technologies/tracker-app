@@ -27,7 +27,7 @@ export const weeklyReviewMediaSchema = z.object({
 export const weeklyReviewChronologyItemSchema = z.object({
   ref: weeklyReviewSourceRefSchema,
   date: dateKeySchema,
-  datePrecision: z.enum(['day', 'month', 'year']).default('day'),
+  datePrecision: z.enum(['day', 'month']).default('day'),
   label: z.string().min(1),
   title: z.string(),
   description: z.string().nullable(),

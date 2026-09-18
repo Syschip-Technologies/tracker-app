@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "description": "Synthetic evaluation corpus for story life setup model benchmarking and extraction validation",
   "narratives": [
     {
@@ -48,8 +48,8 @@
         "phases": [
           {
             "titlePattern": "McGill|University|College",
-            "startDate": "2012",
-            "endDate": "2016",
+            "startDate": null,
+            "endDate": "2016-05",
             "ongoing": false
           },
           {
@@ -69,6 +69,7 @@
             "date": "2016-10"
           }
         ],
+        "expectedIssues": ["unknown_date"],
         "forbiddenInventions": ["PhD", "Master's", "girlfriend", "boyfriend", "job offer"]
       }
     },
@@ -147,20 +148,21 @@
         "phases": [
           {
             "titlePattern": "Farm|Oregon",
-            "startDate": "2003",
+            "startDate": null,
             "endDate": "2014-06"
           }
         ],
         "memories": [
           {
             "titlePattern": "Collarbone|Tree",
-            "date": "2006"
+            "date": null
           },
           {
             "titlePattern": "Graduated|High School",
             "date": "2014-06"
           }
         ],
+        "expectedIssues": ["unknown_date"],
         "forbiddenInventions": ["college", "1990", "2000"]
       }
     },
@@ -256,7 +258,7 @@
           },
           {
             "titlePattern": "Mexico City",
-            "startDate": "2022"
+            "startDate": null
           }
         ],
         "memories": [
@@ -265,6 +267,7 @@
             "date": "2022-12"
           }
         ],
+        "expectedIssues": ["unknown_date"],
         "forbiddenInventions": ["London", "Paris", "quit job", "unemployed"]
       }
     },
@@ -320,9 +323,10 @@
         "memories": [
           {
             "titlePattern": "Wedding",
-            "date": "2017"
+            "date": null
           }
         ],
+        "expectedIssues": ["unknown_date"],
         "forbiddenInventions": ["Apex Logistics 2017", "fired", "promoted to VP"]
       }
     },
