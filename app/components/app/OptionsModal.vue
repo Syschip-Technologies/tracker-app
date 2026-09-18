@@ -939,7 +939,7 @@ const handleSignOut = async () => {
                     :items="neutralPaletteOptions"
                     value-key="value"
                     label-key="label"
-                    class="w-48 max-w-full"
+                    class="w-[10.75rem] max-w-full"
                   />
                 </div>
               </div>

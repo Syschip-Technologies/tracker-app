@@ -33,11 +33,15 @@ export const titleFontSchema = z.preprocess(
 );
 export const journalFontSchema = z.enum([
   'source-sans-3',
+  'ibm-plex-sans',
+  'inter',
+  'outfit',
+  'figtree',
+  'geist',
   'calibri',
   'arial',
   'georgia',
-  'times-new-roman',
-  'ibm-plex-sans'
+  'times-new-roman'
 ]);
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
