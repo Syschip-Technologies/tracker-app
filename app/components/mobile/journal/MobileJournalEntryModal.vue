@@ -10,6 +10,7 @@ import type { JournalFont } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
+import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
 import { JOURNAL_FONT_OPTIONS, journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
@@ -105,6 +106,7 @@ const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
 const { visible: keyboardVisible } = useNativeKeyboardState()
 const haptics = useNativeHaptics()
+const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: true })
 const summary = ref('')
 const journalEntry = ref('')
 const journalFontModel = computed<JournalFont>({
@@ -239,7 +241,8 @@ const editorToolbarItems = [
   [
     { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', tooltip: { text: 'Bold' } },
     { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', tooltip: { text: 'Italic' } },
-    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } }
+    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } },
+    { kind: 'link', icon: 'i-lucide-link', tooltip: { text: 'Add or remove link' } }
   ],
   [
     { kind: 'bulletList', icon: 'i-lucide-list', tooltip: { text: 'Bullet list' } },
@@ -1257,6 +1260,7 @@ watch(metadataControls, (element) => {
           v-slot="{ editor }"
           v-model="journalEntry"
           content-type="markdown"
+          :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
           :editable="!props.example"
           :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
           :style="journalEditorStyle"
@@ -1264,32 +1268,33 @@ watch(metadataControls, (element) => {
           :ui="{
             root: 'flex min-h-0 flex-1 flex-col',
             content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
-            base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none [&_hr]:my-6 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
+            base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-6 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
           }"
         >
-          <div
-            class="mobile-editor-toolbar-scroll shrink-0 overflow-x-auto border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
-            :data-scroll-active="toolbarScrollActive"
-            @pointerdown="revealToolbarScrollbar"
-            @focusin="revealToolbarScrollbar"
-            @scroll="revealToolbarScrollbar"
-          >
-            <div class="flex min-w-max items-center gap-1 px-2 py-2">
+          <div class="flex shrink-0 items-stretch border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
+            <div class="flex shrink-0 items-center border-r border-[color:var(--mobile-ledger-divider)] px-2 py-2">
               <USelect
                 v-model="journalFontModel"
                 :items="JOURNAL_FONT_OPTIONS"
                 value-key="value"
                 label-key="label"
+                :content="mobileSelectContent"
                 size="sm"
                 class="w-36 shrink-0"
                 aria-label="Journal writing font"
               />
+            </div>
+            <div
+              class="mobile-editor-toolbar-scroll min-w-0 flex-1 overflow-x-auto"
+              :data-scroll-active="toolbarScrollActive"
+              @scroll.passive="revealToolbarScrollbar"
+            >
               <UEditorToolbar
                 :editor="editor"
                 :items="editorToolbarItems"
                 size="sm"
                 variant="ghost"
-                class="min-w-max"
+                class="min-w-max px-2 py-2"
                 :ui="{ base: 'w-max flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
               />
             </div>

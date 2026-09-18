@@ -239,6 +239,7 @@ export default defineNuxtConfig({
         'lucide:flask-conical',
         'lucide:house',
         'lucide:layout-panel-top',
+        'lucide:link',
         'lucide:log-out',
         'lucide:list-chevrons-down-up',
         'lucide:list-chevrons-up-down',

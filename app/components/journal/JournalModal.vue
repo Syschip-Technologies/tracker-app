@@ -19,6 +19,7 @@ import {
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 import { appIcons } from '~~/app/utils/appIcons';
+import { JOURNAL_EDITOR_STARTER_KIT } from '~~/app/utils/journalEditor';
 import { JOURNAL_FONT_OPTIONS, journalFontFamily } from '~~/app/utils/journalTypography';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 
@@ -563,7 +564,8 @@ const editorToolbarItems = [
   [
     { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', tooltip: { text: 'Bold' } },
     { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', tooltip: { text: 'Italic' } },
-    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } }
+    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } },
+    { kind: 'link', icon: 'i-lucide-link', tooltip: { text: 'Add or remove link' } }
   ],
   [
     { kind: 'bulletList', icon: 'i-lucide-list', tooltip: { text: 'Bullet list' } },
@@ -2777,6 +2779,7 @@ onBeforeUnmount(() => {
                       v-slot="{ editor }"
                       v-model="journalEntry"
                       content-type="markdown"
+                      :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
                       :editable="!isReadonlyExample"
                       :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
                       :style="journalEditorStyle"
@@ -2784,7 +2787,7 @@ onBeforeUnmount(() => {
                       :ui="{
                         root: 'flex min-h-0 flex-1 flex-col',
                         content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
-                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 pt-6 pb-[clamp(7rem,22vh,12rem)] [font-family:var(--journal-editor-font)] text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_hr]:my-6 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)] [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 pt-6 pb-[clamp(7rem,22vh,12rem)] [font-family:var(--journal-editor-font)] text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-6 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)] [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
                       }"
                     >
                       <div class="-mt-2 bg-default/95 px-4 py-2 sm:px-5">
