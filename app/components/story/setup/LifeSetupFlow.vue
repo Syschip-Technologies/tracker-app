@@ -467,7 +467,7 @@ watch(sourceKind, async (kind) => {
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
-          <h3 class="font-display text-xl font-semibold text-highlighted">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Uploading recording…' : 'Preparing your draft…' }}</h3>
+          <h3 class="font-display text-xl font-semibold text-highlighted">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
           <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-sm text-muted">Analyzing key moments and timeframes…</p>
         </div>
         <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>

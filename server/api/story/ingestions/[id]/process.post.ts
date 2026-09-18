@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
   const config = getStoryIngestionConfig(event);
   if (!config.enabled) throw createError({ statusCode: 403, statusMessage: 'Life Setup is not available', data: { code: 'feature_unavailable' } });
 
-  await readBoundedRequestBytes(event, STORY_INGESTION_REQUEST_MAX_BYTES, 'Life Setup upload is too large');
+  await readBoundedRequestBytes(event, STORY_INGESTION_REQUEST_MAX_BYTES, 'Life Setup submission is too large');
   const parts = await readMultipartFormData(event);
   if (!parts) throw createError({ statusCode: 400, statusMessage: 'Expected a multipart Life Setup request' });
   const { expectedRevision, attemptId, sourceKind, source } = parseStoryIngestionProcessParts(parts);
