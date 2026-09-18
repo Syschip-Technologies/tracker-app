@@ -3,7 +3,7 @@ import type { StoryDateInput, StoryDatePrecision } from '~~/lib/domain/storyDate
 import { createStorySetupDateFieldController } from '~/utils/storySetupDateField';
 
 const model = defineModel<StoryDateInput | null>({ required: true });
-const props = withDefaults(defineProps<{ label: string; allowUnknown?: boolean; maxDate?: string | null }>(), { allowUnknown: true, maxDate: null });
+const props = withDefaults(defineProps<{ label: string; allowUnknown?: boolean; maxDate?: string | null; mobile?: boolean }>(), { allowUnknown: true, maxDate: null, mobile: false });
 const precisionOptions: Array<{ label: string; value: StoryDatePrecision }> = [
   { label: 'Day', value: 'day' }, { label: 'Month', value: 'month' }, { label: 'Year', value: 'year' }
 ];
@@ -31,7 +31,7 @@ function updateApproximate(value: boolean | 'indeterminate') {
   <fieldset>
     <label class="mb-2 block text-sm font-semibold text-highlighted">{{ props.label }}</label>
     <div class="flex flex-wrap items-center gap-2">
-      <USelect :model-value="selectedPrecision" :items="precisionOptions" value-key="value" label-key="label" class="w-fit min-w-24" aria-label="Date precision" @update:model-value="updatePrecision" />
+      <USelect :model-value="selectedPrecision" :items="precisionOptions" value-key="value" label-key="label" class="w-fit min-w-24" :ui="props.mobile ? { base: 'min-h-11' } : undefined" aria-label="Date precision" @update:model-value="updatePrecision" />
       <DatePopoverPicker
         v-if="selectedPrecision === 'day'"
         :model-value="localDay"
@@ -40,8 +40,8 @@ function updateApproximate(value: boolean | 'indeterminate') {
         :aria-label="props.label"
         @update:model-value="onDayInput($event || '')"
       />
-      <UInput v-else-if="selectedPrecision === 'month'" :model-value="localMonth" type="month" :max="maxValue" class="w-fit min-w-36" :aria-label="props.label" @update:model-value="onMonthInput" />
-      <UInput v-else :model-value="localYear" type="number" min="1" :max="maxValue ?? '9999'" inputmode="numeric" placeholder="Year" class="w-fit min-w-28" :aria-label="props.label" @update:model-value="onYearInput" />
+      <UInput v-else-if="selectedPrecision === 'month'" :model-value="localMonth" type="month" :max="maxValue" class="w-fit min-w-36" :ui="props.mobile ? { base: 'min-h-11' } : undefined" :aria-label="props.label" @update:model-value="onMonthInput" />
+      <UInput v-else :model-value="localYear" type="number" min="1" :max="maxValue ?? '9999'" inputmode="numeric" placeholder="Year" class="w-fit min-w-28" :ui="props.mobile ? { base: 'min-h-11' } : undefined" :aria-label="props.label" @update:model-value="onYearInput" />
       <label class="flex items-center gap-2 text-xs text-muted">
         <UCheckbox :model-value="selectedApproximate" :disabled="!model" @update:model-value="updateApproximate" /> Approximate
       </label>

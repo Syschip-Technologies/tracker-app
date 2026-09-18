@@ -96,6 +96,10 @@ const recorder = useLifeSetupRecorder();
 const items = ref<StoryIngestionItem[]>(clonePlainData(props.draft.items));
 let knownReviewItemIds = new Set(props.draft.items.map((item) => item.id));
 const editingId = ref<string | null>(null);
+const editingItem = computed(() => items.value.find((item) => item.id === editingId.value) ?? null);
+const editingTitle = computed(() => editingItem.value
+  ? `Edit ${editingItem.value.kind === 'phase' ? 'phase' : 'memory'}`
+  : 'Edit proposal');
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
 const pendingKindChange = ref<{ id: string; kind: 'phase' | 'memory' } | null>(null);
@@ -301,27 +305,6 @@ watch(editingId, (newId) => {
   }
 }, { immediate: true });
 
-function isSameDateInput(a?: StoryDateInput | null, b?: StoryDateInput | null) {
-  if (!a && !b) return true;
-  if (!a || !b) return false;
-  return a.value === b.value && a.precision === b.precision && Boolean(a.approximate) === Boolean(b.approximate);
-}
-
-const hasEditingChanges = computed(() => {
-  if (!editingId.value || !editingSnapshot.value) return false;
-  const current = items.value.find((item) => item.id === editingId.value);
-  if (!current) return false;
-  const snap = editingSnapshot.value;
-  return current.title !== snap.title
-    || current.kind !== snap.kind
-    || current.phaseEndState !== snap.phaseEndState
-    || current.categoryId !== snap.categoryId
-    || (current.description || null) !== (snap.description || null)
-    || !isSameDateInput(current.eventDate, snap.eventDate)
-    || !isSameDateInput(current.startDate, snap.startDate)
-    || !isSameDateInput(current.endDate, snap.endDate);
-});
-
 function cancelEditing(item: StoryIngestionItem) {
   if (editingSnapshot.value) {
     const snap = clonePlainData(editingSnapshot.value);
@@ -335,6 +318,14 @@ function cancelEditing(item: StoryIngestionItem) {
     item.description = snap.description;
     refreshIssues(item);
   }
+  editingId.value = null;
+}
+
+function cancelCurrentEditing() {
+  if (editingItem.value) cancelEditing(editingItem.value);
+}
+
+function finishEditing() {
   editingId.value = null;
 }
 
@@ -424,6 +415,21 @@ function updatePhaseEndState(item: StoryIngestionItem, value: unknown) {
   refreshIssues(item);
 }
 
+function updateTitle(item: StoryIngestionItem, value: string) {
+  item.title = value;
+  refreshIssues(item);
+}
+
+function updateStoryDate(item: StoryIngestionItem, field: 'eventDate' | 'startDate' | 'endDate', value: StoryDateInput | null) {
+  item[field] = value;
+  refreshIssues(item);
+}
+
+function updateCategory(item: StoryIngestionItem, value: unknown) {
+  item.categoryId = typeof value === 'string' ? value : null;
+  refreshIssues(item);
+}
+
 function updateDescription(item: StoryIngestionItem, value: unknown) {
   const description = String(value ?? '');
   item.description = description || null;
@@ -442,6 +448,14 @@ async function closeRequested() {
   emit('save-later', null);
 }
 
+async function mobileBackRequested() {
+  if (editingItem.value) {
+    cancelCurrentEditing();
+    return;
+  }
+  await closeRequested();
+}
+
 async function saveAndClose() {
   suppressCloseUntil = Date.now() + 1000;
   emit('save-later', reviewedSource.value ? clonePlainData(items.value) : null);
@@ -454,7 +468,7 @@ async function discardRequested() {
   emit('discard');
 }
 
-defineExpose({ requestClose: closeRequested, discardRecording: recorder.discardTake });
+defineExpose({ requestClose: closeRequested, requestBack: mobileBackRequested, discardRecording: recorder.discardTake });
 
 watch([() => props.draft.id, () => props.draft.state], ([draftId, state], [previousDraftId, previousState]) => {
   if (state === 'review') {
@@ -497,6 +511,7 @@ watch(sourceKind, async (kind) => {
       </header>
 
       <nav
+        v-if="!props.mobile || !editingItem"
         aria-label="Setup steps"
         class="border-b py-2.5"
         :class="props.mobile
@@ -553,7 +568,29 @@ watch(sourceKind, async (kind) => {
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       :class="props.mobile ? 'px-[var(--mobile-page-x)] py-4' : 'px-5 py-6'"
     >
-      <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
+      <div v-if="props.mobile && editingItem" class="mx-auto w-full max-w-xl space-y-5">
+        <div class="space-y-1.5 border-b border-[color:var(--mobile-ledger-divider)] pb-4">
+          <h3 class="font-display text-lg font-semibold text-highlighted">{{ editingTitle }}</h3>
+          <p class="text-sm leading-6 text-muted">Update the details, then choose Done to return to your review.</p>
+        </div>
+        <div class="rounded-[var(--mobile-surface-radius)] bg-[color:var(--mobile-ledger-card)] p-4 shadow-[var(--mobile-ledger-shadow)]">
+          <LifeSetupItemEditor
+            :item="editingItem"
+            :issue-text="itemIssuesText(editingItem)"
+            mobile
+            @update-title="updateTitle(editingItem, $event)"
+            @update-event-date="updateStoryDate(editingItem, 'eventDate', $event)"
+            @update-start-date="updateStoryDate(editingItem, 'startDate', $event)"
+            @update-end-date="updateStoryDate(editingItem, 'endDate', $event)"
+            @update-category="updateCategory(editingItem, $event)"
+            @request-kind="requestKind(editingItem, $event)"
+            @update-phase-end-state="updatePhaseEndState(editingItem, $event)"
+            @update-description="updateDescription(editingItem, $event)"
+          />
+        </div>
+      </div>
+
+      <div v-else-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
@@ -581,7 +618,7 @@ watch(sourceKind, async (kind) => {
           <p v-if="birthDateError" class="text-xs text-error" aria-live="polite">{{ birthDateError }}</p>
         </div>
 
-        <div class="h-px w-full" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-default'" />
+        <div class="h-px w-full" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-[color:var(--ui-border)]'" />
 
         <div class="space-y-3 pt-5">
           <div class="space-y-1.5">
@@ -767,15 +804,15 @@ watch(sourceKind, async (kind) => {
           </UTooltip>
         </div>
 
-        <div class="space-y-3.5">
+        <div class="space-y-4">
           <article
             v-for="item in sortedItems"
             :key="item.id"
             class="group relative rounded-md border transition-[border-color,background-color] duration-150"
             :class="[
               props.mobile
-                ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3.5 shadow-[var(--mobile-ledger-shadow)]'
-                : 'border-default bg-elevated/45 p-4',
+                ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 shadow-[var(--mobile-ledger-shadow)]'
+                : 'border-default bg-elevated/45 p-5',
               editingId === item.id
                 ? 'border-primary/50 ring-1 ring-primary/30'
                 : ''
@@ -807,7 +844,7 @@ watch(sourceKind, async (kind) => {
                 </h4>
 
                 <div
-                  class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"
+                  class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted"
                 >
                   <span class="inline-flex items-center gap-1">
                     <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 text-muted/80" />
@@ -832,13 +869,13 @@ watch(sourceKind, async (kind) => {
               </div>
 
               <div class="col-start-2 min-w-0">
-                <p v-if="item.description && editingId !== item.id" class="mt-2 text-sm leading-relaxed text-muted">
+                <p v-if="item.description" class="mt-4 text-sm leading-relaxed text-muted">
                   {{ item.description }}
                 </p>
 
                 <div
                   v-if="item.sourceReference?.excerpt || (sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null)"
-                  class="mt-2 flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs text-muted ring-1"
+                  class="mt-4 flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-muted ring-1"
                   :class="props.mobile
                     ? 'bg-[color:var(--mobile-ledger-field)] ring-[var(--mobile-ledger-border)]'
                     : 'bg-default/40 ring-default/40'"
@@ -858,7 +895,7 @@ watch(sourceKind, async (kind) => {
                 <div
                   v-if="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)"
                   :id="`issues-${item.id}`"
-                  class="mt-2 flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-700 dark:text-amber-400"
+                  class="mt-4 flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-400"
                   :title="itemIssuesText(item)"
                 >
                   <UIcon name="i-lucide-alert-triangle" class="size-3.5 shrink-0 text-amber-500" />
@@ -868,8 +905,7 @@ watch(sourceKind, async (kind) => {
                 </div>
 
                 <div
-                  v-if="editingId !== item.id"
-                  class="mt-4 flex items-center justify-end gap-2.5"
+                  class="mt-5 flex items-center justify-end gap-2.5"
                 >
                   <UButton
                     variant="soft"
@@ -899,101 +935,6 @@ watch(sourceKind, async (kind) => {
               </div>
             </div>
 
-            <div
-              v-if="editingId === item.id"
-              class="mt-4 space-y-4 border-t pt-4"
-              :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'"
-              @input="refreshIssues(item)"
-              @change="refreshIssues(item)"
-            >
-              <div>
-                <label class="mb-2 block text-sm font-semibold text-highlighted">Title</label>
-                <UInput v-model="item.title" maxlength="120" class="w-full ph-no-capture" placeholder="Title" />
-              </div>
-
-              <div>
-                <div class="mb-2 flex items-center gap-1.5">
-                  <label class="block text-sm font-semibold text-highlighted">Kind</label>
-                  <UTooltip text="Memory: A single dated moment. Phase: A period or chapter with a date range." :content="{ side: 'top' }">
-                    <span class="inline-flex cursor-pointer text-muted hover:text-highlighted transition-colors" tabindex="0" role="img" aria-label="Kind details">
-                      <UIcon name="i-lucide-info" class="size-3.5" />
-                    </span>
-                  </UTooltip>
-                </div>
-                <div class="inline-flex rounded-lg p-1 ring-1" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-field)] ring-[var(--mobile-ledger-border)]' : 'bg-default/70 ring-default'">
-                  <UTooltip text="A single moment, milestone, or event that happened on a date." :content="{ side: 'top' }">
-                    <button
-                      type="button"
-                      class="flex min-h-8 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                      :class="item.kind === 'memory' ? 'bg-primary text-inverted shadow-xs' : 'text-muted hover:text-highlighted'"
-                      @click="requestKind(item, 'memory')"
-                    >
-                      <UIcon name="i-lucide-camera" class="size-3.5" />
-                      <span>Memory</span>
-                    </button>
-                  </UTooltip>
-                  <UTooltip text="A continuous chapter, era, or period of life with a date range." :content="{ side: 'top' }">
-                    <button
-                      type="button"
-                      class="flex min-h-8 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                      :class="item.kind === 'phase' ? 'bg-primary text-inverted shadow-xs' : 'text-muted hover:text-highlighted'"
-                      @click="requestKind(item, 'phase')"
-                    >
-                      <UIcon name="i-lucide-split" class="size-3.5" />
-                      <span>Phase</span>
-                    </button>
-                  </UTooltip>
-                </div>
-              </div>
-
-              <StorySetupDateField v-if="item.kind === 'memory'" v-model="item.eventDate" label="Date" />
-              <template v-else>
-                <StorySetupDateField v-model="item.startDate" label="Start date" />
-                <div>
-                  <label class="mb-2 block text-sm font-semibold text-highlighted">Phase end</label>
-                  <USelect :model-value="item.phaseEndState ?? undefined" :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]" value-key="value" label-key="label" class="w-fit min-w-36" @update:model-value="updatePhaseEndState(item, $event)" />
-                </div>
-                <StorySetupDateField v-if="item.phaseEndState === 'ended'" v-model="item.endDate" label="End date" />
-              </template>
-
-              <div>
-                <label class="mb-2 block text-sm font-semibold text-highlighted">Category</label>
-                <div class="w-fit min-w-48 max-w-xs">
-                  <StoryCategoryPicker v-model="item.categoryId" />
-                </div>
-              </div>
-
-              <div>
-                <label class="mb-2 block text-sm font-semibold text-highlighted">Description</label>
-                <UTextarea :model-value="item.description ?? ''" maxlength="2000" :rows="3" autoresize class="w-full ph-no-capture" placeholder="Add additional details or memories..." @update:model-value="updateDescription(item, $event)" />
-              </div>
-
-              <div class="flex items-center justify-end gap-2.5 border-t pt-3.5" :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'">
-                <UButton
-                  variant="soft"
-                  color="neutral"
-                  size="xs"
-                  class="!py-2 px-2.5"
-                  :class="props.mobile ? 'min-h-11' : ''"
-                  aria-label="Cancel changes"
-                  :disabled="!hasEditingChanges"
-                  @click="cancelEditing(item)"
-                >
-                  Cancel
-                </UButton>
-                <UButton
-                  variant="solid"
-                  color="primary"
-                  size="xs"
-                  class="!py-2 px-2.5"
-                  :class="props.mobile ? 'min-h-11' : ''"
-                  aria-label="Done editing"
-                  @click="editingId = null"
-                >
-                  Done
-                </UButton>
-              </div>
-            </div>
           </article>
         </div>
       </div>
@@ -1019,7 +960,15 @@ watch(sourceKind, async (kind) => {
         ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
         : 'border-t border-default bg-default px-5 py-4'"
     >
-      <div class="flex w-full gap-2" :class="props.mobile ? 'flex-col items-stretch' : 'items-center justify-between'">
+      <div v-if="props.mobile && editingItem" class="flex w-full items-center gap-2">
+        <AppButton tone="secondary" class="min-h-11 min-w-0 flex-1 justify-center" @click="cancelCurrentEditing">
+          Cancel
+        </AppButton>
+        <AppButton tone="primary" class="min-h-11 min-w-0 flex-1 justify-center" @click="finishEditing">
+          Done
+        </AppButton>
+      </div>
+      <div v-else class="flex w-full gap-2" :class="props.mobile ? 'flex-col items-stretch' : 'items-center justify-between'">
         <div class="flex min-w-0 items-center gap-2">
           <p v-if="step === 'review' && excludedCount" class="max-w-md text-xs text-muted">
             {{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded.
@@ -1042,6 +991,54 @@ watch(sourceKind, async (kind) => {
         </div>
       </div>
     </footer>
+
+    <UModal
+      :open="!props.mobile && !!editingItem"
+      :title="editingTitle"
+      description="Update this proposal before adding it to My Story."
+      :close="false"
+      :dismissible="false"
+      :ui="{ header: 'sr-only', content: 'app-modal-content w-[calc(100vw-2rem)] max-w-lg max-h-[calc(100dvh-3rem)] overflow-hidden rounded-xl p-0 ring-0' }"
+    >
+      <template #content>
+        <div v-if="editingItem" class="flex max-h-[calc(100dvh-3rem)] min-h-0 flex-col">
+          <header class="flex shrink-0 items-start justify-between gap-4 border-b border-default bg-default px-5 py-4">
+            <div class="min-w-0">
+              <h3 class="font-display text-lg font-semibold text-highlighted">{{ editingTitle }}</h3>
+              <p class="mt-1 text-sm leading-5 text-muted">Update this proposal before adding it to My Story.</p>
+            </div>
+            <UButton
+              color="neutral"
+              variant="soft"
+              size="sm"
+              square
+              icon="i-lucide-x"
+              class="shrink-0 rounded-full"
+              aria-label="Cancel editing"
+              @click="cancelCurrentEditing"
+            />
+          </header>
+          <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+            <LifeSetupItemEditor
+              :item="editingItem"
+              :issue-text="itemIssuesText(editingItem)"
+              @update-title="updateTitle(editingItem, $event)"
+              @update-event-date="updateStoryDate(editingItem, 'eventDate', $event)"
+              @update-start-date="updateStoryDate(editingItem, 'startDate', $event)"
+              @update-end-date="updateStoryDate(editingItem, 'endDate', $event)"
+              @update-category="updateCategory(editingItem, $event)"
+              @request-kind="requestKind(editingItem, $event)"
+              @update-phase-end-state="updatePhaseEndState(editingItem, $event)"
+              @update-description="updateDescription(editingItem, $event)"
+            />
+          </main>
+          <footer class="flex shrink-0 items-center justify-end gap-2 border-t border-default bg-default px-5 py-4">
+            <AppButton tone="secondary" @click="cancelCurrentEditing">Cancel</AppButton>
+            <AppButton tone="primary" @click="finishEditing">Done</AppButton>
+          </footer>
+        </div>
+      </template>
+    </UModal>
 
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription" :ui="props.mobile ? mobileDialogUi : undefined">
       <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'"><AppButton tone="danger" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="saveAndClose">Save for later</AppButton></div></template>
