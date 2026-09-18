@@ -63,6 +63,23 @@ export function useReminders() {
     }
   }
 
+  async function fetchSettings() {
+    isLoading.value = true;
+    error.value = null;
+    try {
+      const res = await api.fetchApi<{ settings: ReminderAccountSettings }>('/api/reminders/settings', {
+        query: { timezone: detectBrowserTimeZone() ?? undefined }
+      });
+      settings.value = res.settings;
+      return res.settings;
+    } catch (err: any) {
+      error.value = err?.data?.message || err?.message || 'Failed to fetch reminder settings';
+      throw err;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   async function createSchedule(input: {
     kind: ReminderKind;
     habitId?: string | null;
@@ -160,6 +177,7 @@ export function useReminders() {
     settings,
     isLoading,
     error,
+    fetchSettings,
     fetchSchedules,
     createSchedule,
     updateSchedule,

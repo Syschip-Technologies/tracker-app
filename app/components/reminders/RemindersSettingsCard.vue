@@ -29,10 +29,6 @@ const weekdayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const detectedTimezone = computed(() => {
   return detectBrowserTimeZone() ?? 'UTC'
 })
-const timezoneDiffers = computed(() => Boolean(
-  reminders.settings.value
-  && reminders.settings.value.timezone !== detectedTimezone.value
-))
 const activeHabits = computed(() => habitsApi.items.value.filter(habit => !habit.archivedAt))
 const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
@@ -217,17 +213,6 @@ async function setDeliveryOptIn(enabled: boolean) {
   }
 }
 
-async function confirmDetectedTimezone() {
-  settingsSaving.value = true
-  try {
-    await reminders.updateSettings({ timezone: detectedTimezone.value })
-  } catch (error: any) {
-    toast.add({ title: 'Could not change timezone', description: error?.data?.statusMessage || error?.message, color: 'error' })
-  } finally {
-    settingsSaving.value = false
-  }
-}
-
 async function setReactivationEnabled(enabled: boolean) {
   settingsSaving.value = true
   try {
@@ -264,23 +249,6 @@ async function setReactivationEnabled(enabled: boolean) {
     <!-- Optional Device Slot (for native mobile push setup) -->
     <div v-if="$slots.device" class="py-4.5 border-b border-default/40">
       <slot name="device" />
-    </div>
-
-    <!-- Timezone -->
-    <div v-if="reminders.settings.value" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <label class="text-sm font-medium text-highlighted">Timezone</label>
-      <div class="flex flex-wrap items-center gap-2.5">
-        <span class="text-sm text-highlighted">{{ reminders.settings.value.timezone }}</span>
-        <AppButton
-          v-if="timezoneDiffers"
-          tone="secondary"
-          size="xs"
-          :loading="settingsSaving"
-          @click="confirmDetectedTimezone"
-        >
-          Use {{ detectedTimezone }}
-        </AppButton>
-      </div>
     </div>
 
     <!-- Occasional Break Reminders -->
