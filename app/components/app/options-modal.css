@@ -1,3 +1,9 @@
+.options-page-modal [data-slot="leadingIcon"].i-lucide-circle-dashed,
+.options-page-modal [data-slot="trailingIcon"].i-lucide-circle-dashed,
+.options-page-modal [data-slot="icon"].i-lucide-circle-dashed {
+  animation: spin 1s linear infinite;
+}
+
 .options-page-modal {
   position: fixed !important;
   inset: 0 0 calc(var(--mobile-tabbar-height) + var(--mobile-tabbar-overhang) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom)) !important;
