@@ -85,6 +85,7 @@ const error = ref('');
 
 const currentEmail = ref('');
 const signUpPassword = ref('');
+const passwordRequirementsRequested = ref(false);
 const signInForm = useTemplateRef<{ state?: Record<string, unknown> }>('signInForm');
 
 watchEffect(() => {
@@ -418,12 +419,22 @@ const passwordStrength = computed(() => {
     .filter(Boolean).length;
 });
 
+const showPasswordRequirements = computed(() => (
+  passwordRequirementsRequested.value && passwordStrength.value < 4
+));
+
 const passwordStrengthLabel = computed(() => {
-  if (!signUpPassword.value) return 'Use 8+ characters with upper, lower and a number';
+  if (showPasswordRequirements.value) return 'Use 8+ characters with upper, lower and a number';
   if (passwordStrength.value < 2) return 'Password is too weak';
   if (passwordStrength.value < 4) return 'Almost there';
   return 'Strong password';
 });
+
+const handleSignUpValidationError = (event: { errors?: Array<{ name?: string }> }) => {
+  if (event.errors?.some(issue => issue.name === 'password')) {
+    passwordRequirementsRequested.value = true;
+  }
+};
 
 // Zod validation schemas with proper empty field handling
 const signInSchema = z.object({
@@ -493,6 +504,7 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
 const handleSignUp = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
+  passwordRequirementsRequested.value = false;
   loading.value = true;
 
   try {
@@ -689,7 +701,7 @@ const signUpFields = [
     name: 'password',
     type: 'password' as const,
     label: 'Password',
-    placeholder: '8+ chars, upper, lower and number',
+    placeholder: 'Create a password',
   },
   {
     name: 'confirmPassword',
@@ -715,6 +727,7 @@ watch(activeTab, () => {
   error.value = '';
   currentEmail.value = '';
   signUpPassword.value = '';
+  passwordRequirementsRequested.value = false;
 });
 </script>
 
@@ -737,7 +750,7 @@ watch(activeTab, () => {
           root: 'flex w-full flex-col',
           list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
           indicator: 'hidden',
-          trigger: 'min-h-10 flex-1 !rounded-[10px] px-3 py-2 font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:bg-[var(--auth-tab-active-bg)] data-[state=active]:text-[var(--auth-tab-active-text)] data-[state=active]:shadow-[0_2px_7px_rgb(15_23_42/0.14)]'
+          trigger: 'min-h-10 flex-1 !rounded-[10px] px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:bg-[var(--auth-tab-active-bg)] data-[state=active]:text-[var(--auth-tab-active-text)] data-[state=active]:shadow-[0_2px_7px_rgb(15_23_42/0.14)] sm:text-sm'
         }"
       />
 
@@ -810,12 +823,13 @@ watch(activeTab, () => {
             :schema="signUpSchema"
             :validate-on="authFormValidateOn"
             @submit="handleSignUp"
+            @error="handleSignUpValidationError"
             @input="handleFormInput($event, 'signup')"
             @update:model-value="handleSignUpUpdate"
           >
             <template #submit>
               <div class="space-y-3" aria-live="polite">
-                <div>
+                <div v-if="signUpPassword || showPasswordRequirements">
                   <div class="-mt-1.5 grid grid-cols-4 gap-1" aria-hidden="true">
                     <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-slate-200 transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
                   </div>

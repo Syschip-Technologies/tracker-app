@@ -1,4 +1,4 @@
-export const authActionButtonBaseClass = 'min-h-[3.125rem] rounded-[0.875rem] font-bold'
+export const authActionButtonBaseClass = 'min-h-[3.125rem] rounded-[0.875rem] text-sm font-bold sm:text-base'
 
 export const authPrimaryButtonClass = `${authActionButtonBaseClass} bg-[var(--auth-primary)] text-[var(--auth-primary-text)] shadow-[0_10px_20px_-14px_color-mix(in_srgb,var(--auth-primary)_70%,transparent)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]`
 
