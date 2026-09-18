@@ -43,13 +43,16 @@ onBeforeUnmount(() => {
     </header>
 
     <main
-      class="mx-auto flex min-h-full w-[min(100%,27rem)] flex-1 flex-col px-[1.125rem] pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-4 sm:pt-[clamp(1.5rem,5vh,3.5rem)] [@media(max-height:680px)]:justify-start [@media(max-height:680px)]:pt-4"
-      :class="props.compact ? 'justify-start sm:!pt-[clamp(1rem,3.5vh,2.5rem)]' : 'justify-start sm:justify-center'"
+      class="mx-auto flex min-h-full w-[min(100%,27rem)] flex-1 flex-col justify-start px-[1.125rem] pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-[clamp(2rem,8vh,5rem)] sm:pt-[clamp(2.5rem,8vh,6rem)] [@media(max-height:680px)]:pt-4"
+      :class="props.compact ? 'sm:!pt-[clamp(1.5rem,5vh,3.5rem)]' : ''"
     >
       <div class="mb-6 text-center [@media(max-height:680px)]:mb-4">
-        <Logo v-if="props.showBrand" class="mx-auto mb-3.5 size-14 rounded-2xl shadow-[0_12px_24px_-16px_color-mix(in_srgb,var(--auth-primary)_42%,transparent)] [@media(max-height:680px)]:mb-2.5 [@media(max-height:680px)]:size-12" />
+        <div v-if="props.showBrand" class="flex items-center justify-center gap-2.5">
+          <Logo class="size-9 rounded-xl shadow-[0_12px_24px_-16px_color-mix(in_srgb,var(--auth-primary)_42%,transparent)]" />
+          <h1 class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">All My Days</h1>
+        </div>
         <slot name="leading" />
-        <h1 class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">{{ props.title }}</h1>
+        <h1 v-if="!props.showBrand" class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">{{ props.title }}</h1>
         <p v-if="props.description" class="mx-auto mt-2 max-w-[23rem] text-[14px] leading-[1.45] text-[var(--auth-text-muted)] sm:text-[15px]">{{ props.description }}</p>
       </div>
 
@@ -79,6 +82,7 @@ onBeforeUnmount(() => {
 .auth-surface :deep(input::placeholder),
 .auth-surface :deep(textarea::placeholder) {
   color: var(--auth-placeholder);
+  font-size: 0.875rem;
   opacity: 1;
 }
 
@@ -109,8 +113,8 @@ onBeforeUnmount(() => {
   }
 
   .auth-surface :deep(input) {
-    font-size: 1rem;
-    line-height: 1.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
 }
 

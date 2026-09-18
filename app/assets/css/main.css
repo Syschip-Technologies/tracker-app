@@ -192,6 +192,7 @@
   --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 15%, white);
   --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
   --auth-surface: white;
+  --auth-form-surface: color-mix(in srgb, white 72%, var(--color-blue-50) 28%);
   --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
   --auth-border: color-mix(in srgb, var(--color-slate-300) 72%, white);
   --auth-control-fill: color-mix(in srgb, var(--color-slate-200) 72%, white);

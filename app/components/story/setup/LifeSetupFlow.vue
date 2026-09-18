@@ -10,7 +10,11 @@ import {
   type StoryIngestionItem,
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
-import { formatStoryDateInput, projectStoryDate } from '~~/lib/domain/storyDates';
+import {
+  formatStoryDateInput,
+  projectStoryDate,
+  type StoryDateInput
+} from '~~/lib/domain/storyDates';
 import { evaluateStoryPhaseRules, type StoryPhaseDraft } from '~~/lib/domain/storyPhaseRules';
 import { useLifeSetupRecorder, type LifeSetupRecordingTake } from '~/composables/useLifeSetupRecorder';
 import { reconcileLifeSetupReviewItems } from '~/utils/lifeSetupReview';
@@ -272,6 +276,54 @@ function removeItem(id: string) {
     }
     items.value.splice(index, 1);
   }
+}
+
+const editingSnapshot = ref<StoryIngestionItem | null>(null);
+
+watch(editingId, (newId) => {
+  if (newId) {
+    const target = items.value.find((item) => item.id === newId);
+    editingSnapshot.value = target ? clonePlainData(target) : null;
+  } else {
+    editingSnapshot.value = null;
+  }
+}, { immediate: true });
+
+function isSameDateInput(a?: StoryDateInput | null, b?: StoryDateInput | null) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return a.value === b.value && a.precision === b.precision && Boolean(a.approximate) === Boolean(b.approximate);
+}
+
+const hasEditingChanges = computed(() => {
+  if (!editingId.value || !editingSnapshot.value) return false;
+  const current = items.value.find((item) => item.id === editingId.value);
+  if (!current) return false;
+  const snap = editingSnapshot.value;
+  return current.title !== snap.title
+    || current.kind !== snap.kind
+    || current.phaseEndState !== snap.phaseEndState
+    || current.categoryId !== snap.categoryId
+    || (current.description || null) !== (snap.description || null)
+    || !isSameDateInput(current.eventDate, snap.eventDate)
+    || !isSameDateInput(current.startDate, snap.startDate)
+    || !isSameDateInput(current.endDate, snap.endDate);
+});
+
+function cancelEditing(item: StoryIngestionItem) {
+  if (editingSnapshot.value) {
+    const snap = clonePlainData(editingSnapshot.value);
+    item.title = snap.title;
+    item.kind = snap.kind;
+    item.eventDate = snap.eventDate;
+    item.startDate = snap.startDate;
+    item.endDate = snap.endDate;
+    item.phaseEndState = snap.phaseEndState;
+    item.categoryId = snap.categoryId;
+    item.description = snap.description;
+    refreshIssues(item);
+  }
+  editingId.value = null;
 }
 
 const sortedItems = computed(() => {
@@ -835,14 +887,14 @@ watch(sourceKind, async (kind) => {
               <div class="flex items-center justify-end gap-2.5 border-t border-default/70 pt-3.5">
                 <UButton
                   variant="soft"
-                  color="error"
+                  color="neutral"
                   size="xs"
-                  icon="i-lucide-trash-2"
                   class="!py-2 px-2.5"
-                  aria-label="Delete proposal"
-                  @click="removeItem(item.id)"
+                  aria-label="Cancel changes"
+                  :disabled="!hasEditingChanges"
+                  @click="cancelEditing(item)"
                 >
-                  Delete
+                  Cancel
                 </UButton>
                 <UButton
                   variant="soft"
