@@ -135,10 +135,8 @@ async function deriveReviewIssues(userId: string, submitted: StoryIngestionItem[
       id: item.canonicalId,
       startDate: projectStoryDate(item.startDate, 'start'),
       startDatePrecision: item.startDate.precision,
-      startDateApproximate: item.startDate.approximate,
       endDate: item.phaseEndState === 'ended' && item.endDate ? projectStoryDate(item.endDate, 'end', acceptedDay) : null,
-      endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null,
-      endDateApproximate: item.phaseEndState === 'ended' ? item.endDate?.approximate ?? false : false
+      endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null
     }];
   });
 
@@ -529,9 +527,9 @@ function canonicalPhaseFromItem(item: StoryIngestionItem, acceptedDay: string, c
   const now = new Date().toISOString();
   return {
     id: item.canonicalId, title: item.title, startDate: projectStoryDate(start, 'start'),
-    startDatePrecision: start.precision, startDateApproximate: start.approximate,
+    startDatePrecision: start.precision,
     endDate: end ? projectStoryDate(end, 'end', acceptedDay) : null,
-    endDatePrecision: end?.precision ?? null, endDateApproximate: end?.approximate ?? false,
+    endDatePrecision: end?.precision ?? null,
     categoryId: item.categoryId, colorKey, description: item.description, media: [],
     detailPromptDismissed: false, sortOrder, revision: 1,
     createdAt: now, updatedAt: now
@@ -689,21 +687,20 @@ export async function commitStoryIngestionDraft(args: {
   for (const phase of canonicalPhases) {
     statements.push({
       sql: `INSERT INTO story_phases
-        (id,user_id,title,start_date,start_date_precision,start_date_approximate,end_date,end_date_precision,end_date_approximate,category_id,color_key,description,sort_order,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      params: [phase.id, args.userId, phase.title, phase.startDate, phase.startDatePrecision, phase.startDateApproximate ? 1 : 0,
-        phase.endDate, phase.endDatePrecision, phase.endDateApproximate ? 1 : 0, phase.categoryId, phase.colorKey, phase.description,
+        (id,user_id,title,start_date,start_date_precision,end_date,end_date_precision,category_id,color_key,description,sort_order,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      params: [phase.id, args.userId, phase.title, phase.startDate, phase.startDatePrecision,
+        phase.endDate, phase.endDatePrecision, phase.categoryId, phase.colorKey, phase.description,
         phase.sortOrder, now, now]
     });
   }
   for (const item of selected.filter((candidate) => candidate.kind === 'memory')) {
     statements.push({
       sql: `INSERT INTO story_events
-        (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,category_id,color_key,description,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        (id,user_id,title,event_date,event_date_precision,category,category_id,color_key,description,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       params: [item.canonicalId, args.userId, item.title, projectStoryDate(item.eventDate!, 'event'), item.eventDate!.precision,
-        item.eventDate!.approximate ? 1 : 0, 'none', item.categoryId,
-        storyCategoryColorKey(prefs.storyCategories, item.categoryId), item.description, now, now]
+        'none', item.categoryId, storyCategoryColorKey(prefs.storyCategories, item.categoryId), item.description, now, now]
     });
   }
   statements.push({

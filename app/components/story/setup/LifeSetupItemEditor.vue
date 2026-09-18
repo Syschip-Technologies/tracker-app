@@ -55,30 +55,30 @@ const emit = defineEmits<{
         <UTooltip text="A single moment, milestone, or event that happened on a date." :content="{ side: 'top' }">
           <button
             type="button"
-            class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="flex items-center gap-1.5 rounded-md font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="[
-              props.mobile ? 'min-h-11' : 'min-h-8',
+              props.mobile ? 'min-h-11 px-4 text-sm' : 'min-h-8 px-3 py-1.5 text-xs',
               props.item.kind === 'memory' ? 'bg-primary text-inverted shadow-xs' : 'text-muted hover:text-highlighted'
             ]"
             :aria-pressed="props.item.kind === 'memory'"
             @click="emit('request-kind', 'memory')"
           >
-            <UIcon name="i-lucide-camera" class="size-3.5" />
+            <UIcon name="i-lucide-camera" :class="props.mobile ? 'size-4' : 'size-3.5'" />
             <span>Memory</span>
           </button>
         </UTooltip>
         <UTooltip text="A continuous chapter, era, or period of life with a date range." :content="{ side: 'top' }">
           <button
             type="button"
-            class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="flex items-center gap-1.5 rounded-md font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="[
-              props.mobile ? 'min-h-11' : 'min-h-8',
+              props.mobile ? 'min-h-11 px-4 text-sm' : 'min-h-8 px-3 py-1.5 text-xs',
               props.item.kind === 'phase' ? 'bg-primary text-inverted shadow-xs' : 'text-muted hover:text-highlighted'
             ]"
             :aria-pressed="props.item.kind === 'phase'"
             @click="emit('request-kind', 'phase')"
           >
-            <UIcon name="i-lucide-split" class="size-3.5" />
+            <UIcon name="i-lucide-split" :class="props.mobile ? 'size-4' : 'size-3.5'" />
             <span>Phase</span>
           </button>
         </UTooltip>
@@ -138,7 +138,7 @@ const emit = defineEmits<{
 
     <div
       v-if="props.issueText"
-      class="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400"
+      class="flex items-start gap-2 border-x border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400"
       role="alert"
       aria-live="polite"
     >

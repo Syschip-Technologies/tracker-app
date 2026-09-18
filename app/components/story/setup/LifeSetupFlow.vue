@@ -203,10 +203,8 @@ const selectedPhaseDrafts = computed(() => items.value.flatMap((item): StoryPhas
     id: item.canonicalId,
     startDate: projectStoryDate(item.startDate, 'start'),
     startDatePrecision: item.startDate.precision,
-    startDateApproximate: item.startDate.approximate,
     endDate: item.phaseEndState === 'ended' && item.endDate ? projectStoryDate(item.endDate, 'end', todayKey()) : null,
-    endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null,
-    endDateApproximate: item.phaseEndState === 'ended' ? item.endDate?.approximate ?? false : false
+    endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null
   }];
 }));
 const phaseConflictIds = computed(() => new Set<string>(selectedPhaseDrafts.value.filter((candidate) => evaluateStoryPhaseRules({
@@ -568,7 +566,7 @@ watch(sourceKind, async (kind) => {
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       :class="props.mobile ? 'px-[var(--mobile-page-x)] py-4' : 'px-5 py-6'"
     >
-      <div v-if="props.mobile && editingItem" class="mx-auto w-full max-w-xl space-y-5">
+      <div v-if="props.mobile && editingItem" class="mx-auto w-full max-w-xl space-y-4">
         <div class="space-y-1.5 border-b border-[color:var(--mobile-ledger-divider)] pb-4">
           <h3 class="font-display text-lg font-semibold text-highlighted">{{ editingTitle }}</h3>
           <p class="text-sm leading-6 text-muted">Update the details, then choose Done to return to your review.</p>
@@ -602,7 +600,7 @@ watch(sourceKind, async (kind) => {
 
       <div v-else-if="step === 'share'" class="mx-auto flex w-full max-w-xl flex-col gap-0">
         <div class="space-y-2 pb-5">
-          <label class="block text-sm font-semibold text-highlighted">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
+          <label class="block font-semibold text-highlighted" :class="props.mobile ? 'text-sm' : 'text-sm'">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
           <div :class="props.mobile ? 'w-full' : 'w-56 max-w-full'">
             <DatePopoverPicker
               v-model="birthDateDraft"
@@ -622,8 +620,8 @@ watch(sourceKind, async (kind) => {
 
         <div class="space-y-3 pt-5">
           <div class="space-y-1.5">
-            <label class="block text-sm font-semibold text-highlighted">Share your story</label>
-            <p class="text-sm leading-relaxed text-muted">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate years or timeframes work fine.</p>
+            <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
+            <p class="text-sm leading-6 text-muted">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Years or broader timeframes work fine.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-10 w-max items-center gap-1 rounded-lg bg-elevated p-1 ring-1 ring-default" role="radiogroup" aria-label="How to share">
@@ -679,21 +677,21 @@ watch(sourceKind, async (kind) => {
             </div>
             <p class="font-display text-3xl font-bold tabular-nums text-highlighted">{{ Math.floor(recorder.elapsedMs.value / 60000) }}:{{ String(Math.floor((recorder.elapsedMs.value % 60000) / 1000)).padStart(2, '0') }}</p>
             <div class="mt-4 flex flex-wrap justify-center gap-2">
-              <AppButton v-if="recorder.status.value === 'idle'" tone="primary" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
+              <AppButton v-if="recorder.status.value === 'idle'" tone="primary" :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : ''" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
                 <UIcon name="i-lucide-mic" class="size-4" />
                 <span>Record</span>
               </AppButton>
-              <AppButton v-if="recorder.status.value === 'recording' || recorder.status.value === 'paused'" tone="secondary" class="!text-error" @click="stopRecording">
+              <AppButton v-if="recorder.status.value === 'recording' || recorder.status.value === 'paused'" tone="secondary" class="!text-error" :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : ''" @click="stopRecording">
                 <UIcon name="i-lucide-square" class="size-4" />
                 <span>Stop</span>
               </AppButton>
-              <AppButton v-if="recorder.status.value === 'recording' && recorder.pauseSupported.value" tone="secondary" @click="recorder.pause">
+              <AppButton v-if="recorder.status.value === 'recording' && recorder.pauseSupported.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.pause">
                 Pause
               </AppButton>
-              <AppButton v-if="recorder.status.value === 'paused'" tone="secondary" @click="recorder.resume">
+              <AppButton v-if="recorder.status.value === 'paused'" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.resume">
                 Resume
               </AppButton>
-              <AppButton v-if="recorder.take.value" tone="secondary" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
+              <AppButton v-if="recorder.take.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
                 Record again
               </AppButton>
             </div>
@@ -717,31 +715,18 @@ watch(sourceKind, async (kind) => {
         </UAlert>
 
         <div
-          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md px-3.5 py-2.5 text-xs"
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md px-3.5"
           :class="props.mobile
-            ? 'border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
-            : 'bg-elevated/70 ring-1 ring-default'"
+            ? 'border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] py-2.5 text-sm shadow-[var(--mobile-ledger-shadow)]'
+            : 'bg-elevated/70 ring-1 ring-default py-2.5 text-xs'"
         >
           <div class="flex items-center gap-2.5">
-            <button
-              type="button"
-              role="checkbox"
-              :aria-checked="allSelected ? true : selectedCount > 0 ? 'mixed' : false"
+            <UCheckbox
+              :model-value="allSelected ? true : selectedCount > 0 ? 'indeterminate' : false"
               :aria-label="allSelected ? 'Deselect all' : 'Select all'"
-              class="relative flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all after:absolute after:-inset-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              :class="allSelected
-                ? 'border-primary bg-primary text-inverted shadow-xs'
-                : selectedCount > 0
-                  ? 'border-primary bg-primary/20 text-primary shadow-xs'
-                  : props.mobile
-                    ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-transparent'
-                    : 'border-default/80 bg-default/40 text-transparent hover:border-default'"
-              @click="toggleSelectAll"
-            >
-              <UIcon v-if="allSelected" name="i-lucide-check" class="size-3.5 stroke-[2.5]" />
-              <UIcon v-else-if="selectedCount > 0" name="i-lucide-minus" class="size-3.5 stroke-[2.5]" />
-              <span v-else class="size-3.5" />
-            </button>
+              size="md"
+              @update:model-value="toggleSelectAll"
+            />
             <span class="font-semibold text-highlighted">{{ selectedCount }}/{{ items.length }} selected</span>
           </div>
           <div class="flex items-center tabular-nums" aria-live="polite">
@@ -782,8 +767,8 @@ watch(sourceKind, async (kind) => {
               variant="soft"
               icon="i-lucide-plus"
               label="Add memory"
-              class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] px-3 py-1.5 text-xs font-medium text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
-              :class="props.mobile ? 'min-h-11 w-full' : ''"
+              class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
+              :class="props.mobile ? 'min-h-11 w-full px-4 text-sm font-medium' : 'px-3 py-1.5 text-xs font-medium'"
               :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
               :loading="props.addingKind === 'memory'"
               @click="emit('add-item', 'memory')"
@@ -795,8 +780,8 @@ watch(sourceKind, async (kind) => {
               variant="soft"
               icon="i-lucide-plus"
               label="Add phase"
-              class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] px-3 py-1.5 text-xs font-medium text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
-              :class="props.mobile ? 'min-h-11 w-full' : ''"
+              class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
+              :class="props.mobile ? 'min-h-11 w-full px-4 text-sm font-medium' : 'px-3 py-1.5 text-xs font-medium'"
               :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
               :loading="props.addingKind === 'phase'"
               @click="emit('add-item', 'phase')"
@@ -811,31 +796,22 @@ watch(sourceKind, async (kind) => {
             class="group relative rounded-md border transition-[border-color,background-color] duration-150"
             :class="[
               props.mobile
-                ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 shadow-[var(--mobile-ledger-shadow)]'
-                : 'border-default bg-elevated/45 p-5',
+                ? 'overflow-hidden border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
+                : 'overflow-hidden border-default bg-elevated/45',
               editingId === item.id
                 ? 'border-primary/50 ring-1 ring-primary/30'
                 : ''
             ]"
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
-            <div class="grid grid-cols-[auto_minmax(0,1fr)]" :class="props.mobile ? 'gap-x-3' : 'gap-x-4'">
+            <div class="grid grid-cols-[auto_minmax(0,1fr)] p-4 sm:p-5" :class="props.mobile ? 'gap-x-3' : 'gap-x-4'">
               <div class="flex items-start justify-center pt-0.5">
-                <button
-                  type="button"
-                  role="checkbox"
-                  :aria-checked="item.included"
+                <UCheckbox
+                  v-model="item.included"
                   :aria-label="`Include ${item.title || 'untitled item'}`"
-                  class="relative flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all after:absolute after:-inset-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                  :class="item.included
-                    ? 'border-primary bg-primary text-inverted shadow-xs'
-                    : props.mobile
-                      ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-transparent'
-                      : 'border-default/80 bg-default/40 text-transparent hover:border-default'"
-                  @click.stop="item.included = !item.included"
-                >
-                  <UIcon name="i-lucide-check" class="size-3.5 stroke-[2.5]" />
-                </button>
+                  size="md"
+                  @click.stop
+                />
               </div>
 
               <div class="min-w-0">
@@ -844,7 +820,7 @@ watch(sourceKind, async (kind) => {
                 </h4>
 
                 <div
-                  class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted"
+                  class="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"
                 >
                   <span class="inline-flex items-center gap-1">
                     <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 text-muted/80" />
@@ -869,13 +845,13 @@ watch(sourceKind, async (kind) => {
               </div>
 
               <div class="col-start-2 min-w-0">
-                <p v-if="item.description" class="mt-4 text-sm leading-relaxed text-muted">
+                <p v-if="item.description" class="mt-3 text-sm leading-relaxed text-muted">
                   {{ item.description }}
                 </p>
 
                 <div
                   v-if="item.sourceReference?.excerpt || (sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null)"
-                  class="mt-4 flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-muted ring-1"
+                  class="mt-3 flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-muted ring-1"
                   :class="props.mobile
                     ? 'bg-[color:var(--mobile-ledger-field)] ring-[var(--mobile-ledger-border)]'
                     : 'bg-default/40 ring-default/40'"
@@ -893,27 +869,14 @@ watch(sourceKind, async (kind) => {
                 </div>
 
                 <div
-                  v-if="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)"
-                  :id="`issues-${item.id}`"
-                  class="mt-4 flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-400"
-                  :title="itemIssuesText(item)"
-                >
-                  <UIcon name="i-lucide-alert-triangle" class="size-3.5 shrink-0 text-amber-500" />
-                  <p class="min-w-0 flex-1" :class="props.mobile ? 'whitespace-normal' : 'truncate'">
-                    {{ itemIssuesText(item) }}
-                  </p>
-                </div>
-
-                <div
-                  class="mt-5 flex items-center justify-end gap-2.5"
+                  class="mt-4 flex items-center justify-end gap-2"
                 >
                   <UButton
                     variant="soft"
                     color="error"
-                    size="xs"
+                    :size="props.mobile ? 'sm' : 'xs'"
                     icon="i-lucide-trash-2"
-                    class="!py-2 px-2.5"
-                    :class="props.mobile ? 'min-h-11' : ''"
+                    :class="props.mobile ? 'min-h-11 px-3.5 text-sm font-medium' : '!py-2 px-2.5 text-xs font-medium'"
                     aria-label="Delete proposal"
                     @click.stop="removeItem(item.id)"
                   >
@@ -922,10 +885,9 @@ watch(sourceKind, async (kind) => {
                   <UButton
                     variant="soft"
                     color="neutral"
-                    size="xs"
+                    :size="props.mobile ? 'sm' : 'xs'"
                     icon="i-lucide-square-pen"
-                    class="!py-2 px-2.5"
-                    :class="props.mobile ? 'min-h-11' : ''"
+                    :class="props.mobile ? 'min-h-11 px-3.5 text-sm font-medium' : '!py-2 px-2.5 text-xs font-medium'"
                     aria-label="Edit proposal"
                     @click="editingId = item.id"
                   >
@@ -933,6 +895,18 @@ watch(sourceKind, async (kind) => {
                   </UButton>
                 </div>
               </div>
+            </div>
+
+            <div
+              v-if="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)"
+              :id="`issues-${item.id}`"
+              class="flex items-center gap-2 border-x border-b border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-400"
+              :title="itemIssuesText(item)"
+            >
+              <UIcon name="i-lucide-alert-triangle" class="size-3.5 shrink-0 text-amber-500" />
+              <p class="min-w-0 flex-1" :class="props.mobile ? 'whitespace-normal' : 'truncate'">
+                {{ itemIssuesText(item) }}
+              </p>
             </div>
 
           </article>
@@ -960,34 +934,43 @@ watch(sourceKind, async (kind) => {
         ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
         : 'border-t border-default bg-default px-5 py-4'"
     >
-      <div v-if="props.mobile && editingItem" class="flex w-full items-center gap-2">
-        <AppButton tone="secondary" class="min-h-11 min-w-0 flex-1 justify-center" @click="cancelCurrentEditing">
+      <div v-if="props.mobile && editingItem" class="flex min-h-11 w-full items-center justify-between gap-3">
+        <AppButton tone="secondary" class="min-h-11 shrink-0 px-4 text-sm font-medium" @click="cancelCurrentEditing">
           Cancel
         </AppButton>
-        <AppButton tone="primary" class="min-h-11 min-w-0 flex-1 justify-center" @click="finishEditing">
+        <AppButton tone="primary" class="min-h-11 shrink-0 px-5 text-sm font-semibold justify-center" @click="finishEditing">
           Done
         </AppButton>
       </div>
-      <div v-else class="flex w-full gap-2" :class="props.mobile ? 'flex-col items-stretch' : 'items-center justify-between'">
-        <div class="flex min-w-0 items-center gap-2">
-          <p v-if="step === 'review' && excludedCount" class="max-w-md text-xs text-muted">
+      <div v-else class="flex w-full" :class="props.mobile ? 'flex-col gap-1.5' : 'items-center justify-between gap-3'">
+        <div v-if="step === 'review' && excludedCount" class="flex min-w-0 items-center" :class="props.mobile ? 'justify-center pb-0.5' : 'gap-2'">
+          <p class="text-xs text-muted">
             {{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded.
           </p>
         </div>
-        <div class="flex items-center gap-2" :class="props.mobile ? 'w-full' : ''">
-          <UButton variant="ghost" color="neutral" :class="props.mobile ? 'min-h-11 shrink-0 px-4' : ''" @click="closeRequested">Cancel</UButton>
+        <div class="flex min-h-11 items-center justify-between gap-3 w-full" :class="!props.mobile ? (step === 'review' && excludedCount ? 'sm:w-auto sm:justify-end' : 'sm:w-full sm:justify-between') : ''">
+          <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
           <AppButton
             v-if="step === 'share' && props.draft.state !== 'processing'"
             tone="primary"
             :disabled="!canContinueFromShare"
             :loading="props.processing || birthDateSaving"
-            :class="props.mobile ? 'min-h-11 min-w-0 flex-1 justify-center' : ''"
+            :class="props.mobile ? 'min-h-11 shrink-0 px-5 text-sm font-semibold justify-center' : ''"
             @click="createDraft"
           >
             <span>{{ shareActionLabel }}</span>
             <UIcon name="i-lucide-arrow-right" class="size-4" />
           </AppButton>
-          <AppButton v-else-if="step !== 'share' && props.draft.state !== 'processing'" tone="primary" :disabled="!canCommit" :loading="props.committing" :class="props.mobile ? 'min-h-11 min-w-0 flex-1 justify-center' : ''" @click="emit('commit', clonePlainData(items))">{{ commitActionLabel }}</AppButton>
+          <AppButton
+            v-else-if="step !== 'share' && props.draft.state !== 'processing'"
+            tone="primary"
+            :disabled="!canCommit"
+            :loading="props.committing"
+            :class="props.mobile ? 'min-h-11 shrink-0 px-5 text-sm font-semibold justify-center' : ''"
+            @click="emit('commit', clonePlainData(items))"
+          >
+            {{ commitActionLabel }}
+          </AppButton>
         </div>
       </div>
     </footer>
@@ -1041,11 +1024,11 @@ watch(sourceKind, async (kind) => {
     </UModal>
 
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription" :ui="props.mobile ? mobileDialogUi : undefined">
-      <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'"><AppButton tone="danger" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="saveAndClose">Save for later</AppButton></div></template>
+      <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'"><AppButton tone="danger" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="saveAndClose">Save for later</AppButton></div></template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
     <UModal :open="!!pendingKindChange" title="Change to a memory?" description="Phase-only end details will be removed." :ui="props.mobile ? mobileDialogUi : undefined">
-      <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex justify-end'"><AppButton tone="secondary" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="pendingKindChange = null">Keep phase</AppButton><AppButton v-if="pendingKindChange" tone="primary" :class="props.mobile ? 'min-h-11 justify-center' : ''" @click="applyKind(items.find((item) => item.id === pendingKindChange!.id)!, pendingKindChange.kind)">Change to memory</AppButton></div></template>
+      <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex justify-end'"><AppButton tone="secondary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="pendingKindChange = null">Keep phase</AppButton><AppButton v-if="pendingKindChange" tone="primary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="applyKind(items.find((item) => item.id === pendingKindChange!.id)!, pendingKindChange.kind)">Change to memory</AppButton></div></template>
     </UModal>
   </div>
 </template>

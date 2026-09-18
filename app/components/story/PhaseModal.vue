@@ -26,10 +26,8 @@ type PhaseFormPayload = {
   title: string;
   startDate: string;
   startDatePrecision: StoryDatePrecision;
-  startDateApproximate: boolean;
   endDate: string | null;
   endDatePrecision: StoryDatePrecision | null;
-  endDateApproximate: boolean;
   categoryId: string | null;
   colorKey: string;
   description: string | null;
@@ -80,10 +78,8 @@ const { storyCategories } = useUserPreferences();
 const title = ref('');
 const startDate = ref('');
 const startDatePrecision = ref<StoryDatePrecision>('day');
-const startDateApproximate = ref(false);
 const endDate = ref<string>('');
 const endDatePrecision = ref<StoryDatePrecision>('day');
-const endDateApproximate = ref(false);
 const startDateInput = ref<StoryDateInput | null>(null);
 const endDateInput = ref<StoryDateInput | null>(null);
 const isOngoing = ref(false);
@@ -145,10 +141,8 @@ const phasePayloadSignature = (payload: PhaseFormPayload | null) => (
         payload.title,
         payload.startDate,
         payload.startDatePrecision,
-        payload.startDateApproximate,
         payload.endDate,
         payload.endDatePrecision,
-        payload.endDateApproximate,
         payload.categoryId,
         payload.colorKey,
         payload.description
@@ -187,8 +181,8 @@ const modalShellClass = computed(() => (
 ));
 const coreSurfaceClass = computed(() => (
   hasMediaRail.value
-    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
-    : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    ? 'relative z-10 flex max-h-[78dvh] flex-col overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+    : 'flex max-h-[78dvh] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 
@@ -259,8 +253,7 @@ const setAutoEndDateForStart = (startKey: string) => {
   isApplyingAutoEndDate = true;
   endDate.value = nextEndDate;
   endDatePrecision.value = 'day';
-  endDateApproximate.value = false;
-  endDateInput.value = { value: nextEndDate, precision: 'day', approximate: false };
+  endDateInput.value = { value: nextEndDate, precision: 'day' };
   lastAutoEndDate.value = nextEndDate;
   queueMicrotask(() => {
     isApplyingAutoEndDate = false;
@@ -311,19 +304,16 @@ watch(
       title.value = props.phase.title;
       startDate.value = phaseStartDate;
       startDatePrecision.value = props.phase.startDatePrecision;
-      startDateApproximate.value = props.phase.startDateApproximate;
-      startDateInput.value = { value: storyDateValueFromProjection(phaseStartDate, props.phase.startDatePrecision), precision: props.phase.startDatePrecision, approximate: props.phase.startDateApproximate };
+      startDateInput.value = { value: storyDateValueFromProjection(phaseStartDate, props.phase.startDatePrecision), precision: props.phase.startDatePrecision };
       if (props.phase.endDate) {
         endDate.value = props.phase.endDate;
         endDatePrecision.value = props.phase.endDatePrecision ?? 'day';
-        endDateApproximate.value = props.phase.endDateApproximate;
-        endDateInput.value = { value: storyDateValueFromProjection(endDate.value, endDatePrecision.value), precision: endDatePrecision.value, approximate: endDateApproximate.value };
+        endDateInput.value = { value: storyDateValueFromProjection(endDate.value, endDatePrecision.value), precision: endDatePrecision.value };
         isOngoing.value = false;
       } else {
         endDate.value = defaultEndDateForStart(phaseStartDate);
         endDatePrecision.value = 'day';
-        endDateApproximate.value = false;
-        endDateInput.value = { value: endDate.value, precision: 'day', approximate: false };
+        endDateInput.value = { value: endDate.value, precision: 'day' };
         isOngoing.value = ongoingAllowedForStart(phaseStartDate);
       }
       lastAutoEndDate.value = null;
@@ -338,10 +328,8 @@ watch(
       title.value = '';
       startDate.value = todayKey();
       startDatePrecision.value = 'day';
-      startDateApproximate.value = false;
       endDatePrecision.value = 'day';
-      endDateApproximate.value = false;
-      startDateInput.value = { value: startDate.value, precision: 'day', approximate: false };
+      startDateInput.value = { value: startDate.value, precision: 'day' };
       isOngoing.value = true;
       setAutoEndDateForStart(startDate.value);
       categoryId.value = null;
@@ -388,10 +376,8 @@ const phaseRuleEvaluation = computed(() => {
       id: props.mode === 'edit' ? (props.phase?.id ?? null) : null,
       startDate: parsed.data.startDate,
       startDatePrecision: startDatePrecision.value,
-      startDateApproximate: startDateApproximate.value,
       endDate: parsed.data.endDate,
-      endDatePrecision: parsed.data.endDate ? endDatePrecision.value : null,
-      endDateApproximate: parsed.data.endDate ? endDateApproximate.value : false
+      endDatePrecision: parsed.data.endDate ? endDatePrecision.value : null
     },
     todayDate: todayKey()
   });
@@ -782,7 +768,6 @@ watch(startDateInput, (input) => {
   if (!parsed.success) { startDate.value = ''; return; }
   startDate.value = projectStoryDate(parsed.data, 'start');
   startDatePrecision.value = parsed.data.precision;
-  startDateApproximate.value = parsed.data.approximate;
 });
 
 watch(endDateInput, (input) => {
@@ -790,7 +775,6 @@ watch(endDateInput, (input) => {
   if (!parsed.success) { if (!isOngoing.value) endDate.value = ''; return; }
   endDate.value = projectStoryDate(parsed.data, 'end', todayKey());
   endDatePrecision.value = parsed.data.precision;
-  endDateApproximate.value = parsed.data.approximate;
 });
 
 watch(endDate, (value) => {
@@ -820,11 +804,9 @@ function buildPhasePayload(): PhaseFormPayload | null {
   if (!parsedStart.success || (parsedEnd && !parsedEnd.success)) return null;
   startDate.value = projectStoryDate(parsedStart.data, 'start');
   startDatePrecision.value = parsedStart.data.precision;
-  startDateApproximate.value = parsedStart.data.approximate;
   if (parsedEnd?.success) {
     endDate.value = projectStoryDate(parsedEnd.data, 'end', todayKey());
     endDatePrecision.value = parsedEnd.data.precision;
-    endDateApproximate.value = parsedEnd.data.approximate;
   }
   const parsed = schema.safeParse({
     title: title.value.trim(),
@@ -837,10 +819,8 @@ function buildPhasePayload(): PhaseFormPayload | null {
     title: parsed.data.title,
     startDate: parsed.data.startDate,
     startDatePrecision: startDatePrecision.value,
-    startDateApproximate: startDateApproximate.value,
     endDate: parsed.data.endDate,
     endDatePrecision: parsed.data.endDate ? endDatePrecision.value : null,
-    endDateApproximate: parsed.data.endDate ? endDateApproximate.value : false,
     categoryId: categoryId.value,
     colorKey: resolvedCategoryColorKey.value,
     description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
@@ -852,10 +832,8 @@ const persistedPhaseSignature = computed(() => props.phase
       title: props.phase.title,
       startDate: props.phase.startDate,
       startDatePrecision: props.phase.startDatePrecision,
-      startDateApproximate: props.phase.startDateApproximate,
       endDate: props.phase.endDate,
       endDatePrecision: props.phase.endDatePrecision,
-      endDateApproximate: props.phase.endDateApproximate,
       categoryId: props.phase.categoryId ?? null,
       colorKey: storyCategoryColorKey(storyCategories.value, props.phase.categoryId, props.phase.colorKey),
       description: props.phase.description?.trim() || null
@@ -981,7 +959,7 @@ watch(
     description="Create or edit a story phase."
     :close="false"
     :content="modalContentOptions"
-    :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
+    :ui="{ header: 'sr-only', content: modalContentClass, body: '!overflow-visible !p-0' }"
   >
     <template #body>
       <div class="w-full overflow-visible">
@@ -999,7 +977,7 @@ watch(
         <div :class="modalShellClass" @click.self="handleClose">
           <div class="relative w-full md:w-[27rem] md:self-start">
             <div :class="coreSurfaceClass">
-              <div class="relative overflow-hidden bg-default/95">
+              <div class="relative shrink-0 overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Phase</p>
@@ -1016,101 +994,99 @@ watch(
                 </div>
               </div>
 
-              <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+                <div class="flex flex-col gap-4">
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div class="space-y-2">
+                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
+                      <UInput
+                        v-model="title"
+                        :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                        variant="ghost"
+                        class="w-full"
+                        :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
+                      />
+                    </div>
+
+                    <div class="space-y-2">
+                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
+                      <StoryCategoryPicker
+                        v-model="categoryId"
+                        :used-category-ids="usedCategoryIds"
+                        @category-deleted="emit('category-deleted', $event)"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="space-y-4">
+                    <div>
+                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" date-picker-class="w-36" :allow-unknown="false" :max-date="todayKey()" />
+                    </div>
+                    <div>
+                      <div class="mb-2 flex items-center justify-end">
+                        <label
+                          class="flex items-center gap-2 text-xs text-muted"
+                          :class="canUseOngoingForStart ? '' : 'opacity-50'"
+                        >
+                          Ongoing
+                          <UCheckbox v-model="isOngoing" :disabled="!canUseOngoingForStart" />
+                        </label>
+                      </div>
+                      <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
+                        <StorySetupDateField v-model="endDateInput" label="End" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" date-picker-class="w-36" :allow-unknown="false" :max-date="todayKey()" />
+                      </div>
+                    </div>
+                  </div>
+
                   <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
-                    <UInput
-                      v-model="title"
-                      :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
+                    <UTextarea
+                      v-model="description"
+                      :rows="4"
+                      :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
+                      autoresize
                       variant="ghost"
                       class="w-full"
-                      :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
+                      :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0' }"
                     />
                   </div>
 
-                  <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
-                    <StoryCategoryPicker
-                      v-model="categoryId"
-                      :used-category-ids="usedCategoryIds"
-                      @category-deleted="emit('category-deleted', $event)"
-                    />
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div class="space-y-2">
-                    <div class="flex h-5 items-center">
-                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Start</label>
-                    </div>
-                    <StorySetupDateField v-model="startDateInput" label="Start" :allow-unknown="false" :max-date="todayKey()" />
-                  </div>
-                  <div class="space-y-2">
-                    <div class="flex h-5 items-center justify-between gap-3">
-                      <label class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">End</label>
-                      <label
-                        class="flex items-center gap-2 text-xs text-muted"
-                        :class="canUseOngoingForStart ? '' : 'opacity-50'"
+                  <div class="flex justify-center">
+                    <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
+                      <AppButton
+                        trailing-icon="i-lucide-chevron-down"
                       >
-                        Ongoing
-                        <UCheckbox v-model="isOngoing" :disabled="!canUseOngoingForStart" />
-                      </label>
-                    </div>
-                    <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
-                      <StorySetupDateField v-model="endDateInput" label="End" :allow-unknown="false" :max-date="todayKey()" />
-                    </div>
+                        Add media
+                      </AppButton>
+                      <template #content>
+                        <div class="w-44 space-y-1 p-1.5">
+                          <button
+                            type="button"
+                            class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
+                            @click="openPhoneUploadDialog"
+                          >
+                            <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
+                            <span>From phone</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
+                            @click="uploadInputEl?.click()"
+                          >
+                            <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
+                            <span>From computer</span>
+                          </button>
+                        </div>
+                      </template>
+                    </UPopover>
                   </div>
-                </div>
 
-                <div class="space-y-2">
-                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
-                  <UTextarea
-                    v-model="description"
-                    :rows="4"
-                    :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
-                    autoresize
-                    variant="ghost"
-                    class="w-full"
-                    :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0' }"
-                  />
+                  <UAlert v-if="visibleError" color="error" variant="soft" :title="visibleError" />
+                  <UAlert v-else-if="durationWarning" color="warning" variant="soft" :title="durationWarning" />
                 </div>
-
-                <div class="flex justify-center">
-                  <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
-                    <AppButton
-                      trailing-icon="i-lucide-chevron-down"
-                    >
-                      Add media
-                    </AppButton>
-                    <template #content>
-                      <div class="w-44 space-y-1 p-1.5">
-                        <button
-                          type="button"
-                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                          @click="openPhoneUploadDialog"
-                        >
-                          <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
-                          <span>From phone</span>
-                        </button>
-                        <button
-                          type="button"
-                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                          @click="uploadInputEl?.click()"
-                        >
-                          <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
-                          <span>From computer</span>
-                        </button>
-                      </div>
-                    </template>
-                  </UPopover>
-                </div>
-
-                <UAlert v-if="visibleError" color="error" variant="soft" :title="visibleError" />
-                <UAlert v-else-if="durationWarning" color="warning" variant="soft" :title="durationWarning" />
               </div>
 
-              <div class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
+              <div class="flex shrink-0 items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">

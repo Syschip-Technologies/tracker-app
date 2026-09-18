@@ -1,6 +1,6 @@
 # Account data ownership
 
-The machine-checked inventory is [`account-data-ownership.json`](./account-data-ownership.json). The current stable public archive format is documented in [`account-export-v2.md`](./account-export-v2.md); v1 remains frozen for existing readers. This document explains the ownership contract and deletion order.
+The machine-checked inventory is [`account-data-ownership.json`](./account-data-ownership.json). The current stable public archive format is documented in [`account-export-v3.md`](./account-export-v3.md); v1 and v2 remain frozen for existing readers. This document explains the ownership contract and deletion order.
 
 ## Ownership boundary
 

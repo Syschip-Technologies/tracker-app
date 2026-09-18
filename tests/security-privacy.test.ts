@@ -212,8 +212,8 @@ test('two-owner content matrix prevents foreign reads, forged parent-child write
       await upsertDayEntry(userId, date, { text: `${userId} PRIVATE JOURNAL`, journalEntry: `${userId} PRIVATE BODY` })
       await db.client.execute({ sql: `INSERT INTO habits(id,user_id,title,start_date,created_at,updated_at) VALUES (?,?,?, ?,?,?)`, args: [`habit-${userId}`, userId, `${userId} PRIVATE HABIT`, date, now, now] })
       await db.client.execute({ sql: `INSERT INTO habit_entries(id,user_id,habit_id,entry_date,note,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`, args: [`entry-${userId}`, userId, `habit-${userId}`, date, `${userId} PRIVATE NOTE`, now, now] })
-      await db.client.execute({ sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at) VALUES (?,?,? ,?,'day',0,'none','violet',?,?)`, args: [`event-${userId}`, userId, `${userId} PRIVATE EVENT`, date, now, now] })
-      await db.client.execute({ sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,start_date_approximate,end_date_approximate,color_key,sort_order,created_at,updated_at) VALUES (?,?,?,?,'day',0,0,'violet',0,?,?)`, args: [`phase-${userId}`, userId, `${userId} PRIVATE PHASE`, date, now, now] })
+      await db.client.execute({ sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,category,color_key,created_at,updated_at) VALUES (?,?,? ,?,'day','none','violet',?,?)`, args: [`event-${userId}`, userId, `${userId} PRIVATE EVENT`, date, now, now] })
+      await db.client.execute({ sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,color_key,sort_order,created_at,updated_at) VALUES (?,?,?,?,'day','violet',0,?,?)`, args: [`phase-${userId}`, userId, `${userId} PRIVATE PHASE`, date, now, now] })
     }
     for (const [pathname, role] of [['users/a/media/media-a/original.jpg', 'original'], ['users/a/media/media-a/thumb.jpg', 'preview']] as const) {
       const reservation = await createMediaUploadReservation({ userId: 'a', mediaId: 'media-a', expectedBytes: 10, contentType: 'image/jpeg', allowedPathnames: [pathname] })
@@ -629,15 +629,15 @@ test('consent, signup, activation, occurrence time, revocation, and global-off d
     for (const [index, kind] of ['event', 'event', 'phase'].entries()) {
       if (kind === 'event') {
         await db.client.execute({
-          sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,event_date_approximate,
-            category,color_key,created_at,updated_at) VALUES (?,?,'private title','2020-01-01','day',0,'none','violet',?,?)`,
+          sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,
+            category,color_key,created_at,updated_at) VALUES (?,?,'private title','2020-01-01','day','none','violet',?,?)`,
           args: [`event-${index}`, userId, observed, observed]
         })
       } else {
         await db.client.execute({
-          sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,start_date_approximate,
-            end_date_approximate,color_key,sort_order,created_at,updated_at)
-            VALUES (?,?,'private phase','2010-01-01','day',0,0,'violet',0,?,?)`,
+          sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,
+            color_key,sort_order,created_at,updated_at)
+            VALUES (?,?,'private phase','2010-01-01','day','violet',0,?,?)`,
           args: [`phase-${index}`, userId, observed, observed]
         })
       }
@@ -718,7 +718,7 @@ test('delayed facts cannot backfill consent gaps, exceed retry limits, or fabric
     await enqueueBillingAnalytics(userId, 'retention_action_completed', 'gap-action', { action_kind: 'habit' }, '2026-09-13T03:00:00.000Z')
     assert.equal((await db.client.execute("SELECT count(*) n FROM billing_analytics_outbox WHERE dedupe_key='gap-action'")).rows[0]?.n, 0)
     for (const [index, stamp] of [resumed, '2026-09-13T05:00:00.000Z', '2026-09-13T06:00:00.000Z'].entries()) {
-      await db.client.execute({ sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at) VALUES (?,?,'private','2020-01-01','day',0,'none','violet',?,?)`, args: [`delayed-${index}`, userId, stamp, stamp] })
+      await db.client.execute({ sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,category,color_key,created_at,updated_at) VALUES (?,?,'private','2020-01-01','day','none','violet',?,?)`, args: [`delayed-${index}`, userId, stamp, stamp] })
     }
     assert.equal(await recordAnalyticsStoryThreshold(userId, new Date(resumed)), false)
     assert.equal(await recordAnalyticsStoryThreshold(userId, new Date('2026-09-13T06:00:00.000Z')), true)
@@ -773,8 +773,8 @@ test('activation is order-independent at 168 hours and rejects an expired or emp
     assert.equal(await recordAnalyticsStoryThreshold(userId, new Date(observedAt)), false)
     for (let index = 0; index < 3; index += 1) {
       await db.client.execute({
-        sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,event_date_approximate,
-          category,color_key,created_at,updated_at) VALUES (?,?,'private title','2020-01-01','day',0,'none','violet',?,?)`,
+        sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,
+          category,color_key,created_at,updated_at) VALUES (?,?,'private title','2020-01-01','day','none','violet',?,?)`,
         args: [`${userId}-event-${index}`, userId, observedAt, observedAt]
       })
     }

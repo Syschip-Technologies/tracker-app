@@ -176,10 +176,8 @@ export function storyIngestionItemDedupeKey(item: Pick<StoryIngestionItem,
     item.title.trim().replace(/\s+/g, ' ').toLocaleLowerCase(),
     date?.value ?? null,
     date?.precision ?? null,
-    date?.approximate ?? null,
     item.kind === 'phase' ? item.endDate?.value ?? null : null,
     item.kind === 'phase' ? item.endDate?.precision ?? null : null,
-    item.kind === 'phase' ? item.endDate?.approximate ?? null : null,
     item.kind === 'phase' ? item.phaseEndState : null
   ]);
 }

@@ -25,7 +25,6 @@ type EventFormPayload = {
   title: string;
   eventDate: string;
   eventDatePrecision: StoryDatePrecision;
-  eventDateApproximate: boolean;
   categoryId: string | null;
   colorKey: string;
   description: string | null;
@@ -52,7 +51,6 @@ const emit = defineEmits<{
       title: string;
       eventDate: string;
       eventDatePrecision: StoryDatePrecision;
-      eventDateApproximate: boolean;
       categoryId: string | null;
       colorKey: string;
       description: string | null;
@@ -61,7 +59,6 @@ const emit = defineEmits<{
       title?: string;
       eventDate?: string;
       eventDatePrecision?: StoryDatePrecision;
-      eventDateApproximate?: boolean;
       categoryId?: string | null;
       colorKey?: string;
       description?: string | null;
@@ -85,7 +82,6 @@ const { storyCategories } = useUserPreferences();
 const title = ref('');
 const eventDate = ref('');
 const eventDatePrecision = ref<StoryDatePrecision>('day');
-const eventDateApproximate = ref(false);
 const eventDateInput = ref<StoryDateInput | null>(null);
 const categoryId = ref<string | null>(null);
 const description = ref<string>('');
@@ -174,7 +170,6 @@ const eventPayloadSignature = (payload: EventFormPayload | null) => (
         payload.title,
         payload.eventDate,
         payload.eventDatePrecision,
-        payload.eventDateApproximate,
         payload.categoryId,
         payload.colorKey,
         payload.description
@@ -274,8 +269,7 @@ watch(
       title.value = props.event.title;
       eventDate.value = props.event.eventDate;
       eventDatePrecision.value = props.event.eventDatePrecision;
-      eventDateApproximate.value = props.event.eventDateApproximate;
-      eventDateInput.value = { value: storyDateValueFromProjection(props.event.eventDate, props.event.eventDatePrecision), precision: props.event.eventDatePrecision, approximate: props.event.eventDateApproximate };
+      eventDateInput.value = { value: storyDateValueFromProjection(props.event.eventDate, props.event.eventDatePrecision), precision: props.event.eventDatePrecision };
       categoryId.value = props.event.categoryId ?? null;
       description.value = props.event.description ?? '';
       queueMicrotask(() => {
@@ -288,8 +282,7 @@ watch(
     title.value = props.defaultDraft?.title?.trim() ?? '';
     eventDate.value = props.defaultDraft?.eventDate ?? props.defaultDate ?? '';
     eventDatePrecision.value = 'day';
-    eventDateApproximate.value = false;
-    eventDateInput.value = eventDate.value ? { value: eventDate.value, precision: 'day', approximate: false } : null;
+    eventDateInput.value = eventDate.value ? { value: eventDate.value, precision: 'day' } : null;
     categoryId.value = null;
     description.value = props.defaultDraft?.description?.trim() ?? '';
     queueMicrotask(() => {
@@ -651,7 +644,6 @@ function buildEventPayload(): EventFormPayload | null {
   if (!dateInput.success) return null;
   eventDate.value = projectStoryDate(dateInput.data, 'event');
   eventDatePrecision.value = dateInput.data.precision;
-  eventDateApproximate.value = dateInput.data.approximate;
   const parsed = schema.safeParse({
     title: title.value.trim(),
     eventDate: eventDate.value
@@ -662,7 +654,6 @@ function buildEventPayload(): EventFormPayload | null {
     title: parsed.data.title,
     eventDate: parsed.data.eventDate,
     eventDatePrecision: eventDatePrecision.value,
-    eventDateApproximate: eventDateApproximate.value,
     categoryId: categoryId.value,
     colorKey: resolveColorKey(),
     description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
@@ -674,7 +665,6 @@ const persistedEventSignature = computed(() => props.event
       title: props.event.title,
       eventDate: props.event.eventDate,
       eventDatePrecision: props.event.eventDatePrecision,
-      eventDateApproximate: props.event.eventDateApproximate,
       categoryId: props.event.categoryId ?? null,
       colorKey: storyCategoryColorKey(storyCategories.value, props.event.categoryId, props.event.colorKey),
       description: props.event.description?.trim() || null
@@ -839,21 +829,16 @@ watch(
               </div>
 
               <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
-                <div class="space-y-2">
-                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
-                  <UInput
-                    v-model="title"
-                    :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
-                    variant="ghost"
-                    class="w-full"
-                    :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
-                  />
-                </div>
-
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Date</label>
-                    <StorySetupDateField v-model="eventDateInput" label="Date" :allow-unknown="false" :max-date="todayKey()" />
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
+                    <UInput
+                      v-model="title"
+                      :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                      variant="ghost"
+                      class="w-full"
+                      :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
+                    />
                   </div>
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
@@ -863,6 +848,10 @@ watch(
                       @category-deleted="emit('category-deleted', $event)"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" date-picker-class="w-36" :allow-unknown="false" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">

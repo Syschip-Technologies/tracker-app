@@ -336,15 +336,15 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
       ]
     })) as any, 'write');
     await client.execute({
-      sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,start_date_approximate,
-        end_date,end_date_precision,end_date_approximate,category_id,color_key,description,sort_order,created_at,updated_at)
-        VALUES ('phase-1','u1','Open chapter','2001-01-01','year',1,NULL,NULL,0,'missing-category','violet',NULL,0,?,?)`,
+      sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,
+        end_date,end_date_precision,category_id,color_key,description,sort_order,created_at,updated_at)
+        VALUES ('phase-1','u1','Open chapter','2001-01-01','year',NULL,NULL,'missing-category','violet',NULL,0,?,?)`,
       args: [now, now]
     });
     await client.execute({
-      sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,event_date_approximate,
+      sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,
         category,category_id,color_key,description,phase_id,created_at,updated_at)
-        VALUES ('event-1','u1','Approximate milestone','2005-06-01','month',1,'legacy','missing-category',NULL,NULL,'phase-1',?,?)`,
+        VALUES ('event-1','u1','Milestone','2005-06-01','month','legacy','missing-category',NULL,NULL,'phase-1',?,?)`,
       args: [now, now]
     });
     await client.execute({
@@ -378,7 +378,6 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(data.story.phases[0]?.endDate, null);
     assert.equal(data.story.phases[0]?.categoryUnresolved, true);
     assert.equal(data.story.events[0]?.datePrecision, 'month');
-    assert.equal(data.story.events[0]?.dateApproximate, true);
     assert.equal(data.story.plans[0]?.targetDate, null);
     assert.equal(data.settings.reminders.schedules[0]?.pausedDueToDowngrade, true);
     assert.equal('prefs' in data.settings, false);

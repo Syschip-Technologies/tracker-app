@@ -44,8 +44,7 @@ export function isValidStoryDateValue(value: string, precision: StoryDatePrecisi
 
 export const storyDateInputSchema = z.object({
   value: z.string(),
-  precision: storyDatePrecisionSchema,
-  approximate: z.boolean().default(false)
+  precision: storyDatePrecisionSchema
 }).superRefine((input, ctx) => {
   if (!isValidStoryDateValue(input.value, input.precision)) {
     ctx.addIssue({ code: 'custom', path: ['value'], message: `Invalid ${input.precision} date` });
@@ -97,8 +96,8 @@ export function projectStoryDate(
 export function storyDatePossibleBounds(dateKey: string, precision: StoryDatePrecision) {
   const value = storyDateValueFromProjection(dateKey, precision);
   return {
-    earliest: projectStoryDate({ value, precision, approximate: false }, 'start'),
-    latest: projectStoryDate({ value, precision, approximate: false }, 'end')
+    earliest: projectStoryDate({ value, precision }, 'start'),
+    latest: projectStoryDate({ value, precision }, 'end')
   };
 }
 
@@ -116,53 +115,45 @@ function normalizeSeptember(label: string) {
 export function formatStoryDate(args: {
   date: string;
   precision?: StoryDatePrecision | null;
-  approximate?: boolean | null;
 }) {
   const precision = args.precision ?? 'day';
   const date = new Date(`${args.date}T00:00:00.000Z`);
-  const base = precision === 'year'
+  return precision === 'year'
     ? args.date.slice(0, 4)
     : precision === 'month'
       ? normalizeSeptember(monthFormatter.format(date))
       : normalizeSeptember(dayFormatter.format(date));
-  return args.approximate ? `Around ${base}` : base;
 }
 
 export function formatStoryDateInput(input: StoryDateInput) {
   return formatStoryDate({
     date: projectStoryDate(input, 'start'),
-    precision: input.precision,
-    approximate: input.approximate
+    precision: input.precision
   });
 }
 
 export function formatStoryPhaseRange(phase: {
   startDate: string;
   startDatePrecision?: StoryDatePrecision | null;
-  startDateApproximate?: boolean | null;
   endDate: string | null;
   endDatePrecision?: StoryDatePrecision | null;
-  endDateApproximate?: boolean | null;
 }) {
   const start = formatStoryDate({
     date: phase.startDate,
-    precision: phase.startDatePrecision,
-    approximate: phase.startDateApproximate
+    precision: phase.startDatePrecision
   });
   if (!phase.endDate) return `${start}–Present`;
   const end = formatStoryDate({
     date: phase.endDate,
-    precision: phase.endDatePrecision,
-    approximate: phase.endDateApproximate
+    precision: phase.endDatePrecision
   });
   return `${start}–${end}`;
 }
 
 export function isExactStoryAnniversary(args: {
   precision?: StoryDatePrecision | null;
-  approximate?: boolean | null;
 }) {
-  return (args.precision ?? 'day') === 'day' && !args.approximate;
+  return (args.precision ?? 'day') === 'day';
 }
 
 export function isStoryPhaseDefinitelyActiveOn(phase: {
