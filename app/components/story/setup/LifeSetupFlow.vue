@@ -90,6 +90,7 @@ const emit = defineEmits<{
 
 const recorder = useLifeSetupRecorder();
 const items = ref<StoryIngestionItem[]>(clonePlainData(props.draft.items));
+let knownReviewItemIds = new Set(props.draft.items.map((item) => item.id));
 const editingId = ref<string | null>(null);
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
@@ -157,9 +158,13 @@ watch([() => props.draft.id, () => props.draft.revision, () => props.draft.state
     const reconciled = reconcileLifeSetupReviewItems({
       localItems: items.value,
       serverItems: props.draft.items,
+      knownItemIds: knownReviewItemIds,
       replaceAll
     });
     items.value = reconciled.items;
+    if (replaceAll) knownReviewItemIds = new Set();
+    for (const item of props.draft.items) knownReviewItemIds.add(item.id);
+    if (editingId.value && !items.value.some((item) => item.id === editingId.value)) editingId.value = null;
     if (reconciled.newItemId) editingId.value = reconciled.newItemId;
   }
   queueMicrotask(() => { applyingServerDraft = false; });
@@ -262,10 +267,10 @@ function itemIssuesText(item: StoryIngestionItem): string {
 function removeItem(id: string) {
   const index = items.value.findIndex((item) => item.id === id);
   if (index !== -1) {
-    items.value.splice(index, 1);
     if (editingId.value === id) {
       editingId.value = null;
     }
+    items.value.splice(index, 1);
   }
 }
 

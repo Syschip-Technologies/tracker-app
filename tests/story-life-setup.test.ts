@@ -457,6 +457,7 @@ test('production review reconciliation applies same-length server issues without
   const reconciled = reconcileLifeSetupReviewItems({
     localItems: [localItem],
     serverItems: [{ ...serverItem, issues: ['unknown_date', 'relative_date_needs_context'] }],
+    knownItemIds: new Set([serverItem.id]),
     replaceAll: false
   });
   assert.equal(reconciled.items[0]?.title, 'New local title');
@@ -471,12 +472,36 @@ test('production review reconciliation opens a server-added row and replaces row
     startDate: null, endDate: null, phaseEndState: null, included: false, issues: ['unknown_date']
   };
   const added = { ...first, id: '28111111-1111-4111-8111-111111111111', canonicalId: '29111111-1111-4111-8111-111111111111', title: '' };
-  const merged = reconcileLifeSetupReviewItems({ localItems: [first], serverItems: [first, added], replaceAll: false });
+  const merged = reconcileLifeSetupReviewItems({
+    localItems: [first], serverItems: [first, added], knownItemIds: new Set([first.id]), replaceAll: false
+  });
   assert.equal(merged.items.length, 2);
   assert.equal(merged.newItemId, added.id);
-  const replaced = reconcileLifeSetupReviewItems({ localItems: [first], serverItems: [added], replaceAll: true });
+  const replaced = reconcileLifeSetupReviewItems({
+    localItems: [first], serverItems: [added], knownItemIds: new Set([first.id]), replaceAll: true
+  });
   assert.deepEqual(replaced.items.map((item) => item.id), [added.id]);
   assert.equal(replaced.newItemId, null);
+});
+
+test('review reconciliation does not restore or edit a locally deleted known item from an older save response', () => {
+  const first: StoryIngestionItem = {
+    id: '51111111-1111-4111-8111-111111111111', canonicalId: '52111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'First', description: null, categoryId: null, eventDate: null,
+    startDate: null, endDate: null, phaseEndState: null, included: false, issues: ['unknown_date']
+  };
+  const second: StoryIngestionItem = {
+    ...first,
+    id: '53111111-1111-4111-8111-111111111111', canonicalId: '54111111-1111-4111-8111-111111111111', title: 'Second'
+  };
+  const reconciled = reconcileLifeSetupReviewItems({
+    localItems: [second],
+    serverItems: [first, second],
+    knownItemIds: new Set([first.id, second.id]),
+    replaceAll: false
+  });
+  assert.deepEqual(reconciled.items.map((item) => item.id), [second.id]);
+  assert.equal(reconciled.newItemId, null);
 });
 
 test('Add item request schema requires stable operation identity', () => {
