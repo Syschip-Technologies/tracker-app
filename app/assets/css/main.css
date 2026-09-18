@@ -201,6 +201,7 @@
   --auth-text: var(--color-slate-950);
   --auth-text-muted: var(--color-slate-600);
   --auth-text-faint: var(--color-slate-500);
+  --auth-placeholder: color-mix(in srgb, var(--auth-text-faint) 76%, var(--auth-surface));
   --auth-error: var(--color-red-600);
   --auth-error-soft: color-mix(in srgb, var(--color-red-500) 9%, white);
   --auth-success: var(--color-emerald-700);
