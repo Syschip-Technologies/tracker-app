@@ -59,7 +59,7 @@ async function submitSetup(path: InitialSetupPath) {
         </p>
         <p
           v-if="exampleVisible"
-          class="text-pretty text-right leading-relaxed text-muted"
+          class="w-fit max-w-full rounded-md border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] px-2.5 py-1.5 text-left leading-relaxed text-[color:var(--app-soft-primary-text)]"
           :class="props.mobile ? 'text-xs sm:text-sm' : 'text-sm'"
         >
           The timeline below shows an illustrative example.

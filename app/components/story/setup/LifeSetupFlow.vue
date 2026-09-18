@@ -475,17 +475,18 @@ watch(sourceKind, async (kind) => {
 <template>
   <div
     class="flex h-full min-h-0 flex-col ph-no-capture"
-    :class="props.mobile ? 'bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]' : 'bg-[color:var(--habit-modal-flat-bg)] text-default'"
+    :class="props.mobile ? 'bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]' : 'bg-[color:var(--app-modal-shell-bg)] text-default'"
     data-private="life-setup"
   >
     <div class="relative shrink-0 overflow-hidden">
-      <header v-if="!props.mobile" class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
+      <header v-if="!props.mobile" class="relative flex h-16 items-center justify-center border-b border-default bg-default px-5">
         <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Story View Setup</h2>
-        <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
+        <div class="absolute right-5 top-1/2 -translate-y-1/2">
           <UButton
-            class="mobile-icon-button mobile-icon-button--close"
-            color="error"
+            class="shrink-0 rounded-full"
+            color="neutral"
             variant="soft"
+            size="sm"
             square
             icon="i-lucide-x"
             aria-label="Close Story View Setup"
@@ -497,36 +498,50 @@ watch(sourceKind, async (kind) => {
 
       <nav
         aria-label="Setup steps"
-        class="border-b px-4 py-2.5 sm:px-5"
-        :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]' : 'border-default/70 bg-[color:var(--habit-modal-flat-bg)]'"
+        class="border-b py-2.5"
+        :class="props.mobile
+          ? 'border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)]'
+          : 'border-default bg-elevated/50 px-5'"
       >
-        <ol class="mx-auto flex w-fit max-w-full items-center justify-center gap-3">
+        <ol class="mx-auto flex w-fit max-w-full items-center justify-center gap-2">
           <li>
             <button
               type="button"
-              class="flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-              :class="[step === 'share' ? 'bg-primary/15 text-primary' : 'text-default hover:bg-elevated', props.mobile ? 'min-h-11' : 'min-h-9']"
+              class="group flex items-center justify-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+              :class="[step === 'share' ? 'text-highlighted' : 'text-muted hover:text-default', props.mobile ? 'min-h-11' : 'min-h-9']"
               :aria-current="step === 'share' ? 'step' : undefined"
               @click="goToShare"
             >
-              <span class="grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-bold" :class="step === 'share' ? 'border-primary bg-primary text-inverted' : 'border-primary/60 bg-primary/15 text-primary'">
+              <span
+                class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
+                :class="step === 'share'
+                  ? 'border-primary bg-primary text-inverted ring-4 ring-primary/10'
+                  : 'border-primary/60 bg-primary/15 text-primary'"
+              >
                 <UIcon v-if="step === 'review'" name="i-lucide-check" class="size-3" />
                 <span v-else>1</span>
               </span>
               <span>Share</span>
             </button>
           </li>
-          <li aria-hidden="true" class="h-px w-8 shrink-0 bg-default/70 sm:w-12" />
+          <li aria-hidden="true" class="h-px w-8 shrink-0 sm:w-12" :class="step === 'review' ? 'bg-primary/60' : props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-default'" />
           <li>
             <button
               type="button"
-              class="flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
-              :class="[step === 'review' ? 'bg-primary/15 text-primary' : canReuseReview ? 'text-default hover:bg-elevated' : 'text-muted', props.mobile ? 'min-h-11' : 'min-h-9']"
+              class="group flex items-center justify-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
+              :class="[step === 'review' ? 'text-highlighted' : canReuseReview ? 'text-muted hover:text-default' : 'text-muted opacity-60', props.mobile ? 'min-h-11' : 'min-h-9']"
               :disabled="!canReuseReview"
               :aria-current="step === 'review' ? 'step' : undefined"
               @click="goToReview"
             >
-              <span class="grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-bold" :class="step === 'review' ? 'border-primary bg-primary text-inverted' : 'border-default bg-default text-muted'">2</span>
+              <span
+                class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
+                :class="step === 'review'
+                  ? 'border-primary bg-primary text-inverted ring-4 ring-primary/10'
+                  : props.mobile
+                    ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-muted)]'
+                    : 'border-default bg-default text-muted'"
+              >2</span>
               <span>Review</span>
             </button>
           </li>
@@ -534,7 +549,10 @@ watch(sourceKind, async (kind) => {
       </nav>
     </div>
 
-    <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5">
+    <main
+      class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      :class="props.mobile ? 'px-[var(--mobile-page-x)] py-4' : 'px-5 py-6'"
+    >
       <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
@@ -546,9 +564,9 @@ watch(sourceKind, async (kind) => {
       </div>
 
       <div v-else-if="step === 'share'" class="mx-auto flex w-full max-w-xl flex-col gap-0">
-        <div class="space-y-2.5 pb-6">
-          <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
-          <div class="w-full sm:w-56">
+        <div class="space-y-2 pb-5">
+          <label class="block text-sm font-semibold text-highlighted">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
+          <div :class="props.mobile ? 'w-full' : 'w-56 max-w-full'">
             <DatePopoverPicker
               v-model="birthDateDraft"
               min="1900-01-01"
@@ -563,19 +581,19 @@ watch(sourceKind, async (kind) => {
           <p v-if="birthDateError" class="text-xs text-error" aria-live="polite">{{ birthDateError }}</p>
         </div>
 
-        <div class="h-px w-full bg-[color:var(--home-panel-divider,var(--ui-border))]" />
+        <div class="h-px w-full" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-default'" />
 
-        <div class="space-y-2.5 pt-6">
+        <div class="space-y-3 pt-5">
           <div class="space-y-1.5">
-            <label class="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">Share your story</label>
+            <label class="block text-sm font-semibold text-highlighted">Share your story</label>
             <p class="text-sm leading-relaxed text-muted">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate years or timeframes work fine.</p>
           </div>
 
-          <div v-if="!props.mobile" class="mx-auto flex h-9 w-max items-center gap-1 rounded-full border border-default/70 bg-default/90 p-0.5" role="radiogroup" aria-label="How to share">
+          <div v-if="!props.mobile" class="mx-auto flex h-10 w-max items-center gap-1 rounded-lg bg-elevated p-1 ring-1 ring-default" role="radiogroup" aria-label="How to share">
             <button
               type="button"
-              class="inline-flex h-full items-center rounded-full px-3.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              :class="sourceKind === 'life_setup_audio' ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'bg-transparent text-muted hover:text-default'"
+              class="inline-flex h-full items-center rounded-md px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :class="sourceKind === 'life_setup_audio' ? 'bg-primary text-inverted shadow-xs' : 'bg-transparent text-muted hover:text-default'"
               role="radio"
               :aria-checked="sourceKind === 'life_setup_audio'"
               @click="sourceKind = 'life_setup_audio'"
@@ -584,8 +602,8 @@ watch(sourceKind, async (kind) => {
             </button>
             <button
               type="button"
-              class="inline-flex h-full items-center rounded-full px-3.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              :class="sourceKind === 'life_setup_text' ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'bg-transparent text-muted hover:text-default'"
+              class="inline-flex h-full items-center rounded-md px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :class="sourceKind === 'life_setup_text' ? 'bg-primary text-inverted shadow-xs' : 'bg-transparent text-muted hover:text-default'"
               role="radio"
               :aria-checked="sourceKind === 'life_setup_text'"
               @click="sourceKind = 'life_setup_text'"
@@ -605,11 +623,19 @@ watch(sourceKind, async (kind) => {
               class="w-full ph-no-capture"
               placeholder="Rough notes or bullet points work fine — doesn't need to be exact or neat…"
               aria-label="Memories and periods from your life"
-              :ui="{ base: 'rounded-md border-0 !border-transparent !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-0 focus:!border-transparent focus:outline-none focus:ring-0 focus-visible:!ring-0' }"
+              :ui="{ base: props.mobile
+                ? 'rounded-md border border-[color:var(--mobile-ledger-border)] !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-primary focus:outline-none focus:ring-0 focus-visible:!ring-0'
+                : 'rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none placeholder:text-muted focus:border-primary focus:ring-1 focus:ring-primary/25' }"
             />
             <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
           </div>
-          <div v-else class="relative rounded-md border border-default/70 bg-[color:var(--mobile-ledger-field)] p-6 text-center">
+          <div
+            v-else
+            class="relative rounded-md border p-5 text-center sm:p-6"
+            :class="props.mobile
+              ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
+              : 'border-default bg-elevated/60'"
+          >
             <div class="absolute right-3.5 top-3 text-right text-xs leading-tight text-muted">
               <span class="font-normal tabular-nums text-muted">10:00</span>
               <span class="block text-xs text-muted">Limit</span>
@@ -641,9 +667,9 @@ watch(sourceKind, async (kind) => {
       </div>
 
       <div v-else class="mx-auto w-full max-w-2xl space-y-4">
-        <div class="border-b border-default/70 pb-4">
+        <div class="border-b pb-4" :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'">
           <div class="min-w-0 max-w-xl">
-            <h3 class="font-display text-xl font-semibold text-highlighted">Choose what belongs in My Story</h3>
+            <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Choose what belongs in My Story</h3>
             <p class="mt-1 text-sm leading-6 text-muted">Review the suggested memories and phases. Edit anything that needs context, then add only the items you want.</p>
           </div>
         </div>
@@ -653,7 +679,12 @@ watch(sourceKind, async (kind) => {
           <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
         </UAlert>
 
-        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md bg-elevated/70 px-3.5 py-2.5 text-xs ring-1 ring-default">
+        <div
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md px-3.5 py-2.5 text-xs"
+          :class="props.mobile
+            ? 'border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
+            : 'bg-elevated/70 ring-1 ring-default'"
+        >
           <div class="flex items-center gap-2.5">
             <button
               type="button"
@@ -665,7 +696,9 @@ watch(sourceKind, async (kind) => {
                 ? 'border-primary bg-primary text-inverted shadow-xs'
                 : selectedCount > 0
                   ? 'border-primary bg-primary/20 text-primary shadow-xs'
-                  : 'border-default/80 bg-default/40 text-transparent hover:border-default'"
+                  : props.mobile
+                    ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-transparent'
+                    : 'border-default/80 bg-default/40 text-transparent hover:border-default'"
               @click="toggleSelectAll"
             >
               <UIcon v-if="allSelected" name="i-lucide-check" class="size-3.5 stroke-[2.5]" />
@@ -738,19 +771,19 @@ watch(sourceKind, async (kind) => {
           <article
             v-for="item in sortedItems"
             :key="item.id"
-            class="group relative rounded-md border bg-[color:var(--mobile-ledger-field)] transition-[border-color,background-color,opacity] duration-150"
+            class="group relative rounded-md border transition-[border-color,background-color] duration-150"
             :class="[
-              props.mobile ? 'p-3.5' : 'p-4',
+              props.mobile
+                ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3.5 shadow-[var(--mobile-ledger-shadow)]'
+                : 'border-default bg-elevated/45 p-4',
               editingId === item.id
                 ? 'border-primary/50 ring-1 ring-primary/30'
-                : item.included
-                  ? 'border-default/70 hover:border-default/90'
-                  : 'border-default/40 opacity-55 hover:opacity-80'
+                : ''
             ]"
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
             <div class="grid grid-cols-[auto_minmax(0,1fr)]" :class="props.mobile ? 'gap-x-3' : 'gap-x-4'">
-              <div class="flex items-center justify-center">
+              <div class="flex items-start justify-center pt-0.5">
                 <button
                   type="button"
                   role="checkbox"
@@ -759,30 +792,32 @@ watch(sourceKind, async (kind) => {
                   class="relative flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all after:absolute after:-inset-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   :class="item.included
                     ? 'border-primary bg-primary text-inverted shadow-xs'
-                    : 'border-default/80 bg-default/40 text-transparent hover:border-default'"
+                    : props.mobile
+                      ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-transparent'
+                      : 'border-default/80 bg-default/40 text-transparent hover:border-default'"
                   @click.stop="item.included = !item.included"
                 >
                   <UIcon name="i-lucide-check" class="size-3.5 stroke-[2.5]" />
                 </button>
               </div>
 
-              <div class="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
+              <div class="min-w-0">
                 <h4 class="min-w-0 break-words font-semibold text-base leading-snug text-highlighted">
                   {{ item.title || 'Untitled proposal' }}
                 </h4>
 
                 <div
-                  class="inline-flex items-center gap-2 border border-default/70 bg-default/50 px-3 py-1.5 text-xs text-muted"
-                  :class="props.mobile ? 'w-full max-w-full flex-wrap rounded-md' : 'shrink-0 rounded-full'"
+                  class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"
                 >
                   <span class="inline-flex items-center gap-1">
                     <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 text-muted/80" />
                     <span>{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
                   </span>
-                  <span class="h-3.5 w-px bg-default/70" aria-hidden="true" />
-                  <time class="tabular-nums">{{ itemDateLabel(item) }}</time>
+                  <time class="inline-flex items-center gap-1 tabular-nums">
+                    <UIcon name="i-lucide-calendar-days" class="size-3 text-muted/80" />
+                    <span>{{ itemDateLabel(item) }}</span>
+                  </time>
                   <template v-if="itemCategory(item.categoryId)">
-                    <span class="h-3.5 w-px bg-default/70" aria-hidden="true" />
                     <span class="inline-flex items-center gap-1.5">
                       <span
                         v-if="itemCategory(item.categoryId)?.swatch"
@@ -803,7 +838,10 @@ watch(sourceKind, async (kind) => {
 
                 <div
                   v-if="item.sourceReference?.excerpt || (sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null)"
-                  class="mt-2 flex min-w-0 items-center gap-1.5 rounded-md bg-default/40 px-2.5 py-1 text-xs text-muted ring-1 ring-default/40"
+                  class="mt-2 flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs text-muted ring-1"
+                  :class="props.mobile
+                    ? 'bg-[color:var(--mobile-ledger-field)] ring-[var(--mobile-ledger-border)]'
+                    : 'bg-default/40 ring-default/40'"
                   :title="item.sourceReference?.excerpt"
                 >
                   <UIcon v-if="sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null" name="i-lucide-mic" class="size-3 shrink-0 text-primary" />
@@ -861,26 +899,32 @@ watch(sourceKind, async (kind) => {
               </div>
             </div>
 
-            <div v-if="editingId === item.id" class="mt-4 space-y-4.5 border-t border-default/70 pt-4" @input="refreshIssues(item)" @change="refreshIssues(item)">
+            <div
+              v-if="editingId === item.id"
+              class="mt-4 space-y-4 border-t pt-4"
+              :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'"
+              @input="refreshIssues(item)"
+              @change="refreshIssues(item)"
+            >
               <div>
-                <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">Title</label>
+                <label class="mb-2 block text-sm font-semibold text-highlighted">Title</label>
                 <UInput v-model="item.title" maxlength="120" class="w-full ph-no-capture" placeholder="Title" />
               </div>
 
               <div>
                 <div class="mb-2 flex items-center gap-1.5">
-                  <label class="block text-xs font-semibold uppercase tracking-wider text-muted">Kind</label>
+                  <label class="block text-sm font-semibold text-highlighted">Kind</label>
                   <UTooltip text="Memory: A single dated moment. Phase: A period or chapter with a date range." :content="{ side: 'top' }">
                     <span class="inline-flex cursor-pointer text-muted hover:text-highlighted transition-colors" tabindex="0" role="img" aria-label="Kind details">
                       <UIcon name="i-lucide-info" class="size-3.5" />
                     </span>
                   </UTooltip>
                 </div>
-                <div class="inline-flex rounded-lg bg-default/70 p-0.5 ring-1 ring-default">
+                <div class="inline-flex rounded-lg p-1 ring-1" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-field)] ring-[var(--mobile-ledger-border)]' : 'bg-default/70 ring-default'">
                   <UTooltip text="A single moment, milestone, or event that happened on a date." :content="{ side: 'top' }">
                     <button
                       type="button"
-                      class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      class="flex min-h-8 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                       :class="item.kind === 'memory' ? 'bg-primary text-inverted shadow-xs' : 'text-muted hover:text-highlighted'"
                       @click="requestKind(item, 'memory')"
                     >
@@ -891,7 +935,7 @@ watch(sourceKind, async (kind) => {
                   <UTooltip text="A continuous chapter, era, or period of life with a date range." :content="{ side: 'top' }">
                     <button
                       type="button"
-                      class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      class="flex min-h-8 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                       :class="item.kind === 'phase' ? 'bg-primary text-inverted shadow-xs' : 'text-muted hover:text-highlighted'"
                       @click="requestKind(item, 'phase')"
                     >
@@ -906,25 +950,25 @@ watch(sourceKind, async (kind) => {
               <template v-else>
                 <StorySetupDateField v-model="item.startDate" label="Start date" />
                 <div>
-                  <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">Phase end</label>
+                  <label class="mb-2 block text-sm font-semibold text-highlighted">Phase end</label>
                   <USelect :model-value="item.phaseEndState ?? undefined" :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]" value-key="value" label-key="label" class="w-fit min-w-36" @update:model-value="updatePhaseEndState(item, $event)" />
                 </div>
                 <StorySetupDateField v-if="item.phaseEndState === 'ended'" v-model="item.endDate" label="End date" />
               </template>
 
               <div>
-                <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">Category</label>
+                <label class="mb-2 block text-sm font-semibold text-highlighted">Category</label>
                 <div class="w-fit min-w-48 max-w-xs">
                   <StoryCategoryPicker v-model="item.categoryId" />
                 </div>
               </div>
 
               <div>
-                <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">Description</label>
+                <label class="mb-2 block text-sm font-semibold text-highlighted">Description</label>
                 <UTextarea :model-value="item.description ?? ''" maxlength="2000" :rows="3" autoresize class="w-full ph-no-capture" placeholder="Add additional details or memories..." @update:model-value="updateDescription(item, $event)" />
               </div>
 
-              <div class="flex items-center justify-end gap-2.5 border-t border-default/70 pt-3.5">
+              <div class="flex items-center justify-end gap-2.5 border-t pt-3.5" :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'">
                 <UButton
                   variant="soft"
                   color="neutral"
@@ -938,8 +982,8 @@ watch(sourceKind, async (kind) => {
                   Cancel
                 </UButton>
                 <UButton
-                  variant="soft"
-                  color="neutral"
+                  variant="solid"
+                  color="primary"
                   size="xs"
                   class="!py-2 px-2.5"
                   :class="props.mobile ? 'min-h-11' : ''"
@@ -970,8 +1014,10 @@ watch(sourceKind, async (kind) => {
     </main>
 
     <footer
-      class="flex flex-col gap-2 px-4 py-3 sm:px-5 pb-[max(12px,var(--native-safe-area-bottom,0px))]"
-      :class="props.mobile ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)]' : 'border-t border-default/70 bg-default/95'"
+      class="flex flex-col gap-2"
+      :class="props.mobile
+        ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
+        : 'border-t border-default bg-default px-5 py-4'"
     >
       <div class="flex w-full gap-2" :class="props.mobile ? 'flex-col items-stretch' : 'items-center justify-between'">
         <div class="flex min-w-0 items-center gap-2">
