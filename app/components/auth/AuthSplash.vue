@@ -37,18 +37,17 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div v-else class="auth-splash-actions mt-auto w-[min(100%,24rem)] text-center">
+      <div v-else class="auth-splash-actions mt-auto mb-[clamp(2.5rem,9vh,6rem)] flex w-[min(100%,24rem)] flex-col items-center text-center [@media(max-height:680px)]:mb-8">
         <UButton
-          block
           color="neutral"
           variant="solid"
           size="xl"
-          class="min-h-[3.25rem] rounded-[0.9rem] !bg-white text-sm font-bold !text-blue-800 sm:text-base"
+          class="min-h-[3.125rem] min-w-44 justify-center px-8 rounded-[0.9rem] !bg-white text-center text-sm font-bold !text-blue-800 shadow-md sm:text-base"
           @click="emit('start')"
         >
           Get Started
         </UButton>
-        <p class="mt-[0.7rem] text-[13px] text-white/70 sm:text-sm">
+        <p class="mt-1 text-[13px] text-white/70 sm:text-sm">
           Already have an account?
           <UButton color="neutral" variant="link" class="-ml-1.5 min-h-11 !px-1.5 text-[13px] font-bold !text-white sm:text-sm" @click="emit('signIn')">
             Sign in

@@ -29,7 +29,7 @@ test('platform preference defaults remain independent', () => {
   const defaults = userPreferencesSchema.parse({})
   assert.equal(defaults.journalCardStatusColoringMode, 'dots')
   assert.equal(defaults.mobileJournalCardStatusColoringMode, 'tint')
-  assert.equal(defaults.mobileStoryProgressMode, 'life')
+  assert.equal(defaults.mobileStoryProgressMode, 'none')
   assert.equal(defaults.journalFontSizeWeb, 16)
   assert.equal(defaults.journalFontSizeMobile, 16)
   assert.deepEqual(userPreferencesPatchSchema.parse({ journalFontSizeWeb: 10 }), { journalFontSizeWeb: 10 })

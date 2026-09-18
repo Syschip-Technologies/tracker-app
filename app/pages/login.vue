@@ -750,7 +750,7 @@ watch(activeTab, () => {
           root: 'flex w-full flex-col',
           list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
           indicator: 'hidden',
-          trigger: 'min-h-10 flex-1 !rounded-[10px] px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:bg-[var(--auth-tab-active-bg)] data-[state=active]:text-[var(--auth-tab-active-text)] data-[state=active]:shadow-[0_2px_7px_rgb(15_23_42/0.14)] sm:text-sm'
+          trigger: 'min-h-10 flex-1 !rounded-[10px] border border-transparent px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:border-[var(--auth-primary)] data-[state=active]:bg-[var(--auth-primary-soft)] data-[state=active]:text-[var(--auth-primary)] data-[state=active]:shadow-none sm:text-sm'
         }"
       />
 
@@ -795,7 +795,7 @@ watch(activeTab, () => {
             :separator="providers.length ? authFormSeparator : undefined"
             :schema="signInSchema"
             :validate-on="authFormValidateOn"
-            :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'xl', class: authPrimaryButtonClass }"
+            :submit="{ label: 'Sign in', loading, loadingIcon: 'i-lucide-circle-dashed', color: 'primary', variant: 'solid', size: 'xl', class: authPrimaryButtonClass }"
             @submit="handleSignIn"
             @input="handleFormInput($event, 'signin')"
             @update:model-value="handleEmailUpdate"
@@ -843,6 +843,7 @@ watch(activeTab, () => {
                   size="xl"
                   :loading="loading"
                   :class="authPrimaryButtonClass"
+                  loading-icon="i-lucide-circle-dashed"
                 >
                   Create account
                 </UButton>

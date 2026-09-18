@@ -196,7 +196,7 @@ const userPreferencesShape = z.object({
   storyBirthDate: dateKeySchema.nullable().default(null),
   storyTimeZone: z.string().min(1).max(64).nullable().default(null),
   storyShowStats: z.boolean().default(true),
-  mobileStoryProgressMode: mobileStoryProgressModeSchema.default('life'),
+  mobileStoryProgressMode: mobileStoryProgressModeSchema.default('none'),
   storyLifeExpectancyYears: z.number().int().min(40).max(130).default(80),
   storyDescriptionDisplayMode: storyDescriptionDisplayModeSchema.default('both'),
   storyCardAccentMode: storyCardAccentModeSchema.default('tint'),

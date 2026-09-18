@@ -40,7 +40,7 @@ const props = withDefaults(defineProps<{
   error: null,
   example: false,
   showStats: true,
-  progressMode: 'life',
+  progressMode: 'none',
   cardAccentMode: 'tint',
   lifeSetupAvailable: false,
   lifeSetupResume: false,
@@ -403,11 +403,6 @@ onBeforeUnmount(() => {
             mobile
           />
         </div>
-        <div v-if="example" class="mobile-group mx-[var(--mobile-page-x)] mt-4 flex items-center gap-3 px-3.5 py-3">
-          <UIcon name="i-lucide-info" class="size-4 shrink-0 text-primary" aria-hidden="true" />
-          <p class="min-w-0 flex-1 text-[13px] leading-snug text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
-          <UButton color="neutral" variant="soft" size="xs" label="Hide" class="shrink-0 rounded-full" @click="emit('dismissExample')" />
-        </div>
         <MobileStoryTimeline v-if="hasStoryItems && rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="timelineBirthDate" :today-date="today" :show-birth-marker="!!birthDate" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" />
         <div v-else-if="!showLifeSetupInvitation" class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center py-10 text-center">
           <span class="grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-waypoints" class="size-6" /></span>
@@ -432,17 +427,6 @@ onBeforeUnmount(() => {
       :avoid-tab-bar="false"
       roomy-bottom
     >
-      <UButton
-        v-if="lifeSetupAvailable || lifeSetupResume"
-        block
-        color="neutral"
-        variant="soft"
-        icon="i-lucide-sparkles"
-        class="mt-2 min-h-11 justify-center rounded-md"
-        @click="openLifeSetup"
-      >
-        {{ lifeSetupResume ? 'Continue Life Setup' : 'Life Setup' }}
-      </UButton>
       <div
         class="mt-2 grid min-h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
       >
