@@ -1565,7 +1565,7 @@ test('weekly review distinguishes journal text, media-only days, additions, and 
     await db.client.execute({ sql: `INSERT INTO story_events
       (id,user_id,title,event_date,event_date_precision,category,color_key,revision,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?)`, args: [
-      'event-1', userId, 'Backdated event', '1980-01-02', 'year', 'none', 'violet', 1,
+      'event-1', userId, 'Backdated event', '1980-01-02', 'month', 'none', 'violet', 1,
       '2026-09-10T12:00:00.000Z', '2026-09-10T12:00:00.000Z'
     ] })
     for (let index = 0; index < 11; index += 1) {
@@ -1664,7 +1664,7 @@ test('weekly review distinguishes journal text, media-only days, additions, and 
     const mediaOnly = review.chronology.find(item => item.ref.kind === 'journal-day' && item.ref.id === '2026-09-07')
     assert.deepEqual(mediaOnly?.media.map(item => item.id), ['stored-video'])
     const coarseStory = review.chronology.find(item => item.ref.kind === 'story-event' && item.ref.id === 'event-1')
-    assert.equal(coarseStory?.datePrecision, 'year')
+    assert.equal(coarseStory?.datePrecision, 'month')
     assert.equal(review.chronology.some(item => item.ref.kind === 'journal-day' && item.ref.id === '2026-09-08'), true)
     const saved = await saveWeeklyReviewReflection(userId, {
       weekStart: review.weekStart, note: 'The Tuesday entry mattered.',

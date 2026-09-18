@@ -1020,7 +1020,7 @@ watch(
 
                   <div class="space-y-4">
                     <div>
-                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" date-picker-class="w-36" :allow-unknown="false" :max-date="todayKey()" />
+                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="false" :max-date="todayKey()" />
                     </div>
                     <div>
                       <div class="mb-2 flex items-center justify-end">
@@ -1033,7 +1033,7 @@ watch(
                         </label>
                       </div>
                       <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
-                        <StorySetupDateField v-model="endDateInput" label="End" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" date-picker-class="w-36" :allow-unknown="false" :max-date="todayKey()" />
+                        <StorySetupDateField v-model="endDateInput" label="End" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="false" :max-date="todayKey()" />
                       </div>
                     </div>
                   </div>

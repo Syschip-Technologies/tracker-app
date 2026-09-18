@@ -16,7 +16,7 @@ media/
 - Both JSON files identify `format: "all-my-days-export"` and `schemaVersion: 3`.
 - `snapshotAt` is the revision-verified snapshot time. `generatedAt` is when the package manifest was generated.
 - Dates use `YYYY-MM-DD`; timestamps are ISO 8601 strings with an offset.
-- Story dates retain their declared day, month, or year precision. The stored date is the canonical projection of that period; readers must use its precision rather than present a projected month or day as user-supplied.
+- Story dates retain their declared day or month precision. The stored date is the canonical projection of that period; readers must use its precision rather than present a projected day as user-supplied.
 - IDs are opaque stable identifiers within the archive. Relationships use these IDs rather than filenames or array positions.
 - Arrays have deterministic product ordering: journal entries are chronological; nested media IDs preserve their saved order; other collections are ordered by their stable product keys.
 - `null`, zero and an empty array are distinct and must be preserved.
@@ -56,4 +56,4 @@ The Markdown file renders saved journal entries chronologically with date headin
 
 ## Compatibility and future import
 
-Version 3 removes Story date approximation flags from version 2. Day, month, and year precision remain explicit. Readers must reject a different `format` and may reject unsupported schema versions. They may ignore future additive fields, but must not reinterpret an existing field. Removing a field, changing its type or semantics, changing relationship identity, or changing null/zero behavior requires a new schema version and an explicit migration/import mapper. Internal schema changes must be absorbed by the export mapper without altering v3.
+Version 3 removes Story date approximation flags and year-only precision from version 2. Day and month precision remain explicit. Readers must reject a different `format` and may reject unsupported schema versions. They may ignore future additive fields, but must not reinterpret an existing field. Removing a field, changing its type or semantics, changing relationship identity, or changing null/zero behavior requires a new schema version and an explicit migration/import mapper. Internal schema changes must be absorbed by the export mapper without altering v3.

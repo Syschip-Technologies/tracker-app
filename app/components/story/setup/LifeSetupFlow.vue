@@ -520,8 +520,8 @@ watch(sourceKind, async (kind) => {
           <li>
             <button
               type="button"
-              class="group flex items-center justify-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-              :class="[step === 'share' ? 'text-highlighted' : 'text-muted hover:text-default', props.mobile ? 'min-h-11' : 'min-h-9']"
+              class="group flex items-center justify-center gap-2 rounded-md px-2.5 py-1.5 font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+              :class="[step === 'share' ? 'text-highlighted' : 'text-muted hover:text-default', props.mobile ? 'min-h-11 text-[13px]' : 'min-h-9 text-sm']"
               :aria-current="step === 'share' ? 'step' : undefined"
               @click="goToShare"
             >
@@ -541,8 +541,8 @@ watch(sourceKind, async (kind) => {
           <li>
             <button
               type="button"
-              class="group flex items-center justify-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
-              :class="[step === 'review' ? 'text-highlighted' : canReuseReview ? 'text-muted hover:text-default' : 'text-muted opacity-60', props.mobile ? 'min-h-11' : 'min-h-9']"
+              class="group flex items-center justify-center gap-2 rounded-md px-2.5 py-1.5 font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
+              :class="[step === 'review' ? 'text-highlighted' : canReuseReview ? 'text-muted hover:text-default' : 'text-muted opacity-60', props.mobile ? 'min-h-11 text-[13px]' : 'min-h-9 text-sm']"
               :disabled="!canReuseReview"
               :aria-current="step === 'review' ? 'step' : undefined"
               @click="goToReview"
@@ -564,12 +564,12 @@ watch(sourceKind, async (kind) => {
 
     <main
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-      :class="props.mobile ? 'px-[var(--mobile-page-x)] py-4' : 'px-5 py-6'"
+      :class="props.mobile ? 'px-[var(--mobile-page-x)] py-3.5' : 'px-5 py-6'"
     >
       <div v-if="props.mobile && editingItem" class="mx-auto w-full max-w-xl space-y-4">
         <div class="space-y-1.5 border-b border-[color:var(--mobile-ledger-divider)] pb-4">
-          <h3 class="font-display text-lg font-semibold text-highlighted">{{ editingTitle }}</h3>
-          <p class="text-sm leading-6 text-muted">Update the details, then choose Done to return to your review.</p>
+          <h3 class="font-display text-base font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ editingTitle }}</h3>
+          <p class="text-[13px] leading-5 text-[color:var(--mobile-ledger-muted)]">Update the details, then choose Done to return to your review.</p>
         </div>
         <div class="rounded-[var(--mobile-surface-radius)] bg-[color:var(--mobile-ledger-card)] p-4 shadow-[var(--mobile-ledger-shadow)]">
           <LifeSetupItemEditor
@@ -592,15 +592,15 @@ watch(sourceKind, async (kind) => {
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
-          <h3 class="font-display text-xl font-semibold text-highlighted">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
-          <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-sm text-muted">Analyzing key moments and timeframes…</p>
+          <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
+          <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">Analyzing key moments and timeframes…</p>
         </div>
         <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>
       </div>
 
       <div v-else-if="step === 'share'" class="mx-auto flex w-full max-w-xl flex-col gap-0">
-        <div class="space-y-2 pb-5">
-          <label class="block font-semibold text-highlighted" :class="props.mobile ? 'text-sm' : 'text-sm'">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
+        <div class="space-y-2" :class="props.mobile ? 'pb-4' : 'pb-5'">
+          <label class="block font-semibold text-highlighted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
           <div :class="props.mobile ? 'w-full' : 'w-56 max-w-full'">
             <DatePopoverPicker
               v-model="birthDateDraft"
@@ -618,10 +618,10 @@ watch(sourceKind, async (kind) => {
 
         <div class="h-px w-full" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-[color:var(--ui-border)]'" />
 
-        <div class="space-y-3 pt-5">
+        <div class="space-y-3" :class="props.mobile ? 'pt-4' : 'pt-5'">
           <div class="space-y-1.5">
             <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
-            <p class="text-sm leading-6 text-muted">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Years or broader timeframes work fine.</p>
+            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Month-level dates work well, and you can review anything that needs a more specific date.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-10 w-max items-center gap-1 rounded-lg bg-elevated p-1 ring-1 ring-default" role="radiogroup" aria-label="How to share">
@@ -675,7 +675,7 @@ watch(sourceKind, async (kind) => {
               <span class="font-normal tabular-nums text-muted">10:00</span>
               <span class="block text-xs text-muted">Limit</span>
             </div>
-            <p class="font-display text-3xl font-bold tabular-nums text-highlighted">{{ Math.floor(recorder.elapsedMs.value / 60000) }}:{{ String(Math.floor((recorder.elapsedMs.value % 60000) / 1000)).padStart(2, '0') }}</p>
+            <p class="font-display font-bold tabular-nums text-highlighted" :class="props.mobile ? 'text-2xl' : 'text-3xl'">{{ Math.floor(recorder.elapsedMs.value / 60000) }}:{{ String(Math.floor((recorder.elapsedMs.value % 60000) / 1000)).padStart(2, '0') }}</p>
             <div class="mt-4 flex flex-wrap justify-center gap-2">
               <AppButton v-if="recorder.status.value === 'idle'" tone="primary" :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : ''" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
                 <UIcon name="i-lucide-mic" class="size-4" />
@@ -705,7 +705,7 @@ watch(sourceKind, async (kind) => {
         <div class="border-b pb-4" :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'">
           <div class="min-w-0 max-w-xl">
             <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Choose what belongs in My Story</h3>
-            <p class="mt-1 text-sm leading-6 text-muted">Review the suggested memories and phases. Edit anything that needs context, then add only the items you want.</p>
+            <p class="mt-1 text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Review the suggested memories and phases. Edit anything that needs context, then add only the items you want.</p>
           </div>
         </div>
 
@@ -717,7 +717,7 @@ watch(sourceKind, async (kind) => {
         <div
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md px-3.5"
           :class="props.mobile
-            ? 'border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] py-2.5 text-sm shadow-[var(--mobile-ledger-shadow)]'
+            ? 'border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] py-2.5 text-[13px] shadow-[var(--mobile-ledger-shadow)]'
             : 'bg-elevated/70 ring-1 ring-default py-2.5 text-xs'"
         >
           <div class="flex items-center gap-2.5">
@@ -768,7 +768,7 @@ watch(sourceKind, async (kind) => {
               icon="i-lucide-plus"
               label="Add memory"
               class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
-              :class="props.mobile ? 'min-h-11 w-full px-4 text-sm font-medium' : 'px-3 py-1.5 text-xs font-medium'"
+              :class="props.mobile ? 'min-h-11 w-full px-4 text-[13px] font-semibold' : 'px-3 py-1.5 text-xs font-medium'"
               :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
               :loading="props.addingKind === 'memory'"
               @click="emit('add-item', 'memory')"
@@ -781,7 +781,7 @@ watch(sourceKind, async (kind) => {
               icon="i-lucide-plus"
               label="Add phase"
               class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
-              :class="props.mobile ? 'min-h-11 w-full px-4 text-sm font-medium' : 'px-3 py-1.5 text-xs font-medium'"
+              :class="props.mobile ? 'min-h-11 w-full px-4 text-[13px] font-semibold' : 'px-3 py-1.5 text-xs font-medium'"
               :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
               :loading="props.addingKind === 'phase'"
               @click="emit('add-item', 'phase')"
@@ -804,7 +804,7 @@ watch(sourceKind, async (kind) => {
             ]"
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
-            <div class="grid grid-cols-[auto_minmax(0,1fr)] p-4 sm:p-5" :class="props.mobile ? 'gap-x-3' : 'gap-x-4'">
+            <div class="grid grid-cols-[auto_minmax(0,1fr)]" :class="props.mobile ? 'gap-x-3 p-3.5' : 'gap-x-4 p-4 sm:p-5'">
               <div class="flex items-start justify-center pt-0.5">
                 <UCheckbox
                   v-model="item.included"
@@ -815,7 +815,7 @@ watch(sourceKind, async (kind) => {
               </div>
 
               <div class="min-w-0">
-                <h4 class="min-w-0 break-words font-semibold text-base leading-snug text-highlighted">
+                <h4 class="min-w-0 break-words font-display leading-snug text-highlighted" :class="props.mobile ? 'text-[15px] font-extrabold' : 'text-base font-semibold'">
                   {{ item.title || 'Untitled proposal' }}
                 </h4>
 
@@ -845,7 +845,7 @@ watch(sourceKind, async (kind) => {
               </div>
 
               <div class="col-start-2 min-w-0">
-                <p v-if="item.description" class="mt-3 text-sm leading-relaxed text-muted">
+                <p v-if="item.description" class="mt-3 leading-relaxed text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">
                   {{ item.description }}
                 </p>
 
@@ -876,7 +876,7 @@ watch(sourceKind, async (kind) => {
                     color="error"
                     :size="props.mobile ? 'sm' : 'xs'"
                     icon="i-lucide-trash-2"
-                    :class="props.mobile ? 'min-h-11 px-3.5 text-sm font-medium' : '!py-2 px-2.5 text-xs font-medium'"
+                    :class="props.mobile ? 'min-h-11 px-3.5 text-[13px] font-semibold' : '!py-2 px-2.5 text-xs font-medium'"
                     aria-label="Delete proposal"
                     @click.stop="removeItem(item.id)"
                   >
@@ -887,7 +887,7 @@ watch(sourceKind, async (kind) => {
                     color="neutral"
                     :size="props.mobile ? 'sm' : 'xs'"
                     icon="i-lucide-square-pen"
-                    :class="props.mobile ? 'min-h-11 px-3.5 text-sm font-medium' : '!py-2 px-2.5 text-xs font-medium'"
+                    :class="props.mobile ? 'min-h-11 px-3.5 text-[13px] font-semibold' : '!py-2 px-2.5 text-xs font-medium'"
                     aria-label="Edit proposal"
                     @click="editingId = item.id"
                   >
@@ -915,7 +915,8 @@ watch(sourceKind, async (kind) => {
 
       <div
         v-if="props.error"
-        class="mx-auto mt-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-sm text-error"
+        class="mx-auto mt-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-error"
+        :class="props.mobile ? 'text-[13px]' : 'text-sm'"
         role="alert"
         aria-live="assertive"
       >

@@ -1,12 +1,11 @@
 import { z } from 'zod';
 
-export const STORY_DATE_PRECISIONS = ['day', 'month', 'year'] as const;
+export const STORY_DATE_PRECISIONS = ['day', 'month'] as const;
 export const storyDatePrecisionSchema = z.enum(STORY_DATE_PRECISIONS);
 export type StoryDatePrecision = z.infer<typeof storyDatePrecisionSchema>;
 
 const DAY_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONTH_KEY_PATTERN = /^(\d{4})-(\d{2})$/;
-const YEAR_KEY_PATTERN = /^(\d{4})$/;
 
 function daysInMonth(year: number, month: number) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -17,11 +16,6 @@ function isValidYear(year: number) {
 }
 
 export function isValidStoryDateValue(value: string, precision: StoryDatePrecision) {
-  if (precision === 'year') {
-    const match = YEAR_KEY_PATTERN.exec(value);
-    return !!match && isValidYear(Number(match[1]));
-  }
-
   if (precision === 'month') {
     const match = MONTH_KEY_PATTERN.exec(value);
     if (!match) return false;
@@ -57,7 +51,6 @@ export type StoryDateBoundary = 'start' | 'event' | 'end';
 
 export function storyDateValueFromProjection(dateKey: string, precision: StoryDatePrecision): string {
   if (!isValidStoryDateValue(dateKey, 'day')) throw new Error('Invalid projected Story date');
-  if (precision === 'year') return dateKey.slice(0, 4);
   if (precision === 'month') return dateKey.slice(0, 7);
   return dateKey;
 }
@@ -77,16 +70,10 @@ export function projectStoryDate(
     projected = boundary === 'end'
       ? `${parsed.value}-${String(daysInMonth(year!, month!)).padStart(2, '0')}`
       : `${parsed.value}-01`;
-  } else {
-    projected = boundary === 'end' ? `${parsed.value}-12-31` : `${parsed.value}-01-01`;
   }
 
   if (boundary === 'end' && acceptedCurrentDay && projected > acceptedCurrentDay) {
-    const periodStart = parsed.precision === 'year'
-      ? `${parsed.value}-01-01`
-      : parsed.precision === 'month'
-        ? `${parsed.value}-01`
-        : parsed.value;
+    const periodStart = parsed.precision === 'month' ? `${parsed.value}-01` : parsed.value;
     if (periodStart <= acceptedCurrentDay) projected = acceptedCurrentDay;
   }
 
@@ -118,11 +105,9 @@ export function formatStoryDate(args: {
 }) {
   const precision = args.precision ?? 'day';
   const date = new Date(`${args.date}T00:00:00.000Z`);
-  return precision === 'year'
-    ? args.date.slice(0, 4)
-    : precision === 'month'
-      ? normalizeSeptember(monthFormatter.format(date))
-      : normalizeSeptember(dayFormatter.format(date));
+  return precision === 'month'
+    ? normalizeSeptember(monthFormatter.format(date))
+    : normalizeSeptember(dayFormatter.format(date));
 }
 
 export function formatStoryDateInput(input: StoryDateInput) {
