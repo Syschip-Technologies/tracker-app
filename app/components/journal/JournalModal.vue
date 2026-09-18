@@ -2734,7 +2734,7 @@ onBeforeUnmount(() => {
                           v-if="hasJournalContent"
                           class="inline-flex items-center justify-center"
                         >
-                          <UIcon name="hugeicons:content-writing" />
+                          <UIcon :name="appIcons.journalEntry" />
                         </span>
                       </button>
                     </div>
