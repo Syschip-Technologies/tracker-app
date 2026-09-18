@@ -512,7 +512,7 @@ onMounted(() => {
           </MobileSettingsField>
         </MobileRowGroup>
         <MobileRowGroup v-if="!isDemoMode" label="Local time">
-          <MobileSettingsControlRow title="Time zone" description="Used to schedule reminders at the correct local time.">
+          <MobileSettingsControlRow title="Time zone">
             <ReminderTimeZoneControl />
           </MobileSettingsControlRow>
         </MobileRowGroup>

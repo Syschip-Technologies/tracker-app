@@ -17,7 +17,11 @@ const emit = defineEmits<{
       aria-busy="true"
       @click.stop
     >
-      <span class="size-5 shrink-0 animate-spin rounded-full border-2 border-default border-t-primary motion-reduce:animate-none" aria-hidden="true" />
+      <UIcon
+        name="i-lucide-circle-dashed"
+        class="size-5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+        aria-hidden="true"
+      />
       <span class="font-display font-semibold text-highlighted">Opening settings…</span>
     </div>
   </div>

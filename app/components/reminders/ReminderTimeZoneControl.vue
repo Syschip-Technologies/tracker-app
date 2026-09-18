@@ -4,7 +4,11 @@ import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/
 const reminders = useReminders()
 const toast = useToast()
 const { useMobileShell } = useMobileShellRuntime()
-const { content: floatingContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
+const { content: selectContent } = useMobileFloatingContent({
+  align: 'start',
+  sideOffset: 0,
+  mobile: useMobileShell
+})
 
 const saving = ref(false)
 const detectedTimeZone = computed(() => detectBrowserTimeZone())
@@ -50,7 +54,8 @@ onMounted(() => {
       value-key="value"
       label-key="label"
       :search-input="{ placeholder: 'Search time zones' }"
-      :content="useMobileShell ? floatingContent : undefined"
+      :content="selectContent"
+      :ui="{ content: 'w-(--reka-combobox-trigger-width) min-w-0' }"
       :loading="reminders.isLoading.value || saving"
       :disabled="reminders.isLoading.value || saving"
       class="max-w-full"
