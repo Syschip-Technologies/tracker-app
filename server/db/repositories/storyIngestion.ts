@@ -317,7 +317,7 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
     const next = storyIngestionDraftV1Schema.parse({
       ...current,
       revision: row.revision + 1,
-      items: [...current.items, newItem]
+      items: [newItem, ...current.items]
     });
     updates = { draftJson: JSON.stringify(next), revision: row.revision + 1, updatedAt: now };
   } else if (patch.action === 'saveReview') {
@@ -325,8 +325,8 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
     const current = mapDraftRow(row);
     const currentById = new Map(current.items.map((item) => [item.id, item]));
     const submittedIds = new Set(patch.items.map((item) => item.id));
-    if (patch.items.length !== current.items.length || submittedIds.size !== current.items.length
-      || current.items.some((item) => !submittedIds.has(item.id))) {
+    if (submittedIds.size !== patch.items.length
+      || patch.items.some((item) => !currentById.has(item.id))) {
       throw createError({ statusCode: 400, statusMessage: 'Review items do not match this draft' });
     }
     const submittedItems = patch.items.map((nextItem) => {
@@ -350,7 +350,7 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
         eventDate: item.eventDate, startDate: item.startDate, endDate: item.endDate, phaseEndState: item.phaseEndState
       });
       return JSON.stringify(editable(previous)) !== JSON.stringify(editable(nextItem));
-    }).length;
+    }).length + (current.items.length - items.length);
     const next = storyIngestionDraftV1Schema.parse({
       ...current, revision: row.revision + 1, items,
       reviewEditCount: current.reviewEditCount + changedItems
