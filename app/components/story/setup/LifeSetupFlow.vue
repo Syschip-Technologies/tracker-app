@@ -98,6 +98,7 @@ const items = ref<StoryIngestionItem[]>(clonePlainData(props.draft.items));
 let knownReviewItemIds = new Set(props.draft.items.map((item) => item.id));
 const editingId = ref<string | null>(null);
 const editingDraft = ref<StoryIngestionItem | null>(null);
+const pendingNewItemId = ref<string | null>(null);
 const editingItem = computed(() => editingDraft.value);
 const editingMemoryDraft = computed(() => {
   const item = editingItem.value;
@@ -193,10 +194,17 @@ watch([() => props.draft.id, () => props.draft.revision, () => props.draft.state
       replaceAll
     });
     items.value = reconciled.items;
-    if (replaceAll) knownReviewItemIds = new Set();
+    if (replaceAll) {
+      knownReviewItemIds = new Set();
+      pendingNewItemId.value = null;
+    }
     for (const item of props.draft.items) knownReviewItemIds.add(item.id);
     if (editingId.value && !items.value.some((item) => item.id === editingId.value)) editingId.value = null;
-    if (reconciled.newItemId) editingId.value = reconciled.newItemId;
+    if (reconciled.newItemId) {
+      const newItem = items.value.find((item) => item.id === reconciled.newItemId);
+      pendingNewItemId.value = newItem?.creationOperationId ? newItem.id : null;
+      editingId.value = reconciled.newItemId;
+    }
   }
   queueMicrotask(() => { applyingServerDraft = false; });
 }, { flush: 'sync' });
@@ -307,8 +315,11 @@ watch(editingId, (newId) => {
 }, { immediate: true });
 
 function cancelEditing() {
+  const discardNewItemId = pendingNewItemId.value === editingId.value ? pendingNewItemId.value : null;
   editingDraft.value = null;
   editingId.value = null;
+  pendingNewItemId.value = null;
+  if (discardNewItemId) removeItem(discardNewItemId);
 }
 
 function cancelCurrentEditing() {
@@ -318,6 +329,7 @@ function cancelCurrentEditing() {
 function finishEditing() {
   editingDraft.value = null;
   editingId.value = null;
+  pendingNewItemId.value = null;
 }
 
 function commitEditing() {
@@ -531,8 +543,8 @@ watch(sourceKind, async (kind) => {
     :class="props.mobile ? 'bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]' : 'bg-[color:var(--app-modal-shell-bg)] text-default'"
     data-private="life-setup"
   >
-    <div class="relative shrink-0 overflow-hidden">
-      <header v-if="!props.mobile" class="relative flex h-16 items-center justify-center border-b border-default bg-default px-5">
+    <div v-if="!props.mobile" class="relative shrink-0 overflow-hidden">
+      <header class="relative flex h-16 items-center justify-center border-b border-default bg-default px-5">
         <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Story View Setup</h2>
         <div class="absolute right-5 top-1/2 -translate-y-1/2">
           <UButton
@@ -551,17 +563,14 @@ watch(sourceKind, async (kind) => {
 
       <nav
         aria-label="Setup steps"
-        class="border-b py-2.5"
-        :class="props.mobile
-          ? 'border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)]'
-          : 'border-default bg-elevated/50 px-5'"
+        class="border-b border-default bg-elevated/50 px-5 py-2.5"
       >
         <ol class="mx-auto flex w-fit max-w-full items-center justify-center gap-2">
           <li>
             <button
               type="button"
-              class="group flex items-center justify-center gap-2 rounded-md px-2.5 py-1.5 font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-              :class="[step === 'share' ? 'text-highlighted' : 'text-muted hover:text-default', props.mobile ? 'min-h-11 text-[13px]' : 'min-h-9 text-sm']"
+              class="group flex min-h-9 items-center justify-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+              :class="step === 'share' ? 'text-highlighted' : 'text-muted hover:text-default'"
               :aria-current="step === 'share' ? 'step' : undefined"
               @click="goToShare"
             >
@@ -577,12 +586,12 @@ watch(sourceKind, async (kind) => {
               <span>Share</span>
             </button>
           </li>
-          <li aria-hidden="true" class="h-px w-8 shrink-0 sm:w-12" :class="step === 'review' ? 'bg-primary/60' : props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-default'" />
+          <li aria-hidden="true" class="h-px w-8 shrink-0 sm:w-12 bg-default" :class="step === 'review' ? 'bg-primary/60' : ''" />
           <li>
             <button
               type="button"
-              class="group flex items-center justify-center gap-2 rounded-md px-2.5 py-1.5 font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
-              :class="[step === 'review' ? 'text-highlighted' : canReuseReview ? 'text-muted hover:text-default' : 'text-muted opacity-60', props.mobile ? 'min-h-11 text-[13px]' : 'min-h-9 text-sm']"
+              class="group flex min-h-9 items-center justify-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
+              :class="[step === 'review' ? 'text-highlighted' : canReuseReview ? 'text-muted hover:text-default' : 'text-muted opacity-60']"
               :disabled="!canReuseReview"
               :aria-current="step === 'review' ? 'step' : undefined"
               @click="goToReview"
@@ -591,9 +600,7 @@ watch(sourceKind, async (kind) => {
                 class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
                 :class="step === 'review'
                   ? 'border-primary bg-transparent text-primary'
-                  : props.mobile
-                    ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-muted)]'
-                    : 'border-default bg-default text-muted'"
+                  : 'border-default bg-default text-muted'"
               >2</span>
               <span>Review</span>
             </button>
@@ -606,6 +613,53 @@ watch(sourceKind, async (kind) => {
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       :class="props.mobile ? 'px-[var(--mobile-page-x)] py-3.5' : 'px-5 py-6'"
     >
+      <nav
+        v-if="props.mobile"
+        aria-label="Setup steps"
+        class="mb-3.5 border-b border-[color:var(--mobile-ledger-divider)] pb-3"
+      >
+        <ol class="mx-auto flex w-fit max-w-full items-center justify-center gap-2">
+          <li>
+            <button
+              type="button"
+              class="group flex min-h-11 items-center justify-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+              :class="step === 'share' ? 'text-highlighted' : 'text-muted hover:text-default'"
+              :aria-current="step === 'share' ? 'step' : undefined"
+              @click="goToShare"
+            >
+              <span
+                class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
+                :class="step === 'review'
+                  ? 'border-primary bg-primary text-inverted shadow-xs'
+                  : 'border-primary bg-transparent text-primary'"
+              >
+                <UIcon v-if="step === 'review'" name="i-lucide-check" class="size-3" />
+                <span v-else>1</span>
+              </span>
+              <span>Share</span>
+            </button>
+          </li>
+          <li aria-hidden="true" class="h-px w-8 shrink-0 bg-[color:var(--mobile-ledger-divider)]" :class="step === 'review' ? 'bg-primary/60' : ''" />
+          <li>
+            <button
+              type="button"
+              class="group flex min-h-11 items-center justify-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-default"
+              :class="[step === 'review' ? 'text-highlighted' : canReuseReview ? 'text-muted hover:text-default' : 'text-muted opacity-60']"
+              :disabled="!canReuseReview"
+              :aria-current="step === 'review' ? 'step' : undefined"
+              @click="goToReview"
+            >
+              <span
+                class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
+                :class="step === 'review'
+                  ? 'border-primary bg-transparent text-primary'
+                  : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-muted)]'"
+              >2</span>
+              <span>Review</span>
+            </button>
+          </li>
+        </ol>
+      </nav>
       <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
@@ -792,86 +846,122 @@ watch(sourceKind, async (kind) => {
             ]"
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
-            <div class="grid grid-cols-[auto_minmax(0,1fr)]" :class="props.mobile ? 'gap-x-3 p-3.5' : 'gap-x-4 p-4 sm:p-5'">
-              <div :class="props.mobile ? 'flex items-start justify-center' : 'flex h-[34px] items-center justify-center'">
-                <UCheckbox
-                  v-model="item.included"
-                  :aria-label="`Include ${item.title || 'untitled item'}`"
-                  size="md"
-                  @click.stop
-                />
-              </div>
-
-              <div class="min-w-0">
-                <div :class="props.mobile ? 'flex flex-col gap-2.5' : 'flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2'">
-                  <h4 class="min-w-0 break-words font-display leading-snug text-highlighted" :class="props.mobile ? 'text-[15px] font-extrabold' : 'flex-1 basis-40 text-base font-semibold'">
+            <div :class="props.mobile ? 'p-3.5' : 'p-4 sm:p-5'">
+              <!-- Mobile header -->
+              <div v-if="props.mobile" class="space-y-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <UCheckbox
+                    v-model="item.included"
+                    :aria-label="`Include ${item.title || 'untitled item'}`"
+                    size="md"
+                    class="shrink-0"
+                    @click.stop
+                  />
+                  <h4 class="min-w-0 break-words font-display leading-snug text-highlighted text-[15px] font-extrabold">
                     {{ item.title || 'Untitled proposal' }}
                   </h4>
+                </div>
 
-                  <div :class="props.mobile ? 'flex justify-center' : 'shrink-0'">
-                    <div
-                      class="inline-flex max-w-full shrink-0 flex-wrap items-center overflow-hidden rounded-full border px-2.5 py-2 text-xs text-muted"
-                      :class="props.mobile
-                        ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)]'
-                        : 'border-default/60 bg-default/40'"
-                    >
-                      <span class="inline-flex min-w-0 items-center gap-1 px-1.5">
-                        <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 text-muted/80" />
-                        <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
+                <div class="flex justify-center">
+                  <div
+                    class="inline-flex max-w-full shrink-0 flex-wrap items-center overflow-hidden rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 py-2 text-xs text-muted"
+                  >
+                    <span class="inline-flex min-w-0 items-center gap-1 px-1.5">
+                      <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 text-muted/80" />
+                      <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
+                    </span>
+                    <span v-if="itemDateLabel(item)" class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                    <time v-if="itemDateLabel(item)" class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
+                    <template v-if="itemCategory(item.categoryId)">
+                      <span class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                      <span class="inline-flex min-w-0 items-center gap-1.5 px-1.5">
+                        <span
+                          v-if="itemCategory(item.categoryId)?.swatch"
+                          class="size-1.5 shrink-0 rounded-full"
+                          :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
+                          aria-hidden="true"
+                        />
+                        <span class="truncate">{{ itemCategory(item.categoryId)?.label }}</span>
                       </span>
-                      <span v-if="itemDateLabel(item)" class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
-                      <time v-if="itemDateLabel(item)" class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
-                      <template v-if="itemCategory(item.categoryId)">
-                        <span class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
-                        <span class="inline-flex min-w-0 items-center gap-1.5 px-1.5">
-                          <span
-                            v-if="itemCategory(item.categoryId)?.swatch"
-                            class="size-1.5 shrink-0 rounded-full"
-                            :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
-                            aria-hidden="true"
-                          />
-                          <span class="truncate">{{ itemCategory(item.categoryId)?.label }}</span>
-                        </span>
-                      </template>
-                    </div>
+                    </template>
                   </div>
                 </div>
               </div>
 
-              <div class="col-start-2 min-w-0">
-                <p v-if="item.description" class="mt-3 leading-relaxed text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">
-                  {{ item.description }}
-                </p>
-
-                <div
-                  class="mt-3.5 flex items-center justify-end gap-2 border-t pt-3"
-                  :class="props.mobile
-                    ? 'border-[color:var(--mobile-ledger-divider)]'
-                    : 'border-default/60'"
-                >
-                  <UButton
-                    variant="soft"
-                    color="error"
-                    size="xs"
-                    icon="i-lucide-trash-2"
-                    :class="props.mobile ? 'min-h-9 px-3 text-xs font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
-                    aria-label="Delete proposal"
-                    @click.stop="removeItem(item.id)"
-                  >
-                    Delete
-                  </UButton>
-                  <UButton
-                    variant="soft"
-                    color="neutral"
-                    size="xs"
-                    icon="i-lucide-square-pen"
-                    :class="props.mobile ? 'min-h-9 px-3 text-xs font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
-                    aria-label="Edit proposal"
-                    @click="editingId = item.id"
-                  >
-                    Edit
-                  </UButton>
+              <!-- Web header -->
+              <div v-else class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <div class="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
+                  <UCheckbox
+                    v-model="item.included"
+                    :aria-label="`Include ${item.title || 'untitled item'}`"
+                    size="md"
+                    class="shrink-0"
+                    @click.stop
+                  />
+                  <h4 class="min-w-0 break-words font-display leading-snug text-highlighted text-base font-semibold">
+                    {{ item.title || 'Untitled proposal' }}
+                  </h4>
                 </div>
+
+                <div class="shrink-0">
+                  <div
+                    class="inline-flex max-w-full shrink-0 flex-wrap items-center overflow-hidden rounded-full border border-default/60 bg-default/40 px-2.5 py-2 text-xs text-muted"
+                  >
+                    <span class="inline-flex min-w-0 items-center gap-1 px-1.5">
+                      <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 text-muted/80" />
+                      <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
+                    </span>
+                    <span v-if="itemDateLabel(item)" class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                    <time v-if="itemDateLabel(item)" class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
+                    <template v-if="itemCategory(item.categoryId)">
+                      <span class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                      <span class="inline-flex min-w-0 items-center gap-1.5 px-1.5">
+                        <span
+                          v-if="itemCategory(item.categoryId)?.swatch"
+                          class="size-1.5 shrink-0 rounded-full"
+                          :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
+                          aria-hidden="true"
+                        />
+                        <span class="truncate">{{ itemCategory(item.categoryId)?.label }}</span>
+                      </span>
+                    </template>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Body description & actions -->
+              <p v-if="item.description" class="mt-3 leading-relaxed text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">
+                {{ item.description }}
+              </p>
+
+              <div
+                class="mt-3.5 flex items-center justify-end gap-2 border-t pt-3"
+                :class="props.mobile
+                  ? 'border-[color:var(--mobile-ledger-divider)]'
+                  : 'border-default/60'"
+              >
+                <UButton
+                  variant="soft"
+                  color="error"
+                  size="xs"
+                  icon="i-lucide-trash-2"
+                  :class="props.mobile ? 'min-h-9 px-3 text-xs font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
+                  aria-label="Delete proposal"
+                  @click.stop="removeItem(item.id)"
+                >
+                  Delete
+                </UButton>
+                <UButton
+                  variant="soft"
+                  color="neutral"
+                  size="xs"
+                  icon="i-lucide-square-pen"
+                  :class="props.mobile ? 'min-h-9 px-3 text-xs font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
+                  aria-label="Edit proposal"
+                  @click="editingId = item.id"
+                >
+                  Edit
+                </UButton>
               </div>
             </div>
 
@@ -945,6 +1035,7 @@ watch(sourceKind, async (kind) => {
       mode="draft"
       :default-draft="editingMemoryDraft"
       allow-kind-change
+      :show-draft-missing-on-open="!editingItem?.creationOperationId"
       @update:open="handleEditingModalOpen('memory', $event)"
       @save="saveMemoryDraft"
       @change-kind="switchToPhase"
@@ -957,6 +1048,7 @@ watch(sourceKind, async (kind) => {
       :default-draft="editingPhaseDraft"
       :phases="phases"
       allow-kind-change
+      :show-draft-missing-on-open="!editingItem?.creationOperationId"
       @update:open="handleEditingModalOpen('phase', $event)"
       @save="savePhaseDraft"
       @change-kind="switchToMemory"

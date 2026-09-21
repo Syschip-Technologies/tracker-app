@@ -70,6 +70,7 @@ const props = defineProps<{
   saving?: boolean;
   submitError?: string | null;
   allowKindChange?: boolean;
+  showDraftMissingOnOpen?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -411,12 +412,13 @@ const schema = z.object({
   return data.endDate >= data.startDate;
 }, { message: 'End date must be on/after start date' });
 
-const titleInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value) && title.value.trim().length === 0);
-const startDateInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value) && !startDateInput.value);
-const endDateInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value)
+const showRequiredErrors = computed(() => didAttemptSubmit.value || (props.mode === 'draft' && props.showDraftMissingOnOpen !== false));
+const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim().length === 0);
+const startDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(startDateInput.value).success);
+const endDateInvalid = computed(() => showRequiredErrors.value
   && (props.mode === 'draft' ? draftPhaseEndState.value === 'ended' : !isOngoing.value)
-  && !endDateInput.value);
-const phaseEndStateInvalid = computed(() => props.mode === 'draft' && draftPhaseEndState.value === 'unknown');
+  && !storyDateInputSchema.safeParse(endDateInput.value).success);
+const phaseEndStateInvalid = computed(() => props.mode === 'draft' && showRequiredErrors.value && draftPhaseEndState.value === 'unknown');
 const canUseOngoingForStart = computed(() => ongoingAllowedForStart(startDate.value));
 const phaseHasNoEnd = computed(() => props.mode === 'draft'
   ? draftPhaseEndState.value !== 'ended'
@@ -992,6 +994,7 @@ const handleSave = () => {
   error.value = null;
 
   if (props.mode === 'draft') {
+    if (titleInvalid.value || startDateInvalid.value || endDateInvalid.value || phaseEndStateInvalid.value) return;
     emitPhaseSave({ close: true, includeMedia: false });
     emit('update:open', false);
     return;
