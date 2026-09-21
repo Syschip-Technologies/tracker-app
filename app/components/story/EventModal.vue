@@ -48,6 +48,7 @@ const props = defineProps<{
   } | null;
   usedCategoryIds?: string[];
   allowKindChange?: boolean;
+  showDraftMissingOnOpen?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -313,8 +314,9 @@ const schema = z.object({
   eventDate: dateKeySchema
 });
 
-const titleInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value) && title.value.trim().length === 0);
-const eventDateInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value) && !eventDateInput.value);
+const showRequiredErrors = computed(() => didAttemptSubmit.value || (props.mode === 'draft' && props.showDraftMissingOnOpen !== false));
+const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim().length === 0);
+const eventDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(eventDateInput.value).success);
 
 const onFilesPicked = (event: Event) => {
   if (props.mode === 'draft') return;
@@ -767,6 +769,7 @@ const handleSave = () => {
   error.value = null;
 
   if (props.mode === 'draft') {
+    if (titleInvalid.value || eventDateInvalid.value) return;
     emitEventSave({ close: true, includeMedia: false });
     emit('update:open', false);
     return;
