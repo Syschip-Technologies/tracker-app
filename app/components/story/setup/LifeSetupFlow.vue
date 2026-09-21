@@ -729,6 +729,15 @@ watch(sourceKind, async (kind) => {
           </div>
         </div>
 
+        <p
+          class="rounded-md border px-3 py-2 leading-5"
+          :class="props.mobile
+            ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] text-[13px] text-[color:var(--mobile-ledger-muted)]'
+            : 'border-default bg-elevated/50 text-xs text-muted'"
+        >
+          You can add photos and videos to these items after they are in My Story.
+        </p>
+
         <UAlert v-if="props.draft.issues.length" color="warning" variant="soft" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
         <UAlert v-if="props.conflict" color="warning" variant="soft" title="This draft changed elsewhere" description="Your local edits are preserved. Reload the latest draft before continuing.">
           <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
