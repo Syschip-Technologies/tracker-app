@@ -87,7 +87,7 @@ const emit = defineEmits<{
   delete: [id: string];
   'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
   'category-deleted': [categoryId: string];
-  'change-kind': [kind: 'memory'];
+  'change-kind': [kind: 'memory', draft: PhaseDraftFormPayload];
 }>();
 
 const open = computed({
@@ -1101,6 +1101,17 @@ watch(
 
               <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
                 <div class="flex flex-col gap-4">
+                  <MobileSegmentedControl
+                    v-if="allowKindChange"
+                    :model-value="'phase'"
+                    :items="[
+                      { label: 'Memory', value: 'memory', info: 'An event you want to remember. Example: moving back to India.' },
+                      { label: 'Phase', value: 'phase', info: 'A period of your life. Example: living in Delhi from June 2018 to March 2020.' }
+                    ]"
+                    aria-label="Story item kind"
+                    block
+                    @update:model-value="$event === 'memory' && emit('change-kind', 'memory', buildPhaseDraftPayload())"
+                  />
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div class="space-y-2">
                       <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
@@ -1124,16 +1135,6 @@ watch(
                         @category-deleted="emit('category-deleted', $event)"
                       />
                     </div>
-                  </div>
-
-                  <div v-if="allowKindChange" class="flex items-center justify-between gap-3">
-                    <div>
-                      <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Kind</p>
-                      <p class="mt-1 text-sm font-medium text-default">Phase</p>
-                    </div>
-                    <UButton color="neutral" variant="soft" size="sm" icon="i-lucide-camera" @click="emit('change-kind', 'memory')">
-                      Change to memory
-                    </UButton>
                   </div>
 
                   <div class="space-y-4">

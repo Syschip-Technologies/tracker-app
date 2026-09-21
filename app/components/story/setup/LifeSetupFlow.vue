@@ -97,7 +97,8 @@ const recorder = useLifeSetupRecorder();
 const items = ref<StoryIngestionItem[]>(clonePlainData(props.draft.items));
 let knownReviewItemIds = new Set(props.draft.items.map((item) => item.id));
 const editingId = ref<string | null>(null);
-const editingItem = computed(() => items.value.find((item) => item.id === editingId.value) ?? null);
+const editingDraft = ref<StoryIngestionItem | null>(null);
+const editingItem = computed(() => editingDraft.value);
 const editingMemoryDraft = computed(() => {
   const item = editingItem.value;
   if (!item || item.kind !== 'memory') return null;
@@ -125,7 +126,6 @@ const editingPhaseDraft = computed(() => {
 });
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
-const pendingKindChange = ref<{ id: string; kind: 'phase' | 'memory' } | null>(null);
 let suppressCloseUntil = 0;
 
 function keepEditing() {
@@ -133,8 +133,8 @@ function keepEditing() {
   exitChoiceOpen.value = false;
 }
 
-watch([exitChoiceOpen, discardConfirmOpen, pendingKindChange], ([exitOpen, discardOpen, pendingKind], [prevExit, prevDiscard, prevKind]) => {
-  if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard) || (!pendingKind && prevKind)) {
+watch([exitChoiceOpen, discardConfirmOpen], ([exitOpen, discardOpen], [prevExit, prevDiscard]) => {
+  if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard)) {
     suppressCloseUntil = Date.now() + 600;
   }
 });
@@ -301,39 +301,33 @@ function removeItem(id: string) {
   }
 }
 
-const editingSnapshot = ref<StoryIngestionItem | null>(null);
-
 watch(editingId, (newId) => {
-  if (newId) {
-    const target = items.value.find((item) => item.id === newId);
-    editingSnapshot.value = target ? clonePlainData(target) : null;
-  } else {
-    editingSnapshot.value = null;
-  }
+  const target = newId ? items.value.find((item) => item.id === newId) : null;
+  editingDraft.value = target ? clonePlainData(target) : null;
 }, { immediate: true });
 
-function cancelEditing(item: StoryIngestionItem) {
-  if (editingSnapshot.value) {
-    const snap = clonePlainData(editingSnapshot.value);
-    item.title = snap.title;
-    item.kind = snap.kind;
-    item.eventDate = snap.eventDate;
-    item.startDate = snap.startDate;
-    item.endDate = snap.endDate;
-    item.phaseEndState = snap.phaseEndState;
-    item.categoryId = snap.categoryId;
-    item.description = snap.description;
-    refreshIssues(item);
-  }
+function cancelEditing() {
+  editingDraft.value = null;
   editingId.value = null;
 }
 
 function cancelCurrentEditing() {
-  if (editingItem.value) cancelEditing(editingItem.value);
+  if (editingItem.value) cancelEditing();
 }
 
 function finishEditing() {
+  editingDraft.value = null;
   editingId.value = null;
+}
+
+function commitEditing() {
+  const draft = editingItem.value;
+  const index = items.value.findIndex((item) => item.id === editingId.value);
+  if (!draft || index < 0) return;
+  const next = clonePlainData(draft);
+  items.value[index] = next;
+  refreshIssues(next);
+  finishEditing();
 }
 
 const sortedItems = computed(() => {
@@ -348,30 +342,6 @@ const sortedItems = computed(() => {
   }
   return [...newItems, ...existing];
 });
-
-function requestKind(item: StoryIngestionItem, kind: 'phase' | 'memory') {
-  if (item.kind === kind) return;
-  if (item.kind === 'phase' && (item.endDate || item.phaseEndState)) {
-    pendingKindChange.value = { id: item.id, kind };
-    return;
-  }
-  applyKind(item, kind);
-}
-
-function requestEditingKind(kind: 'phase' | 'memory') {
-  if (editingItem.value) requestKind(editingItem.value, kind);
-}
-
-function applyKind(item: StoryIngestionItem, kind: 'phase' | 'memory') {
-  if (kind === 'phase') {
-    item.startDate = item.eventDate; item.eventDate = null; item.phaseEndState = 'unknown';
-  } else {
-    item.eventDate = item.startDate; item.startDate = null; item.endDate = null; item.phaseEndState = null;
-  }
-  item.kind = kind;
-  refreshIssues(item);
-  pendingKindChange.value = null;
-}
 
 function refreshIssues(item: StoryIngestionItem) {
   const next = deriveItemSemanticIssues({
@@ -438,24 +408,19 @@ type PhaseDraftSavePayload = { draft?: {
   description: string | null;
 } };
 
-function saveMemoryDraft(payload: MemoryDraftSavePayload) {
-  const item = editingItem.value;
-  const draft = payload.draft;
-  if (!item || item.kind !== 'memory' || !draft) return;
+type MemoryDraft = NonNullable<MemoryDraftSavePayload['draft']>;
+type PhaseDraft = NonNullable<PhaseDraftSavePayload['draft']>;
+
+function applyMemoryFields(item: StoryIngestionItem, draft: MemoryDraft) {
   item.title = draft.title;
   item.eventDate = draft.eventDate && draft.eventDatePrecision
     ? { value: storyDateValueFromProjection(draft.eventDate, draft.eventDatePrecision), precision: draft.eventDatePrecision }
     : null;
   item.categoryId = draft.categoryId;
   item.description = draft.description;
-  refreshIssues(item);
-  finishEditing();
 }
 
-function savePhaseDraft(payload: PhaseDraftSavePayload) {
-  const item = editingItem.value;
-  const draft = payload.draft;
-  if (!item || item.kind !== 'phase' || !draft) return;
+function applyPhaseFields(item: StoryIngestionItem, draft: PhaseDraft) {
   item.title = draft.title;
   item.startDate = draft.startDate && draft.startDatePrecision
     ? { value: storyDateValueFromProjection(draft.startDate, draft.startDatePrecision), precision: draft.startDatePrecision }
@@ -469,17 +434,50 @@ function savePhaseDraft(payload: PhaseDraftSavePayload) {
     : null;
   item.categoryId = draft.categoryId;
   item.description = draft.description;
-  refreshIssues(item);
-  finishEditing();
 }
 
-function handleEditingModalOpen(value: boolean) {
-  if (!value) cancelCurrentEditing();
+function switchToPhase(_kind: 'phase', draft: MemoryDraft) {
+  const item = editingItem.value;
+  if (!item || item.kind !== 'memory') return;
+  applyMemoryFields(item, draft);
+  item.startDate = item.eventDate;
+  item.phaseEndState ??= 'unknown';
+  item.kind = 'phase';
+}
+
+function switchToMemory(_kind: 'memory', draft: PhaseDraft) {
+  const item = editingItem.value;
+  if (!item || item.kind !== 'phase') return;
+  applyPhaseFields(item, draft);
+  item.eventDate = item.startDate;
+  item.kind = 'memory';
+}
+
+function saveMemoryDraft(payload: MemoryDraftSavePayload) {
+  const item = editingItem.value;
+  if (!item || item.kind !== 'memory' || !payload.draft) return;
+  applyMemoryFields(item, payload.draft);
+  item.startDate = null;
+  item.endDate = null;
+  item.phaseEndState = null;
+  commitEditing();
+}
+
+function savePhaseDraft(payload: PhaseDraftSavePayload) {
+  const item = editingItem.value;
+  if (!item || item.kind !== 'phase' || !payload.draft) return;
+  applyPhaseFields(item, payload.draft);
+  item.eventDate = null;
+  commitEditing();
+}
+
+function handleEditingModalOpen(kind: 'memory' | 'phase', value: boolean) {
+  if (!value && editingItem.value?.kind === kind) cancelCurrentEditing();
 }
 
 async function closeRequested() {
   if (props.committing) return;
-  if (exitChoiceOpen.value || discardConfirmOpen.value || pendingKindChange.value) return;
+  if (exitChoiceOpen.value || discardConfirmOpen.value) return;
   if (Date.now() < suppressCloseUntil) return;
   if (recorder.status.value === 'recording' || recorder.status.value === 'paused') await recorder.stop();
   if (props.processing) { discardConfirmOpen.value = true; return; }
@@ -753,14 +751,26 @@ watch(sourceKind, async (kind) => {
           <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
         </UAlert>
 
-        <div class="flex justify-center">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <UCheckbox
+              :model-value="allSelected ? true : selectedCount > 0 ? 'indeterminate' : false"
+              :aria-label="allSelected ? 'Deselect all' : 'Select all'"
+              size="md"
+              @update:model-value="toggleSelectAll"
+            />
+            <span class="whitespace-nowrap font-semibold text-highlighted" :class="props.mobile ? 'text-[13px]' : 'text-xs'">
+              {{ selectedCount }}/{{ items.length }} selected
+            </span>
+          </div>
+
           <UButton
             color="neutral"
             variant="soft"
             icon="i-lucide-plus"
             label="My Story"
             class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
-            :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : 'px-4 py-2 text-sm font-medium'"
+            :class="props.mobile ? 'min-h-10 px-4 text-xs font-semibold' : 'px-3.5 py-1.5 text-xs font-medium'"
             :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
             :loading="!!props.addingKind"
             @click="emit('add-item', 'memory')"
@@ -834,7 +844,10 @@ watch(sourceKind, async (kind) => {
                 </p>
 
                 <div
-                  class="mt-4 flex items-center justify-end gap-2"
+                  class="mt-3.5 flex items-center justify-end gap-2 border-t pt-3"
+                  :class="props.mobile
+                    ? 'border-[color:var(--mobile-ledger-divider)]'
+                    : 'border-default/60'"
                 >
                   <UButton
                     variant="soft"
@@ -900,41 +913,29 @@ watch(sourceKind, async (kind) => {
         ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
         : 'border-t border-default bg-default px-5 py-4'"
     >
-      <div class="flex w-full items-center justify-between gap-3">
-        <div v-if="step === 'review'" class="flex min-w-0 items-center gap-2.5">
-          <UCheckbox
-            :model-value="allSelected ? true : selectedCount > 0 ? 'indeterminate' : false"
-            :aria-label="allSelected ? 'Deselect all' : 'Select all'"
-            size="md"
-            @update:model-value="toggleSelectAll"
-          />
-          <span class="whitespace-nowrap font-semibold text-highlighted" :class="props.mobile ? 'text-[13px]' : 'text-xs'">{{ selectedCount }}/{{ items.length }} selected</span>
-        </div>
-        <div v-else class="min-w-0" />
-        <div class="flex shrink-0 items-center gap-3">
-          <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
-          <AppButton
-            v-if="step === 'share' && props.draft.state !== 'processing'"
-            tone="primary"
-            :disabled="!canContinueFromShare"
-            :loading="props.processing || birthDateSaving"
-            :class="props.mobile ? 'min-h-11 shrink-0 px-5 text-sm font-semibold justify-center' : ''"
-            @click="createDraft"
-          >
-            <span>{{ shareActionLabel }}</span>
-            <UIcon name="i-lucide-arrow-right" class="size-4" />
-          </AppButton>
-          <AppButton
-            v-else-if="step !== 'share' && props.draft.state !== 'processing'"
-            tone="primary"
-            :disabled="!canCommit"
-            :loading="props.committing"
-            :class="props.mobile ? 'min-h-11 shrink-0 px-5 text-sm font-semibold justify-center' : ''"
-            @click="emit('commit', clonePlainData(items))"
-          >
-            {{ commitActionLabel }}
-          </AppButton>
-        </div>
+      <div class="flex min-h-11 w-full items-center justify-between gap-3">
+        <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
+        <AppButton
+          v-if="step === 'share' && props.draft.state !== 'processing'"
+          tone="primary"
+          :disabled="!canContinueFromShare"
+          :loading="props.processing || birthDateSaving"
+          :class="props.mobile ? 'min-h-11 shrink-0 px-5 text-sm font-semibold justify-center' : ''"
+          @click="createDraft"
+        >
+          <span>{{ shareActionLabel }}</span>
+          <UIcon name="i-lucide-arrow-right" class="size-4" />
+        </AppButton>
+        <AppButton
+          v-else-if="step !== 'share' && props.draft.state !== 'processing'"
+          tone="primary"
+          :disabled="!canCommit"
+          :loading="props.committing"
+          :class="props.mobile ? 'min-h-11 shrink-0 px-5 text-sm font-semibold justify-center' : ''"
+          @click="emit('commit', clonePlainData(items))"
+        >
+          {{ commitActionLabel }}
+        </AppButton>
       </div>
     </footer>
 
@@ -944,9 +945,9 @@ watch(sourceKind, async (kind) => {
       mode="draft"
       :default-draft="editingMemoryDraft"
       allow-kind-change
-      @update:open="handleEditingModalOpen"
+      @update:open="handleEditingModalOpen('memory', $event)"
       @save="saveMemoryDraft"
-      @change-kind="requestEditingKind"
+      @change-kind="switchToPhase"
     />
 
     <PhaseModal
@@ -956,17 +957,14 @@ watch(sourceKind, async (kind) => {
       :default-draft="editingPhaseDraft"
       :phases="phases"
       allow-kind-change
-      @update:open="handleEditingModalOpen"
+      @update:open="handleEditingModalOpen('phase', $event)"
       @save="savePhaseDraft"
-      @change-kind="requestEditingKind"
+      @change-kind="switchToMemory"
     />
 
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription" :ui="props.mobile ? mobileDialogUi : undefined">
       <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'"><AppButton tone="danger" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="saveAndClose">Save for later</AppButton></div></template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
-    <UModal :open="!!pendingKindChange" title="Change to a memory?" description="Phase-only end details will be removed." :ui="props.mobile ? mobileDialogUi : undefined">
-      <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex justify-end'"><AppButton tone="secondary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="pendingKindChange = null">Keep phase</AppButton><AppButton v-if="pendingKindChange" tone="primary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="applyKind(items.find((item) => item.id === pendingKindChange!.id)!, pendingKindChange.kind)">Change to memory</AppButton></div></template>
-    </UModal>
   </div>
 </template>
