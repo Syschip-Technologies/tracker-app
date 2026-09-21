@@ -11,6 +11,7 @@ import {
 const props = defineProps<{
   modelValue: string | null;
   usedCategoryIds?: string[];
+  allowEdit?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -207,7 +208,7 @@ function selectCategory(categoryId: string | null) {
             <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
             <UIcon v-if="!modelValue" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
-          <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
+          <div v-if="allowEdit !== false" class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
             <UButton
               color="primary"
               variant="soft"

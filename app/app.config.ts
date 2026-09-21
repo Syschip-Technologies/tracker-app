@@ -55,7 +55,7 @@ export default defineAppConfig({
       slots: {
         base: "relative rounded-full bg-default/40 transition-colors after:absolute after:-inset-2 after:content-['']",
         indicator: 'rounded-full shadow-xs',
-        icon: 'p-px stroke-[2.5]'
+        icon: 'p-1 stroke-2'
       }
     },
     authForm: {

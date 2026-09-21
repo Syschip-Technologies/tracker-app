@@ -15,8 +15,7 @@ export function reconcileLifeSetupReviewItems(args: {
       return local
         ? [{
             ...local,
-            issues: clonePlainData(serverItem.issues),
-            sourceReference: clonePlainData(serverItem.sourceReference)
+            issues: clonePlainData(serverItem.issues)
           }]
         : args.knownItemIds.has(serverItem.id)
           ? []

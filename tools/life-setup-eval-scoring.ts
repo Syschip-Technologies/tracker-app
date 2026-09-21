@@ -23,8 +23,7 @@ export function evaluateNormalized(entry: EvaluationEntry, result: { items: Stor
   ));
   for (const kind of ['phase', 'memory'] as const) {
     for (const fact of (kind === 'phase' ? expected.phases : expected.memories) ?? []) {
-      // Titles may paraphrase facts. Descriptions count as evidence, but a source
-      // excerpt alone must not make a missing structured fact pass.
+      // Titles may paraphrase facts, and descriptions may preserve supporting context.
       const candidates = result.items.filter(item => item.kind === kind && !used.has(item.id)
         && new RegExp(fact.titlePattern, 'iu').test(`${item.title} ${item.description ?? ''}`));
       const match = candidates.find(item => matchesDate(item.eventDate, fact.date)

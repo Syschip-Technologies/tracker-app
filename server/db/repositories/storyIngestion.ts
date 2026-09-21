@@ -335,8 +335,7 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
       return {
         ...nextItem,
         canonicalId: previous.canonicalId,
-        creationOperationId: previous.creationOperationId,
-        sourceReference: previous.sourceReference
+        creationOperationId: previous.creationOperationId
       };
     });
     const items = await deriveReviewIssues(userId, submittedItems, now.slice(0, 10));

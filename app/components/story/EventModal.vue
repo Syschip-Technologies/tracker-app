@@ -29,18 +29,25 @@ type EventFormPayload = {
   colorKey: string;
   description: string | null;
 };
+type EventDraftFormPayload = Omit<EventFormPayload, 'eventDate' | 'eventDatePrecision'> & {
+  eventDate: string | null;
+  eventDatePrecision: StoryDatePrecision | null;
+};
 
 const props = defineProps<{
   open: boolean;
-  mode: 'create' | 'edit';
+  mode: 'create' | 'edit' | 'draft';
   event?: StoryEvent | null;
   defaultDate?: string | null;
   defaultDraft?: {
     title?: string;
     eventDate?: string | null;
+    eventDatePrecision?: StoryDatePrecision;
+    categoryId?: string | null;
     description?: string | null;
   } | null;
   usedCategoryIds?: string[];
+  allowKindChange?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -63,6 +70,7 @@ const emit = defineEmits<{
       colorKey?: string;
       description?: string | null;
     };
+    draft?: EventDraftFormPayload;
     addMediaFiles?: File[];
     phoneDraftId?: string | null;
     close?: boolean;
@@ -71,6 +79,7 @@ const emit = defineEmits<{
   delete: [id: string];
   'phone-media-attached': [eventId: string, items: StoryEventMediaItem[]];
   'category-deleted': [categoryId: string];
+  'change-kind': [kind: 'phase'];
 }>();
 
 const open = computed({
@@ -124,15 +133,18 @@ let appliedFormKey: string | null = null;
 let lastEmittedEventSignature: string | null = null;
 
 const existingMedia = computed(() => liveMedia.value ?? props.event?.media ?? []);
-const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
+const hasMediaRail = computed(() => props.mode !== 'draft'
+  && (existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0));
 const formKey = computed(() => (
   props.mode === 'edit'
     ? `edit:${props.event?.id ?? 'pending'}`
     : [
-        'create',
+        props.mode,
         props.defaultDate ?? '',
         props.defaultDraft?.title ?? '',
         props.defaultDraft?.eventDate ?? '',
+        props.defaultDraft?.eventDatePrecision ?? '',
+        props.defaultDraft?.categoryId ?? '',
         props.defaultDraft?.description ?? ''
       ].join(':')
 ));
@@ -150,9 +162,11 @@ const modalShellClass = computed(() => (
     : 'grid w-full grid-cols-1 gap-0 md:grid-cols-[27rem] md:items-start'
 ));
 const coreSurfaceClass = computed(() => (
-  hasMediaRail.value
-    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
-    : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+  props.mode === 'draft'
+    ? 'flex max-h-[78dvh] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    : hasMediaRail.value
+      ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+      : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 const resolvedCategoryColorKey = computed(() => storyCategoryColorKey(storyCategories.value, categoryId.value, 'neutral'));
@@ -256,7 +270,7 @@ watch(
       && !!phoneSession.value
       && phoneSession.value.targetId === targetId
       && Date.now() < phoneSession.value.expiresAt;
-    phoneDraftId.value = shouldPreservePhoneSession ? phoneDraftId.value : encodeFileId();
+    phoneDraftId.value = props.mode === 'draft' ? null : shouldPreservePhoneSession ? phoneDraftId.value : encodeFileId();
     phoneDraftMedia.value = [];
     if (!shouldPreservePhoneSession) {
       phoneSession.value = null;
@@ -280,10 +294,12 @@ watch(
     }
 
     title.value = props.defaultDraft?.title?.trim() ?? '';
-    eventDate.value = props.defaultDraft?.eventDate ?? props.defaultDate ?? '';
-    eventDatePrecision.value = 'day';
-    eventDateInput.value = eventDate.value ? { value: eventDate.value, precision: 'day' } : null;
-    categoryId.value = null;
+    eventDate.value = props.defaultDraft?.eventDate ?? (props.mode === 'draft' ? '' : props.defaultDate ?? '');
+    eventDatePrecision.value = props.defaultDraft?.eventDatePrecision ?? 'day';
+    eventDateInput.value = eventDate.value
+      ? { value: storyDateValueFromProjection(eventDate.value, eventDatePrecision.value), precision: eventDatePrecision.value }
+      : null;
+    categoryId.value = props.defaultDraft?.categoryId ?? null;
     description.value = props.defaultDraft?.description?.trim() ?? '';
     queueMicrotask(() => {
       isApplyingEventState = false;
@@ -300,6 +316,7 @@ const schema = z.object({
 const titleInvalid = computed(() => didAttemptSubmit.value && title.value.trim().length === 0);
 
 const onFilesPicked = (event: Event) => {
+  if (props.mode === 'draft') return;
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
   input.value = '';
@@ -660,6 +677,18 @@ function buildEventPayload(): EventFormPayload | null {
   };
 }
 
+function buildEventDraftPayload(): EventDraftFormPayload {
+  const dateInput = storyDateInputSchema.safeParse(eventDateInput.value);
+  return {
+    title: title.value.trim(),
+    eventDate: dateInput.success ? projectStoryDate(dateInput.data, 'event') : null,
+    eventDatePrecision: dateInput.success ? dateInput.data.precision : null,
+    categoryId: categoryId.value,
+    colorKey: resolveColorKey(),
+    description: description.value.trim() || null
+  };
+}
+
 const persistedEventSignature = computed(() => props.event
   ? eventPayloadSignature({
       title: props.event.title,
@@ -680,6 +709,10 @@ const exportCategory = computed(() => resolveStoryCategory(storyCategories.value
 const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.event?.categoryId, props.event?.colorKey)));
 
 function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
+  if (props.mode === 'draft') {
+    emit('save', { draft: buildEventDraftPayload(), close: true });
+    return true;
+  }
   const payload = buildEventPayload();
   if (!payload) return false;
 
@@ -732,6 +765,12 @@ const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
 
+  if (props.mode === 'draft') {
+    emitEventSave({ close: true, includeMedia: false });
+    emit('update:open', false);
+    return;
+  }
+
   if (!buildEventPayload()) {
     const parsed = schema.safeParse({ title: title.value.trim(), eventDate: eventDate.value });
     error.value = parsed.success ? 'Invalid values' : parsed.error.issues[0]?.message ?? 'Invalid values';
@@ -741,7 +780,7 @@ const handleSave = () => {
   const didEmit = emitEventSave({ close: props.mode !== 'edit', includeMedia: true });
   if (!didEmit) return;
 
-  if (props.mode === 'edit') {
+  if (props.mode !== 'create') {
     emit('update:open', false);
   }
 };
@@ -789,8 +828,8 @@ watch(
 <template>
   <UModal
     v-model:open="open"
-    :title="mode === 'edit' ? 'Edit Memory' : 'New Memory'"
-    :description="mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
+    :title="mode === 'create' ? 'New Memory' : 'Edit Memory'"
+    :description="mode === 'draft' ? 'Update this Life Setup proposal.' : mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
     :close="false"
     :content="modalContentOptions"
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
@@ -798,6 +837,7 @@ watch(
     <template #body>
       <div class="w-full overflow-visible">
         <input
+          v-if="mode !== 'draft'"
           ref="uploadInputEl"
           type="file"
           class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
@@ -828,7 +868,7 @@ watch(
                 </div>
               </div>
 
-              <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
+              <div class="flex flex-col gap-4 px-4 py-4 sm:px-5" :class="mode === 'draft' ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
@@ -845,13 +885,24 @@ watch(
                     <StoryCategoryPicker
                       v-model="categoryId"
                       :used-category-ids="usedCategoryIds"
+                      :allow-edit="mode !== 'draft'"
                       @category-deleted="emit('category-deleted', $event)"
                     />
                   </div>
                 </div>
 
+                <div v-if="allowKindChange" class="flex items-center justify-between gap-3">
+                  <div>
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Kind</p>
+                    <p class="mt-1 text-sm font-medium text-default">Memory</p>
+                  </div>
+                  <UButton color="neutral" variant="soft" size="sm" icon="i-lucide-split" @click="emit('change-kind', 'phase')">
+                    Change to phase
+                  </UButton>
+                </div>
+
                 <div>
-                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="false" :max-date="todayKey()" />
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="mode === 'draft'" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">
@@ -867,7 +918,7 @@ watch(
                   />
                 </div>
 
-                <div class="flex justify-center">
+                <div v-if="mode !== 'draft'" class="flex justify-center">
                   <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
                     <AppButton
                       trailing-icon="i-lucide-chevron-down"
@@ -906,7 +957,7 @@ watch(
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <AppButton @click="handleSave">
-                    {{ mode === 'edit' ? 'Done' : 'Create' }}
+                    {{ mode === 'create' ? 'Create' : 'Done' }}
                   </AppButton>
                 </div>
               </div>
@@ -943,6 +994,7 @@ watch(
   />
 
   <UModal
+    v-if="mode !== 'draft'"
     v-model:open="phoneDialogOpen"
     :close="false"
     :ui="{ content: 'sm:max-w-lg' }"
