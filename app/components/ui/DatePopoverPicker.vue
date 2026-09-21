@@ -206,6 +206,7 @@ const focusInput = async () => {
         :size="triggerSize"
         :placeholder="isEditing ? effectivePlaceholder : ''"
         :aria-label="ariaLabel"
+        :aria-invalid="effectiveInvalid"
         :readonly="!isEditing"
         :disabled="props.disabled"
         :class="[props.fitContent ? 'w-fit tabular-nums font-normal' : 'w-full tabular-nums font-normal', props.inputClass]"
