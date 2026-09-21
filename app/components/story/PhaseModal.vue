@@ -71,6 +71,7 @@ const props = defineProps<{
   submitError?: string | null;
   allowKindChange?: boolean;
   showDraftMissingOnOpen?: boolean;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -204,9 +205,11 @@ const modalShellClass = computed(() => (
     : 'grid w-full grid-cols-1 gap-0 md:grid-cols-[27rem] md:items-start'
 ));
 const coreSurfaceClass = computed(() => (
-  hasMediaRail.value
-    ? 'relative z-10 flex max-h-[78dvh] flex-col overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
-    : 'flex max-h-[78dvh] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+  props.mode === 'draft'
+    ? 'flex h-[min(78dvh,36rem)] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    : hasMediaRail.value
+      ? 'relative z-10 flex max-h-[78dvh] flex-col overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+      : 'flex max-h-[78dvh] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 
@@ -1060,8 +1063,9 @@ watch(
 </script>
 
 <template>
-  <UModal
+  <StoryModalHost
     v-model:open="open"
+    :embedded="embedded"
     :title="mode === 'create' ? 'New Phase' : 'Edit Phase'"
     :description="mode === 'draft' ? 'Update this Life Setup proposal.' : 'Create or edit a story phase.'"
     :close="false"
@@ -1104,15 +1108,9 @@ watch(
 
               <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
                 <div class="flex flex-col gap-4">
-                  <MobileSegmentedControl
+                  <StoryKindSwitch
                     v-if="allowKindChange"
                     :model-value="'phase'"
-                    :items="[
-                      { label: 'Memory', value: 'memory', info: 'An event you want to remember. Example: moving back to India.' },
-                      { label: 'Phase', value: 'phase', info: 'A period of your life. Example: living in Delhi from June 2018 to March 2020.' }
-                    ]"
-                    aria-label="Story item kind"
-                    block
                     @update:model-value="$event === 'memory' && emit('change-kind', 'memory', buildPhaseDraftPayload())"
                   />
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1271,7 +1269,7 @@ watch(
         </div>
       </div>
     </template>
-  </UModal>
+  </StoryModalHost>
 
   <StoryExportModal
     v-if="mode === 'edit' && phase"

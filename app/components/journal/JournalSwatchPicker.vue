@@ -164,7 +164,7 @@ const armTooltips = () => {
                 v-if="isSelected(option.value)"
                 class="absolute -right-0.5 -top-0.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-default text-primary aspect-square"
               >
-                <UIcon name="i-lucide-check" class="h-2.5 w-2.5" />
+                <UIcon name="i-lucide-check" class="size-[70%]" />
               </span>
             </button>
           </UTooltip>
