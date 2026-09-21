@@ -49,6 +49,7 @@ const props = defineProps<{
   usedCategoryIds?: string[];
   allowKindChange?: boolean;
   showDraftMissingOnOpen?: boolean;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -164,7 +165,7 @@ const modalShellClass = computed(() => (
 ));
 const coreSurfaceClass = computed(() => (
   props.mode === 'draft'
-    ? 'flex max-h-[78dvh] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    ? 'flex h-[min(78dvh,36rem)] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
     : hasMediaRail.value
       ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
       : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
@@ -830,8 +831,9 @@ watch(
 </script>
 
 <template>
-  <UModal
+  <StoryModalHost
     v-model:open="open"
+    :embedded="embedded"
     :title="mode === 'create' ? 'New Memory' : 'Edit Memory'"
     :description="mode === 'draft' ? 'Update this Life Setup proposal.' : mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
     :close="false"
@@ -873,15 +875,9 @@ watch(
               </div>
 
               <div class="flex flex-col gap-4 px-4 py-4 sm:px-5" :class="mode === 'draft' ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
-                <MobileSegmentedControl
+                <StoryKindSwitch
                   v-if="allowKindChange"
                   :model-value="'memory'"
-                  :items="[
-                    { label: 'Memory', value: 'memory', info: 'An event you want to remember. Example: moving back to India.' },
-                    { label: 'Phase', value: 'phase', info: 'A period of your life. Example: living in Delhi from June 2018 to March 2020.' }
-                  ]"
-                  aria-label="Story item kind"
-                  block
                   @update:model-value="$event === 'phase' && emit('change-kind', 'phase', buildEventDraftPayload())"
                 />
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -993,7 +989,7 @@ watch(
         </div>
       </div>
     </template>
-  </UModal>
+  </StoryModalHost>
 
   <StoryExportModal
     v-if="mode === 'edit' && event"

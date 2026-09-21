@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
               aria-hidden="true"
             >
               <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
-              <UIcon v-else name="i-lucide-check" class="size-3" />
+              <UIcon v-else name="i-lucide-check" class="size-[70%]" />
             </span>
           </button>
 

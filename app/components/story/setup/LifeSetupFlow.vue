@@ -259,6 +259,12 @@ const mobileDialogUi = {
   body: 'px-4 py-2 text-sm leading-relaxed',
   footer: 'p-4 pt-3'
 };
+const editorModalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
+const editorModalUi = {
+  header: 'sr-only',
+  content: 'w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 sm:w-[min(27rem,calc(100vw-1.5rem))] sm:max-w-none',
+  body: '!overflow-visible !p-0'
+};
 
 const issueLabels: Record<StoryIngestionIssueCode, string> = {
   unknown_date: 'Add a date or exclude this item.',
@@ -1029,30 +1035,44 @@ watch(sourceKind, async (kind) => {
       </div>
     </footer>
 
-    <EventModal
-      v-if="editingItem?.kind === 'memory'"
-      :open="true"
-      mode="draft"
-      :default-draft="editingMemoryDraft"
-      allow-kind-change
-      :show-draft-missing-on-open="!editingItem?.creationOperationId"
-      @update:open="handleEditingModalOpen('memory', $event)"
-      @save="saveMemoryDraft"
-      @change-kind="switchToPhase"
-    />
+    <UModal
+      :open="!!editingItem"
+      :title="editingItem?.kind === 'phase' ? 'Edit Phase' : 'Edit Memory'"
+      description="Update this Life Setup proposal."
+      :close="false"
+      :content="editorModalContentOptions"
+      :ui="editorModalUi"
+      @update:open="!$event && cancelCurrentEditing()"
+    >
+      <template #body>
+        <EventModal
+          v-if="editingItem?.kind === 'memory'"
+          :open="true"
+          embedded
+          mode="draft"
+          :default-draft="editingMemoryDraft"
+          allow-kind-change
+          :show-draft-missing-on-open="!editingItem?.creationOperationId"
+          @update:open="handleEditingModalOpen('memory', $event)"
+          @save="saveMemoryDraft"
+          @change-kind="switchToPhase"
+        />
 
-    <PhaseModal
-      v-if="editingItem?.kind === 'phase'"
-      :open="true"
-      mode="draft"
-      :default-draft="editingPhaseDraft"
-      :phases="phases"
-      allow-kind-change
-      :show-draft-missing-on-open="!editingItem?.creationOperationId"
-      @update:open="handleEditingModalOpen('phase', $event)"
-      @save="savePhaseDraft"
-      @change-kind="switchToMemory"
-    />
+        <PhaseModal
+          v-if="editingItem?.kind === 'phase'"
+          :open="true"
+          embedded
+          mode="draft"
+          :default-draft="editingPhaseDraft"
+          :phases="phases"
+          allow-kind-change
+          :show-draft-missing-on-open="!editingItem?.creationOperationId"
+          @update:open="handleEditingModalOpen('phase', $event)"
+          @save="savePhaseDraft"
+          @change-kind="switchToMemory"
+        />
+      </template>
+    </UModal>
 
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription" :ui="props.mobile ? mobileDialogUi : undefined">
       <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'"><AppButton tone="danger" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="saveAndClose">Save for later</AppButton></div></template>

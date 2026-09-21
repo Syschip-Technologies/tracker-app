@@ -59,10 +59,11 @@ async function submitSetup(path: InitialSetupPath) {
         </p>
         <p
           v-if="exampleVisible"
-          class="w-fit max-w-full rounded-md border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] px-2.5 py-1.5 text-left leading-relaxed text-[color:var(--app-soft-primary-text)]"
+          class="inline-flex w-fit max-w-full items-center gap-1.5 rounded-md border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] px-2.5 py-1.5 text-left leading-relaxed text-[color:var(--app-soft-primary-text)]"
           :class="props.mobile ? 'text-xs sm:text-sm' : 'text-xs'"
         >
-          The timeline below shows an illustrative example.
+          <UIcon name="i-lucide-info" class="size-3.5 shrink-0" aria-hidden="true" />
+          <span>The timeline below shows an illustrative example.</span>
         </p>
         <p v-if="error" class="text-xs text-error">
           {{ error }}

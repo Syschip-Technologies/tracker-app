@@ -70,7 +70,7 @@ function selectSwatch(swatch: JournalPresetSwatch) {
               v-if="modelValue === option.value"
               class="absolute -right-0.5 -top-0.5 inline-flex size-3 items-center justify-center rounded-full bg-default text-primary"
             >
-              <UIcon name="i-lucide-check" class="size-2.5" />
+              <UIcon name="i-lucide-check" class="size-[70%]" />
             </span>
           </button>
         </div>
