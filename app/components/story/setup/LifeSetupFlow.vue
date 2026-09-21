@@ -13,7 +13,8 @@ import {
 import {
   formatStoryDateInput,
   projectStoryDate,
-  type StoryDateInput
+  storyDateValueFromProjection,
+  type StoryDatePrecision
 } from '~~/lib/domain/storyDates';
 import { evaluateStoryPhaseRules, type StoryPhaseDraft } from '~~/lib/domain/storyPhaseRules';
 import { useLifeSetupRecorder, type LifeSetupRecordingTake } from '~/composables/useLifeSetupRecorder';
@@ -97,9 +98,31 @@ const items = ref<StoryIngestionItem[]>(clonePlainData(props.draft.items));
 let knownReviewItemIds = new Set(props.draft.items.map((item) => item.id));
 const editingId = ref<string | null>(null);
 const editingItem = computed(() => items.value.find((item) => item.id === editingId.value) ?? null);
-const editingTitle = computed(() => editingItem.value
-  ? `Edit ${editingItem.value.kind === 'phase' ? 'phase' : 'memory'}`
-  : 'Edit proposal');
+const editingMemoryDraft = computed(() => {
+  const item = editingItem.value;
+  if (!item || item.kind !== 'memory') return null;
+  return {
+    title: item.title,
+    eventDate: item.eventDate ? projectStoryDate(item.eventDate, 'event') : null,
+    eventDatePrecision: item.eventDate?.precision,
+    categoryId: item.categoryId,
+    description: item.description
+  };
+});
+const editingPhaseDraft = computed(() => {
+  const item = editingItem.value;
+  if (!item || item.kind !== 'phase') return null;
+  return {
+    title: item.title,
+    startDate: item.startDate ? projectStoryDate(item.startDate, 'start') : null,
+    startDatePrecision: item.startDate?.precision,
+    endDate: item.phaseEndState === 'ended' && item.endDate ? projectStoryDate(item.endDate, 'end', todayKey()) : null,
+    endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null,
+    phaseEndState: item.phaseEndState ?? 'unknown',
+    categoryId: item.categoryId,
+    description: item.description
+  };
+});
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
 const pendingKindChange = ref<{ id: string; kind: 'phase' | 'memory' } | null>(null);
@@ -185,18 +208,15 @@ watch(items, (next) => {
 
 const step = computed(() => activeStep.value);
 const selectedCount = computed(() => items.value.filter((item) => item.included).length);
-const excludedCount = computed(() => items.value.length - selectedCount.value);
 const commitActionLabel = computed(() => {
   const count = selectedCount.value;
   const itemLabel = `${count} ${count === 1 ? 'item' : 'items'}`;
   return props.mobile ? `Add ${itemLabel}` : `Add ${itemLabel} to My Story`;
 });
 const quota = computed(() => evaluateStorySetupQuota(selectedCount.value, props.storyUsage, props.storyLimit));
-const quotaReady = computed(() => quota.value.ready);
 const remainingCapacity = computed(() => quota.value.remaining);
 const quotaOverage = computed(() => quota.value.overage);
 const quotaBlocksCommit = computed(() => quota.value.blocksCommit);
-const projectedStoryUsage = computed(() => Number(props.storyUsage ?? 0) + selectedCount.value);
 const selectedPhaseDrafts = computed(() => items.value.flatMap((item): StoryPhaseDraft[] => {
   if (!item.included || item.kind !== 'phase' || !item.startDate) return [];
   return [{
@@ -224,10 +244,6 @@ const expiryLabel = computed(() => new Intl.DateTimeFormat(undefined, { dateStyl
 const exitDescription = computed(() => recorder.take.value
   ? `Your draft stays available until ${expiryLabel.value}, but this recording is only on this device and will be removed when you leave.`
   : `You can return to this draft until ${expiryLabel.value}.`);
-const categoryOptions = computed(() => [
-  { label: 'No category', value: null },
-  ...props.categories.filter((category) => category.enabled).map((category) => ({ label: category.label, value: category.id }))
-]);
 const mobileDialogUi = {
   overlay: 'z-[130]',
   content: 'z-[131] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)]',
@@ -250,12 +266,12 @@ const issueLabels: Record<StoryIngestionIssueCode, string> = {
   items_omitted: 'Some source material was omitted.', partial_extraction: 'Some proposals could not be prepared.'
 };
 
-function itemDateLabel(item: StoryIngestionItem) {
-  if (item.kind === 'memory') return item.eventDate ? formatStoryDateInput(item.eventDate) : 'Date unknown';
-  const start = item.startDate ? formatStoryDateInput(item.startDate) : 'Start unknown';
-  if (item.phaseEndState === 'ongoing') return `${start}–Present`;
-  if (item.phaseEndState !== 'ended') return `${start}–End not sure`;
-  return `${start}–${item.endDate ? formatStoryDateInput(item.endDate) : 'End unknown'}`;
+function itemDateLabel(item: StoryIngestionItem): string | null {
+  if (item.kind === 'memory') return item.eventDate ? formatStoryDateInput(item.eventDate) : null;
+  if (!item.startDate) return null;
+  if (item.phaseEndState === 'ongoing') return `${formatStoryDateInput(item.startDate)}–Present`;
+  if (item.phaseEndState !== 'ended' || !item.endDate) return null;
+  return `${formatStoryDateInput(item.startDate)}–${formatStoryDateInput(item.endDate)}`;
 }
 
 const itemCategory = (id?: string | null) => props.categories.find((c) => c.id === id);
@@ -265,13 +281,6 @@ function toggleSelectAll() {
   for (const item of items.value) {
     item.included = target;
   }
-}
-
-function formatAudioTimestamp(ms?: number | null) {
-  if (ms == null) return '';
-  const mins = Math.floor(ms / 60000);
-  const secs = String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
-  return `${mins}:${secs}`;
 }
 
 function itemIssuesText(item: StoryIngestionItem): string {
@@ -349,6 +358,10 @@ function requestKind(item: StoryIngestionItem, kind: 'phase' | 'memory') {
   applyKind(item, kind);
 }
 
+function requestEditingKind(kind: 'phase' | 'memory') {
+  if (editingItem.value) requestKind(editingItem.value, kind);
+}
+
 function applyKind(item: StoryIngestionItem, kind: 'phase' | 'memory') {
   if (kind === 'phase') {
     item.startDate = item.eventDate; item.eventDate = null; item.phaseEndState = 'unknown';
@@ -407,31 +420,61 @@ async function stopRecording() {
   await recorder.stop();
 }
 
-function updatePhaseEndState(item: StoryIngestionItem, value: unknown) {
-  if (value !== 'ongoing' && value !== 'ended' && value !== 'unknown') return;
-  item.phaseEndState = value;
+type MemoryDraftSavePayload = { draft?: {
+  title: string;
+  eventDate: string | null;
+  eventDatePrecision: StoryDatePrecision | null;
+  categoryId: string | null;
+  description: string | null;
+} };
+type PhaseDraftSavePayload = { draft?: {
+  title: string;
+  startDate: string | null;
+  startDatePrecision: StoryDatePrecision | null;
+  endDate: string | null;
+  endDatePrecision: StoryDatePrecision | null;
+  phaseEndState: 'ongoing' | 'ended' | 'unknown';
+  categoryId: string | null;
+  description: string | null;
+} };
+
+function saveMemoryDraft(payload: MemoryDraftSavePayload) {
+  const item = editingItem.value;
+  const draft = payload.draft;
+  if (!item || item.kind !== 'memory' || !draft) return;
+  item.title = draft.title;
+  item.eventDate = draft.eventDate && draft.eventDatePrecision
+    ? { value: storyDateValueFromProjection(draft.eventDate, draft.eventDatePrecision), precision: draft.eventDatePrecision }
+    : null;
+  item.categoryId = draft.categoryId;
+  item.description = draft.description;
   refreshIssues(item);
+  finishEditing();
 }
 
-function updateTitle(item: StoryIngestionItem, value: string) {
-  item.title = value;
+function savePhaseDraft(payload: PhaseDraftSavePayload) {
+  const item = editingItem.value;
+  const draft = payload.draft;
+  if (!item || item.kind !== 'phase' || !draft) return;
+  item.title = draft.title;
+  item.startDate = draft.startDate && draft.startDatePrecision
+    ? { value: storyDateValueFromProjection(draft.startDate, draft.startDatePrecision), precision: draft.startDatePrecision }
+    : null;
+  item.phaseEndState = draft.phaseEndState;
+  item.endDate = draft.phaseEndState === 'ended' && draft.endDate && draft.endDatePrecision
+    ? {
+        value: storyDateValueFromProjection(draft.endDate, draft.endDatePrecision),
+        precision: draft.endDatePrecision
+      }
+    : null;
+  item.categoryId = draft.categoryId;
+  item.description = draft.description;
   refreshIssues(item);
+  finishEditing();
 }
 
-function updateStoryDate(item: StoryIngestionItem, field: 'eventDate' | 'startDate' | 'endDate', value: StoryDateInput | null) {
-  item[field] = value;
-  refreshIssues(item);
-}
-
-function updateCategory(item: StoryIngestionItem, value: unknown) {
-  item.categoryId = typeof value === 'string' ? value : null;
-  refreshIssues(item);
-}
-
-function updateDescription(item: StoryIngestionItem, value: unknown) {
-  const description = String(value ?? '');
-  item.description = description || null;
-  refreshIssues(item);
+function handleEditingModalOpen(value: boolean) {
+  if (!value) cancelCurrentEditing();
 }
 
 async function closeRequested() {
@@ -509,7 +552,6 @@ watch(sourceKind, async (kind) => {
       </header>
 
       <nav
-        v-if="!props.mobile || !editingItem"
         aria-label="Setup steps"
         class="border-b py-2.5"
         :class="props.mobile
@@ -527,9 +569,9 @@ watch(sourceKind, async (kind) => {
             >
               <span
                 class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
-                :class="step === 'share'
-                  ? 'border-primary bg-primary text-inverted ring-4 ring-primary/10'
-                  : 'border-primary/60 bg-primary/15 text-primary'"
+                :class="step === 'review'
+                  ? 'border-primary bg-primary text-inverted shadow-xs'
+                  : 'border-primary bg-transparent text-primary'"
               >
                 <UIcon v-if="step === 'review'" name="i-lucide-check" class="size-3" />
                 <span v-else>1</span>
@@ -550,7 +592,7 @@ watch(sourceKind, async (kind) => {
               <span
                 class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
                 :class="step === 'review'
-                  ? 'border-primary bg-primary text-inverted ring-4 ring-primary/10'
+                  ? 'border-primary bg-transparent text-primary'
                   : props.mobile
                     ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-muted)]'
                     : 'border-default bg-default text-muted'"
@@ -566,29 +608,7 @@ watch(sourceKind, async (kind) => {
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       :class="props.mobile ? 'px-[var(--mobile-page-x)] py-3.5' : 'px-5 py-6'"
     >
-      <div v-if="props.mobile && editingItem" class="mx-auto w-full max-w-xl space-y-4">
-        <div class="space-y-1.5 border-b border-[color:var(--mobile-ledger-divider)] pb-4">
-          <h3 class="font-display text-base font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ editingTitle }}</h3>
-          <p class="text-[13px] leading-5 text-[color:var(--mobile-ledger-muted)]">Update the details, then choose Done to return to your review.</p>
-        </div>
-        <div class="rounded-[var(--mobile-surface-radius)] bg-[color:var(--mobile-ledger-card)] p-4 shadow-[var(--mobile-ledger-shadow)]">
-          <LifeSetupItemEditor
-            :item="editingItem"
-            :issue-text="itemIssuesText(editingItem)"
-            mobile
-            @update-title="updateTitle(editingItem, $event)"
-            @update-event-date="updateStoryDate(editingItem, 'eventDate', $event)"
-            @update-start-date="updateStoryDate(editingItem, 'startDate', $event)"
-            @update-end-date="updateStoryDate(editingItem, 'endDate', $event)"
-            @update-category="updateCategory(editingItem, $event)"
-            @request-kind="requestKind(editingItem, $event)"
-            @update-phase-end-state="updatePhaseEndState(editingItem, $event)"
-            @update-description="updateDescription(editingItem, $event)"
-          />
-        </div>
-      </div>
-
-      <div v-else-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
+      <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
@@ -714,33 +734,6 @@ watch(sourceKind, async (kind) => {
           <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
         </UAlert>
 
-        <div
-          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md px-3.5"
-          :class="props.mobile
-            ? 'border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] py-2.5 text-[13px] shadow-[var(--mobile-ledger-shadow)]'
-            : 'bg-elevated/70 ring-1 ring-default py-2.5 text-xs'"
-        >
-          <div class="flex items-center gap-2.5">
-            <UCheckbox
-              :model-value="allSelected ? true : selectedCount > 0 ? 'indeterminate' : false"
-              :aria-label="allSelected ? 'Deselect all' : 'Select all'"
-              size="md"
-              @update:model-value="toggleSelectAll"
-            />
-            <span class="font-semibold text-highlighted">{{ selectedCount }}/{{ items.length }} selected</span>
-          </div>
-          <div class="flex items-center tabular-nums" aria-live="polite">
-            <span
-              v-if="quotaReady"
-              class="font-semibold"
-              :class="projectedStoryUsage > Number(props.storyLimit) ? 'text-error' : 'text-highlighted'"
-            >
-              {{ projectedStoryUsage }}/{{ Number(props.storyLimit) }} used
-            </span>
-            <span v-else class="text-muted">Checking allowance…</span>
-          </div>
-        </div>
-
         <UAlert
           v-if="quotaBlocksCommit"
           color="warning"
@@ -760,33 +753,18 @@ watch(sourceKind, async (kind) => {
           <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
         </UAlert>
 
-        <div class="flex flex-wrap items-center justify-center gap-2.5">
-          <UTooltip text="A dated event in your life, e.g. Graduation day." :content="{ side: 'top' }" :class="props.mobile ? 'min-w-0 flex-1' : ''">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-plus"
-              label="Add memory"
-              class="justify-center rounded-md bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
-              :class="props.mobile ? 'min-h-11 w-full px-4 text-[13px] font-semibold' : 'px-3 py-1.5 text-xs font-medium'"
-              :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
-              :loading="props.addingKind === 'memory'"
-              @click="emit('add-item', 'memory')"
-            />
-          </UTooltip>
-          <UTooltip text="A chapter in your life, e.g. College years." :content="{ side: 'top' }" :class="props.mobile ? 'min-w-0 flex-1' : ''">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-plus"
-              label="Add phase"
-              class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
-              :class="props.mobile ? 'min-h-11 w-full px-4 text-[13px] font-semibold' : 'px-3 py-1.5 text-xs font-medium'"
-              :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
-              :loading="props.addingKind === 'phase'"
-              @click="emit('add-item', 'phase')"
-            />
-          </UTooltip>
+        <div class="flex justify-center">
+          <UButton
+            color="neutral"
+            variant="soft"
+            icon="i-lucide-plus"
+            label="My Story"
+            class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
+            :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : 'px-4 py-2 text-sm font-medium'"
+            :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
+            :loading="!!props.addingKind"
+            @click="emit('add-item', 'memory')"
+          />
         </div>
 
         <div class="space-y-4">
@@ -805,7 +783,7 @@ watch(sourceKind, async (kind) => {
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
             <div class="grid grid-cols-[auto_minmax(0,1fr)]" :class="props.mobile ? 'gap-x-3 p-3.5' : 'gap-x-4 p-4 sm:p-5'">
-              <div class="flex items-start justify-center pt-0.5">
+              <div :class="props.mobile ? 'flex items-start justify-center' : 'flex h-[34px] items-center justify-center'">
                 <UCheckbox
                   v-model="item.included"
                   :aria-label="`Include ${item.title || 'untitled item'}`"
@@ -815,32 +793,38 @@ watch(sourceKind, async (kind) => {
               </div>
 
               <div class="min-w-0">
-                <h4 class="min-w-0 break-words font-display leading-snug text-highlighted" :class="props.mobile ? 'text-[15px] font-extrabold' : 'text-base font-semibold'">
-                  {{ item.title || 'Untitled proposal' }}
-                </h4>
+                <div :class="props.mobile ? 'flex flex-col gap-2.5' : 'flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2'">
+                  <h4 class="min-w-0 break-words font-display leading-snug text-highlighted" :class="props.mobile ? 'text-[15px] font-extrabold' : 'flex-1 basis-40 text-base font-semibold'">
+                    {{ item.title || 'Untitled proposal' }}
+                  </h4>
 
-                <div
-                  class="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"
-                >
-                  <span class="inline-flex items-center gap-1">
-                    <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 text-muted/80" />
-                    <span>{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
-                  </span>
-                  <time class="inline-flex items-center gap-1 tabular-nums">
-                    <UIcon name="i-lucide-calendar-days" class="size-3 text-muted/80" />
-                    <span>{{ itemDateLabel(item) }}</span>
-                  </time>
-                  <template v-if="itemCategory(item.categoryId)">
-                    <span class="inline-flex items-center gap-1.5">
-                      <span
-                        v-if="itemCategory(item.categoryId)?.swatch"
-                        class="size-1.5 rounded-full shrink-0"
-                        :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
-                        aria-hidden="true"
-                      />
-                      <span>{{ itemCategory(item.categoryId)?.label }}</span>
-                    </span>
-                  </template>
+                  <div :class="props.mobile ? 'flex justify-center' : 'shrink-0'">
+                    <div
+                      class="inline-flex max-w-full shrink-0 flex-wrap items-center overflow-hidden rounded-full border px-2.5 py-2 text-xs text-muted"
+                      :class="props.mobile
+                        ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)]'
+                        : 'border-default/60 bg-default/40'"
+                    >
+                      <span class="inline-flex min-w-0 items-center gap-1 px-1.5">
+                        <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 text-muted/80" />
+                        <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
+                      </span>
+                      <span v-if="itemDateLabel(item)" class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                      <time v-if="itemDateLabel(item)" class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
+                      <template v-if="itemCategory(item.categoryId)">
+                        <span class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                        <span class="inline-flex min-w-0 items-center gap-1.5 px-1.5">
+                          <span
+                            v-if="itemCategory(item.categoryId)?.swatch"
+                            class="size-1.5 shrink-0 rounded-full"
+                            :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
+                            aria-hidden="true"
+                          />
+                          <span class="truncate">{{ itemCategory(item.categoryId)?.label }}</span>
+                        </span>
+                      </template>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -850,33 +834,14 @@ watch(sourceKind, async (kind) => {
                 </p>
 
                 <div
-                  v-if="item.sourceReference?.excerpt || (sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null)"
-                  class="mt-3 flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-muted ring-1"
-                  :class="props.mobile
-                    ? 'bg-[color:var(--mobile-ledger-field)] ring-[var(--mobile-ledger-border)]'
-                    : 'bg-default/40 ring-default/40'"
-                  :title="item.sourceReference?.excerpt"
-                >
-                  <UIcon v-if="sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null" name="i-lucide-mic" class="size-3 shrink-0 text-primary" />
-                  <UIcon v-else name="i-lucide-quote" class="size-3 shrink-0 text-muted/60" />
-                  <span v-if="sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null" class="shrink-0 font-medium tabular-nums text-highlighted">
-                    {{ formatAudioTimestamp(item.sourceReference.audioTimestampMs) }}
-                  </span>
-                  <span v-if="sourceKind === 'life_setup_audio' && item.sourceReference?.audioTimestampMs != null && item.sourceReference?.excerpt" class="shrink-0 text-muted/40">·</span>
-                  <span v-if="item.sourceReference?.excerpt" class="min-w-0 truncate italic text-muted">
-                    “{{ item.sourceReference.excerpt }}”
-                  </span>
-                </div>
-
-                <div
                   class="mt-4 flex items-center justify-end gap-2"
                 >
                   <UButton
                     variant="soft"
                     color="error"
-                    :size="props.mobile ? 'sm' : 'xs'"
+                    size="xs"
                     icon="i-lucide-trash-2"
-                    :class="props.mobile ? 'min-h-11 px-3.5 text-[13px] font-semibold' : '!py-2 px-2.5 text-xs font-medium'"
+                    :class="props.mobile ? 'min-h-9 px-3 text-xs font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
                     aria-label="Delete proposal"
                     @click.stop="removeItem(item.id)"
                   >
@@ -885,9 +850,9 @@ watch(sourceKind, async (kind) => {
                   <UButton
                     variant="soft"
                     color="neutral"
-                    :size="props.mobile ? 'sm' : 'xs'"
+                    size="xs"
                     icon="i-lucide-square-pen"
-                    :class="props.mobile ? 'min-h-11 px-3.5 text-[13px] font-semibold' : '!py-2 px-2.5 text-xs font-medium'"
+                    :class="props.mobile ? 'min-h-9 px-3 text-xs font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
                     aria-label="Edit proposal"
                     @click="editingId = item.id"
                   >
@@ -935,21 +900,18 @@ watch(sourceKind, async (kind) => {
         ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
         : 'border-t border-default bg-default px-5 py-4'"
     >
-      <div v-if="props.mobile && editingItem" class="flex min-h-11 w-full items-center justify-between gap-3">
-        <AppButton tone="secondary" class="min-h-11 shrink-0 px-4 text-sm font-medium" @click="cancelCurrentEditing">
-          Cancel
-        </AppButton>
-        <AppButton tone="primary" class="min-h-11 shrink-0 px-5 text-sm font-semibold justify-center" @click="finishEditing">
-          Done
-        </AppButton>
-      </div>
-      <div v-else class="flex w-full" :class="props.mobile ? 'flex-col gap-1.5' : 'items-center justify-between gap-3'">
-        <div v-if="step === 'review' && excludedCount" class="flex min-w-0 items-center" :class="props.mobile ? 'justify-center pb-0.5' : 'gap-2'">
-          <p class="text-xs text-muted">
-            {{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded.
-          </p>
+      <div class="flex w-full items-center justify-between gap-3">
+        <div v-if="step === 'review'" class="flex min-w-0 items-center gap-2.5">
+          <UCheckbox
+            :model-value="allSelected ? true : selectedCount > 0 ? 'indeterminate' : false"
+            :aria-label="allSelected ? 'Deselect all' : 'Select all'"
+            size="md"
+            @update:model-value="toggleSelectAll"
+          />
+          <span class="whitespace-nowrap font-semibold text-highlighted" :class="props.mobile ? 'text-[13px]' : 'text-xs'">{{ selectedCount }}/{{ items.length }} selected</span>
         </div>
-        <div class="flex min-h-11 items-center justify-between gap-3 w-full" :class="!props.mobile ? (step === 'review' && excludedCount ? 'sm:w-auto sm:justify-end' : 'sm:w-full sm:justify-between') : ''">
+        <div v-else class="min-w-0" />
+        <div class="flex shrink-0 items-center gap-3">
           <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
           <AppButton
             v-if="step === 'share' && props.draft.state !== 'processing'"
@@ -976,53 +938,28 @@ watch(sourceKind, async (kind) => {
       </div>
     </footer>
 
-    <UModal
-      :open="!props.mobile && !!editingItem"
-      :title="editingTitle"
-      description="Update this proposal before adding it to My Story."
-      :close="false"
-      :dismissible="false"
-      :ui="{ header: 'sr-only', content: 'app-modal-content w-[calc(100vw-2rem)] max-w-lg max-h-[calc(100dvh-3rem)] overflow-hidden rounded-xl p-0 ring-0' }"
-    >
-      <template #content>
-        <div v-if="editingItem" class="flex max-h-[calc(100dvh-3rem)] min-h-0 flex-col">
-          <header class="flex shrink-0 items-start justify-between gap-4 border-b border-default bg-default px-5 py-4">
-            <div class="min-w-0">
-              <h3 class="font-display text-lg font-semibold text-highlighted">{{ editingTitle }}</h3>
-              <p class="mt-1 text-sm leading-5 text-muted">Update this proposal before adding it to My Story.</p>
-            </div>
-            <UButton
-              color="neutral"
-              variant="soft"
-              size="sm"
-              square
-              icon="i-lucide-x"
-              class="shrink-0 rounded-full"
-              aria-label="Cancel editing"
-              @click="cancelCurrentEditing"
-            />
-          </header>
-          <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
-            <LifeSetupItemEditor
-              :item="editingItem"
-              :issue-text="itemIssuesText(editingItem)"
-              @update-title="updateTitle(editingItem, $event)"
-              @update-event-date="updateStoryDate(editingItem, 'eventDate', $event)"
-              @update-start-date="updateStoryDate(editingItem, 'startDate', $event)"
-              @update-end-date="updateStoryDate(editingItem, 'endDate', $event)"
-              @update-category="updateCategory(editingItem, $event)"
-              @request-kind="requestKind(editingItem, $event)"
-              @update-phase-end-state="updatePhaseEndState(editingItem, $event)"
-              @update-description="updateDescription(editingItem, $event)"
-            />
-          </main>
-          <footer class="flex shrink-0 items-center justify-end gap-2 border-t border-default bg-default px-5 py-4">
-            <AppButton tone="secondary" @click="cancelCurrentEditing">Cancel</AppButton>
-            <AppButton tone="primary" @click="finishEditing">Done</AppButton>
-          </footer>
-        </div>
-      </template>
-    </UModal>
+    <EventModal
+      v-if="editingItem?.kind === 'memory'"
+      :open="true"
+      mode="draft"
+      :default-draft="editingMemoryDraft"
+      allow-kind-change
+      @update:open="handleEditingModalOpen"
+      @save="saveMemoryDraft"
+      @change-kind="requestEditingKind"
+    />
+
+    <PhaseModal
+      v-if="editingItem?.kind === 'phase'"
+      :open="true"
+      mode="draft"
+      :default-draft="editingPhaseDraft"
+      :phases="phases"
+      allow-kind-change
+      @update:open="handleEditingModalOpen"
+      @save="savePhaseDraft"
+      @change-kind="requestEditingKind"
+    />
 
     <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription" :ui="props.mobile ? mobileDialogUi : undefined">
       <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'"><AppButton tone="danger" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="saveAndClose">Save for later</AppButton></div></template>

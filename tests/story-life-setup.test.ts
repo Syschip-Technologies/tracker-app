@@ -1010,9 +1010,11 @@ test('production extraction prompt keeps bounded context and an allowed-issue st
   const itemSchema = requests[1].generationConfig.responseSchema.properties.items.items;
   assert.ok(itemSchema.properties.issues.items.enum.includes('unknown_date'));
   assert.match(itemSchema.properties.description.description, /Use null unless the narration gives meaningful context/i);
+  assert.equal('sourceExcerpt' in itemSchema.properties, false);
+  assert.equal('audioTimestampMs' in itemSchema.properties, false);
 });
 
-test('normalizeProviderOutput handles array roots and sanitizes non-finite timestamps', () => {
+test('normalizeProviderOutput handles array roots and empty descriptions', () => {
   const normalized = normalizeProviderOutput([
     {
       kind: 'phase',
@@ -1020,8 +1022,7 @@ test('normalizeProviderOutput handles array roots and sanitizes non-finite times
       startDate: { value: '2012-01', precision: 'month' },
       endDate: { value: '2016-12', precision: 'month' },
       phaseEndState: 'ended',
-      description: '   ',
-      audioTimestampMs: -100 // invalid negative timestamp
+      description: '   '
     }
   ], [], { phases: [], events: [] }, '2026-09-07');
 
@@ -1029,8 +1030,6 @@ test('normalizeProviderOutput handles array roots and sanitizes non-finite times
   assert.equal(normalized.items[0]?.title, 'College');
   assert.equal(normalized.items[0]?.kind, 'phase');
   assert.equal(normalized.items[0]?.description, null);
-  // Audio timestamp is clamped to 0
-  assert.equal(normalized.items[0]?.sourceReference?.audioTimestampMs, 0);
 });
 
 test('provider normalization isolates one invalid date and rejects an entirely malformed result', () => {

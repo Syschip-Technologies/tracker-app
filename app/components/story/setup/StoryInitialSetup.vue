@@ -47,20 +47,20 @@ async function submitSetup(path: InitialSetupPath) {
         <h1
           id="story-initial-setup-title"
           class="text-balance text-center font-display font-bold tracking-tight text-highlighted"
-          :class="props.mobile ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'"
+          :class="props.mobile ? 'text-xl sm:text-2xl' : 'text-xl sm:text-2xl'"
         >
           Visualize your life story
         </h1>
         <p
           class="text-pretty leading-relaxed text-highlighted"
-          :class="props.mobile ? 'text-sm sm:text-base' : 'text-base sm:text-lg'"
+          :class="props.mobile ? 'text-sm sm:text-base' : 'text-sm sm:text-base'"
         >
           Share a few important moments and chapters from your life. We'll organize it and add it to the timeline. Your data stays private.
         </p>
         <p
           v-if="exampleVisible"
           class="w-fit max-w-full rounded-md border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] px-2.5 py-1.5 text-left leading-relaxed text-[color:var(--app-soft-primary-text)]"
-          :class="props.mobile ? 'text-xs sm:text-sm' : 'text-sm'"
+          :class="props.mobile ? 'text-xs sm:text-sm' : 'text-xs'"
         >
           The timeline below shows an illustrative example.
         </p>
@@ -76,7 +76,7 @@ async function submitSetup(path: InitialSetupPath) {
         <AppButton
           tone="secondary"
           class="justify-center font-medium"
-          :class="props.mobile ? 'text-sm py-2' : 'text-sm sm:text-base'"
+          :class="props.mobile ? 'text-sm py-2' : 'text-sm'"
           :disabled="!!activePath"
           :loading="activePath === 'dismiss'"
           @click="submitSetup('dismiss')"
@@ -89,7 +89,7 @@ async function submitSetup(path: InitialSetupPath) {
             v-if="guidedAvailable"
             tone="primary"
             class="justify-center font-semibold"
-            :class="props.mobile ? 'text-sm py-2' : 'text-sm sm:text-base'"
+            :class="props.mobile ? 'text-sm py-2' : 'text-sm'"
             :disabled="!!activePath"
             :loading="activePath === 'guided'"
             @click="submitSetup('guided')"
@@ -100,7 +100,7 @@ async function submitSetup(path: InitialSetupPath) {
             v-else
             tone="primary"
             class="justify-center font-semibold"
-            :class="props.mobile ? 'text-sm py-2' : 'text-sm sm:text-base'"
+            :class="props.mobile ? 'text-sm py-2' : 'text-sm'"
             :disabled="!!activePath"
             :loading="activePath === 'manual'"
             @click="submitSetup('manual')"

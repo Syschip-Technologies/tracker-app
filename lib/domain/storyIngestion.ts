@@ -36,11 +36,6 @@ export const storyIngestionIssueCodeSchema = z.enum([
   'partial_extraction'
 ]);
 
-export const storyIngestionSourceReferenceSchema = z.object({
-  excerpt: z.string().max(240).optional(),
-  audioTimestampMs: z.number().int().min(0).max(STORY_INGESTION_AUDIO_MAX_DURATION_MS).optional()
-}).optional();
-
 export const storyIngestionItemSchema = z.object({
   id: z.string().uuid(),
   canonicalId: z.string().uuid(),
@@ -54,7 +49,6 @@ export const storyIngestionItemSchema = z.object({
   endDate: storyDateInputSchema.nullable().default(null),
   phaseEndState: storyIngestionPhaseEndStateSchema.nullable().default(null),
   included: z.boolean(),
-  sourceReference: storyIngestionSourceReferenceSchema,
   issues: z.array(storyIngestionIssueCodeSchema).default([])
 });
 
