@@ -94,7 +94,7 @@ async function submitSetup(path: InitialSetupPath) {
             :loading="activePath === 'guided'"
             @click="submitSetup('guided')"
           >
-            <span>{{ lifeSetupResume ? 'Continue Life Setup' : 'Start Life Setup' }}</span>
+            <span>{{ lifeSetupResume ? 'Continue Setup' : 'Start Setup' }}</span>
           </AppButton>
           <AppButton
             v-else
