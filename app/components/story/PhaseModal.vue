@@ -411,7 +411,12 @@ const schema = z.object({
   return data.endDate >= data.startDate;
 }, { message: 'End date must be on/after start date' });
 
-const titleInvalid = computed(() => didAttemptSubmit.value && title.value.trim().length === 0);
+const titleInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value) && title.value.trim().length === 0);
+const startDateInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value) && !startDateInput.value);
+const endDateInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value)
+  && (props.mode === 'draft' ? draftPhaseEndState.value === 'ended' : !isOngoing.value)
+  && !endDateInput.value);
+const phaseEndStateInvalid = computed(() => props.mode === 'draft' && draftPhaseEndState.value === 'unknown');
 const canUseOngoingForStart = computed(() => ongoingAllowedForStart(startDate.value));
 const phaseHasNoEnd = computed(() => props.mode === 'draft'
   ? draftPhaseEndState.value !== 'ended'
@@ -1098,14 +1103,16 @@ watch(
                 <div class="flex flex-col gap-4">
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div class="space-y-2">
-                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
+                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
                       <UInput
                         v-model="title"
                         :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                        :aria-invalid="titleInvalid"
                         variant="ghost"
                         class="w-full"
-                        :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
+                        :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
                       />
+                      <p v-if="titleInvalid" class="text-xs text-error" aria-live="polite">Title is required.</p>
                     </div>
 
                     <div class="space-y-2">
@@ -1131,18 +1138,21 @@ watch(
 
                   <div class="space-y-4">
                     <div>
-                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="mode === 'draft'" :max-date="todayKey()" />
+                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="mode === 'draft'" :invalid="startDateInvalid" :max-date="todayKey()" />
                     </div>
                     <div v-if="mode === 'draft'" class="space-y-4">
                       <div class="space-y-2">
-                        <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Phase end</label>
+                        <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="phaseEndStateInvalid ? 'text-error' : 'text-muted'">Phase end</label>
                         <USelect
                           v-model="draftPhaseEndState"
                           :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]"
                           value-key="value"
                           label-key="label"
                           class="w-full"
+                          :aria-invalid="phaseEndStateInvalid"
+                          :ui="phaseEndStateInvalid ? { base: 'ring-2 ring-error' } : undefined"
                         />
+                        <p v-if="phaseEndStateInvalid" class="text-xs text-error" aria-live="polite">Choose whether this phase ended or is ongoing.</p>
                       </div>
                       <StorySetupDateField
                         v-if="draftPhaseEndState === 'ended'"
@@ -1150,6 +1160,7 @@ watch(
                         label="End"
                         label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
                         :allow-unknown="true"
+                        :invalid="endDateInvalid"
                         :max-date="todayKey()"
                       />
                     </div>
@@ -1164,7 +1175,7 @@ watch(
                         </label>
                       </div>
                       <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
-                        <StorySetupDateField v-model="endDateInput" label="End" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="false" :max-date="todayKey()" />
+                        <StorySetupDateField v-model="endDateInput" label="End" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="false" :invalid="endDateInvalid" :max-date="todayKey()" />
                       </div>
                     </div>
                   </div>

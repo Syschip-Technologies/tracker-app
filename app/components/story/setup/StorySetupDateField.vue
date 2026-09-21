@@ -7,11 +7,13 @@ const props = withDefaults(defineProps<{
   label: string;
   allowUnknown?: boolean;
   maxDate?: string | null;
+  invalid?: boolean;
   mobile?: boolean;
   labelClass?: string;
 }>(), {
   allowUnknown: true,
   maxDate: null,
+  invalid: false,
   mobile: false,
   labelClass: undefined
 });
@@ -34,12 +36,13 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
 
 <template>
   <fieldset class="min-w-0" :class="props.labelClass ? 'space-y-2' : ''">
-    <legend :class="props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted')">{{ props.label }}</legend>
+    <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted'), props.invalid ? '!text-error' : '']">{{ props.label }}</legend>
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
       <DatePopoverPicker
         v-model="pickerValue"
         :precision="selectedPrecision"
         :max="props.maxDate ?? undefined"
+        :invalid="props.invalid"
         :calendar-initial-date="calendarInitialDate"
         :input-ui-base-class="props.mobile ? 'min-h-11' : undefined"
         :aria-label="`Select ${props.label.toLowerCase()}`"
@@ -80,6 +83,7 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
     <div v-if="props.allowUnknown && (model || localMonth || localDay)" class="mt-1 flex justify-end">
       <UButton type="button" color="neutral" variant="ghost" size="xs" @click="clearToUnknown">Clear date</UButton>
     </div>
-    <p v-if="fieldIssue" class="mt-1 text-xs text-warning" aria-live="polite">{{ fieldIssue }}</p>
+    <p v-if="fieldIssue" class="mt-1 text-xs" :class="props.invalid ? 'text-error' : 'text-warning'" aria-live="polite">{{ fieldIssue }}</p>
+    <p v-else-if="props.invalid" class="mt-1 text-xs text-error" aria-live="polite">A date is required to complete this item.</p>
   </fieldset>
 </template>

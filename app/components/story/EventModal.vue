@@ -313,7 +313,8 @@ const schema = z.object({
   eventDate: dateKeySchema
 });
 
-const titleInvalid = computed(() => didAttemptSubmit.value && title.value.trim().length === 0);
+const titleInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value) && title.value.trim().length === 0);
+const eventDateInvalid = computed(() => (props.mode === 'draft' || didAttemptSubmit.value) && !eventDateInput.value);
 
 const onFilesPicked = (event: Event) => {
   if (props.mode === 'draft') return;
@@ -871,14 +872,16 @@ watch(
               <div class="flex flex-col gap-4 px-4 py-4 sm:px-5" :class="mode === 'draft' ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
                     <UInput
                       v-model="title"
                       :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                      :aria-invalid="titleInvalid"
                       variant="ghost"
                       class="w-full"
-                      :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
+                      :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
                     />
+                    <p v-if="titleInvalid" class="text-xs text-error" aria-live="polite">Title is required.</p>
                   </div>
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
@@ -902,7 +905,7 @@ watch(
                 </div>
 
                 <div>
-                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="mode === 'draft'" :max-date="todayKey()" />
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="mode === 'draft'" :invalid="eventDateInvalid" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">
