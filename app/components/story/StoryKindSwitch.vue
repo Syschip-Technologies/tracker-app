@@ -18,7 +18,7 @@ function setHelpOpen(kind: StoryKind, isOpen: boolean) {
 </script>
 
 <template>
-  <div class="inline-flex min-h-11 max-w-full items-center gap-1 self-start rounded-full border border-default/70 bg-default/90 p-1" role="group" aria-label="Story item kind">
+  <div class="inline-flex min-h-11 max-w-full items-center gap-1 self-center rounded-full border border-default/70 bg-default/90 p-1" role="group" aria-label="Story item kind">
     <div
       v-for="kind in kinds"
       :key="kind.value"
@@ -37,11 +37,11 @@ function setHelpOpen(kind: StoryKind, isOpen: boolean) {
       </button>
       <UTooltip
         :open="openHelp === kind.value"
+        :text="kind.info"
         :content="tooltipContent"
-        :ui="{ content: 'z-[90] h-auto min-w-0 w-max max-w-[calc(100vw-2rem)] px-3 py-2 text-center text-xs leading-relaxed sm:max-w-72' }"
+        :ui="{ content: 'z-[90] h-auto max-w-[min(18rem,calc(100vw-2rem))]', text: 'min-w-0 whitespace-normal break-words text-left' }"
         @update:open="setHelpOpen(kind.value, $event)"
       >
-        <template #content><span class="block max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">{{ kind.info }}</span></template>
         <button
           type="button"
           class="relative mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 before:absolute before:-inset-2"

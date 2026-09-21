@@ -265,17 +265,18 @@ const selectUi = computed(() => ({
       </template>
     </UCalendar>
 
-    <div v-else class="grid grid-cols-3 gap-1 p-2">
+    <div v-else class="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3">
       <UButton
         v-for="month in selectableMonthItems"
         :key="month.value"
-        :label="compactMonthLabels[month.value - 1]"
+        :label="month.label"
         :color="selectedMonthKey === monthKey(calendarPlaceholder.year, month.value) ? 'primary' : 'neutral'"
         :variant="selectedMonthKey === monthKey(calendarPlaceholder.year, month.value) ? 'solid' : 'ghost'"
         :disabled="month.disabled"
         :aria-pressed="selectedMonthKey === monthKey(calendarPlaceholder.year, month.value)"
         :size="useMobileShell ? 'xs' : 'sm'"
-        class="justify-center rounded-md"
+        class="justify-center rounded-md text-center"
+        :class="useMobileShell ? 'min-h-11' : 'min-h-9'"
         @click="chooseMonth(month.value)"
       />
     </div>

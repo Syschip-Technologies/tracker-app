@@ -8,6 +8,7 @@ import {
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
 import type { LifeSetupRecordingTake } from './useLifeSetupRecorder';
+import { sameLifeSetupReviewInputs } from '~/utils/lifeSetupReview';
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
 
 type StoryLifeSetupApi = {
@@ -95,6 +96,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   let pendingReviewSnapshot: StoryIngestionItem[] | null = null;
   let saveChain: Promise<void> = Promise.resolve();
   let generation = 0;
+  let reloadRequest = 0;
   let pendingConfirmation: { draftId: string; id: string } | null = null;
   let pendingAttempt: {
     draftId: string;
@@ -316,11 +318,26 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   const reloadLatest = async () => {
     if (!draft.value) return;
     const reloadGeneration = generation;
-    const latest = await api.fetchApi(`/api/story/ingestions/${draft.value.id}`);
-    if (generation !== reloadGeneration || !open.value) return;
-    setDraft(latest);
-    conflict.value = false; reviewSaveFailed.value = false; error.value = null;
-    problemItemIds.value = [];
+    const draftId = draft.value.id;
+    const request = ++reloadRequest;
+    // Reload replaces local edits, so no queued pre-reload snapshot may be saved afterward.
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = null;
+    pendingReviewSnapshot = null;
+    await saveChain;
+    if (request !== reloadRequest || !ownsOpenDraft(reloadGeneration, draftId)) return;
+    try {
+      const latest = await api.fetchApi(`/api/story/ingestions/${draftId}`);
+      if (request !== reloadRequest || !ownsOpenDraft(reloadGeneration, draftId)) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
+      pendingReviewSnapshot = null;
+      setDraft(latest);
+      conflict.value = false; reviewSaveFailed.value = false; error.value = null;
+      problemItemIds.value = [];
+    } catch (reason: any) {
+      if (request === reloadRequest && ownsOpenDraft(reloadGeneration, draftId)) error.value = apiErrorMessage(reason, 'Could not reload the latest draft.');
+    }
   };
 
   const checkStatus = async () => {
@@ -534,6 +551,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
         setDraft(updated);
         error.value = null;
         reviewSaveFailed.value = false;
+        problemItemIds.value = [];
       } catch (reason: any) {
         if (!ownsOpenDraft(saveGeneration, draftId)) return;
         reviewSaveFailed.value = true;
@@ -588,7 +606,6 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
 
   const scheduleReviewSave = (items: StoryIngestionItem[]) => {
-    problemItemIds.value = [];
     if (saveTimer) clearTimeout(saveTimer);
     pendingReviewSnapshot = clonePlainData(items);
     saveTimer = setTimeout(() => {
@@ -600,13 +617,15 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
 
   const flushReview = async (items?: StoryIngestionItem[]) => {
+    const hadPendingSave = !!saveTimer || !!pendingReviewSnapshot;
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;
-      const snapshot = items ? clonePlainData(items) : pendingReviewSnapshot;
-      pendingReviewSnapshot = null;
-      if (snapshot) await persistReview(snapshot);
     }
+    const snapshot = items ? clonePlainData(items) : pendingReviewSnapshot;
+    pendingReviewSnapshot = null;
+    await saveChain;
+    if (snapshot && (hadPendingSave || !sameLifeSetupReviewInputs(snapshot, draft.value?.items ?? []))) await persistReview(snapshot);
     await saveChain;
     if (conflict.value) throw new Error('Draft conflict');
     if (reviewSaveFailed.value) throw new Error('Draft save failed');

@@ -273,15 +273,20 @@ watch([() => lifeSetupStoryQuota.value.used, () => lifeSetupStoryQuota.value.lim
   const problem = billingMutationProblem(lifeSetup.lastCommitError.value);
   if (problem?.code === 'billing_unavailable' || problem?.resource === 'story_items') lifeSetup.clearCommitError();
 });
-const handleLifeSetupSaveLater = async (items: StoryIngestionItem[] | null) => {
+const handleLifeSetupSaveLater = async (items: StoryIngestionItem[] | null, onComplete?: (closed: boolean) => void) => {
   const draftId = lifeSetup.draft.value?.id;
+  let closed = false;
   try {
     const saved = items ? (await lifeSetup.flushReview(items), true) : await lifeSetup.saveCapture();
     if (saved && draftId && lifeSetup.open.value && lifeSetup.draft.value?.id === draftId && !lifeSetup.conflict.value) {
       await lifeSetupFlowRef.value?.discardRecording();
-      if (lifeSetup.open.value && lifeSetup.draft.value?.id === draftId) lifeSetup.closeFlow();
+      if (lifeSetup.open.value && lifeSetup.draft.value?.id === draftId) {
+        lifeSetup.closeFlow();
+        closed = true;
+      }
     }
   } catch { /* the flow keeps local edits open and shows its save error */ }
+  finally { onComplete?.(closed); }
 };
 const handleLifeSetupReplaceSource = async (
   items: StoryIngestionItem[],
