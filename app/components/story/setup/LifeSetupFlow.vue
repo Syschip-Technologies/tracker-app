@@ -81,7 +81,7 @@ async function requireSavedBirthDate() {
 const emit = defineEmits<{
   close: [];
   'save-capture': [];
-  'save-later': [items: StoryIngestionItem[] | null];
+  'save-later': [items: StoryIngestionItem[] | null, onComplete?: (closed: boolean) => void];
   process: [take: LifeSetupRecordingTake | null];
   'save-review': [items: StoryIngestionItem[]];
   commit: [items: StoryIngestionItem[]];
@@ -127,6 +127,8 @@ const editingPhaseDraft = computed(() => {
 });
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
+const saveLaterPending = ref(false);
+const saveLaterError = ref(false);
 let suppressCloseUntil = 0;
 
 function keepEditing() {
@@ -138,6 +140,7 @@ watch([exitChoiceOpen, discardConfirmOpen], ([exitOpen, discardOpen], [prevExit,
   if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard)) {
     suppressCloseUntil = Date.now() + 600;
   }
+  if (!exitOpen && prevExit) saveLaterError.value = false;
 });
 let applyingServerDraft = false;
 
@@ -210,7 +213,9 @@ watch([() => props.draft.id, () => props.draft.revision, () => props.draft.state
 }, { flush: 'sync' });
 watch(items, (next) => {
   if (applyingServerDraft || props.draft.state !== 'review') return;
-  if (next.some((item) => refreshIssues(item))) return;
+  let issuesChanged = false;
+  for (const item of next) issuesChanged = refreshIssues(item) || issuesChanged;
+  if (issuesChanged) return;
   emit('save-review', clonePlainData(next));
 }, { deep: true });
 
@@ -249,9 +254,13 @@ const canCommit = computed(() => selectedCount.value > 0 && !selectedHaveIssues.
   && (!props.error || props.commitRetryAvailable));
 const nearTextLimit = computed(() => typedText.value.length >= STORY_INGESTION_TEXT_MAX_LENGTH - 1000);
 const expiryLabel = computed(() => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(props.draft.expiresAt)));
-const exitDescription = computed(() => recorder.take.value
-  ? `Your draft stays available until ${expiryLabel.value}, but this recording is only on this device and will be removed when you leave.`
-  : `You can return to this draft until ${expiryLabel.value}.`);
+const exitDescription = computed(() => {
+  if (props.conflict) return 'This draft changed elsewhere. Leaving keeps the latest saved version, but unsaved edits on this device will be lost.';
+  if (saveLaterError.value) return props.error ?? 'Could not save this draft. Check your connection and try again.';
+  return recorder.take.value
+    ? `Your draft stays available until ${expiryLabel.value}, but this recording is only on this device and will be removed when you leave.`
+    : `You can return to this draft until ${expiryLabel.value}.`;
+});
 const mobileDialogUi = {
   overlay: 'z-[130]',
   content: 'z-[131] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)]',
@@ -513,10 +522,20 @@ async function mobileBackRequested() {
   await closeRequested();
 }
 
-async function saveAndClose() {
+function saveAndClose() {
+  if (saveLaterPending.value) return;
   suppressCloseUntil = Date.now() + 1000;
-  emit('save-later', reviewedSource.value ? clonePlainData(items.value) : null);
-  exitChoiceOpen.value = false;
+  if (props.conflict) {
+    exitChoiceOpen.value = false;
+    emit('close');
+    return;
+  }
+  saveLaterError.value = false;
+  saveLaterPending.value = true;
+  emit('save-later', reviewedSource.value ? clonePlainData(items.value) : null, (closed) => {
+    saveLaterPending.value = false;
+    if (!closed) saveLaterError.value = true;
+  });
 }
 
 async function discardRequested() {
@@ -811,7 +830,10 @@ watch(sourceKind, async (kind) => {
           <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
         </UAlert>
 
-        <div class="flex items-center justify-between gap-3">
+        <div
+          class="flex items-center justify-between gap-3 border-b pb-3.5"
+          :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'"
+        >
           <div class="flex items-center gap-2.5">
             <UCheckbox
               :model-value="allSelected ? true : selectedCount > 0 ? 'indeterminate' : false"
@@ -1074,8 +1096,14 @@ watch(sourceKind, async (kind) => {
       </template>
     </UModal>
 
-    <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :description="exitDescription" :ui="props.mobile ? mobileDialogUi : undefined">
-      <template #footer><div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'"><AppButton tone="danger" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton><AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="saveAndClose">Save for later</AppButton></div></template>
+    <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :dismissible="!saveLaterPending" :ui="props.mobile ? mobileDialogUi : undefined">
+      <template #description><span aria-live="polite">{{ exitDescription }}</span></template>
+      <template #footer>
+        <div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'">
+          <AppButton tone="danger" :disabled="saveLaterPending" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton>
+          <AppButton tone="primary" :loading="saveLaterPending" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="saveAndClose">{{ props.conflict ? 'Leave without local edits' : 'Save for later' }}</AppButton>
+        </div>
+      </template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
   </div>

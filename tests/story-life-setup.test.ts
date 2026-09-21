@@ -447,7 +447,7 @@ test('deriveItemSemanticIssues handles duplicate survivor and retains relative w
   assert.ok(issuesEdited.includes('relative_date_needs_context'));
 });
 
-test('production review reconciliation applies same-length server issues without overwriting a newer edit', () => {
+test('production review reconciliation keeps current issues when a server response predates local edits', () => {
   const serverItem: StoryIngestionItem = {
     id: '24111111-1111-4111-8111-111111111111', canonicalId: '25111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Old server title', description: null, categoryId: null,
@@ -463,7 +463,31 @@ test('production review reconciliation applies same-length server issues without
   });
   assert.equal(reconciled.items[0]?.title, 'New local title');
   assert.equal(reconciled.items[0]?.included, true);
-  assert.deepEqual(reconciled.items[0]?.issues, ['unknown_date', 'relative_date_needs_context']);
+  assert.deepEqual(reconciled.items[0]?.issues, []);
+  const matching = reconcileLifeSetupReviewItems({
+    localItems: [serverItem],
+    serverItems: [{ ...serverItem, issues: ['unknown_date', 'relative_date_needs_context'] }],
+    knownItemIds: new Set([serverItem.id]),
+    replaceAll: false
+  });
+  assert.deepEqual(matching.items[0]?.issues, ['unknown_date', 'relative_date_needs_context']);
+});
+
+test('a newer checkbox choice does not briefly restore stale warnings on another item', () => {
+  const first: StoryIngestionItem = {
+    id: '24111111-1111-4111-8111-111111111111', canonicalId: '25111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Moved home', description: null, categoryId: null,
+    eventDate: { value: '2020-01', precision: 'month' }, startDate: null, endDate: null, phaseEndState: null,
+    included: true, issues: []
+  };
+  const second: StoryIngestionItem = { ...first, id: '26111111-1111-4111-8111-111111111111', canonicalId: '27111111-1111-4111-8111-111111111111' };
+  const reconciled = reconcileLifeSetupReviewItems({
+    localItems: [first, { ...second, included: false, issues: [] }],
+    serverItems: [{ ...first, issues: ['duplicate_candidate'] }, { ...second, issues: ['duplicate_candidate'] }],
+    knownItemIds: new Set([first.id, second.id]),
+    replaceAll: false
+  });
+  assert.deepEqual(reconciled.items.map((item) => item.issues), [[], []]);
 });
 
 test('production review reconciliation opens a server-added row and replaces rows for a new draft', () => {
@@ -1404,6 +1428,57 @@ test('production Add another flushes the pending local review before adding a ro
   assert.deepEqual(actions, ['saveReview', 'addItem']);
   assert.equal(updated?.items[0]?.title, 'Edited locally');
   assert.equal(updated?.items.length, 2);
+});
+
+test('Save for later flushes explicit review edits even when no debounce timer remains', async () => {
+  const item: StoryIngestionItem = {
+    id: '31111111-1111-4111-8111-111111111111', canonicalId: '32111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Original', description: null, categoryId: null,
+    eventDate: { value: '2020-01', precision: 'month' }, startDate: null, endDate: null,
+    phaseEndState: null, included: true, issues: []
+  };
+  const edited = { ...item, title: 'Edited' };
+  let saves = 0;
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (_url, options): Promise<any> => {
+      assert.equal((options?.body as any).action, 'saveReview');
+      saves += 1;
+      return draftFixture({ revision: 2, state: 'review', items: [edited] });
+    } }
+  });
+  setup.draft.value = draftFixture({ state: 'review', items: [item] });
+  setup.open.value = true;
+  await setup.flushReview([edited]);
+  assert.equal(setup.draft.value?.items[0]?.title, 'Edited');
+  await setup.flushReview([edited]);
+  assert.equal(saves, 1);
+});
+
+test('Reload latest drops a queued stale edit before Save for later', async () => {
+  const item: StoryIngestionItem = {
+    id: '31111111-1111-4111-8111-111111111111', canonicalId: '32111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Original', description: null, categoryId: null,
+    eventDate: { value: '2020-01', precision: 'month' }, startDate: null, endDate: null,
+    phaseEndState: null, included: true, issues: []
+  };
+  let writes = 0;
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (_url, options): Promise<any> => {
+      if (options?.method === 'PATCH') writes += 1;
+      return draftFixture({ revision: 2, state: 'review', items: [{ ...item, title: 'Latest' }] });
+    } }
+  });
+  setup.draft.value = draftFixture({ state: 'review', items: [item] });
+  setup.open.value = true;
+  setup.conflict.value = true;
+  setup.scheduleReviewSave([{ ...item, title: 'Stale local edit' }]);
+  await setup.reloadLatest();
+  assert.equal(setup.conflict.value, false);
+  await setup.flushReview(setup.draft.value?.items);
+  assert.equal(writes, 0);
+  setup.closeFlow();
 });
 
 test('production Add and confirm stop after their owning flow closes during a queued save', async () => {
