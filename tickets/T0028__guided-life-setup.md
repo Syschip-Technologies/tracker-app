@@ -4,6 +4,8 @@ Type: ui+api
 Created: 2026-09-06
 Status: Ready for implementation; deployment/provider enablement is separate.
 
+Current acceptance update (2026-09-22): The user reports that user tests pass and the experience is accepted. A final source review identified three bounded date/editor/selection corrections in [Final corrections before completion](T0028__guided-life-setup-final-corrections.md). Complete that follow-up before declaring the ticket complete. Later user decisions supersede historical requirements below: dates support day/month only, approximate flags and source excerpts are removed, recording allows ten minutes, and birth date is required context for extraction. Historical verification records remain dated evidence, not proof of checks on the current revision.
+
 Review follow-up (2026-09-07): [Part 2 — correctness and production readiness](T0028__guided-life-setup-part-2.md) is required before implementation is considered complete. It records verified review findings, worker corrections, simplified configuration, model qualification, and human rollout/testing steps. The earlier completion claim is not production acceptance.
 
 ## Objective
