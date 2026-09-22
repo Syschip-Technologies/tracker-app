@@ -176,6 +176,7 @@ const sourceReady = computed(() => sourceKind.value === 'life_setup_text'
   ? !!typedText.value.trim()
   : !!recorder.take.value);
 const canContinueFromShare = computed(() => birthDateValid.value
+  && !props.conflict
   && !birthDateSaving.value
   && (canReuseReview.value || sourceReady.value));
 const shareActionLabel = computed(() => {
@@ -200,6 +201,8 @@ watch([() => props.draft.id, () => props.draft.revision, () => props.draft.state
     if (replaceAll) {
       knownReviewItemIds = new Set();
       pendingNewItemId.value = null;
+      editingId.value = null;
+      editingDraft.value = null;
     }
     for (const item of props.draft.items) knownReviewItemIds.add(item.id);
     if (editingId.value && !items.value.some((item) => item.id === editingId.value)) editingId.value = null;
@@ -356,6 +359,12 @@ function commitEditing() {
   items.value[index] = next;
   refreshIssues(next);
   finishEditing();
+}
+
+function saveMobileDraft(item: StoryIngestionItem) {
+  if (item.id !== editingId.value) return;
+  editingDraft.value = item;
+  commitEditing();
 }
 
 const sortedItems = computed(() => {
@@ -547,12 +556,16 @@ async function discardRequested() {
 
 defineExpose({ requestClose: closeRequested, requestBack: mobileBackRequested, discardRecording: recorder.discardTake });
 
-watch([() => props.draft.id, () => props.draft.state], ([draftId, state], [previousDraftId, previousState]) => {
+watch([() => props.draft.id, () => props.draft.state, () => props.conflict], ([draftId, state, conflict], [previousDraftId, previousState, previousConflict]) => {
+  const reloaded = previousConflict && !conflict;
   if (state === 'review') {
-    if (draftId !== previousDraftId || previousState !== 'review' || !reviewedSource.value) reviewedSource.value = captureSource();
+    if (reloaded) {
+      // A retained local recording is not the source of another device's review.
+      reviewedSource.value = { ...captureSource(), recording: null };
+    } else if (draftId !== previousDraftId || previousState !== 'review' || !reviewedSource.value) reviewedSource.value = captureSource();
     activeStep.value = 'review';
-  } else if (state === 'capturing' && previousState !== 'review') {
-    if (draftId !== previousDraftId) reviewedSource.value = null;
+  } else if ((state === 'capturing' && previousState !== 'review') || reloaded) {
+    if (draftId !== previousDraftId || reloaded) reviewedSource.value = null;
     activeStep.value = 'share';
   }
 }, { immediate: true });
@@ -686,6 +699,9 @@ watch(sourceKind, async (kind) => {
           </li>
         </ol>
       </nav>
+      <UAlert v-if="props.conflict" class="mx-auto mb-4 w-full max-w-2xl" color="warning" variant="soft" title="This draft changed elsewhere" :description="`${props.error ?? 'Reload the latest draft to continue.'} Reloading replaces unsaved changes on this device.`">
+        <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
+      </UAlert>
       <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
@@ -806,14 +822,10 @@ watch(sourceKind, async (kind) => {
         <div class="border-b pb-4" :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'">
           <div class="min-w-0 max-w-xl">
             <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Choose what belongs in My Story</h3>
-            <p class="mt-1 text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Review the suggested memories and phases. Edit anything that needs context, then add only the items you want.</p>
           </div>
         </div>
 
         <UAlert v-if="props.draft.issues.length" color="warning" variant="soft" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
-        <UAlert v-if="props.conflict" color="warning" variant="soft" title="This draft changed elsewhere" description="Your local edits are preserved. Reload the latest draft before continuing.">
-          <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
-        </UAlert>
 
         <UAlert
           v-if="quotaBlocksCommit"
@@ -979,7 +991,7 @@ watch(sourceKind, async (kind) => {
       </div>
 
       <div
-        v-if="props.error"
+        v-if="props.error && !props.conflict"
         class="mx-auto mt-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-error"
         :class="props.mobile ? 'text-[13px]' : 'text-sm'"
         role="alert"
@@ -988,7 +1000,8 @@ watch(sourceKind, async (kind) => {
         <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
         <p class="min-w-0 flex-1">{{ props.error }}</p>
         <UButton v-if="props.statusCheckAvailable" size="xs" color="error" variant="outline" @click="emit('check-status')">Check status</UButton>
-        <UButton v-else-if="step === 'share'" size="xs" color="error" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
+        <UButton v-else-if="step === 'share' && !props.conflict && sourceReady" size="xs" color="error" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
+        <UButton v-else-if="step === 'share' && !props.conflict" size="xs" color="error" variant="outline" :disabled="props.processing" @click="emit('check-status')">Check latest draft</UButton>
         <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="xs" color="error" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
         <UButton v-else-if="!props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
       </div>
@@ -1026,7 +1039,20 @@ watch(sourceKind, async (kind) => {
       </div>
     </footer>
 
+    <MobileStoryEditor
+      v-if="props.mobile && editingItem"
+      :key="editingItem.id"
+      :open="true"
+      :kind="editingItem.kind"
+      :draft-item="editingItem"
+      :categories="categories"
+      :phases="phases"
+      @update:open="!$event && cancelCurrentEditing()"
+      @save-draft="saveMobileDraft"
+    />
+
     <UModal
+      v-if="!props.mobile"
       :open="!!editingItem"
       :title="editingItem?.kind === 'phase' ? 'Edit Phase' : 'Edit Memory'"
       description="Update this Life Setup proposal."

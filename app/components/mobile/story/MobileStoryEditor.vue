@@ -8,16 +8,19 @@ import { appIcons } from '~/utils/appIcons'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules'
+import { clonePlainData, type StoryIngestionItem } from '~~/lib/domain/storyIngestion'
+import { projectStoryDate, storyDateInputSchema, type StoryDateInput } from '~~/lib/domain/storyDates'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
   kind: MobileStoryEditorKind
+  draftItem?: StoryIngestionItem | null
   item?: StoryEvent | StoryPhase | null
   categories: StoryCategory[]
   phases: StoryPhase[]
-  weekStartsOn: number
-  usedCategoryIds: string[]
-  clearCategoryReferences: (categoryIds: string[]) => Promise<void>
+  weekStartsOn?: number
+  usedCategoryIds?: string[]
+  clearCategoryReferences?: (categoryIds: string[]) => Promise<void>
   defaultDate?: string
   defaultTitle?: string
   defaultDescription?: string | null
@@ -27,6 +30,9 @@ const props = withDefaults(defineProps<{
   focusTarget?: MobileStoryEditorFocusTarget | null
 }>(), {
   item: null,
+  draftItem: null,
+  weekStartsOn: 1,
+  usedCategoryIds: () => [],
   defaultDate: '',
   defaultTitle: '',
   defaultDescription: null,
@@ -35,7 +41,10 @@ const props = withDefaults(defineProps<{
   error: null,
   focusTarget: null
 })
-const emit = defineEmits<{ save: [payload: MobileStoryEditorSave] }>()
+const emit = defineEmits<{
+  save: [payload: MobileStoryEditorSave]
+  'save-draft': [item: StoryIngestionItem]
+}>()
 
 type DraftMedia = {
   key: string
@@ -45,6 +54,22 @@ type DraftMedia = {
 }
 
 const title = ref('')
+const currentKind = ref(props.kind)
+const draftDate = ref<StoryDateInput | null>(null)
+const draftEndDate = ref<StoryDateInput | null>(null)
+const draftEndState = ref<'ongoing' | 'ended' | 'unknown'>('unknown')
+const submitted = ref(false)
+const isDraft = computed(() => !!props.draftItem)
+const showMissing = computed(() => submitted.value || (isDraft.value && !props.draftItem?.creationOperationId))
+const primaryDate = computed(() => isDraft.value
+  ? draftDate.value && storyDateInputSchema.safeParse(draftDate.value).success
+    ? projectStoryDate(draftDate.value, 'start') : ''
+  : date.value)
+const finalDate = computed(() => isDraft.value
+  ? draftEndDate.value && storyDateInputSchema.safeParse(draftEndDate.value).success
+    ? projectStoryDate(draftEndDate.value, 'end', today.value) : ''
+  : endDate.value)
+const isOngoing = computed(() => isDraft.value ? draftEndState.value === 'ongoing' : ongoing.value)
 const date = ref('')
 const endDate = ref('')
 const lastExplicitEndDate = ref('')
@@ -70,26 +95,35 @@ const mediaReorder = useMobileListReorder<DraftMedia>({
   axis: 'grid',
   disabled: () => props.saving
 })
-const isEditing = computed(() => !!props.item)
+const isEditing = computed(() => !!props.item || isDraft.value)
 const colorKey = computed(() => storyCategoryColorKey(props.categories, categoryId.value, props.item?.colorKey ?? 'neutral'))
-const headerTitle = computed(() => `${isEditing.value ? 'Edit' : 'New'} ${props.kind === 'memory' ? 'Memory' : 'Phase'}`)
-const dateLabel = computed(() => props.kind === 'memory' ? 'When did it happen?' : 'When did it begin?')
-const phaseRules = computed(() => props.kind === 'phase' && date.value && (ongoing.value || endDate.value)
+const headerTitle = computed(() => `${isEditing.value ? 'Edit' : 'New'} ${currentKind.value === 'memory' ? 'Memory' : 'Phase'}`)
+const dateLabel = computed(() => currentKind.value === 'memory' ? 'When did it happen?' : 'When did it begin?')
+const phaseRules = computed(() => currentKind.value === 'phase' && primaryDate.value && (isOngoing.value || finalDate.value)
   ? evaluateStoryPhaseRules({
       phases: props.phases,
-      phaseId: props.item?.id,
-      draft: { startDate: date.value, endDate: ongoing.value ? null : endDate.value || null },
+      phaseId: props.draftItem?.canonicalId ?? props.item?.id,
+      draft: {
+        startDate: primaryDate.value,
+        startDatePrecision: isDraft.value ? draftDate.value?.precision : undefined,
+        endDate: isOngoing.value ? null : finalDate.value || null,
+        endDatePrecision: isDraft.value ? draftEndDate.value?.precision : undefined
+      },
       todayDate: today.value
     })
   : null)
 const valid = computed(() => title.value.trim().length > 0
-  && !!date.value
-  && date.value <= today.value
-  && (props.kind === 'memory' || ongoing.value || (!!endDate.value && endDate.value >= date.value && endDate.value <= today.value))
+  && !!primaryDate.value
+  && primaryDate.value <= today.value
+  && (currentKind.value === 'memory' || isOngoing.value || ((!isDraft.value || draftEndState.value === 'ended') && !!finalDate.value && finalDate.value >= primaryDate.value && finalDate.value <= today.value))
   && !phaseRules.value?.blockingMessage)
 
 const signature = () => JSON.stringify({
   title: title.value,
+  kind: currentKind.value,
+  draftDate: draftDate.value,
+  draftEndDate: draftEndDate.value,
+  draftEndState: draftEndState.value,
   date: date.value,
   endDate: endDate.value,
   ongoing: ongoing.value,
@@ -114,6 +148,8 @@ function resetDraft() {
   clearObjectUrls()
   mediaPickerError.value = ''
   const item = props.item
+  currentKind.value = props.draftItem?.kind ?? props.kind
+  submitted.value = false
   title.value = item?.title ?? props.defaultTitle
   date.value = item
     ? ('eventDate' in item ? item.eventDate : item.startDate)
@@ -125,11 +161,21 @@ function resetDraft() {
   description.value = item?.description ?? props.defaultDescription ?? ''
   media.value = (item?.media ?? []).map(entry => ({ key: entry.id, previewUrl: entry.thumbUrl, existing: entry }))
   clientId.value = item?.id ?? makeClientId()
+  if (props.draftItem) {
+    const draft = props.draftItem
+    title.value = draft.title
+    description.value = draft.description ?? ''
+    categoryId.value = draft.categoryId
+    draftDate.value = clonePlainData(draft.kind === 'memory' ? draft.eventDate : draft.startDate)
+    draftEndDate.value = clonePlainData(draft.endDate)
+    draftEndState.value = draft.phaseEndState ?? 'unknown'
+  }
   nextTick(() => { initialSignature.value = signature() })
 }
 
 watch(open, isOpen => { if (isOpen) resetDraft() })
 watch(() => props.item?.id, () => { if (open.value) resetDraft() })
+onMounted(() => { if (open.value) resetDraft() })
 watch(
   [open, () => props.focusTarget, () => props.item?.id],
   async ([isOpen, target]) => {
@@ -200,7 +246,22 @@ function removeMedia(index: number) {
 }
 
 function save() {
+  submitted.value = true
   if (!valid.value || props.saving) return
+  if (props.draftItem) {
+    emit('save-draft', {
+      ...clonePlainData(props.draftItem),
+      kind: currentKind.value,
+      title: title.value.trim(),
+      categoryId: categoryId.value,
+      description: description.value.trim() || null,
+      eventDate: currentKind.value === 'memory' ? clonePlainData(draftDate.value) : null,
+      startDate: currentKind.value === 'phase' ? clonePlainData(draftDate.value) : null,
+      endDate: currentKind.value === 'phase' && draftEndState.value === 'ended' ? clonePlainData(draftEndDate.value) : null,
+      phaseEndState: currentKind.value === 'phase' ? draftEndState.value : null
+    })
+    return
+  }
   const retainedMediaIds = media.value.flatMap(entry => entry.existing ? [entry.existing.id] : [])
   const originalIds = props.item?.media.map(entry => entry.id) ?? []
   emit('save', {
@@ -231,18 +292,28 @@ function save() {
     </template>
 
     <form class="mobile-story-editor-body" @submit.prevent="save">
+      <StoryKindSwitch v-if="isDraft" v-model="currentKind" class="justify-self-center" />
       <div class="mobile-story-editor-form-card">
-        <UFormField label="Title" required>
-          <UInput id="story-title" v-model="title" type="text" size="lg" :maxlength="STORY_FORM_TITLE_MAX_LENGTH" :placeholder="kind === 'memory' ? 'Name this memory' : 'Name this phase'" :autofocus="false" class="w-full" />
+        <UFormField label="Title" required :error="showMissing && !title.trim() ? 'A title is required.' : undefined">
+          <UInput id="story-title" v-model="title" type="text" size="lg" :maxlength="STORY_FORM_TITLE_MAX_LENGTH" :placeholder="currentKind === 'memory' ? 'Name this memory' : 'Name this phase'" :autofocus="false" class="w-full" />
         </UFormField>
       </div>
 
       <div class="mobile-story-editor-form-card">
-        <UFormField :label="dateLabel" required>
+        <template v-if="isDraft">
+          <StorySetupDateField v-model="draftDate" :label="dateLabel" mobile :max-date="today" :invalid="showMissing && !primaryDate" />
+          <div v-if="currentKind === 'phase'" class="mobile-story-editor-field-divider space-y-3">
+            <UFormField label="Phase end" required :error="showMissing && draftEndState === 'unknown' ? 'Choose whether this phase ended or is ongoing.' : undefined">
+              <USelect v-model="draftEndState" :items="[{ label: 'Choose an end state', value: 'unknown', disabled: true }, { label: 'Ended', value: 'ended' }, { label: 'Ongoing', value: 'ongoing' }]" size="lg" />
+            </UFormField>
+            <StorySetupDateField v-if="draftEndState === 'ended'" v-model="draftEndDate" label="When did it end?" mobile :max-date="today" :invalid="showMissing && !finalDate" />
+          </div>
+        </template>
+        <UFormField v-else :label="dateLabel" required>
           <DatePopoverPicker v-model="date" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
         </UFormField>
 
-        <template v-if="kind === 'phase'">
+        <template v-if="!isDraft && kind === 'phase'">
           <div class="mobile-story-editor-field-divider" :class="{ 'mobile-story-editor-field-divider--ongoing': ongoing }">
             <UFormField label="When did it end?" :required="!ongoing">
               <template #hint>
@@ -269,21 +340,23 @@ function save() {
         </template>
       </div>
 
+      <UAlert v-if="isDraft && finalDate && primaryDate && currentKind === 'phase' && !isOngoing && finalDate < primaryDate" color="error" variant="soft" title="The end date must be on or after the start date." />
       <UAlert v-if="phaseRules?.blockingMessage" color="error" variant="soft" :title="phaseRules.blockingMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
       <UAlert v-else-if="phaseRules?.advisoryMessage" color="warning" variant="soft" :title="phaseRules.advisoryMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
 
       <div class="mobile-story-editor-form-card">
         <UFormField label="Category">
-          <MobileStoryCategoryPicker v-model="categoryId" :categories="categories" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" />
+          <MobileStoryCategoryPicker v-model="categoryId" :categories="categories" :used-category-ids="usedCategoryIds" :clear-category-references="isDraft ? undefined : clearCategoryReferences" />
         </UFormField>
         <div ref="descriptionSection" class="mobile-story-editor-field-divider">
           <UFormField label="Notes">
-            <UTextarea id="story-description" v-model="description" size="lg" :rows="3" autoresize :maxrows="10" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="kind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" />
+            <UTextarea id="story-description" v-model="description" size="lg" :rows="3" autoresize :maxrows="10" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="currentKind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" />
           </UFormField>
+          <p v-if="isDraft" class="mt-3 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">You can add photos and videos after adding this item to My Story.</p>
         </div>
       </div>
 
-      <div ref="mediaSection" class="mobile-story-editor-form-card">
+      <div v-if="!isDraft" ref="mediaSection" class="mobile-story-editor-form-card">
         <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="addFiles">
         <MobileMediaGridHeader
           class="sticky top-0 z-20 bg-[color:var(--mobile-ledger-card)] pt-0.5"
@@ -319,7 +392,7 @@ function save() {
     </form>
 
     <template #footer>
-      <UButton color="primary" variant="solid" size="lg" block class="min-h-11 justify-center rounded-full" icon="i-lucide-check" :loading="saving" :disabled="!valid" @click="save">Save {{ kind === 'memory' ? 'memory' : 'phase' }}</UButton>
+      <UButton color="primary" variant="solid" size="lg" block class="min-h-11 justify-center rounded-full" icon="i-lucide-check" :loading="saving" :disabled="isDraft ? saving : !valid" @click="save">{{ isDraft ? 'Done' : `Save ${kind === 'memory' ? 'memory' : 'phase'}` }}</UButton>
     </template>
   </MobileFullscreenSurface>
 
