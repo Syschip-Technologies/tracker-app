@@ -5,6 +5,7 @@ import {
   STORY_INGESTION_TEXT_MAX_LENGTH,
   clonePlainData,
   deriveItemSemanticIssues,
+  hasBlockingStoryIngestionIssues,
   type StoryIngestionDraftV1,
   type StoryIngestionIssueCode,
   type StoryIngestionItem,
@@ -356,9 +357,11 @@ function commitEditing() {
   const draft = editingItem.value;
   const index = items.value.findIndex((item) => item.id === editingId.value);
   if (!draft || index < 0) return;
+  const wasInvalid = hasBlockingStoryIngestionIssues(items.value[index]!);
   const next = clonePlainData(draft);
   items.value = items.value.map((item, candidateIndex) => candidateIndex === index ? next : item);
   refreshIssues(next);
+  if (wasInvalid && !hasBlockingStoryIngestionIssues(next)) next.included = true;
   finishEditing();
 }
 
@@ -889,7 +892,7 @@ watch(sourceKind, async (kind) => {
               <!-- Proposal metadata & selection toggle eyebrow row -->
               <div class="mb-2.5 flex items-center justify-between gap-3">
                 <div
-                  class="inline-flex max-w-full flex-wrap items-center overflow-hidden rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                  class="inline-flex max-w-full flex-wrap items-center overflow-hidden rounded-md border px-2.5 py-1 text-[11px] font-medium"
                   :class="props.mobile
                     ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-muted)]'
                     : 'border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-default'"
