@@ -91,7 +91,18 @@ export function prospectiveLifeSetupInclusionIssues(args: {
   const evaluated = evaluateLifeSetupReviewItems(args.items.map((item) => (
     item.id === args.itemId ? { ...item, included: true } : item
   )), args.context);
-  return evaluated.find((item) => item.id === args.itemId)?.issues.filter(blocksAutomaticSelection) ?? [];
+  const issues = new Set(evaluated.find((item) => item.id === args.itemId)?.issues.filter(blocksAutomaticSelection));
+  // A new exact boundary can invalidate a neighbour's boundary window even
+  // when the proposed phase's own window remains within the limit.
+  const before = new Map(evaluateLifeSetupReviewItems(args.items, args.context)
+    .map((item) => [item.id, new Set(item.issues)]));
+  for (const item of evaluated) {
+    if (!item.included || item.id === args.itemId) continue;
+    for (const issue of item.issues) {
+      if (STORY_INGESTION_BLOCKING_ISSUES.has(issue) && !before.get(item.id)?.has(issue)) issues.add(issue);
+    }
+  }
+  return [...issues];
 }
 
 export function applyLifeSetupReviewItemEdit(args: {

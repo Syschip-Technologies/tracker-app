@@ -194,7 +194,8 @@ test('Story dates validate, project, and render without invented precision', () 
   assert.equal(formatStoryDate({ date: '2020-02-01', precision: 'month' }), 'Feb 2020');
   assert.equal(isExactStoryAnniversary({ precision: 'month' }), false);
   assert.equal(isExactStoryAnniversary({ precision: 'day' }), true);
-  assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: '2026-12-31', endDatePrecision: 'month' }, '2026-09-07'), false);
+  assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: '2026-12-31', endDatePrecision: 'month' }, '2026-09-07'), true);
+  assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: '2026-12-31', endDatePrecision: 'month' }, '2026-12-07'), false);
   assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: null }, '2026-09-07'), true);
 });
 
@@ -534,6 +535,20 @@ test('production date field asks for finer precision and rejects invalid visible
   assert.equal(field.fieldIssue.value, 'Choose a valid date');
 });
 
+test('switching specificity preserves a known day only while its month stays unchanged', () => {
+  const model = ref<any>({ value: '2020-08-12', precision: 'day' });
+  const field = createStorySetupDateFieldController(model);
+  field.onPrecisionChange('month');
+  field.onPrecisionChange('day');
+  assert.deepEqual(model.value, { value: '2020-08-12', precision: 'day' });
+  field.onPrecisionChange('month');
+  field.onDateInput('2020-09');
+  field.onPrecisionChange('day');
+  assert.equal(model.value, null);
+  assert.equal(field.localMonth.value, '2020-09');
+  assert.equal(field.fieldIssue.value, 'Choose a day');
+});
+
 test('deriveItemSemanticIssues handles duplicate survivor and retains relative warnings', () => {
   const item1: StoryIngestionItem = {
     id: '1', canonicalId: 'c1', kind: 'memory', title: 'Moved to Austin', description: null, categoryId: null,
@@ -742,6 +757,48 @@ test('corrected review items stay excluded when prospective selection would conf
   assert.ok(fourth.automaticSelectionIssues.includes('phase_overlap'));
 });
 
+test('auto-selection checks new conflicts on neighbouring selected phases before a save response', async () => {
+  const context: LifeSetupReviewValidationContext = {
+    categories: [], phases: [], events: [], currentDay: '2026-09-15'
+  };
+  const phase = (id: string, start: string, end: string): StoryIngestionItem => ({
+    id, canonicalId: `canonical-${id}`, kind: 'phase', title: id, description: null,
+    categoryId: null, eventDate: null, startDate: { value: start, precision: 'day' },
+    endDate: { value: end, precision: 'day' }, phaseEndState: 'ended', included: true, issues: []
+  });
+  const first = phase('first', '2020-01-01', '2020-01-02');
+  const neighbour = phase('neighbour', '2020-02-10', '2020-02-11');
+  const corrected = phase('corrected', '2020-03-20', '2020-03-21');
+  const invalid: StoryIngestionItem = {
+    ...corrected, endDate: null, included: false, issues: ['unknown_date']
+  };
+  const items = ref([first, neighbour, invalid]);
+  const conflicts = computed(() => lifeSetupPhaseConflictIds(items.value, context.phases, context.currentDay));
+  const selected = computed(() => items.value.filter((item) => item.included).length);
+  assert.equal(conflicts.value.size, 0);
+  assert.equal(selected.value, 2);
+  const prospectiveConflicts = lifeSetupPhaseConflictIds([first, neighbour, corrected], [], context.currentDay);
+  assert.equal(prospectiveConflicts.has(corrected.canonicalId), false);
+  assert.equal(prospectiveConflicts.has(neighbour.canonicalId), true);
+
+  const result = applyLifeSetupReviewItemEdit({
+    items: items.value, editedItem: { ...corrected, included: false }, context
+  });
+  items.value = result.items;
+  assert.deepEqual(result.automaticSelectionIssues, ['phase_overlap']);
+  assert.equal(selected.value, 2);
+  assert.equal(conflicts.value.size, 0);
+  await nextTick();
+  assert.equal(items.value[2]?.included, false);
+  assert.equal(conflicts.value.size, 0);
+
+  // An explicit selection remains possible, with the resulting conflict
+  // reflected immediately so confirmation cannot bypass review validation.
+  items.value[2]!.included = true;
+  assert.equal(selected.value, 3);
+  assert.equal(conflicts.value.has(neighbour.canonicalId), true);
+});
+
 test('a newer checkbox choice does not briefly restore stale warnings on another item', () => {
   const first: StoryIngestionItem = {
     id: '24111111-1111-4111-8111-111111111111', canonicalId: '25111111-1111-4111-8111-111111111111',
@@ -901,7 +958,7 @@ test('production review save allows deleting proposals while preserving item ide
     await assert.rejects(
       patchStoryIngestionDraft('review-delete-user', base.id, {
         action: 'saveReview', expectedRevision: 2, items: [{ ...second, id: first.id, canonicalId: second.canonicalId }]
-      }),
+      }, { now: () => new Date('2026-09-07T12:00:00.000Z') }),
       (reason: any) => reason?.statusCode === 400
     );
   } finally {
@@ -1560,7 +1617,7 @@ test('production repository enforces receipt expiry and preserves committed term
 test('life setup synthetic evaluation corpus contains 12 diverse narratives with structured criteria', () => {
   const corpusPath = resolve(process.cwd(), 'tests/fixtures/life-setup-eval-corpus.json');
   const corpus = JSON.parse(readFileSync(corpusPath, 'utf-8'));
-  assert.equal(corpus.version, 2);
+  assert.equal(corpus.version, 4);
   assert.equal(corpus.narratives.length, 12);
 
   const categories = new Set(corpus.narratives.map((n: any) => n.category));
@@ -1930,6 +1987,7 @@ test('production submission locks double clicks and reuses one attempt after tra
   setup.draft.value = draftFixture();
   setup.open.value = true;
   setup.typedText.value = 'Moved in 2020';
+  setup.sourceKind.value = 'life_setup_text';
   const first = setup.processSource();
   const duplicate = await setup.processSource();
   assert.equal(duplicate, false);
@@ -1981,6 +2039,7 @@ test('production controller recovers a dropped process response through owner st
   setup.draft.value = draftFixture();
   setup.open.value = true;
   setup.typedText.value = 'Moved in 2020';
+  setup.sourceKind.value = 'life_setup_text';
   assert.equal(await setup.processSource(), true);
   assert.equal(processCalls, 1);
   assert.equal(draftReads, 1);
