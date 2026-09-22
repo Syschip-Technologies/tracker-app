@@ -58,10 +58,18 @@ export function chooseHomeResurfacingPhotoPresentation(
 }
 
 export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | null | undefined): Record<string, string> {
-  if (!card || card.media.length === 0) {
+  if (!card) {
     return {
       '--resurface-card-max-width': '100%'
     };
+  }
+  if (card.media.length === 0) {
+    return card.sourceKind === 'phase-start'
+      ? {
+          '--resurface-card-min-width': '24rem',
+          '--resurface-card-max-width': '42rem'
+        }
+      : { '--resurface-card-max-width': '100%' };
   }
 
   const hasPhotoText = Boolean((card.snippet || '').trim()) || Boolean((card.longText || '').trim());

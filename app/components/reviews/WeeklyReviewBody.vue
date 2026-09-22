@@ -38,7 +38,7 @@ const dateLabel = (key: string) => new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
 }).format(new Date(`${key}T00:00:00.000Z`))
 const itemDateLabel = (item: WeeklyReview['chronology'][number]) => item.ref.kind === 'story-event' || item.ref.kind === 'story-phase'
-  ? formatStoryDate({ date: item.date, precision: item.datePrecision, approximate: item.dateApproximate })
+  ? formatStoryDate({ date: item.date, precision: item.datePrecision })
   : dateLabel(item.date)
 const aspectRatio = (width: number | null | undefined, height: number | null | undefined) => (
   width && height ? `${width} / ${height}` : undefined

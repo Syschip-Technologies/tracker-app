@@ -17,13 +17,10 @@ const atLimit = computed(() => props.count >= props.limit)
 
 <template>
   <div class="flex w-full min-w-0 items-center justify-between gap-3 border-b border-[color:var(--mobile-ledger-divider)] pb-2.5">
-    <div class="flex min-w-0 items-baseline gap-2">
+    <div class="min-w-0">
       <h3 class="min-w-0 text-sm font-semibold leading-tight text-[color:var(--mobile-ledger-heading)]">
         {{ props.title }}
       </h3>
-      <span class="shrink-0 tabular-nums text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">
-        {{ props.count }}/{{ props.limit }}
-      </span>
     </div>
     <UButton
       type="button"

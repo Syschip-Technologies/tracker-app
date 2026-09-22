@@ -358,7 +358,7 @@ test('leap-day and precision policy only permits high-confidence resurfacing pus
   }, '2026-03-02'), true)
   assert.equal(isPushEligibleResurfacingCard({ ...base, lookbackKind: 'recent-three-days' }, '2026-02-28'), false)
   assert.equal(isPushEligibleResurfacingCard({ ...base, sourceKind: 'story-event', sourceId: 'event:e', storyDetails: {
-    kind: 'event', eventDate: '2024-02-29', eventDatePrecision: 'month', eventDateApproximate: false
+    kind: 'event', eventDate: '2024-02-29', eventDatePrecision: 'month'
   } }, '2026-02-28'), false)
   assert.equal(isPushEligibleResurfacingCard({ ...base, resurfacingKey: 'example-resurfacing:1', sourceId: 'example-resurfacing' }, '2026-02-28'), false)
 })
@@ -1563,15 +1563,15 @@ test('weekly review distinguishes journal text, media-only days, additions, and 
     await recordRetentionActivity(userId, { actionKind: 'journal', now: new Date('2026-09-08T12:00:00Z') })
     await recordRetentionActivity(userId, { actionKind: 'story', now: new Date('2026-09-10T12:00:00Z') })
     await db.client.execute({ sql: `INSERT INTO story_events
-      (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,revision,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`, args: [
-      'event-1', userId, 'Backdated event', '1980-01-02', 'year', 1, 'none', 'violet', 1,
+      (id,user_id,title,event_date,event_date_precision,category,color_key,revision,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`, args: [
+      'event-1', userId, 'Backdated event', '1980-01-02', 'month', 'none', 'violet', 1,
       '2026-09-10T12:00:00.000Z', '2026-09-10T12:00:00.000Z'
     ] })
     for (let index = 0; index < 11; index += 1) {
       await db.client.execute({ sql: `INSERT INTO story_events
-        (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,revision,created_at,updated_at)
-        VALUES (?,?,?,?,? ,0,'none','violet',1,?,?)`, args: [
+        (id,user_id,title,event_date,event_date_precision,category,color_key,revision,created_at,updated_at)
+        VALUES (?,?,?,?,?,'none','violet',1,?,?)`, args: [
         `event-extra-${index}`, userId, `Backdated ${index}`, `199${index % 10}-01-01`, 'day',
         `2026-09-${String(7 + (index % 5)).padStart(2, '0')}T12:00:00.000Z`,
         `2026-09-${String(7 + (index % 5)).padStart(2, '0')}T12:00:00.000Z`
@@ -1663,8 +1663,8 @@ test('weekly review distinguishes journal text, media-only days, additions, and 
     assert.deepEqual([review.facts.habitPeriodsCompleted, review.facts.habitPeriodsEligible], [2, 4])
     const mediaOnly = review.chronology.find(item => item.ref.kind === 'journal-day' && item.ref.id === '2026-09-07')
     assert.deepEqual(mediaOnly?.media.map(item => item.id), ['stored-video'])
-    const approximateStory = review.chronology.find(item => item.ref.kind === 'story-event' && item.ref.id === 'event-1')
-    assert.deepEqual(approximateStory && [approximateStory.datePrecision, approximateStory.dateApproximate], ['year', true])
+    const coarseStory = review.chronology.find(item => item.ref.kind === 'story-event' && item.ref.id === 'event-1')
+    assert.equal(coarseStory?.datePrecision, 'month')
     assert.equal(review.chronology.some(item => item.ref.kind === 'journal-day' && item.ref.id === '2026-09-08'), true)
     const saved = await saveWeeklyReviewReflection(userId, {
       weekStart: review.weekStart, note: 'The Tuesday entry mattered.',

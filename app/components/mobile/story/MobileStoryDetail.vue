@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Share } from '@capacitor/share'
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
+import { formatStoryDate } from '~~/lib/domain/storyDates'
 import { storyExportExcerpt, type StoryExportCoverMode, type StoryExportNoteSize } from '~~/lib/domain/storyExport'
 import type { MobileStoryEditorFocusTarget } from '~/types/mobileStory'
 import { cacheBlobForSharing, downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
-import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
+import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel, hasExactStoryPhaseDuration } from '~/utils/storyPhaseDateDisplay'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
@@ -43,13 +44,13 @@ const memory = computed(() => props.kind === 'memory' ? props.item as StoryEvent
 const phase = computed(() => props.kind === 'phase' ? props.item as StoryPhase | null : null)
 const title = computed(() => props.item?.title ?? '')
 const surfaceTitle = computed(() => props.kind === 'phase' ? 'Life Phase' : 'Memory')
-const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dateLabel = computed(() => {
-  if (memory.value) return dateFormatter.format(new Date(`${memory.value.eventDate}T00:00:00.000Z`))
-  if (phase.value) return formatStoryPhaseRangeLabel(phase.value.startDate, phase.value.endDate)
+  if (memory.value) return formatStoryDate({ date: memory.value.eventDate, precision: memory.value.eventDatePrecision })
+  if (phase.value) return formatStoryPhaseRangeLabel(phase.value.startDate, phase.value.endDate, phase.value)
   return ''
 })
 const durationLabel = computed(() => phase.value
+  && hasExactStoryPhaseDuration(phase.value)
   ? formatStoryPhaseDurationLongLabel(phase.value.startDate, phase.value.endDate ?? todayDate.value)
   : '')
 const media = computed(() => props.item?.media ?? [])

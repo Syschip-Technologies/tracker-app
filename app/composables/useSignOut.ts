@@ -160,13 +160,6 @@ export const useSignOut = () => {
       clearClientAuthState()
       void nativeCleanup
 
-      toast.add({
-        title: 'Signed out successfully',
-        description: 'You have been signed out of your account',
-        color: 'success',
-        icon: 'i-lucide-check-circle',
-      })
-
       await redirectToLogin()
       return 'success'
     } catch {

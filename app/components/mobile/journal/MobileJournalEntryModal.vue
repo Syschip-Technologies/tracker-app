@@ -6,8 +6,12 @@ import type { MediaKind } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
+import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
+import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
+import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
+import { journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
 type DayMediaItem = {
@@ -96,14 +100,41 @@ const emit = defineEmits<{
   'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
 }>()
 
-const { journalStatusSeries, journalTags } = useUserPreferences()
+const {
+  journalFont,
+  journalFontSizeMobile,
+  journalStatusSeries,
+  journalTags,
+  setJournalFont,
+  setJournalFontSizeMobile,
+  persistNow
+} = useUserPreferences()
 const supabaseUser = useSupabaseUser()
 const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
 const { visible: keyboardVisible } = useNativeKeyboardState()
 const haptics = useNativeHaptics()
+const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: true })
 const summary = ref('')
 const journalEntry = ref('')
+const journalFontModel = computed<JournalFont>({
+  get: () => journalFont.value,
+  set: (value) => {
+    setJournalFont(value)
+    void persistNow({ journalFont: value })
+  }
+})
+const journalFontSizeModel = computed<JournalFontSize>({
+  get: () => journalFontSizeMobile.value,
+  set: (value) => {
+    setJournalFontSizeMobile(value)
+    void persistNow({ journalFontSizeMobile: value })
+  }
+})
+const journalEditorStyle = computed(() => ({
+  '--journal-editor-font': journalFontFamily(journalFont.value),
+  '--journal-editor-font-size': `${journalFontSizeMobile.value}px`
+}))
 const statusSelections = ref<JournalStatusSelections>({})
 const tagIds = ref<string[]>([])
 const picker = ref<{ type: 'status'; seriesId: string } | { type: 'tags' } | null>(null)
@@ -113,6 +144,7 @@ const mediaItems = ref<DayMediaItem[]>([])
 const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
+const selectingMedia = ref(false)
 const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
 const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -183,7 +215,7 @@ const summaryDrawerHeight = computed(() => {
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
   { label: 'Summary', value: 'summary', icon: 'i-lucide-align-left' },
-  { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
+  { label: 'Journal', value: 'journal', icon: appIcons.journalEntry },
   { label: 'Media', value: 'media', icon: appIcons.media }
 ] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
 const journalLauncherDescription = 'Write a diary entry'
@@ -225,7 +257,8 @@ const editorToolbarItems = [
   [
     { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', tooltip: { text: 'Bold' } },
     { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', tooltip: { text: 'Italic' } },
-    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } }
+    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } },
+    { kind: 'link', icon: 'i-lucide-link', tooltip: { text: 'Add or remove link' } }
   ],
   [
     { kind: 'bulletList', icon: 'i-lucide-list', tooltip: { text: 'Bullet list' } },
@@ -509,6 +542,27 @@ const handleFiles = async (event: Event) => {
   await runUploads(files)
 }
 
+const openMediaPicker = async () => {
+  if (uploading.value || selectingMedia.value) return
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
+  if (remaining <= 0) return
+  if (!usesAndroidNativeMediaPicker()) {
+    fileInput.value?.click()
+    return
+  }
+
+  selectingMedia.value = true
+  mediaError.value = ''
+  try {
+    const files = await chooseAndroidMediaFiles(remaining)
+    if (files.length) await runUploads(files)
+  } catch {
+    mediaError.value = 'Media could not be opened. Please try again.'
+  } finally {
+    selectingMedia.value = false
+  }
+}
+
 const retryFailedUploads = async () => {
   if (!failedUploadFiles.value.length || uploading.value) return
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
@@ -778,7 +832,7 @@ const returnToOverview = async () => {
 }
 
 const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
-const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id]'
+const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id], [data-journal-toolbar]'
 const stationaryGestureSelector = '[data-drawer-gesture-stationary]'
 const findGestureScrollContainer = (target: EventTarget | null) => {
   const boundary = gestureSurface.value
@@ -991,22 +1045,22 @@ watch(metadataControls, (element) => {
     @after:enter="scheduleSummaryResize"
   >
     <div
-      ref="gestureSurface"
-      class="flex h-full min-h-0 w-full flex-col touch-pan-y"
+      class="flex h-full min-h-0 w-full flex-col"
       :class="entryGestureDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'"
       :style="entryGestureOffset ? { transform: `translateY(${entryGestureOffset}px)`, opacity: `${1 - Math.abs(entryGestureOffset) / 220}` } : undefined"
+    >
+    <header
+      ref="gestureSurface"
+      class="mobile-journal-entry-header shrink-0 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] [touch-action:pan-x_pan-y]"
+      :class="[
+        composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-[color:var(--mobile-ledger-header-border)] shadow-[var(--mobile-ledger-header-shadow)]'
+      ]"
       @pointerdown.capture="startHeaderSwipe"
       @pointermove.capture="moveHeaderSwipe"
       @pointerup.capture="endHeaderSwipe"
       @pointercancel.capture="cancelHeaderSwipe"
       @lostpointercapture.capture="cancelHeaderSwipe"
       @click.capture="suppressHeaderClickAfterSwipe"
-    >
-    <header
-      class="mobile-journal-entry-header shrink-0 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)]"
-      :class="[
-        composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-[color:var(--mobile-ledger-header-border)] shadow-[var(--mobile-ledger-header-shadow)]'
-      ]"
     >
       <div
         class="mobile-journal-entry-header-grid grid h-[var(--mobile-page-header-height)] grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
@@ -1181,7 +1235,7 @@ watch(metadataControls, (element) => {
           >
             <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
               <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
-                <UIcon name="hugeicons:content-writing" class="size-4" aria-hidden="true" />
+                <UIcon :name="appIcons.journalEntry" class="size-4" aria-hidden="true" />
                 <span
                   v-if="hasJournalContent"
                   class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
@@ -1218,36 +1272,54 @@ watch(metadataControls, (element) => {
 
     <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
       <ClientOnly v-if="activeWorkspace === 'journal'">
-        <UEditor
-          v-slot="{ editor }"
-          v-model="journalEntry"
-          content-type="markdown"
-          :editable="!props.example"
-          :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
-          class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
-          :ui="{
-            root: 'flex min-h-0 flex-1 flex-col',
-            content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
-            base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none'
-          }"
-        >
-          <div
-            class="mobile-editor-toolbar-scroll shrink-0 overflow-x-auto border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
-            :data-scroll-active="toolbarScrollActive"
-            @pointerdown="revealToolbarScrollbar"
-            @focusin="revealToolbarScrollbar"
-            @scroll="revealToolbarScrollbar"
+        <div class="flex min-h-0 flex-1 flex-col" :style="journalEditorStyle">
+          <UEditor
+            v-slot="{ editor }"
+            v-model="journalEntry"
+            content-type="markdown"
+            :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
+            :editable="!props.example"
+            :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+            class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
+            :ui="{
+              root: 'flex min-h-0 flex-1 flex-col',
+              content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
+              base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.5] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
+            }"
           >
-            <UEditorToolbar
-              :editor="editor"
-              :items="editorToolbarItems"
-              size="sm"
-              variant="ghost"
-              class="min-w-max px-2 py-2"
-              :ui="{ base: 'w-max min-w-full flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
-            />
-          </div>
-        </UEditor>
+            <div
+              data-journal-toolbar
+              class="mobile-editor-toolbar-scroll flex shrink-0 items-center overflow-x-auto overscroll-x-contain touch-pan-x border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
+              :data-scroll-active="toolbarScrollActive"
+              @scroll.passive="revealToolbarScrollbar"
+            >
+              <div class="flex min-w-max shrink-0 items-center gap-2 px-2 py-2">
+                <JournalFontSelect
+                  v-model="journalFontModel"
+                  :content="mobileSelectContent"
+                  :ui="{ content: 'z-[120]' }"
+                  size="sm"
+                  aria-label="Journal writing font"
+                />
+                <JournalFontSizeSelect
+                  v-model="journalFontSizeModel"
+                  :content="mobileSelectContent"
+                  :ui="{ content: 'z-[120]' }"
+                  size="sm"
+                  aria-label="Journal writing font size"
+                />
+                <UEditorToolbar
+                  :editor="editor"
+                  :items="editorToolbarItems"
+                  size="sm"
+                  variant="ghost"
+                  class="min-w-max"
+                  :ui="{ base: 'w-max flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
+                />
+              </div>
+            </div>
+          </UEditor>
+        </div>
       </ClientOnly>
 
       <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
@@ -1256,9 +1328,9 @@ watch(metadataControls, (element) => {
           class="sticky top-0 z-20 mb-3 bg-[color:var(--mobile-ledger-card)] pt-0.5"
           :count="mediaItems.length"
           :limit="MAX_DAY_MEDIA_ITEMS"
-          :disabled="uploading"
-          :loading="uploading"
-          @add="fileInput?.click()"
+          :disabled="uploading || selectingMedia"
+          :loading="uploading || selectingMedia"
+          @add="openMediaPicker"
         />
         <div v-if="uploading" class="mb-3 flex justify-center">
           <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary" aria-live="polite">

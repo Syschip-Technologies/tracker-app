@@ -59,10 +59,8 @@ export const homeActivePhaseSchema = z.object({
   title: z.string().min(1),
   startDate: dateKeySchema,
   startDatePrecision: storyDatePrecisionSchema.default('day'),
-  startDateApproximate: z.boolean().default(false),
   endDate: dateKeySchema.nullable(),
   endDatePrecision: storyDatePrecisionSchema.nullable().default(null),
-  endDateApproximate: z.boolean().default(false),
   colorKey: z.string().min(1),
   label: z.string().min(1)
 });
@@ -162,17 +160,14 @@ export const resurfacingStoryDetailsSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('event'),
     eventDate: dateKeySchema,
-    eventDatePrecision: storyDatePrecisionSchema.default('day'),
-    eventDateApproximate: z.boolean().default(false)
+    eventDatePrecision: storyDatePrecisionSchema.default('day')
   }),
   z.object({
     kind: z.literal('phase'),
     startDate: dateKeySchema,
     startDatePrecision: storyDatePrecisionSchema.default('day'),
-    startDateApproximate: z.boolean().default(false),
     endDate: dateKeySchema.nullable(),
-    endDatePrecision: storyDatePrecisionSchema.nullable().default(null),
-    endDateApproximate: z.boolean().default(false)
+    endDatePrecision: storyDatePrecisionSchema.nullable().default(null)
   })
 ]);
 
@@ -277,12 +272,10 @@ export function isPushEligibleResurfacingCard(card: ResurfacingCardPayload, toda
   if (card.sourceKind === 'story-event') {
     return card.storyDetails?.kind === 'event'
       && card.storyDetails.eventDatePrecision === 'day'
-      && !card.storyDetails.eventDateApproximate
   }
   if (card.sourceKind === 'phase-start') {
     return card.storyDetails?.kind === 'phase'
       && card.storyDetails.startDatePrecision === 'day'
-      && !card.storyDetails.startDateApproximate
   }
   return card.sourceKind === 'journal-day' || card.sourceKind === 'media-day'
 }

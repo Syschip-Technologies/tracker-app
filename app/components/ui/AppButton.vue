@@ -3,7 +3,7 @@ import type { ButtonProps, ButtonSlots } from '@nuxt/ui';
 
 defineOptions({ inheritAttrs: false });
 
-type AppButtonTone = 'primary' | 'secondary' | 'example';
+type AppButtonTone = 'primary' | 'secondary' | 'example' | 'danger';
 
 // UButton owns the underlying control API; this wrapper owns only its semantic tone.
 interface AppButtonProps extends /* @vue-ignore */ Omit<ButtonProps, 'color' | 'variant'> {
@@ -30,6 +30,13 @@ const toneClasses: Record<AppButtonTone, string> = {
     'hover:border-[color:var(--app-soft-secondary-border)] hover:bg-[color:var(--app-soft-secondary-hover-bg)] hover:text-[color:var(--app-soft-secondary-text)] active:bg-[color:var(--app-soft-secondary-bg)]',
     'disabled:border-[color:var(--app-soft-secondary-border)] disabled:bg-[color:var(--app-soft-secondary-bg)] disabled:text-[color:var(--app-soft-secondary-text)] aria-disabled:border-[color:var(--app-soft-secondary-border)] aria-disabled:bg-[color:var(--app-soft-secondary-bg)] aria-disabled:text-[color:var(--app-soft-secondary-text)]',
     'focus-visible:border-[color:var(--app-soft-secondary-border)] focus-visible:bg-[color:var(--app-soft-secondary-hover-bg)] focus-visible:text-[color:var(--app-soft-secondary-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--app-soft-secondary-border)]'
+  ].join(' '),
+  danger: [
+    sharedClasses,
+    'border-transparent bg-error/15 text-error',
+    'hover:border-transparent hover:bg-error/25 hover:text-error active:bg-error/20',
+    'disabled:border-transparent disabled:bg-error/10 disabled:text-error/50 aria-disabled:border-transparent aria-disabled:bg-error/10 aria-disabled:text-error/50',
+    'focus-visible:border-transparent focus-visible:bg-error/25 focus-visible:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error/50'
   ].join(' '),
   example: [
     sharedClasses,

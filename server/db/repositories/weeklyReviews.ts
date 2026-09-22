@@ -272,7 +272,6 @@ async function journalItems(userId: string, start: string, end: string) {
         ref: { kind: 'journal-day', id: row.date },
         date: row.date,
         datePrecision: 'day',
-        dateApproximate: false,
         label: 'Journal',
         title: summary,
         description: journal || null,
@@ -348,12 +347,12 @@ async function storyItems(userId: string, startUtc: string, endUtc: string) {
   return [
     ...events.map((item): WeeklyReviewChronologyItem => ({
       ref: { kind: 'story-event', id: item.id }, date: item.eventDate, label: 'Added to My Story',
-      datePrecision: item.eventDatePrecision as 'day' | 'month' | 'year', dateApproximate: item.eventDateApproximate,
+      datePrecision: item.eventDatePrecision as 'day' | 'month',
       title: item.title, description: semanticPlainText(item.description) || null, media: mediaFor(item.id, eventMedia)
     })),
     ...phases.map((item): WeeklyReviewChronologyItem => ({
       ref: { kind: 'story-phase', id: item.id }, date: item.startDate, label: 'Added to My Story',
-      datePrecision: item.startDatePrecision as 'day' | 'month' | 'year', dateApproximate: item.startDateApproximate,
+      datePrecision: item.startDatePrecision as 'day' | 'month',
       title: item.title, description: semanticPlainText(item.description) || null, media: mediaFor(item.id, phaseMedia)
     }))
   ]
@@ -521,7 +520,6 @@ export async function getWeeklyReview(
     ref: { kind: 'habit-achievement', id: item.sourceId },
     date: item.date,
     datePrecision: 'day',
-    dateApproximate: false,
     label: 'Habit achievement',
     title: item.habitTitle,
     description: `${item.headline} ${item.metricLabel}`,

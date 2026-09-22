@@ -14,12 +14,13 @@ const optionsRequested = ref(false);
 const managerRequested = ref(false);
 const habitEditorRequested = ref(false);
 const optionsMounted = ref(false);
+const optionsLaunchPending = ref(false);
+const optionsTransitionEnabled = ref(true);
 const managerMounted = ref(false);
 const habitEditorMounted = ref(false);
-const openingFlow = computed(() => (isOptionsModalOpen.value && !optionsMounted.value)
-  || (managerOpen.value && !managerMounted.value)
+const openingOptions = computed(() => optionsLaunchPending.value);
+const openingOtherFlow = computed(() => (managerOpen.value && !managerMounted.value)
   || (addHabitOpen.value && !habitEditorMounted.value));
-watch(isOptionsModalOpen, value => { if (value) optionsRequested.value = true }, { immediate: true });
 watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
 watch(addHabitOpen, value => { if (value) habitEditorRequested.value = true }, { immediate: true });
 
@@ -38,7 +39,36 @@ const onHabitsAddHabit = (e: Event) => {
 };
 
 const onOpenOptionsModal = () => {
+  if (optionsLaunchPending.value) return;
+  if (optionsMounted.value) {
+    optionsTransitionEnabled.value = true;
+    isOptionsModalOpen.value = true;
+    return;
+  }
+
+  optionsTransitionEnabled.value = false;
+  optionsLaunchPending.value = true;
+  optionsRequested.value = true;
+};
+
+const onOptionsMounted = async () => {
+  optionsMounted.value = true;
+  if (!optionsLaunchPending.value) return;
+
+  await nextTick();
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  if (!optionsLaunchPending.value) return;
+
   isOptionsModalOpen.value = true;
+  await nextTick();
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  optionsLaunchPending.value = false;
+  optionsTransitionEnabled.value = true;
+};
+
+const dismissOptionsLaunch = () => {
+  optionsLaunchPending.value = false;
+  isOptionsModalOpen.value = false;
 };
 
 onMounted(() => {
@@ -62,13 +92,13 @@ onBeforeUnmount(() => {
     >
       <slot />
     </MobileAppShell>
-    <div v-else class="min-h-screen bg-default text-default flex flex-col">
+    <div v-else class="min-h-screen min-w-0 bg-default text-default flex flex-col">
       <!-- Thin sticky app header -->
       <AppHeader/>
       <!-- Sidebar shell overlays/pushes content -->
       <SidebarShell />
       <main
-        :class="'flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
+        :class="'min-w-0 flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
         :style="Object.assign(pinned ? { marginLeft: width + 'px' } : {})"
       >
         <slot />
@@ -77,14 +107,16 @@ onBeforeUnmount(() => {
     <LazyOptionsModal
       v-if="!useMobileShell && optionsRequested"
       v-model:open="isOptionsModalOpen"
-      @vue:mounted="optionsMounted = true"
+      :transition-enabled="optionsTransitionEnabled"
+      @vue:mounted="onOptionsMounted"
     />
+    <OptionsModalLoading v-if="openingOptions" @dismiss="dismissOptionsLaunch" />
     <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add-habit="() => launchAddHabitModal(true)" />
     <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
     <LazyAddHabitModal v-if="!useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
     <LazyMobileHabitCreateFlow v-if="useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
-    <div v-if="openingFlow" role="status" class="pointer-events-none fixed inset-x-0 top-1/2 z-[300] flex justify-center">
+    <div v-if="openingOtherFlow" role="status" class="pointer-events-none fixed inset-x-0 top-1/2 z-[300] flex justify-center">
       <span class="flex items-center gap-2 rounded-full bg-elevated px-4 py-2 text-sm text-default shadow-md">
         <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         Opening…

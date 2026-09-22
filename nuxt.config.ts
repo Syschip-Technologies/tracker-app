@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { STORY_EXTRACTION_DEFAULT_MODEL } from './lib/domain/storyIngestionConfig'
 import { appIcons } from './app/utils/appIcons'
 import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
 
@@ -226,7 +227,7 @@ export default defineNuxtConfig({
     clientBundle: {
       scan: false,
       icons: [
-        ...new Set(Object.values(appIcons).map(icon => icon.replace('i-lucide-', 'lucide:'))),
+        ...new Set(Object.values(appIcons).map(icon => icon.replace(/^i-([^-]+)-/, '$1:'))),
         'ion:footsteps',
         'lucide:arrow-right',
         'lucide:calendar',
@@ -238,6 +239,7 @@ export default defineNuxtConfig({
         'lucide:flask-conical',
         'lucide:house',
         'lucide:layout-panel-top',
+        'lucide:link',
         'lucide:log-out',
         'lucide:list-chevrons-down-up',
         'lucide:list-chevrons-up-down',
@@ -324,6 +326,14 @@ export default defineNuxtConfig({
         global: true
       },
       {
+        name: 'Carlito',
+        fallbacks: ['Calibri', 'Segoe UI', 'Arial', 'system-ui'],
+        weights: [400, 700],
+        styles: ['normal', 'italic'],
+        preload: false,
+        global: true
+      },
+      {
         name: 'Outfit',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
         preload: true,
@@ -365,7 +375,7 @@ export default defineNuxtConfig({
       providerPolicyAttested: process.env.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED === 'true',
       requireProviderPolicyAttestation: appEnv === 'production' || appEnv === 'preview',
       geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
-      model: 'gemini-2.5-flash',
+      model: STORY_EXTRACTION_DEFAULT_MODEL,
       globalDailyAttempts: 100
     },
     fcm: {
@@ -479,6 +489,9 @@ export default defineNuxtConfig({
     },
     hidePoweredBy: true,
     headers: {
+      permissionsPolicy: {
+        microphone: ['self']
+      },
       contentSecurityPolicy: {
         'base-uri': ["'none'"],
         'font-src': ["'self'", 'https:', 'data:'],
@@ -567,8 +580,8 @@ export default defineNuxtConfig({
     '/api/story/ingestions/**/process': {
       security: {
         requestSizeLimiter: {
-          maxRequestSizeInBytes: 7340032,
-          maxUploadFileRequestInBytes: 7340032,
+          maxRequestSizeInBytes: 15 * 1024 * 1024,
+          maxUploadFileRequestInBytes: 15 * 1024 * 1024,
           throwError: true
         }
       }

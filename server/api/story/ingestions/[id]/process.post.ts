@@ -17,8 +17,8 @@ import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 import { parseStoryIngestionProcessParts } from '~~/server/utils/storyIngestionProcessRequest';
 import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
-async function digestSource(source: StoryExtractionSource) {
-  const prefix = new TextEncoder().encode(`${source.kind}:${source.kind === 'life_setup_audio' ? source.mimeType : 'text'}:`);
+async function digestSource(source: StoryExtractionSource, birthDate: string) {
+  const prefix = new TextEncoder().encode(`${source.kind}:${source.kind === 'life_setup_audio' ? source.mimeType : 'text'}:${birthDate}:`);
   const body = source.kind === 'life_setup_audio' ? source.bytes : new TextEncoder().encode(source.text);
   const combined = new Uint8Array(prefix.byteLength + body.byteLength);
   combined.set(prefix); combined.set(body, prefix.byteLength);
@@ -36,13 +36,21 @@ export default defineEventHandler(async (event) => {
   const config = getStoryIngestionConfig(event);
   if (!config.enabled) throw createError({ statusCode: 403, statusMessage: 'Life Setup is not available', data: { code: 'feature_unavailable' } });
 
-  await readBoundedRequestBytes(event, STORY_INGESTION_REQUEST_MAX_BYTES, 'Life Setup upload is too large');
+  await readBoundedRequestBytes(event, STORY_INGESTION_REQUEST_MAX_BYTES, 'Life Setup submission is too large');
   const parts = await readMultipartFormData(event);
   if (!parts) throw createError({ statusCode: 400, statusMessage: 'Expected a multipart Life Setup request' });
   const { expectedRevision, attemptId, sourceKind, source } = parseStoryIngestionProcessParts(parts);
-  const draft = await getStoryIngestionDraft(userId, id);
+  const [draft, { prefs }] = await Promise.all([
+    getStoryIngestionDraft(userId, id),
+    fetchUserPreferences(userId)
+  ]);
   if (draft.sourceKind !== sourceKind) throw createError({ statusCode: 409, statusMessage: 'Draft source changed elsewhere' });
-  const contentDigest = await digestSource(source);
+  const currentDate = new Date().toISOString().slice(0, 10);
+  const birthDate = prefs.storyBirthDate;
+  if (!birthDate || birthDate < '1900-01-01' || birthDate > currentDate) {
+    throw createError({ statusCode: 400, statusMessage: 'Choose a valid birth date before creating a draft', data: { code: 'birth_date_required' } });
+  }
+  const contentDigest = await digestSource(source, birthDate);
   const leaseExpiresAt = new Date(Date.now() + 120_000).toISOString();
   const claim = await claimStoryIngestionAttempt({
     userId, draftId: id, expectedRevision, attemptId, sourceKind, contentDigest, leaseExpiresAt,
@@ -55,12 +63,11 @@ export default defineEventHandler(async (event) => {
   if (claimed.state === 'processing' && claimed.revision !== expectedRevision + 1) return claimed;
 
   try {
-    const [{ prefs }, phases, events] = await Promise.all([
-      fetchUserPreferences(userId), listPhases(userId), listEvents(userId)
-    ]);
+    const [phases, events] = await Promise.all([listPhases(userId), listEvents(userId)]);
     const result = await extractStoryDraft({
       source, categories: prefs.storyCategories, existing: { phases, events },
-      currentDate: new Date().toISOString().slice(0, 10),
+      birthDate,
+      currentDate,
       locale: (getHeader(event, 'accept-language')?.split(',', 1)[0] || 'en').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 35),
       config: config.extractor
     });

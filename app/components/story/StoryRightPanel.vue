@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storyKindHelp } from '~/utils/storyKindHelp';
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { buildStoryTimelineSections, type StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
@@ -16,6 +17,7 @@ const props = defineProps<{
   sectionMode: StorySectionMode;
   lifeSetupAvailable?: boolean;
   lifeSetupResume?: boolean;
+  developmentResetAvailable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -25,6 +27,7 @@ const emit = defineEmits<{
   'edit-phase': [id: string];
   'create-event': [dateKey?: string];
   'open-life-setup': [];
+  'reset-story-development': [];
   'edit-event': [id: string];
   'update:section-mode': [value: StorySectionMode];
   'jump-year': [year: number];
@@ -131,13 +134,13 @@ const formatActivePhaseDuration = (startDate: string, effectiveEndDate: string) 
 };
 
 const activePhaseDateRange = (phase: StoryPhase) => {
-  const exact = isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }));
+  const exact = isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision }));
   return exact ? formatActivePhaseDateRange(phase.startDate, phase.endDate) : formatStoryPhaseRange(phase);
 };
 const activePhaseDuration = (phase: StoryPhase) => {
-  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }))) return '';
+  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision }))) return '';
   const endDate = phase.endDate ?? todayDateKey.value;
   return formatActivePhaseDuration(phase.startDate, endDate);
 };
@@ -266,15 +269,15 @@ const phasesTouchingSelectedYear = computed(() => (
   })
 ));
 
-const formatMonthDay = (dateKey: string, precision: StoryDatePrecision = 'day', approximate = false) => {
-  if (precision !== 'day' || approximate) return formatStoryDate({ date: dateKey, precision, approximate });
+const formatMonthDay = (dateKey: string, precision: StoryDatePrecision = 'day') => {
+  if (precision !== 'day') return formatStoryDate({ date: dateKey, precision });
   const parsed = parseDateKeyToUTC(dateKey);
   const month = shortMonthFormatter.format(parsed);
   return `${parsed.getUTCDate()} ${month === 'Sep' ? 'Sept' : month}`;
 };
 const formatPhaseYearLensRange = (phase: StoryPhase) => {
-  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }))) {
+  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision }))) {
     return formatStoryPhaseRange(phase);
   }
   const startsInYear = phase.startDate >= selectedYearStart.value && phase.startDate <= selectedYearEnd.value;
@@ -317,7 +320,7 @@ const yearTimelineItems = computed<YearTimelineItem[]>(() => {
     kind: 'event' as const,
     title: event.title,
     sortDate: event.eventDate,
-    meta: formatMonthDay(event.eventDate, event.eventDatePrecision, event.eventDateApproximate),
+    meta: formatMonthDay(event.eventDate, event.eventDatePrecision),
     color: eventColor(event),
     event
   }));
@@ -446,18 +449,7 @@ const lifeProgress = computed(() => {
 
       <div class="space-y-3 border-b border-[color:var(--story-right-panel-divider)] pb-4">
         <div class="grid grid-cols-2 gap-2.5">
-          <UTooltip class="w-full" text="A chapter in your life, e.g. College years." :content="{ side: 'bottom' }" :delay-duration="1500">
-            <UButton
-              block
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-plus"
-              label="Phase"
-              class="justify-center rounded-sm bg-[color:var(--story-action-phase-bg)] text-[color:var(--story-action-phase-text)] hover:bg-[color:var(--story-action-phase-bg-hover)]"
-              @click="emit('create-phase')"
-            />
-          </UTooltip>
-          <UTooltip class="w-full" text="A dated event in your life, e.g. Graduation day." :content="{ side: 'bottom' }" :delay-duration="1500">
+          <UTooltip class="w-full" :text="storyKindHelp.memory" :content="{ side: 'bottom' }" :delay-duration="1500">
             <UButton
               block
               color="neutral"
@@ -468,17 +460,28 @@ const lifeProgress = computed(() => {
               @click="emit('create-event', todayDateKey)"
             />
           </UTooltip>
+          <UTooltip class="w-full" :text="storyKindHelp.phase" :content="{ side: 'bottom' }" :delay-duration="1500">
+            <UButton
+              block
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-plus"
+              label="Phase"
+              class="justify-center rounded-sm bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
+              @click="emit('create-phase')"
+            />
+          </UTooltip>
         </div>
         <UButton
-          v-if="props.lifeSetupAvailable || props.lifeSetupResume"
+          v-if="props.developmentResetAvailable"
           block
-          color="neutral"
+          color="error"
           variant="ghost"
-          icon="i-lucide-sparkles"
+          icon="i-lucide-trash-2"
           class="justify-center"
-          @click="emit('open-life-setup')"
+          @click="emit('reset-story-development')"
         >
-          {{ props.lifeSetupResume ? 'Continue Life Setup' : 'Life Setup' }}
+          Reset My Story test data
         </UButton>
       </div>
 
@@ -614,7 +617,7 @@ const lifeProgress = computed(() => {
                     <span class="h-3 w-3 shrink-0 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--story-right-panel-block-bg)] shadow-sm" />
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ event.title }}</span>
-                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ formatMonthDay(event.eventDate, event.eventDatePrecision, event.eventDateApproximate) }}</span>
+                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ formatMonthDay(event.eventDate, event.eventDatePrecision) }}</span>
                     </span>
                   </button>
                   <div v-if="!filteredMemories.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">

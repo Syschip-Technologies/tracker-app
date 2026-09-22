@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusStoryInvalidField } from '~/utils/focusStoryInvalidField';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
@@ -25,23 +26,30 @@ type EventFormPayload = {
   title: string;
   eventDate: string;
   eventDatePrecision: StoryDatePrecision;
-  eventDateApproximate: boolean;
   categoryId: string | null;
   colorKey: string;
   description: string | null;
 };
+type EventDraftFormPayload = Omit<EventFormPayload, 'eventDate' | 'eventDatePrecision'> & {
+  eventDate: string | null;
+  eventDatePrecision: StoryDatePrecision | null;
+};
 
 const props = defineProps<{
   open: boolean;
-  mode: 'create' | 'edit';
+  mode: 'create' | 'edit' | 'draft';
   event?: StoryEvent | null;
   defaultDate?: string | null;
   defaultDraft?: {
     title?: string;
     eventDate?: string | null;
+    eventDatePrecision?: StoryDatePrecision;
+    categoryId?: string | null;
     description?: string | null;
   } | null;
   usedCategoryIds?: string[];
+  allowKindChange?: boolean;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -52,7 +60,6 @@ const emit = defineEmits<{
       title: string;
       eventDate: string;
       eventDatePrecision: StoryDatePrecision;
-      eventDateApproximate: boolean;
       categoryId: string | null;
       colorKey: string;
       description: string | null;
@@ -61,11 +68,11 @@ const emit = defineEmits<{
       title?: string;
       eventDate?: string;
       eventDatePrecision?: StoryDatePrecision;
-      eventDateApproximate?: boolean;
       categoryId?: string | null;
       colorKey?: string;
       description?: string | null;
     };
+    draft?: EventDraftFormPayload;
     addMediaFiles?: File[];
     phoneDraftId?: string | null;
     close?: boolean;
@@ -74,6 +81,7 @@ const emit = defineEmits<{
   delete: [id: string];
   'phone-media-attached': [eventId: string, items: StoryEventMediaItem[]];
   'category-deleted': [categoryId: string];
+  'change-kind': [kind: 'phase', draft: EventDraftFormPayload];
 }>();
 
 const open = computed({
@@ -85,7 +93,6 @@ const { storyCategories } = useUserPreferences();
 const title = ref('');
 const eventDate = ref('');
 const eventDatePrecision = ref<StoryDatePrecision>('day');
-const eventDateApproximate = ref(false);
 const eventDateInput = ref<StoryDateInput | null>(null);
 const categoryId = ref<string | null>(null);
 const description = ref<string>('');
@@ -113,6 +120,7 @@ const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
 const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
+const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
@@ -127,15 +135,18 @@ let appliedFormKey: string | null = null;
 let lastEmittedEventSignature: string | null = null;
 
 const existingMedia = computed(() => liveMedia.value ?? props.event?.media ?? []);
-const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
+const hasMediaRail = computed(() => props.mode !== 'draft'
+  && (existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0));
 const formKey = computed(() => (
   props.mode === 'edit'
     ? `edit:${props.event?.id ?? 'pending'}`
     : [
-        'create',
+        props.mode,
         props.defaultDate ?? '',
         props.defaultDraft?.title ?? '',
         props.defaultDraft?.eventDate ?? '',
+        props.defaultDraft?.eventDatePrecision ?? '',
+        props.defaultDraft?.categoryId ?? '',
         props.defaultDraft?.description ?? ''
       ].join(':')
 ));
@@ -153,9 +164,11 @@ const modalShellClass = computed(() => (
     : 'grid w-full grid-cols-1 gap-0 md:grid-cols-[27rem] md:items-start'
 ));
 const coreSurfaceClass = computed(() => (
-  hasMediaRail.value
-    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
-    : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+  props.mode === 'draft'
+    ? 'flex h-[min(78dvh,36rem)] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    : hasMediaRail.value
+      ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+      : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 const resolvedCategoryColorKey = computed(() => storyCategoryColorKey(storyCategories.value, categoryId.value, 'neutral'));
@@ -173,7 +186,6 @@ const eventPayloadSignature = (payload: EventFormPayload | null) => (
         payload.title,
         payload.eventDate,
         payload.eventDatePrecision,
-        payload.eventDateApproximate,
         payload.categoryId,
         payload.colorKey,
         payload.description
@@ -260,7 +272,7 @@ watch(
       && !!phoneSession.value
       && phoneSession.value.targetId === targetId
       && Date.now() < phoneSession.value.expiresAt;
-    phoneDraftId.value = shouldPreservePhoneSession ? phoneDraftId.value : encodeFileId();
+    phoneDraftId.value = props.mode === 'draft' ? null : shouldPreservePhoneSession ? phoneDraftId.value : encodeFileId();
     phoneDraftMedia.value = [];
     if (!shouldPreservePhoneSession) {
       phoneSession.value = null;
@@ -273,8 +285,7 @@ watch(
       title.value = props.event.title;
       eventDate.value = props.event.eventDate;
       eventDatePrecision.value = props.event.eventDatePrecision;
-      eventDateApproximate.value = props.event.eventDateApproximate;
-      eventDateInput.value = { value: storyDateValueFromProjection(props.event.eventDate, props.event.eventDatePrecision), precision: props.event.eventDatePrecision, approximate: props.event.eventDateApproximate };
+      eventDateInput.value = { value: storyDateValueFromProjection(props.event.eventDate, props.event.eventDatePrecision), precision: props.event.eventDatePrecision };
       categoryId.value = props.event.categoryId ?? null;
       description.value = props.event.description ?? '';
       queueMicrotask(() => {
@@ -285,11 +296,12 @@ watch(
     }
 
     title.value = props.defaultDraft?.title?.trim() ?? '';
-    eventDate.value = props.defaultDraft?.eventDate ?? props.defaultDate ?? '';
-    eventDatePrecision.value = 'day';
-    eventDateApproximate.value = false;
-    eventDateInput.value = eventDate.value ? { value: eventDate.value, precision: 'day', approximate: false } : null;
-    categoryId.value = null;
+    eventDate.value = props.defaultDraft?.eventDate ?? (props.mode === 'draft' ? '' : props.defaultDate ?? '');
+    eventDatePrecision.value = props.defaultDraft?.eventDatePrecision ?? 'day';
+    eventDateInput.value = eventDate.value
+      ? { value: storyDateValueFromProjection(eventDate.value, eventDatePrecision.value), precision: eventDatePrecision.value }
+      : null;
+    categoryId.value = props.defaultDraft?.categoryId ?? null;
     description.value = props.defaultDraft?.description?.trim() ?? '';
     queueMicrotask(() => {
       isApplyingEventState = false;
@@ -303,9 +315,13 @@ const schema = z.object({
   eventDate: dateKeySchema
 });
 
-const titleInvalid = computed(() => didAttemptSubmit.value && title.value.trim().length === 0);
+const formRoot = ref<HTMLElement | null>(null);
+const showRequiredErrors = computed(() => didAttemptSubmit.value);
+const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim().length === 0);
+const eventDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(eventDateInput.value).success);
 
 const onFilesPicked = (event: Event) => {
+  if (props.mode === 'draft') return;
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
   input.value = '';
@@ -473,6 +489,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!force && hasPackedToken && existingSession && existingSession.targetTitle === targetTitle && existingSession.targetId === targetId && Date.now() < existingSession.expiresAt - 10_000) return;
 
   phoneSessionCreating.value = true;
+  phoneSessionError.value = null;
   try {
     const res = await appApi.fetchApi<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
       method: 'POST',
@@ -513,13 +530,15 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
     }
     startPhonePolling();
   } catch (err: any) {
-    toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+    const errorMsg = err?.statusMessage || err?.data?.statusMessage || err?.data?.message || err?.message || 'Failed to create phone upload link';
+    phoneSessionError.value = errorMsg;
   } finally {
     phoneSessionCreating.value = false;
   }
 }
 
 function openPhoneUploadDialog() {
+  phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
 }
@@ -647,7 +666,6 @@ function buildEventPayload(): EventFormPayload | null {
   if (!dateInput.success) return null;
   eventDate.value = projectStoryDate(dateInput.data, 'event');
   eventDatePrecision.value = dateInput.data.precision;
-  eventDateApproximate.value = dateInput.data.approximate;
   const parsed = schema.safeParse({
     title: title.value.trim(),
     eventDate: eventDate.value
@@ -658,10 +676,21 @@ function buildEventPayload(): EventFormPayload | null {
     title: parsed.data.title,
     eventDate: parsed.data.eventDate,
     eventDatePrecision: eventDatePrecision.value,
-    eventDateApproximate: eventDateApproximate.value,
     categoryId: categoryId.value,
     colorKey: resolveColorKey(),
     description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
+  };
+}
+
+function buildEventDraftPayload(): EventDraftFormPayload {
+  const dateInput = storyDateInputSchema.safeParse(eventDateInput.value);
+  return {
+    title: title.value.trim(),
+    eventDate: dateInput.success ? projectStoryDate(dateInput.data, 'event') : null,
+    eventDatePrecision: dateInput.success ? dateInput.data.precision : null,
+    categoryId: categoryId.value,
+    colorKey: resolveColorKey(),
+    description: description.value.trim() || null
   };
 }
 
@@ -670,7 +699,6 @@ const persistedEventSignature = computed(() => props.event
       title: props.event.title,
       eventDate: props.event.eventDate,
       eventDatePrecision: props.event.eventDatePrecision,
-      eventDateApproximate: props.event.eventDateApproximate,
       categoryId: props.event.categoryId ?? null,
       colorKey: storyCategoryColorKey(storyCategories.value, props.event.categoryId, props.event.colorKey),
       description: props.event.description?.trim() || null
@@ -686,6 +714,10 @@ const exportCategory = computed(() => resolveStoryCategory(storyCategories.value
 const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.event?.categoryId, props.event?.colorKey)));
 
 function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
+  if (props.mode === 'draft') {
+    emit('save', { draft: buildEventDraftPayload(), close: true });
+    return true;
+  }
   const payload = buildEventPayload();
   if (!payload) return false;
 
@@ -738,6 +770,16 @@ const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
 
+  if (titleInvalid.value || eventDateInvalid.value) {
+    void focusStoryInvalidField(formRoot.value);
+    return;
+  }
+  if (props.mode === 'draft') {
+    emitEventSave({ close: true, includeMedia: false });
+    emit('update:open', false);
+    return;
+  }
+
   if (!buildEventPayload()) {
     const parsed = schema.safeParse({ title: title.value.trim(), eventDate: eventDate.value });
     error.value = parsed.success ? 'Invalid values' : parsed.error.issues[0]?.message ?? 'Invalid values';
@@ -747,7 +789,7 @@ const handleSave = () => {
   const didEmit = emitEventSave({ close: props.mode !== 'edit', includeMedia: true });
   if (!didEmit) return;
 
-  if (props.mode === 'edit') {
+  if (props.mode !== 'create') {
     emit('update:open', false);
   }
 };
@@ -793,17 +835,19 @@ watch(
 </script>
 
 <template>
-  <UModal
+  <StoryModalHost
     v-model:open="open"
-    :title="mode === 'edit' ? 'Edit Memory' : 'New Memory'"
-    :description="mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
+    :embedded="embedded"
+    :title="mode === 'create' ? 'New Memory' : 'Edit Memory'"
+    :description="mode === 'draft' ? 'Update this Life Setup proposal.' : mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
     :close="false"
     :content="modalContentOptions"
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
     <template #body>
-      <div class="w-full overflow-visible">
+      <div ref="formRoot" class="w-full overflow-visible">
         <input
+          v-if="mode !== 'draft'"
           ref="uploadInputEl"
           type="file"
           class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
@@ -834,31 +878,39 @@ watch(
                 </div>
               </div>
 
-              <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
-                <div class="space-y-2">
-                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
-                  <UInput
-                    v-model="title"
-                    :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
-                    variant="ghost"
-                    class="w-full"
-                    :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
-                  />
-                </div>
-
+              <div class="flex flex-col gap-4 px-4 py-4 sm:px-5" :class="mode === 'draft' ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
+                <StoryKindSwitch
+                  v-if="allowKindChange"
+                  :model-value="'memory'"
+                  @update:model-value="$event === 'phase' && emit('change-kind', 'phase', buildEventDraftPayload())"
+                />
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Date</label>
-                    <StorySetupDateField v-model="eventDateInput" label="Date" :allow-unknown="false" :max-date="todayKey()" />
+                  <div class="space-y-2" :data-story-invalid="titleInvalid || undefined">
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
+                    <UInput
+                      v-model="title"
+                      :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                      :aria-invalid="titleInvalid"
+                      aria-required="true"
+                      variant="ghost"
+                      class="w-full"
+                      :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
+                    />
+                    <span v-if="titleInvalid" class="sr-only">Required title</span>
                   </div>
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
                     <StoryCategoryPicker
                       v-model="categoryId"
                       :used-category-ids="usedCategoryIds"
+                      :allow-edit="mode !== 'draft'"
                       @category-deleted="emit('category-deleted', $event)"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :invalid="eventDateInvalid" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">
@@ -874,7 +926,11 @@ watch(
                   />
                 </div>
 
-                <div class="flex justify-center">
+                <p v-if="mode === 'draft'" class="rounded-md border border-default bg-default/70 px-3 py-2 text-xs leading-5 text-muted">
+                  You can add photos and videos after adding this item to My Story.
+                </p>
+
+                <div v-if="mode !== 'draft'" class="flex justify-center">
                   <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
                     <AppButton
                       trailing-icon="i-lucide-chevron-down"
@@ -913,7 +969,7 @@ watch(
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <AppButton @click="handleSave">
-                    {{ mode === 'edit' ? 'Done' : 'Create' }}
+                    {{ mode === 'create' ? 'Create' : 'Done' }}
                   </AppButton>
                 </div>
               </div>
@@ -938,7 +994,7 @@ watch(
         </div>
       </div>
     </template>
-  </UModal>
+  </StoryModalHost>
 
   <StoryExportModal
     v-if="mode === 'edit' && event"
@@ -950,17 +1006,42 @@ watch(
   />
 
   <UModal
+    v-if="mode !== 'draft'"
     v-model:open="phoneDialogOpen"
-    title="Upload from phone"
-    description="Scan the QR code or open the link on your phone. Keep this memory modal open for live updates."
+    :close="false"
     :ui="{ content: 'sm:max-w-lg' }"
   >
+    <template #header>
+      <div class="w-full space-y-1">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-highlighted">Upload from phone</h2>
+          <UButton
+            class="mobile-icon-button mobile-icon-button--close -mr-1.5 shrink-0"
+            color="error"
+            variant="soft"
+            square
+            icon="i-lucide-x"
+            aria-label="Close"
+            @click="phoneDialogOpen = false"
+          />
+        </div>
+        <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep this memory modal open for live updates.</p>
+      </div>
+    </template>
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin" />
           Creating secure upload link…
         </div>
+
+        <UAlert
+          v-else-if="phoneSessionError"
+          color="error"
+          variant="soft"
+          title="Failed to create phone upload link"
+          :description="phoneSessionError"
+        />
 
         <template v-else-if="phoneSession">
           <div class="text-xs text-muted">
@@ -990,9 +1071,9 @@ watch(
           </div>
         </template>
 
-        <div class="flex justify-end">
-          <UButton color="neutral" variant="soft" @click="phoneDialogOpen = false">
-            Close
+        <div v-if="phoneSessionError" class="flex justify-end">
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+            Try again
           </UButton>
         </div>
       </div>

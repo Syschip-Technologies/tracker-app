@@ -152,6 +152,7 @@
   --ui-text-muted: var(--ui-color-neutral-600);
   --ui-text-toned: var(--ui-color-neutral-700);
   --ui-text-highlighted: var(--ui-color-neutral-950);
+  --journal-editor-divider: color-mix(in srgb, var(--ui-text-muted) 42%, var(--ui-border));
 
   /* Shared surface tokens (light) */
   --ui-card-bg: color-mix(in srgb, white 16%, var(--light-palette-100) 84%);
@@ -191,6 +192,7 @@
   --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 15%, white);
   --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
   --auth-surface: white;
+  --auth-form-surface: color-mix(in srgb, white 72%, var(--color-blue-50) 28%);
   --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
   --auth-border: color-mix(in srgb, var(--color-slate-300) 72%, white);
   --auth-control-fill: color-mix(in srgb, var(--color-slate-200) 72%, white);
@@ -200,6 +202,7 @@
   --auth-text: var(--color-slate-950);
   --auth-text-muted: var(--color-slate-600);
   --auth-text-faint: var(--color-slate-500);
+  --auth-placeholder: color-mix(in srgb, var(--auth-text-faint) 76%, var(--auth-surface));
   --auth-error: var(--color-red-600);
   --auth-error-soft: color-mix(in srgb, var(--color-red-500) 9%, white);
   --auth-success: var(--color-emerald-700);
@@ -1423,6 +1426,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --ui-text-muted: var(--ui-color-neutral-200);
   --ui-text-toned: var(--ui-color-neutral-300);
   --ui-text-highlighted: var(--color-neutral-50);
+  --journal-editor-divider: color-mix(in srgb, var(--ui-text-muted) 44%, var(--ui-border));
 
   /* Shared surface tokens (dark) */
   --ui-card-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, black 12%);
@@ -2012,6 +2016,15 @@ body {
   background: var(--ui-bg);
   color: var(--ui-text);
   scrollbar-gutter: stable;
+}
+
+/* Pages never use the viewport itself as a horizontal scroll surface. Keep
+   explicit galleries and toolbars locally scrollable without allowing wide or
+   teleported content to pan the whole application. */
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
 /* Keep downloaded resurfacing cards deterministic across transient UI states. */

@@ -348,7 +348,7 @@ function lifeSetupDraft(userId: string, suffix: string) {
         title: `Life Setup ${suffix}`,
         description: null,
         categoryId: null,
-        eventDate: { value: '2020', precision: 'year', approximate: true },
+        eventDate: { value: '2020-01', precision: 'month' },
         startDate: null,
         endDate: null,
         phaseEndState: null,
@@ -395,8 +395,8 @@ test('Guided Setup reports a final-slot race as quota and rolls its whole commit
         injected = true;
         await db.client.execute({
           sql: `INSERT INTO story_events
-            (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at)
-            VALUES (?,?,?,?,?,'0','none','neutral',?,?)`,
+            (id,user_id,title,event_date,event_date_precision,category,color_key,created_at,updated_at)
+            VALUES (?,?,?,?,?,'none','neutral',?,?)`,
           args: [crypto.randomUUID(), userId, 'Concurrent final item', '2021-01-01', 'day', fixture.now, fixture.now]
         });
       }
@@ -1090,7 +1090,9 @@ test('multipart upload path meters received bytes instead of trusting Content-Le
 test('new reminder configuration requires explicit consent and cannot bypass Free tier', async () => {
   const db = await setup();
   try {
-    assert.equal((await ensureReminderAccountSettings('u')).deliveryOptIn, false);
+    const settings = await ensureReminderAccountSettings('u', 'Asia/Kolkata');
+    assert.equal(settings.deliveryOptIn, false);
+    assert.equal(settings.timezone, 'Asia/Kolkata');
     const input = { kind: 'checkin' as const, time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' };
     const schedule = await createReminderSchedule('u', input);
     assert.equal(schedule.enabled, false);
@@ -1390,16 +1392,15 @@ test('Free export streams every page with preferences and date precision, exclud
     await db.client.execute({ sql: inserts[0]!.sql, args: ['other', '2020-01-01', 'PRIVATE_OTHER_ACCOUNT', 'none', timestamp, timestamp] });
     await db.client.execute({ sql: 'INSERT INTO user_preferences VALUES (?, ?, ?)',
       args: ['u', JSON.stringify({ storyTimeZone: 'Asia/Kolkata' }), timestamp] });
-    await createPhase('u', { title: 'A phase', startDate: '2019-01-01', startDatePrecision: 'year',
-      startDateApproximate: true, endDate: '2019-12-31', endDatePrecision: 'year' });
+    await createPhase('u', { title: 'A phase', startDate: '2019-01-01', startDatePrecision: 'month',
+      endDate: '2019-12-31', endDatePrecision: 'month' });
     await getOrCreateBillingCustomer('u');
     const text = await new Response(accountExportStream('u')).text();
     const exported = JSON.parse(text);
     assert.equal(exported.version, 2);
     assert.equal(exported.days.length, 205);
     assert.equal(new Set(exported.days.map((day: { date: string }) => day.date)).size, 205);
-    assert.equal(exported.phases[0].startDatePrecision, 'year');
-    assert.equal(exported.phases[0].startDateApproximate, true);
+    assert.equal(exported.phases[0].startDatePrecision, 'month');
     assert.equal(exported.preferences.storyTimeZone, 'Asia/Kolkata');
     assert.equal(text.includes('PRIVATE_OTHER_ACCOUNT'), false);
     assert.equal(Object.hasOwn(exported, 'billingCustomers'), false);

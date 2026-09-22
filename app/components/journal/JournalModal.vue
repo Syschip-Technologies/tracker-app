@@ -4,6 +4,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind } from '~~/lib/domain/media';
+import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
   JOURNAL_STATUS_MAX_OPTIONS,
@@ -17,6 +18,9 @@ import {
   resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
+import { appIcons } from '~~/app/utils/appIcons';
+import { JOURNAL_EDITOR_STARTER_KIT } from '~~/app/utils/journalEditor';
+import { journalFontFamily } from '~~/app/utils/journalTypography';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
@@ -64,8 +68,37 @@ const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
 const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
-const { journalStatusSeries, journalTags, setJournalStatusSeries, setJournalTags, persistNow } = useUserPreferences();
+const {
+  journalFont,
+  journalFontSizeWeb,
+  journalStatusSeries,
+  journalTags,
+  setJournalFont,
+  setJournalFontSizeWeb,
+  setJournalStatusSeries,
+  setJournalTags,
+  persistNow
+} = useUserPreferences();
 const { data: journalData, removeMetadataReferences } = useJournalData();
+
+const journalFontModel = computed<JournalFont>({
+  get: () => journalFont.value,
+  set: (value) => {
+    setJournalFont(value);
+    void persistNow({ journalFont: value });
+  }
+});
+const journalFontSizeModel = computed<JournalFontSize>({
+  get: () => journalFontSizeWeb.value,
+  set: (value) => {
+    setJournalFontSizeWeb(value);
+    void persistNow({ journalFontSizeWeb: value });
+  }
+});
+const journalEditorStyle = computed(() => ({
+  '--journal-editor-font': journalFontFamily(journalFont.value),
+  '--journal-editor-font-size': `${journalFontSizeWeb.value}px`
+}));
 
 type DayMediaItem = {
   id: string;
@@ -170,6 +203,7 @@ const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
 const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
+const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
@@ -540,7 +574,8 @@ const editorToolbarItems = [
   [
     { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', tooltip: { text: 'Bold' } },
     { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', tooltip: { text: 'Italic' } },
-    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } }
+    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } },
+    { kind: 'link', icon: 'i-lucide-link', tooltip: { text: 'Add or remove link' } }
   ],
   [
     { kind: 'bulletList', icon: 'i-lucide-list', tooltip: { text: 'Bullet list' } },
@@ -1887,6 +1922,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   }
 
   phoneSessionCreating.value = true;
+  phoneSessionError.value = null;
   try {
     const localNow = new Date();
     const localToday = [
@@ -1934,13 +1970,15 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
     startPhonePolling();
   } catch (err: any) {
-    toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+    const errorMsg = err?.statusMessage || err?.data?.statusMessage || err?.data?.message || err?.message || 'Failed to create phone upload link';
+    phoneSessionError.value = errorMsg;
   } finally {
     phoneSessionCreating.value = false;
   }
 }
 
 function openPhoneUploadDialog() {
+  phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
 }
@@ -2378,7 +2416,7 @@ onBeforeUnmount(() => {
                       :disabled="isReadonlyExample"
                       autofocus
                       class="w-full"
-                      :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                      :ui="{ base: 'rounded-md border-0 !border-transparent !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-0 focus:!border-transparent focus:outline-none focus:ring-0 focus-visible:!ring-0' }"
                     />
                   </div>
 
@@ -2398,7 +2436,7 @@ onBeforeUnmount(() => {
                           >
                             <button
                               type="button"
-                              class="flex h-10 min-h-10 w-full min-w-[8.5rem] items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                              class="flex h-10 min-h-10 w-full min-w-[8.5rem] items-center justify-between gap-2 rounded-md border-0 bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                               :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
                             >
                               <span class="flex min-w-0 items-center gap-2 truncate">
@@ -2407,11 +2445,11 @@ onBeforeUnmount(() => {
                                     class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
                                     :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
                                   />
-                                  <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
+                                  <span class="truncate text-[color:var(--mobile-ledger-heading)]">{{ statusOptionForSeries(series.id)?.label }}</span>
                                 </template>
-                                <span v-else class="truncate text-sm text-muted">{{ `Select ${series.label}` }}</span>
+                                <span v-else class="truncate text-sm text-[color:var(--mobile-ledger-muted)]">{{ `Select ${series.label}` }}</span>
                               </span>
-                              <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                              <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
                             </button>
 
                             <template #content>
@@ -2559,12 +2597,12 @@ onBeforeUnmount(() => {
                       >
                         <button
                           type="button"
-                          class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                          class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border-0 bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                         >
-                          <span class="min-w-0 truncate text-muted">
+                          <span class="min-w-0 truncate" :class="selectedTagItems.length > 0 ? 'text-[color:var(--mobile-ledger-heading)] font-medium' : 'text-[color:var(--mobile-ledger-muted)]'">
                             {{ selectedTagItems.length > 0 ? `${selectedTagItems.length} tag${selectedTagItems.length === 1 ? '' : 's'} selected` : (tagMenuItems.length > 0 ? 'Select tags' : 'No tags yet') }}
                           </span>
-                          <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                          <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
                         </button>
 
                         <template #content>
@@ -2677,38 +2715,38 @@ onBeforeUnmount(() => {
                 </section>
 
                 <section class="relative mt-3 min-h-11 border-t border-default/60 pt-3">
-                  <div class="flex justify-center px-[3.75rem]">
+                  <div class="flex justify-center">
                     <div class="flex h-11 max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
-                  <button
-                    type="button"
-                    class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('memories')"
-                  >
-                    <span>Media</span>
-	                    <span
-	                      v-if="expectedMediaCount > 0"
-	                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
-                        :class="footerActivePanel === 'memories' ? 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface-hover)] text-[var(--app-primary-surface-text)]' : 'border-default/70 text-muted'"
-	                    >
-	                      {{ expectedMediaCount }}
-	                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        :class="footerActivePanel === 'memories' ? 'gap-1.5 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-1.5 bg-transparent text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                        @click="togglePanel('memories')"
+                      >
+                        <span>Media</span>
+                        <span
+                          v-if="expectedMediaCount > 0"
+                          class="flex size-5 items-center justify-center rounded-full border text-[10px] font-semibold"
+                          :class="footerActivePanel === 'memories' ? 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface-hover)] text-[var(--app-primary-surface-text)]' : 'border-default/70 text-muted'"
+                        >
+                          {{ expectedMediaCount }}
+                        </span>
+                      </button>
 
-                  <button
-                    type="button"
-                    class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('journal')"
-                  >
-                    <span>Journal</span>
-                    <span
-                      v-if="hasJournalContent"
-                      class="inline-flex items-center justify-center"
-                    >
-                      <UIcon name="hugeicons:content-writing"/>
-                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        :class="footerActivePanel === 'journal' ? 'gap-1.5 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-1.5 bg-transparent text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                        @click="togglePanel('journal')"
+                      >
+                        <span>Journal</span>
+                        <span
+                          v-if="hasJournalContent"
+                          class="inline-flex items-center justify-center"
+                        >
+                          <UIcon :name="appIcons.journalEntry" />
+                        </span>
+                      </button>
                     </div>
                   </div>
 
@@ -2741,27 +2779,40 @@ onBeforeUnmount(() => {
                       v-if="hasJournalContent"
                       class="inline-flex items-center justify-center text-primary"
                     >
-                      <UIcon name="hugeicons:content-writing" />
+                      <UIcon :name="appIcons.journalEntry" />
                     </span>
                   </div>
                 </div>
                 <ClientOnly>
-                  <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :style="journalEditorStyle">
                     <UEditor
                       v-slot="{ editor }"
                       v-model="journalEntry"
                       content-type="markdown"
+                      :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
                       :editable="!isReadonlyExample"
-                    :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+                      :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
                       class="flex min-h-0 flex-1 flex-col"
                       :ui="{
                         root: 'flex min-h-0 flex-1 flex-col',
                         content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
-                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 pt-6 pb-[clamp(7rem,22vh,12rem)] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.6] text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-[inherit] [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)] [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
                       }"
                     >
                       <div class="-mt-2 bg-default/95 px-4 py-2 sm:px-5">
-                        <div class="mx-auto flex w-full max-w-[43rem] justify-center">
+                        <div class="mx-auto flex w-full max-w-[43rem] flex-wrap items-center justify-center gap-x-2.5 gap-y-2">
+                          <div class="flex shrink-0 items-center gap-1.5">
+                            <JournalFontSelect
+                              v-model="journalFontModel"
+                              size="sm"
+                              aria-label="Journal writing font"
+                            />
+                            <JournalFontSizeSelect
+                              v-model="journalFontSizeModel"
+                              size="sm"
+                              aria-label="Journal writing font size"
+                            />
+                          </div>
                           <UEditorToolbar
                             :editor="editor"
                             :items="editorToolbarItems"
@@ -2769,7 +2820,7 @@ onBeforeUnmount(() => {
                             variant="ghost"
                             active-variant="soft"
                             :ui="{
-                              root: 'w-full bg-transparent',
+                              root: 'min-w-0 flex-1 bg-transparent',
                               base: 'flex-wrap items-center justify-center gap-1.5',
                               group: 'items-center gap-1',
                               separator: 'mx-1 h-5 bg-default/50'
@@ -3017,16 +3068,40 @@ onBeforeUnmount(() => {
 
   <UModal
     v-model:open="phoneDialogOpen"
-    title="Upload media from phone"
-    description="Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates."
+    :close="false"
     :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"
   >
+    <template #header>
+      <div class="w-full space-y-1">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
+          <UButton
+            class="mobile-icon-button mobile-icon-button--close -mr-1.5 shrink-0"
+            color="error"
+            variant="soft"
+            square
+            icon="i-lucide-x"
+            aria-label="Close"
+            @click="phoneDialogOpen = false"
+          />
+        </div>
+        <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates.</p>
+      </div>
+    </template>
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-loader-2" class="w-4 h-4 animate-spin" />
           Creating secure upload link…
         </div>
+
+        <UAlert
+          v-else-if="phoneSessionError"
+          color="error"
+          variant="soft"
+          title="Failed to create phone upload link"
+          :description="phoneSessionError"
+        />
 
         <template v-else-if="phoneSession">
           <div class="text-xs text-muted">
@@ -3056,10 +3131,10 @@ onBeforeUnmount(() => {
           </div>
         </template>
 
-        <div class="flex justify-end">
-          <AppButton tone="secondary" @click="phoneDialogOpen = false">
-            Close
-          </AppButton>
+        <div v-if="phoneSessionError" class="flex justify-end">
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+            Try again
+          </UButton>
         </div>
       </div>
     </template>

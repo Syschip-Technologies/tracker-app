@@ -10,6 +10,7 @@ const props = withDefaults(defineProps<{
   max?: string
   weekStartsOn?: number
   size?: 'sm' | 'md'
+  precision?: 'day' | 'month'
   showTodayShortcut?: boolean
   today?: string
 }>(), {
@@ -19,6 +20,7 @@ const props = withDefaults(defineProps<{
   max: undefined,
   weekStartsOn: 1,
   size: 'md',
+  precision: 'day',
   showTodayShortcut: false,
   today: ''
 })
@@ -42,6 +44,10 @@ const parseIsoDate = (value: string | null | undefined) => {
   }
 }
 
+const parseCalendarValue = (value: string | null | undefined) => (
+  /^\d{4}-\d{2}$/.test(value ?? '') ? parseIsoDate(`${value}-01`) : parseIsoDate(value)
+)
+
 const toIsoDate = (value: CalendarDay) => [value.year, value.month, value.day]
   .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0'))
   .join('-')
@@ -55,8 +61,8 @@ const nowCalendarDate = computed(() => {
   return new CalendarDate(date.getFullYear(), date.getMonth() + 1, date.getDate())
 })
 const initialPlaceholder = () => (
-  parseIsoDate(props.modelValue)
-  ?? parseIsoDate(props.initialDate)
+  parseCalendarValue(props.modelValue)
+  ?? parseCalendarValue(props.initialDate)
   ?? calendarMax.value
   ?? calendarMin.value
   ?? nowCalendarDate.value
@@ -64,7 +70,7 @@ const initialPlaceholder = () => (
 
 const calendarPlaceholder = ref<any>(initialPlaceholder())
 const calendarValue = computed<any>({
-  get: () => parseIsoDate(props.modelValue),
+  get: () => parseCalendarValue(props.modelValue),
   set: (value) => {
     if (value) emit('update:modelValue', toIsoDate(value))
   }
@@ -75,8 +81,8 @@ const minimumMonth = computed(() => calendarMin.value ? monthIndex(calendarMin.v
 const maximumYear = computed(() => calendarMax.value?.year ?? Math.max(
   nowCalendarDate.value.year,
   calendarPlaceholder.value.year,
-  parseIsoDate(props.modelValue)?.year ?? 0,
-  parseIsoDate(props.initialDate)?.year ?? 0
+  parseCalendarValue(props.modelValue)?.year ?? 0,
+  parseCalendarValue(props.initialDate)?.year ?? 0
 ))
 const maximumMonth = computed(() => calendarMax.value
   ? monthIndex(calendarMax.value)
@@ -172,11 +178,18 @@ const isCurrentMonthFutureDay = (day: CalendarDay) => {
 }
 const isSelectedDay = (day: CalendarDay) => toIsoDate(day) === props.modelValue
 const todayDateKey = computed(() => toIsoDate(nowCalendarDate.value))
+const selectedMonthKey = computed(() => props.modelValue.slice(0, 7))
+const monthKey = (year: number, month: number) => `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`
+const chooseMonth = (month: number) => {
+  const item = selectableMonthItems.value.find(candidate => candidate.value === month)
+  if (!item || item.disabled) return
+  emit('update:modelValue', monthKey(calendarPlaceholder.value.year, month))
+}
 const canChooseToday = computed(() => (
   (!props.min || todayDateKey.value >= props.min)
   && (!props.max || todayDateKey.value <= props.max)
 ))
-const chooseToday = () => emit('update:modelValue', todayDateKey.value)
+const chooseToday = () => emit('update:modelValue', props.precision === 'month' ? todayDateKey.value.slice(0, 7) : todayDateKey.value)
 
 const selectSize = computed<'xs' | 'sm' | 'md'>(() => useMobileShell.value ? 'xs' : props.size)
 const selectContent = computed(() => ({
@@ -193,7 +206,7 @@ const selectUi = computed(() => ({
 
 <template>
   <div :class="useMobileShell ? 'w-[min(calc(100vw-24px),18rem)] pb-1' : 'w-fit'">
-    <div :class="useMobileShell ? 'flex items-center gap-1.5 px-1.5 pt-1.5' : 'flex items-center gap-2 p-2 pb-0'">
+    <div v-if="props.precision === 'day'" :class="useMobileShell ? 'flex items-center gap-1.5 px-1.5 pt-1.5' : 'flex items-center gap-2 p-2 pb-0'">
       <div class="flex shrink-0 items-center gap-1">
         <UButton icon="i-lucide-chevrons-left" color="neutral" variant="ghost" size="xs" aria-label="Previous year" :disabled="!canStepYear(-1)" @click="stepCalendarYear(-1)" />
         <UButton icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="xs" aria-label="Previous month" :disabled="!canStepMonth(-1)" @click="stepCalendarMonth(-1)" />
@@ -218,7 +231,18 @@ const selectUi = computed(() => ({
       </div>
     </div>
 
+    <div v-else :class="useMobileShell ? 'flex items-center justify-between gap-2 px-1.5 pt-1.5' : 'flex items-center justify-between gap-2 p-2 pb-0'">
+      <UButton icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="xs" aria-label="Previous year" :disabled="!canStepYear(-1)" @click="stepCalendarYear(-1)" />
+      <USelect v-model="calendarYearModel" :items="yearItems" :size="selectSize" :content="selectContent" class="w-fit min-w-0 font-medium" :ui="selectUi">
+        <template #default="{ modelValue: value, ui }">
+          <SelectWidestTrigger :model-value="value" :ui="ui" placeholder="" :label="yearLabelForModelValue(value)" :sizer-text="yearSizerText" />
+        </template>
+      </USelect>
+      <UButton icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="xs" aria-label="Next year" :disabled="!canStepYear(1)" @click="stepCalendarYear(1)" />
+    </div>
+
     <UCalendar
+      v-if="props.precision === 'day'"
       v-model="calendarValue"
       v-model:placeholder="calendarPlaceholder"
       :min-value="calendarMin"
@@ -240,6 +264,22 @@ const selectUi = computed(() => ({
         </span>
       </template>
     </UCalendar>
+
+    <div v-else class="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3">
+      <UButton
+        v-for="month in selectableMonthItems"
+        :key="month.value"
+        :label="month.label"
+        :color="selectedMonthKey === monthKey(calendarPlaceholder.year, month.value) ? 'primary' : 'neutral'"
+        :variant="selectedMonthKey === monthKey(calendarPlaceholder.year, month.value) ? 'solid' : 'ghost'"
+        :disabled="month.disabled"
+        :aria-pressed="selectedMonthKey === monthKey(calendarPlaceholder.year, month.value)"
+        :size="useMobileShell ? 'xs' : 'sm'"
+        class="justify-center rounded-md text-center"
+        :class="useMobileShell ? 'min-h-11' : 'min-h-9'"
+        @click="chooseMonth(month.value)"
+      />
+    </div>
 
     <div v-if="props.showTodayShortcut && canChooseToday" class="flex justify-end px-2 pb-1">
       <UButton
