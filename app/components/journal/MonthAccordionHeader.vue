@@ -203,7 +203,7 @@ watch(() => props.expanded, (expanded) => {
                         v-for="(option, index) in series.options.filter((item) => item.count > 0)"
                         :key="option.id"
                       >
-                        <span v-if="index" aria-hidden="true"> · </span>
+                        <span v-if="index" aria-hidden="true" class="px-1.5">·</span>
                         <span :style="{ color: summaryStatusTextColor(option.swatch) }">
                           {{ option.label }} {{ option.count }}
                         </span>
