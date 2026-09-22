@@ -37,16 +37,18 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
 <template>
   <fieldset class="min-w-0" :class="props.labelClass ? 'space-y-2' : ''">
     <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted'), props.invalid ? '!text-error' : '']">{{ props.label }}</legend>
-    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-      <DatePopoverPicker
-        v-model="pickerValue"
-        :precision="selectedPrecision"
-        :max="props.maxDate ?? undefined"
-        :invalid="props.invalid"
-        :calendar-initial-date="calendarInitialDate"
-        :input-ui-base-class="props.mobile ? 'min-h-11' : undefined"
-        :aria-label="`Select ${props.label.toLowerCase()}`"
-      />
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
+      <div class="w-48 max-w-full shrink-0">
+        <DatePopoverPicker
+          v-model="pickerValue"
+          :precision="selectedPrecision"
+          :max="props.maxDate ?? undefined"
+          :invalid="props.invalid"
+          :calendar-initial-date="calendarInitialDate"
+          :input-ui-base-class="props.mobile ? 'min-h-11' : undefined"
+          :aria-label="`Select ${props.label.toLowerCase()}`"
+        />
+      </div>
 
       <div
         class="inline-flex shrink-0 items-stretch gap-0.5 rounded-lg p-1"
@@ -80,7 +82,7 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
       </div>
     </div>
 
-    <div v-if="props.allowUnknown && (model || localMonth || localDay)" class="mt-1 flex justify-end">
+    <div v-if="props.allowUnknown && (model || localMonth || localDay)" class="mt-1 flex justify-start">
       <UButton type="button" color="neutral" variant="ghost" size="xs" @click="clearToUnknown">Clear date</UButton>
     </div>
     <p v-if="fieldIssue" class="mt-1 text-xs" :class="props.invalid ? 'text-error' : 'text-warning'" aria-live="polite">{{ fieldIssue }}</p>

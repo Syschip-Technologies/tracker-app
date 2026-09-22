@@ -875,87 +875,52 @@ watch(sourceKind, async (kind) => {
             :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
           >
             <div :class="props.mobile ? 'p-3.5' : 'p-4 sm:p-5'">
-              <!-- Mobile header -->
-              <div v-if="props.mobile" class="space-y-2.5">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <UCheckbox
-                    v-model="item.included"
-                    :aria-label="`Include ${item.title || 'untitled item'}`"
-                    size="md"
-                    class="shrink-0"
-                    @click.stop
-                  />
-                  <h4 class="min-w-0 break-words font-display leading-snug text-highlighted text-[15px] font-extrabold">
-                    {{ item.title || 'Untitled proposal' }}
-                  </h4>
+              <!-- Proposal metadata & selection toggle eyebrow row -->
+              <div class="mb-2.5 flex items-center justify-between gap-3">
+                <div
+                  class="inline-flex max-w-full flex-wrap items-center overflow-hidden rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                  :class="props.mobile
+                    ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-muted)]'
+                    : 'border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-default'"
+                >
+                  <span class="inline-flex min-w-0 items-center gap-1 pr-1.5">
+                    <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 opacity-80" />
+                    <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
+                  </span>
+                  <template v-if="itemDateLabel(item)">
+                    <span class="h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                    <time class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
+                  </template>
+                  <template v-if="itemCategory(item.categoryId)">
+                    <span class="h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                    <span class="inline-flex min-w-0 items-center gap-1.5 pl-1.5">
+                      <span
+                        v-if="itemCategory(item.categoryId)?.swatch"
+                        class="size-1.5 shrink-0 rounded-full"
+                        :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
+                        aria-hidden="true"
+                      />
+                      <span class="truncate">{{ itemCategory(item.categoryId)?.label }}</span>
+                    </span>
+                  </template>
                 </div>
 
-                <div class="flex justify-center">
-                  <div
-                    class="inline-flex max-w-full shrink-0 flex-wrap items-center overflow-hidden rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 py-2 text-xs text-muted"
-                  >
-                    <span class="inline-flex min-w-0 items-center gap-1 px-1.5">
-                      <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 text-muted/80" />
-                      <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
-                    </span>
-                    <span v-if="itemDateLabel(item)" class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
-                    <time v-if="itemDateLabel(item)" class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
-                    <template v-if="itemCategory(item.categoryId)">
-                      <span class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
-                      <span class="inline-flex min-w-0 items-center gap-1.5 px-1.5">
-                        <span
-                          v-if="itemCategory(item.categoryId)?.swatch"
-                          class="size-1.5 shrink-0 rounded-full"
-                          :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
-                          aria-hidden="true"
-                        />
-                        <span class="truncate">{{ itemCategory(item.categoryId)?.label }}</span>
-                      </span>
-                    </template>
-                  </div>
-                </div>
+                <UCheckbox
+                  v-model="item.included"
+                  :aria-label="`Include ${item.title || 'untitled item'}`"
+                  size="md"
+                  class="shrink-0"
+                  @click.stop
+                />
               </div>
 
-              <!-- Web header -->
-              <div v-else class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <div class="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
-                  <UCheckbox
-                    v-model="item.included"
-                    :aria-label="`Include ${item.title || 'untitled item'}`"
-                    size="md"
-                    class="shrink-0"
-                    @click.stop
-                  />
-                  <h4 class="min-w-0 break-words font-display leading-snug text-highlighted text-base font-semibold">
-                    {{ item.title || 'Untitled proposal' }}
-                  </h4>
-                </div>
-
-                <div class="shrink-0">
-                  <div
-                    class="inline-flex max-w-full shrink-0 flex-wrap items-center overflow-hidden rounded-full border border-default/60 bg-default/40 px-2.5 py-2 text-xs text-muted"
-                  >
-                    <span class="inline-flex min-w-0 items-center gap-1 px-1.5">
-                      <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 text-muted/80" />
-                      <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
-                    </span>
-                    <span v-if="itemDateLabel(item)" class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
-                    <time v-if="itemDateLabel(item)" class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
-                    <template v-if="itemCategory(item.categoryId)">
-                      <span class="h-3.5 w-px shrink-0 bg-current/25" aria-hidden="true" />
-                      <span class="inline-flex min-w-0 items-center gap-1.5 px-1.5">
-                        <span
-                          v-if="itemCategory(item.categoryId)?.swatch"
-                          class="size-1.5 shrink-0 rounded-full"
-                          :style="{ backgroundColor: `var(--story-phase-${itemCategory(item.categoryId)?.swatch}-500)` }"
-                          aria-hidden="true"
-                        />
-                        <span class="truncate">{{ itemCategory(item.categoryId)?.label }}</span>
-                      </span>
-                    </template>
-                  </div>
-                </div>
-              </div>
+              <!-- Title -->
+              <h4
+                class="min-w-0 break-words font-display leading-snug text-highlighted"
+                :class="props.mobile ? 'text-[15px] font-extrabold' : 'text-base font-semibold'"
+              >
+                {{ item.title || 'Untitled proposal' }}
+              </h4>
 
               <!-- Body description & actions -->
               <p v-if="item.description" class="mt-3 leading-relaxed text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">
@@ -973,7 +938,7 @@ watch(sourceKind, async (kind) => {
                   color="error"
                   size="xs"
                   icon="i-lucide-trash-2"
-                  :class="props.mobile ? 'min-h-9 px-3 text-xs font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
+                  :class="props.mobile ? 'min-h-8 px-2.5 text-[11px] font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
                   aria-label="Delete proposal"
                   @click.stop="removeItem(item.id)"
                 >
@@ -984,7 +949,7 @@ watch(sourceKind, async (kind) => {
                   color="neutral"
                   size="xs"
                   icon="i-lucide-square-pen"
-                  :class="props.mobile ? 'min-h-9 px-3 text-xs font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
+                  :class="props.mobile ? 'min-h-8 px-2.5 text-[11px] font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
                   aria-label="Edit proposal"
                   @click="editingId = item.id"
                 >
@@ -996,7 +961,7 @@ watch(sourceKind, async (kind) => {
             <div
               v-if="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)"
               :id="`issues-${item.id}`"
-              class="flex items-center gap-2 border-x border-b border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-400"
+              class="-mx-px -mb-px flex items-center gap-2 rounded-b-md border-x border-b border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-400"
               :title="itemIssuesText(item)"
             >
               <UIcon name="i-lucide-alert-triangle" class="size-3.5 shrink-0 text-amber-500" />
