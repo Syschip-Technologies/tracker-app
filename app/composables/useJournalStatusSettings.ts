@@ -55,12 +55,13 @@ export const validateJournalStatusSeries = (items: JournalStatusSeries[]) => {
 
 export function useJournalStatusSettings() {
   const preferences = useUserPreferences()
+  const appApi = useAppApi()
   const { removeMetadataReferences } = useJournalData()
-  const error = useState<string | null>('mobile.settings.status-error', () => null)
-  const pendingDelete = useState<JournalStatusDeleteTarget | null>('mobile.settings.status-delete', () => null)
-  const draft = useState<JournalStatusSeries | null>('mobile.settings.status-draft', () => null)
-  const deletedOptions = useState<Array<{ seriesId: string; optionId: string }>>('mobile.settings.status-deleted-options', () => [])
-  const saving = useState('mobile.settings.status-saving', () => false)
+  const error = useState<string | null>('settings.status-error', () => null)
+  const pendingDelete = useState<JournalStatusDeleteTarget | null>('settings.status-delete', () => null)
+  const draft = useState<JournalStatusSeries | null>('settings.status-draft', () => null)
+  const deletedOptions = useState<Array<{ seriesId: string; optionId: string }>>('settings.status-deleted-options', () => [])
+  const saving = useState('settings.status-saving', () => false)
 
   const commitSeries = async (items: JournalStatusSeries[]) => {
     const normalized = normalizeSeries(items)
@@ -77,7 +78,7 @@ export function useJournalStatusSettings() {
 
   const usageForOption = async (seriesId: string, optionId: string) => {
     try {
-      const result = await $fetch<{ usedDays: number }>('/api/journal/metadata-usage', {
+      const result = await appApi.fetchApi<{ usedDays: number }>('/api/journal/metadata-usage', {
         query: { kind: 'status', seriesId, optionId }
       })
       return Number(result.usedDays) > 0
@@ -89,7 +90,7 @@ export function useJournalStatusSettings() {
   const cleanReferences = async (items: Array<{ seriesId: string; optionId: string }>) => {
     if (items.length === 0) return true
     try {
-      await $fetch('/api/journal/metadata-cleanup', {
+      await appApi.fetchApi('/api/journal/metadata-cleanup', {
         method: 'POST',
         body: { statusOptions: items, tagIds: [] }
       })
@@ -116,6 +117,7 @@ export function useJournalStatusSettings() {
     const source = preferences.journalStatusSeries.value.find((series) => series.id === seriesId)
     draft.value = source ? (cloneJournalStatusSeries([source])[0] ?? null) : null
     deletedOptions.value = []
+    pendingDelete.value = null
     error.value = source ? null : 'That status group no longer exists.'
     return draft.value
   }
@@ -141,8 +143,16 @@ export function useJournalStatusSettings() {
       ]
     }
     deletedOptions.value = []
+    pendingDelete.value = null
     error.value = null
     return draft.value
+  }
+
+  const closeDraft = () => {
+    draft.value = null
+    deletedOptions.value = []
+    pendingDelete.value = null
+    error.value = null
   }
 
   const addDraftOption = () => {
@@ -235,8 +245,7 @@ export function useJournalStatusSettings() {
     pendingDelete.value = null
     if (!target) return false
     if (target.kind === 'option') {
-      if (target.used && !await cleanReferences([{ seriesId: target.seriesId, optionId: target.optionId }])) return false
-      removeDraftOption(target.optionId, false)
+      removeDraftOption(target.optionId)
       return true
     }
     const series = preferences.journalStatusSeries.value.find((item) => item.id === target.seriesId)
@@ -265,6 +274,7 @@ export function useJournalStatusSettings() {
     setEnabled,
     openDraft,
     createDraft,
+    closeDraft,
     addDraftOption,
     requestOptionDelete,
     saveDraft,
