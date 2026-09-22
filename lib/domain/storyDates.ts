@@ -94,9 +94,15 @@ const dayFormatter = new Intl.DateTimeFormat('en-GB', {
 const monthFormatter = new Intl.DateTimeFormat('en-GB', {
   month: 'short', year: 'numeric', timeZone: 'UTC'
 });
+const compactDayFormatter = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', timeZone: 'UTC'
+});
+const compactMonthFormatter = new Intl.DateTimeFormat('en-GB', {
+  month: 'short', timeZone: 'UTC'
+});
 
 function normalizeSeptember(label: string) {
-  return label.replace(/^Sep\b/, 'Sept');
+  return label.replace(/\bSep\b/, 'Sept');
 }
 
 export function formatStoryDate(args: {
@@ -115,6 +121,32 @@ export function formatStoryDateInput(input: StoryDateInput) {
     date: projectStoryDate(input, 'start'),
     precision: input.precision
   });
+}
+
+function compactStoryDateParts(input: StoryDateInput) {
+  const parsed = storyDateInputSchema.parse(input);
+  const date = new Date(`${projectStoryDate(parsed, 'start')}T00:00:00.000Z`);
+  const datePart = parsed.precision === 'month'
+    ? compactMonthFormatter.format(date)
+    : compactDayFormatter.format(date);
+  return {
+    datePart: normalizeSeptember(datePart),
+    year: date.getUTCFullYear(),
+    yearLabel: `’${String(date.getUTCFullYear()).slice(-2)}`
+  };
+}
+
+export function formatStoryDateInputCompact(input: StoryDateInput) {
+  const parts = compactStoryDateParts(input);
+  return `${parts.datePart} ${parts.yearLabel}`;
+}
+
+export function formatStoryDateRangeCompact(start: StoryDateInput, end: StoryDateInput) {
+  const startParts = compactStoryDateParts(start);
+  const endParts = compactStoryDateParts(end);
+  return startParts.year === endParts.year
+    ? `${startParts.datePart}–${endParts.datePart} ${endParts.yearLabel}`
+    : `${startParts.datePart} ${startParts.yearLabel}–${endParts.datePart} ${endParts.yearLabel}`;
 }
 
 export function formatStoryPhaseRange(phase: {

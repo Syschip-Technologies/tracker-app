@@ -11,7 +11,8 @@ import {
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
 import {
-  formatStoryDateInput,
+  formatStoryDateInputCompact,
+  formatStoryDateRangeCompact,
   projectStoryDate,
   storyDateValueFromProjection,
   type StoryDatePrecision
@@ -294,11 +295,11 @@ const issueLabels: Record<StoryIngestionIssueCode, string> = {
 };
 
 function itemDateLabel(item: StoryIngestionItem): string | null {
-  if (item.kind === 'memory') return item.eventDate ? formatStoryDateInput(item.eventDate) : null;
+  if (item.kind === 'memory') return item.eventDate ? formatStoryDateInputCompact(item.eventDate) : null;
   if (!item.startDate) return null;
-  if (item.phaseEndState === 'ongoing') return `${formatStoryDateInput(item.startDate)}–Present`;
+  if (item.phaseEndState === 'ongoing') return `${formatStoryDateInputCompact(item.startDate)}–Present`;
   if (item.phaseEndState !== 'ended' || !item.endDate) return null;
-  return `${formatStoryDateInput(item.startDate)}–${formatStoryDateInput(item.endDate)}`;
+  return formatStoryDateRangeCompact(item.startDate, item.endDate);
 }
 
 const itemCategory = (id?: string | null) => props.categories.find((c) => c.id === id);
@@ -356,7 +357,7 @@ function commitEditing() {
   const index = items.value.findIndex((item) => item.id === editingId.value);
   if (!draft || index < 0) return;
   const next = clonePlainData(draft);
-  items.value[index] = next;
+  items.value = items.value.map((item, candidateIndex) => candidateIndex === index ? next : item);
   refreshIssues(next);
   finishEditing();
 }
@@ -897,10 +898,6 @@ watch(sourceKind, async (kind) => {
                     <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 opacity-80" />
                     <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
                   </span>
-                  <template v-if="itemDateLabel(item)">
-                    <span class="h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
-                    <time class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
-                  </template>
                   <template v-if="itemCategory(item.categoryId)">
                     <span class="h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
                     <span class="inline-flex min-w-0 items-center gap-1.5 pl-1.5">
@@ -912,6 +909,10 @@ watch(sourceKind, async (kind) => {
                       />
                       <span class="truncate">{{ itemCategory(item.categoryId)?.label }}</span>
                     </span>
+                  </template>
+                  <template v-if="itemDateLabel(item)">
+                    <span class="h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                    <time class="min-w-0 truncate pl-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
                   </template>
                 </div>
 
