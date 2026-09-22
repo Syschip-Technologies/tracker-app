@@ -410,12 +410,12 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     });
     const job = (await client.execute("SELECT * FROM account_export_jobs WHERE id='e1'")).rows[0] as any;
     const drizzleJob = { ...job, userId: 'u1', generation: 1, id: 'e1' } as any;
-    await acquireExportPins(drizzleJob, '2026-09-16T00:00:00.000Z');
+    await acquireExportPins(drizzleJob, '2099-09-16T00:00:00.000Z');
     assert.equal((await client.execute("SELECT count(*) AS n FROM account_export_media_pins")).rows[0]?.n, 1);
-    await renewExportPins('e1', 1, '2026-09-17T00:00:00.000Z');
+    await renewExportPins('e1', 1, '2099-09-17T00:00:00.000Z');
     assert.equal((await client.execute(
       "SELECT expires_at FROM account_export_media_pins WHERE job_id='e1' AND generation=1"
-    )).rows[0]?.expires_at, '2026-09-17T00:00:00.000Z');
+    )).rows[0]?.expires_at, '2099-09-17T00:00:00.000Z');
     await assert.rejects(
       client.execute("UPDATE media_storage_objects SET status='pending_delete' WHERE pathname='users/u1/media/m1/original.jpg'"),
       /export_media_pinned/

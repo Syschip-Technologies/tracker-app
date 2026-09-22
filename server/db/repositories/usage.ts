@@ -304,7 +304,7 @@ export async function recordMediaUploadPart(args: {
       throw createError({
         statusCode: 409,
         statusMessage: 'Upload exceeded its reserved size',
-        data: { code: 'quota_exceeded', resource: 'storage_bytes', used: reservation.acceptedBytes, limit: reservation.expectedBytes, requestedDelta: args.byteSize, remainingCapacity: Math.max(0, reservation.expectedBytes - reservation.acceptedBytes) }
+        data: { code: 'reservation_size_exceeded' }
       });
     }
     const now = nowIso();

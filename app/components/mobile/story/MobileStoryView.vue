@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
+import { billingMutationProblem } from '~~/lib/domain/billingErrors'
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import type { MobileStoryProgressMode, StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story'
@@ -86,6 +87,7 @@ const visibleRows = ref(100)
 const density = ref<StoryTimelineDensity>('expanded')
 const openingLifeSetup = ref(false)
 const toast = useToast()
+const billingPaywall = useBillingPaywall()
 const loadSentinel = ref<HTMLElement | null>(null)
 let loadObserver: IntersectionObserver | null = null
 let yearScrollRevision = 0
@@ -164,7 +166,11 @@ function selectItem(next: Exclude<MobileStorySelection, null>, readonly = false,
   searchOpen.value = false
 }
 
-function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryPhase | null = null, date = today.value, draft?: { title?: string; description?: string | null }, returnExternal = false, focusTarget: MobileStoryEditorFocusTarget | null = null) {
+async function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryPhase | null = null, date = today.value, draft?: { title?: string; description?: string | null }, returnExternal = false, focusTarget: MobileStoryEditorFocusTarget | null = null, admitted = false) {
+  if (!item && !admitted && !await billingPaywall.admit({
+    resource: 'story_items', action: 'story_item',
+    onUnlocked: () => openEditor(kind, item, date, draft, returnExternal, focusTarget, true)
+  })) return
   editorKind.value = kind
   editorItem.value = item
   editorDefaultDate.value = date
@@ -221,6 +227,11 @@ async function saveEditor(payload: MobileStoryEditorSave) {
     editorFocusTarget.value = null
     editorOpen.value = false
   } catch (error: any) {
+    const problem = billingMutationProblem(error)
+    billingPaywall.handleMutationError(error, {
+      action: problem?.resource === 'storage_bytes' ? 'media' : 'story_item',
+      onUnlocked: () => saveEditor(payload)
+    })
     editorError.value = error?.statusMessage ?? error?.message ?? 'Please try again.'
   } finally {
     editorSaving.value = false

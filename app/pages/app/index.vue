@@ -783,6 +783,11 @@ onBeforeUnmount(() => {
 });
 
 const openStoryPhaseComposer = async () => {
+  if (!await billingPaywall.admit({
+    resource: 'story_items', action: 'story_item',
+    onUnlocked: openStoryPhaseComposer,
+    onFree: () => navigateTo({ path: '/app/story', query: mobilePreviewQuery() })
+  })) return;
   await navigateTo({
     path: '/app/story',
     query: {
@@ -794,6 +799,11 @@ const openStoryPhaseComposer = async () => {
 };
 
 const openStoryEventComposer = async () => {
+  if (!await billingPaywall.admit({
+    resource: 'story_items', action: 'story_item',
+    onUnlocked: openStoryEventComposer,
+    onFree: () => navigateTo({ path: '/app/story', query: mobilePreviewQuery() })
+  })) return;
   await navigateTo({
     path: '/app/story',
     query: {
@@ -804,11 +814,21 @@ const openStoryEventComposer = async () => {
   });
 };
 
-const openHabitComposer = async () => {
+const billingPaywall = useBillingPaywall();
+const upgradeHabitsManager = useHabitsManager();
+const openHabitComposer = async (admitted = false) => {
+  if (!admitted && !await billingPaywall.admit({
+    resource: 'active_habits', action: 'create_habit',
+    onUnlocked: () => openHabitComposer(true),
+    onFree: async () => {
+      await navigateTo({ path: '/app/habits', query: mobilePreviewQuery() });
+      await upgradeHabitsManager.open();
+    }
+  })) return;
   await navigateTo({ path: '/app/habits', query: mobilePreviewQuery() });
   if (!import.meta.client) return;
   requestAnimationFrame(() => {
-    window.dispatchEvent(new CustomEvent('habits:add-habit'));
+    window.dispatchEvent(new CustomEvent('habits:add-habit', { detail: { admitted: true } }));
   });
 };
 

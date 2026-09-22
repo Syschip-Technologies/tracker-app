@@ -144,6 +144,8 @@ function parseSubscriptions(value: string | null | undefined): NormalizedSubscri
 
 export async function getAccountBillingStatus(userId: string, forceRefresh = false): Promise<BillingStatusResponse> {
   const config = getBillingConfig();
+  const runtime = await getBillingRuntimeState();
+  if (!runtime) throw createError({ statusCode: 503, statusMessage: 'Billing policy is temporarily unavailable' });
   const now = new Date();
   let entitlement = await getBillingEntitlement(userId);
   let verificationUnavailable = false;
@@ -174,6 +176,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
         : 'confirmed_free';
 
   return {
+    quotaEnforcementEnabled: Boolean(runtime.quotaEnforcementEnabled),
     accessStatus,
     isPro: confirmedPro,
     plan,
@@ -190,8 +193,8 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     purchaseChannels: getPurchaseChannelStatus(config, { hasUsedTrial: Boolean(entitlement?.trialEverStartedAt) }),
     usage,
     capabilities: {
-      canCreateHabit: usage.activeHabits.used < limits.maxActiveHabits,
-      canCreateStoryItem: usage.storyItems.used < limits.maxStoryItems,
+      canCreateHabit: !runtime.quotaEnforcementEnabled || usage.activeHabits.used < limits.maxActiveHabits,
+      canCreateStoryItem: !runtime.quotaEnforcementEnabled || usage.storyItems.used < limits.maxStoryItems,
       canCreateAccountSchedule: usage.reminderSchedules.accountSchedulesUsed < limits.maxAccountSchedules,
       canCreateHabitSchedule: confirmedPro && usage.reminderSchedules.habitSchedulesUsed < limits.maxHabitSchedules
     }

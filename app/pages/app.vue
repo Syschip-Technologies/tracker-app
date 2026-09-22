@@ -19,6 +19,9 @@ const canRenderApp = computed(() =>
 const route = useRoute()
 const acquisition = useAcquisitionOffer()
 const contextualPaywall = useBillingPaywall()
+watch(() => contextualPaywall.stage.value, (stage) => {
+  if (stage && acquisition.open.value) void acquisition.dismiss()
+})
 onMounted(() => { void acquisition.check(route.fullPath) })
 watch(() => route.fullPath, (path) => { void acquisition.check(path) })
 </script>
@@ -28,12 +31,26 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
     <template v-if="canRenderApp">
       <NuxtPage />
       <PaywallModal
+        v-if="!contextualPaywall.stage.value"
         v-model:open="acquisition.open.value"
+        trigger="acquisition"
         @close="acquisition.dismiss"
       />
+      <LimitReachedModal
+        :open="contextualPaywall.open.value"
+        :unavailable="contextualPaywall.stage.value === 'unavailable'"
+        :context="contextualPaywall.context.value"
+        @close="contextualPaywall.dismiss"
+        @details="contextualPaywall.showDetails"
+        @free="contextualPaywall.useFreeOption"
+        @retry="contextualPaywall.retry"
+      />
       <PaywallModal
-        v-model:open="contextualPaywall.open.value"
+        :open="contextualPaywall.stage.value === 'details'"
         :reason="contextualPaywall.reason.value"
+        :trigger="contextualPaywall.context.value ? 'contextual' : 'settings'"
+        @close="contextualPaywall.returnToLimit"
+        @success="contextualPaywall.completeUpgrade"
       />
     </template>
 

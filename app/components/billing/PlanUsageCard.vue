@@ -2,14 +2,12 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import type { BillingStatusResponse, PlanId } from '~~/lib/domain/billing';
 import { useBilling } from '~~/app/composables/useBilling';
-import PaywallModal from './PaywallModal.vue';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription } = useBilling();
 const appApi = useAppApi();
 const toast = useToast();
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
-const paywallOpen = ref(false);
-const paywallReason = ref<string | null>(null);
+const billingPaywall = useBillingPaywall();
 const isDevelopment = import.meta.dev;
 const developmentPlan = ref<PlanId>('free');
 const isSavingDevelopmentPlan = ref(false);
@@ -22,14 +20,11 @@ watch(() => status.value?.plan, (plan) => {
   if (plan) developmentPlan.value = plan;
 }, { immediate: true });
 
-function formatStorageMbGb(bytes: number, decimals = 1): string {
+function formatStorageMbGb(bytes: number, decimals = 0): string {
   if (bytes <= 0) return '0 MB';
   const mb = bytes / 1_000_000;
-  if (mb >= 1000) {
-    const gb = bytes / 1_000_000_000;
-    return `${Number.parseFloat(gb.toFixed(decimals))} GB`;
-  }
-  return `${Number.parseFloat(mb.toFixed(decimals))} MB`;
+  const value = mb >= 1000 ? bytes / 1_000_000_000 : mb;
+  return `${Number.parseFloat(value.toFixed(decimals))} ${mb >= 1000 ? 'GB' : 'MB'}`;
 }
 
 onMounted(() => {
@@ -38,10 +33,7 @@ onMounted(() => {
   }
 });
 
-function openPaywall(reason?: string) {
-  paywallReason.value = reason || null;
-  paywallOpen.value = true;
-}
+function openPaywall() { billingPaywall.showDetails(); }
 
 async function applyDevelopmentPlan() {
   isSavingDevelopmentPlan.value = true;
@@ -163,7 +155,10 @@ async function applyDevelopmentPlan() {
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Active Habits</span>
               <span class="text-muted">
-                {{ usage?.activeHabits?.used ?? 0 }} / {{ usage?.activeHabits?.limit ?? 3 }}
+                <span :class="usage.activeHabits.used > usage.activeHabits.limit ? 'text-warning' : undefined">
+                  {{ usage?.activeHabits?.used ?? 0 }}
+                </span>
+                / {{ usage?.activeHabits?.limit ?? 3 }}
               </span>
             </div>
             <UProgress
@@ -172,7 +167,6 @@ async function applyDevelopmentPlan() {
               size="xs"
               :color="(usage?.activeHabits?.used ?? 0) >= (usage?.activeHabits?.limit ?? 3) ? 'warning' : 'primary'"
             />
-            <p v-else class="text-xs text-warning">{{ usage.activeHabits.used - usage.activeHabits.limit }} over limit.</p>
           </div>
 
           <!-- Story Items -->
@@ -180,7 +174,10 @@ async function applyDevelopmentPlan() {
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Story Items</span>
               <span class="text-muted">
-                {{ usage?.storyItems?.used ?? 0 }} / {{ usage?.storyItems?.limit ?? 8 }}
+                <span :class="usage.storyItems.used > usage.storyItems.limit ? 'text-warning' : undefined">
+                  {{ usage?.storyItems?.used ?? 0 }}
+                </span>
+                / {{ usage?.storyItems?.limit ?? 8 }}
               </span>
             </div>
             <UProgress
@@ -189,7 +186,6 @@ async function applyDevelopmentPlan() {
               size="xs"
               :color="(usage?.storyItems?.used ?? 0) >= (usage?.storyItems?.limit ?? 8) ? 'warning' : 'primary'"
             />
-            <p v-else class="text-xs text-warning">{{ usage.storyItems.used - usage.storyItems.limit }} over limit.</p>
           </div>
 
           <!-- Media Storage -->
@@ -197,7 +193,10 @@ async function applyDevelopmentPlan() {
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Media Storage</span>
               <span class="text-muted">
-                {{ formatStorageMbGb(usage.storageBytes.usedBytes) }}<span v-if="usage.storageBytes.reservedBytes"> + {{ formatStorageMbGb(usage.storageBytes.reservedBytes) }} reserved</span> / {{ formatStorageMbGb(usage.storageBytes.limitBytes) }}
+                <span :class="usage.storageBytes.totalChargedBytes > usage.storageBytes.limitBytes ? 'text-warning' : undefined">
+                  {{ formatStorageMbGb(usage.storageBytes.usedBytes) }}<span v-if="usage.storageBytes.reservedBytes"> + {{ formatStorageMbGb(usage.storageBytes.reservedBytes) }} reserved</span>
+                </span>
+                / {{ formatStorageMbGb(usage.storageBytes.limitBytes) }}
               </span>
             </div>
             <UProgress
@@ -206,7 +205,6 @@ async function applyDevelopmentPlan() {
               size="xs"
               :color="(usage?.storageBytes?.usedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? 262144000) ? 'warning' : 'primary'"
             />
-            <p v-else class="text-xs text-warning">{{ formatStorageMbGb(usage.storageBytes.totalChargedBytes - usage.storageBytes.limitBytes) }} over limit.</p>
           </div>
 
           <!-- Journal Entries -->
@@ -215,24 +213,14 @@ async function applyDevelopmentPlan() {
               <span class="font-medium text-highlighted">Journal entries</span>
               <span class="font-medium text-highlighted">Unlimited</span>
             </div>
-            <p class="text-xs text-muted">Included on Free and Pro.</p>
           </div>
         </div>
 
-        <p v-if="usage.activeHabits.used > usage.activeHabits.limit || usage.storyItems.used > usage.storyItems.limit || usage.storageBytes.totalChargedBytes > usage.storageBytes.limitBytes" class="text-xs text-warning">
-          You are above your allowance. Reduce usage or upgrade to add more items.
-        </p>
       </div>
     </div>
 
     <!-- Error state -->
     <UAlert v-if="error" color="error" variant="soft" :title="error" />
 
-    <!-- Paywall Modal -->
-    <PaywallModal
-      v-model:open="paywallOpen"
-      :reason="paywallReason"
-      @success="fetchStatus(true)"
-    />
   </div>
 </template>

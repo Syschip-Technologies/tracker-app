@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { ReminderDestination, ReminderKind, ReminderSchedule } from '~~/lib/domain/reminders'
 import { isTimeInQuietHours } from '~~/lib/domain/reminders'
-import { billingMutationProblem } from '~~/lib/domain/billingErrors'
-import PaywallModal from '~/components/billing/PaywallModal.vue'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
 
 const reminders = useReminders()
@@ -10,8 +8,7 @@ const billing = useBilling()
 const habitsApi = useHabitsApi()
 const native = useNativeCapabilities()
 const toast = useToast()
-
-const paywallOpen = ref(false)
+const billingPaywall = useBillingPaywall()
 const editorOpen = ref(false)
 const editingSchedule = ref<ReminderSchedule | null>(null)
 const formKind = ref<ReminderKind>('checkin')
@@ -63,8 +60,19 @@ onMounted(async () => {
   ])
 })
 
-watch(formKind, (kind, previousKind) => {
+watch(formKind, async (kind, previousKind) => {
   if (!editorOpen.value || editingSchedule.value || kind === previousKind) return
+  if (['weekly_reflection', 'habit', 'custom'].includes(kind)) {
+    const allowed = await billingPaywall.admit({
+      resource: 'reminder_schedules',
+      action: kind === 'habit' ? 'reminder_habit' : 'advanced_reminder',
+      requiresPro: true,
+      onUnlocked: () => { formKind.value = kind },
+      onFree: () => { formKind.value = 'checkin' }
+    })
+    if (!allowed) { if (formKind.value === kind) formKind.value = previousKind; return }
+    if (formKind.value !== kind) return
+  }
   formHabitId.value = null
   formTitle.value = ''
   if (kind === 'weekly_reflection') {
@@ -86,7 +94,14 @@ watch(formKind, (kind, previousKind) => {
   }
 })
 
-function openCreate(kind: ReminderKind = 'checkin') {
+async function openCreate(kind: ReminderKind = 'checkin') {
+  if (kind !== 'resurfacing' && !await billingPaywall.admit({
+    resource: 'reminder_schedules',
+    action: kind === 'habit' ? 'reminder_habit' : ['custom', 'weekly_reflection'].includes(kind) ? 'advanced_reminder' : 'reminder_account',
+    requiresPro: ['custom', 'weekly_reflection', 'habit'].includes(kind),
+    onUnlocked: () => openCreate(kind),
+    onFree: kind === 'checkin' ? undefined : () => openCreate('checkin')
+  })) return
   editingSchedule.value = null
   formKind.value = kind
   formHabitId.value = null
@@ -155,8 +170,11 @@ async function saveSchedule() {
     }
     editorOpen.value = false
   } catch (error: any) {
-    const problem = billingMutationProblem(error)
-    if (problem?.code === 'quota_exceeded') paywallOpen.value = true
+    const problem = billingPaywall.handleMutationError(error, {
+      action: formKind.value === 'habit' ? 'reminder_habit'
+        : ['custom', 'weekly_reflection'].includes(formKind.value) ? 'advanced_reminder' : 'reminder_account',
+      onUnlocked: saveSchedule
+    })
     formError.value = problem?.message
       ?? error?.data?.statusMessage
       ?? error?.data?.message
@@ -168,12 +186,22 @@ async function saveSchedule() {
 }
 
 async function toggleSchedule(schedule: ReminderSchedule) {
+  if (!schedule.enabled && ['habit', 'custom', 'weekly_reflection'].includes(schedule.kind)
+    && !await billingPaywall.admit({
+      resource: 'reminder_schedules',
+      action: schedule.kind === 'habit' ? 'reminder_habit' : 'advanced_reminder',
+      requestedDelta: schedule.kind === 'habit' ? 1 : 0,
+      requiresPro: true
+    })) return
   try {
     await reminders.updateSchedule(schedule.id, { enabled: !schedule.enabled })
   } catch (error: any) {
-    const problem = billingMutationProblem(error)
-    if (problem?.code === 'quota_exceeded') paywallOpen.value = true
-    toast.add({
+    const problem = billingPaywall.handleMutationError(error, {
+      action: schedule.kind === 'habit' ? 'reminder_habit'
+        : ['custom', 'weekly_reflection'].includes(schedule.kind) ? 'advanced_reminder' : 'reminder_account',
+      onUnlocked: () => toggleSchedule(schedule)
+    })
+    if (problem?.code !== 'quota_exceeded') toast.add({
       title: 'Could not update reminder',
       description: problem?.message ?? error?.data?.statusMessage ?? error?.message,
       color: 'error'
@@ -333,7 +361,6 @@ async function setReactivationEnabled(enabled: boolean) {
             Weekly Review history
           </UButton>
           <AppButton
-            v-if="billing.isPro.value"
             tone="secondary"
             size="sm"
             @click="openCreate('custom')"
@@ -392,9 +419,9 @@ async function setReactivationEnabled(enabled: boolean) {
               >
                 <option value="checkin">Daily check-in</option>
                 <option value="resurfacing">Meaningful memory</option>
-                <option value="weekly_reflection" :disabled="!billing.isPro.value">Weekly Review — Pro</option>
-                <option value="habit" :disabled="!billing.isPro.value">Habit — Pro</option>
-                <option value="custom" :disabled="!billing.isPro.value">Custom — Pro</option>
+                <option value="weekly_reflection">Weekly Review — Pro</option>
+                <option value="habit">Habit — Pro</option>
+                <option value="custom">Custom — Pro</option>
               </select>
             </div>
 
@@ -478,6 +505,5 @@ async function setReactivationEnabled(enabled: boolean) {
       </template>
     </UModal>
 
-    <PaywallModal v-model:open="paywallOpen" reason="reminder_schedules" />
   </div>
 </template>

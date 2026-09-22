@@ -96,7 +96,7 @@ const emit = defineEmits<{
   'replace-source': [items: StoryIngestionItem[], take: LifeSetupRecordingTake | null];
   'add-item': [kind: 'memory' | 'phase'];
   'check-status': [];
-  upgrade: [];
+  upgrade: [selectedCount: number];
 }>();
 
 const recorder = useLifeSetupRecorder();
@@ -852,7 +852,7 @@ watch(sourceKind, async (kind) => {
           title="Reduce your selection or upgrade"
           :description="`${quotaOverage} ${quotaOverage === 1 ? 'selected item exceeds' : 'selected items exceed'} your remaining Story allowance. Your full review stays here while you decide.`"
         >
-          <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
+          <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('upgrade', selectedCount)">View options</UButton></template>
         </UAlert>
         <UAlert
           v-else-if="remainingCapacity === 0"
@@ -861,7 +861,7 @@ watch(sourceKind, async (kind) => {
           title="Your Story allowance is full"
           description="You can keep reviewing or editing this draft, remove Story items elsewhere, or view Pro before choosing what to add."
         >
-          <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
+          <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade', selectedCount)">View options</UButton></template>
         </UAlert>
 
         <div

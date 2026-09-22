@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~~/app/utils/mediaClient';
+import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import {
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_VIDEO_MAX_BYTES,
@@ -484,8 +485,9 @@ function postFormDataWithProgress<T>(
           (parsed && (parsed.statusMessage || parsed.message || parsed.error)) ||
           xhr.statusText ||
           'Upload failed';
-        const err = new Error(String(msg)) as Error & { status?: number };
+        const err = new Error(String(msg)) as Error & { status?: number; data?: unknown };
         err.status = xhr.status;
+        err.data = parsed;
         settleReject(err);
       } catch {
         const err = new Error(raw || xhr.statusText || 'Upload failed') as Error & { status?: number };
@@ -929,6 +931,11 @@ async function uploadOne(item: UploadItem) {
       item.abortUpload = null;
       const status = uploadErrorStatus(err);
       const message = err?.message ?? 'Upload failed';
+      if (billingMutationProblem(err)?.resource === 'storage_bytes') {
+        item.status = 'failed';
+        item.error = 'This account’s media space is full. Return to All My Days on the device that created this link to manage space or upgrade.';
+        return;
+      }
 
       // Token invalid/expired should stop the batch immediately.
       if (status === 410 || String(message).toLowerCase().includes('expired')) {

@@ -14,6 +14,8 @@ import { storySwatchColorValue } from '~~/app/utils/storyUi';
 import { todayKey } from '~/utils/dates';
 
 const appApi = useAppApi();
+const billingPaywall = useBillingPaywall();
+const { status: billingStatus } = useBilling();
 const runtimeConfig = useRuntimeConfig();
 
 type DraftMediaFile = {
@@ -81,11 +83,11 @@ const emit = defineEmits<{
     create?: PhaseFormPayload;
     patch?: Partial<PhaseFormPayload>;
     draft?: PhaseDraftFormPayload;
-    addMediaFiles?: File[];
+    addMediaFiles?: Array<{ id: string; file: File }>;
     phoneDraftId?: string | null;
     close?: boolean;
   }];
-  'attach-media': [phaseId: string, files: File[]];
+  'attach-media': [phaseId: string, files: Array<{ id: string; file: File }>, completed: (success: boolean) => void];
   delete: [id: string];
   'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
   'category-deleted': [categoryId: string];
@@ -129,6 +131,8 @@ const phoneSessionCreating = ref(false);
 const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
+const attachingMedia = ref(false);
+const createAttemptId = ref(crypto.randomUUID());
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 let phoneRefreshInFlight = false;
@@ -318,6 +322,7 @@ watch(
     didAttemptSubmit.value = false;
     error.value = null;
     completedSave.value = false;
+    createAttemptId.value = crypto.randomUUID();
     lastEmittedPhaseSignature = null;
     startDateInput.value = null;
     endDateInput.value = null;
@@ -475,6 +480,17 @@ const visibleError = computed(() => error.value ?? props.submitError
   ?? (props.mode !== 'draft' || didAttemptSubmit.value ? phaseRuleEvaluation.value.blockingMessage : null));
 const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
 
+function openComputerUpload() {
+  if (attachingMedia.value) return;
+  const status = billingStatus.value;
+  if (status?.quotaEnforcementEnabled
+    && status.usage.storageBytes.totalChargedBytes >= status.usage.storageBytes.limitBytes) {
+    void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' });
+    return;
+  }
+  uploadInputEl.value?.click();
+}
+
 const onFilesPicked = (event: Event) => {
   if (props.mode === 'draft') return;
   const input = event.target as HTMLInputElement;
@@ -499,10 +515,13 @@ const onFilesPicked = (event: Event) => {
       }
       return;
     }
-    emit('attach-media', props.phase.id, next.map((item) => item.file));
-    for (const item of next) {
-      try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
-    }
+    draftFiles.value = [...draftFiles.value, ...next];
+    attachingMedia.value = true;
+    emit('attach-media', props.phase.id, next.map(({ id, file }) => ({ id, file })), (success) => {
+      attachingMedia.value = false;
+      if (!success) return;
+      for (const item of next) removeDraftFile(item.id);
+    });
     return;
   }
   draftFiles.value = [...draftFiles.value, ...next];
@@ -701,7 +720,11 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   }
 }
 
-function openPhoneUploadDialog() {
+async function openPhoneUploadDialog() {
+  if (attachingMedia.value) return;
+  if (!await billingPaywall.admit({
+    resource: 'storage_bytes', action: 'media', onUnlocked: openPhoneUploadDialog
+  })) return;
   phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
@@ -887,6 +910,7 @@ watch(endDate, (value) => {
 });
 
 const handleClose = () => {
+  if (props.saving || attachingMedia.value) return;
   clearEditAutosaveTimer();
   if (props.mode === 'edit') {
     void emitPhaseSave({ close: false, includeMedia: false });
@@ -962,7 +986,7 @@ const exportBlockedReason = computed(() => exportHasUnsavedChanges.value ? 'Save
 const exportCategory = computed(() => resolveStoryCategory(storyCategories.value, props.phase?.categoryId));
 const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.phase?.categoryId, props.phase?.colorKey)));
 
-function emitPhaseSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
+function emitPhaseSave(options: { close: boolean; includeMedia: boolean }) {
   if (props.mode === 'draft') {
     emit('save', { draft: buildPhaseDraftPayload(), close: true });
     return true;
@@ -972,19 +996,22 @@ function emitPhaseSave(options: { close: boolean; includeMedia: boolean; mediaFi
 
   if (props.mode === 'edit' && props.phase) {
     const signature = phasePayloadSignature(payload);
-    if (signature === lastEmittedPhaseSignature) return true;
+    if (!options.includeMedia && signature === lastEmittedPhaseSignature) return true;
     lastEmittedPhaseSignature = signature;
     emit('save', {
       id: props.phase.id,
       patch: payload,
+      addMediaFiles: options.includeMedia
+        ? draftFiles.value.map((item) => ({ id: item.id, file: item.file }))
+        : undefined,
       close: options.close
     });
   } else {
-    const addMediaFiles = options.mediaFiles ?? draftFiles.value.map((item) => item.file);
+    const addMediaFiles = draftFiles.value.map((item) => ({ id: item.id, file: item.file }));
     const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
     if (options.includeMedia && draftId) completedSave.value = true;
     emit('save', {
-      create: payload,
+      create: { ...payload, id: createAttemptId.value },
       addMediaFiles,
       phoneDraftId: draftId,
       close: true
@@ -1011,6 +1038,11 @@ const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
 
+  if (attachingMedia.value) {
+    error.value = 'Wait for the current media upload to finish.';
+    return;
+  }
+
   if (titleInvalid.value || startDateInvalid.value || endDateInvalid.value || phaseEndStateInvalid.value) {
     void focusStoryInvalidField(formRoot.value);
     return;
@@ -1034,11 +1066,8 @@ const handleSave = () => {
     return;
   }
 
-  const didEmit = emitPhaseSave({ close: props.mode !== 'edit', includeMedia: true });
+  const didEmit = emitPhaseSave({ close: true, includeMedia: true });
   if (!didEmit) return;
-  if (props.mode !== 'create') {
-    emit('update:open', false);
-  }
 };
 
 const handleDelete = () => {
@@ -1228,7 +1257,7 @@ watch(
                           <button
                             type="button"
                             class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                            @click="uploadInputEl?.click()"
+                            @click="openComputerUpload"
                           >
                             <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
                             <span>From computer</span>
@@ -1249,8 +1278,8 @@ watch(
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <AppButton
-                    :loading="mode === 'create' && !!saving"
-                    :disabled="(mode === 'create' && !!saving) || (mode !== 'draft' && !!phaseRuleEvaluation.blockingMessage)"
+                    :loading="attachingMedia || (mode === 'create' && !!saving)"
+                    :disabled="attachingMedia || !!saving || (mode !== 'draft' && !!phaseRuleEvaluation.blockingMessage)"
                     @click="handleSave"
                   >
                     {{ mode === 'create' ? 'Create' : 'Done' }}
@@ -1266,7 +1295,7 @@ watch(
             :existing-media="existingMedia"
             :draft-files="draftFiles"
             :phone-draft-media="phoneDraftMedia"
-            @add-computer="uploadInputEl?.click()"
+            @add-computer="openComputerUpload"
             @add-phone="openPhoneUploadDialog"
             @remove-existing="removeExistingMedia"
             @remove-draft="removeDraftFile"

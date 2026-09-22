@@ -13,6 +13,8 @@ import { storySwatchColorValue } from '~~/app/utils/storyUi';
 import { todayKey } from '~/utils/dates';
 
 const appApi = useAppApi();
+const billingPaywall = useBillingPaywall();
+const { status: billingStatus } = useBilling();
 const runtimeConfig = useRuntimeConfig();
 
 type DraftMediaFile = {
@@ -48,6 +50,7 @@ const props = defineProps<{
     description?: string | null;
   } | null;
   usedCategoryIds?: string[];
+  saving?: boolean;
   allowKindChange?: boolean;
   embedded?: boolean;
 }>();
@@ -73,11 +76,11 @@ const emit = defineEmits<{
       description?: string | null;
     };
     draft?: EventDraftFormPayload;
-    addMediaFiles?: File[];
+    addMediaFiles?: Array<{ id: string; file: File }>;
     phoneDraftId?: string | null;
     close?: boolean;
   }];
-  'attach-media': [eventId: string, files: File[]];
+  'attach-media': [eventId: string, files: Array<{ id: string; file: File }>, completed: (success: boolean) => void];
   delete: [id: string];
   'phone-media-attached': [eventId: string, items: StoryEventMediaItem[]];
   'category-deleted': [categoryId: string];
@@ -123,6 +126,8 @@ const phoneSessionCreating = ref(false);
 const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
+const attachingMedia = ref(false);
+const createAttemptId = ref(crypto.randomUUID());
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 let phoneRefreshInFlight = false;
@@ -264,6 +269,7 @@ watch(
     didAttemptSubmit.value = false;
     error.value = null;
     completedSave.value = false;
+    createAttemptId.value = crypto.randomUUID();
     lastEmittedEventSignature = null;
     clearDraftFiles();
     liveMedia.value = null;
@@ -320,6 +326,17 @@ const showRequiredErrors = computed(() => didAttemptSubmit.value);
 const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim().length === 0);
 const eventDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(eventDateInput.value).success);
 
+function openComputerUpload() {
+  if (attachingMedia.value) return;
+  const status = billingStatus.value;
+  if (status?.quotaEnforcementEnabled
+    && status.usage.storageBytes.totalChargedBytes >= status.usage.storageBytes.limitBytes) {
+    void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' });
+    return;
+  }
+  uploadInputEl.value?.click();
+}
+
 const onFilesPicked = (event: Event) => {
   if (props.mode === 'draft') return;
   const input = event.target as HTMLInputElement;
@@ -344,10 +361,13 @@ const onFilesPicked = (event: Event) => {
       }
       return;
     }
-    emit('attach-media', props.event.id, next.map((item) => item.file));
-    for (const item of next) {
-      try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
-    }
+    draftFiles.value = [...draftFiles.value, ...next];
+    attachingMedia.value = true;
+    emit('attach-media', props.event.id, next.map(({ id, file }) => ({ id, file })), (success) => {
+      attachingMedia.value = false;
+      if (!success) return;
+      for (const item of next) removeDraftFile(item.id);
+    });
     return;
   }
   draftFiles.value = [...draftFiles.value, ...next];
@@ -537,7 +557,11 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   }
 }
 
-function openPhoneUploadDialog() {
+async function openPhoneUploadDialog() {
+  if (attachingMedia.value) return;
+  if (!await billingPaywall.admit({
+    resource: 'storage_bytes', action: 'media', onUnlocked: openPhoneUploadDialog
+  })) return;
   phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
@@ -713,7 +737,7 @@ const exportBlockedReason = computed(() => exportHasUnsavedChanges.value ? 'Save
 const exportCategory = computed(() => resolveStoryCategory(storyCategories.value, props.event?.categoryId));
 const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.event?.categoryId, props.event?.colorKey)));
 
-function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
+function emitEventSave(options: { close: boolean; includeMedia: boolean }) {
   if (props.mode === 'draft') {
     emit('save', { draft: buildEventDraftPayload(), close: true });
     return true;
@@ -723,19 +747,22 @@ function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFi
 
   if (props.mode === 'edit' && props.event) {
     const signature = eventPayloadSignature(payload);
-    if (signature === lastEmittedEventSignature) return true;
+    if (!options.includeMedia && signature === lastEmittedEventSignature) return true;
     lastEmittedEventSignature = signature;
     emit('save', {
       id: props.event.id,
       patch: payload,
+      addMediaFiles: options.includeMedia
+        ? draftFiles.value.map((item) => ({ id: item.id, file: item.file }))
+        : undefined,
       close: options.close
     });
   } else {
-    const addMediaFiles = options.mediaFiles ?? draftFiles.value.map((item) => item.file);
+    const addMediaFiles = draftFiles.value.map((item) => ({ id: item.id, file: item.file }));
     const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
     if (options.includeMedia && draftId) completedSave.value = true;
     emit('save', {
-      create: payload,
+      create: { ...payload, id: createAttemptId.value },
       addMediaFiles,
       phoneDraftId: draftId,
       close: true
@@ -759,6 +786,7 @@ function queueEventAutosave() {
 }
 
 const handleClose = () => {
+  if (props.saving || attachingMedia.value) return;
   clearEditAutosaveTimer();
   if (props.mode === 'edit') {
     void emitEventSave({ close: false, includeMedia: false });
@@ -769,6 +797,11 @@ const handleClose = () => {
 const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
+
+  if (attachingMedia.value) {
+    error.value = 'Wait for the current media upload to finish.';
+    return;
+  }
 
   if (titleInvalid.value || eventDateInvalid.value) {
     void focusStoryInvalidField(formRoot.value);
@@ -786,12 +819,9 @@ const handleSave = () => {
     return;
   }
 
-  const didEmit = emitEventSave({ close: props.mode !== 'edit', includeMedia: true });
+  const didEmit = emitEventSave({ close: true, includeMedia: true });
   if (!didEmit) return;
 
-  if (props.mode !== 'create') {
-    emit('update:open', false);
-  }
 };
 
 const handleDelete = () => {
@@ -950,7 +980,7 @@ watch(
                         <button
                           type="button"
                           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                          @click="uploadInputEl?.click()"
+                          @click="openComputerUpload"
                         >
                           <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
                           <span>From computer</span>
@@ -968,7 +998,7 @@ watch(
                 <div v-else />
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
-                  <AppButton @click="handleSave">
+                  <AppButton :loading="attachingMedia || (mode === 'create' && !!saving)" :disabled="attachingMedia || !!saving" @click="handleSave">
                     {{ mode === 'create' ? 'Create' : 'Done' }}
                   </AppButton>
                 </div>
@@ -982,7 +1012,7 @@ watch(
             :existing-media="existingMedia"
             :draft-files="draftFiles"
             :phone-draft-media="phoneDraftMedia"
-            @add-computer="uploadInputEl?.click()"
+            @add-computer="openComputerUpload"
             @add-phone="openPhoneUploadDialog"
             @remove-existing="removeExistingMedia"
             @remove-draft="removeDraftFile"

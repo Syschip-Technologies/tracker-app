@@ -63,7 +63,7 @@ type UploadedMediaBlobs = PreparedMediaUpload & {
 }
 type BlobUploadResult =
   | { status: 'success', uploaded: UploadedMediaBlobs }
-  | { status: 'failure', failure: PreparedMediaUpload }
+  | { status: 'failure', failure: PreparedMediaUpload, error: unknown }
 
 type MediaDragPoint = {
   x: number
@@ -112,6 +112,8 @@ const {
 const supabaseUser = useSupabaseUser()
 const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
+const billingPaywall = useBillingPaywall()
+const { status: billingStatus } = useBilling()
 const { visible: keyboardVisible } = useNativeKeyboardState()
 const haptics = useNativeHaptics()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: true })
@@ -458,18 +460,31 @@ const uploadFiles = async (files: File[]) => {
     }
   }
 
+  const requiredBytes = prepared.reduce((sum, item) => sum
+    + item.original.size + (item.display?.size ?? 0) + item.preview.size, 0)
+  if (requiredBytes && !await billingPaywall.admit({
+    resource: 'storage_bytes', action: 'media', requestedDelta: requiredBytes,
+    onUnlocked: retryFailedUploads
+  })) {
+    for (const item of prepared) recordFailure(item.file, 'upload')
+    return failures
+  }
+
   const blobConcurrency = prepared.every(item => item.mediaKind === 'image') ? 2 : 1
   const blobResults = await mapWithConcurrency<PreparedMediaUpload, BlobUploadResult>(prepared, blobConcurrency, async (item): Promise<BlobUploadResult> => {
     try {
       return { status: 'success', uploaded: await uploadMediaBlobs(item) }
-    } catch {
-      return { status: 'failure', failure: item }
+    } catch (error) {
+      return { status: 'failure', failure: item, error }
     }
   })
   const uploaded: UploadedMediaBlobs[] = []
   for (const result of blobResults) {
     if (result.status === 'success') uploaded.push(result.uploaded)
-    else recordFailure(result.failure.file, 'upload')
+    else {
+      billingPaywall.handleMutationError(result.error, { action: 'media', onUnlocked: retryFailedUploads })
+      recordFailure(result.failure.file, 'upload')
+    }
   }
 
   for (const item of uploaded.sort((left, right) => left.index - right.index)) {
@@ -544,6 +559,11 @@ const handleFiles = async (event: Event) => {
 
 const openMediaPicker = async () => {
   if (uploading.value || selectingMedia.value) return
+  if (billingStatus.value?.quotaEnforcementEnabled
+    && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
+    void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' })
+    return
+  }
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
   if (remaining <= 0) return
   if (!usesAndroidNativeMediaPicker()) {

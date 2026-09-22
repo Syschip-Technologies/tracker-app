@@ -62,16 +62,19 @@ async function remove() {
 }
 
 async function restore(habit: Habit) {
+  if (!await billingPaywall.admit({ resource: 'active_habits', action: 'restore_habit' })) return
   restoringId.value = habit.id
   try {
     await manager.restoreHabit(habit.id)
     toast.add({ title: 'Habit restored', color: 'success' })
   } catch (error) {
-    const problem = billingPaywall.handleMutationError(error)
-    toast.add({
-      title: problem?.code === 'quota_exceeded' ? 'Habit allowance reached' : 'Habit not restored',
+    const problem = billingPaywall.handleMutationError(error, {
+      action: 'restore_habit', onUnlocked: () => restore(habit)
+    })
+    if (problem?.code !== 'quota_exceeded') toast.add({
+      title: 'Habit not restored',
       description: problem?.message ?? 'Try again when your connection is stable.',
-      color: problem?.code === 'quota_exceeded' ? 'warning' : 'error'
+      color: 'error'
     })
   } finally {
     restoringId.value = null

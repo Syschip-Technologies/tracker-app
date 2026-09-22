@@ -224,12 +224,20 @@ onBeforeUnmount(() => {
 });
 
 const menuOpen = ref(false);
+const { pending: optionsLaunchPending } = useOptionsModalLaunch();
 const openOptionsModal = () => {
-  menuOpen.value = false;
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('open-options-modal'));
   }
+  if (!optionsLaunchPending.value) {
+    menuOpen.value = false;
+  }
 };
+watch(optionsLaunchPending, (pending, wasPending) => {
+  if (!pending && wasPending) {
+    menuOpen.value = false;
+  }
+});
 const handleSignOut = async () => {
   menuOpen.value = false;
   if (isDemoMode.value) {
@@ -446,7 +454,7 @@ const journalControlsStyle = computed(() => ({
                 size="md"
                 @click="openOptionsModal"
               >
-                <UIcon :name="appIcons.settings" :class="menuIconClass" />
+                <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" :class="[menuIconClass, { 'animate-[spin_0.8s_linear_infinite]': optionsLaunchPending }]" />
                 <span class="text-sm font-medium">Settings</span>
               </UButton>
               <UButton

@@ -12,7 +12,10 @@ export function useBilling() {
   const config = useRuntimeConfig();
   const user = useSupabaseUser();
   const analytics = useAnalytics();
-  const app = useNuxtApp() as ReturnType<typeof useNuxtApp> & { billingRuntime?: BillingRuntime };
+  const app = useNuxtApp() as ReturnType<typeof useNuxtApp> & {
+    billingRuntime?: BillingRuntime;
+    limitRuntime?: { onFree?: unknown; onUnlocked?: unknown; request?: unknown };
+  };
   const runtime = app.billingRuntime ??= { session: createBillingSession(), sdk: createBillingSdk(), watching: false };
   const status = useState<BillingStatusResponse | null>('billing_status', () => null);
   const isLoading = useState('billing_loading', () => false);
@@ -43,8 +46,13 @@ export function useBilling() {
     isCatalogLoading.value = false;
     pendingPurchase.value = false;
     error.value = null;
-    useState<boolean>('billing_contextual_paywall_open', () => false).value = false;
-    useState<unknown>('billing_contextual_paywall_reason', () => null).value = null;
+    useState<null>('billing_limit_stage', () => null).value = null;
+    useState<null>('billing_limit_context', () => null).value = null;
+    if (app.limitRuntime) {
+      app.limitRuntime.onFree = undefined;
+      app.limitRuntime.onUnlocked = undefined;
+      app.limitRuntime.request = undefined;
+    }
   }
 
   function syncOwner() {
@@ -70,6 +78,7 @@ export function useBilling() {
       });
       current();
       status.value = result;
+      error.value = null;
       if (result.isPro) pendingPurchase.value = false;
       return result;
     } catch (cause) {

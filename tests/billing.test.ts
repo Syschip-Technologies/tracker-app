@@ -562,6 +562,7 @@ test('development plan override is account-scoped, reversible, and drives quota 
     const proStatus = await getAccountBillingStatus('u', true);
     assert.equal(proStatus.accessStatus, 'confirmed_pro');
     assert.equal(proStatus.plan, 'pro');
+    assert.equal(proStatus.quotaEnforcementEnabled, true);
 
     for (let index = 0; index < 4; index++) {
       await createHabit('u', habit(`Development habit ${index}`));
@@ -1563,6 +1564,10 @@ test('billing mutation errors preserve real H3 nesting and never turn outages in
   }), {
     code: 'quota_exceeded',
     resource: 'active_habits',
+    used: 3,
+    limit: 3,
+    requestedDelta: null,
+    remainingCapacity: null,
     message: 'Quota exceeded for active_habits'
   });
   assert.deepEqual(billingMutationProblem({
@@ -1573,6 +1578,10 @@ test('billing mutation errors preserve real H3 nesting and never turn outages in
   }), {
     code: 'billing_unavailable',
     resource: null,
+    used: null,
+    limit: null,
+    requestedDelta: null,
+    remainingCapacity: null,
     message: 'Retry billing verification before expanding this resource.'
   });
   assert.equal(billingMutationProblem(new Error('ordinary validation failure')), null);
