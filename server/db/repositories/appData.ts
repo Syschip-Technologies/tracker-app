@@ -171,8 +171,8 @@ async function resolveDayMediaSummary(
     firstMediaRow.thumbPathname,
     firstMediaRow.thumbContentType,
     typeof firstMediaRow.thumbBytes === 'number' ? firstMediaRow.thumbBytes : null
-  ).catch((error) => {
-    console.warn('[appData] Failed to build inline media preview', dayDate, error);
+  ).catch(() => {
+    console.warn('[appData] inline_preview_failed', { code: 'preview_failed' });
     return null;
   });
 
@@ -293,8 +293,8 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
           row.thumbPathname,
           row.thumbContentType,
           row.thumbBytes
-        ).catch((error) => {
-          console.warn('[appData] Failed to build inline media preview', dayDate, error);
+        ).catch(() => {
+          console.warn('[appData] inline_preview_failed', { code: 'preview_failed' });
           return null;
         });
 
@@ -334,7 +334,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       if (result.success) {
         dayEntries.push(result.data);
       } else {
-        console.warn('[appData] Skipping invalid day row', row.date, result.error.message);
+        console.warn('[appData] invalid_day_row', { code: 'schema_invalid' });
       }
     }
 
@@ -352,7 +352,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       if (result.success) {
         habitEntries.push(result.data);
       } else {
-        console.warn('[appData] Skipping invalid habit row', row.id, result.error.message);
+        console.warn('[appData] invalid_habit_row', { code: 'schema_invalid' });
       }
     }
 
@@ -361,7 +361,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
     return payload;
   }
   catch (error) {
-    console.error('[appData] fetchAppData failed', error);
+    console.error('[appData] fetch_failed', { code: 'query_failed' });
     throw error;
   }
 }
@@ -451,9 +451,9 @@ export async function saveAppData(userId: string, payload: unknown) {
     });
     statements.push({
       sql: `INSERT INTO days
-        (date, text, journal_entry, color, status_selections_json, tag_ids_json, created_at, updated_at, user_id)
+        (date, summary, journal_entry, color, status_selections_json, tag_ids_json, created_at, updated_at, user_id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(user_id, date) DO UPDATE SET text=excluded.text, journal_entry=excluded.journal_entry,
+        ON CONFLICT(user_id, date) DO UPDATE SET summary=excluded.summary, journal_entry=excluded.journal_entry,
           color=excluded.color, status_selections_json=excluded.status_selections_json,
           tag_ids_json=excluded.tag_ids_json, updated_at=excluded.updated_at`,
       params: [day.date, day.text ?? '', day.journalEntry ?? null, metadata.color,

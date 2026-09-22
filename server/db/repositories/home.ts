@@ -1838,8 +1838,8 @@ export async function suppressResurfacingCard(
 
   // Suppression is authoritative. Seen history is ancillary and may safely be
   // retried independently without making a hidden card visible again.
-  await markResurfacingSeen(userId, cachedCard, input.forDate).catch((error) => {
-    console.warn('[home] resurfacing suppression saved but seen history could not be updated', error);
+  await markResurfacingSeen(userId, cachedCard, input.forDate).catch(() => {
+    console.warn('[home] suppression_history_failed', { code: 'ancillary_write_failed' });
   });
 }
 
