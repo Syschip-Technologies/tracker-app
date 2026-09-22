@@ -22,7 +22,7 @@ import {
 } from '~~/lib/domain/media';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
-import { setMediaAccountingState, syncBillingRuntimeProjection } from './billing';
+import { setMediaAccountingState } from './billing';
 import { headMediaBlob } from '~~/server/utils/blobMedia';
 
 const DEFAULT_LEASE_DURATION_MS = 60 * 60 * 1000;
@@ -60,7 +60,6 @@ function assertReservationPath(userId: string, mediaId: string, pathname: string
 }
 
 async function ensureMediaAccountingReady(userId: string) {
-  await syncBillingRuntimeProjection();
   const projection = await getDb().select().from(billingAccessProjection)
     .where(eq(billingAccessProjection.userId, userId)).get();
   if (projection?.mediaAccountingState === 'ready') return;

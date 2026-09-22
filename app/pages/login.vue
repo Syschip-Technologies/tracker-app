@@ -795,11 +795,25 @@ watch(activeTab, () => {
             :separator="providers.length ? authFormSeparator : undefined"
             :schema="signInSchema"
             :validate-on="authFormValidateOn"
-            :submit="{ label: 'Sign in', loading, loadingIcon: 'i-lucide-circle-dashed', color: 'primary', variant: 'solid', size: 'xl', class: authPrimaryButtonClass }"
             @submit="handleSignIn"
             @input="handleFormInput($event, 'signin')"
             @update:model-value="handleEmailUpdate"
-          />
+          >
+            <template #submit>
+              <UButton
+                type="submit"
+                block
+                color="primary"
+                variant="solid"
+                size="xl"
+                :loading="loading"
+                :class="authPrimaryButtonClass"
+                loading-icon="i-lucide-circle-dashed"
+              >
+                Sign in
+              </UButton>
+            </template>
+          </UAuthForm>
 
           <div class="flex justify-end" @pointerdown.capture="rememberCurrentSignInEmail">
             <UButton
