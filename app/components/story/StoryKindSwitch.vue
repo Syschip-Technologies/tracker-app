@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { storyKindHelp } from '~/utils/storyKindHelp';
+
 type StoryKind = 'memory' | 'phase';
 
 defineProps<{ modelValue: StoryKind }>();
@@ -7,8 +9,8 @@ const openHelp = ref<StoryKind | null>(null);
 const { content: tooltipContent } = useMobileFloatingContent({ side: 'top', align: 'center', sideOffset: 8, mobile: true });
 
 const kinds: { value: StoryKind; label: string; info: string }[] = [
-  { value: 'memory', label: 'Memory', info: 'An event you want to remember. Example: moving back to India.' },
-  { value: 'phase', label: 'Phase', info: 'A period of your life. Example: living in Delhi from June 2018 to March 2020.' }
+  { value: 'memory', label: 'Memory', info: storyKindHelp.memory },
+  { value: 'phase', label: 'Phase', info: storyKindHelp.phase }
 ];
 
 function setHelpOpen(kind: StoryKind, isOpen: boolean) {
