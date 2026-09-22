@@ -9,19 +9,23 @@ import {
   normalizeOptionsSectionId,
   type OptionsSectionId
 } from '~/utils/optionsModal';
+import {
+  APP_FONT_OPTIONS,
+  STORY_ACCENT_OPTIONS,
+  STORY_DESCRIPTION_OPTIONS,
+  THEME_OPTIONS,
+  WEB_JOURNAL_STATUS_COLORING_OPTIONS,
+  WEEK_START_OPTIONS,
+  neutralPaletteOptionsForTheme,
+  neutralPaletteSelectionForTheme,
+  resolveJournalTintSeriesId
+} from '~/utils/settingsOptions';
 import { useTodayKeyState } from '~/composables/useTodayState';
-import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, JournalFont, JournalFontSize, WeekStartsOn, JournalCardStatusColoringMode, StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
-import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone';
-import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
-  JOURNAL_PRESET_SWATCH_VALUES,
   JOURNAL_STATUS_MAX_OPTIONS,
   JOURNAL_STATUS_MAX_SERIES,
-  JOURNAL_MOOD_SERIES_ID,
-  cloneJournalStatusSeries,
-  createDefaultJournalStatusSeries,
   getEnabledJournalStatusSeries,
 } from '~~/lib/domain/journal';
 
@@ -40,7 +44,6 @@ const emit = defineEmits<{
 const user = useSupabaseUser();
 const { signOut, signingOut } = useSignOut();
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
-const appApi = useAppApi();
 
 type SectionId = OptionsSectionId;
 const navGroups = OPTIONS_NAV_GROUPS;
@@ -94,8 +97,6 @@ const {
   setWeekStartsOn,
   storyBirthDate,
   setStoryBirthDate,
-  storyTimeZone,
-  setStoryTimeZone,
   storyShowStats,
   setStoryShowStats,
   storyLifeExpectancyYears,
@@ -120,30 +121,24 @@ const {
   journalCardTintStatusSeriesId,
   setJournalCardTintStatusSeriesId,
   journalStatusSeries,
-  setJournalStatusSeries,
   setNeutralPalette,
-  refresh: refreshPreferences,
-  persistNow
+  refresh: refreshPreferences
 } = useUserPreferences();
-const { removeMetadataReferences } = useJournalData();
+const statusSettings = useJournalStatusSettings();
+const { commit: commitSetting, persist: persistSetting } = useSettingsPersistence();
 
 const resetJournalMetadataOpen = ref(false);
-const statusGroupError = ref<string | null>(null);
+const statusGroupError = statusSettings.error;
 const expandedStatusGroupId = ref<string | null>(null);
 const statusGroupDragIndex = ref<number | null>(null);
 const statusOptionDrag = ref<{ seriesId: string; index: number } | null>(null);
 const statusGroupRowRefs = ref<Record<string, HTMLElement | null>>({});
-const statusGroupDraft = ref<JournalStatusSeries | null>(null);
-const deletedStatusOptionIds = ref<Array<{ seriesId: string; optionId: string }>>([]);
-const statusGroupSaving = ref(false);
+const statusGroupDraft = statusSettings.draft;
+const statusGroupSaving = statusSettings.saving;
 const showDevelopmentOptions = import.meta.dev;
 const hideHomeResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
 
-type StatusDeleteTarget =
-  | { kind: 'option'; seriesId: string; optionId: string; label: string; used: boolean }
-  | { kind: 'group'; seriesId: string; label: string; optionIds: string[]; used: boolean };
-
-const pendingStatusDelete = ref<StatusDeleteTarget | null>(null);
+const pendingStatusDelete = statusSettings.pendingDelete;
 
 const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
 const effectiveTheme = computed<'light' | 'dark'>(() => (
@@ -152,27 +147,11 @@ const effectiveTheme = computed<'light' | 'dark'>(() => (
     : theme.value
 ));
 
-const bodyFontOptions = [
-  { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
-  { label: 'Outfit', value: 'outfit' },
-  { label: 'Source Sans 3', value: 'source-sans-3' },
-  { label: 'Figtree', value: 'figtree' },
-  { label: 'Inter', value: 'inter' },
-  { label: 'Geist', value: 'geist' }
-];
-
-const titleFontOptions = [
-  { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
-  { label: 'Outfit', value: 'outfit' },
-  { label: 'Source Sans 3', value: 'source-sans-3' },
-  { label: 'Figtree', value: 'figtree' },
-  { label: 'Inter', value: 'inter' },
-  { label: 'Geist', value: 'geist' }
-];
+const bodyFontOptions = APP_FONT_OPTIONS;
+const titleFontOptions = APP_FONT_OPTIONS;
 
 const commitOption = (apply: () => void) => {
-  apply();
-  void persistNow();
+  void commitSetting(apply);
 };
 
 const bodyFontModel = computed<BodyFont>({
@@ -195,37 +174,10 @@ const journalFontSizeModel = computed<JournalFontSize>({
   set: (value) => commitOption(() => setJournalFontSizeWeb(value))
 });
 
-const detectedTimeZone = computed(() => detectBrowserTimeZone());
-const timeZoneOptions = computed(() => buildTimeZoneOptions(storyTimeZone.value, detectedTimeZone.value));
-const commitStoryTimeZone = (value: unknown) => {
-  if (!isValidTimeZone(value)) return;
-  commitOption(() => setStoryTimeZone(value));
-};
-const useDetectedTimeZone = () => {
-  const detected = detectBrowserTimeZone();
-  if (!detected) return;
-  commitOption(() => setStoryTimeZone(detected));
-};
-
-const baseNeutralPaletteOptions = [
-  { label: 'Neutral', value: 'neutral' },
-  { label: 'Slate', value: 'slate' },
-  { label: 'Gray', value: 'gray' },
-  { label: 'Zinc', value: 'zinc' },
-  { label: 'Stone', value: 'stone' }
-];
-
-const neutralPaletteOptions = computed(() => baseNeutralPaletteOptions.map((option) => ({
-  ...option,
-  disabled: effectiveTheme.value === 'light' && option.value === 'neutral'
-})));
+const neutralPaletteOptions = computed(() => neutralPaletteOptionsForTheme(effectiveTheme.value));
 
 const neutralPaletteModel = computed({
-  get: () => (
-    effectiveTheme.value === 'light' && neutralPalette.value === 'neutral'
-      ? 'slate'
-      : neutralPalette.value
-  ),
+  get: () => neutralPaletteSelectionForTheme(neutralPalette.value, effectiveTheme.value),
   set: (val) => {
     if (effectiveTheme.value === 'light' && val === 'neutral') return;
     commitOption(() => setNeutralPalette(val as any));
@@ -237,12 +189,7 @@ const weekStartsOnModel = computed<WeekStartsOn>({
   set: (value) => commitOption(() => setWeekStartsOn(value))
 });
 
-const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCardStatusColoringMode }> = [
-  { label: 'Dots', value: 'dots' },
-  { label: 'Tint', value: 'tint' },
-  { label: 'Dots + tint', value: 'both' },
-  { label: 'None', value: 'none' }
-];
+const journalCardStatusColoringOptions = WEB_JOURNAL_STATUS_COLORING_OPTIONS;
 
 const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
   get: () => journalCardStatusColoringMode.value as JournalCardStatusColoringMode,
@@ -258,50 +205,28 @@ const journalTintStatusOptions = computed(() => enabledJournalStatusSeries.value
   label: series.label,
   value: series.id
 })));
-const effectiveJournalTintStatusSeriesId = computed(() => {
-  const selected = journalCardTintStatusSeriesId.value;
-  if (selected && enabledJournalStatusSeries.value.some((series) => series.id === selected)) {
-    return selected;
-  }
-  return enabledJournalStatusSeries.value[0]?.id ?? JOURNAL_MOOD_SERIES_ID;
-});
+const effectiveJournalTintStatusSeriesId = computed(() => resolveJournalTintSeriesId(
+  journalCardTintStatusSeriesId.value,
+  enabledJournalStatusSeries.value
+));
 const journalTintStatusSeriesModel = computed<string>({
-  get: () => effectiveJournalTintStatusSeriesId.value,
+  get: () => effectiveJournalTintStatusSeriesId.value ?? '',
   set: (value) => commitOption(() => setJournalCardTintStatusSeriesId(value))
 });
 
-const storyDescriptionDisplayOptions: Array<{ label: string; value: StoryDescriptionDisplayMode }> = [
-  { label: 'Events + phases', value: 'both' },
-  { label: 'Events only', value: 'events' },
-  { label: 'Phases only', value: 'phases' },
-  { label: 'Neither', value: 'neither' }
-];
+const storyDescriptionDisplayOptions = STORY_DESCRIPTION_OPTIONS;
 
 const storyDescriptionDisplayModel = computed<StoryDescriptionDisplayMode>({
   get: () => storyDescriptionDisplayMode.value as StoryDescriptionDisplayMode,
   set: (value) => commitOption(() => setStoryDescriptionDisplayMode(value))
 });
 
-const storyCardAccentOptions: Array<{ label: string; value: StoryCardAccentMode }> = [
-  { label: 'Dots', value: 'dots' },
-  { label: 'Tint', value: 'tint' },
-  { label: 'None', value: 'none' }
-];
+const storyCardAccentOptions = STORY_ACCENT_OPTIONS;
 
 const storyCardAccentModel = computed<StoryCardAccentMode>({
   get: () => storyCardAccentMode.value as StoryCardAccentMode,
   set: value => commitOption(() => setStoryCardAccentMode(value))
 });
-
-const makeJournalMetadataId = (prefix: string) => {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID()}`.slice(0, 48);
-  }
-  return `${prefix}-${Date.now().toString(36)}-${Math.round(Math.random() * 1000)}`.slice(0, 48);
-};
-
-const normalizeStatusGroupLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
-const normalizeStatusOptionLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
 
 const reorderList = <T,>(items: T[], fromIndex: number, toIndex: number): T[] => {
   if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= items.length || toIndex >= items.length) {
@@ -314,114 +239,24 @@ const reorderList = <T,>(items: T[], fromIndex: number, toIndex: number): T[] =>
   return next;
 };
 
-const uniqueStatusGroupLabel = () => {
-  const existing = new Set(journalStatusSeries.value.map((series) => normalizeStatusGroupLabel(series.label).toLocaleLowerCase()));
-  let index = journalStatusSeries.value.length + 1;
-  let candidate = `Status Group #${index}`;
-  while (existing.has(candidate.toLocaleLowerCase())) {
-    index += 1;
-    candidate = `Status Group #${index}`;
-  }
-  return candidate;
-};
-
-const pickStatusOptionSwatch = (seed: number): JournalStatusOption['swatch'] =>
-  JOURNAL_PRESET_SWATCH_VALUES[seed % JOURNAL_PRESET_SWATCH_VALUES.length] ?? 'blue';
-
-const buildDefaultStatusOption = (
-  label: string,
-  swatch: JournalStatusOption['swatch'],
-  sortOrder: number
-): JournalStatusOption => ({
-  id: makeJournalMetadataId('option'),
-  label,
-  swatch,
-  sortOrder
-});
-
-const validateStatusSeries = validateJournalStatusSeries;
-
-const normalizeStatusSeriesForCommit = (nextSeries: JournalStatusSeries[]) => nextSeries.map((series) => ({
-  ...series,
-  label: normalizeStatusGroupLabel(series.label),
-  options: series.options.map((option, optionIndex) => ({
-    ...option,
-    label: normalizeStatusOptionLabel(option.label),
-    sortOrder: optionIndex
-  }))
-}));
-
-const commitJournalStatusSeries = (nextSeries: JournalStatusSeries[]) => {
-  const normalized = normalizeStatusSeriesForCommit(nextSeries);
-  const validationError = validateStatusSeries(normalized);
-  if (validationError) {
-    statusGroupError.value = validationError;
-    return false;
-  }
-  setJournalStatusSeries(normalized);
-  statusGroupError.value = null;
-  void persistNow();
-  return true;
-};
-
-const cleanupDeletedStatusOptions = async (items: Array<{ seriesId: string; optionId: string }>) => {
-  if (items.length === 0) return true;
-  try {
-    await appApi.fetchApi('/api/journal/metadata-cleanup', {
-      method: 'POST',
-      body: { statusOptions: items, tagIds: [] }
-    });
-    return true;
-  } catch {
-    statusGroupError.value = 'Could not clean up existing entries for that status. Try again.';
-    return false;
-  }
-};
-
-const hasConfirmedStatusUsage = async (seriesId: string, optionId: string) => {
-  try {
-    const result = await appApi.fetchApi<{ usedDays: number }>('/api/journal/metadata-usage', {
-      query: { kind: 'status', seriesId, optionId }
-    });
-    return Number(result.usedDays) > 0;
-  } catch {
-    return true;
-  }
-};
-
-const hasConfirmedStatusGroupUsage = async (series: JournalStatusSeries) => {
-  const usages = await Promise.all(series.options.map((option) => hasConfirmedStatusUsage(series.id, option.id)));
-  return usages.some(Boolean);
-};
-
-const updateStatusGroup = (
-  seriesId: string,
-  transform: (series: JournalStatusSeries) => JournalStatusSeries
-) => commitJournalStatusSeries(journalStatusSeries.value.map((series) => (
-  series.id === seriesId ? transform(series) : series
-)));
+const statusGroupIsNew = computed(() => Boolean(
+  statusGroupDraft.value
+  && !journalStatusSeries.value.some(series => series.id === statusGroupDraft.value?.id)
+));
+const displayedJournalStatusSeries = computed(() => statusGroupIsNew.value && statusGroupDraft.value
+  ? [...journalStatusSeries.value, statusGroupDraft.value]
+  : journalStatusSeries.value
+);
 
 const resetStatusGroupDraft = () => {
-  statusGroupDraft.value = null;
-  deletedStatusOptionIds.value = [];
+  statusSettings.closeDraft();
   statusOptionDrag.value = null;
-  statusGroupSaving.value = false;
-};
-
-const beginStatusGroupDraft = (seriesId: string) => {
-  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
-  if (!target) return;
-  statusGroupDraft.value = cloneJournalStatusSeries([target])[0] ?? null;
-  deletedStatusOptionIds.value = [];
-  statusOptionDrag.value = null;
-  statusGroupSaving.value = false;
-  statusGroupError.value = null;
 };
 
 const setStatusGroupEditorOpen = (seriesId: string, open: boolean) => {
   expandedStatusGroupId.value = open ? seriesId : expandedStatusGroupId.value === seriesId ? null : expandedStatusGroupId.value;
   if (open) {
-    beginStatusGroupDraft(seriesId);
+    if (statusGroupDraft.value?.id !== seriesId) statusSettings.openDraft(seriesId);
     return;
   }
   if (statusGroupDraft.value?.id === seriesId) {
@@ -439,115 +274,45 @@ const setStatusGroupRowRef = (seriesId: string, element: Element | { $el?: Eleme
 };
 
 const commitStatusGroupEnabled = (seriesId: string, enabled: boolean) => {
-  updateStatusGroup(seriesId, (series) => ({ ...series, enabled }));
+  if (statusGroupIsNew.value && statusGroupDraft.value?.id === seriesId) {
+    statusGroupDraft.value = { ...statusGroupDraft.value, enabled };
+    return;
+  }
+  void statusSettings.setEnabled(seriesId, enabled);
 };
 
 const addStatusGroup = () => {
-  if (journalStatusSeries.value.length >= JOURNAL_STATUS_MAX_SERIES) {
-    statusGroupError.value = `You can have up to ${JOURNAL_STATUS_MAX_SERIES} status groups.`;
-    return;
-  }
-  const label = uniqueStatusGroupLabel();
-
-  const nextGroup: JournalStatusSeries = {
-    id: makeJournalMetadataId('series'),
-    label,
-    source: 'custom',
-    enabled: true,
-    options: [
-      buildDefaultStatusOption('Option 1', 'blue', 0),
-      buildDefaultStatusOption('Option 2', 'amber', 1)
-    ]
-  };
-
-  if (!commitJournalStatusSeries([...journalStatusSeries.value, nextGroup])) return;
-  setStatusGroupEditorOpen(nextGroup.id, true);
-};
-
-const applyDeleteStatusGroup = async (seriesId: string, cleanupExistingEntries = false) => {
-  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
-  if (!target) return;
-  if (cleanupExistingEntries) {
-    const cleanupItems = target.options.map((option) => ({ seriesId: target.id, optionId: option.id }));
-    if (!await cleanupDeletedStatusOptions(cleanupItems)) return;
-  }
-  if (commitJournalStatusSeries(journalStatusSeries.value.filter((series) => series.id !== seriesId)) && expandedStatusGroupId.value === seriesId) {
-    expandedStatusGroupId.value = null;
-    resetStatusGroupDraft();
-  }
+  const draft = statusSettings.createDraft();
+  if (!draft) return;
+  expandedStatusGroupId.value = draft.id;
 };
 
 const deleteStatusGroup = async (seriesId: string) => {
-  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
-  if (!target) return;
-  pendingStatusDelete.value = {
-    kind: 'group',
-    seriesId,
-    label: target.label,
-    optionIds: target.options.map((option) => option.id),
-    used: await hasConfirmedStatusGroupUsage(target)
-  };
-};
-
-const applyDeleteStatusOption = async (seriesId: string, optionId: string, cleanupExistingEntries = false) => {
-  if (cleanupExistingEntries && !await cleanupDeletedStatusOptions([{ seriesId, optionId }])) return;
-  updateStatusGroup(seriesId, (series) => ({
-    ...series,
-    options: series.options.filter((option) => option.id !== optionId)
-  }));
-};
-
-const applyDeleteDraftStatusOption = (seriesId: string, optionId: string) => {
-  const draft = statusGroupDraft.value;
-  if (!draft || draft.id !== seriesId) return;
-  draft.options = draft.options.filter((option) => option.id !== optionId);
-  statusGroupError.value = null;
-  const persisted = journalStatusSeries.value
-    .find((series) => series.id === seriesId)
-    ?.options.some((option) => option.id === optionId);
-  if (persisted && !deletedStatusOptionIds.value.some((item) => item.seriesId === seriesId && item.optionId === optionId)) {
-    deletedStatusOptionIds.value = [...deletedStatusOptionIds.value, { seriesId, optionId }];
+  if (statusGroupIsNew.value && statusGroupDraft.value?.id === seriesId) {
+    expandedStatusGroupId.value = null;
+    resetStatusGroupDraft();
+    return;
   }
+  await statusSettings.requestGroupDelete(seriesId);
 };
 
 const deleteDraftStatusOption = async (seriesId: string, optionId: string) => {
-  const draft = statusGroupDraft.value;
-  if (!draft || draft.id !== seriesId) return;
-  if (draft.options.length <= 2) {
-    statusGroupError.value = `${draft.label} needs at least two options.`;
-    return;
-  }
-  const option = draft.options.find((item) => item.id === optionId);
-  if (!option) return;
-  const persisted = journalStatusSeries.value
-    .find((series) => series.id === seriesId)
-    ?.options.some((item) => item.id === optionId) ?? false;
-  if (persisted) {
-    pendingStatusDelete.value = {
-      kind: 'option',
-      seriesId,
-      optionId,
-      label: option.label,
-      used: await hasConfirmedStatusUsage(seriesId, optionId)
-    };
-    return;
-  }
-  applyDeleteDraftStatusOption(seriesId, optionId);
+  if (statusGroupDraft.value?.id !== seriesId) return;
+  await statusSettings.requestOptionDelete(optionId);
 };
 
 const confirmDeleteStatusTarget = async () => {
   const target = pendingStatusDelete.value;
   if (!target) return;
+  const deleted = await statusSettings.confirmDelete();
+  if (deleted && target.kind === 'group' && expandedStatusGroupId.value === target.seriesId) {
+    expandedStatusGroupId.value = null;
+    resetStatusGroupDraft();
+  }
+};
+
+const dismissStatusDelete = () => {
   pendingStatusDelete.value = null;
-  if (target.kind === 'group') {
-    await applyDeleteStatusGroup(target.seriesId, target.used);
-    return;
-  }
-  if (statusGroupDraft.value?.id === target.seriesId) {
-    applyDeleteDraftStatusOption(target.seriesId, target.optionId);
-    return;
-  }
-  await applyDeleteStatusOption(target.seriesId, target.optionId, target.used);
 };
 
 const startStatusGroupDrag = (index: number, event: DragEvent) => {
@@ -561,8 +326,8 @@ const startStatusGroupDrag = (index: number, event: DragEvent) => {
 const dropStatusGroup = (toIndex: number) => {
   const fromIndex = statusGroupDragIndex.value;
   statusGroupDragIndex.value = null;
-  if (fromIndex === null) return;
-  commitJournalStatusSeries(reorderList(journalStatusSeries.value, fromIndex, toIndex));
+  if (fromIndex === null || fromIndex >= journalStatusSeries.value.length || toIndex >= journalStatusSeries.value.length) return;
+  void statusSettings.reorderGroups(reorderList(journalStatusSeries.value, fromIndex, toIndex));
 };
 
 const startStatusOptionDrag = (seriesId: string, index: number, event: DragEvent) => {
@@ -583,71 +348,17 @@ const dropStatusOption = (seriesId: string, toIndex: number) => {
 };
 
 const addDraftStatusOption = () => {
-  const draft = statusGroupDraft.value;
-  if (!draft) return;
-  if (draft.options.length >= JOURNAL_STATUS_MAX_OPTIONS) return;
-  const nextIndex = draft.options.length;
-  const existingLabels = new Set(draft.options.map((option) => option.label.toLocaleLowerCase()));
-  let optionIndex = nextIndex + 1;
-  let label = `Option ${optionIndex}`;
-  while (existingLabels.has(label.toLocaleLowerCase())) {
-    optionIndex += 1;
-    label = `Option ${optionIndex}`;
-  }
-  draft.options = [
-    ...draft.options,
-    buildDefaultStatusOption(label, pickStatusOptionSwatch(nextIndex), nextIndex)
-  ];
-  statusGroupError.value = null;
+  statusSettings.addDraftOption();
 };
 
 const saveStatusGroupDraft = async () => {
-  const draft = statusGroupDraft.value;
-  if (!draft) return;
-  statusGroupSaving.value = true;
-  statusGroupError.value = null;
-  try {
-    const normalizedDraft: JournalStatusSeries = {
-      ...draft,
-      label: normalizeStatusGroupLabel(draft.label),
-      options: draft.options.map((option, index) => ({
-        ...option,
-        label: normalizeStatusOptionLabel(option.label),
-        sortOrder: index
-      }))
-    };
-    const nextSeries = journalStatusSeries.value.map((series) => (
-      series.id === normalizedDraft.id ? normalizedDraft : series
-    ));
-    const validationError = validateStatusSeries(normalizeStatusSeriesForCommit(nextSeries));
-    if (validationError) {
-      statusGroupError.value = validationError;
-      return;
-    }
-    if (!await cleanupDeletedStatusOptions(deletedStatusOptionIds.value)) return;
-    const committed = commitJournalStatusSeries(nextSeries);
-    if (!committed) return;
-    setStatusGroupEditorOpen(normalizedDraft.id, false);
-  } finally {
-    statusGroupSaving.value = false;
-  }
+  const savedId = statusGroupDraft.value?.id;
+  if (!savedId || !await statusSettings.saveDraft()) return;
+  expandedStatusGroupId.value = null;
 };
 
 const resetJournalMetadataDefaults = async () => {
-  const defaultSeries = createDefaultJournalStatusSeries();
-  const preservedOptionKeys = new Set(
-    defaultSeries.flatMap((series) => series.options.map((option) => `${series.id}::${option.id}`))
-  );
-  const orphanStatusOptions = journalStatusSeries.value.flatMap((series) => series.options
-    .filter((option) => !preservedOptionKeys.has(`${series.id}::${option.id}`))
-    .map((option) => ({ seriesId: series.id, optionId: option.id })));
-
-  statusGroupError.value = null;
-  if (!await cleanupDeletedStatusOptions(orphanStatusOptions)) return;
-
-  setJournalStatusSeries(defaultSeries);
-  removeMetadataReferences({ statusOptions: orphanStatusOptions });
-  await persistNow();
+  if (!await statusSettings.reset()) return;
   resetJournalMetadataOpen.value = false;
   expandedStatusGroupId.value = null;
   resetStatusGroupDraft();
@@ -697,8 +408,12 @@ const saveDisplayName = async () => {
   }
   displayNameSaveState.value = 'saving';
   setDisplayName(savedName);
-  await persistNow({ displayName: savedName });
+  const saved = await persistSetting({ displayName: savedName });
   displayNameDraft.value = savedName;
+  if (!saved) {
+    displayNameSaveState.value = 'idle';
+    return;
+  }
   displayNameSaveState.value = 'saved';
   displayNameSavedTimer = setTimeout(() => {
     displayNameSaveState.value = 'idle';
@@ -709,7 +424,11 @@ const saveDisplayName = async () => {
 watch(
   () => props.open,
   (isOpen) => {
-    if (isOpen) void refreshPreferences();
+    expandedStatusGroupId.value = null;
+    resetStatusGroupDraft();
+    if (isOpen) {
+      void refreshPreferences();
+    }
   }
 );
 
@@ -811,7 +530,7 @@ const backStoryDobEditor = () => {
 
 const handleClose = (skipPersist = false) => {
   if (!skipPersist) {
-    void persistNow();
+    void persistSetting();
   }
   emit('update:open', false);
   emit('close');
@@ -825,7 +544,7 @@ const open = computed({
 });
 
 const handleSignOut = async () => {
-  await persistNow();
+  await persistSetting();
   handleClose(true);
   if (isDemoMode.value) {
     await exitDemo();
@@ -922,11 +641,7 @@ const handleSignOut = async () => {
                   <URadioGroup
                     :model-value="theme"
                     orientation="horizontal"
-                    :items="[
-                      { label: 'System', value: 'system' },
-                      { label: 'Light', value: 'light' },
-                      { label: 'Dark', value: 'dark' }
-                    ]"
+                    :items="THEME_OPTIONS"
                     :ui="{ wrapper: 'flex flex-wrap gap-4' }"
                     @update:model-value="(val) => commitTheme(val as ThemePreference)"
                   />
@@ -1050,10 +765,7 @@ const handleSignOut = async () => {
                   <URadioGroup
                     v-model="weekStartsOnModel"
                     orientation="horizontal"
-                    :items="[
-                      { label: 'Monday', value: 1 },
-                      { label: 'Sunday', value: 0 }
-                    ]"
+                    :items="WEEK_START_OPTIONS"
                     :ui="{ wrapper: 'flex flex-wrap gap-4' }"
                   />
                 </div>
@@ -1107,7 +819,7 @@ const handleSignOut = async () => {
                 <div class="space-y-3">
                   <div class="space-y-2">
                     <div
-                      v-for="(series, seriesIndex) in journalStatusSeries"
+                      v-for="(series, seriesIndex) in displayedJournalStatusSeries"
                       :key="series.id"
                       class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
                       @dragover.prevent
@@ -1119,7 +831,7 @@ const handleSignOut = async () => {
                       >
                         <button
                           type="button"
-                          draggable="true"
+                          :draggable="!(statusGroupIsNew && statusGroupDraft?.id === series.id)"
                           class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted transition-colors hover:bg-muted/25 hover:text-default"
                           aria-label="Drag to reorder status group"
                           @dragstart="startStatusGroupDrag(seriesIndex, $event)"
@@ -1136,11 +848,11 @@ const handleSignOut = async () => {
                           <span class="block truncate text-sm font-medium text-highlighted">{{ series.label }}</span>
                         </div>
                         <AppButton
-                          tone="danger"
+                          :tone="statusGroupIsNew && statusGroupDraft?.id === series.id ? 'secondary' : 'danger'"
                           size="xs"
                           @click="deleteStatusGroup(series.id)"
                         >
-                          Delete
+                          {{ statusGroupIsNew && statusGroupDraft?.id === series.id ? 'Discard' : 'Delete' }}
                         </AppButton>
                         <UPopover
                           :open="expandedStatusGroupId === series.id"
@@ -1260,7 +972,7 @@ const handleSignOut = async () => {
                     <AppButton tone="secondary" size="sm" @click="resetJournalMetadataOpen = true">
                       Reset to defaults
                     </AppButton>
-                    <AppButton size="sm" :disabled="journalStatusSeries.length >= JOURNAL_STATUS_MAX_SERIES" @click="addStatusGroup">
+                    <AppButton size="sm" :disabled="journalStatusSeries.length >= JOURNAL_STATUS_MAX_SERIES || statusGroupIsNew" @click="addStatusGroup">
                       Add status group
                     </AppButton>
                   </div>
@@ -1410,26 +1122,7 @@ const handleSignOut = async () => {
                   <label class="text-sm font-medium text-highlighted">Time zone</label>
                   <p class="text-xs text-muted">Used for My Story dates.</p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <USelectMenu
-                    :model-value="storyTimeZone ?? undefined"
-                    :items="timeZoneOptions"
-                    value-key="value"
-                    label-key="label"
-                    :search-input="{ placeholder: 'Search time zones' }"
-                    class="w-72 max-w-full"
-                    aria-label="My Story time zone"
-                    @update:model-value="commitStoryTimeZone"
-                  />
-                  <AppButton
-                    v-if="detectedTimeZone && storyTimeZone !== detectedTimeZone"
-                    size="sm"
-                    tone="secondary"
-                    @click="useDetectedTimeZone"
-                  >
-                    Use device
-                  </AppButton>
-                </div>
+                <StoryTimeZoneControl />
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
@@ -1606,7 +1299,7 @@ const handleSignOut = async () => {
       body: 'p-4',
       footer: 'p-4'
     }"
-    @update:open="(value) => { if (!value) pendingStatusDelete = null }"
+    @update:open="(value) => { if (!value) dismissStatusDelete() }"
   >
     <template #body>
       <p class="text-sm leading-6 text-muted">
@@ -1627,7 +1320,7 @@ const handleSignOut = async () => {
 
     <template #footer>
       <div class="flex w-full items-center justify-end gap-2">
-        <AppButton tone="secondary" size="sm" @click="pendingStatusDelete = null">
+        <AppButton tone="secondary" size="sm" @click="dismissStatusDelete">
           Cancel
         </AppButton>
         <AppButton tone="danger" size="sm" icon="i-lucide-trash-2" @click="confirmDeleteStatusTarget">

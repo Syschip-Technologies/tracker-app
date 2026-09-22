@@ -3,8 +3,8 @@ export function useSettingsPersistence() {
   const haptics = useNativeHaptics()
   const toast = useToast()
 
-  const persist = async () => {
-    const saved = await persistNow()
+  const persist = async (patch?: Parameters<typeof persistNow>[0]) => {
+    const saved = await persistNow(patch)
     if (!saved) {
       void haptics.error()
       toast.add({
@@ -23,5 +23,5 @@ export function useSettingsPersistence() {
     return await persist()
   }
 
-  return { commit }
+  return { commit, persist }
 }
