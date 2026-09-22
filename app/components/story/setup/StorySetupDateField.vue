@@ -8,12 +8,14 @@ const props = withDefaults(defineProps<{
   allowUnknown?: boolean;
   maxDate?: string | null;
   invalid?: boolean;
+  disabled?: boolean;
   mobile?: boolean;
   labelClass?: string;
 }>(), {
   allowUnknown: true,
   maxDate: null,
   invalid: false,
+  disabled: false,
   mobile: false,
   labelClass: undefined
 });
@@ -37,13 +39,15 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
 <template>
   <fieldset class="min-w-0" :class="props.labelClass ? 'space-y-2' : ''">
     <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted'), props.invalid ? '!text-error' : '']">{{ props.label }}</legend>
-    <div class="flex min-w-0 flex-wrap items-center gap-2">
+    <slot name="after-label" />
+    <div class="flex min-w-0 flex-wrap items-center gap-2" :class="props.disabled ? 'opacity-50 pointer-events-none' : ''">
       <div class="w-48 max-w-full shrink-0">
         <DatePopoverPicker
           v-model="pickerValue"
           :precision="selectedPrecision"
           :max="props.maxDate ?? undefined"
           :invalid="props.invalid"
+          :disabled="props.disabled"
           :calendar-initial-date="calendarInitialDate"
           :input-ui-base-class="props.mobile ? 'min-h-11' : undefined"
           :aria-label="`Select ${props.label.toLowerCase()}`"
@@ -63,6 +67,7 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
           :key="option.value"
           type="button"
           role="radio"
+          :disabled="props.disabled"
           :aria-checked="selectedPrecision === option.value"
           class="min-w-12 rounded-md px-2 font-semibold transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           :class="[
@@ -82,10 +87,9 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
       </div>
     </div>
 
-    <div v-if="props.allowUnknown && (model || localMonth || localDay)" class="mt-1 flex justify-start">
+    <div v-if="props.allowUnknown && !props.disabled && (model || localMonth || localDay)" class="mt-1 flex justify-start">
       <UButton type="button" color="neutral" variant="ghost" size="xs" @click="clearToUnknown">Clear date</UButton>
     </div>
-    <p v-if="fieldIssue" class="mt-1 text-xs" :class="props.invalid ? 'text-error' : 'text-warning'" aria-live="polite">{{ fieldIssue }}</p>
-    <p v-else-if="props.invalid" class="mt-1 text-xs text-error" aria-live="polite">A date is required to complete this item.</p>
+    <p v-if="props.invalid" class="mt-1 text-xs text-error" aria-live="polite">A date is required to complete this item.</p>
   </fieldset>
 </template>
