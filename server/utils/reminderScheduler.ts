@@ -12,7 +12,7 @@ import {
   reminderSchedules,
   retentionActivityState
 } from '~~/server/db/schema';
-import { getBillingRuntimeState, getProjectedPlan, syncBillingRuntimeProjection } from '~~/server/db/repositories/billing';
+import { getBillingRuntimeState, getProjectedPlan } from '~~/server/db/repositories/billing';
 import { getHabit, listHabitConfigVersions, listHabitEntries, listHabits } from '~~/server/db/repositories/habits';
 import { fetchResurfacingCard } from '~~/server/db/repositories/home';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -1012,7 +1012,6 @@ export async function evaluateAndDispatchReminders(_event?: H3Event, clock = new
   if (!config.reminders.enabled) {
     return { evaluated: 0, enqueued: 0, accepted: 0, suppressed: 0, skipped: 0, failed: 0, unknown: 0, retried: 0 };
   }
-  await syncBillingRuntimeProjection();
   const runtime = await getBillingRuntimeState();
   if (!runtime?.reminderDispatchEnabled || runtime.environment !== config.environment) {
     return { evaluated: 0, enqueued: 0, accepted: 0, suppressed: 0, skipped: 0, failed: 0, unknown: 0, retried: 0 };

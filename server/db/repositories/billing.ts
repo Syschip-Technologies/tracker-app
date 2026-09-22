@@ -35,6 +35,8 @@ function configuredEnvironment(environmentOverride?: string) {
 }
 
 export async function syncBillingRuntimeProjection() {
+  // Deployment-owned operation. User request paths must only read this
+  // projection so local processes sharing preview D1 cannot change its policy.
   const config = getBillingConfig();
   const now = nowIso();
   const values = (plan: 'free' | 'pro') => {
@@ -264,7 +266,6 @@ export async function claimEntitlementRefresh(
   options: { leaseMs?: number; environment?: string } = {}
 ): Promise<EntitlementRefreshLease | null> {
   const environment = configuredEnvironment(options.environment);
-  await syncBillingRuntimeProjection();
   await ensureEntitlementRow(userId, environment);
   const token = crypto.randomUUID();
   const now = nowIso();

@@ -312,6 +312,43 @@ test('atomic final habit slot: one concurrent create wins and each habit has its
   } finally { db.close(); }
 });
 
+test('local request configuration cannot disable the shared D1 quota policy', async () => {
+  const db = await setup();
+  try {
+    const before = (await db.client.execute(
+      'SELECT quota_enforcement_enabled, updated_at FROM billing_runtime_state WHERE id=1'
+    )).rows[0]!;
+    process.env.NUXT_BILLING_QUOTA_ENFORCEMENT = 'false';
+    setRuntimeConfigForTesting({
+      billing: { quotaEnforcementEnabled: false },
+      public: { appEnv: 'development', analytics: { enabled: false }, posthog: {} }
+    });
+
+    await createHabit('u', habit('One'));
+    await createHabit('u', habit('Two'));
+    await createHabit('u', habit('Three'));
+    await assert.rejects(createHabit('u', habit('Blocked')), (error: any) => (
+      error.statusCode === 409 && error.data?.code === 'quota_exceeded'
+    ));
+
+    const after = (await db.client.execute(
+      'SELECT quota_enforcement_enabled, updated_at FROM billing_runtime_state WHERE id=1'
+    )).rows[0]!;
+    assert.deepEqual(after, before);
+  } finally { db.close(); }
+});
+
+test('missing shared quota policy fails closed for expanding mutations', async () => {
+  const db = await setup();
+  try {
+    await db.client.execute('DELETE FROM billing_runtime_state WHERE id=1');
+    await assert.rejects(createHabit('u', habit('Blocked')), (error: any) => (
+      error.statusCode === 503 && error.data?.code === 'billing_unavailable'
+    ));
+    assert.equal(await db.count('habits'), 0);
+  } finally { db.close(); }
+});
+
 test('late initial configuration failure rolls back habit creation', async () => {
   const db = await setup();
   try {

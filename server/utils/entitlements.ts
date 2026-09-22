@@ -12,11 +12,11 @@ import {
 import {
   claimEntitlementRefresh,
   getBillingEntitlement,
+  getBillingRuntimeState,
   getProjectedPlan,
   recordContextualOfferTouch,
   releaseEntitlementRefresh,
   saveBillingEntitlement,
-  syncBillingRuntimeProjection,
   type EntitlementRefreshLease
 } from '../db/repositories/billing';
 import { enqueueBillingAnalytics } from '../db/repositories/billingAnalytics';
@@ -136,7 +136,6 @@ function parseSubscriptions(value: string | null | undefined): NormalizedSubscri
 }
 
 export async function getAccountBillingStatus(userId: string, forceRefresh = false): Promise<BillingStatusResponse> {
-  await syncBillingRuntimeProjection();
   const config = getBillingConfig();
   const now = new Date();
   let entitlement = await getBillingEntitlement(userId);
@@ -199,8 +198,16 @@ function quotaValues(status: BillingStatusResponse, resource: QuotaResource) {
 }
 
 export async function assertQuotaAvailable(userId: string, resource: QuotaResource, requestedDelta = 1) {
-  await syncBillingRuntimeProjection();
-  if (requestedDelta <= 0 || !getBillingConfig().quotaEnforcementEnabled) return;
+  if (requestedDelta <= 0) return;
+  const runtime = await getBillingRuntimeState();
+  if (!runtime) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Billing policy is temporarily unavailable',
+      data: { code: 'billing_unavailable', message: 'Retry after billing policy initialization completes.' }
+    });
+  }
+  if (!runtime.quotaEnforcementEnabled) return;
   const status = await getAccountBillingStatus(userId);
   const { used, limit } = quotaValues(status, resource);
   const evaluation = evaluateQuotaState(used, limit, requestedDelta);
