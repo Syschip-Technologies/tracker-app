@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storyKindHelp } from '~/utils/storyKindHelp';
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { buildStoryTimelineSections, type StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
@@ -448,7 +449,7 @@ const lifeProgress = computed(() => {
 
       <div class="space-y-3 border-b border-[color:var(--story-right-panel-divider)] pb-4">
         <div class="grid grid-cols-2 gap-2.5">
-          <UTooltip class="w-full" text="A dated event in your life, e.g. Graduation day." :content="{ side: 'bottom' }" :delay-duration="1500">
+          <UTooltip class="w-full" :text="storyKindHelp.memory" :content="{ side: 'bottom' }" :delay-duration="1500">
             <UButton
               block
               color="neutral"
@@ -459,7 +460,7 @@ const lifeProgress = computed(() => {
               @click="emit('create-event', todayDateKey)"
             />
           </UTooltip>
-          <UTooltip class="w-full" text="A chapter in your life, e.g. College years." :content="{ side: 'bottom' }" :delay-duration="1500">
+          <UTooltip class="w-full" :text="storyKindHelp.phase" :content="{ side: 'bottom' }" :delay-duration="1500">
             <UButton
               block
               color="neutral"
