@@ -44,8 +44,8 @@ function safeParsePrefs(raw: string | null | undefined): UserPreferences {
   try {
     const parsed = JSON.parse(raw);
     return userPreferencesSchema.parse(parsed);
-  } catch (error) {
-    console.warn('[userPreferences] Failed to parse stored preferences, returning defaults', error);
+  } catch {
+    console.warn('[userPreferences] invalid_stored_preferences', { code: 'schema_invalid' });
     return { ...DEFAULT_PREFERENCES };
   }
 }

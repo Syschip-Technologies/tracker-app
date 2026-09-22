@@ -476,12 +476,12 @@ export const pushDeviceTokens = sqliteTable('push_device_tokens', {
   platform: text('platform').notNull().default('unknown'),
   provider: text('provider').notNull().default('fcm'),
   appVersion: text('app_version'),
-  routingVersion: integer('routing_version').notNull().default(1),
   enabled: integer('enabled').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
   lastSeenAt: text('last_seen_at').notNull(),
-  revokedAt: text('revoked_at')
+  revokedAt: text('revoked_at'),
+  routingVersion: integer('routing_version').notNull().default(1)
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.deviceId] }),
   userEnabledIdx: index('idx_push_device_tokens_user_enabled').on(table.userId, table.enabled),
@@ -628,9 +628,11 @@ export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
   leaseExpiresAt: text('lease_expires_at'),
   deliveredAt: text('delivered_at'),
   diagnosticCode: text('diagnostic_code'),
+  occurredAt: text('occurred_at').notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
+  statusCheck: check('billing_analytics_outbox_status_check', sql`${table.status} IN ('pending','processing','delivered','failed','suppressed','discarded')`),
   dedupeIdx: uniqueIndex('idx_billing_analytics_dedupe').on(table.environment, table.dedupeKey),
   dueIdx: index('idx_billing_analytics_due').on(table.status, table.nextAttemptAt, table.createdAt)
 }));
@@ -683,10 +685,10 @@ export const reminderAccountSettings = sqliteTable('reminder_account_settings', 
   deliveryOptIn: integer('delivery_opt_in').notNull().default(0),
   timezone: text('timezone').notNull(),
   legacyMigratedAt: text('legacy_migrated_at'),
-  reactivationEnabled: integer('reactivation_enabled').notNull().default(0),
-  contextualOfferState: text('contextual_offer_state').notNull().default('unseen'),
   createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull()
+  updatedAt: text('updated_at').notNull(),
+  reactivationEnabled: integer('reactivation_enabled').notNull().default(0),
+  contextualOfferState: text('contextual_offer_state').notNull().default('unseen')
 });
 
 export const reminderSchedules = sqliteTable('reminder_schedules', {
@@ -828,6 +830,46 @@ export const accountLifecycle = sqliteTable('account_lifecycle', {
   deletionJobId: text('deletion_job_id'),
   deletionAcceptedAt: text('deletion_accepted_at'),
   createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const analyticsConsent = sqliteTable('analytics_consent', {
+  userId: text('user_id').primaryKey(),
+  state: text('state').notNull(),
+  revision: integer('revision').notNull().default(1),
+  decidedAt: text('decided_at').notNull(),
+  source: text('source').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  stateCheck: check('analytics_consent_state_check', sql`${table.state} IN ('allowed','denied')`),
+  sourceCheck: check('analytics_consent_source_check', sql`${table.source} IN ('account','anonymous')`)
+}));
+
+export const accountAnalyticsMeasurement = sqliteTable('account_analytics_measurement', {
+  userId: text('user_id').primaryKey(),
+  consentRevision: integer('consent_revision').notNull(),
+  observedFromAt: text('observed_from_at').notNull(),
+  verifiedSignupAt: text('verified_signup_at'),
+  cohortEligible: integer('cohort_eligible').notNull().default(0),
+  signupEmittedAt: text('signup_emitted_at'),
+  storyThresholdAt: text('story_threshold_at'),
+  qualifyingActionAt: text('qualifying_action_at'),
+  storyViewedAt: text('story_viewed_at'),
+  activatedAt: text('activated_at'),
+  acquisitionSource: text('acquisition_source'),
+  acquisitionMedium: text('acquisition_medium'),
+  acquisitionCampaign: text('acquisition_campaign'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const analyticsErasureHandoffs = sqliteTable('analytics_erasure_handoffs', {
+  userId: text('user_id').primaryKey(),
+  requestedAt: text('requested_at').notNull(),
+  dueAt: text('due_at').notNull(),
+  status: text('status').notNull().default('pending'),
+  completedAt: text('completed_at'),
   updatedAt: text('updated_at').notNull()
 });
 

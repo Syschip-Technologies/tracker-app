@@ -57,7 +57,7 @@ function formMediaKind(parts: Awaited<ReturnType<typeof readMultipartFormData>>)
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
 
   // Reservation IDs travel outside the multipart envelope so ownership and a
   // byte ceiling are established before the request stream is buffered.

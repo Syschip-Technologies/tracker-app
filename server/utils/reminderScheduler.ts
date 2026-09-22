@@ -595,12 +595,11 @@ async function enqueueDueReactivations(now: Date) {
       }).catch(() => undefined);
       enqueued += 1;
     }
-    } catch (error) {
+    } catch {
       suppressed += 1;
       console.warn('[reminders] isolated reactivation evaluation failure', {
-        userId: row.userId,
         generation: row.cycleGeneration,
-        error: error instanceof Error ? error.name : 'unknown'
+        code: 'evaluation_failed'
       });
     }
   }
@@ -990,7 +989,7 @@ async function dispatchOutbox(now: Date) {
     try {
       const outcome = await deliverClaimed(claimed, now);
       if (outcome in result) result[outcome as keyof typeof result] += 1;
-    } catch (error) {
+    } catch {
       const current = await getDb().select({ submittedAt: reminderDeliveryOutbox.submittedAt })
         .from(reminderDeliveryOutbox).where(eq(reminderDeliveryOutbox.id, claimed.id)).get();
       if (current?.submittedAt) {
@@ -1001,8 +1000,7 @@ async function dispatchOutbox(now: Date) {
         result.retried += 1;
       }
       console.warn('[reminders] isolated dispatch failure', {
-        occurrenceId: claimed.id,
-        error: error instanceof Error ? error.name : 'unknown'
+        code: 'dispatch_failed'
       });
     }
   }

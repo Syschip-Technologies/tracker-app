@@ -3,6 +3,7 @@ import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { createJournalMediaUploadSession, createStoryEventDraftMediaUploadSession } from '~~/server/utils/mediaUploadSession';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 import { assertTrustedMutationOrigin } from '~~/server/utils/mutationOrigin';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 const BodySchema = z.discriminatedUnion('scope', [
   z.object({
@@ -22,6 +23,7 @@ const BodySchema = z.discriminatedUnion('scope', [
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
   const userId = await requireUserId(event, { allowDemo: false });
+  await enforceBurstRateLimit(event, 'upload', userId);
   const body = await readBoundedJsonBody(event, 8 * 1024, 'Upload-session request is too large');
   const parsed = BodySchema.parse({ scope: 'journal', ...(body ?? {}) });
 

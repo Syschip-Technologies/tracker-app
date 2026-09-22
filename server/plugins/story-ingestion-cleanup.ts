@@ -7,6 +7,7 @@ import { deliverDueBillingAnalytics, enqueueDailyBillingUsage } from '~~/server/
 import { processOneAccountDeletionJob, retireCompletedDeletionTombstones } from '~~/server/utils/accountDeletionJobs';
 import { processOneAccountExportJob } from '~~/server/utils/accountExportJobs';
 import { cleanupRetentionOperationalState, processRetentionActivityIntents } from '~~/server/db/repositories/retentionActivity';
+import { cleanupAnalyticsOutbox } from '~~/server/db/repositories/billingAnalytics';
 
 async function runMinuteWork() {
   // Start destructive intent first. Provider or export latency must not delay
@@ -44,18 +45,19 @@ export default defineNitroPlugin((nitroApp) => {
     }
     if (controller.cron === '0 * * * *') {
       context.waitUntil(retireCompletedDeletionTombstones().catch(() => 0));
+      context.waitUntil(cleanupAnalyticsOutbox().catch(() => 0));
       context.waitUntil(enqueueDailyBillingUsage(100));
-      context.waitUntil(cleanupRetentionOperationalState().catch((error) => {
-        console.error('[retention] cleanup_failed', { code: String((error as Error)?.name ?? 'unknown') });
+      context.waitUntil(cleanupRetentionOperationalState().catch(() => {
+        console.error('[retention] cleanup_failed', { code: 'cleanup_failed' });
       }));
       context.waitUntil(expireStoryIngestionDrafts()
         .then((count) => {
           if (count > 0) console.info('[story-ingestion] cleanup_completed', { operation: 'cleanup', count });
         })
-        .catch((error) => {
+        .catch(() => {
           console.error('[story-ingestion] cleanup_failed', {
             operation: 'cleanup',
-            code: String((error as Error)?.name ?? 'unknown')
+            code: 'cleanup_failed'
           });
         }));
     }

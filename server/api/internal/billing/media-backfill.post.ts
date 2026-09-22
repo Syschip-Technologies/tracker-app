@@ -1,9 +1,9 @@
-import { readBody } from 'h3';
 import { z } from 'zod';
 import { backfillMediaStorage } from '~~/server/db/repositories/usage';
 import { disableCache } from '~~/server/utils/auth';
 import { requireBillingOperator } from '~~/server/utils/operatorAuth';
 import { getOrCreateBillingCustomer } from '~~/server/db/repositories/billing';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const Body = z.object({
   userId: z.string().uuid(),
@@ -15,7 +15,7 @@ const Body = z.object({
 
 export default defineEventHandler(async (event) => {
   requireBillingOperator(event);
-  const input = Body.parse(await readBody(event));
+  const input = Body.parse(await readBoundedJsonBody(event, 4096, 'Backfill request is too large'));
   disableCache(event);
   if (!input.dryRun && !input.cursor) await getOrCreateBillingCustomer(input.userId);
   return await backfillMediaStorage(input.userId, input);

@@ -36,7 +36,7 @@ import { calculateNextDueUtc, reminderNotificationDataSchema, validateScheduleTi
 import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '../server/db/repositories/reminderDelivery';
 import { accountExportStream } from '../server/db/repositories/accountExport';
 import { createBillingSession, billingPurchaseFailure } from '../lib/domain/billingClient';
-import { claimBillingAnalytics, enqueueBillingAnalytics, finishBillingAnalytics } from '../server/db/repositories/billingAnalytics';
+import { claimBillingAnalytics, cleanupAnalyticsOutbox, enqueueBillingAnalytics, finishBillingAnalytics } from '../server/db/repositories/billingAnalytics';
 import { resetFcmTokenCacheForTesting, sendFcmMessage } from '../server/utils/fcm';
 import { billingMutationProblem } from '../lib/domain/billingErrors';
 import { handleReservedMultipartUpload } from '../server/utils/reservedMultipartUpload';
@@ -49,8 +49,12 @@ import { useHabitsApi } from '../app/composables/useHabitsApi';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { computed, ref } from 'vue';
 import { resolvePaddleOfferCatalog, visibleTrialPeriod } from '../app/utils/billingSdk';
+import { setRuntimeConfigForTesting } from './support/nuxt-imports';
 
 async function setup() {
+  setRuntimeConfigForTesting({
+    public: { appEnv: 'test', analytics: { enabled: true }, posthog: { publicKey: 'public-test-key' } }
+  });
   const client = createClient({ url: ':memory:' });
   for (const table of Object.values(expectedSchema)) await client.execute(table.createSql);
   await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)');
@@ -81,12 +85,13 @@ async function setup() {
       else process.env.NUXT_BILLING_QUOTA_ENFORCEMENT = previous;
       setDbClientForTesting(null);
       setD1BatchExecutorForTesting(null);
+      setRuntimeConfigForTesting(null);
       client.close();
     }
   };
 }
 
-test('production migration and reset definitions expose the same billing, media, and reminder contracts', async () => {
+test('production migration and reset definitions expose the same billing, media, reminder, and analytics contracts', async () => {
   const addedTables = [
     'billing_plan_limits',
     'billing_runtime_state',
@@ -96,11 +101,20 @@ test('production migration and reset definitions expose the same billing, media,
     'billing_webhook_inbox',
     'billing_acquisition_offers',
     'billing_analytics_outbox',
+    'analytics_consent',
+    'account_analytics_measurement',
+    'analytics_erasure_handoffs',
     'media_storage_objects',
     'media_upload_reservations',
     'reminder_account_settings',
     'reminder_schedules',
-    'reminder_delivery_outbox'
+    'reminder_delivery_outbox',
+    'push_device_tokens',
+    'retention_activity_state',
+    'retention_activity_intents',
+    'retention_activity_days',
+    'weekly_reviews',
+    'retention_source_exposures'
   ] as const;
   const addedTableNames = new Set<string>(addedTables);
   const client = createClient({ url: ':memory:' });
@@ -109,7 +123,23 @@ test('production migration and reset definitions expose the same billing, media,
       if (!addedTableNames.has(name)) await client.execute(definition.createSql);
     }
     await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0025_push_device_tokens.sql'),
+      'utf8'
+    ));
+    await client.executeMultiple(readFileSync(
       resolve(process.cwd(), 'server/db/migrations/0029_billing_entitlements_usage_limits.sql'),
+      'utf8'
+    ));
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0036_notifications_weekly_review_retention.sql'),
+      'utf8'
+    ));
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0037_notification_retention_corrections.sql'),
+      'utf8'
+    ));
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0038_security_privacy_analytics.sql'),
       'utf8'
     ));
 
@@ -157,7 +187,11 @@ test('production migration and reset definitions expose the same billing, media,
       'media_reservation_quota_insert',
       'media_reservation_quota_complete',
       'push_device_tokens_single_owner_insert',
-      'push_device_tokens_single_owner_update'
+      'push_device_tokens_single_owner_update',
+      'analytics_consent_account_active_insert',
+      'analytics_consent_account_active_update',
+      'account_analytics_measurement_account_active_insert',
+      'account_analytics_measurement_account_active_update'
     ];
     for (const required of requiredObjects) assert.ok(names.has(required), `missing migration invariant ${required}`);
 
@@ -193,6 +227,20 @@ async function grant(userId: string, pro: boolean) {
   const lease = await claimEntitlementRefresh(userId);
   assert.ok(lease);
   assert.equal(await saveBillingEntitlement(userId, snapshot(pro), lease), true);
+}
+
+async function allowAnalytics(db: Awaited<ReturnType<typeof setup>>, ...userIds: string[]) {
+  const now = '2026-01-01T00:00:00.000Z';
+  for (const userId of userIds) {
+    await db.client.execute({
+      sql: `INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+        VALUES (?,'active',0,?,?)`, args: [userId, now, now]
+    });
+    await db.client.execute({
+      sql: `INSERT OR IGNORE INTO analytics_consent(user_id,state,revision,decided_at,source,created_at,updated_at)
+        VALUES (?,'allowed',1,?,'account',?,?)`, args: [userId, now, now, now]
+    });
+  }
 }
 
 function habit(title: string) {
@@ -667,6 +715,7 @@ test('returning trial policy selects distinct Paddle products and suppresses cro
 test('verified lifecycle events are transactionally deduplicated and distinguish state transitions', async () => {
   const db = await setup();
   try {
+    await allowAnalytics(db, 'u');
     let sequence = 0;
     const applyEvent = async (eventType: string, next: NormalizedEntitlementSnapshot) => {
       sequence += 1;
@@ -723,6 +772,7 @@ test('verified lifecycle events are transactionally deduplicated and distinguish
 test('trial and recovery analytics survive projection refreshes and delayed webhook order', async () => {
   const db = await setup();
   try {
+    await allowAnalytics(db, 'ordered', 'late');
     const apply = async (userId: string, eventId: string, eventType: string, at: string,
       next: NormalizedEntitlementSnapshot, facts: Record<string, string | null> = {}) => {
       const inbox = await insertWebhookInboxEvent({
@@ -801,6 +851,7 @@ test('trial and recovery analytics survive projection refreshes and delayed webh
 test('economic lifecycle identities deduplicate repeats and transfers reconcile every known account', async () => {
   const db = await setup();
   try {
+    await allowAnalytics(db, 'transfer-a', 'transfer-b', 'repeat');
     const first = await getOrCreateBillingCustomer('transfer-a');
     const second = await getOrCreateBillingCustomer('transfer-b');
     setRevenueCatCustomerFetcherForTesting(async () => snapshot(true));
@@ -1494,9 +1545,10 @@ test('client reconciliation refresh is coalesced per account', async () => {
   } finally { db.close(); }
 });
 
-test('billing analytics outbox deduplicates, leases, retries and completes', async () => {
+test('billing analytics outbox deduplicates, leases, bounds retries and retains payload-free tombstones', async () => {
   const db = await setup();
   try {
+    await allowAnalytics(db, 'u');
     await enqueueBillingAnalytics('u', 'quota_hit', 'quota:u:story:8', { resource: 'story_items', usage: 8, limit: 8 });
     await enqueueBillingAnalytics('u', 'quota_hit', 'quota:u:story:8', { resource: 'story_items', usage: 9, limit: 8 });
     assert.equal(await db.count('billing_analytics_outbox'), 1);
@@ -1511,5 +1563,24 @@ test('billing analytics outbox deduplicates, leases, retries and completes', asy
     await finishBillingAnalytics(retry[0]!.id, retry[0]!.leaseToken!, true);
     const completed = await db.client.execute('SELECT status, attempts FROM billing_analytics_outbox');
     assert.deepEqual([completed.rows[0]!.status, Number(completed.rows[0]!.attempts)], ['delivered', 2]);
+
+    await enqueueBillingAnalytics('u', 'quota_hit', 'quota:u:story:10', { resource: 'story_items', usage: 10, limit: 8 });
+    await db.client.execute("UPDATE billing_analytics_outbox SET attempts=9,next_attempt_at='1970-01-01T00:00:00.000Z' WHERE dedupe_key='quota:u:story:10'");
+    const finalAttempt = await claimBillingAnalytics(10);
+    assert.equal(finalAttempt.length, 1);
+    assert.equal(Number(finalAttempt[0]!.attempts), 10);
+    await finishBillingAnalytics(finalAttempt[0]!.id, finalAttempt[0]!.leaseToken!, false, 'provider_unavailable');
+    assert.deepEqual((await db.client.execute({
+      sql: 'SELECT status,properties_json,next_attempt_at FROM billing_analytics_outbox WHERE id=?',
+      args: [finalAttempt[0]!.id]
+    })).rows[0], { status: 'discarded', properties_json: '{}', next_attempt_at: null });
+
+    await db.client.execute("UPDATE billing_analytics_outbox SET updated_at='2025-01-01T00:00:00.000Z'");
+    assert.equal(await cleanupAnalyticsOutbox(new Date('2025-02-01T00:00:00.001Z')), 2);
+    assert.equal(await db.count('billing_analytics_outbox'), 2);
+    assert.ok((await db.client.execute('SELECT properties_json,diagnostic_code FROM billing_analytics_outbox')).rows
+      .every(row => row.properties_json === '{}' && row.diagnostic_code === null));
+    await enqueueBillingAnalytics('u', 'quota_hit', 'quota:u:story:8', { resource: 'story_items', usage: 8, limit: 8 });
+    assert.equal((await claimBillingAnalytics(10)).length, 0, 'a delayed source cannot replay a purged payload');
   } finally { db.close(); }
 });

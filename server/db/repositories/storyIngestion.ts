@@ -34,6 +34,7 @@ import { invalidateAppDataCache } from './appData';
 import { invalidateHomeResurfacingCache } from './home';
 import { captureServerAnalyticsEvent, syncAnalyticsUserProperties } from '~~/server/utils/analytics';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
+import { recordAnalyticsStoryThreshold } from './analyticsMeasurement';
 
 type Clock = { now: () => Date };
 const systemClock: Clock = { now: () => new Date() };
@@ -738,6 +739,7 @@ export async function commitStoryIngestionDraft(args: {
   try { await effects.invalidateHomeResurfacingCache(args.userId); } catch { /* committed writes stay successful */ }
   const selectedMemories = selected.filter((item) => item.kind === 'memory').length;
   await Promise.allSettled([
+    recordAnalyticsStoryThreshold(args.userId, nowDate),
     effects.captureAnalyticsEvent(args.userId, 'life_setup_committed', {
       source_kind: draft.sourceKind,
       proposal_count: draft.items.length,

@@ -20,6 +20,7 @@
     "test:billing": "bash scripts/test-billing",
     "test:account-data": "bash scripts/test-account-data",
     "test:notification-retention": "bash scripts/test-notification-retention",
+    "test:security-privacy": "bash scripts/test-security-privacy",
     "gate": "bash scripts/gate",
     "gate:ui": "bash scripts/gate-ui"
   },
@@ -48,7 +49,6 @@
     "@nuxtjs/color-mode": "^3.4.0",
     "@nuxtjs/robots": "^6.0.6",
     "@nuxtjs/supabase": "2.0.3",
-    "@posthog/nuxt": "^1.5.96",
     "@revenuecat/purchases-capacitor": "13.5.0",
     "@revenuecat/purchases-js": "1.58.0",
     "@sentry/browser": "^10.46.0",

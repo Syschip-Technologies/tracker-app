@@ -13,7 +13,9 @@ export function getStoryIngestionConfig(event?: H3Event) {
     // runtimeConfig may not be available outside Nuxt context (e.g. unit tests)
   }
 
-  const cfEnv = (event?.context as any)?.cloudflare?.env;
+  const cfEnv = (event?.context as any)?._platform?.cloudflare?.env
+    ?? (event?.context as any)?.cloudflare?.env
+    ?? (globalThis as any).__env__;
   const apiKey = (raw.geminiApiKey as string)
     || cfEnv?.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY
     || process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY
@@ -26,11 +28,16 @@ export function getStoryIngestionConfig(event?: H3Event) {
       ?? false);
 
   const model = (raw.model as string) || 'gemini-2.5-flash';
+  const providerPolicyAttested = raw.providerPolicyAttested
+    ?? cfEnv?.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED
+    ?? process.env.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED
+    ?? false;
 
   return resolveStoryIngestionConfig({
     ...raw,
     geminiApiKey: apiKey,
     enabled,
+    providerPolicyAttested,
     model
   });
 }
