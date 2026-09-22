@@ -368,7 +368,6 @@ function save() {
         </template>
       </div>
 
-      <UAlert v-if="isDraft && finalDate && primaryDate && currentKind === 'phase' && !isOngoing && finalDate < primaryDate" color="error" variant="soft" title="The end date must be on or after the start date." />
       <UAlert v-if="phaseRules?.blockingMessage" color="error" variant="soft" :title="phaseRules.blockingMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
       <UAlert v-else-if="phaseRules?.advisoryMessage" color="warning" variant="soft" :title="phaseRules.advisoryMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
 
