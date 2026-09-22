@@ -1,13 +1,19 @@
 import { z } from 'zod';
 import { storyCategoryIdSchema } from './story';
-import { storyDateInputSchema } from './storyDates';
+import {
+  isStoryDateInputWhollyAfter,
+  isStoryDateRangeContradictory,
+  storyDateInputSchema
+} from './storyDates';
 
 export const STORY_INGESTION_TEXT_MAX_LENGTH = 12_000;
 export const STORY_INGESTION_MAX_ITEMS = 40;
 export const STORY_INGESTION_DRAFT_MAX_BYTES = 256 * 1024;
-export const STORY_INGESTION_AUDIO_MAX_BYTES = 6 * 1024 * 1024;
-export const STORY_INGESTION_REQUEST_MAX_BYTES = 7 * 1024 * 1024;
-export const STORY_INGESTION_AUDIO_MAX_DURATION_MS = 5 * 60 * 1000;
+// 14 MiB remains below Gemini's inline request ceiling after base64 expansion.
+export const STORY_INGESTION_AUDIO_MAX_BYTES = 14 * 1024 * 1024;
+export const STORY_INGESTION_REQUEST_MAX_BYTES = 15 * 1024 * 1024;
+export const STORY_INGESTION_AUDIO_MAX_DURATION_MS = 10 * 60 * 1000;
+export const STORY_INGESTION_AUDIO_MAX_SOURCE_TOKENS = 20_000;
 export const STORY_INGESTION_DRAFT_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 export const STORY_INGESTION_RECEIPT_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -34,11 +40,6 @@ export const storyIngestionIssueCodeSchema = z.enum([
   'partial_extraction'
 ]);
 
-export const storyIngestionSourceReferenceSchema = z.object({
-  excerpt: z.string().max(240).optional(),
-  audioTimestampMs: z.number().int().min(0).max(STORY_INGESTION_AUDIO_MAX_DURATION_MS).optional()
-}).optional();
-
 export const storyIngestionItemSchema = z.object({
   id: z.string().uuid(),
   canonicalId: z.string().uuid(),
@@ -52,7 +53,6 @@ export const storyIngestionItemSchema = z.object({
   endDate: storyDateInputSchema.nullable().default(null),
   phaseEndState: storyIngestionPhaseEndStateSchema.nullable().default(null),
   included: z.boolean(),
-  sourceReference: storyIngestionSourceReferenceSchema,
   issues: z.array(storyIngestionIssueCodeSchema).default([])
 });
 
@@ -174,10 +174,8 @@ export function storyIngestionItemDedupeKey(item: Pick<StoryIngestionItem,
     item.title.trim().replace(/\s+/g, ' ').toLocaleLowerCase(),
     date?.value ?? null,
     date?.precision ?? null,
-    date?.approximate ?? null,
     item.kind === 'phase' ? item.endDate?.value ?? null : null,
     item.kind === 'phase' ? item.endDate?.precision ?? null : null,
-    item.kind === 'phase' ? item.endDate?.approximate ?? null : null,
     item.kind === 'phase' ? item.phaseEndState : null
   ]);
 }
@@ -209,14 +207,13 @@ export function deriveItemSemanticIssues(args: {
     if (!item.phaseEndState || item.phaseEndState === 'unknown') issues.add('unknown_phase_end');
     if (item.phaseEndState === 'ended' && !item.endDate) issues.add('unknown_date');
     if (item.startDate && item.endDate && item.phaseEndState === 'ended') {
-      const start = item.startDate.value;
-      const end = item.endDate.value;
-      if (end < start) issues.add('contradictory_dates');
+      if (isStoryDateRangeContradictory(item.startDate, item.endDate)) issues.add('contradictory_dates');
+      if (isStoryDateInputWhollyAfter(item.endDate, currentDay)) issues.add('future_date');
     }
   }
 
   const primaryDate = item.kind === 'memory' ? item.eventDate : item.startDate;
-  if (primaryDate && primaryDate.value > currentDay) {
+  if (primaryDate && isStoryDateInputWhollyAfter(primaryDate, currentDay)) {
     issues.add('future_date');
   }
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type {
   BodyFont,
+  JournalFont,
+  JournalFontSize,
   MobileStoryProgressMode,
   NeutralPalette,
   StoryCardAccentMode,
@@ -15,6 +17,7 @@ import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
+import { detectBrowserTimeZone } from '~/utils/timeZone'
 
 type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
 
@@ -116,7 +119,6 @@ const tintSourceModel = computed(() => {
     ? selected
     : enabledStatusSeries.value[0]?.id
 })
-
 const updateTheme = (value: string | number) => void commit(() => preferences.setTheme(value as ThemePreference))
 const updateWeek = (value: string | number) => void commit(() => preferences.setWeekStartsOn(value as WeekStartsOn))
 const updatePalette = (value: unknown) => {
@@ -125,12 +127,13 @@ const updatePalette = (value: unknown) => {
 }
 const updateBodyFont = (value: unknown) => void commit(() => preferences.setBodyFont(value as BodyFont))
 const updateTitleFont = (value: unknown) => void commit(() => preferences.setTitleFont(value as TitleFont))
+const updateJournalFont = (value: unknown) => void commit(() => preferences.setJournalFont(value as JournalFont))
+const updateJournalFontSize = (value: unknown) => void commit(() => preferences.setJournalFontSizeMobile(value as JournalFontSize))
 const updateColoring = (value: unknown) => void commit(() => preferences.setMobileJournalCardStatusColoringMode(value as 'dots' | 'tint' | 'none'))
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
 const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
 const updateStoryProgressMode = (value: string | number) => void commit(() => preferences.setMobileStoryProgressMode(value as MobileStoryProgressMode))
-
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
 const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
 const profileInitial = computed(() => profileName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
@@ -212,7 +215,7 @@ const saveProfile = async (birthDateChangeConfirmed = false) => {
   preferences.setStoryBirthDate(profileDraft.birthDate || null)
   preferences.setStoryLifeExpectancyYears(lifespan)
   if (!preferences.storyTimeZone.value && import.meta.client) {
-    preferences.setStoryTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || null)
+    preferences.setStoryTimeZone(detectBrowserTimeZone())
   }
   const saved = await preferences.persistNow({
     displayName: name,
@@ -337,6 +340,14 @@ onMounted(() => {
       </template>
 
       <template v-else-if="section === 'journal'">
+        <MobileRowGroup label="Writing">
+          <MobileSettingsControlRow title="Writing font" description="Sets the font used while reading and writing long-form journal entries.">
+            <JournalFontSelect :model-value="preferences.journalFont.value" size="sm" :content="mobileSelectContent" aria-label="Journal writing font" @update:model-value="updateJournalFont" />
+          </MobileSettingsControlRow>
+          <MobileSettingsControlRow title="Writing size" description="Sets long-form journal text on mobile from 10 to 24 px.">
+            <JournalFontSizeSelect :model-value="preferences.journalFontSizeMobile.value" size="sm" :content="mobileSelectContent" aria-label="Mobile journal writing font size" @update:model-value="updateJournalFontSize" />
+          </MobileSettingsControlRow>
+        </MobileRowGroup>
         <MobileRowGroup label="Reading">
           <MobileSettingsControlRow title="Week starts on">
             <MobileSegmentedControl :model-value="preferences.weekStartsOn.value" :items="weekItems" aria-label="First day of the week" @update:model-value="updateWeek" />
@@ -458,6 +469,11 @@ onMounted(() => {
               <span class="text-sm text-muted">years</span>
             </div>
           </MobileSettingsField>
+        </MobileRowGroup>
+        <MobileRowGroup v-if="!isDemoMode" label="Local time">
+          <MobileSettingsControlRow title="Time zone">
+            <ReminderTimeZoneControl />
+          </MobileSettingsControlRow>
         </MobileRowGroup>
         <UAlert v-if="profileError" color="error" variant="soft" :title="profileError" />
       </template>

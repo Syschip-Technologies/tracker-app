@@ -29,7 +29,14 @@ test('platform preference defaults remain independent', () => {
   const defaults = userPreferencesSchema.parse({})
   assert.equal(defaults.journalCardStatusColoringMode, 'dots')
   assert.equal(defaults.mobileJournalCardStatusColoringMode, 'tint')
-  assert.equal(defaults.mobileStoryProgressMode, 'life')
+  assert.equal(defaults.mobileStoryProgressMode, 'none')
+  assert.equal(defaults.journalFontSizeWeb, 16)
+  assert.equal(defaults.journalFontSizeMobile, 16)
+  assert.deepEqual(userPreferencesPatchSchema.parse({ journalFontSizeWeb: 10 }), { journalFontSizeWeb: 10 })
+  assert.deepEqual(userPreferencesPatchSchema.parse({ journalFontSizeWeb: 18 }), { journalFontSizeWeb: 18 })
+  assert.deepEqual(userPreferencesPatchSchema.parse({ journalFontSizeMobile: 20 }), { journalFontSizeMobile: 20 })
+  assert.throws(() => userPreferencesPatchSchema.parse({ journalFontSizeWeb: 9 }))
+  assert.throws(() => userPreferencesPatchSchema.parse({ journalFontSizeMobile: 25 }))
 })
 
 test('resurfacing exclusions normalize whole journal and Story sources', () => {

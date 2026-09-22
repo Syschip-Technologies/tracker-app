@@ -2,6 +2,7 @@
 import type { DayEntry } from '~~/lib/domain/appData';
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal';
 import { journalSwatchColorValue } from '~~/app/utils/journalUi';
+import { appIcons } from '~/utils/appIcons';
 
 const props = defineProps<{
   dateKey: string;
@@ -96,7 +97,7 @@ const measureHeaderText = (() => {
   return (value: string) => {
     const ctx = ensureContext();
     if (!ctx) {
-      return value.length * 7; // fallback approximation for SSR
+      return value.length * 7; // fallback estimate for SSR
     }
     ctx.font = '12px Outfit, sans-serif';
     return ctx.measureText(value).width;
@@ -155,7 +156,7 @@ const defaultFontSize = 14; // px (matches useTextWidth fontSize)
 const defaultLineHeight = 1.5;
 const contentLinesDefault = 2;
 const contentHeightDefault = contentLinesDefault * defaultFontSize * defaultLineHeight; // px
-const headerArea = 28; // approximate header height (day number + weekday)
+const headerArea = 28; // estimated header height (day number + weekday)
 const verticalPadding = 24; // padding inside card
 
 const fillMinHeight = Math.round(contentHeightDefault + headerArea + verticalPadding);
@@ -280,7 +281,7 @@ const handleClick = () => {
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots v-if="visibleMetadataItems.length > 0" :items="visibleMetadataItems" />
           <span v-if="hasJournalEntry" class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">
-            <UIcon name="hugeicons:content-writing" class="flex h-full" />
+            <UIcon :name="appIcons.journalEntry" class="flex h-full" />
           </span>
         </div>
       </div>

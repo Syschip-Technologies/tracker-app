@@ -3,18 +3,18 @@ import { isValidStoryDateValue, type StoryDateInput, type StoryDatePrecision } f
 
 /** State transitions used by the date editor. Kept outside the SFC so its exact interaction contract is testable. */
 export function createStorySetupDateFieldController(model: Ref<StoryDateInput | null>) {
-  const selectedPrecision = ref<StoryDatePrecision>(model.value?.precision ?? 'year');
-  const selectedApproximate = ref(model.value?.approximate ?? false);
-  const localYear = ref(model.value?.precision === 'year' ? model.value.value : '');
-  const localMonth = ref(model.value?.precision === 'month' ? model.value.value : '');
+  const selectedPrecision = ref<StoryDatePrecision>(model.value?.precision ?? 'day');
+  const localMonth = ref(model.value
+    ? model.value.precision === 'month' ? model.value.value : model.value.value.slice(0, 7)
+    : '');
   const localDay = ref(model.value?.precision === 'day' ? model.value.value : '');
   const fieldIssue = ref<string | null>(null);
   let internalSync = false;
 
-  const emitModel = (value: string | null, precision: StoryDatePrecision, approximate: boolean) => {
+  const emitModel = (value: string | null, precision: StoryDatePrecision) => {
     internalSync = true;
     model.value = value && isValidStoryDateValue(value, precision)
-      ? { value, precision, approximate }
+      ? { value, precision }
       : null;
     queueMicrotask(() => { internalSync = false; });
   };
@@ -22,55 +22,42 @@ export function createStorySetupDateFieldController(model: Ref<StoryDateInput | 
   const syncFromModel = (next: StoryDateInput | null) => {
     if (internalSync) return;
     selectedPrecision.value = next?.precision ?? selectedPrecision.value;
-    selectedApproximate.value = next?.approximate ?? false;
-    localYear.value = next?.precision === 'year' ? next.value : '';
-    localMonth.value = next?.precision === 'month' ? next.value : '';
+    localMonth.value = next
+      ? next.precision === 'month' ? next.value : next.value.slice(0, 7)
+      : '';
     localDay.value = next?.precision === 'day' ? next.value : '';
     fieldIssue.value = null;
   };
 
-  const onYearInput = (raw: unknown) => {
+  const onDateInput = (raw: unknown) => {
     const value = String(raw ?? '').trim();
-    localYear.value = value;
-    if (!value) {
-      fieldIssue.value = null;
-      emitModel(null, 'year', selectedApproximate.value);
-    } else if (isValidStoryDateValue(value, 'year')) {
-      fieldIssue.value = null;
-      emitModel(value, 'year', selectedApproximate.value);
-    } else {
-      fieldIssue.value = value.length < 4 ? 'Enter a 4-digit year' : 'Invalid year';
-      emitModel(null, 'year', selectedApproximate.value);
+    if (selectedPrecision.value === 'month') {
+      if (value !== localDay.value.slice(0, 7)) localDay.value = '';
+      localMonth.value = value;
+      if (!value) {
+        fieldIssue.value = null;
+        emitModel(null, 'month');
+      } else if (isValidStoryDateValue(value, 'month')) {
+        fieldIssue.value = null;
+        emitModel(value, 'month');
+      } else {
+        fieldIssue.value = 'Choose a valid month';
+        emitModel(null, 'month');
+      }
+      return;
     }
-  };
 
-  const onMonthInput = (raw: unknown) => {
-    const value = String(raw ?? '').trim();
-    localMonth.value = value;
-    if (!value) {
-      fieldIssue.value = null;
-      emitModel(null, 'month', selectedApproximate.value);
-    } else if (isValidStoryDateValue(value, 'month')) {
-      fieldIssue.value = null;
-      emitModel(value, 'month', selectedApproximate.value);
-    } else {
-      fieldIssue.value = 'Incomplete month';
-      emitModel(null, 'month', selectedApproximate.value);
-    }
-  };
-
-  const onDayInput = (raw: unknown) => {
-    const value = String(raw ?? '').trim();
     localDay.value = value;
     if (!value) {
       fieldIssue.value = null;
-      emitModel(null, 'day', selectedApproximate.value);
+      emitModel(null, 'day');
     } else if (isValidStoryDateValue(value, 'day')) {
+      localMonth.value = value.slice(0, 7);
       fieldIssue.value = null;
-      emitModel(value, 'day', selectedApproximate.value);
+      emitModel(value, 'day');
     } else {
-      fieldIssue.value = 'Incomplete date';
-      emitModel(null, 'day', selectedApproximate.value);
+      fieldIssue.value = 'Choose a valid date';
+      emitModel(null, 'day');
     }
   };
 
@@ -79,59 +66,31 @@ export function createStorySetupDateFieldController(model: Ref<StoryDateInput | 
     selectedPrecision.value = precision;
     if (previous === precision) return;
 
-    if (precision === 'year') {
-      const candidate = (localDay.value || localMonth.value || localYear.value).slice(0, 4);
-      localYear.value = candidate;
-      if (isValidStoryDateValue(candidate, 'year')) {
-        fieldIssue.value = null;
-        emitModel(candidate, 'year', selectedApproximate.value);
-      } else {
-        fieldIssue.value = 'Enter a 4-digit year';
-        emitModel(null, 'year', selectedApproximate.value);
-      }
-      return;
-    }
-
-    if (precision === 'month' && previous === 'day') {
-      const candidate = localDay.value.slice(0, 7);
+    if (precision === 'month') {
+      const candidate = localDay.value.slice(0, 7) || localMonth.value;
       localMonth.value = candidate;
       if (isValidStoryDateValue(candidate, 'month')) {
         fieldIssue.value = null;
-        emitModel(candidate, 'month', selectedApproximate.value);
+        emitModel(candidate, 'month');
       } else {
-        fieldIssue.value = 'Incomplete month';
-        emitModel(null, 'month', selectedApproximate.value);
+        fieldIssue.value = 'Choose a month';
+        emitModel(null, 'month');
       }
       return;
     }
 
-    if (precision === 'month') {
-      localMonth.value = '';
-      fieldIssue.value = 'Choose a month';
-      emitModel(null, 'month', selectedApproximate.value);
+    if (isValidStoryDateValue(localDay.value, 'day')) {
+      fieldIssue.value = null;
+      emitModel(localDay.value, 'day');
       return;
     }
-
     localDay.value = '';
-    fieldIssue.value = 'Choose a date';
-    emitModel(null, 'day', selectedApproximate.value);
-  };
-
-  const onApproximateChange = (approximate: boolean) => {
-    selectedApproximate.value = approximate;
-    if (model.value) emitModel(model.value.value, model.value.precision, approximate);
-  };
-
-  const clearToUnknown = () => {
-    localYear.value = '';
-    localMonth.value = '';
-    localDay.value = '';
-    fieldIssue.value = null;
-    emitModel(null, selectedPrecision.value, selectedApproximate.value);
+    fieldIssue.value = 'Choose a day';
+    emitModel(null, 'day');
   };
 
   return {
-    selectedPrecision, selectedApproximate, localYear, localMonth, localDay, fieldIssue,
-    syncFromModel, onYearInput, onMonthInput, onDayInput, onPrecisionChange, onApproximateChange, clearToUnknown
+    selectedPrecision, localMonth, localDay, fieldIssue,
+    syncFromModel, onDateInput, onPrecisionChange
   };
 }

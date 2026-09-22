@@ -187,8 +187,8 @@ const oncePerDayDone = computed<boolean>({
 });
 
 const habitTickCheckboxUi = {
-  base: 'rounded-xs ring ring-inset ring-accented overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary p-[2.5px]',
-  indicator: 'flex items-center justify-center size-full bg-transparent text-primary rounded-xs',
+  base: 'rounded-full ring ring-inset ring-accented overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary p-[2.5px]',
+  indicator: 'flex items-center justify-center size-full rounded-full bg-transparent text-primary',
   icon: 'size-3.5'
 } as const;
 

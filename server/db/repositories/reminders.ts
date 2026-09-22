@@ -237,7 +237,7 @@ async function mapCreateError(error: unknown, userId: string, plan: PlanId, kind
   quotaError(plan, kind, await countSchedules(userId, kind));
 }
 
-export async function ensureReminderAccountSettings(userId: string): Promise<ReminderAccountSettings> {
+export async function ensureReminderAccountSettings(userId: string, suggestedTimezone?: string): Promise<ReminderAccountSettings> {
   const db = getDb();
   let row = await db.select().from(reminderAccountSettings)
     .where(eq(reminderAccountSettings.userId, userId)).get();
@@ -254,7 +254,9 @@ export async function ensureReminderAccountSettings(userId: string): Promise<Rem
   const legacy = await fetchLegacyReminderPreference(userId);
   const timezone = legacy.storyTimeZone && isValidReminderTimezone(legacy.storyTimeZone)
     ? legacy.storyTimeZone
-    : 'UTC';
+    : suggestedTimezone && isValidReminderTimezone(suggestedTimezone)
+      ? suggestedTimezone
+      : 'UTC';
   const now = nowIso();
   const settingsInsert = db.insert(reminderAccountSettings).values({
     userId,

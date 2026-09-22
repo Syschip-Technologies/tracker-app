@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import { evaluateNormalized } from '../tools/life-setup-eval-scoring';
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
-import { reactive, ref } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import { createEvent } from 'h3';
 import {
   STORY_INGESTION_MAX_ITEMS,
@@ -17,10 +18,12 @@ import {
   type StoryIngestionDraftV1,
   type StoryIngestionItem
 } from '../lib/domain/storyIngestion';
-import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules';
+import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules';
 import {
   formatStoryDate,
   isExactStoryAnniversary,
+  isStoryDateInputWhollyAfter,
+  isStoryDateRangeContradictory,
   isStoryPhaseDefinitelyActiveOn,
   isValidStoryDateValue,
   projectStoryDate,
@@ -39,8 +42,15 @@ import {
   cleanupAllLifeSetupRecordings, cleanupStaleLifeSetupRecordings, createLifeSetupRecorderController
 } from '../app/composables/useLifeSetupRecorder';
 import { useStoryLifeSetup } from '../app/composables/useStoryLifeSetup';
+import { initializeMobileStoryEditorDates, mobileStoryEditorDateValues } from '../app/utils/mobileStoryEditorDates';
+import { buildMobileStoryMutation } from '../app/utils/mobileStorySave';
 import { createStorySetupDateFieldController } from '../app/utils/storySetupDateField';
-import { reconcileLifeSetupReviewItems } from '../app/utils/lifeSetupReview';
+import {
+  applyLifeSetupReviewItemEdit,
+  lifeSetupPhaseConflictIds,
+  reconcileLifeSetupReviewItems,
+  type LifeSetupReviewValidationContext
+} from '../app/utils/lifeSetupReview';
 import { evaluateStorySetupQuota } from '../app/utils/storySetupQuota';
 import { parseStoryIngestionProcessParts } from '../server/utils/storyIngestionProcessRequest';
 import { analyticsEventNames } from '../lib/domain/analytics';
@@ -59,6 +69,7 @@ import {
   getStoryIngestionDraft,
   patchStoryIngestionDraft
 } from '../server/db/repositories/storyIngestion';
+import { resetStoryForDevelopment } from '../server/db/repositories/storyDevelopment';
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -176,14 +187,145 @@ function recorderController(fake: ReturnType<typeof fakeRecorder>, options: Reco
 test('Story dates validate, project, and render without invented precision', () => {
   assert.equal(isValidStoryDateValue('2024-02-29', 'day'), true);
   assert.equal(isValidStoryDateValue('2023-02-29', 'day'), false);
-  assert.equal(projectStoryDate({ value: '2020', precision: 'year', approximate: true }, 'start'), '2020-01-01');
-  assert.equal(projectStoryDate({ value: '2020-02', precision: 'month', approximate: false }, 'end'), '2020-02-29');
-  assert.deepEqual(storyDatePossibleBounds('2020-01-01', 'year'), { earliest: '2020-01-01', latest: '2020-12-31' });
-  assert.equal(formatStoryDate({ date: '2020-01-01', precision: 'year', approximate: true }), 'Around 2020');
-  assert.equal(isExactStoryAnniversary({ precision: 'month', approximate: false }), false);
-  assert.equal(isExactStoryAnniversary({ precision: 'day', approximate: true }), false);
-  assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'year', endDate: '2026-12-31', endDatePrecision: 'year' }, '2026-09-07'), false);
-  assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'year', endDate: null }, '2026-09-07'), true);
+  assert.equal(isValidStoryDateValue('2020', 'month'), false);
+  assert.equal(projectStoryDate({ value: '2020-02', precision: 'month' }, 'start'), '2020-02-01');
+  assert.equal(projectStoryDate({ value: '2020-02', precision: 'month' }, 'end'), '2020-02-29');
+  assert.deepEqual(storyDatePossibleBounds('2020-02-01', 'month'), { earliest: '2020-02-01', latest: '2020-02-29' });
+  assert.equal(formatStoryDate({ date: '2020-02-01', precision: 'month' }), 'Feb 2020');
+  assert.equal(isExactStoryAnniversary({ precision: 'month' }), false);
+  assert.equal(isExactStoryAnniversary({ precision: 'day' }), true);
+  assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: '2026-12-31', endDatePrecision: 'month' }, '2026-09-07'), true);
+  assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: '2026-12-31', endDatePrecision: 'month' }, '2026-12-07'), false);
+  assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: null }, '2026-09-07'), true);
+});
+
+test('mixed-precision phase validation uses possible date bounds consistently', () => {
+  const evaluate = (
+    startDate: string,
+    startDatePrecision: 'day' | 'month',
+    endDate: string | null,
+    endDatePrecision: 'day' | 'month' | null,
+    todayDate = '2026-09-15'
+  ) => evaluateStoryPhaseDateRules({ startDate, startDatePrecision, endDate, endDatePrecision }, todayDate);
+
+  assert.equal(evaluate('2020-05-15', 'day', '2020-05-31', 'month').blockingMessage, null);
+  assert.equal(evaluate('2020-05-01', 'month', '2020-05-05', 'day').blockingMessage, null);
+  assert.match(evaluate('2020-06-01', 'day', '2020-05-31', 'month').blockingMessage ?? '', /end on or after/);
+  assert.equal(evaluate('2024-02-29', 'day', '2024-02-29', 'month').blockingMessage, null);
+  assert.equal(evaluate('2026-09-01', 'month', '2026-09-15', 'month').blockingMessage, null);
+  assert.equal(evaluate('2020-05-01', 'month', null, null).blockingMessage, null);
+  assert.match(evaluate('2026-10-01', 'month', null, null).blockingMessage ?? '', /future/);
+  assert.match(evaluate('2020-05-01', 'month', '2026-10-31', 'month').blockingMessage ?? '', /future/);
+  assert.equal(evaluateStoryPhaseRules({
+    phases: [],
+    draft: {
+      startDate: '2020-05-15', startDatePrecision: 'day',
+      endDate: '2020-05-31', endDatePrecision: 'month'
+    },
+    todayDate: '2026-09-15'
+  }).blockingMessage, null);
+
+  assert.equal(isStoryDateRangeContradictory(
+    { value: '2020-05-15', precision: 'day' },
+    { value: '2020-05', precision: 'month' }
+  ), false);
+  assert.equal(isStoryDateRangeContradictory(
+    { value: '2020-06-01', precision: 'day' },
+    { value: '2020-05', precision: 'month' }
+  ), true);
+  assert.equal(isStoryDateInputWhollyAfter({ value: '2026-09', precision: 'month' }, '2026-09-15'), false);
+  assert.equal(isStoryDateInputWhollyAfter({ value: '2026-10', precision: 'month' }, '2026-09-15'), true);
+
+  const normalized = normalizeProviderOutput({ items: [{
+    kind: 'phase', title: 'Same-month phase', startDate: { value: '2020-05-15', precision: 'day' },
+    endDate: { value: '2020-05', precision: 'month' }, phaseEndState: 'ended',
+    issues: ['contradictory_dates']
+  }] }, [], { phases: [], events: [] }, '2026-09-15');
+  assert.deepEqual(normalized.items[0]?.issues, []);
+  assert.equal(normalized.items[0]?.included, true);
+});
+
+test('ordinary mobile Story date mapping preserves precision through edit and save', () => {
+  const timestamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+  const memory = storyEventSchema.parse({
+    id: 'memory-month', title: 'Moved home', eventDate: '2020-05-01', eventDatePrecision: 'month',
+    categoryId: null, colorKey: 'neutral', description: null, media: [], ...timestamps
+  });
+  const memoryState = initializeMobileStoryEditorDates({ kind: 'memory', item: memory, defaultDate: '2026-09-15' });
+  assert.deepEqual(memoryState.dateInput, { value: '2020-05', precision: 'month' });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'memory', ...memoryState, currentDay: '2026-09-15'
+  }), { eventDate: '2020-05-01', eventDatePrecision: 'month' });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'memory', ...memoryState, dateInput: { value: '2020-06', precision: 'month' }, currentDay: '2026-09-15'
+  }), { eventDate: '2020-06-01', eventDatePrecision: 'month' });
+
+  const phase = storyPhaseSchema.parse({
+    id: 'phase-mixed', title: 'A chapter', startDate: '2020-05-15', startDatePrecision: 'day',
+    endDate: '2020-06-30', endDatePrecision: 'month', categoryId: null, colorKey: 'neutral',
+    description: null, media: [], sortOrder: 0, ...timestamps
+  });
+  const phaseState = initializeMobileStoryEditorDates({ kind: 'phase', item: phase, defaultDate: '2026-09-15' });
+  assert.deepEqual(phaseState, {
+    dateInput: { value: '2020-05-15', precision: 'day' },
+    endDateInput: { value: '2020-06', precision: 'month' },
+    phaseEndState: 'ended'
+  });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'phase', ...phaseState, currentDay: '2026-09-15'
+  }), {
+    startDate: '2020-05-15', startDatePrecision: 'day',
+    endDate: '2020-06-30', endDatePrecision: 'month'
+  });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'phase', ...phaseState, endDateInput: { value: '2020-06-18', precision: 'day' }, currentDay: '2026-09-15'
+  }), {
+    startDate: '2020-05-15', startDatePrecision: 'day',
+    endDate: '2020-06-18', endDatePrecision: 'day'
+  });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'phase', ...phaseState, phaseEndState: 'ongoing', currentDay: '2026-09-15'
+  }), {
+    startDate: '2020-05-15', startDatePrecision: 'day', endDate: null, endDatePrecision: null
+  });
+
+  const legacy = { ...memory } as any;
+  delete legacy.eventDatePrecision;
+  assert.deepEqual(
+    initializeMobileStoryEditorDates({ kind: 'memory', item: legacy, defaultDate: '2026-09-15' }).dateInput,
+    { value: '2020-05-01', precision: 'day' }
+  );
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'memory', dateInput: { value: '2024-02', precision: 'month' }, endDateInput: null,
+    phaseEndState: 'unknown', currentDay: '2026-09-15'
+  }), { eventDate: '2024-02-01', eventDatePrecision: 'month' });
+
+  const mutation = buildMobileStoryMutation({
+    kind: 'phase', clientId: 'new-phase',
+    values: {
+      title: 'A chapter', startDate: '2020-05-15', startDatePrecision: 'day',
+      endDate: '2020-06-30', endDatePrecision: 'month', categoryId: null,
+      colorKey: 'neutral', description: 'Notes-only edits retain both precisions.'
+    },
+    files: [], mediaOrderIds: [], removedMediaIds: []
+  });
+  assert.deepEqual(mutation, {
+    kind: 'phase',
+    values: {
+      title: 'A chapter', categoryId: null, colorKey: 'neutral',
+      description: 'Notes-only edits retain both precisions.',
+      startDate: '2020-05-15', startDatePrecision: 'day',
+      endDate: '2020-06-30', endDatePrecision: 'month'
+    }
+  });
+  assert.throws(() => buildMobileStoryMutation({
+    kind: 'memory', clientId: 'invalid-memory',
+    values: {
+      title: 'Missing precision', eventDate: '2020-05-01', categoryId: null,
+      colorKey: 'neutral', description: null
+    },
+    files: [], mediaOrderIds: [], removedMediaIds: []
+  }), /specific/);
 });
 
 test('Life Setup selection quota preserves review access while blocking only oversized commits', () => {
@@ -200,7 +342,7 @@ test('Life Setup selection quota preserves review access while blocking only ove
 
 test('coarse phase ranges are checked conservatively for overlap', () => {
   const phases = [
-    { id: 'a', startDate: '2020-01-01', startDatePrecision: 'year' as const, endDate: '2020-12-31', endDatePrecision: 'year' as const },
+    { id: 'a', startDate: '2020-01-01', startDatePrecision: 'month' as const, endDate: '2020-12-31', endDatePrecision: 'month' as const },
     { id: 'b', startDate: '2020-02-01', endDate: '2020-08-01' },
     { id: 'c', startDate: '2020-03-01', endDate: '2020-09-01' }
   ];
@@ -212,7 +354,7 @@ test('coarse phase ranges are checked conservatively for overlap', () => {
   assert.match(result.blockingMessage ?? '', /more than 3 overlapping phases/);
 });
 
-test('coarse and approximate boundaries do not trigger exact dense-boundary rejection', () => {
+test('coarse boundaries do not trigger exact dense-boundary rejection', () => {
   const phases = [
     { id: 'a', startDate: '2020-01-01', endDate: '2020-01-10' },
     { id: 'b', startDate: '2020-01-15', endDate: '2020-01-20' }
@@ -220,8 +362,8 @@ test('coarse and approximate boundaries do not trigger exact dense-boundary reje
   const result = evaluateStoryPhaseRules({
     phases,
     draft: {
-      id: 'c', startDate: '2020-01-01', startDatePrecision: 'year', startDateApproximate: true,
-      endDate: '2020-12-31', endDatePrecision: 'year', endDateApproximate: true
+      id: 'c', startDate: '2020-01-01', startDatePrecision: 'month',
+      endDate: '2020-12-31', endDatePrecision: 'month'
     },
     todayDate: '2025-01-01'
   });
@@ -234,7 +376,7 @@ test('draft schema round-trips precision and dedupes by semantic source date', (
     canonicalId: '22222222-2222-4222-8222-222222222222',
     kind: 'memory' as const,
     title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2019-06', precision: 'month' as const, approximate: true },
+    eventDate: { value: '2019-06', precision: 'month' as const },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const draft = storyIngestionDraftV1Schema.parse({
@@ -261,9 +403,9 @@ test('D1 helpers submit one batch and reject partial statement failures', async 
 
 test('extractor normalization keeps partial, duplicate, relative, and future results explicit', () => {
   const normalized = normalizeProviderOutput({ items: [
-    { kind: 'memory', title: 'Next year', eventDate: { value: '2028', precision: 'year', approximate: false } },
+    { kind: 'memory', title: 'Next year', eventDate: { value: '2028-01', precision: 'month' } },
     { kind: 'memory', title: 'Someday', eventDate: null, issues: ['relative_date_needs_context'] },
-    { kind: 'memory', title: 'Next year', eventDate: { value: '2028', precision: 'year', approximate: false } },
+    { kind: 'memory', title: 'Next year', eventDate: { value: '2028-01', precision: 'month' } },
     { kind: 'invalid' }
   ] }, [], { phases: [], events: [] }, '2026-09-06');
   assert.ok(normalized.issues.includes('partial_extraction'));
@@ -288,7 +430,6 @@ test('provider enablement is fail-closed, off-by-default, and parses boolean run
   assert.equal(resolveStoryIngestionConfig({ enabled: false, geminiApiKey: 'secret' }).enabled, false);
   assert.equal(resolveStoryIngestionConfig({ enabled: 'false', geminiApiKey: 'secret' }).enabled, false);
   // Enabled with API key and valid baseline model is true
-  assert.equal(resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-2.5-flash' }).enabled, true);
   assert.equal(resolveStoryIngestionConfig({ enabled: 'true', geminiApiKey: 'secret', model: 'gemini-3.8-flash' }).enabled, true);
   assert.equal(resolveStoryIngestionConfig({ enabled: '1', geminiApiKey: 'secret' }).enabled, true);
   assert.equal(resolveStoryIngestionConfig({
@@ -303,9 +444,6 @@ test('provider enablement is fail-closed, off-by-default, and parses boolean run
   assert.equal(resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-latest' }).enabled, false);
 
   // Model profiles
-  const config25 = resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-2.5-flash' });
-  assert.deepEqual(config25.extractor.profile.thinkingConfig, { thinkingBudget: 0 });
-
   const config38 = resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-3.8-flash' });
   assert.deepEqual(config38.extractor.profile.thinkingConfig, { thinkingLevel: 'low' });
 
@@ -320,13 +458,13 @@ test('provider enablement is fail-closed, off-by-default, and parses boolean run
   });
 });
 
-test('legacy Story records default to exact dates and invalid end metadata is rejected', () => {
+test('legacy Story records default to day precision and invalid end metadata is rejected', () => {
   const timestamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
   const phase = storyPhaseSchema.parse({ id: 'p', title: 'Phase', startDate: '2020-01-01', endDate: null, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 0, ...timestamps });
   const event = storyEventSchema.parse({ id: 'e', title: 'Memory', eventDate: '2020-01-01', categoryId: null, colorKey: 'neutral', description: null, media: [], ...timestamps });
   assert.equal(phase.startDatePrecision, 'day');
   assert.equal(event.eventDatePrecision, 'day');
-  assert.equal(storyPhaseUpdateSchema.safeParse({ endDate: null, endDateApproximate: true }).success, false);
+  assert.equal(storyPhaseUpdateSchema.safeParse({ endDate: null, endDatePrecision: 'year' }).success, false);
   assert.equal(storyPhaseUpdateSchema.safeParse({ endDate: '2020-01-01', endDatePrecision: null }).success, false);
   assert.equal(storyPhaseUpdateSchema.safeParse({ startDate: '2020-05-01', endDate: '2020-01-01', endDatePrecision: 'day' }).success, false);
 });
@@ -337,7 +475,7 @@ test('clonePlainData safely strips Vue reactive proxies and preserves plain data
     items: [
       {
         id: 'item-1',
-        title: 'Proxy Title', eventDate: { value: '2020', precision: 'year' as const, approximate: true }
+        title: 'Proxy Title', eventDate: { value: '2020-01', precision: 'month' as const }
       }
     ]
   });
@@ -349,7 +487,7 @@ test('clonePlainData safely strips Vue reactive proxies and preserves plain data
       {
         id: 'item-1',
         title: 'Proxy Title',
-        eventDate: { value: '2020', precision: 'year', approximate: true }
+        eventDate: { value: '2020-01', precision: 'month' }
       }
     ]
   });
@@ -358,54 +496,68 @@ test('clonePlainData safely strips Vue reactive proxies and preserves plain data
   assert.equal(cloned.id, 'draft-1');
 });
 
-test('production date field never retains a stale valid year while partial or cleared text is visible', async () => {
-  const model = ref<any>({ value: '1999', precision: 'year', approximate: false });
+test('production date field never retains a stale month while invalid or cleared text is visible', async () => {
+  const model = ref<any>({ value: '1999-09', precision: 'month' });
   const field = createStorySetupDateFieldController(model);
-  for (const [typed, expectedIssue] of [['2', 'Enter a 4-digit year'], ['20', 'Enter a 4-digit year'], ['202', 'Enter a 4-digit year']] as const) {
-    field.onYearInput(typed);
+  for (const typed of ['2', '20', '2020-13'] as const) {
+    field.onDateInput(typed);
     assert.equal(model.value, null);
-    assert.equal(field.localYear.value, typed);
-    assert.equal(field.fieldIssue.value, expectedIssue);
+    assert.equal(field.localMonth.value, typed);
+    assert.equal(field.fieldIssue.value, 'Choose a valid month');
     await tickPromises();
   }
-  field.onYearInput('2020');
-  assert.deepEqual(model.value, { value: '2020', precision: 'year', approximate: false });
-  field.onYearInput('');
+  field.onDateInput('2020-08');
+  assert.deepEqual(model.value, { value: '2020-08', precision: 'month' });
+  field.onDateInput('');
   assert.equal(model.value, null);
   assert.equal(field.fieldIssue.value, null);
 });
 
 test('production date field asks for finer precision and rejects invalid visible dates', async () => {
-  const model = ref<any>({ value: '2020', precision: 'year', approximate: true });
+  const model = ref<any>({ value: '2020-08-12', precision: 'day' });
   const field = createStorySetupDateFieldController(model);
   field.onPrecisionChange('month');
-  assert.equal(model.value, null);
-  assert.equal(field.localMonth.value, '');
-  assert.equal(field.fieldIssue.value, 'Choose a month');
+  assert.deepEqual(model.value, { value: '2020-08', precision: 'month' });
+  assert.equal(field.localMonth.value, '2020-08');
+  assert.equal(field.fieldIssue.value, null);
   await tickPromises();
-  field.onMonthInput('2020-13');
+  field.onDateInput('2020-13');
   assert.equal(model.value, null);
-  assert.equal(field.fieldIssue.value, 'Incomplete month');
-  field.onMonthInput('2020-08');
-  assert.deepEqual(model.value, { value: '2020-08', precision: 'month', approximate: true });
+  assert.equal(field.fieldIssue.value, 'Choose a valid month');
+  field.onDateInput('2020-08');
+  assert.deepEqual(model.value, { value: '2020-08', precision: 'month' });
   await tickPromises();
   field.onPrecisionChange('day');
   assert.equal(model.value, null);
-  assert.equal(field.fieldIssue.value, 'Choose a date');
-  field.onDayInput('2020-02-30');
+  assert.equal(field.fieldIssue.value, 'Choose a day');
+  field.onDateInput('2020-02-30');
   assert.equal(model.value, null);
-  assert.equal(field.fieldIssue.value, 'Incomplete date');
+  assert.equal(field.fieldIssue.value, 'Choose a valid date');
+});
+
+test('switching specificity preserves a known day only while its month stays unchanged', () => {
+  const model = ref<any>({ value: '2020-08-12', precision: 'day' });
+  const field = createStorySetupDateFieldController(model);
+  field.onPrecisionChange('month');
+  field.onPrecisionChange('day');
+  assert.deepEqual(model.value, { value: '2020-08-12', precision: 'day' });
+  field.onPrecisionChange('month');
+  field.onDateInput('2020-09');
+  field.onPrecisionChange('day');
+  assert.equal(model.value, null);
+  assert.equal(field.localMonth.value, '2020-09');
+  assert.equal(field.fieldIssue.value, 'Choose a day');
 });
 
 test('deriveItemSemanticIssues handles duplicate survivor and retains relative warnings', () => {
   const item1: StoryIngestionItem = {
     id: '1', canonicalId: 'c1', kind: 'memory', title: 'Moved to Austin', description: null, categoryId: null,
-    eventDate: { value: '2020-05', precision: 'month', approximate: false },
+    eventDate: { value: '2020-05', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const item2: StoryIngestionItem = {
     id: '2', canonicalId: 'c2', kind: 'memory', title: 'Moved to Austin', description: null, categoryId: null,
-    eventDate: { value: '2020-05', precision: 'month', approximate: false },
+    eventDate: { value: '2020-05', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
 
@@ -448,7 +600,7 @@ test('deriveItemSemanticIssues handles duplicate survivor and retains relative w
   assert.ok(issuesEdited.includes('relative_date_needs_context'));
 });
 
-test('production review reconciliation applies same-length server issues without overwriting a newer edit', () => {
+test('production review reconciliation keeps current issues when a server response predates local edits', () => {
   const serverItem: StoryIngestionItem = {
     id: '24111111-1111-4111-8111-111111111111', canonicalId: '25111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Old server title', description: null, categoryId: null,
@@ -459,11 +611,209 @@ test('production review reconciliation applies same-length server issues without
   const reconciled = reconcileLifeSetupReviewItems({
     localItems: [localItem],
     serverItems: [{ ...serverItem, issues: ['unknown_date', 'relative_date_needs_context'] }],
+    knownItemIds: new Set([serverItem.id]),
     replaceAll: false
   });
   assert.equal(reconciled.items[0]?.title, 'New local title');
   assert.equal(reconciled.items[0]?.included, true);
-  assert.deepEqual(reconciled.items[0]?.issues, ['unknown_date', 'relative_date_needs_context']);
+  assert.deepEqual(reconciled.items[0]?.issues, []);
+  const matching = reconcileLifeSetupReviewItems({
+    localItems: [serverItem],
+    serverItems: [{ ...serverItem, issues: ['unknown_date', 'relative_date_needs_context'] }],
+    knownItemIds: new Set([serverItem.id]),
+    replaceAll: false
+  });
+  assert.deepEqual(matching.items[0]?.issues, ['unknown_date', 'relative_date_needs_context']);
+});
+
+test('production review edit path reactively auto-selects only corrected conflict-free items', async () => {
+  const context: LifeSetupReviewValidationContext = {
+    categories: [], phases: [], events: [], currentDay: '2026-09-15'
+  };
+  const invalidMemory: StoryIngestionItem = {
+    id: 'review-memory', canonicalId: 'canonical-memory', kind: 'memory', title: 'Moved home',
+    description: null, categoryId: null, eventDate: null, startDate: null, endDate: null,
+    phaseEndState: null, included: false, issues: ['unknown_date']
+  };
+  const items = ref<StoryIngestionItem[]>([invalidMemory]);
+  const selectedCount = computed(() => items.value.filter((item) => item.included).length);
+  const conflicts = computed(() => lifeSetupPhaseConflictIds(items.value, context.phases, context.currentDay));
+  assert.equal(selectedCount.value, 0);
+  assert.equal(conflicts.value.size, 0);
+
+  const pendingSave = deferred<StoryIngestionItem[]>();
+  const corrected = applyLifeSetupReviewItemEdit({
+    items: items.value,
+    editedItem: { ...invalidMemory, eventDate: { value: '2020-05', precision: 'month' } },
+    context
+  });
+  items.value = corrected.items;
+  await nextTick();
+  assert.equal(selectedCount.value, 1);
+  assert.equal(items.value[0]?.included, true);
+  assert.deepEqual(items.value[0]?.issues, []);
+  assert.equal(conflicts.value.size, 0);
+
+  pendingSave.resolve([invalidMemory]);
+  const staleResponse = await pendingSave.promise;
+  const reconciled = reconcileLifeSetupReviewItems({
+    localItems: items.value,
+    serverItems: staleResponse,
+    knownItemIds: new Set([invalidMemory.id]),
+    replaceAll: false
+  });
+  assert.equal(reconciled.items[0]?.included, true);
+  assert.deepEqual(reconciled.items[0]?.eventDate, { value: '2020-05', precision: 'month' });
+
+  const invalidPhase: StoryIngestionItem = {
+    id: 'review-phase', canonicalId: 'canonical-phase', kind: 'phase', title: 'College',
+    description: null, categoryId: null, eventDate: null, startDate: null, endDate: null,
+    phaseEndState: 'unknown', included: false, issues: ['unknown_date', 'unknown_phase_end']
+  };
+  const correctedPhase = applyLifeSetupReviewItemEdit({
+    items: [invalidPhase],
+    editedItem: {
+      ...invalidPhase, startDate: { value: '2018-08', precision: 'month' },
+      phaseEndState: 'ongoing'
+    },
+    context
+  });
+  assert.equal(correctedPhase.items[0]?.included, true);
+
+  const manuallyExcluded = { ...items.value[0]!, included: false };
+  const ordinaryEdit = applyLifeSetupReviewItemEdit({
+    items: [manuallyExcluded], editedItem: { ...manuallyExcluded, description: 'A note' }, context
+  });
+  assert.equal(ordinaryEdit.items[0]?.included, false);
+
+  const stillInvalid = applyLifeSetupReviewItemEdit({
+    items: [invalidMemory], editedItem: { ...invalidMemory, title: 'Still missing a date' }, context
+  });
+  assert.equal(stillInvalid.items[0]?.included, false);
+  assert.ok(stillInvalid.items[0]?.issues.includes('unknown_date'));
+});
+
+test('corrected review items stay excluded when prospective selection would conflict', () => {
+  const context: LifeSetupReviewValidationContext = {
+    categories: [], phases: [], events: [], currentDay: '2026-09-15'
+  };
+  const selectedMemory: StoryIngestionItem = {
+    id: 'selected-memory', canonicalId: 'selected-memory-canonical', kind: 'memory', title: 'Moved home',
+    description: null, categoryId: null, eventDate: { value: '2020-05', precision: 'month' },
+    startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+  };
+  const invalidDuplicate: StoryIngestionItem = {
+    ...selectedMemory, id: 'duplicate-memory', canonicalId: 'duplicate-memory-canonical',
+    eventDate: null, included: false, issues: ['unknown_date']
+  };
+  const duplicate = applyLifeSetupReviewItemEdit({
+    items: [selectedMemory, invalidDuplicate],
+    editedItem: { ...invalidDuplicate, eventDate: { value: '2020-05', precision: 'month' } },
+    context
+  });
+  assert.equal(duplicate.items[1]?.included, false);
+  assert.ok(duplicate.automaticSelectionIssues.includes('duplicate_candidate'));
+
+  const existingEvent = storyEventSchema.parse({
+    id: 'existing-memory', title: 'First job', eventDate: '2021-04-01', eventDatePrecision: 'month',
+    categoryId: null, colorKey: 'neutral', description: null, media: [],
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+  });
+  const invalidExistingMatch: StoryIngestionItem = {
+    ...invalidDuplicate, id: 'existing-match', canonicalId: 'existing-match-canonical',
+    title: 'First job'
+  };
+  const existingMatch = applyLifeSetupReviewItemEdit({
+    items: [invalidExistingMatch],
+    editedItem: { ...invalidExistingMatch, eventDate: { value: '2021-04', precision: 'month' } },
+    context: { ...context, events: [existingEvent] }
+  });
+  assert.equal(existingMatch.items[0]?.included, false);
+  assert.ok(existingMatch.items[0]?.issues.includes('possible_existing_duplicate'));
+
+  const selectedPhases = Array.from({ length: 3 }, (_, index): StoryIngestionItem => ({
+    id: `selected-phase-${index}`, canonicalId: `selected-phase-canonical-${index}`,
+    kind: 'phase', title: `Phase ${index}`, description: null, categoryId: null, eventDate: null,
+    startDate: { value: '2020-01', precision: 'month' },
+    endDate: { value: '2020-12', precision: 'month' }, phaseEndState: 'ended',
+    included: true, issues: []
+  }));
+  const invalidFourth: StoryIngestionItem = {
+    id: 'fourth-phase', canonicalId: 'fourth-phase-canonical', kind: 'phase', title: 'Fourth phase',
+    description: null, categoryId: null, eventDate: null, startDate: null, endDate: null,
+    phaseEndState: 'unknown', included: false, issues: ['unknown_date', 'unknown_phase_end']
+  };
+  const fourth = applyLifeSetupReviewItemEdit({
+    items: [...selectedPhases, invalidFourth],
+    editedItem: {
+      ...invalidFourth,
+      startDate: { value: '2020-02', precision: 'month' },
+      endDate: { value: '2020-11', precision: 'month' },
+      phaseEndState: 'ended'
+    },
+    context
+  });
+  assert.equal(fourth.items.at(-1)?.included, false);
+  assert.ok(fourth.automaticSelectionIssues.includes('phase_overlap'));
+});
+
+test('auto-selection checks new conflicts on neighbouring selected phases before a save response', async () => {
+  const context: LifeSetupReviewValidationContext = {
+    categories: [], phases: [], events: [], currentDay: '2026-09-15'
+  };
+  const phase = (id: string, start: string, end: string): StoryIngestionItem => ({
+    id, canonicalId: `canonical-${id}`, kind: 'phase', title: id, description: null,
+    categoryId: null, eventDate: null, startDate: { value: start, precision: 'day' },
+    endDate: { value: end, precision: 'day' }, phaseEndState: 'ended', included: true, issues: []
+  });
+  const first = phase('first', '2020-01-01', '2020-01-02');
+  const neighbour = phase('neighbour', '2020-02-10', '2020-02-11');
+  const corrected = phase('corrected', '2020-03-20', '2020-03-21');
+  const invalid: StoryIngestionItem = {
+    ...corrected, endDate: null, included: false, issues: ['unknown_date']
+  };
+  const items = ref([first, neighbour, invalid]);
+  const conflicts = computed(() => lifeSetupPhaseConflictIds(items.value, context.phases, context.currentDay));
+  const selected = computed(() => items.value.filter((item) => item.included).length);
+  assert.equal(conflicts.value.size, 0);
+  assert.equal(selected.value, 2);
+  const prospectiveConflicts = lifeSetupPhaseConflictIds([first, neighbour, corrected], [], context.currentDay);
+  assert.equal(prospectiveConflicts.has(corrected.canonicalId), false);
+  assert.equal(prospectiveConflicts.has(neighbour.canonicalId), true);
+
+  const result = applyLifeSetupReviewItemEdit({
+    items: items.value, editedItem: { ...corrected, included: false }, context
+  });
+  items.value = result.items;
+  assert.deepEqual(result.automaticSelectionIssues, ['phase_overlap']);
+  assert.equal(selected.value, 2);
+  assert.equal(conflicts.value.size, 0);
+  await nextTick();
+  assert.equal(items.value[2]?.included, false);
+  assert.equal(conflicts.value.size, 0);
+
+  // An explicit selection remains possible, with the resulting conflict
+  // reflected immediately so confirmation cannot bypass review validation.
+  items.value[2]!.included = true;
+  assert.equal(selected.value, 3);
+  assert.equal(conflicts.value.has(neighbour.canonicalId), true);
+});
+
+test('a newer checkbox choice does not briefly restore stale warnings on another item', () => {
+  const first: StoryIngestionItem = {
+    id: '24111111-1111-4111-8111-111111111111', canonicalId: '25111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Moved home', description: null, categoryId: null,
+    eventDate: { value: '2020-01', precision: 'month' }, startDate: null, endDate: null, phaseEndState: null,
+    included: true, issues: []
+  };
+  const second: StoryIngestionItem = { ...first, id: '26111111-1111-4111-8111-111111111111', canonicalId: '27111111-1111-4111-8111-111111111111' };
+  const reconciled = reconcileLifeSetupReviewItems({
+    localItems: [first, { ...second, included: false, issues: [] }],
+    serverItems: [{ ...first, issues: ['duplicate_candidate'] }, { ...second, issues: ['duplicate_candidate'] }],
+    knownItemIds: new Set([first.id, second.id]),
+    replaceAll: false
+  });
+  assert.deepEqual(reconciled.items.map((item) => item.issues), [[], []]);
 });
 
 test('production review reconciliation opens a server-added row and replaces rows for a new draft', () => {
@@ -473,12 +823,36 @@ test('production review reconciliation opens a server-added row and replaces row
     startDate: null, endDate: null, phaseEndState: null, included: false, issues: ['unknown_date']
   };
   const added = { ...first, id: '28111111-1111-4111-8111-111111111111', canonicalId: '29111111-1111-4111-8111-111111111111', title: '' };
-  const merged = reconcileLifeSetupReviewItems({ localItems: [first], serverItems: [first, added], replaceAll: false });
+  const merged = reconcileLifeSetupReviewItems({
+    localItems: [first], serverItems: [first, added], knownItemIds: new Set([first.id]), replaceAll: false
+  });
   assert.equal(merged.items.length, 2);
   assert.equal(merged.newItemId, added.id);
-  const replaced = reconcileLifeSetupReviewItems({ localItems: [first], serverItems: [added], replaceAll: true });
+  const replaced = reconcileLifeSetupReviewItems({
+    localItems: [first], serverItems: [added], knownItemIds: new Set([first.id]), replaceAll: true
+  });
   assert.deepEqual(replaced.items.map((item) => item.id), [added.id]);
   assert.equal(replaced.newItemId, null);
+});
+
+test('review reconciliation does not restore or edit a locally deleted known item from an older save response', () => {
+  const first: StoryIngestionItem = {
+    id: '51111111-1111-4111-8111-111111111111', canonicalId: '52111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'First', description: null, categoryId: null, eventDate: null,
+    startDate: null, endDate: null, phaseEndState: null, included: false, issues: ['unknown_date']
+  };
+  const second: StoryIngestionItem = {
+    ...first,
+    id: '53111111-1111-4111-8111-111111111111', canonicalId: '54111111-1111-4111-8111-111111111111', title: 'Second'
+  };
+  const reconciled = reconcileLifeSetupReviewItems({
+    localItems: [second],
+    serverItems: [first, second],
+    knownItemIds: new Set([first.id, second.id]),
+    replaceAll: false
+  });
+  assert.deepEqual(reconciled.items.map((item) => item.id), [second.id]);
+  assert.equal(reconciled.newItemId, null);
 });
 
 test('Add item request schema requires stable operation identity', () => {
@@ -524,11 +898,17 @@ test('production repository replays Add another with stable server IDs and enfor
   assert.equal(replay.items[0]?.canonicalId, first.items[0]?.canonicalId);
   assert.equal(replay.items[0]?.included, false);
 
+  const operationId2 = '66666666-6666-4666-8666-666666666667';
+  const second = await patchStoryIngestionDraft('user-repo', base.id, { action: 'addItem', expectedRevision: 2, operationId: operationId2, kind: 'phase' }, now);
+  assert.equal(second.items.length, 2);
+  assert.equal(second.items[0]?.kind, 'phase');
+  assert.equal(second.items[1]?.id, first.items[0]?.id);
+
   const fortyItems = Array.from({ length: 40 }, (_, index): StoryIngestionItem => ({
     id: `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     canonicalId: `20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     kind: 'memory', title: `Memory ${index}`, description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: false },
+    eventDate: { value: '2020-01', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: false, issues: []
   }));
   const full = draftFixture({ id: '77777777-7777-4777-8777-777777777777', state: 'review', items: fortyItems });
@@ -545,6 +925,93 @@ test('production repository replays Add another with stable server IDs and enfor
   );
   setDbClientForTesting(null);
   client.close();
+});
+
+test('production review save allows deleting proposals while preserving item identity checks', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const first: StoryIngestionItem = {
+      id: '41111111-1111-4111-8111-111111111111', canonicalId: '42111111-1111-4111-8111-111111111111',
+      kind: 'memory', title: 'First memory', description: null, categoryId: null,
+      eventDate: { value: '2020-01', precision: 'month' },
+      startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+    };
+    const second: StoryIngestionItem = {
+      ...first,
+      id: '43111111-1111-4111-8111-111111111111', canonicalId: '44111111-1111-4111-8111-111111111111',
+      title: 'Second memory'
+    };
+    const base = draftFixture({ state: 'review', items: [first, second] });
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'review-delete-user', '45111111-1111-4111-8111-111111111111', 'review', 1, 'life_setup_text', JSON.stringify(base), base.createdAt, base.createdAt, base.expiresAt]
+    });
+
+    const updated = await patchStoryIngestionDraft('review-delete-user', base.id, {
+      action: 'saveReview', expectedRevision: 1, items: [{ ...second, title: 'Edited second memory' }]
+    }, { now: () => new Date('2026-09-07T12:00:00.000Z') });
+
+    assert.deepEqual(updated.items.map((item) => item.id), [second.id]);
+    assert.equal(updated.items[0]?.title, 'Edited second memory');
+    assert.equal(updated.reviewEditCount, 2);
+    await assert.rejects(
+      patchStoryIngestionDraft('review-delete-user', base.id, {
+        action: 'saveReview', expectedRevision: 2, items: [{ ...second, id: first.id, canonicalId: second.canonicalId }]
+      }, { now: () => new Date('2026-09-07T12:00:00.000Z') }),
+      (reason: any) => reason?.statusCode === 400
+    );
+  } finally {
+    database.close();
+  }
+});
+
+test('production review PATCH and confirmation accept a same-month mixed-precision phase', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const item: StoryIngestionItem = {
+      id: '46111111-1111-4111-8111-111111111111',
+      canonicalId: '47111111-1111-4111-8111-111111111111',
+      kind: 'phase', title: 'Settling in', description: null, categoryId: null,
+      eventDate: null,
+      startDate: { value: '2020-05-15', precision: 'day' },
+      endDate: { value: '2020-05', precision: 'month' },
+      phaseEndState: 'ended', included: true, issues: ['contradictory_dates']
+    };
+    const base = draftFixture({ state: 'review', items: [item] });
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'mixed-precision-user', '48111111-1111-4111-8111-111111111111', 'review', 1, 'life_setup_text', JSON.stringify(base), base.createdAt, base.createdAt, base.expiresAt]
+    });
+    const clock = { now: () => new Date('2026-09-07T12:00:00.000Z') };
+    const reviewed = await patchStoryIngestionDraft('mixed-precision-user', base.id, {
+      action: 'saveReview', expectedRevision: 1, items: [item]
+    }, clock);
+    assert.deepEqual(reviewed.items[0]?.issues, []);
+
+    const receipt = await commitStoryIngestionDraft({
+      userId: 'mixed-precision-user', draftId: base.id, expectedRevision: reviewed.revision,
+      confirmationId: '49111111-1111-4111-8111-111111111111', clock,
+      effects: {
+        invalidateAppDataCache: async () => undefined,
+        invalidateHomeResurfacingCache: async () => undefined,
+        captureAnalyticsEvent: async () => undefined,
+        syncAnalyticsUserProperties: async () => undefined
+      }
+    });
+    assert.deepEqual(receipt.items.map((entry) => entry.canonicalId), [item.canonicalId]);
+    const saved = await database.client.execute({
+      sql: 'SELECT start_date, start_date_precision, end_date, end_date_precision FROM story_phases WHERE id = ?',
+      args: [item.canonicalId]
+    });
+    assert.equal(saved.rows[0]?.start_date, '2020-05-15');
+    assert.equal(saved.rows[0]?.start_date_precision, 'day');
+    assert.equal(saved.rows[0]?.end_date, '2020-05-31');
+    assert.equal(saved.rows[0]?.end_date_precision, 'month');
+  } finally {
+    database.close();
+  }
 });
 
 test('production repository atomically claims and replays one processing attempt', async () => {
@@ -614,7 +1081,7 @@ test('production commit stays authoritative when cache and analytics effects rej
     const item: StoryIngestionItem = {
       id: '14111111-1111-4111-8111-111111111111', canonicalId: '15111111-1111-4111-8111-111111111111',
       kind: 'memory', title: 'Moved home', description: null, categoryId: null,
-      eventDate: { value: '2020', precision: 'year', approximate: true },
+      eventDate: { value: '2020-01', precision: 'month' },
       startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
     };
     const base = draftFixture({ state: 'review', items: [item] });
@@ -656,7 +1123,7 @@ test('production commit atomically loses to an interleaved discard or expiry cle
   const itemFor = (suffix: string): StoryIngestionItem => ({
     id: `14111111-1111-4111-8111-${suffix}`, canonicalId: `15111111-1111-4111-8111-${suffix}`,
     kind: 'memory', title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: true },
+    eventDate: { value: '2020-01', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   });
   const insertReview = async (userId: string, requestId: string, draft: StoryIngestionDraftV1) => {
@@ -724,10 +1191,10 @@ test('production commit atomically loses to an interleaved discard or expiry cle
 test('scoped phase overlap boundary checking permits unaffected edits despite legacy overlaps', () => {
   // Legacy phases with an old 4-way overlap in 2010
   const legacyPhases: StoryPhase[] = [
-    { id: 'l1', title: 'P1', startDate: '2010-01-01', startDatePrecision: 'day', startDateApproximate: false, endDate: '2010-12-31', endDatePrecision: 'day', endDateApproximate: false, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 0, createdAt: '', updatedAt: '' },
-    { id: 'l2', title: 'P2', startDate: '2010-02-01', startDatePrecision: 'day', startDateApproximate: false, endDate: '2010-12-31', endDatePrecision: 'day', endDateApproximate: false, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 1, createdAt: '', updatedAt: '' },
-    { id: 'l3', title: 'P3', startDate: '2010-03-01', startDatePrecision: 'day', startDateApproximate: false, endDate: '2010-12-31', endDatePrecision: 'day', endDateApproximate: false, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 2, createdAt: '', updatedAt: '' },
-    { id: 'l4', title: 'P4', startDate: '2010-04-01', startDatePrecision: 'day', startDateApproximate: false, endDate: '2010-12-31', endDatePrecision: 'day', endDateApproximate: false, categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 3, createdAt: '', updatedAt: '' }
+    { id: 'l1', title: 'P1', startDate: '2010-01-01', startDatePrecision: 'day', endDate: '2010-12-31', endDatePrecision: 'day', categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 0, createdAt: '', updatedAt: '' },
+    { id: 'l2', title: 'P2', startDate: '2010-02-01', startDatePrecision: 'day', endDate: '2010-12-31', endDatePrecision: 'day', categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 1, createdAt: '', updatedAt: '' },
+    { id: 'l3', title: 'P3', startDate: '2010-03-01', startDatePrecision: 'day', endDate: '2010-12-31', endDatePrecision: 'day', categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 2, createdAt: '', updatedAt: '' },
+    { id: 'l4', title: 'P4', startDate: '2010-04-01', startDatePrecision: 'day', endDate: '2010-12-31', endDatePrecision: 'day', categoryId: null, colorKey: 'neutral', description: null, media: [], sortOrder: 3, createdAt: '', updatedAt: '' }
   ];
 
   // A candidate phase in 2024:
@@ -737,10 +1204,8 @@ test('scoped phase overlap boundary checking permits unaffected edits despite le
       id: 'c1',
       startDate: '2024-01-01',
       startDatePrecision: 'day',
-      startDateApproximate: false,
       endDate: '2024-06-01',
-      endDatePrecision: 'day',
-      endDateApproximate: false
+      endDatePrecision: 'day'
     },
     todayDate: '2026-09-07'
   });
@@ -760,7 +1225,7 @@ test('production request reader rejects streamed bodies above the actual byte li
   });
   (event as any).web = { request: new Request('https://example.test/api/story/ingestions/id/process', { method: 'POST', body, duplex: 'half' } as any) };
   await assert.rejects(
-    readBoundedRequestBytes(event, 7, 'Life Setup upload is too large'),
+    readBoundedRequestBytes(event, 7, 'Life Setup submission is too large'),
     (reason: any) => reason?.statusCode === 413
   );
 
@@ -771,7 +1236,7 @@ test('production request reader rejects streamed bodies above the actual byte li
   nodeStream.socket = {};
   const nodeEvent = createEvent(nodeStream, {} as any);
   await assert.rejects(
-    readBoundedRequestBytes(nodeEvent, 7, 'Life Setup upload is too large'),
+    readBoundedRequestBytes(nodeEvent, 7, 'Life Setup submission is too large'),
     (reason: any) => reason?.statusCode === 413
   );
 });
@@ -808,21 +1273,21 @@ test('production multipart parser rejects duplicate, unknown, and mixed source f
   ]), (reason: any) => reason?.statusCode === 400);
 });
 
-test('production extractor counts source separately and accepts a normal five-minute token count', async () => {
+test('production extractor counts source separately and accepts a normal ten-minute token count', async () => {
   const requests: Array<{ url: string; body: any }> = [];
   let reportedUsage: unknown = null;
   const responses = [
-    { totalTokens: 9600 },
+    { totalTokens: 19_200 },
     {
-      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year', approximate: true } }] }) }] } }],
-      usageMetadata: { promptTokenCount: 9700, candidatesTokenCount: 300, thinkingTokenCount: 100 }
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ thought: true, text: 'A thought summary is not response JSON.' }, { text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020-01', precision: 'month' } }] }) }] } }],
+      usageMetadata: { promptTokenCount: 19_300, candidatesTokenCount: 300, thoughtsTokenCount: 100 }
     }
   ];
   const result = await extractStoryDraft({
     source: { kind: 'life_setup_audio', bytes: new Uint8Array([1, 2, 3]), mimeType: 'audio/mp4' },
-    categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: {
-      apiKey: 'test-key', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      apiKey: 'test-key', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async (url, init) => {
         requests.push({ url: String(url), body: JSON.parse(String(init?.body)) });
         return Response.json(responses.shift());
@@ -830,13 +1295,30 @@ test('production extractor counts source separately and accepts a normal five-mi
       onUsage: (usage) => { reportedUsage = usage; }
     }
   });
-  assert.equal(result.tokenCount, 9600);
+  assert.equal(result.tokenCount, 19_200);
   assert.equal(result.items[0]?.title, 'Moved home');
   assert.equal(requests.length, 2);
   assert.equal(requests[0]?.body.contents[0].parts.length, 1);
   assert.equal(requests[0]?.body.contents[0].parts[0].text, undefined);
   assert.equal(requests[1]?.body.contents[0].parts.length, 2);
-  assert.deepEqual(reportedUsage, { promptTokenCount: 9700, candidatesTokenCount: 300, thinkingTokenCount: 100 });
+  assert.deepEqual(requests[1]?.body.generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+  const fields = requests[1]?.body.generationConfig.responseSchema.properties.items.items;
+  assert.ok(fields.required.includes('endDate'));
+  assert.ok(fields.required.includes('phaseEndState'));
+  assert.match(fields.properties.eventDate.properties.value.description, /YYYY-MM/);
+  assert.deepEqual(reportedUsage, { promptTokenCount: 19_300, candidatesTokenCount: 300, thinkingTokenCount: 100 });
+});
+
+test('evaluation searches all matching facts and rejects wrong precision and unknowns', () => {
+  const result = normalizeProviderOutput({ items: [
+    { kind: 'memory', title: 'Austin move', eventDate: { value: '2018-05', precision: 'month' } },
+    { kind: 'memory', title: 'First home', description: 'Bought a condo in Austin', eventDate: { value: '2020-11', precision: 'month' } }
+  ] }, [], { phases: [], events: [] }, '2026-09-07');
+  const expected = { minItems: 1, maxItems: 3, memories: [{ titlePattern: 'Austin|condo', date: '2020-11' }] };
+  assert.equal(evaluateNormalized({ expected }, result).success, true);
+  assert.equal(evaluateNormalized({ expected: { ...expected, memories: [{ ...expected.memories[0]!, date: '2020' }] } }, result).success, false);
+  assert.equal(evaluateNormalized({ expected: { ...expected, memories: [{ ...expected.memories[0]!, date: null }] } }, result).success, false);
+  assert.equal(evaluateNormalized({ expected: { ...expected, memories: [expected.memories[0]!, expected.memories[0]!] } }, result).success, false);
 });
 
 test('production provider adapter bounds responses and sanitizes provider failures', async () => {
@@ -846,8 +1328,8 @@ test('production provider adapter bounds responses and sanitizes provider failur
   );
   const privateSource = 'my private employer and address';
   await assert.rejects(extractStoryDraft({
-    source: { kind: 'life_setup_text', text: privateSource }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
-    config: { apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000, requestFetch: async () => new Response('provider exposed private payload', { status: 429 }) }
+    source: { kind: 'life_setup_text', text: privateSource }, categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
+    config: { apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000, requestFetch: async () => new Response('provider exposed private payload', { status: 429 }) }
   }), (reason: any) => {
     assert.equal(reason?.statusCode, 429);
     assert.equal(reason?.data?.code, 'provider_quota');
@@ -858,9 +1340,9 @@ test('production provider adapter bounds responses and sanitizes provider failur
   let request = 0;
   let usageReported = false;
   await assert.rejects(extractStoryDraft({
-    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: {
-      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async () => request++ === 0
         ? Response.json({ totalTokens: 8 })
         : new Response(new Uint8Array(1024 * 1024 + 1)),
@@ -873,9 +1355,9 @@ test('production provider adapter bounds responses and sanitizes provider failur
 test('production provider adapter shares one deadline, does not retry, and classifies incomplete output', async () => {
   let calls = 0;
   await assert.rejects(extractStoryDraft({
-    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: {
-      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 5,
+      apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 5,
       requestFetch: async (_url, init) => {
         calls += 1;
         if (calls === 1) return Response.json({ totalTokens: 8 });
@@ -890,9 +1372,9 @@ test('production provider adapter shares one deadline, does not retry, and class
   for (const [finishReason, expectedCode] of [['SAFETY', 'refused'], ['MAX_TOKENS', 'truncated']] as const) {
     let request = 0;
     await assert.rejects(extractStoryDraft({
-      source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+      source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
       config: {
-        apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+        apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
         requestFetch: async () => Response.json(request++ === 0 ? { totalTokens: 8 } : { candidates: [{ finishReason }] })
       }
     }), (reason: any) => reason?.data?.code === expectedCode);
@@ -902,49 +1384,56 @@ test('production provider adapter shares one deadline, does not retry, and class
 
 test('production extraction prompt keeps bounded context and an allowed-issue structured schema', async () => {
   const categories = Array.from({ length: 30 }, (_, index) => ({ id: `category-${index}`, label: `Category ${index}`, enabled: true, colorKey: 'neutral' }));
-  const prompt = buildStoryExtractionPrompt(categories as any, '2026-09-07', 'en');
+  const prompt = buildStoryExtractionPrompt(categories as any, '2026-09-07', 'en', '1990-01-01');
   assert.ok(new TextEncoder().encode(prompt).byteLength < STORY_EXTRACTION_CONTEXT_MAX_BYTES);
   assert.match(prompt, /at most 40/i);
+  assert.match(prompt, /Trusted user birth date: 1990-01-01/);
+  assert.match(prompt, /do not create a birth proposal/i);
+  assert.match(prompt, /Treat description as optional, not as a summary field/i);
+  assert.match(prompt, /Set description to null when the narration supplies only what is already represented/i);
   const requests: any[] = [];
   await extractStoryDraft({
     source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: categories as any,
-    existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    existing: { phases: [], events: [] }, birthDate: '1990-01-01', currentDate: '2026-09-07',
     config: {
-      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async (_url, init) => {
         requests.push(JSON.parse(String(init?.body)));
         return Response.json(requests.length === 1 ? { totalTokens: 8 } : {
-          candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved', eventDate: { value: '2020', precision: 'year', approximate: false } }] }) }] } }]
+          candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved', eventDate: { value: '2020-01', precision: 'month' } }] }) }] } }]
         });
       }
     }
   });
-  assert.ok(requests[1].generationConfig.responseSchema.properties.items.items.properties.issues.items.enum.includes('unknown_date'));
+  const itemSchema = requests[1].generationConfig.responseSchema.properties.items.items;
+  assert.ok(itemSchema.properties.issues.items.enum.includes('unknown_date'));
+  assert.match(itemSchema.properties.description.description, /Use null unless the narration gives meaningful context/i);
+  assert.equal('sourceExcerpt' in itemSchema.properties, false);
+  assert.equal('audioTimestampMs' in itemSchema.properties, false);
 });
 
-test('normalizeProviderOutput handles array roots and sanitizes non-finite timestamps', () => {
+test('normalizeProviderOutput handles array roots and empty descriptions', () => {
   const normalized = normalizeProviderOutput([
     {
       kind: 'phase',
       title: 'College',
-      startDate: { value: '2012', precision: 'year', approximate: false },
-      endDate: { value: '2016', precision: 'year', approximate: false },
+      startDate: { value: '2012-01', precision: 'month' },
+      endDate: { value: '2016-12', precision: 'month' },
       phaseEndState: 'ended',
-      audioTimestampMs: -100 // invalid negative timestamp
+      description: '   '
     }
   ], [], { phases: [], events: [] }, '2026-09-07');
 
   assert.equal(normalized.items.length, 1);
   assert.equal(normalized.items[0]?.title, 'College');
   assert.equal(normalized.items[0]?.kind, 'phase');
-  // Audio timestamp is clamped to 0
-  assert.equal(normalized.items[0]?.sourceReference?.audioTimestampMs, 0);
+  assert.equal(normalized.items[0]?.description, null);
 });
 
 test('provider normalization isolates one invalid date and rejects an entirely malformed result', () => {
   const normalized = normalizeProviderOutput({ items: [
-    { kind: 'memory', title: 'Moved home', eventDate: { value: '2020-99', precision: 'month', approximate: false } },
-    { kind: 'memory', title: 'Graduated', eventDate: { value: '2018', precision: 'year', approximate: false } }
+    { kind: 'memory', title: 'Moved home', eventDate: { value: '2020-99', precision: 'month' } },
+    { kind: 'memory', title: 'Graduated', eventDate: { value: '2018-01', precision: 'month' } }
   ] }, [], { phases: [], events: [] }, '2026-09-07');
   assert.equal(normalized.items.length, 2);
   assert.equal(normalized.items[0]?.title, 'Moved home');
@@ -1050,6 +1539,54 @@ test('multi-statement transaction rolls back completely on statement failure', a
   assert.equal(result.rows[0]?.val, 'kept');
 });
 
+test('development Story reset is atomic and scoped to one user', async () => {
+  const db = await productionRepositoryDatabase();
+  try {
+    await db.client.execute(`INSERT INTO user_preferences (user_id,prefs,updated_at) VALUES
+      ('user-1','{"theme":"dark","lifeSetupDismissed":true}','2026-09-07T00:00:00.000Z'),
+      ('user-2','{"theme":"light","lifeSetupDismissed":true}','2026-09-07T00:00:00.000Z')`);
+    await db.client.execute(`INSERT INTO story_phases
+      (id,user_id,title,start_date,start_date_precision,end_date,end_date_precision,color_key,sort_order,created_at,updated_at)
+      VALUES
+      ('phase-1','user-1','First phase','2020-01-01','month',NULL,NULL,'violet',0,'2026-09-07','2026-09-07'),
+      ('phase-2','user-2','Other phase','2021-01-01','month',NULL,NULL,'violet',0,'2026-09-07','2026-09-07')`);
+    await db.client.execute(`INSERT INTO story_events
+      (id,user_id,title,event_date,event_date_precision,category,color_key,created_at,updated_at)
+      VALUES
+      ('event-1','user-1','First memory','2020-01-01','month','none','violet','2026-09-07','2026-09-07'),
+      ('event-2','user-2','Other memory','2021-01-01','month','none','violet','2026-09-07','2026-09-07')`);
+    await db.client.execute(`INSERT INTO story_ingestion_drafts
+      (id,user_id,request_id,state,source_kind,revision,created_at,updated_at,expires_at)
+      VALUES ('11111111-1111-4111-8111-111111111111','user-1','request-1','capturing','life_setup_text',1,
+        '2026-09-07T00:00:00.000Z','2026-09-07T00:00:00.000Z','2026-09-08T00:00:00.000Z')`);
+    await claimStoryIngestionAttempt({
+      userId: 'user-1', draftId: '11111111-1111-4111-8111-111111111111', expectedRevision: 1,
+      attemptId: '22222222-2222-4222-8222-222222222222',
+      sourceKind: 'life_setup_text', contentDigest: 'digest-1', leaseExpiresAt: '2026-09-07T01:00:00.000Z',
+      userDailyLimit: 3, globalDailyLimit: 100, clock: { now: () => new Date('2026-09-07T00:00:00.000Z') }
+    });
+
+    await resetStoryForDevelopment('user-1');
+
+    const userOneCounts = await db.client.execute(`SELECT
+      (SELECT count(*) FROM story_phases WHERE user_id='user-1') AS phases,
+      (SELECT count(*) FROM story_events WHERE user_id='user-1') AS events,
+      (SELECT count(*) FROM story_ingestion_drafts WHERE user_id='user-1') AS drafts,
+      (SELECT count(*) FROM story_ingestion_attempts WHERE user_id='user-1') AS attempts`);
+    assert.deepEqual(userOneCounts.rows[0], { phases: 0, events: 0, drafts: 0, attempts: 0 });
+
+    const otherUserCounts = await db.client.execute(`SELECT
+      (SELECT count(*) FROM story_phases WHERE user_id='user-2') AS phases,
+      (SELECT count(*) FROM story_events WHERE user_id='user-2') AS events`);
+    assert.deepEqual(otherUserCounts.rows[0], { phases: 1, events: 1 });
+
+    const preferences = await db.client.execute(`SELECT prefs FROM user_preferences WHERE user_id='user-1'`);
+    assert.deepEqual(JSON.parse(String(preferences.rows[0]?.prefs)), { theme: 'dark', lifeSetupDismissed: false });
+  } finally {
+    db.close();
+  }
+});
+
 test('production repository enforces receipt expiry and preserves committed terminal state', async () => {
   const client = createClient({ url: ':memory:' });
   await client.execute(expectedSchema.story_ingestion_drafts.createSql);
@@ -1080,7 +1617,7 @@ test('production repository enforces receipt expiry and preserves committed term
 test('life setup synthetic evaluation corpus contains 12 diverse narratives with structured criteria', () => {
   const corpusPath = resolve(process.cwd(), 'tests/fixtures/life-setup-eval-corpus.json');
   const corpus = JSON.parse(readFileSync(corpusPath, 'utf-8'));
-  assert.equal(corpus.version, 1);
+  assert.equal(corpus.version, 4);
   assert.equal(corpus.narratives.length, 12);
 
   const categories = new Set(corpus.narratives.map((n: any) => n.category));
@@ -1106,7 +1643,7 @@ test('life setup synthetic evaluation corpus contains 12 diverse narratives with
   }
 });
 
-test('production recorder auto-stops once at five minutes and excludes paused time', async () => {
+test('production recorder auto-stops once at ten minutes and excludes paused time', async () => {
   const fake = fakeRecorder();
   let now = 0;
   const controller = recorderController(fake, { now: () => now, setInterval: () => 1, clearInterval: () => undefined });
@@ -1117,11 +1654,11 @@ test('production recorder auto-stops once at five minutes and excludes paused ti
   await controller.pause();
   now = 240_000;
   await controller.resume();
-  now = 420_000;
+  now = 720_000;
   controller.advanceClock();
   await tickPromises();
   assert.equal(fake.calls.stop, 1);
-  assert.equal(controller.elapsedMs.value, 300_000);
+  assert.equal(controller.elapsedMs.value, 600_000);
   assert.equal(controller.status.value, 'stopped');
 });
 
@@ -1232,7 +1769,7 @@ test('production Add another flushes the pending local review before adding a ro
   const item: StoryIngestionItem = {
     id: '31111111-1111-4111-8111-111111111111', canonicalId: '32111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Original title', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: false },
+    eventDate: { value: '2020-01', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const actions: string[] = [];
@@ -1267,11 +1804,133 @@ test('production Add another flushes the pending local review before adding a ro
   assert.equal(updated?.items.length, 2);
 });
 
+test('Save for later flushes explicit review edits even when no debounce timer remains', async () => {
+  const item: StoryIngestionItem = {
+    id: '31111111-1111-4111-8111-111111111111', canonicalId: '32111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Original', description: null, categoryId: null,
+    eventDate: { value: '2020-01', precision: 'month' }, startDate: null, endDate: null,
+    phaseEndState: null, included: true, issues: []
+  };
+  const edited = { ...item, title: 'Edited' };
+  let saves = 0;
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (_url, options): Promise<any> => {
+      assert.equal((options?.body as any).action, 'saveReview');
+      saves += 1;
+      return draftFixture({ revision: 2, state: 'review', items: [edited] });
+    } }
+  });
+  setup.draft.value = draftFixture({ state: 'review', items: [item] });
+  setup.open.value = true;
+  await setup.flushReview([edited]);
+  assert.equal(setup.draft.value?.items[0]?.title, 'Edited');
+  await setup.flushReview([edited]);
+  assert.equal(saves, 1);
+});
+
+test('audio retry on another device opens the saved review without requiring local audio', async () => {
+  const requests: string[] = [];
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (_url, options): Promise<any> => {
+      requests.push(String(options?.method ?? 'GET'));
+      return draftFixture({ revision: 3, state: 'review', sourceKind: 'life_setup_audio' });
+    } }
+  });
+  setup.draft.value = draftFixture({ sourceKind: 'life_setup_audio' });
+  setup.open.value = true;
+  assert.equal(await setup.processSource(), true);
+  assert.equal(setup.draft.value?.state, 'review');
+  assert.equal(setup.error.value, null);
+  assert.equal(setup.processing.value, false);
+  assert.deepEqual(requests, ['GET']);
+  setup.closeFlow();
+});
+
+test('missing local audio offers a status check rather than an impossible processing retry', async () => {
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (): Promise<any> => draftFixture({ sourceKind: 'life_setup_audio' }) }
+  });
+  setup.draft.value = draftFixture({ sourceKind: 'life_setup_audio' });
+  setup.open.value = true;
+  assert.equal(await setup.processSource(), false);
+  assert.equal(setup.statusCheckAvailable.value, true);
+  assert.match(setup.error.value ?? '', /device/);
+  assert.equal(setup.processing.value, false);
+  setup.closeFlow();
+});
+
+test('remote draft changes preserve local input until explicitly reloaded', async () => {
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (): Promise<any> => draftFixture({ revision: 3, state: 'review', sourceKind: 'life_setup_audio' }) }
+  });
+  setup.draft.value = draftFixture();
+  setup.open.value = true;
+  setup.typedText.value = 'Unsaved local story';
+  await setup.checkForRemoteChanges();
+  assert.equal(setup.conflict.value, true);
+  assert.equal(setup.draft.value?.revision, 1);
+  assert.equal(setup.typedText.value, 'Unsaved local story');
+  assert.equal(await setup.processSource(), false);
+  await setup.reloadLatest();
+  assert.equal(setup.conflict.value, false);
+  assert.equal(setup.draft.value?.state, 'review');
+  assert.equal(setup.typedText.value, '');
+  assert.equal(setup.sourceKind.value, 'life_setup_audio');
+  setup.closeFlow();
+});
+
+test('remote status reads cannot conflict with a draft that advanced locally while awaiting the response', async () => {
+  const response = deferred<StoryIngestionDraftV1>();
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (): Promise<any> => response.promise }
+  });
+  setup.draft.value = draftFixture();
+  setup.open.value = true;
+  const pending = setup.checkForRemoteChanges();
+  setup.draft.value = draftFixture({ revision: 3 });
+  response.resolve(draftFixture({ revision: 2 }));
+  await pending;
+  assert.equal(setup.conflict.value, false);
+  assert.equal(setup.draft.value?.revision, 3);
+  setup.closeFlow();
+});
+
+test('Reload latest drops a queued stale edit before Save for later', async () => {
+  const item: StoryIngestionItem = {
+    id: '31111111-1111-4111-8111-111111111111', canonicalId: '32111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Original', description: null, categoryId: null,
+    eventDate: { value: '2020-01', precision: 'month' }, startDate: null, endDate: null,
+    phaseEndState: null, included: true, issues: []
+  };
+  let writes = 0;
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (_url, options): Promise<any> => {
+      if (options?.method === 'PATCH') writes += 1;
+      return draftFixture({ revision: 2, state: 'review', items: [{ ...item, title: 'Latest' }] });
+    } }
+  });
+  setup.draft.value = draftFixture({ state: 'review', items: [item] });
+  setup.open.value = true;
+  setup.conflict.value = true;
+  setup.scheduleReviewSave([{ ...item, title: 'Stale local edit' }]);
+  await setup.reloadLatest();
+  assert.equal(setup.conflict.value, false);
+  await setup.flushReview(setup.draft.value?.items);
+  assert.equal(writes, 0);
+  setup.closeFlow();
+});
+
 test('production Add and confirm stop after their owning flow closes during a queued save', async () => {
   const item: StoryIngestionItem = {
     id: '36111111-1111-4111-8111-111111111111', canonicalId: '37111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Edited locally', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: false },
+    eventDate: { value: '2020-01', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   for (const operation of ['add', 'commit'] as const) {
@@ -1328,6 +1987,7 @@ test('production submission locks double clicks and reuses one attempt after tra
   setup.draft.value = draftFixture();
   setup.open.value = true;
   setup.typedText.value = 'Moved in 2020';
+  setup.sourceKind.value = 'life_setup_text';
   const first = setup.processSource();
   const duplicate = await setup.processSource();
   assert.equal(duplicate, false);
@@ -1347,8 +2007,8 @@ test('production controller polls an already-processing draft only after opening
   const api = {
     async fetchApi(url: string) {
       if (url.endsWith('/capabilities')) return {
-        available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
-        audioMaxDurationMs: 300_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
+        available: true, textMaxLength: 12_000, audioMaxBytes: 14 * 1024 * 1024,
+        audioMaxDurationMs: 600_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
       };
       draftReads += 1;
       return draftReads === 1 ? processing : review;
@@ -1379,6 +2039,7 @@ test('production controller recovers a dropped process response through owner st
   setup.draft.value = draftFixture();
   setup.open.value = true;
   setup.typedText.value = 'Moved in 2020';
+  setup.sourceKind.value = 'life_setup_text';
   assert.equal(await setup.processSource(), true);
   assert.equal(processCalls, 1);
   assert.equal(draftReads, 1);
@@ -1394,8 +2055,8 @@ test('production controller exits a disconnected processing lease into manual st
   const api = {
     async fetchApi(url: string) {
       if (url.endsWith('/capabilities')) return {
-        available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
-        audioMaxDurationMs: 300_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
+        available: true, textMaxLength: 12_000, audioMaxBytes: 14 * 1024 * 1024,
+        audioMaxDurationMs: 600_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
       };
       if (!connected && clock > 0) throw new Error('offline');
       return clock === 0 ? processing : failed;
@@ -1440,7 +2101,7 @@ test('production controller persists a dropped commit identity and reloads the o
   const item: StoryIngestionItem = {
     id: '21111111-1111-4111-8111-111111111111', canonicalId: '22111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: true },
+    eventDate: { value: '2020-01', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const confirmationId = '23111111-1111-4111-8111-111111111111';
@@ -1471,7 +2132,7 @@ test('production controller persists a dropped commit identity and reloads the o
   const reloaded = useStoryLifeSetup({
     user: ref({ id: 'user-1' }), recoveryStore, registerLifecycle: false,
     api: { fetchApi: async (url) => url.endsWith('/capabilities')
-      ? { available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024, audioMaxDurationMs: 300_000, activeDraft: null }
+      ? { available: true, textMaxLength: 12_000, audioMaxBytes: 14 * 1024 * 1024, audioMaxDurationMs: 600_000, activeDraft: null }
       : committed },
     onCommitted: (ids) => { callbacks += 1; assert.deepEqual(ids, [item.canonicalId]); }
   });
@@ -1491,8 +2152,8 @@ test('production controller recovers a committed receipt once on reload', async 
   const committed = draftFixture({ revision: 4, state: 'committed', receipt });
   let committedCallbacks = 0;
   const capabilities = {
-    available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
-    audioMaxDurationMs: 300_000, activeDraft: null
+    available: true, textMaxLength: 12_000, audioMaxBytes: 14 * 1024 * 1024,
+    audioMaxDurationMs: 600_000, activeDraft: null
   };
   const stored = new Map<string, string>();
   stored.set('all-my-days:life-setup-commit:v1:user-1', JSON.stringify({ draftId: committed.id, id: receipt.confirmationId }));
@@ -1521,7 +2182,7 @@ test('production controller reads nested H3 conflict status and affected item ID
   const item = {
     id: '21111111-1111-4111-8111-111111111111', canonicalId: '22111111-1111-4111-8111-111111111111',
     kind: 'memory' as const, title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year' as const, approximate: true },
+    eventDate: { value: '2020-01', precision: 'month' as const },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const fetchError = {
@@ -1560,7 +2221,7 @@ test('Life Setup keeps the same draft and confirmation identity across quota rec
   const item: StoryIngestionItem = {
     id: '61111111-1111-4111-8111-111111111111', canonicalId: '62111111-1111-4111-8111-111111111111',
     kind: 'memory', title: 'Moved home', description: null, categoryId: null,
-    eventDate: { value: '2020', precision: 'year', approximate: true },
+    eventDate: { value: '2020-01', precision: 'month' },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
   const confirmationId = '63111111-1111-4111-8111-111111111111';

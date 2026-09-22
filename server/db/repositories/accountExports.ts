@@ -383,9 +383,8 @@ async function* phaseRows(
     for (const row of rows) {
       yield exportStoryPhaseSchema.parse({
         id: row.id, title: row.title, description: row.description, startDate: row.startDate,
-        startDatePrecision: row.startDatePrecision, startDateApproximate: Boolean(row.startDateApproximate),
-        endDate: row.endDate, endDatePrecision: row.endDatePrecision,
-        endDateApproximate: Boolean(row.endDateApproximate), categoryId: row.categoryId,
+        startDatePrecision: row.startDatePrecision,
+        endDate: row.endDate, endDatePrecision: row.endDatePrecision, categoryId: row.categoryId,
         categoryUnresolved: Boolean(row.categoryId && !knownCategoryIds.has(row.categoryId)),
         color: row.colorKey, order: row.sortOrder, mediaIds: await storyMediaIds(userId, 'phase', row.id),
         createdAt: row.createdAt, updatedAt: row.updatedAt
@@ -415,7 +414,7 @@ async function* eventRows(
     for (const row of rows) {
       yield exportStoryEventSchema.parse({
         id: row.id, title: row.title, description: row.description, date: row.eventDate,
-        datePrecision: row.eventDatePrecision, dateApproximate: Boolean(row.eventDateApproximate),
+        datePrecision: row.eventDatePrecision,
         categoryId: row.categoryId,
         categoryUnresolved: Boolean(row.categoryId && !knownCategoryIds.has(row.categoryId)),
         legacyCategory: row.category, color: row.colorKey,

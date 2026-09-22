@@ -230,6 +230,7 @@ const props = defineProps<{
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
   exampleMode?: boolean;
+  showBirthMarker?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -801,7 +802,7 @@ const leftCardMaxLeftPx = (width: number) => centerlineX.value - spineOuterGapPx
 const rightCardMinLeftPx = () => centerlineX.value + spineOuterGapPx.value;
 const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
   return sectionLayouts.value.flatMap((layout) => {
-    const isBirthBoundary = layout.section.startDate === props.birthDate;
+    const isBirthBoundary = props.showBirthMarker !== false && layout.section.startDate === props.birthDate;
     const isDecadeBoundary = props.sectionMode !== 'calendar'
       || (layout.section.startYear % 10 === 0 && layout.section.startDate === `${layout.section.startYear}-01-01`);
     if (!isBirthBoundary && !isDecadeBoundary) return [];
@@ -950,8 +951,8 @@ const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const metadata = typeof phase === 'string' ? {} : phase;
   const effectiveEndDate = endDate ?? nowKey.value;
   const durationIsExact = typeof phase === 'string'
-    || (isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-      && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate })));
+    || (isExactStoryAnniversary({ precision: phase.startDatePrecision })
+      && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision })));
   const durationLabel = durationIsExact ? formatStoryPhaseDurationLabel(startDate, effectiveEndDate) : '';
   return durationLabel === '<1M'
     ? formatStoryPhaseRangeLabel(startDate, endDate, metadata)
@@ -1699,8 +1700,7 @@ const setMarkerHover = (phaseId: string | null) => {
 };
 const eventDateLabel = (event: StoryEvent) => formatStoryDate({
   date: event.eventDate,
-  precision: event.eventDatePrecision,
-  approximate: event.eventDateApproximate
+  precision: event.eventDatePrecision
 });
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);

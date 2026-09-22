@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { focusStoryInvalidField } from '~/utils/focusStoryInvalidField';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { projectStoryDate, storyDateInputSchema, storyDateValueFromProjection, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
-import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
+import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
@@ -26,13 +27,18 @@ type PhaseFormPayload = {
   title: string;
   startDate: string;
   startDatePrecision: StoryDatePrecision;
-  startDateApproximate: boolean;
   endDate: string | null;
   endDatePrecision: StoryDatePrecision | null;
-  endDateApproximate: boolean;
   categoryId: string | null;
   colorKey: string;
   description: string | null;
+};
+
+type DraftPhaseEndState = 'ongoing' | 'ended' | 'unknown';
+type PhaseDraftFormPayload = Omit<PhaseFormPayload, 'startDate' | 'startDatePrecision'> & {
+  startDate: string | null;
+  startDatePrecision: StoryDatePrecision | null;
+  phaseEndState: DraftPhaseEndState;
 };
 
 type PhoneSession = {
@@ -46,13 +52,26 @@ type PhoneSession = {
 
 const props = defineProps<{
   open: boolean;
-  mode: 'create' | 'edit';
+  mode: 'create' | 'edit' | 'draft';
   phase?: StoryPhase | null;
   defaultStartDate?: string | null;
+  defaultDraft?: {
+    title?: string;
+    startDate?: string | null;
+    startDatePrecision?: StoryDatePrecision;
+    endDate?: string | null;
+    endDatePrecision?: StoryDatePrecision | null;
+    phaseEndState?: DraftPhaseEndState;
+    categoryId?: string | null;
+    colorKey?: string;
+    description?: string | null;
+  } | null;
   phases: StoryPhase[];
   usedCategoryIds?: string[];
   saving?: boolean;
   submitError?: string | null;
+  allowKindChange?: boolean;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -61,6 +80,7 @@ const emit = defineEmits<{
     id?: string;
     create?: PhaseFormPayload;
     patch?: Partial<PhaseFormPayload>;
+    draft?: PhaseDraftFormPayload;
     addMediaFiles?: File[];
     phoneDraftId?: string | null;
     close?: boolean;
@@ -69,6 +89,7 @@ const emit = defineEmits<{
   delete: [id: string];
   'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
   'category-deleted': [categoryId: string];
+  'change-kind': [kind: 'memory', draft: PhaseDraftFormPayload];
 }>();
 
 const open = computed({
@@ -80,13 +101,12 @@ const { storyCategories } = useUserPreferences();
 const title = ref('');
 const startDate = ref('');
 const startDatePrecision = ref<StoryDatePrecision>('day');
-const startDateApproximate = ref(false);
 const endDate = ref<string>('');
 const endDatePrecision = ref<StoryDatePrecision>('day');
-const endDateApproximate = ref(false);
 const startDateInput = ref<StoryDateInput | null>(null);
 const endDateInput = ref<StoryDateInput | null>(null);
 const isOngoing = ref(false);
+const draftPhaseEndState = ref<DraftPhaseEndState>('unknown');
 const categoryId = ref<string | null>(null);
 const colorKey = ref('violet');
 const description = ref<string>('');
@@ -106,6 +126,7 @@ const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
 const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
+const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
@@ -126,7 +147,8 @@ onBeforeUnmount(() => {
 });
 
 const existingMedia = computed(() => liveMedia.value ?? props.phase?.media ?? []);
-const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
+const hasMediaRail = computed(() => props.mode !== 'draft'
+  && (existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0));
 const resolvedCategoryColorKey = computed(() => (
   categoryId.value ? storyCategoryColorKey(storyCategories.value, categoryId.value, colorKey.value) : 'neutral'
 ));
@@ -144,10 +166,8 @@ const phasePayloadSignature = (payload: PhaseFormPayload | null) => (
         payload.title,
         payload.startDate,
         payload.startDatePrecision,
-        payload.startDateApproximate,
         payload.endDate,
         payload.endDatePrecision,
-        payload.endDateApproximate,
         payload.categoryId,
         payload.colorKey,
         payload.description
@@ -185,9 +205,11 @@ const modalShellClass = computed(() => (
     : 'grid w-full grid-cols-1 gap-0 md:grid-cols-[27rem] md:items-start'
 ));
 const coreSurfaceClass = computed(() => (
-  hasMediaRail.value
-    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
-    : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+  props.mode === 'draft'
+    ? 'flex h-[min(78dvh,36rem)] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    : hasMediaRail.value
+      ? 'relative z-10 flex max-h-[78dvh] flex-col overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+      : 'flex max-h-[78dvh] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 
@@ -195,7 +217,18 @@ const encodeFileId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().to
 const formKey = computed(() => (
   props.mode === 'edit'
     ? `edit:${props.phase?.id ?? 'pending'}`
-    : `create:${props.defaultStartDate ?? ''}`
+    : [
+        props.mode,
+        props.defaultStartDate ?? '',
+        props.defaultDraft?.title ?? '',
+        props.defaultDraft?.startDate ?? '',
+        props.defaultDraft?.startDatePrecision ?? '',
+        props.defaultDraft?.endDate ?? '',
+        props.defaultDraft?.endDatePrecision ?? '',
+        props.defaultDraft?.phaseEndState ?? '',
+        props.defaultDraft?.categoryId ?? '',
+        props.defaultDraft?.description ?? ''
+      ].join(':')
 ));
 const draftMediaKind = (file: File): MediaKind | null => {
   const type = (file.type || '').toLowerCase();
@@ -258,8 +291,7 @@ const setAutoEndDateForStart = (startKey: string) => {
   isApplyingAutoEndDate = true;
   endDate.value = nextEndDate;
   endDatePrecision.value = 'day';
-  endDateApproximate.value = false;
-  endDateInput.value = { value: nextEndDate, precision: 'day', approximate: false };
+  endDateInput.value = { value: nextEndDate, precision: 'day' };
   lastAutoEndDate.value = nextEndDate;
   queueMicrotask(() => {
     isApplyingAutoEndDate = false;
@@ -296,7 +328,7 @@ watch(
       && !!phoneSession.value
       && phoneSession.value.targetId === targetId
       && Date.now() < phoneSession.value.expiresAt;
-    phoneDraftId.value = shouldPreservePhoneSession ? phoneDraftId.value : encodeFileId();
+    phoneDraftId.value = props.mode === 'draft' ? null : shouldPreservePhoneSession ? phoneDraftId.value : encodeFileId();
     phoneDraftMedia.value = [];
     if (!shouldPreservePhoneSession) {
       phoneSession.value = null;
@@ -310,19 +342,16 @@ watch(
       title.value = props.phase.title;
       startDate.value = phaseStartDate;
       startDatePrecision.value = props.phase.startDatePrecision;
-      startDateApproximate.value = props.phase.startDateApproximate;
-      startDateInput.value = { value: storyDateValueFromProjection(phaseStartDate, props.phase.startDatePrecision), precision: props.phase.startDatePrecision, approximate: props.phase.startDateApproximate };
+      startDateInput.value = { value: storyDateValueFromProjection(phaseStartDate, props.phase.startDatePrecision), precision: props.phase.startDatePrecision };
       if (props.phase.endDate) {
         endDate.value = props.phase.endDate;
         endDatePrecision.value = props.phase.endDatePrecision ?? 'day';
-        endDateApproximate.value = props.phase.endDateApproximate;
-        endDateInput.value = { value: storyDateValueFromProjection(endDate.value, endDatePrecision.value), precision: endDatePrecision.value, approximate: endDateApproximate.value };
+        endDateInput.value = { value: storyDateValueFromProjection(endDate.value, endDatePrecision.value), precision: endDatePrecision.value };
         isOngoing.value = false;
       } else {
         endDate.value = defaultEndDateForStart(phaseStartDate);
         endDatePrecision.value = 'day';
-        endDateApproximate.value = false;
-        endDateInput.value = { value: endDate.value, precision: 'day', approximate: false };
+        endDateInput.value = { value: endDate.value, precision: 'day' };
         isOngoing.value = ongoingAllowedForStart(phaseStartDate);
       }
       lastAutoEndDate.value = null;
@@ -333,14 +362,37 @@ watch(
         lastEmittedPhaseSignature = phasePayloadSignature(buildPhasePayload());
         isApplyingPhaseState = false;
       });
+    } else if (props.mode === 'draft') {
+      const draftStartDate = props.defaultDraft?.startDate;
+      const startIsValid = dateKeySchema.safeParse(draftStartDate).success;
+      title.value = props.defaultDraft?.title?.trim() ?? '';
+      startDate.value = startIsValid ? draftStartDate! : '';
+      startDatePrecision.value = props.defaultDraft?.startDatePrecision ?? 'day';
+      startDateInput.value = startIsValid
+        ? { value: storyDateValueFromProjection(startDate.value, startDatePrecision.value), precision: startDatePrecision.value }
+        : null;
+      draftPhaseEndState.value = props.defaultDraft?.phaseEndState ?? 'unknown';
+      const draftEndDate = props.defaultDraft?.endDate;
+      const endIsValid = dateKeySchema.safeParse(draftEndDate).success;
+      endDate.value = endIsValid ? draftEndDate! : '';
+      endDatePrecision.value = props.defaultDraft?.endDatePrecision ?? 'day';
+      endDateInput.value = endIsValid
+        ? { value: storyDateValueFromProjection(endDate.value, endDatePrecision.value), precision: endDatePrecision.value }
+        : null;
+      isOngoing.value = draftPhaseEndState.value === 'ongoing';
+      lastAutoEndDate.value = null;
+      categoryId.value = props.defaultDraft?.categoryId ?? null;
+      colorKey.value = props.defaultDraft?.colorKey ?? 'neutral';
+      description.value = props.defaultDraft?.description?.trim() ?? '';
+      queueMicrotask(() => {
+        isApplyingPhaseState = false;
+      });
     } else {
       title.value = '';
       startDate.value = todayKey();
       startDatePrecision.value = 'day';
-      startDateApproximate.value = false;
       endDatePrecision.value = 'day';
-      endDateApproximate.value = false;
-      startDateInput.value = { value: startDate.value, precision: 'day', approximate: false };
+      startDateInput.value = { value: startDate.value, precision: 'day' };
       isOngoing.value = true;
       setAutoEndDateForStart(startDate.value);
       categoryId.value = null;
@@ -363,14 +415,39 @@ const schema = z.object({
   return data.endDate >= data.startDate;
 }, { message: 'End date must be on/after start date' });
 
-const titleInvalid = computed(() => didAttemptSubmit.value && title.value.trim().length === 0);
+const formRoot = ref<HTMLElement | null>(null);
+const showRequiredErrors = computed(() => didAttemptSubmit.value);
+const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim().length === 0);
+const startDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(startDateInput.value).success);
+const endDateInvalid = computed(() => showRequiredErrors.value
+  && (props.mode === 'draft' ? draftPhaseEndState.value === 'ended' : !isOngoing.value)
+  && !storyDateInputSchema.safeParse(endDateInput.value).success);
+const phaseEndStateInvalid = computed(() => props.mode === 'draft' && showRequiredErrors.value && draftPhaseEndState.value === 'unknown');
 const canUseOngoingForStart = computed(() => ongoingAllowedForStart(startDate.value));
+const phaseHasNoEnd = computed(() => props.mode === 'draft'
+  ? draftPhaseEndState.value !== 'ended'
+  : isOngoing.value);
 
 const phaseRuleEvaluation = computed(() => {
+  if (props.mode === 'draft') {
+    const parsedStart = storyDateInputSchema.safeParse(startDateInput.value);
+    const parsedEnd = draftPhaseEndState.value === 'ended'
+      ? storyDateInputSchema.safeParse(endDateInput.value)
+      : null;
+    if (!parsedStart.success || (parsedEnd && !parsedEnd.success)) {
+      return { blockingMessage: null, advisoryMessage: null, durationDays: null };
+    }
+    return evaluateStoryPhaseDateRules({
+      startDate: projectStoryDate(parsedStart.data, 'start'),
+      startDatePrecision: parsedStart.data.precision,
+      endDate: parsedEnd?.success ? projectStoryDate(parsedEnd.data, 'end', todayKey()) : null,
+      endDatePrecision: parsedEnd?.success ? parsedEnd.data.precision : null
+    }, todayKey());
+  }
   const parsed = schema.safeParse({
     title: title.value.trim(),
     startDate: startDate.value,
-    endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
+    endDate: phaseHasNoEnd.value ? null : (endDate.value ? endDate.value : null)
   });
   if (!parsed.success) {
     return {
@@ -387,19 +464,19 @@ const phaseRuleEvaluation = computed(() => {
       id: props.mode === 'edit' ? (props.phase?.id ?? null) : null,
       startDate: parsed.data.startDate,
       startDatePrecision: startDatePrecision.value,
-      startDateApproximate: startDateApproximate.value,
       endDate: parsed.data.endDate,
-      endDatePrecision: parsed.data.endDate ? endDatePrecision.value : null,
-      endDateApproximate: parsed.data.endDate ? endDateApproximate.value : false
+      endDatePrecision: parsed.data.endDate ? endDatePrecision.value : null
     },
     todayDate: todayKey()
   });
 });
 
-const visibleError = computed(() => error.value ?? props.submitError ?? phaseRuleEvaluation.value.blockingMessage);
+const visibleError = computed(() => error.value ?? props.submitError
+  ?? (props.mode !== 'draft' || didAttemptSubmit.value ? phaseRuleEvaluation.value.blockingMessage : null));
 const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
 
 const onFilesPicked = (event: Event) => {
+  if (props.mode === 'draft') return;
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
   input.value = '';
@@ -576,6 +653,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!force && hasPackedToken && existingSession && existingSession.targetTitle === targetTitle && existingSession.targetId === targetId && Date.now() < existingSession.expiresAt - 10_000) return;
 
   phoneSessionCreating.value = true;
+  phoneSessionError.value = null;
   try {
     const res = await appApi.fetchApi<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
       method: 'POST',
@@ -616,13 +694,15 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
     }
     startPhonePolling();
   } catch (err: any) {
-    toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+    const errorMsg = err?.statusMessage || err?.data?.statusMessage || err?.data?.message || err?.message || 'Failed to create phone upload link';
+    phoneSessionError.value = errorMsg;
   } finally {
     phoneSessionCreating.value = false;
   }
 }
 
 function openPhoneUploadDialog() {
+  phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
 }
@@ -746,7 +826,7 @@ const discardPhoneDraft = async () => {
 };
 
 watch(isOngoing, (v) => {
-  if (isApplyingPhaseState) return;
+  if (isApplyingPhaseState || props.mode === 'draft') return;
   if (v) {
     if (!ongoingAllowedForStart(startDate.value)) {
       isOngoing.value = false;
@@ -762,8 +842,13 @@ watch(isOngoing, (v) => {
   }
 });
 
+watch(draftPhaseEndState, (state) => {
+  if (props.mode !== 'draft') return;
+  isOngoing.value = state === 'ongoing';
+});
+
 watch(startDate, (value, previousValue) => {
-  if (isApplyingPhaseState || !dateKeySchema.safeParse(value).success) return;
+  if (isApplyingPhaseState || props.mode === 'draft' || !dateKeySchema.safeParse(value).success) return;
   if (previousValue === value) return;
   const clampedValue = clampDateKeyToToday(value);
   if (clampedValue && clampedValue !== value) {
@@ -778,7 +863,6 @@ watch(startDateInput, (input) => {
   if (!parsed.success) { startDate.value = ''; return; }
   startDate.value = projectStoryDate(parsed.data, 'start');
   startDatePrecision.value = parsed.data.precision;
-  startDateApproximate.value = parsed.data.approximate;
 });
 
 watch(endDateInput, (input) => {
@@ -786,7 +870,7 @@ watch(endDateInput, (input) => {
   if (!parsed.success) { if (!isOngoing.value) endDate.value = ''; return; }
   endDate.value = projectStoryDate(parsed.data, 'end', todayKey());
   endDatePrecision.value = parsed.data.precision;
-  endDateApproximate.value = parsed.data.approximate;
+  if (props.mode === 'draft' && draftPhaseEndState.value === 'unknown') draftPhaseEndState.value = 'ended';
 });
 
 watch(endDate, (value) => {
@@ -812,20 +896,18 @@ const handleClose = () => {
 
 function buildPhasePayload(): PhaseFormPayload | null {
   const parsedStart = storyDateInputSchema.safeParse(startDateInput.value);
-  const parsedEnd = isOngoing.value ? null : storyDateInputSchema.safeParse(endDateInput.value);
+  const parsedEnd = phaseHasNoEnd.value ? null : storyDateInputSchema.safeParse(endDateInput.value);
   if (!parsedStart.success || (parsedEnd && !parsedEnd.success)) return null;
   startDate.value = projectStoryDate(parsedStart.data, 'start');
   startDatePrecision.value = parsedStart.data.precision;
-  startDateApproximate.value = parsedStart.data.approximate;
   if (parsedEnd?.success) {
     endDate.value = projectStoryDate(parsedEnd.data, 'end', todayKey());
     endDatePrecision.value = parsedEnd.data.precision;
-    endDateApproximate.value = parsedEnd.data.approximate;
   }
   const parsed = schema.safeParse({
     title: title.value.trim(),
     startDate: startDate.value,
-    endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
+    endDate: phaseHasNoEnd.value ? null : (endDate.value ? endDate.value : null)
   });
   if (!parsed.success || phaseRuleEvaluation.value.blockingMessage) return null;
 
@@ -833,13 +915,29 @@ function buildPhasePayload(): PhaseFormPayload | null {
     title: parsed.data.title,
     startDate: parsed.data.startDate,
     startDatePrecision: startDatePrecision.value,
-    startDateApproximate: startDateApproximate.value,
     endDate: parsed.data.endDate,
     endDatePrecision: parsed.data.endDate ? endDatePrecision.value : null,
-    endDateApproximate: parsed.data.endDate ? endDateApproximate.value : false,
     categoryId: categoryId.value,
     colorKey: resolvedCategoryColorKey.value,
     description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
+  };
+}
+
+function buildPhaseDraftPayload(): PhaseDraftFormPayload {
+  const parsedStart = storyDateInputSchema.safeParse(startDateInput.value);
+  const parsedEnd = draftPhaseEndState.value === 'ended'
+    ? storyDateInputSchema.safeParse(endDateInput.value)
+    : null;
+  return {
+    title: title.value.trim(),
+    startDate: parsedStart.success ? projectStoryDate(parsedStart.data, 'start') : null,
+    startDatePrecision: parsedStart.success ? parsedStart.data.precision : null,
+    endDate: parsedEnd?.success ? projectStoryDate(parsedEnd.data, 'end', todayKey()) : null,
+    endDatePrecision: parsedEnd?.success ? parsedEnd.data.precision : null,
+    phaseEndState: draftPhaseEndState.value,
+    categoryId: categoryId.value,
+    colorKey: resolvedCategoryColorKey.value,
+    description: description.value.trim() || null
   };
 }
 
@@ -848,10 +946,8 @@ const persistedPhaseSignature = computed(() => props.phase
       title: props.phase.title,
       startDate: props.phase.startDate,
       startDatePrecision: props.phase.startDatePrecision,
-      startDateApproximate: props.phase.startDateApproximate,
       endDate: props.phase.endDate,
       endDatePrecision: props.phase.endDatePrecision,
-      endDateApproximate: props.phase.endDateApproximate,
       categoryId: props.phase.categoryId ?? null,
       colorKey: storyCategoryColorKey(storyCategories.value, props.phase.categoryId, props.phase.colorKey),
       description: props.phase.description?.trim() || null
@@ -867,6 +963,10 @@ const exportCategory = computed(() => resolveStoryCategory(storyCategories.value
 const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.phase?.categoryId, props.phase?.colorKey)));
 
 function emitPhaseSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
+  if (props.mode === 'draft') {
+    emit('save', { draft: buildPhaseDraftPayload(), close: true });
+    return true;
+  }
   const payload = buildPhasePayload();
   if (!payload) return false;
 
@@ -911,11 +1011,22 @@ const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
 
+  if (titleInvalid.value || startDateInvalid.value || endDateInvalid.value || phaseEndStateInvalid.value) {
+    void focusStoryInvalidField(formRoot.value);
+    return;
+  }
+  if (phaseRuleEvaluation.value.blockingMessage) return;
+  if (props.mode === 'draft') {
+    emitPhaseSave({ close: true, includeMedia: false });
+    emit('update:open', false);
+    return;
+  }
+
   if (!buildPhasePayload()) {
     const parsed = schema.safeParse({
       title: title.value.trim(),
       startDate: startDate.value,
-      endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
+      endDate: phaseHasNoEnd.value ? null : (endDate.value ? endDate.value : null)
     });
     error.value = parsed.success
       ? phaseRuleEvaluation.value.blockingMessage ?? 'Invalid values'
@@ -925,7 +1036,7 @@ const handleSave = () => {
 
   const didEmit = emitPhaseSave({ close: props.mode !== 'edit', includeMedia: true });
   if (!didEmit) return;
-  if (props.mode === 'edit') {
+  if (props.mode !== 'create') {
     emit('update:open', false);
   }
 };
@@ -971,17 +1082,19 @@ watch(
 </script>
 
 <template>
-  <UModal
+  <StoryModalHost
     v-model:open="open"
-    title="Phase"
-    description="Create or edit a story phase."
+    :embedded="embedded"
+    :title="mode === 'create' ? 'New Phase' : 'Edit Phase'"
+    :description="mode === 'draft' ? 'Update this Life Setup proposal.' : 'Create or edit a story phase.'"
     :close="false"
     :content="modalContentOptions"
-    :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
+    :ui="{ header: 'sr-only', content: modalContentClass, body: '!overflow-visible !p-0' }"
   >
     <template #body>
-      <div class="w-full overflow-visible">
+      <div ref="formRoot" class="w-full overflow-visible">
         <input
+          v-if="mode !== 'draft'"
           ref="uploadInputEl"
           type="file"
           class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
@@ -995,7 +1108,7 @@ watch(
         <div :class="modalShellClass" @click.self="handleClose">
           <div class="relative w-full md:w-[27rem] md:self-start">
             <div :class="coreSurfaceClass">
-              <div class="relative overflow-hidden bg-default/95">
+              <div class="relative shrink-0 overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Phase</p>
@@ -1012,111 +1125,135 @@ watch(
                 </div>
               </div>
 
-              <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+                <div class="flex flex-col gap-4">
+                  <StoryKindSwitch
+                    v-if="allowKindChange"
+                    :model-value="'phase'"
+                    @update:model-value="$event === 'memory' && emit('change-kind', 'memory', buildPhaseDraftPayload())"
+                  />
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div class="space-y-2" :data-story-invalid="titleInvalid || undefined">
+                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
+                      <UInput
+                        v-model="title"
+                        :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                        :aria-invalid="titleInvalid"
+                        aria-required="true"
+                        variant="ghost"
+                        class="w-full"
+                        :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
+                      />
+                      <span v-if="titleInvalid" class="sr-only">Required title</span>
+                    </div>
+
+                    <div class="space-y-2">
+                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
+                      <StoryCategoryPicker
+                        v-model="categoryId"
+                        :used-category-ids="usedCategoryIds"
+                        :allow-edit="mode !== 'draft'"
+                        @category-deleted="emit('category-deleted', $event)"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="space-y-4">
+                    <div>
+                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :invalid="startDateInvalid" :max-date="todayKey()" />
+                    </div>
+                    <div>
+                      <StorySetupDateField
+                        v-model="endDateInput"
+                        label="End"
+                        :required="!isOngoing"
+                        label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                        :disabled="isOngoing"
+                        :invalid="!isOngoing && (endDateInvalid || phaseEndStateInvalid)"
+                        :max-date="todayKey()"
+                      >
+                        <template #after-label>
+                          <div class="mb-2 flex items-center justify-start">
+                            <label
+                              class="flex items-center gap-2 text-xs text-muted"
+                              :class="canUseOngoingForStart ? '' : 'opacity-50'"
+                            >
+                              <UCheckbox
+                                v-model="isOngoing"
+                                :disabled="!canUseOngoingForStart"
+                                @update:model-value="if ($event) draftPhaseEndState = 'ongoing'; else if (draftPhaseEndState === 'ongoing') draftPhaseEndState = 'ended';"
+                              />
+                              Ongoing
+                            </label>
+                          </div>
+                        </template>
+                      </StorySetupDateField>
+                    </div>
+                  </div>
+
                   <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
-                    <UInput
-                      v-model="title"
-                      :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
+                    <UTextarea
+                      v-model="description"
+                      :rows="4"
+                      :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
+                      autoresize
                       variant="ghost"
                       class="w-full"
-                      :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
+                      :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0' }"
                     />
                   </div>
 
-                  <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
-                    <StoryCategoryPicker
-                      v-model="categoryId"
-                      :used-category-ids="usedCategoryIds"
-                      @category-deleted="emit('category-deleted', $event)"
-                    />
-                  </div>
-                </div>
+                  <p v-if="mode === 'draft'" class="rounded-md border border-default bg-default/70 px-3 py-2 text-xs leading-5 text-muted">
+                    You can add photos and videos after adding this item to My Story.
+                  </p>
 
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div class="space-y-2">
-                    <div class="flex h-5 items-center">
-                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Start</label>
-                    </div>
-                    <StorySetupDateField v-model="startDateInput" label="Start" :allow-unknown="false" :max-date="todayKey()" />
-                  </div>
-                  <div class="space-y-2">
-                    <div class="flex h-5 items-center justify-between gap-3">
-                      <label class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">End</label>
-                      <label
-                        class="flex items-center gap-2 text-xs text-muted"
-                        :class="canUseOngoingForStart ? '' : 'opacity-50'"
+                  <div v-if="mode !== 'draft'" class="flex justify-center">
+                    <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
+                      <AppButton
+                        trailing-icon="i-lucide-chevron-down"
                       >
-                        Ongoing
-                        <UCheckbox v-model="isOngoing" :disabled="!canUseOngoingForStart" />
-                      </label>
-                    </div>
-                    <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
-                      <StorySetupDateField v-model="endDateInput" label="End" :allow-unknown="false" :max-date="todayKey()" />
-                    </div>
+                        Add media
+                      </AppButton>
+                      <template #content>
+                        <div class="w-44 space-y-1 p-1.5">
+                          <button
+                            type="button"
+                            class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
+                            @click="openPhoneUploadDialog"
+                          >
+                            <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
+                            <span>From phone</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
+                            @click="uploadInputEl?.click()"
+                          >
+                            <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
+                            <span>From computer</span>
+                          </button>
+                        </div>
+                      </template>
+                    </UPopover>
                   </div>
-                </div>
 
-                <div class="space-y-2">
-                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
-                  <UTextarea
-                    v-model="description"
-                    :rows="4"
-                    :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
-                    autoresize
-                    variant="ghost"
-                    class="w-full"
-                    :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0' }"
-                  />
+                  <UAlert v-if="visibleError" color="error" variant="soft" :title="visibleError" />
+                  <UAlert v-else-if="durationWarning" color="warning" variant="soft" :title="durationWarning" />
                 </div>
-
-                <div class="flex justify-center">
-                  <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
-                    <AppButton
-                      trailing-icon="i-lucide-chevron-down"
-                    >
-                      Add media
-                    </AppButton>
-                    <template #content>
-                      <div class="w-44 space-y-1 p-1.5">
-                        <button
-                          type="button"
-                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                          @click="openPhoneUploadDialog"
-                        >
-                          <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
-                          <span>From phone</span>
-                        </button>
-                        <button
-                          type="button"
-                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                          @click="uploadInputEl?.click()"
-                        >
-                          <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
-                          <span>From computer</span>
-                        </button>
-                      </div>
-                    </template>
-                  </UPopover>
-                </div>
-
-                <UAlert v-if="visibleError" color="error" variant="soft" :title="visibleError" />
-                <UAlert v-else-if="durationWarning" color="warning" variant="soft" :title="durationWarning" />
               </div>
 
-              <div class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
+              <div class="flex shrink-0 items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <AppButton
                     :loading="mode === 'create' && !!saving"
-                    :disabled="(mode === 'create' && !!saving) || !!phaseRuleEvaluation.blockingMessage"
+                    :disabled="(mode === 'create' && !!saving) || (mode !== 'draft' && !!phaseRuleEvaluation.blockingMessage)"
                     @click="handleSave"
                   >
-                    {{ mode === 'edit' ? 'Done' : 'Create' }}
+                    {{ mode === 'create' ? 'Create' : 'Done' }}
                   </AppButton>
                 </div>
               </div>
@@ -1141,7 +1278,7 @@ watch(
         </div>
       </div>
     </template>
-  </UModal>
+  </StoryModalHost>
 
   <StoryExportModal
     v-if="mode === 'edit' && phase"
@@ -1153,17 +1290,42 @@ watch(
   />
 
   <UModal
+    v-if="mode !== 'draft'"
     v-model:open="phoneDialogOpen"
-    title="Upload media from phone"
-    description="Scan the QR code or open the link on your phone. Keep this phase modal open for live updates."
+    :close="false"
     :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"
   >
+    <template #header>
+      <div class="w-full space-y-1">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
+          <UButton
+            class="mobile-icon-button mobile-icon-button--close -mr-1.5 shrink-0"
+            color="error"
+            variant="soft"
+            square
+            icon="i-lucide-x"
+            aria-label="Close"
+            @click="phoneDialogOpen = false"
+          />
+        </div>
+        <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates.</p>
+      </div>
+    </template>
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin" />
           Creating secure upload link…
         </div>
+
+        <UAlert
+          v-else-if="phoneSessionError"
+          color="error"
+          variant="soft"
+          title="Failed to create phone upload link"
+          :description="phoneSessionError"
+        />
 
         <template v-else-if="phoneSession">
           <div class="text-xs text-muted">
@@ -1193,10 +1355,10 @@ watch(
           </div>
         </template>
 
-        <div class="flex justify-end">
-          <AppButton tone="secondary" @click="phoneDialogOpen = false">
-            Close
-          </AppButton>
+        <div v-if="phoneSessionError" class="flex justify-end">
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+            Try again
+          </UButton>
         </div>
       </div>
     </template>

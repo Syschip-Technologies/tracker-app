@@ -511,6 +511,13 @@ function openActiveDate() {
   emit('open', props.summary.habit.id, activeReferenceDateKey.value);
 }
 
+function restoreExampleCenterAfterPointer(event: PointerEvent) {
+  if (!props.example) return;
+  const activeElement = document.activeElement;
+  const center = event.currentTarget as HTMLElement;
+  if (activeElement instanceof HTMLElement && center.contains(activeElement)) activeElement.blur();
+}
+
 function handleHistoryMarkerClick(key: string) {
   if (props.example) {
     selectHistory(key);
@@ -707,7 +714,7 @@ const activeSingleDayChipClass = computed(() => {
 
       <div class="flex flex-1 flex-col px-[0.35rem] pb-[0.35rem]">
 	        <div class="relative flex flex-1 items-center justify-center" :class="centerWellClass">
-	          <div class="group/status relative inline-flex items-center justify-center px-6 py-5">
+	          <div class="group/status relative inline-flex items-center justify-center px-6 py-5" @pointerleave="restoreExampleCenterAfterPointer">
 	            <div class="center-label text-center transition duration-350 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-7 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-7">
 	              <div class="inline-flex items-end justify-center gap-1">
 	                <span

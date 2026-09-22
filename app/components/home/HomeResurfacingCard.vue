@@ -661,32 +661,32 @@ async function downloadCardImage() {
       title="Resurfacing media"
       description="Browse the media shown on this resurfacing card."
     />
-  </div>
 
-  <UModal
-    v-model:open="neverResurfaceConfirmOpen"
-    title="Never show this memory again?"
-    description="This journal day or My Story item will remain in your archive, but it will no longer appear in From Your Journey."
-    :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-md' }"
-  >
-    <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <AppButton tone="secondary" size="sm" :disabled="suppressing" @click="neverResurfaceConfirmOpen = false">
-          Cancel
-        </AppButton>
-        <UButton
-          color="error"
-          variant="solid"
-          size="sm"
-          icon="i-lucide-ban"
-          :loading="suppressing"
-          @click="emit('suppress', card, 'never'); neverResurfaceConfirmOpen = false"
-        >
-          Never resurface
-        </UButton>
-      </div>
-    </template>
-  </UModal>
+    <UModal
+      v-model:open="neverResurfaceConfirmOpen"
+      title="Never show this memory again?"
+      description="This journal day or My Story item will remain in your archive, but it will no longer appear in From Your Journey."
+      :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-md' }"
+    >
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <AppButton tone="secondary" size="sm" :disabled="suppressing" @click="neverResurfaceConfirmOpen = false">
+            Cancel
+          </AppButton>
+          <UButton
+            color="error"
+            variant="solid"
+            size="sm"
+            icon="i-lucide-ban"
+            :loading="suppressing"
+            @click="emit('suppress', card, 'never'); neverResurfaceConfirmOpen = false"
+          >
+            Never resurface
+          </UButton>
+        </div>
+      </template>
+    </UModal>
+  </div>
 </template>
 
 <style scoped>

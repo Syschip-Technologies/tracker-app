@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "8.0.0",
+    "@capacitor-firebase/messaging": "8.5.1",
     "@capacitor/app": "^8.1.0",
     "@capacitor/browser": "^8.0.3",
     "@capacitor/camera": "8.2.0",
@@ -35,7 +36,6 @@
     "@capacitor/keyboard": "8.0.5",
     "@capacitor/local-notifications": "8.2.0",
     "@capacitor/network": "8.0.1",
-    "@capacitor-firebase/messaging": "8.5.1",
     "@capacitor/share": "8.0.1",
     "@capacitor/splash-screen": "8.0.1",
     "@capacitor/status-bar": "8.0.2",
@@ -78,6 +78,7 @@
     "@capacitor/cli": "^8.4.1",
     "@capacitor/ios": "^8.4.1",
     "@iconify-json/bi": "^1.2.7",
+    "@iconify-json/hugeicons": "^1.2.35",
     "@iconify-json/ion": "^1.2.7",
     "@iconify-json/lucide": "^1.2.70",
     "@iconify-json/noto": "^1.2.7",

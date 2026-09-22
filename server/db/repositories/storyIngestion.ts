@@ -16,9 +16,13 @@ import {
   type StoryIngestionSourceKind,
   deriveItemSemanticIssues
 } from '~~/lib/domain/storyIngestion';
-import { projectStoryDate, storyDatePossibleBounds } from '~~/lib/domain/storyDates';
+import {
+  isStoryDateInputWhollyAfter,
+  isStoryDateRangeContradictory,
+  projectStoryDate
+} from '~~/lib/domain/storyDates';
 import { storyCategoryColorKey, type StoryEvent, type StoryPhase } from '~~/lib/domain/story';
-import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
+import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import { userPreferencesSchema, type UserPreferences } from '~~/lib/domain/userPreferences';
 import type { D1BatchStatement } from '~~/lib/database/d1Batch';
 import { executeD1Batch, getDb } from '../client';
@@ -130,22 +134,25 @@ async function deriveReviewIssues(userId: string, submitted: StoryIngestionItem[
   const enabledCategoryIds = new Set(prefs.storyCategories.filter((category) => category.enabled).map((category) => category.id));
 
   const phaseDrafts = submitted.flatMap((item) => {
-    if (!item.included || item.kind !== 'phase' || !item.startDate) return [];
+    if (!item.included || item.kind !== 'phase' || !item.startDate
+      || !item.phaseEndState || item.phaseEndState === 'unknown'
+      || (item.phaseEndState === 'ended' && !item.endDate)) return [];
     return [{
       id: item.canonicalId,
       startDate: projectStoryDate(item.startDate, 'start'),
       startDatePrecision: item.startDate.precision,
-      startDateApproximate: item.startDate.approximate,
       endDate: item.phaseEndState === 'ended' && item.endDate ? projectStoryDate(item.endDate, 'end', acceptedDay) : null,
-      endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null,
-      endDateApproximate: item.phaseEndState === 'ended' ? item.endDate?.approximate ?? false : false
+      endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null
     }];
   });
 
-  const phaseConflictIds = new Set(phaseDrafts.filter((candidate) => evaluateStoryPhaseRules({
-    phases: [...phases, ...phaseDrafts], phaseId: candidate.id,
-    draft: candidate, todayDate: acceptedDay
-  }).blockingMessage).map((candidate) => candidate.id));
+  const phaseConflictIds = new Set(phaseDrafts.filter((candidate) => (
+    !evaluateStoryPhaseDateRules(candidate, acceptedDay).blockingMessage
+    && !!evaluateStoryPhaseRules({
+      phases: [...phases, ...phaseDrafts], phaseId: candidate.id,
+      draft: candidate, todayDate: acceptedDay
+    }).blockingMessage
+  )).map((candidate) => candidate.id));
 
   return submitted.map((item) => {
     const issues = deriveItemSemanticIssues({
@@ -317,7 +324,7 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
     const next = storyIngestionDraftV1Schema.parse({
       ...current,
       revision: row.revision + 1,
-      items: [...current.items, newItem]
+      items: [newItem, ...current.items]
     });
     updates = { draftJson: JSON.stringify(next), revision: row.revision + 1, updatedAt: now };
   } else if (patch.action === 'saveReview') {
@@ -325,8 +332,8 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
     const current = mapDraftRow(row);
     const currentById = new Map(current.items.map((item) => [item.id, item]));
     const submittedIds = new Set(patch.items.map((item) => item.id));
-    if (patch.items.length !== current.items.length || submittedIds.size !== current.items.length
-      || current.items.some((item) => !submittedIds.has(item.id))) {
+    if (submittedIds.size !== patch.items.length
+      || patch.items.some((item) => !currentById.has(item.id))) {
       throw createError({ statusCode: 400, statusMessage: 'Review items do not match this draft' });
     }
     const submittedItems = patch.items.map((nextItem) => {
@@ -337,8 +344,7 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
       return {
         ...nextItem,
         canonicalId: previous.canonicalId,
-        creationOperationId: previous.creationOperationId,
-        sourceReference: previous.sourceReference
+        creationOperationId: previous.creationOperationId
       };
     });
     const items = await deriveReviewIssues(userId, submittedItems, now.slice(0, 10));
@@ -350,7 +356,7 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
         eventDate: item.eventDate, startDate: item.startDate, endDate: item.endDate, phaseEndState: item.phaseEndState
       });
       return JSON.stringify(editable(previous)) !== JSON.stringify(editable(nextItem));
-    }).length;
+    }).length + (current.items.length - items.length);
     const next = storyIngestionDraftV1Schema.parse({
       ...current, revision: row.revision + 1, items,
       reviewEditCount: current.reviewEditCount + changedItems
@@ -512,11 +518,10 @@ function selectedItemsOrThrow(draft: StoryIngestionDraftV1, acceptedDay: string)
       throw createError({ statusCode: 422, statusMessage: 'A selected phase needs complete dates' });
     }
     const primaryDate = item.kind === 'memory' ? item.eventDate! : item.startDate!;
-    const primaryBounds = storyDatePossibleBounds(projectStoryDate(primaryDate, 'start'), primaryDate.precision);
-    if (primaryBounds.earliest > acceptedDay) throw createError({ statusCode: 422, statusMessage: 'A selected item cannot be wholly in the future', data: { itemIds: [item.id] } });
+    if (isStoryDateInputWhollyAfter(primaryDate, acceptedDay)) throw createError({ statusCode: 422, statusMessage: 'A selected item cannot be wholly in the future', data: { itemIds: [item.id] } });
     if (item.kind === 'phase' && item.phaseEndState === 'ended') {
-      const endBounds = storyDatePossibleBounds(projectStoryDate(item.endDate!, 'end'), item.endDate!.precision);
-      if (endBounds.latest < primaryBounds.earliest) throw createError({ statusCode: 422, statusMessage: 'A selected phase ends before it starts', data: { itemIds: [item.id] } });
+      if (isStoryDateRangeContradictory(item.startDate!, item.endDate!)) throw createError({ statusCode: 422, statusMessage: 'A selected phase ends before it starts', data: { itemIds: [item.id] } });
+      if (isStoryDateInputWhollyAfter(item.endDate!, acceptedDay)) throw createError({ statusCode: 422, statusMessage: 'A selected phase cannot end wholly in the future', data: { itemIds: [item.id] } });
     }
   }
   return selected;
@@ -529,9 +534,9 @@ function canonicalPhaseFromItem(item: StoryIngestionItem, acceptedDay: string, c
   const now = new Date().toISOString();
   return {
     id: item.canonicalId, title: item.title, startDate: projectStoryDate(start, 'start'),
-    startDatePrecision: start.precision, startDateApproximate: start.approximate,
+    startDatePrecision: start.precision,
     endDate: end ? projectStoryDate(end, 'end', acceptedDay) : null,
-    endDatePrecision: end?.precision ?? null, endDateApproximate: end?.approximate ?? false,
+    endDatePrecision: end?.precision ?? null,
     categoryId: item.categoryId, colorKey, description: item.description, media: [],
     detailPromptDismissed: false, sortOrder, revision: 1,
     createdAt: now, updatedAt: now
@@ -689,21 +694,20 @@ export async function commitStoryIngestionDraft(args: {
   for (const phase of canonicalPhases) {
     statements.push({
       sql: `INSERT INTO story_phases
-        (id,user_id,title,start_date,start_date_precision,start_date_approximate,end_date,end_date_precision,end_date_approximate,category_id,color_key,description,sort_order,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      params: [phase.id, args.userId, phase.title, phase.startDate, phase.startDatePrecision, phase.startDateApproximate ? 1 : 0,
-        phase.endDate, phase.endDatePrecision, phase.endDateApproximate ? 1 : 0, phase.categoryId, phase.colorKey, phase.description,
+        (id,user_id,title,start_date,start_date_precision,end_date,end_date_precision,category_id,color_key,description,sort_order,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      params: [phase.id, args.userId, phase.title, phase.startDate, phase.startDatePrecision,
+        phase.endDate, phase.endDatePrecision, phase.categoryId, phase.colorKey, phase.description,
         phase.sortOrder, now, now]
     });
   }
   for (const item of selected.filter((candidate) => candidate.kind === 'memory')) {
     statements.push({
       sql: `INSERT INTO story_events
-        (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,category_id,color_key,description,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        (id,user_id,title,event_date,event_date_precision,category,category_id,color_key,description,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       params: [item.canonicalId, args.userId, item.title, projectStoryDate(item.eventDate!, 'event'), item.eventDate!.precision,
-        item.eventDate!.approximate ? 1 : 0, 'none', item.categoryId,
-        storyCategoryColorKey(prefs.storyCategories, item.categoryId), item.description, now, now]
+        'none', item.categoryId, storyCategoryColorKey(prefs.storyCategories, item.categoryId), item.description, now, now]
     });
   }
   statements.push({

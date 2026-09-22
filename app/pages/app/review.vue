@@ -55,7 +55,7 @@ const selectionItems = computed(() => [
         value: keyForRef(review.value.reflection.selectedSource)
       }]
     : []),
-  ...(review.value?.chronology.map(item => ({ label: `${formatStoryDate({ date: item.date, precision: item.datePrecision, approximate: item.dateApproximate })} · ${item.title || item.label}`, value: keyForRef(item.ref) })) ?? [])
+  ...(review.value?.chronology.map(item => ({ label: `${formatStoryDate({ date: item.date, precision: item.datePrecision })} · ${item.title || item.label}`, value: keyForRef(item.ref) })) ?? [])
 ])
 const selectedRef = computed(() => review.value?.chronology.find(item => keyForRef(item.ref) === selectedKey.value)?.ref
   ?? (selectedKey.value === keyForRef(review.value?.reflection?.selectedSource) ? review.value?.reflection?.selectedSource : null))

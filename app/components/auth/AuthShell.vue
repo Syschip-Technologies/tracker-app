@@ -30,7 +30,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="auth-surface native-safe-area-inset flex min-h-dvh flex-col overflow-x-hidden bg-[var(--auth-canvas)] font-['Outfit',var(--font-display),sans-serif] text-[var(--auth-text)]">
-    <header v-if="props.backLabel" class="mx-auto flex min-h-14 w-[min(100%,30rem)] items-center gap-0.5 px-[max(1rem,var(--native-safe-area-left))] py-2 font-display text-[15px] font-semibold text-[var(--auth-text)]">
+    <header v-if="props.backLabel" class="mx-auto flex min-h-14 w-[min(100%,30rem)] items-center gap-0.5 px-[max(1rem,var(--native-safe-area-left))] py-2 font-display text-[14px] font-semibold text-[var(--auth-text)] sm:text-[15px]">
       <UButton
         color="neutral"
         variant="ghost"
@@ -43,14 +43,17 @@ onBeforeUnmount(() => {
     </header>
 
     <main
-      class="mx-auto flex min-h-full w-[min(100%,27rem)] flex-1 flex-col px-[1.125rem] pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-[clamp(1.5rem,5vh,3.5rem)] [@media(max-height:680px)]:justify-start [@media(max-height:680px)]:pt-4"
-      :class="props.compact ? 'justify-start !pt-[clamp(1rem,3.5vh,2.5rem)]' : 'justify-center'"
+      class="mx-auto flex min-h-full w-[min(100%,27rem)] flex-1 flex-col justify-start px-[1.125rem] pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-[clamp(2rem,8vh,5rem)] sm:pt-[clamp(2.5rem,8vh,6rem)] [@media(max-height:680px)]:pt-4"
+      :class="props.compact ? 'sm:!pt-[clamp(1.5rem,5vh,3.5rem)]' : ''"
     >
       <div class="mb-6 text-center [@media(max-height:680px)]:mb-4">
-        <Logo v-if="props.showBrand" class="mx-auto mb-3.5 size-14 rounded-2xl shadow-[0_12px_24px_-16px_color-mix(in_srgb,var(--auth-primary)_42%,transparent)] [@media(max-height:680px)]:mb-2.5 [@media(max-height:680px)]:size-12" />
+        <div v-if="props.showBrand" class="flex items-center justify-center gap-2.5">
+          <Logo class="size-9 rounded-xl shadow-[0_12px_24px_-16px_color-mix(in_srgb,var(--auth-primary)_42%,transparent)]" />
+          <h1 class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">All My Days</h1>
+        </div>
         <slot name="leading" />
-        <h1 class="font-display text-[clamp(1.65rem,7vw,2rem)] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] [@media(max-height:680px)]:text-[1.55rem]">{{ props.title }}</h1>
-        <p v-if="props.description" class="mx-auto mt-2 max-w-[23rem] text-[15px] leading-[1.45] text-[var(--auth-text-muted)]">{{ props.description }}</p>
+        <h1 v-if="!props.showBrand" class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">{{ props.title }}</h1>
+        <p v-if="props.description" class="mx-auto mt-2 max-w-[23rem] text-[14px] leading-[1.45] text-[var(--auth-text-muted)] sm:text-[15px]">{{ props.description }}</p>
       </div>
 
       <slot />
@@ -74,5 +77,56 @@ onBeforeUnmount(() => {
   --ui-card-border: var(--auth-border);
   --ui-primary: var(--auth-primary);
   --ui-primary-foreground: var(--auth-primary-text);
+}
+
+.auth-surface :deep(input::placeholder),
+.auth-surface :deep(textarea::placeholder) {
+  color: var(--auth-placeholder);
+  font-size: 0.875rem;
+  opacity: 1;
+}
+
+@media (max-width: 639px) {
+  .auth-surface :deep(.text-xl) {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+  }
+
+  .auth-surface :deep(.text-lg) {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  .auth-surface :deep(.text-base) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .auth-surface :deep(.text-sm) {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+
+  .auth-surface :deep(button.text-sm) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .auth-surface :deep(input) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+}
+
+@media (max-width: 639px) and (max-height: 680px) {
+  .auth-shell-title {
+    font-size: 1.45rem;
+  }
+}
+
+@media (min-width: 640px) and (max-height: 680px) {
+  .auth-shell-title {
+    font-size: 1.55rem;
+  }
 }
 </style>

@@ -3,43 +3,97 @@ import type { StoryDateInput, StoryDatePrecision } from '~~/lib/domain/storyDate
 import { createStorySetupDateFieldController } from '~/utils/storySetupDateField';
 
 const model = defineModel<StoryDateInput | null>({ required: true });
-const props = withDefaults(defineProps<{ label: string; allowUnknown?: boolean; maxDate?: string | null }>(), { allowUnknown: true, maxDate: null });
-const precisionOptions: Array<{ label: string; value: StoryDatePrecision }> = [
-  { label: 'Day', value: 'day' }, { label: 'Month', value: 'month' }, { label: 'Year', value: 'year' }
-];
+const props = withDefaults(defineProps<{
+  label: string;
+  maxDate?: string | null;
+  invalid?: boolean;
+  required?: boolean;
+  disabled?: boolean;
+  mobile?: boolean;
+  weekStartsOn?: number;
+  labelClass?: string;
+}>(), {
+  maxDate: null,
+  invalid: false,
+  required: false,
+  disabled: false,
+  mobile: false,
+  weekStartsOn: 1,
+  labelClass: undefined
+});
 
 const dateField = createStorySetupDateFieldController(model);
-const {
-  selectedPrecision, selectedApproximate, localYear, localMonth, localDay, fieldIssue,
-  onYearInput, onMonthInput, onDayInput, onPrecisionChange, onApproximateChange, clearToUnknown
-} = dateField;
+const { selectedPrecision, localMonth, localDay, onDateInput, onPrecisionChange } = dateField;
 
 watch(model, dateField.syncFromModel);
 
-const maxValue = computed(() => props.maxDate?.slice(0, selectedPrecision.value === 'year' ? 4 : selectedPrecision.value === 'month' ? 7 : 10));
-
-function updatePrecision(value: unknown) {
-  if (value === 'day' || value === 'month' || value === 'year') onPrecisionChange(value);
-}
-
-function updateApproximate(value: boolean | 'indeterminate') {
-  onApproximateChange(value === true);
-}
+const pickerValue = computed({
+  get: () => selectedPrecision.value === 'month' ? localMonth.value : localDay.value,
+  set: (value: string) => onDateInput(value)
+});
+const calendarInitialDate = computed(() => localDay.value || (localMonth.value ? `${localMonth.value}-01` : ''));
+const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision }> = [
+  { label: 'Day', value: 'day' },
+  { label: 'Month', value: 'month' }
+];
 </script>
 
 <template>
-  <fieldset class="space-y-2">
-    <legend class="text-xs font-semibold text-default">{{ props.label }}</legend>
-    <div class="flex flex-wrap items-center gap-2">
-      <USelect :model-value="selectedPrecision" :items="precisionOptions" value-key="value" label-key="label" class="w-24" aria-label="Date precision" @update:model-value="updatePrecision" />
-      <UInput v-if="selectedPrecision === 'day'" :model-value="localDay" type="date" :max="maxValue" class="min-w-40 flex-1" :aria-label="props.label" @update:model-value="onDayInput" />
-      <UInput v-else-if="selectedPrecision === 'month'" :model-value="localMonth" type="month" :max="maxValue" class="min-w-36 flex-1" :aria-label="props.label" @update:model-value="onMonthInput" />
-      <UInput v-else :model-value="localYear" type="number" min="1" :max="maxValue ?? '9999'" inputmode="numeric" placeholder="Year" class="min-w-28 flex-1" :aria-label="props.label" @update:model-value="onYearInput" />
-      <label class="flex min-h-11 items-center gap-2 text-sm text-muted">
-        <UCheckbox :model-value="selectedApproximate" :disabled="!model" @update:model-value="updateApproximate" /> Approximate
-      </label>
-      <UButton v-if="props.allowUnknown && (model || localYear || localMonth || localDay)" type="button" color="neutral" variant="ghost" size="xs" class="min-h-11" @click="clearToUnknown">Unknown</UButton>
+  <fieldset class="min-w-0" :data-story-invalid="props.invalid || undefined" :class="props.labelClass ? 'space-y-2' : ''">
+    <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted'), props.invalid ? '!text-error' : '']">
+      {{ props.label }}
+      <span v-if="props.required" class="text-error" aria-hidden="true">*</span>
+      <span v-if="props.required" class="sr-only">(Required)</span>
+    </legend>
+    <slot name="after-label" />
+    <div class="flex min-w-0 flex-wrap items-center gap-2" :class="props.disabled ? 'opacity-50 pointer-events-none' : ''">
+      <div class="w-48 max-w-full shrink-0">
+        <DatePopoverPicker
+          v-model="pickerValue"
+          :precision="selectedPrecision"
+          :max="props.maxDate ?? undefined"
+          :invalid="props.invalid"
+          :disabled="props.disabled"
+          :calendar-initial-date="calendarInitialDate"
+          :week-starts-on="props.weekStartsOn"
+          :input-ui-base-class="props.mobile ? 'min-h-11' : undefined"
+          :aria-label="`Select ${props.label.toLowerCase()}`"
+        />
+      </div>
+
+      <div
+        class="inline-flex shrink-0 items-stretch gap-0.5 rounded-lg p-1"
+        :class="props.mobile
+          ? 'min-h-11 bg-[var(--mobile-segmented-bg)]'
+          : 'min-h-9 bg-elevated ring-1 ring-default'"
+        role="radiogroup"
+        :aria-label="`${props.label} specificity`"
+      >
+        <button
+          v-for="option in precisionOptions"
+          :key="option.value"
+          type="button"
+          role="radio"
+          :disabled="props.disabled"
+          :aria-checked="selectedPrecision === option.value"
+          class="min-w-12 rounded-md px-2 font-semibold transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          :class="[
+            props.mobile ? 'min-h-9 text-[11px]' : 'min-h-7 text-xs',
+            selectedPrecision === option.value
+              ? props.mobile
+                ? 'bg-[var(--mobile-segmented-selected-bg)] text-[var(--mobile-segmented-selected-text)] shadow-xs'
+                : 'bg-primary text-inverted shadow-xs'
+              : props.mobile
+                ? 'text-[color:var(--mobile-ledger-muted)]'
+                : 'text-muted hover:text-highlighted'
+          ]"
+          @click="onPrecisionChange(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
     </div>
-    <p v-if="fieldIssue" class="text-xs text-warning" aria-live="polite">{{ fieldIssue }}</p>
+
+    <span v-if="props.invalid" class="sr-only">Required date</span>
   </fieldset>
 </template>

@@ -162,7 +162,7 @@ const dayAriaLabel = (dateKey: string) => {
                 />
                 <UIcon
                   v-if="hasLongJournal(props.entries[dateKey])"
-                  :name="appIcons.journal"
+                  :name="appIcons.journalEntry"
                   class="size-2.5 shrink-0"
                 />
               </span>

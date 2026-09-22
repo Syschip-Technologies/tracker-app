@@ -1,6 +1,7 @@
 <script setup lang="ts">
 type PickerSize = 'sm' | 'md'
 type PickerInputVariant = 'outline' | 'ghost'
+type PickerPrecision = 'day' | 'month'
 
 const props = withDefaults(defineProps<{
   modelValue?: string
@@ -8,6 +9,7 @@ const props = withDefaults(defineProps<{
   min?: string
   max?: string
   placeholder?: string
+  precision?: PickerPrecision
   size?: PickerSize
   triggerSize?: PickerSize
   fitContent?: boolean
@@ -29,7 +31,8 @@ const props = withDefaults(defineProps<{
   modelValue: '',
   min: undefined,
   max: undefined,
-  placeholder: 'dd-mm-yyyy',
+  placeholder: undefined,
+  precision: 'day',
   size: 'md',
   triggerSize: undefined,
   fitContent: false,
@@ -73,10 +76,16 @@ const inputModel = computed<string>({
   get: () => (isEditing.value ? draftText.value : ''),
   set: (v) => { draftText.value = v }
 })
+const effectivePlaceholder = computed(() => props.placeholder ?? (props.precision === 'month' ? 'mm-yyyy' : 'dd-mm-yyyy'))
 
 const displayLabel = computed(() => {
   const s = props.modelValue
   if (!s) return ''
+  if (props.precision === 'month') {
+    const [y, m] = s.split('-')
+    if (!y || !m) return ''
+    return `${m}-${y}`
+  }
   const [y, m, d] = s.split('-')
   if (!y || !m || !d) return ''
   return `${d}-${m}-${y}`
@@ -94,6 +103,16 @@ watch(
 const parseUserDateToIso = (raw: string): string | null => {
   const s = raw.trim()
   if (!s) return ''
+
+  if (props.precision === 'month') {
+    if (/^\d{4}-\d{2}$/.test(s)) return s
+    const monthMatch = s.match(/^(\d{1,2})[-/.](\d{4})$/)
+    if (!monthMatch) return null
+    const month = Number.parseInt(monthMatch[1] ?? '', 10)
+    const year = Number.parseInt(monthMatch[2] ?? '', 10)
+    if (!Number.isInteger(year) || year < 1 || year > 9999 || month < 1 || month > 12) return null
+    return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`
+  }
 
   // ISO yyyy-mm-dd
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
@@ -114,8 +133,10 @@ const parseUserDateToIso = (raw: string): string | null => {
 
 const isIsoInRange = (iso: string): boolean => {
   if (!iso) return true
-  if (props.min && iso < props.min) return false
-  if (props.max && iso > props.max) return false
+  const min = props.precision === 'month' ? props.min?.slice(0, 7) : props.min
+  const max = props.precision === 'month' ? props.max?.slice(0, 7) : props.max
+  if (min && iso < min) return false
+  if (max && iso > max) return false
   return true
 }
 
@@ -164,6 +185,7 @@ const focusInput = async () => {
           v-if="open"
           :model-value="props.modelValue"
           :initial-date="props.calendarInitialDate || props.modelValue || props.max || props.min"
+          :precision="props.precision"
           :min="props.min"
           :max="props.max"
           :week-starts-on="props.weekStartsOn"
@@ -182,8 +204,9 @@ const focusInput = async () => {
         color="neutral"
         :variant="inputVariant"
         :size="triggerSize"
-        :placeholder="isEditing ? placeholder : ''"
+        :placeholder="isEditing ? effectivePlaceholder : ''"
         :aria-label="ariaLabel"
+        :aria-invalid="effectiveInvalid"
         :readonly="!isEditing"
         :disabled="props.disabled"
         :class="[props.fitContent ? 'w-fit tabular-nums font-normal' : 'w-full tabular-nums font-normal', props.inputClass]"
@@ -249,7 +272,7 @@ const focusInput = async () => {
             }
           "
         >
-          {{ displayLabel || placeholder }}
+          {{ displayLabel || effectivePlaceholder }}
         </button>
 
         <UPopover
@@ -277,6 +300,7 @@ const focusInput = async () => {
               v-if="open"
               :model-value="props.modelValue"
               :initial-date="props.calendarInitialDate || props.modelValue || props.max || props.min"
+              :precision="props.precision"
               :min="props.min"
               :max="props.max"
               :week-starts-on="props.weekStartsOn"

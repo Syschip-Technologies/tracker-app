@@ -1,4 +1,5 @@
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
+import type { StoryDatePrecision } from '~~/lib/domain/storyDates'
 
 export type MobileStoryEditorKind = 'memory' | 'phase'
 export type MobileStoryEditorFocusTarget = 'description' | 'media'
@@ -10,8 +11,11 @@ export type MobileStoryEditorSave = {
   values: {
     title: string
     eventDate?: string
+    eventDatePrecision?: StoryDatePrecision
     startDate?: string
+    startDatePrecision?: StoryDatePrecision
     endDate?: string | null
+    endDatePrecision?: StoryDatePrecision | null
     categoryId: string | null
     colorKey: string
     description: string | null

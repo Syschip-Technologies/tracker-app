@@ -22,6 +22,5 @@ const backTo = '/app/settings'
       <p class="mt-1 text-sm text-muted">Download your saved history or permanently close your account.</p>
     </div>
     <AccountDataCard />
-    <div class="mt-6"><AnalyticsConsentControl /></div>
   </div>
 </template>

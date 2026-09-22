@@ -1,5 +1,6 @@
 import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
+import { detectBrowserTimeZone } from '~/utils/timeZone';
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
@@ -13,6 +14,8 @@ import {
   type ThemePreference,
   type BodyFont,
   type TitleFont,
+  type JournalFont,
+  type JournalFontSize,
   type NeutralPalette,
   type WeekStartsOn,
   type JournalCardStatusColoringMode,
@@ -638,6 +641,19 @@ export function useUserPreferences() {
     return result;
   };
 
+  const persistDetectedStoryTimeZone = async () => {
+    const uid = authUserId.value;
+    if (!import.meta.client || !uid || isDemoMode.value || state.value.storyTimeZone) return;
+    const storyTimeZone = detectBrowserTimeZone();
+    if (!storyTimeZone) return;
+    const stamp = new Date().toISOString();
+    state.value = { ...state.value, storyTimeZone };
+    manualUpdatedAt.value = stamp;
+    writeLocalCache(uid, state.value, stamp);
+    writeStorySetupCache(uid, state.value);
+    await pushPreferences({ storyTimeZone });
+  };
+
   const loadFromServer = async () => {
     const uid = authUserId.value;
     if (!uid || isFetching.value) {
@@ -856,6 +872,7 @@ export function useUserPreferences() {
         }
 
         await loadFromServer();
+        await persistDetectedStoryTimeZone();
       },
       { immediate: true }
     );
@@ -1134,6 +1151,21 @@ export function useUserPreferences() {
     }
   };
 
+  const setJournalFont = (value: JournalFont) => {
+    if (state.value.journalFont === value) return;
+    state.value = { ...state.value, journalFont: value };
+  };
+
+  const setJournalFontSizeWeb = (value: JournalFontSize) => {
+    if (state.value.journalFontSizeWeb === value) return;
+    state.value = { ...state.value, journalFontSizeWeb: value };
+  };
+
+  const setJournalFontSizeMobile = (value: JournalFontSize) => {
+    if (state.value.journalFontSizeMobile === value) return;
+    state.value = { ...state.value, journalFontSizeMobile: value };
+  };
+
   const setNeutralPalette = (value: NeutralPalette) => {
     if (state.value.neutralPalette === value) return;
     state.value = { ...state.value, neutralPalette: value };
@@ -1397,6 +1429,9 @@ export function useUserPreferences() {
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
+    journalFont: computed(() => state.value.journalFont),
+    journalFontSizeWeb: computed(() => state.value.journalFontSizeWeb),
+    journalFontSizeMobile: computed(() => state.value.journalFontSizeMobile),
     neutralPalette: computed(() => state.value.neutralPalette),
     tintJournalCards: computed(() => state.value.journalCardStatusColoringMode === 'tint' || state.value.journalCardStatusColoringMode === 'both'),
     journalCardStatusColoringMode: computed(() => state.value.journalCardStatusColoringMode),
@@ -1451,6 +1486,9 @@ export function useUserPreferences() {
     setTheme,
     setBodyFont,
     setTitleFont,
+    setJournalFont,
+    setJournalFontSizeWeb,
+    setJournalFontSizeMobile,
     setNeutralPalette,
     setTintJournalCards,
     setJournalCardStatusColoringMode,

@@ -159,7 +159,25 @@ export async function cleanupAllLifeSetupRecordings(
 
 async function defaultRecorder() {
   const module = await import('@capgo/capacitor-audio-recorder');
-  return module.CapacitorAudioRecorder;
+  const plugin = module.CapacitorAudioRecorder;
+  // Capacitor plugin proxies synthesize any property access, including `then`.
+  // Returning one directly from an async function makes Promise resolution
+  // mistake it for a thenable and call a nonexistent native method. Keep the
+  // proxy behind a plain adapter so web recording can initialize normally.
+  return {
+    startRecording: options => plugin.startRecording(options),
+    pauseRecording: () => plugin.pauseRecording(),
+    resumeRecording: () => plugin.resumeRecording(),
+    stopRecording: () => plugin.stopRecording(),
+    cancelRecording: () => plugin.cancelRecording(),
+    getRecordingStatus: () => plugin.getRecordingStatus(),
+    getCurrentAmplitude: () => plugin.getCurrentAmplitude(),
+    checkPermissions: () => plugin.checkPermissions(),
+    requestPermissions: () => plugin.requestPermissions(),
+    addListener: plugin.addListener.bind(plugin) as CapacitorAudioRecorderPlugin['addListener'],
+    removeAllListeners: () => plugin.removeAllListeners(),
+    getPluginVersion: () => plugin.getPluginVersion()
+  } as CapacitorAudioRecorderPlugin;
 }
 
 async function defaultReadNativeFile(uri: string) {
