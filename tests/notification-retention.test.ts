@@ -1950,7 +1950,7 @@ test('deterministic UI and native contracts preserve responsive review, explicit
   assert.match(reviewBody, /whitespace-pre-wrap/)
   assert.doesNotMatch(reviewBody, /(?:^|\s)h-\d+[^\n]*\{\{ item\.(?:title|description)/)
 
-  assert.match(settings, /only an installed mobile app with notification permission receives them/)
+  assert.match(settings, /Push notifications are received on mobile apps with notification permission/)
   assert.match(settings, /requestAndRegisterPushDevice\(\)/)
   assert.ok(settings.indexOf('requestAndRegisterPushDevice()') < settings.indexOf('updateSettings({ deliveryOptIn: enabled })'))
   assert.match(settings, />Paused on Free</)
