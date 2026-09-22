@@ -8,6 +8,7 @@ const props = withDefaults(defineProps<{
   allowUnknown?: boolean;
   maxDate?: string | null;
   invalid?: boolean;
+  required?: boolean;
   disabled?: boolean;
   mobile?: boolean;
   labelClass?: string;
@@ -15,6 +16,7 @@ const props = withDefaults(defineProps<{
   allowUnknown: true,
   maxDate: null,
   invalid: false,
+  required: false,
   disabled: false,
   mobile: false,
   labelClass: undefined
@@ -38,7 +40,11 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
 
 <template>
   <fieldset class="min-w-0" :data-story-invalid="props.invalid || undefined" :class="props.labelClass ? 'space-y-2' : ''">
-    <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted'), props.invalid ? '!text-error' : '']">{{ props.label }}</legend>
+    <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted'), props.invalid ? '!text-error' : '']">
+      {{ props.label }}
+      <span v-if="props.required" class="text-error" aria-hidden="true">*</span>
+      <span v-if="props.required" class="sr-only">(Required)</span>
+    </legend>
     <slot name="after-label" />
     <div class="flex min-w-0 flex-wrap items-center gap-2" :class="props.disabled ? 'opacity-50 pointer-events-none' : ''">
       <div class="w-48 max-w-full shrink-0">

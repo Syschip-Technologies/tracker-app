@@ -1146,12 +1146,13 @@ watch(
 
                   <div class="space-y-4">
                     <div>
-                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="mode === 'draft'" :invalid="startDateInvalid" :max-date="todayKey()" />
+                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :allow-unknown="mode === 'draft'" :invalid="startDateInvalid" :max-date="todayKey()" />
                     </div>
                     <div>
                       <StorySetupDateField
                         v-model="endDateInput"
                         label="End"
+                        :required="!isOngoing"
                         label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
                         :allow-unknown="mode === 'draft'"
                         :disabled="isOngoing"

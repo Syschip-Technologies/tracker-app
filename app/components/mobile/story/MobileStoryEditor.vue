@@ -100,7 +100,7 @@ const mediaReorder = useMobileListReorder<DraftMedia>({
 const isEditing = computed(() => !!props.item || isDraft.value)
 const colorKey = computed(() => storyCategoryColorKey(props.categories, categoryId.value, props.item?.colorKey ?? 'neutral'))
 const headerTitle = computed(() => `${isEditing.value ? 'Edit' : 'New'} ${currentKind.value === 'memory' ? 'Memory' : 'Phase'}`)
-const dateLabel = computed(() => currentKind.value === 'memory' ? 'When did it happen?' : 'When did it begin?')
+const dateLabel = computed(() => currentKind.value === 'memory' ? 'Date' : 'Start')
 const phaseRules = computed(() => currentKind.value === 'phase' && primaryDate.value && (isOngoing.value || finalDate.value)
   ? evaluateStoryPhaseRules({
       phases: props.phases,
@@ -198,7 +198,14 @@ watch(ongoing, (isOngoing, wasOngoing) => {
   }
   endDate.value = lastExplicitEndDate.value || today.value
 })
+watch(draftEndDate, (value) => {
+  if (storyDateInputSchema.safeParse(value).success && draftEndState.value === 'unknown') draftEndState.value = 'ended'
+})
 onBeforeUnmount(clearObjectUrls)
+
+function setDraftOngoing(value: boolean) {
+  draftEndState.value = value ? 'ongoing' : 'ended'
+}
 
 function requestClose() {
   if (props.saving) return
@@ -307,12 +314,26 @@ function save() {
 
       <div class="mobile-story-editor-form-card">
         <template v-if="isDraft">
-          <StorySetupDateField v-model="draftDate" :label="dateLabel" mobile :max-date="today" :invalid="showMissing && !primaryDate" />
-          <div v-if="currentKind === 'phase'" class="mobile-story-editor-field-divider space-y-3">
-            <UFormField label="Phase end" required :data-story-invalid="(showMissing && draftEndState === 'unknown') || undefined" :error="showMissing && draftEndState === 'unknown'">
-              <USelect v-model="draftEndState" :items="[{ label: 'Choose an end state', value: 'unknown', disabled: true }, { label: 'Ended', value: 'ended' }, { label: 'Ongoing', value: 'ongoing' }]" size="lg" />
-            </UFormField>
-            <StorySetupDateField v-if="draftEndState === 'ended'" v-model="draftEndDate" label="When did it end?" mobile :max-date="today" :invalid="showMissing && !finalDate" />
+          <StorySetupDateField v-model="draftDate" :label="dateLabel" required mobile :max-date="today" :invalid="showMissing && !primaryDate" />
+          <div v-if="currentKind === 'phase'" class="mobile-story-editor-field-divider">
+            <StorySetupDateField
+              v-model="draftEndDate"
+              label="End"
+              :required="draftEndState !== 'ongoing'"
+              mobile
+              :disabled="draftEndState === 'ongoing'"
+              :max-date="today"
+              :invalid="showMissing && draftEndState !== 'ongoing' && !finalDate"
+            >
+              <template #after-label>
+                <div class="mb-2 flex items-center justify-start">
+                  <label class="flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[color:var(--mobile-ledger-muted)]">
+                    <UCheckbox :model-value="draftEndState === 'ongoing'" @update:model-value="setDraftOngoing(Boolean($event))" />
+                    Ongoing
+                  </label>
+                </div>
+              </template>
+            </StorySetupDateField>
           </div>
         </template>
         <UFormField v-else :label="dateLabel" required :data-story-invalid="(showMissing && !primaryDate) || undefined" :error="showMissing && !primaryDate">
@@ -321,7 +342,7 @@ function save() {
 
         <template v-if="!isDraft && kind === 'phase'">
           <div class="mobile-story-editor-field-divider" :class="{ 'mobile-story-editor-field-divider--ongoing': ongoing }">
-            <UFormField label="When did it end?" :required="!ongoing" :data-story-invalid="(showMissing && !ongoing && !finalDate) || undefined" :error="showMissing && !ongoing && !finalDate">
+            <UFormField label="End" :required="!ongoing" :data-story-invalid="(showMissing && !ongoing && !finalDate) || undefined" :error="showMissing && !ongoing && !finalDate">
               <template #hint>
                 <USwitch
                   v-model="ongoing"
