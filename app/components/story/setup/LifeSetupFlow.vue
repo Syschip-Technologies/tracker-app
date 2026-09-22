@@ -819,12 +819,6 @@ watch(sourceKind, async (kind) => {
       </div>
 
       <div v-else class="mx-auto w-full max-w-2xl space-y-4">
-        <div class="border-b pb-4" :class="props.mobile ? 'border-[color:var(--mobile-ledger-divider)]' : 'border-default'">
-          <div class="min-w-0 max-w-xl">
-            <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Choose what belongs in My Story</h3>
-          </div>
-        </div>
-
         <UAlert v-if="props.draft.issues.length" color="warning" variant="soft" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
 
         <UAlert
@@ -1069,7 +1063,6 @@ watch(sourceKind, async (kind) => {
           mode="draft"
           :default-draft="editingMemoryDraft"
           allow-kind-change
-          :show-draft-missing-on-open="!editingItem?.creationOperationId"
           @update:open="handleEditingModalOpen('memory', $event)"
           @save="saveMemoryDraft"
           @change-kind="switchToPhase"
@@ -1083,7 +1076,6 @@ watch(sourceKind, async (kind) => {
           :default-draft="editingPhaseDraft"
           :phases="phases"
           allow-kind-change
-          :show-draft-missing-on-open="!editingItem?.creationOperationId"
           @update:open="handleEditingModalOpen('phase', $event)"
           @save="savePhaseDraft"
           @change-kind="switchToMemory"

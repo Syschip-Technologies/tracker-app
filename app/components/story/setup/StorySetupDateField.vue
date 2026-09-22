@@ -21,7 +21,7 @@ const props = withDefaults(defineProps<{
 });
 
 const dateField = createStorySetupDateFieldController(model);
-const { selectedPrecision, localMonth, localDay, fieldIssue, onDateInput, onPrecisionChange, clearToUnknown } = dateField;
+const { selectedPrecision, localMonth, localDay, onDateInput, onPrecisionChange, clearToUnknown } = dateField;
 
 watch(model, dateField.syncFromModel);
 
@@ -37,7 +37,7 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
 </script>
 
 <template>
-  <fieldset class="min-w-0" :class="props.labelClass ? 'space-y-2' : ''">
+  <fieldset class="min-w-0" :data-story-invalid="props.invalid || undefined" :class="props.labelClass ? 'space-y-2' : ''">
     <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted'), props.invalid ? '!text-error' : '']">{{ props.label }}</legend>
     <slot name="after-label" />
     <div class="flex min-w-0 flex-wrap items-center gap-2" :class="props.disabled ? 'opacity-50 pointer-events-none' : ''">
@@ -90,6 +90,6 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
     <div v-if="props.allowUnknown && !props.disabled && (model || localMonth || localDay)" class="mt-1 flex justify-start">
       <UButton type="button" color="neutral" variant="ghost" size="xs" @click="clearToUnknown">Clear date</UButton>
     </div>
-    <p v-if="props.invalid" class="mt-1 text-xs text-error" aria-live="polite">A date is required to complete this item.</p>
+    <span v-if="props.invalid" class="sr-only">Required date</span>
   </fieldset>
 </template>

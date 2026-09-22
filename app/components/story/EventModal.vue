@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusStoryInvalidField } from '~/utils/focusStoryInvalidField';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
@@ -48,7 +49,6 @@ const props = defineProps<{
   } | null;
   usedCategoryIds?: string[];
   allowKindChange?: boolean;
-  showDraftMissingOnOpen?: boolean;
   embedded?: boolean;
 }>();
 
@@ -315,7 +315,8 @@ const schema = z.object({
   eventDate: dateKeySchema
 });
 
-const showRequiredErrors = computed(() => didAttemptSubmit.value || (props.mode === 'draft' && props.showDraftMissingOnOpen !== false));
+const formRoot = ref<HTMLElement | null>(null);
+const showRequiredErrors = computed(() => didAttemptSubmit.value);
 const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim().length === 0);
 const eventDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(eventDateInput.value).success);
 
@@ -769,8 +770,11 @@ const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
 
+  if (titleInvalid.value || eventDateInvalid.value) {
+    void focusStoryInvalidField(formRoot.value);
+    return;
+  }
   if (props.mode === 'draft') {
-    if (titleInvalid.value || eventDateInvalid.value) return;
     emitEventSave({ close: true, includeMedia: false });
     emit('update:open', false);
     return;
@@ -841,7 +845,7 @@ watch(
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
     <template #body>
-      <div class="w-full overflow-visible">
+      <div ref="formRoot" class="w-full overflow-visible">
         <input
           v-if="mode !== 'draft'"
           ref="uploadInputEl"
@@ -881,17 +885,18 @@ watch(
                   @update:model-value="$event === 'phase' && emit('change-kind', 'phase', buildEventDraftPayload())"
                 />
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div class="space-y-2">
+                  <div class="space-y-2" :data-story-invalid="titleInvalid || undefined">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
                     <UInput
                       v-model="title"
                       :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
                       :aria-invalid="titleInvalid"
+                      aria-required="true"
                       variant="ghost"
                       class="w-full"
                       :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
                     />
-                    <p v-if="titleInvalid" class="text-xs text-error" aria-live="polite">Title is required.</p>
+                    <span v-if="titleInvalid" class="sr-only">Required title</span>
                   </div>
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>

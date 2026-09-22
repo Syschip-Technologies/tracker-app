@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusStoryInvalidField } from '~/utils/focusStoryInvalidField'
 import type { StoryCategory, StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story'
 import { storyCategoryColorKey } from '~~/lib/domain/story'
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media'
@@ -60,7 +61,8 @@ const draftEndDate = ref<StoryDateInput | null>(null)
 const draftEndState = ref<'ongoing' | 'ended' | 'unknown'>('unknown')
 const submitted = ref(false)
 const isDraft = computed(() => !!props.draftItem)
-const showMissing = computed(() => submitted.value || (isDraft.value && !props.draftItem?.creationOperationId))
+const formRoot = ref<HTMLElement | null>(null)
+const showMissing = computed(() => submitted.value)
 const primaryDate = computed(() => isDraft.value
   ? draftDate.value && storyDateInputSchema.safeParse(draftDate.value).success
     ? projectStoryDate(draftDate.value, 'start') : ''
@@ -247,7 +249,11 @@ function removeMedia(index: number) {
 
 function save() {
   submitted.value = true
-  if (!valid.value || props.saving) return
+  if (props.saving) return
+  if (!valid.value) {
+    void focusStoryInvalidField(formRoot.value)
+    return
+  }
   if (props.draftItem) {
     emit('save-draft', {
       ...clonePlainData(props.draftItem),
@@ -291,10 +297,10 @@ function save() {
       <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" square icon="i-lucide-x" aria-label="Close editor" @click="requestClose" />
     </template>
 
-    <form class="mobile-story-editor-body" @submit.prevent="save">
+    <form ref="formRoot" class="mobile-story-editor-body" @submit.prevent="save">
       <StoryKindSwitch v-if="isDraft" v-model="currentKind" class="justify-self-center" />
       <div class="mobile-story-editor-form-card">
-        <UFormField label="Title" required :error="showMissing && !title.trim() ? 'A title is required.' : undefined">
+        <UFormField label="Title" required :data-story-invalid="(showMissing && !title.trim()) || undefined" :error="showMissing && !title.trim()">
           <UInput id="story-title" v-model="title" type="text" size="lg" :maxlength="STORY_FORM_TITLE_MAX_LENGTH" :placeholder="currentKind === 'memory' ? 'Name this memory' : 'Name this phase'" :autofocus="false" class="w-full" />
         </UFormField>
       </div>
@@ -303,19 +309,19 @@ function save() {
         <template v-if="isDraft">
           <StorySetupDateField v-model="draftDate" :label="dateLabel" mobile :max-date="today" :invalid="showMissing && !primaryDate" />
           <div v-if="currentKind === 'phase'" class="mobile-story-editor-field-divider space-y-3">
-            <UFormField label="Phase end" required :error="showMissing && draftEndState === 'unknown' ? 'Choose whether this phase ended or is ongoing.' : undefined">
+            <UFormField label="Phase end" required :data-story-invalid="(showMissing && draftEndState === 'unknown') || undefined" :error="showMissing && draftEndState === 'unknown'">
               <USelect v-model="draftEndState" :items="[{ label: 'Choose an end state', value: 'unknown', disabled: true }, { label: 'Ended', value: 'ended' }, { label: 'Ongoing', value: 'ongoing' }]" size="lg" />
             </UFormField>
             <StorySetupDateField v-if="draftEndState === 'ended'" v-model="draftEndDate" label="When did it end?" mobile :max-date="today" :invalid="showMissing && !finalDate" />
           </div>
         </template>
-        <UFormField v-else :label="dateLabel" required>
-          <DatePopoverPicker v-model="date" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
+        <UFormField v-else :label="dateLabel" required :data-story-invalid="(showMissing && !primaryDate) || undefined" :error="showMissing && !primaryDate">
+          <DatePopoverPicker v-model="date" :max="today" :invalid="showMissing && !primaryDate" :week-starts-on="weekStartsOn" input-class="w-full" />
         </UFormField>
 
         <template v-if="!isDraft && kind === 'phase'">
           <div class="mobile-story-editor-field-divider" :class="{ 'mobile-story-editor-field-divider--ongoing': ongoing }">
-            <UFormField label="When did it end?" :required="!ongoing">
+            <UFormField label="When did it end?" :required="!ongoing" :data-story-invalid="(showMissing && !ongoing && !finalDate) || undefined" :error="showMissing && !ongoing && !finalDate">
               <template #hint>
                 <USwitch
                   v-model="ongoing"
@@ -332,6 +338,7 @@ function save() {
                 :week-starts-on="weekStartsOn"
                 input-class="w-full"
                 :disabled="ongoing"
+                :invalid="showMissing && !ongoing && !finalDate"
                 aria-label="Phase end date"
                 @update:model-value="endDate = $event"
               />
@@ -392,7 +399,7 @@ function save() {
     </form>
 
     <template #footer>
-      <UButton color="primary" variant="solid" size="lg" block class="min-h-11 justify-center rounded-full" icon="i-lucide-check" :loading="saving" :disabled="isDraft ? saving : !valid" @click="save">{{ isDraft ? 'Done' : `Save ${kind === 'memory' ? 'memory' : 'phase'}` }}</UButton>
+      <UButton color="primary" variant="solid" size="lg" block class="min-h-11 justify-center rounded-full" icon="i-lucide-check" :loading="saving" :disabled="saving" @click="save">{{ isDraft ? 'Done' : `Save ${kind === 'memory' ? 'memory' : 'phase'}` }}</UButton>
     </template>
   </MobileFullscreenSurface>
 
