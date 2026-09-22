@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusStoryInvalidField } from '~/utils/focusStoryInvalidField';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
@@ -70,7 +71,6 @@ const props = defineProps<{
   saving?: boolean;
   submitError?: string | null;
   allowKindChange?: boolean;
-  showDraftMissingOnOpen?: boolean;
   embedded?: boolean;
 }>();
 
@@ -379,7 +379,7 @@ watch(
       endDateInput.value = endIsValid
         ? { value: storyDateValueFromProjection(endDate.value, endDatePrecision.value), precision: endDatePrecision.value }
         : null;
-      isOngoing.value = draftPhaseEndState.value !== 'ended';
+      isOngoing.value = draftPhaseEndState.value === 'ongoing';
       lastAutoEndDate.value = null;
       categoryId.value = props.defaultDraft?.categoryId ?? null;
       colorKey.value = props.defaultDraft?.colorKey ?? 'neutral';
@@ -415,7 +415,8 @@ const schema = z.object({
   return data.endDate >= data.startDate;
 }, { message: 'End date must be on/after start date' });
 
-const showRequiredErrors = computed(() => didAttemptSubmit.value || (props.mode === 'draft' && props.showDraftMissingOnOpen !== false));
+const formRoot = ref<HTMLElement | null>(null);
+const showRequiredErrors = computed(() => didAttemptSubmit.value);
 const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim().length === 0);
 const startDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(startDateInput.value).success);
 const endDateInvalid = computed(() => showRequiredErrors.value
@@ -830,7 +831,7 @@ watch(isOngoing, (v) => {
 
 watch(draftPhaseEndState, (state) => {
   if (props.mode !== 'draft') return;
-  isOngoing.value = state !== 'ended';
+  isOngoing.value = state === 'ongoing';
 });
 
 watch(startDate, (value, previousValue) => {
@@ -856,6 +857,7 @@ watch(endDateInput, (input) => {
   if (!parsed.success) { if (!isOngoing.value) endDate.value = ''; return; }
   endDate.value = projectStoryDate(parsed.data, 'end', todayKey());
   endDatePrecision.value = parsed.data.precision;
+  if (props.mode === 'draft' && draftPhaseEndState.value === 'unknown') draftPhaseEndState.value = 'ended';
 });
 
 watch(endDate, (value) => {
@@ -996,8 +998,11 @@ const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
 
+  if (titleInvalid.value || startDateInvalid.value || endDateInvalid.value || phaseEndStateInvalid.value) {
+    void focusStoryInvalidField(formRoot.value);
+    return;
+  }
   if (props.mode === 'draft') {
-    if (titleInvalid.value || startDateInvalid.value || endDateInvalid.value || phaseEndStateInvalid.value) return;
     emitPhaseSave({ close: true, includeMedia: false });
     emit('update:open', false);
     return;
@@ -1073,7 +1078,7 @@ watch(
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!overflow-visible !p-0' }"
   >
     <template #body>
-      <div class="w-full overflow-visible">
+      <div ref="formRoot" class="w-full overflow-visible">
         <input
           v-if="mode !== 'draft'"
           ref="uploadInputEl"
@@ -1114,17 +1119,18 @@ watch(
                     @update:model-value="$event === 'memory' && emit('change-kind', 'memory', buildPhaseDraftPayload())"
                   />
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div class="space-y-2">
+                    <div class="space-y-2" :data-story-invalid="titleInvalid || undefined">
                       <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
                       <UInput
                         v-model="title"
                         :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
                         :aria-invalid="titleInvalid"
+                        aria-required="true"
                         variant="ghost"
                         class="w-full"
                         :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
                       />
-                      <p v-if="titleInvalid" class="text-xs text-error" aria-live="polite">Title is required.</p>
+                      <span v-if="titleInvalid" class="sr-only">Required title</span>
                     </div>
 
                     <div class="space-y-2">
@@ -1149,7 +1155,7 @@ watch(
                         label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
                         :allow-unknown="mode === 'draft'"
                         :disabled="isOngoing"
-                        :invalid="!isOngoing && endDateInvalid"
+                        :invalid="!isOngoing && (endDateInvalid || phaseEndStateInvalid)"
                         :max-date="todayKey()"
                       >
                         <template #after-label>
