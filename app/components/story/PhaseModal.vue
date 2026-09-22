@@ -1142,43 +1142,32 @@ watch(
                     <div>
                       <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="mode === 'draft'" :invalid="startDateInvalid" :max-date="todayKey()" />
                     </div>
-                    <div v-if="mode === 'draft'" class="space-y-4">
-                      <div class="space-y-2">
-                        <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="phaseEndStateInvalid ? 'text-error' : 'text-muted'">Phase end</label>
-                        <USelect
-                          v-model="draftPhaseEndState"
-                          :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]"
-                          value-key="value"
-                          label-key="label"
-                          class="w-full"
-                          :aria-invalid="phaseEndStateInvalid"
-                          :ui="phaseEndStateInvalid ? { base: 'ring-2 ring-error' } : undefined"
-                        />
-                        <p v-if="phaseEndStateInvalid" class="text-xs text-error" aria-live="polite">Choose whether this phase ended or is ongoing.</p>
-                      </div>
+                    <div>
                       <StorySetupDateField
-                        v-if="draftPhaseEndState === 'ended'"
                         v-model="endDateInput"
                         label="End"
                         label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
-                        :allow-unknown="true"
-                        :invalid="endDateInvalid"
+                        :allow-unknown="mode === 'draft'"
+                        :disabled="isOngoing"
+                        :invalid="!isOngoing && endDateInvalid"
                         :max-date="todayKey()"
-                      />
-                    </div>
-                    <div v-else>
-                      <div class="mb-2 flex items-center justify-end">
-                        <label
-                          class="flex items-center gap-2 text-xs text-muted"
-                          :class="canUseOngoingForStart ? '' : 'opacity-50'"
-                        >
-                          Ongoing
-                          <UCheckbox v-model="isOngoing" :disabled="!canUseOngoingForStart" />
-                        </label>
-                      </div>
-                      <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
-                        <StorySetupDateField v-model="endDateInput" label="End" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" :allow-unknown="false" :invalid="endDateInvalid" :max-date="todayKey()" />
-                      </div>
+                      >
+                        <template #after-label>
+                          <div class="mb-2 flex items-center justify-start">
+                            <label
+                              class="flex items-center gap-2 text-xs text-muted"
+                              :class="canUseOngoingForStart ? '' : 'opacity-50'"
+                            >
+                              <UCheckbox
+                                v-model="isOngoing"
+                                :disabled="!canUseOngoingForStart"
+                                @update:model-value="if ($event) draftPhaseEndState = 'ongoing'; else if (draftPhaseEndState === 'ongoing') draftPhaseEndState = 'ended';"
+                              />
+                              Ongoing
+                            </label>
+                          </div>
+                        </template>
+                      </StorySetupDateField>
                     </div>
                   </div>
 

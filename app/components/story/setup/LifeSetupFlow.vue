@@ -270,8 +270,9 @@ const mobileDialogUi = {
 };
 const editorModalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const editorModalUi = {
+  overlay: 'z-[80]',
   header: 'sr-only',
-  content: 'w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 sm:w-[min(27rem,calc(100vw-1.5rem))] sm:max-w-none',
+  content: 'z-[81] w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 sm:w-[min(27rem,calc(100vw-1.5rem))] sm:max-w-none',
   body: '!overflow-visible !p-0'
 };
 
@@ -641,7 +642,7 @@ watch(sourceKind, async (kind) => {
       <nav
         v-if="props.mobile"
         aria-label="Setup steps"
-        class="mb-3.5 border-b border-[color:var(--mobile-ledger-divider)] pb-3"
+        class="-mx-[var(--mobile-page-x)] -mt-3.5 mb-3.5 border-b border-default bg-elevated/50 px-[var(--mobile-page-x)] py-2.5"
       >
         <ol class="mx-auto flex w-fit max-w-full items-center justify-center gap-2">
           <li>
@@ -718,7 +719,7 @@ watch(sourceKind, async (kind) => {
         <div class="space-y-3" :class="props.mobile ? 'pt-4' : 'pt-5'">
           <div class="space-y-1.5">
             <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
-            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Month-level dates work well, and you can review anything that needs a more specific date.</p>
+            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-10 w-max items-center gap-1 rounded-lg bg-elevated p-1 ring-1 ring-default" role="radiogroup" aria-label="How to share">
@@ -787,6 +788,9 @@ watch(sourceKind, async (kind) => {
               </AppButton>
               <AppButton v-if="recorder.status.value === 'paused'" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.resume">
                 Resume
+              </AppButton>
+              <AppButton v-if="recorder.take.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.discardTake">
+                Cancel
               </AppButton>
               <AppButton v-if="recorder.take.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
                 Record again
