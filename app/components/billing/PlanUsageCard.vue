@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useBilling } from '~~/app/composables/useBilling';
-import { formatBytes } from '~~/lib/domain/billing';
 import PaywallModal from './PaywallModal.vue';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription } = useBilling();

@@ -1412,7 +1412,7 @@ const handleSignOut = async () => {
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <USelectMenu
-                    :model-value="storyTimeZone"
+                    :model-value="storyTimeZone ?? undefined"
                     :items="timeZoneOptions"
                     value-key="value"
                     label-key="label"

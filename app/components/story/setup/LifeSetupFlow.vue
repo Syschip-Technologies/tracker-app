@@ -138,11 +138,6 @@ const saveLaterPending = ref(false);
 const saveLaterError = ref(false);
 let suppressCloseUntil = 0;
 
-function keepEditing() {
-  suppressCloseUntil = Date.now() + 600;
-  exitChoiceOpen.value = false;
-}
-
 watch([exitChoiceOpen, discardConfirmOpen], ([exitOpen, discardOpen], [prevExit, prevDiscard]) => {
   if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard)) {
     suppressCloseUntil = Date.now() + 600;
@@ -373,9 +368,13 @@ function commitEditing() {
   });
   items.value = result.items;
   const nextAutomaticIssues = { ...automaticSelectionIssues.value };
-  if (result.automaticSelectionIssues.length) nextAutomaticIssues[draft.id] = result.automaticSelectionIssues;
-  else delete nextAutomaticIssues[draft.id];
-  automaticSelectionIssues.value = nextAutomaticIssues;
+  if (result.automaticSelectionIssues.length) {
+    nextAutomaticIssues[draft.id] = result.automaticSelectionIssues;
+    automaticSelectionIssues.value = nextAutomaticIssues;
+  } else {
+    const { [draft.id]: _removedIssues, ...remainingIssues } = nextAutomaticIssues;
+    automaticSelectionIssues.value = remainingIssues;
+  }
   finishEditing();
 }
 

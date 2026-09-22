@@ -68,7 +68,7 @@ export function projectStoryDate(
   acceptedCurrentDay?: string
 ) {
   const parsed = storyDateInputSchema.parse(input);
-  let projected: string;
+  let projected = parsed.value;
 
   if (parsed.precision === 'day') {
     projected = parsed.value;

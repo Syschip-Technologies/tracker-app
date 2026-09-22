@@ -17,7 +17,7 @@ import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
-import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone'
+import { detectBrowserTimeZone } from '~/utils/timeZone'
 
 type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
 
@@ -119,9 +119,6 @@ const tintSourceModel = computed(() => {
     ? selected
     : enabledStatusSeries.value[0]?.id
 })
-const detectedTimeZone = computed(() => detectBrowserTimeZone())
-const timeZoneItems = computed(() => buildTimeZoneOptions(preferences.storyTimeZone.value, detectedTimeZone.value))
-
 const updateTheme = (value: string | number) => void commit(() => preferences.setTheme(value as ThemePreference))
 const updateWeek = (value: string | number) => void commit(() => preferences.setWeekStartsOn(value as WeekStartsOn))
 const updatePalette = (value: unknown) => {
@@ -137,16 +134,6 @@ const updateTintSource = (value: unknown) => void commit(() => preferences.setJo
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
 const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
 const updateStoryProgressMode = (value: string | number) => void commit(() => preferences.setMobileStoryProgressMode(value as MobileStoryProgressMode))
-const updateStoryTimeZone = (value: unknown) => {
-  if (!isValidTimeZone(value)) return
-  void commit(() => preferences.setStoryTimeZone(value))
-}
-const useDetectedTimeZone = () => {
-  const detected = detectBrowserTimeZone()
-  if (!detected) return
-  void commit(() => preferences.setStoryTimeZone(detected))
-}
-
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
 const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
 const profileInitial = computed(() => profileName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
