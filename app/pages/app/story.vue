@@ -8,6 +8,7 @@ import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { todayKey } from '~/utils/dates';
 import type { MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory';
+import { buildMobileStoryMutation } from '~/utils/mobileStorySave';
 
 type EventModalSavePayload = {
   id?: string;
@@ -817,49 +818,25 @@ const returnFromMobileStoryExternal = () => {
 const uploadedMobileStoryMedia = new Map<string, Set<string>>();
 
 const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (current: number, total: number, failedMediaIds?: string[]) => void): Promise<StoryEvent | StoryPhase> => {
-  const values = payload.values;
+  const mutation = buildMobileStoryMutation(payload);
   let saved: StoryEvent | StoryPhase;
   const previouslyUploaded = uploadedMobileStoryMedia.get(payload.clientId) ?? new Set<string>();
   let uploadedFiles = payload.files.filter(file => previouslyUploaded.has(file.id)).length;
   const failedMediaIds: string[] = [];
 
-  if (payload.kind === 'memory') {
-    if (!values.eventDate) throw new Error('Choose a date for this memory.');
+  if (mutation.kind === 'memory') {
     saved = payload.id
-      ? await updateEvent(payload.id, {
-          title: values.title,
-          eventDate: values.eventDate,
-          categoryId: values.categoryId,
-          colorKey: values.colorKey,
-          description: values.description
-        }) as StoryEvent
+      ? await updateEvent(payload.id, mutation.values) as StoryEvent
       : await createEvent({
           id: payload.clientId,
-          title: values.title,
-          eventDate: values.eventDate,
-          categoryId: values.categoryId,
-          colorKey: values.colorKey,
-          description: values.description
+          ...mutation.values
         });
   } else {
-    if (!values.startDate) throw new Error('Choose when this phase began.');
     saved = payload.id
-      ? await updatePhase(payload.id, {
-          title: values.title,
-          startDate: values.startDate,
-          endDate: values.endDate ?? null,
-          categoryId: values.categoryId,
-          colorKey: values.colorKey,
-          description: values.description
-        }) as StoryPhase
+      ? await updatePhase(payload.id, mutation.values) as StoryPhase
       : await createPhase({
           id: payload.clientId,
-          title: values.title,
-          startDate: values.startDate,
-          endDate: values.endDate ?? null,
-          categoryId: values.categoryId,
-          colorKey: values.colorKey,
-          description: values.description
+          ...mutation.values
         });
   }
   if (payload.files.length) onProgress(uploadedFiles, payload.files.length);

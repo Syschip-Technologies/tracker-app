@@ -55,6 +55,13 @@ export function storyDateValueFromProjection(dateKey: string, precision: StoryDa
   return dateKey;
 }
 
+export function storyDateInputFromProjection(
+  dateKey: string,
+  precision: StoryDatePrecision = 'day'
+): StoryDateInput {
+  return { value: storyDateValueFromProjection(dateKey, precision), precision };
+}
+
 export function projectStoryDate(
   input: StoryDateInput,
   boundary: StoryDateBoundary,
@@ -86,6 +93,19 @@ export function storyDatePossibleBounds(dateKey: string, precision: StoryDatePre
     earliest: projectStoryDate({ value, precision }, 'start'),
     latest: projectStoryDate({ value, precision }, 'end')
   };
+}
+
+export function storyDateInputPossibleBounds(input: StoryDateInput) {
+  const parsed = storyDateInputSchema.parse(input);
+  return storyDatePossibleBounds(projectStoryDate(parsed, 'start'), parsed.precision);
+}
+
+export function isStoryDateInputWhollyAfter(input: StoryDateInput, dateKey: string) {
+  return storyDateInputPossibleBounds(input).earliest > dateKey;
+}
+
+export function isStoryDateRangeContradictory(start: StoryDateInput, end: StoryDateInput) {
+  return storyDateInputPossibleBounds(end).latest < storyDateInputPossibleBounds(start).earliest;
 }
 
 const dayFormatter = new Intl.DateTimeFormat('en-GB', {

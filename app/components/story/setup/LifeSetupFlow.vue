@@ -4,8 +4,6 @@ import {
   STORY_INGESTION_BLOCKING_ISSUES,
   STORY_INGESTION_TEXT_MAX_LENGTH,
   clonePlainData,
-  deriveItemSemanticIssues,
-  hasBlockingStoryIngestionIssues,
   type StoryIngestionDraftV1,
   type StoryIngestionIssueCode,
   type StoryIngestionItem,
@@ -18,9 +16,15 @@ import {
   storyDateValueFromProjection,
   type StoryDatePrecision
 } from '~~/lib/domain/storyDates';
-import { evaluateStoryPhaseRules, type StoryPhaseDraft } from '~~/lib/domain/storyPhaseRules';
 import { useLifeSetupRecorder, type LifeSetupRecordingTake } from '~/composables/useLifeSetupRecorder';
-import { reconcileLifeSetupReviewItems } from '~/utils/lifeSetupReview';
+import {
+  applyLifeSetupReviewItemEdit,
+  evaluateLifeSetupReviewItems,
+  lifeSetupPhaseConflictIds,
+  prospectiveLifeSetupInclusionIssues,
+  reconcileLifeSetupReviewItems,
+  type LifeSetupReviewValidationContext
+} from '~/utils/lifeSetupReview';
 import { evaluateStorySetupQuota } from '~/utils/storySetupQuota';
 import { todayKey } from '~/utils/dates';
 import { isValidStoryDateValue } from '~~/lib/domain/storyDates';
@@ -101,6 +105,7 @@ let knownReviewItemIds = new Set(props.draft.items.map((item) => item.id));
 const editingId = ref<string | null>(null);
 const editingDraft = ref<StoryIngestionItem | null>(null);
 const pendingNewItemId = ref<string | null>(null);
+const automaticSelectionIssues = ref<Record<string, StoryIngestionIssueCode[]>>({});
 const editingItem = computed(() => editingDraft.value);
 const editingMemoryDraft = computed(() => {
   const item = editingItem.value;
@@ -205,6 +210,7 @@ watch([() => props.draft.id, () => props.draft.revision, () => props.draft.state
       pendingNewItemId.value = null;
       editingId.value = null;
       editingDraft.value = null;
+      automaticSelectionIssues.value = {};
     }
     for (const item of props.draft.items) knownReviewItemIds.add(item.id);
     if (editingId.value && !items.value.some((item) => item.id === editingId.value)) editingId.value = null;
@@ -218,9 +224,15 @@ watch([() => props.draft.id, () => props.draft.revision, () => props.draft.state
 }, { flush: 'sync' });
 watch(items, (next) => {
   if (applyingServerDraft || props.draft.state !== 'review') return;
-  let issuesChanged = false;
-  for (const item of next) issuesChanged = refreshIssues(item) || issuesChanged;
-  if (issuesChanged) return;
+  const evaluated = evaluateLifeSetupReviewItems(next, reviewValidationContext());
+  const issuesChanged = evaluated.some((item, index) => (
+    JSON.stringify(item.issues) !== JSON.stringify(next[index]?.issues)
+  ));
+  if (issuesChanged) {
+    items.value = evaluated;
+    return;
+  }
+  refreshAutomaticSelectionIssues(next);
   emit('save-review', clonePlainData(next));
 }, { deep: true });
 
@@ -235,22 +247,7 @@ const quota = computed(() => evaluateStorySetupQuota(selectedCount.value, props.
 const remainingCapacity = computed(() => quota.value.remaining);
 const quotaOverage = computed(() => quota.value.overage);
 const quotaBlocksCommit = computed(() => quota.value.blocksCommit);
-const selectedPhaseDrafts = computed(() => items.value.flatMap((item): StoryPhaseDraft[] => {
-  if (!item.included || item.kind !== 'phase' || !item.startDate) return [];
-  return [{
-    id: item.canonicalId,
-    startDate: projectStoryDate(item.startDate, 'start'),
-    startDatePrecision: item.startDate.precision,
-    endDate: item.phaseEndState === 'ended' && item.endDate ? projectStoryDate(item.endDate, 'end', todayKey()) : null,
-    endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null
-  }];
-}));
-const phaseConflictIds = computed(() => new Set<string>(selectedPhaseDrafts.value.filter((candidate) => evaluateStoryPhaseRules({
-  phases: [...props.phases, ...selectedPhaseDrafts.value],
-  phaseId: candidate.id,
-  draft: candidate,
-  todayDate: todayKey()
-}).blockingMessage).map((candidate) => candidate.id).filter((id): id is string => typeof id === 'string')));
+const phaseConflictIds = computed(() => lifeSetupPhaseConflictIds(items.value, props.phases, todayKey()));
 const selectedHaveIssues = computed(() => items.value.some((item) => item.included && (
   item.issues.some((issue) => STORY_INGESTION_BLOCKING_ISSUES.has(issue)) || phaseConflictIds.value.has(item.canonicalId)
 )));
@@ -313,11 +310,22 @@ function toggleSelectAll() {
 }
 
 function itemIssuesText(item: StoryIngestionItem): string {
-  const issues = item.issues.map((issue) => issueLabels[issue]);
+  const issueCodes = [...new Set([
+    ...item.issues,
+    ...(automaticSelectionIssues.value[item.id] ?? [])
+  ])];
+  const issues = issueCodes.map((issue) => issueLabels[issue]);
   if (phaseConflictIds.value.has(item.canonicalId) || props.problemItemIds?.includes(item.id)) {
     issues.push('This conflicts with selected or existing Story items.');
   }
   return issues.join(' ');
+}
+
+function itemHasIssues(item: StoryIngestionItem) {
+  return item.issues.length > 0
+    || (automaticSelectionIssues.value[item.id]?.length ?? 0) > 0
+    || phaseConflictIds.value.has(item.canonicalId)
+    || !!props.problemItemIds?.includes(item.id);
 }
 
 function removeItem(id: string) {
@@ -326,6 +334,8 @@ function removeItem(id: string) {
     if (editingId.value === id) {
       editingId.value = null;
     }
+    const { [id]: _removed, ...remainingAutomaticIssues } = automaticSelectionIssues.value;
+    automaticSelectionIssues.value = remainingAutomaticIssues;
     items.value.splice(index, 1);
   }
 }
@@ -355,13 +365,17 @@ function finishEditing() {
 
 function commitEditing() {
   const draft = editingItem.value;
-  const index = items.value.findIndex((item) => item.id === editingId.value);
-  if (!draft || index < 0) return;
-  const wasInvalid = hasBlockingStoryIngestionIssues(items.value[index]!);
-  const next = clonePlainData(draft);
-  items.value = items.value.map((item, candidateIndex) => candidateIndex === index ? next : item);
-  refreshIssues(next);
-  if (wasInvalid && !hasBlockingStoryIngestionIssues(next)) next.included = true;
+  if (!draft || !items.value.some((item) => item.id === editingId.value)) return;
+  const result = applyLifeSetupReviewItemEdit({
+    items: items.value,
+    editedItem: draft,
+    context: reviewValidationContext()
+  });
+  items.value = result.items;
+  const nextAutomaticIssues = { ...automaticSelectionIssues.value };
+  if (result.automaticSelectionIssues.length) nextAutomaticIssues[draft.id] = result.automaticSelectionIssues;
+  else delete nextAutomaticIssues[draft.id];
+  automaticSelectionIssues.value = nextAutomaticIssues;
   finishEditing();
 }
 
@@ -384,19 +398,26 @@ const sortedItems = computed(() => {
   return [...newItems, ...existing];
 });
 
-function refreshIssues(item: StoryIngestionItem) {
-  const next = deriveItemSemanticIssues({
-    item,
-    allDraftItems: items.value,
-    enabledCategoryIds: new Set(props.categories.filter((category) => category.enabled).map((category) => category.id)),
-    currentDay: todayKey(),
-    existingPhases: props.phases,
-    existingEvents: props.events,
-    phaseConflictIds: phaseConflictIds.value
-  });
-  if (JSON.stringify(next) === JSON.stringify(item.issues)) return false;
-  item.issues = next;
-  return true;
+function reviewValidationContext(): LifeSetupReviewValidationContext {
+  return {
+    categories: props.categories,
+    phases: props.phases,
+    events: props.events,
+    currentDay: todayKey()
+  };
+}
+
+function refreshAutomaticSelectionIssues(source: StoryIngestionItem[]) {
+  const next: Record<string, StoryIngestionIssueCode[]> = {};
+  for (const id of Object.keys(automaticSelectionIssues.value)) {
+    const issues = prospectiveLifeSetupInclusionIssues({
+      items: source,
+      itemId: id,
+      context: reviewValidationContext()
+    });
+    if (issues.length) next[id] = issues;
+  }
+  automaticSelectionIssues.value = next;
 }
 
 async function createDraft() {
@@ -886,7 +907,7 @@ watch(sourceKind, async (kind) => {
                 ? 'border-primary/50 ring-1 ring-primary/30'
                 : ''
             ]"
-            :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined"
+            :aria-describedby="itemHasIssues(item) ? `issues-${item.id}` : undefined"
           >
             <div :class="props.mobile ? 'p-3.5' : 'p-4 sm:p-5'">
               <!-- Proposal metadata & selection toggle eyebrow row -->
@@ -973,7 +994,7 @@ watch(sourceKind, async (kind) => {
             </div>
 
             <div
-              v-if="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id)"
+              v-if="itemHasIssues(item)"
               :id="`issues-${item.id}`"
               class="-mx-px -mb-px flex items-center gap-2 rounded-b-md border-x border-b border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-400"
               :title="itemIssuesText(item)"

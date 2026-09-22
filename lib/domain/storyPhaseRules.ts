@@ -77,6 +77,26 @@ function overlapMessage() {
   return "This phase can't be saved with these dates. It would create more than 3 overlapping phases. Change the phase length or remove another phase in this period.";
 }
 
+export function evaluateStoryPhaseDateRules(
+  draft: StoryPhaseDraft,
+  todayDate: string
+): StoryPhaseRuleEvaluation {
+  const startBounds = storyDatePossibleBounds(draft.startDate, draft.startDatePrecision ?? 'day');
+  const endBounds = draft.endDate
+    ? storyDatePossibleBounds(draft.endDate, draft.endDatePrecision ?? 'day')
+    : null;
+  if (startBounds.earliest > todayDate) {
+    return { blockingMessage: 'A phase cannot begin in the future.', advisoryMessage: null, durationDays: null };
+  }
+  if (endBounds && endBounds.latest < startBounds.earliest) {
+    return { blockingMessage: 'A phase must end on or after it begins.', advisoryMessage: null, durationDays: null };
+  }
+  if (endBounds && endBounds.earliest > todayDate) {
+    return { blockingMessage: 'A completed phase cannot end in the future.', advisoryMessage: null, durationDays: null };
+  }
+  return { blockingMessage: null, advisoryMessage: null, durationDays: null };
+}
+
 export function evaluateStoryPhaseRules(args: {
   phases: StoryPhaseDraft[];
   draft: StoryPhaseDraft;
@@ -84,15 +104,8 @@ export function evaluateStoryPhaseRules(args: {
   phaseId?: string | null;
 }): StoryPhaseRuleEvaluation {
   const { phases, draft, todayDate, phaseId = null } = args;
-  if (draft.startDate > todayDate) {
-    return { blockingMessage: 'A phase cannot begin in the future.', advisoryMessage: null, durationDays: null };
-  }
-  if (draft.endDate && draft.endDate < draft.startDate) {
-    return { blockingMessage: 'A phase must end on or after it begins.', advisoryMessage: null, durationDays: null };
-  }
-  if (draft.endDate && draft.endDate > todayDate) {
-    return { blockingMessage: 'A completed phase cannot end in the future.', advisoryMessage: null, durationDays: null };
-  }
+  const dateRules = evaluateStoryPhaseDateRules(draft, todayDate);
+  if (dateRules.blockingMessage) return dateRules;
   const otherPhases = phases.filter((phase) => phase.id !== phaseId);
   const candidateInterval = phaseInterval(draft);
   const allIntervals = [

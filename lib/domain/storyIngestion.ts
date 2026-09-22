@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { storyCategoryIdSchema } from './story';
-import { storyDateInputSchema } from './storyDates';
+import {
+  isStoryDateInputWhollyAfter,
+  isStoryDateRangeContradictory,
+  storyDateInputSchema
+} from './storyDates';
 
 export const STORY_INGESTION_TEXT_MAX_LENGTH = 12_000;
 export const STORY_INGESTION_MAX_ITEMS = 40;
@@ -203,14 +207,13 @@ export function deriveItemSemanticIssues(args: {
     if (!item.phaseEndState || item.phaseEndState === 'unknown') issues.add('unknown_phase_end');
     if (item.phaseEndState === 'ended' && !item.endDate) issues.add('unknown_date');
     if (item.startDate && item.endDate && item.phaseEndState === 'ended') {
-      const start = item.startDate.value;
-      const end = item.endDate.value;
-      if (end < start) issues.add('contradictory_dates');
+      if (isStoryDateRangeContradictory(item.startDate, item.endDate)) issues.add('contradictory_dates');
+      if (isStoryDateInputWhollyAfter(item.endDate, currentDay)) issues.add('future_date');
     }
   }
 
   const primaryDate = item.kind === 'memory' ? item.eventDate : item.startDate;
-  if (primaryDate && primaryDate.value > currentDay) {
+  if (primaryDate && isStoryDateInputWhollyAfter(primaryDate, currentDay)) {
     issues.add('future_date');
   }
 

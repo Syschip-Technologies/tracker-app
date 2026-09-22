@@ -16,9 +16,13 @@ import {
   type StoryIngestionSourceKind,
   deriveItemSemanticIssues
 } from '~~/lib/domain/storyIngestion';
-import { projectStoryDate, storyDatePossibleBounds } from '~~/lib/domain/storyDates';
+import {
+  isStoryDateInputWhollyAfter,
+  isStoryDateRangeContradictory,
+  projectStoryDate
+} from '~~/lib/domain/storyDates';
 import { storyCategoryColorKey, type StoryEvent, type StoryPhase } from '~~/lib/domain/story';
-import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
+import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import { userPreferencesSchema, type UserPreferences } from '~~/lib/domain/userPreferences';
 import type { D1BatchStatement } from '~~/lib/database/d1Batch';
 import { executeD1Batch, getDb } from '../client';
@@ -130,7 +134,9 @@ async function deriveReviewIssues(userId: string, submitted: StoryIngestionItem[
   const enabledCategoryIds = new Set(prefs.storyCategories.filter((category) => category.enabled).map((category) => category.id));
 
   const phaseDrafts = submitted.flatMap((item) => {
-    if (!item.included || item.kind !== 'phase' || !item.startDate) return [];
+    if (!item.included || item.kind !== 'phase' || !item.startDate
+      || !item.phaseEndState || item.phaseEndState === 'unknown'
+      || (item.phaseEndState === 'ended' && !item.endDate)) return [];
     return [{
       id: item.canonicalId,
       startDate: projectStoryDate(item.startDate, 'start'),
@@ -140,10 +146,13 @@ async function deriveReviewIssues(userId: string, submitted: StoryIngestionItem[
     }];
   });
 
-  const phaseConflictIds = new Set(phaseDrafts.filter((candidate) => evaluateStoryPhaseRules({
-    phases: [...phases, ...phaseDrafts], phaseId: candidate.id,
-    draft: candidate, todayDate: acceptedDay
-  }).blockingMessage).map((candidate) => candidate.id));
+  const phaseConflictIds = new Set(phaseDrafts.filter((candidate) => (
+    !evaluateStoryPhaseDateRules(candidate, acceptedDay).blockingMessage
+    && !!evaluateStoryPhaseRules({
+      phases: [...phases, ...phaseDrafts], phaseId: candidate.id,
+      draft: candidate, todayDate: acceptedDay
+    }).blockingMessage
+  )).map((candidate) => candidate.id));
 
   return submitted.map((item) => {
     const issues = deriveItemSemanticIssues({
@@ -509,11 +518,10 @@ function selectedItemsOrThrow(draft: StoryIngestionDraftV1, acceptedDay: string)
       throw createError({ statusCode: 422, statusMessage: 'A selected phase needs complete dates' });
     }
     const primaryDate = item.kind === 'memory' ? item.eventDate! : item.startDate!;
-    const primaryBounds = storyDatePossibleBounds(projectStoryDate(primaryDate, 'start'), primaryDate.precision);
-    if (primaryBounds.earliest > acceptedDay) throw createError({ statusCode: 422, statusMessage: 'A selected item cannot be wholly in the future', data: { itemIds: [item.id] } });
+    if (isStoryDateInputWhollyAfter(primaryDate, acceptedDay)) throw createError({ statusCode: 422, statusMessage: 'A selected item cannot be wholly in the future', data: { itemIds: [item.id] } });
     if (item.kind === 'phase' && item.phaseEndState === 'ended') {
-      const endBounds = storyDatePossibleBounds(projectStoryDate(item.endDate!, 'end'), item.endDate!.precision);
-      if (endBounds.latest < primaryBounds.earliest) throw createError({ statusCode: 422, statusMessage: 'A selected phase ends before it starts', data: { itemIds: [item.id] } });
+      if (isStoryDateRangeContradictory(item.startDate!, item.endDate!)) throw createError({ statusCode: 422, statusMessage: 'A selected phase ends before it starts', data: { itemIds: [item.id] } });
+      if (isStoryDateInputWhollyAfter(item.endDate!, acceptedDay)) throw createError({ statusCode: 422, statusMessage: 'A selected phase cannot end wholly in the future', data: { itemIds: [item.id] } });
     }
   }
   return selected;
