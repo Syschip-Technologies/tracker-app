@@ -23,6 +23,7 @@ import { enqueueBillingAnalytics } from '../db/repositories/billingAnalytics';
 import { fetchRevenueCatCustomerInfo, type NormalizedSubscription } from './revenueCat';
 import { getBillingConfig, getPurchaseChannelStatus } from './billingConfig';
 import {
+  DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID,
   PLAN_LIMITS,
   evaluateQuotaState,
   type BillingStatusResponse,
@@ -43,13 +44,19 @@ function isFresh(lastVerifiedAt: string | null | undefined, nowMs: number) {
   return Number.isFinite(timestamp) && nowMs - timestamp <= MAX_STALENESS_MS;
 }
 
+function isDevelopmentPlanOverride(entitlement: Awaited<ReturnType<typeof getBillingEntitlement>>) {
+  return getBillingConfig().environment !== 'production'
+    && entitlement?.productId === DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID;
+}
+
 function entitlementCurrentlyPro(entitlement: Awaited<ReturnType<typeof getBillingEntitlement>>, nowIso: string) {
   return Boolean(
     entitlement?.isPro
     && entitlement.plan === 'pro'
     && entitlement.currentPeriodEndsAt
     && entitlement.currentPeriodEndsAt > nowIso
-    && entitlement.verifiedProjectId === getBillingConfig().revenueCat.projectId
+    && (isDevelopmentPlanOverride(entitlement)
+      || entitlement.verifiedProjectId === getBillingConfig().revenueCat.projectId)
   );
 }
 
@@ -141,7 +148,8 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
   let entitlement = await getBillingEntitlement(userId);
   let verificationUnavailable = false;
   const canVerify = Boolean(config.revenueCat.secretKey && config.revenueCat.projectId);
-  if (canVerify && (forceRefresh || !isFresh(entitlement?.lastVerifiedAt, now.getTime()) || Boolean(entitlement?.pendingSync))) {
+  if (canVerify && !isDevelopmentPlanOverride(entitlement)
+    && (forceRefresh || !isFresh(entitlement?.lastVerifiedAt, now.getTime()) || Boolean(entitlement?.pendingSync))) {
     try {
       await refreshAccountEntitlement(userId);
       entitlement = await getBillingEntitlement(userId);
@@ -152,7 +160,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     verificationUnavailable = true;
   }
 
-  const fresh = isFresh(entitlement?.lastVerifiedAt, now.getTime());
+  const fresh = isDevelopmentPlanOverride(entitlement) || isFresh(entitlement?.lastVerifiedAt, now.getTime());
   const confirmedPro = fresh && entitlementCurrentlyPro(entitlement, now.toISOString());
   const plan = confirmedPro ? 'pro' : 'free';
   const usage = await getAccountUsage(userId, plan);
