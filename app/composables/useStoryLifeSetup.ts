@@ -154,7 +154,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     && open.value
     && draft.value?.id === draftId;
   const processingExpiredMessage = () => sourceKind.value === 'life_setup_audio'
-    ? 'Processing expired before it completed. Your recording is still here, so you can try it again.'
+    ? 'Processing expired before it completed. Retry on the device with the recording, or record again.'
     : 'Processing expired before it completed. You can try what you wrote again.';
 
   const loadCapabilities = async (loadOptions: { reportError?: boolean } = {}) => {
@@ -317,6 +317,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
 
   const reloadLatest = async () => {
     if (!draft.value) return;
+    cancelPolling();
     const reloadGeneration = generation;
     const draftId = draft.value.id;
     const request = ++reloadRequest;
@@ -333,25 +334,38 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       saveTimer = null;
       pendingReviewSnapshot = null;
       setDraft(latest);
+      typedText.value = draft.value?.typedText ?? '';
+      pendingAttempt = null;
+      processing.value = draft.value?.state === 'processing';
+      statusCheckAvailable.value = false;
       conflict.value = false; reviewSaveFailed.value = false; error.value = null;
       problemItemIds.value = [];
+      if (processing.value) void pollProcessingDraft(draftId, reloadGeneration);
     } catch (reason: any) {
-      if (request === reloadRequest && ownsOpenDraft(reloadGeneration, draftId)) error.value = apiErrorMessage(reason, 'Could not reload the latest draft.');
+      if (request === reloadRequest && ownsOpenDraft(reloadGeneration, draftId)) {
+        error.value = apiErrorMessage(reason, 'Could not reload the latest draft.');
+        processing.value = false;
+        statusCheckAvailable.value = draft.value?.state === 'processing';
+      }
     }
   };
 
+  let checkingStatus = false;
   const checkStatus = async () => {
     const current = draft.value;
-    if (!current || !open.value) return false;
+    if (!current || !open.value || checkingStatus || conflict.value) return false;
+    checkingStatus = true;
     const requestGeneration = generation;
     statusCheckAvailable.value = false;
-    processing.value = current.state === 'processing';
+    processing.value = true;
     error.value = null;
     try {
       const latest = storyIngestionDraftV1Schema.parse(await api.fetchApi(`/api/story/ingestions/${current.id}`));
       if (generation !== requestGeneration || !open.value) return false;
       setDraft(latest);
+      conflict.value = false;
       if (latest.state === 'processing') {
+        processing.value = true;
         await pollProcessingDraft(latest.id, requestGeneration);
       } else {
         processing.value = false;
@@ -368,7 +382,30 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
         error.value = apiErrorMessage(reason, 'Could not check processing status.');
       }
       return false;
+    } finally {
+      checkingStatus = false;
     }
+  };
+
+  // Detect remote edits without replacing this device's unsaved form or review.
+  let checkingRemote = false;
+  const checkForRemoteChanges = async () => {
+    const current = draft.value;
+    if (!current || !open.value || checkingRemote || processing.value || committing.value
+      || saving.value || addingKind.value || conflict.value || pendingReviewSnapshot) return;
+    const requestGeneration = generation;
+    checkingRemote = true;
+    try {
+      const latest = storyIngestionDraftV1Schema.parse(await api.fetchApi(`/api/story/ingestions/${current.id}`));
+      if (!ownsOpenDraft(requestGeneration, current.id) || draft.value?.revision !== current.revision
+        || processing.value || saving.value || committing.value || addingKind.value || pendingReviewSnapshot) return;
+      if (latest.revision > current.revision) {
+        conflict.value = true;
+        statusCheckAvailable.value = false;
+        error.value = 'This draft changed on another device. Reload the latest draft to continue.';
+      }
+    } catch { /* Keep local work intact while offline; mutations still enforce revisions. */ }
+    finally { checkingRemote = false; }
   };
 
   const saveCapture = async () => {
@@ -464,7 +501,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
 
   const processSource = async (take?: LifeSetupRecordingTake | null) => {
-    if (!draft.value || processing.value) return false;
+    if (!draft.value || processing.value || conflict.value) return false;
     processing.value = true;
     statusCheckAvailable.value = false;
     error.value = null;
@@ -477,7 +514,13 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       return false;
     }
     if (chosenKind === 'life_setup_audio' && !take) {
-      error.value = 'Record something before creating a draft.';
+      // Audio stays on its recording device, but the processed review is shared.
+      // Resolve the server state before asking this device for a new recording.
+      const recovered = await checkStatus();
+      if (generation !== requestGeneration || !open.value) return false;
+      if (recovered || draft.value?.state === 'processing' || statusCheckAvailable.value) return recovered;
+      error.value = 'No recording is available on this device. Continue on the device you recorded on, or record here. You can also check for a draft prepared elsewhere.';
+      statusCheckAvailable.value = true;
       processing.value = false;
       return false;
     }
@@ -739,16 +782,39 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     open.value = false;
     if (currentId) void recoverPendingCommit();
   });
+  let remoteCheckTimer: ReturnType<typeof setInterval> | null = null;
+  const stopRemoteChecks = () => {
+    if (remoteCheckTimer) clearInterval(remoteCheckTimer);
+    remoteCheckTimer = null;
+  };
+  const startRemoteChecks = () => {
+    stopRemoteChecks();
+    if (open.value) remoteCheckTimer = setInterval(onResume, 15_000);
+  };
   const dispose = () => {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
     pendingReviewSnapshot = null;
     cancelPolling();
+    stopRemoteChecks();
     generation += 1;
+    if (typeof window !== 'undefined') window.removeEventListener('focus', onResume);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onResume);
   };
-  if (options.registerLifecycle !== false) onMounted(() => { void recoverPendingCommit(); });
+  const onResume = () => {
+    if (document.visibilityState === 'visible') void checkForRemoteChanges();
+  };
+  if (options.registerLifecycle !== false) onMounted(() => {
+    void recoverPendingCommit();
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
+    startRemoteChecks();
+  });
+  if (options.registerLifecycle !== false) watch(open, () => {
+    if (typeof window !== 'undefined') startRemoteChecks();
+  });
   if (options.registerLifecycle !== false) onBeforeUnmount(dispose);
   return { capabilities, draft, open, sourceKind, typedText, processing, committing, saving, addingKind, error, lastCommitError, conflict, problemItemIds, statusCheckAvailable,
     loadCapabilities, applyCapabilities, openFlow, closeFlow, reloadLatest, saveCapture, replaceSource, processSource,
-    scheduleReviewSave, flushReview, commit, clearCommitError, discard, addItem, checkStatus, recoverPendingCommit };
+    scheduleReviewSave, flushReview, commit, clearCommitError, discard, addItem, checkStatus, checkForRemoteChanges, recoverPendingCommit };
 }

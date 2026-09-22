@@ -1455,6 +1455,77 @@ test('Save for later flushes explicit review edits even when no debounce timer r
   assert.equal(saves, 1);
 });
 
+test('audio retry on another device opens the saved review without requiring local audio', async () => {
+  const requests: string[] = [];
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (_url, options): Promise<any> => {
+      requests.push(String(options?.method ?? 'GET'));
+      return draftFixture({ revision: 3, state: 'review', sourceKind: 'life_setup_audio' });
+    } }
+  });
+  setup.draft.value = draftFixture({ sourceKind: 'life_setup_audio' });
+  setup.open.value = true;
+  assert.equal(await setup.processSource(), true);
+  assert.equal(setup.draft.value?.state, 'review');
+  assert.equal(setup.error.value, null);
+  assert.equal(setup.processing.value, false);
+  assert.deepEqual(requests, ['GET']);
+  setup.closeFlow();
+});
+
+test('missing local audio offers a status check rather than an impossible processing retry', async () => {
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (): Promise<any> => draftFixture({ sourceKind: 'life_setup_audio' }) }
+  });
+  setup.draft.value = draftFixture({ sourceKind: 'life_setup_audio' });
+  setup.open.value = true;
+  assert.equal(await setup.processSource(), false);
+  assert.equal(setup.statusCheckAvailable.value, true);
+  assert.match(setup.error.value ?? '', /device/);
+  assert.equal(setup.processing.value, false);
+  setup.closeFlow();
+});
+
+test('remote draft changes preserve local input until explicitly reloaded', async () => {
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (): Promise<any> => draftFixture({ revision: 3, state: 'review', sourceKind: 'life_setup_audio' }) }
+  });
+  setup.draft.value = draftFixture();
+  setup.open.value = true;
+  setup.typedText.value = 'Unsaved local story';
+  await setup.checkForRemoteChanges();
+  assert.equal(setup.conflict.value, true);
+  assert.equal(setup.draft.value?.revision, 1);
+  assert.equal(setup.typedText.value, 'Unsaved local story');
+  assert.equal(await setup.processSource(), false);
+  await setup.reloadLatest();
+  assert.equal(setup.conflict.value, false);
+  assert.equal(setup.draft.value?.state, 'review');
+  assert.equal(setup.typedText.value, '');
+  assert.equal(setup.sourceKind.value, 'life_setup_audio');
+  setup.closeFlow();
+});
+
+test('remote status reads cannot conflict with a draft that advanced locally while awaiting the response', async () => {
+  const response = deferred<StoryIngestionDraftV1>();
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async (): Promise<any> => response.promise }
+  });
+  setup.draft.value = draftFixture();
+  setup.open.value = true;
+  const pending = setup.checkForRemoteChanges();
+  setup.draft.value = draftFixture({ revision: 3 });
+  response.resolve(draftFixture({ revision: 2 }));
+  await pending;
+  assert.equal(setup.conflict.value, false);
+  assert.equal(setup.draft.value?.revision, 3);
+  setup.closeFlow();
+});
+
 test('Reload latest drops a queued stale edit before Save for later', async () => {
   const item: StoryIngestionItem = {
     id: '31111111-1111-4111-8111-111111111111', canonicalId: '32111111-1111-4111-8111-111111111111',
