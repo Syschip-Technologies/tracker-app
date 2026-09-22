@@ -32,6 +32,7 @@ export function createStorySetupDateFieldController(model: Ref<StoryDateInput | 
   const onDateInput = (raw: unknown) => {
     const value = String(raw ?? '').trim();
     if (selectedPrecision.value === 'month') {
+      if (value !== localDay.value.slice(0, 7)) localDay.value = '';
       localMonth.value = value;
       if (!value) {
         fieldIssue.value = null;

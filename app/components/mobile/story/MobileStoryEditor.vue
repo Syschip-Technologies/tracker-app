@@ -214,7 +214,7 @@ onBeforeUnmount(clearObjectUrls)
 
 function setPhaseOngoing(value: boolean) {
   phaseEndState.value = value ? 'ongoing' : 'ended'
-  if (!value && !endDateInput.value) endDateInput.value = { value: today.value, precision: 'day' }
+  if (!isDraft.value && !value && !endDateInput.value) endDateInput.value = { value: today.value, precision: 'day' }
 }
 
 function requestClose() {

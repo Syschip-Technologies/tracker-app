@@ -1,6 +1,6 @@
 # T0028 — Final corrections before completion
 
-Status: Implemented; focused checks pending user authorization.
+Status: Complete — final review and authorized focused checks passed (2026-09-22).
 Reviewed baseline: `a9c4e888f`, slot w4, 2026-09-22.
 Parent: [Guided Life Setup](T0028__guided-life-setup.md).
 
@@ -105,3 +105,13 @@ If all criteria pass, declare Guided Life Setup complete. Report release/deploym
 - Review edits now use one production helper to atomically recalculate issues and prospective selection. Corrected invalid items auto-select only when duplicate and phase-conflict checks permit it; manual exclusions and stale-response reconciliation remain intact.
 - Added focused regression coverage for mixed precision (including leap/current/future cases), real review PATCH→confirmation persistence, ordinary mobile precision round-trips, reactive invalid-to-valid selection, stale responses, duplicates, existing-item matches, and fourth-phase conflicts.
 - The standing instruction forbids executing tests, typecheck/lint, or browser/device checks until requested. No such checks were run in this pass; the added coverage must not be described as passing. The user's previously reported flow tests remain accepted evidence only for the otherwise unchanged experience.
+
+## Final review and completion — 2026-09-22
+
+- Reviewed worker commit `af4d2bb12` against all three corrections. Fixed prospective inclusion so it also rejects newly introduced conflicts on other selected proposals, including asymmetric exact-boundary windows.
+- Restored setup's explicit end-date choice on mobile: turning off Ongoing no longer invents today's date when no end was supplied. Ordinary mobile entry retains its existing default behavior.
+- Fixed the shared date picker retaining an obsolete exact day after the month was changed or invalidated. Toggling specificity without changing the month still restores a genuinely known day.
+- The user explicitly authorized the focused Life Setup suite during this final review. `pnpm -s test:life-setup`: **75/75 passed**. This includes real repository review PATCH followed by atomic confirmation, mobile precision/save mapping, reactive selection/conflicts, recovery/idempotency, recorder lifecycle, and provider validation using mocks.
+- Corrected stale test expectations for definitely-active intervals and corpus version, pinned a missing test clock, and explicitly selected Write in text-submission tests now that capture defaults to audio. No production safeguard was relaxed to satisfy these fixtures.
+- User flow tests were reported passed on 2026-09-22. No fresh browser/device or paid-provider checks, broad lint/typecheck, gate, sync, deployment, or PR were run in this final review.
+- All final corrections are complete, focused verification passes, and no material ticket-scoped defect remains identified. Guided Life Setup is complete; release operations remain separately authorized.
