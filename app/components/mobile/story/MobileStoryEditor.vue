@@ -7,10 +7,16 @@ import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { appIcons } from '~/utils/appIcons'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
+import { initializeMobileStoryEditorDates, mobileStoryEditorDateValues } from '~/utils/mobileStoryEditorDates'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
-import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules'
+import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules'
 import { clonePlainData, type StoryIngestionItem } from '~~/lib/domain/storyIngestion'
-import { projectStoryDate, storyDateInputSchema, type StoryDateInput } from '~~/lib/domain/storyDates'
+import {
+  isStoryDateInputWhollyAfter,
+  projectStoryDate,
+  storyDateInputSchema,
+  type StoryDateInput
+} from '~~/lib/domain/storyDates'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
@@ -56,26 +62,20 @@ type DraftMedia = {
 
 const title = ref('')
 const currentKind = ref(props.kind)
-const draftDate = ref<StoryDateInput | null>(null)
-const draftEndDate = ref<StoryDateInput | null>(null)
-const draftEndState = ref<'ongoing' | 'ended' | 'unknown'>('unknown')
+const dateInput = ref<StoryDateInput | null>(null)
+const endDateInput = ref<StoryDateInput | null>(null)
+const phaseEndState = ref<'ongoing' | 'ended' | 'unknown'>('unknown')
 const submitted = ref(false)
 const isDraft = computed(() => !!props.draftItem)
 const formRoot = ref<HTMLElement | null>(null)
 const showMissing = computed(() => submitted.value)
-const primaryDate = computed(() => isDraft.value
-  ? draftDate.value && storyDateInputSchema.safeParse(draftDate.value).success
-    ? projectStoryDate(draftDate.value, 'start') : ''
-  : date.value)
-const finalDate = computed(() => isDraft.value
-  ? draftEndDate.value && storyDateInputSchema.safeParse(draftEndDate.value).success
-    ? projectStoryDate(draftEndDate.value, 'end', today.value) : ''
-  : endDate.value)
-const isOngoing = computed(() => isDraft.value ? draftEndState.value === 'ongoing' : ongoing.value)
-const date = ref('')
-const endDate = ref('')
-const lastExplicitEndDate = ref('')
-const ongoing = ref(false)
+const primaryDate = computed(() => dateInput.value && storyDateInputSchema.safeParse(dateInput.value).success
+  ? projectStoryDate(dateInput.value, currentKind.value === 'memory' ? 'event' : 'start')
+  : '')
+const finalDate = computed(() => endDateInput.value && storyDateInputSchema.safeParse(endDateInput.value).success
+  ? projectStoryDate(endDateInput.value, 'end', today.value)
+  : '')
+const isOngoing = computed(() => phaseEndState.value === 'ongoing')
 const categoryId = ref<string | null>(null)
 const description = ref('')
 const media = ref<DraftMedia[]>([])
@@ -101,34 +101,46 @@ const isEditing = computed(() => !!props.item || isDraft.value)
 const colorKey = computed(() => storyCategoryColorKey(props.categories, categoryId.value, props.item?.colorKey ?? 'neutral'))
 const headerTitle = computed(() => `${isEditing.value ? 'Edit' : 'New'} ${currentKind.value === 'memory' ? 'Memory' : 'Phase'}`)
 const dateLabel = computed(() => currentKind.value === 'memory' ? 'Date' : 'Start')
-const phaseRules = computed(() => currentKind.value === 'phase' && primaryDate.value && (isOngoing.value || finalDate.value)
-  ? evaluateStoryPhaseRules({
-      phases: props.phases,
-      phaseId: props.draftItem?.canonicalId ?? props.item?.id,
-      draft: {
-        startDate: primaryDate.value,
-        startDatePrecision: isDraft.value ? draftDate.value?.precision : undefined,
-        endDate: isOngoing.value ? null : finalDate.value || null,
-        endDatePrecision: isDraft.value ? draftEndDate.value?.precision : undefined
-      },
-      todayDate: today.value
-    })
-  : null)
+const phaseRules = computed(() => {
+  if (currentKind.value !== 'phase' || !primaryDate.value || (!isOngoing.value && !finalDate.value)) return null
+  const draft = {
+    startDate: primaryDate.value,
+    startDatePrecision: dateInput.value?.precision,
+    endDate: isOngoing.value ? null : finalDate.value || null,
+    endDatePrecision: isOngoing.value ? null : endDateInput.value?.precision
+  }
+  return isDraft.value
+    ? evaluateStoryPhaseDateRules(draft, today.value)
+    : evaluateStoryPhaseRules({
+        phases: props.phases,
+        phaseId: props.item?.id,
+        draft,
+        todayDate: today.value
+      })
+})
+const dateBlockingMessage = computed(() => {
+  if (currentKind.value === 'memory' && dateInput.value
+    && isStoryDateInputWhollyAfter(dateInput.value, today.value)) {
+    return 'A memory cannot be in the future.'
+  }
+  return phaseRules.value?.blockingMessage ?? null
+})
+const visibleDateBlockingMessage = computed(() => (
+  !isDraft.value || submitted.value ? dateBlockingMessage.value : null
+))
 const valid = computed(() => title.value.trim().length > 0
   && !!primaryDate.value
-  && primaryDate.value <= today.value
-  && (currentKind.value === 'memory' || isOngoing.value || ((!isDraft.value || draftEndState.value === 'ended') && !!finalDate.value && finalDate.value >= primaryDate.value && finalDate.value <= today.value))
-  && !phaseRules.value?.blockingMessage)
+  && (currentKind.value === 'memory'
+    || isOngoing.value
+    || (phaseEndState.value === 'ended' && !!finalDate.value))
+  && !dateBlockingMessage.value)
 
 const signature = () => JSON.stringify({
   title: title.value,
   kind: currentKind.value,
-  draftDate: draftDate.value,
-  draftEndDate: draftEndDate.value,
-  draftEndState: draftEndState.value,
-  date: date.value,
-  endDate: endDate.value,
-  ongoing: ongoing.value,
+  dateInput: dateInput.value,
+  endDateInput: endDateInput.value,
+  phaseEndState: phaseEndState.value,
   categoryId: categoryId.value,
   description: description.value,
   media: media.value.map(item => item.existing?.id ?? item.key)
@@ -150,27 +162,32 @@ function resetDraft() {
   clearObjectUrls()
   mediaPickerError.value = ''
   const item = props.item
+  const draft = props.draftItem
   currentKind.value = props.draftItem?.kind ?? props.kind
   submitted.value = false
   title.value = item?.title ?? props.defaultTitle
-  date.value = item
-    ? ('eventDate' in item ? item.eventDate : item.startDate)
-    : (props.defaultDate || today.value)
-  endDate.value = item && 'startDate' in item ? item.endDate ?? '' : ''
-  lastExplicitEndDate.value = endDate.value
-  ongoing.value = props.kind === 'phase' && !!item && 'startDate' in item ? item.endDate == null : props.kind === 'phase'
+  if (draft) {
+    dateInput.value = clonePlainData(draft.kind === 'memory' ? draft.eventDate : draft.startDate)
+    endDateInput.value = clonePlainData(draft.endDate)
+    phaseEndState.value = draft.phaseEndState ?? 'unknown'
+  } else {
+    const dates = initializeMobileStoryEditorDates({
+      kind: props.kind,
+      item,
+      defaultDate: props.defaultDate || today.value
+    })
+    dateInput.value = dates.dateInput
+    endDateInput.value = dates.endDateInput
+    phaseEndState.value = dates.phaseEndState
+  }
   categoryId.value = item?.categoryId ?? null
   description.value = item?.description ?? props.defaultDescription ?? ''
   media.value = (item?.media ?? []).map(entry => ({ key: entry.id, previewUrl: entry.thumbUrl, existing: entry }))
   clientId.value = item?.id ?? makeClientId()
-  if (props.draftItem) {
-    const draft = props.draftItem
+  if (draft) {
     title.value = draft.title
     description.value = draft.description ?? ''
     categoryId.value = draft.categoryId
-    draftDate.value = clonePlainData(draft.kind === 'memory' ? draft.eventDate : draft.startDate)
-    draftEndDate.value = clonePlainData(draft.endDate)
-    draftEndState.value = draft.phaseEndState ?? 'unknown'
   }
   nextTick(() => { initialSignature.value = signature() })
 }
@@ -190,21 +207,14 @@ watch(
   },
   { flush: 'post' }
 )
-watch(ongoing, (isOngoing, wasOngoing) => {
-  if (props.kind !== 'phase' || isOngoing === wasOngoing) return
-  if (isOngoing) {
-    if (endDate.value) lastExplicitEndDate.value = endDate.value
-    return
-  }
-  endDate.value = lastExplicitEndDate.value || today.value
-})
-watch(draftEndDate, (value) => {
-  if (storyDateInputSchema.safeParse(value).success && draftEndState.value === 'unknown') draftEndState.value = 'ended'
+watch(endDateInput, (value) => {
+  if (storyDateInputSchema.safeParse(value).success && phaseEndState.value === 'unknown') phaseEndState.value = 'ended'
 })
 onBeforeUnmount(clearObjectUrls)
 
-function setDraftOngoing(value: boolean) {
-  draftEndState.value = value ? 'ongoing' : 'ended'
+function setPhaseOngoing(value: boolean) {
+  phaseEndState.value = value ? 'ongoing' : 'ended'
+  if (!value && !endDateInput.value) endDateInput.value = { value: today.value, precision: 'day' }
 }
 
 function requestClose() {
@@ -268,24 +278,29 @@ function save() {
       title: title.value.trim(),
       categoryId: categoryId.value,
       description: description.value.trim() || null,
-      eventDate: currentKind.value === 'memory' ? clonePlainData(draftDate.value) : null,
-      startDate: currentKind.value === 'phase' ? clonePlainData(draftDate.value) : null,
-      endDate: currentKind.value === 'phase' && draftEndState.value === 'ended' ? clonePlainData(draftEndDate.value) : null,
-      phaseEndState: currentKind.value === 'phase' ? draftEndState.value : null
+      eventDate: currentKind.value === 'memory' ? clonePlainData(dateInput.value) : null,
+      startDate: currentKind.value === 'phase' ? clonePlainData(dateInput.value) : null,
+      endDate: currentKind.value === 'phase' && phaseEndState.value === 'ended' ? clonePlainData(endDateInput.value) : null,
+      phaseEndState: currentKind.value === 'phase' ? phaseEndState.value : null
     })
     return
   }
   const retainedMediaIds = media.value.flatMap(entry => entry.existing ? [entry.existing.id] : [])
   const originalIds = props.item?.media.map(entry => entry.id) ?? []
+  const dateValues = mobileStoryEditorDateValues({
+    kind: props.kind,
+    dateInput: dateInput.value!,
+    endDateInput: endDateInput.value,
+    phaseEndState: phaseEndState.value,
+    currentDay: today.value
+  })
   emit('save', {
     kind: props.kind,
     id: props.item?.id,
     clientId: clientId.value,
     values: {
       title: title.value.trim(),
-      ...(props.kind === 'memory'
-        ? { eventDate: date.value }
-        : { startDate: date.value, endDate: ongoing.value ? null : endDate.value || null }),
+      ...dateValues,
       categoryId: categoryId.value,
       colorKey: colorKey.value,
       description: description.value.trim() || null
@@ -313,62 +328,31 @@ function save() {
       </div>
 
       <div class="mobile-story-editor-form-card">
-        <template v-if="isDraft">
-          <StorySetupDateField v-model="draftDate" :label="dateLabel" required mobile :max-date="today" :invalid="showMissing && !primaryDate" />
-          <div v-if="currentKind === 'phase'" class="mobile-story-editor-field-divider">
-            <StorySetupDateField
-              v-model="draftEndDate"
-              label="End"
-              :required="draftEndState !== 'ongoing'"
-              mobile
-              :disabled="draftEndState === 'ongoing'"
-              :max-date="today"
-              :invalid="showMissing && draftEndState !== 'ongoing' && !finalDate"
-            >
-              <template #after-label>
-                <div class="mb-2 flex items-center justify-start">
-                  <label class="flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[color:var(--mobile-ledger-muted)]">
-                    <UCheckbox :model-value="draftEndState === 'ongoing'" @update:model-value="setDraftOngoing(Boolean($event))" />
-                    Ongoing
-                  </label>
-                </div>
-              </template>
-            </StorySetupDateField>
-          </div>
-        </template>
-        <UFormField v-else :label="dateLabel" required :data-story-invalid="(showMissing && !primaryDate) || undefined" :error="showMissing && !primaryDate">
-          <DatePopoverPicker v-model="date" :max="today" :invalid="showMissing && !primaryDate" :week-starts-on="weekStartsOn" input-class="w-full" />
-        </UFormField>
-
-        <template v-if="!isDraft && kind === 'phase'">
-          <div class="mobile-story-editor-field-divider" :class="{ 'mobile-story-editor-field-divider--ongoing': ongoing }">
-            <UFormField label="End" :required="!ongoing" :data-story-invalid="(showMissing && !ongoing && !finalDate) || undefined" :error="showMissing && !ongoing && !finalDate">
-              <template #hint>
-                <USwitch
-                  v-model="ongoing"
-                  label="Ongoing"
-                  size="sm"
-                  class="mobile-story-editor-ongoing-switch"
-                  :ui="{ root: 'items-center gap-2', wrapper: 'ms-0' }"
-                />
-              </template>
-              <DatePopoverPicker
-                :model-value="ongoing ? '' : endDate"
-                :min="date"
-                :max="today"
-                :week-starts-on="weekStartsOn"
-                input-class="w-full"
-                :disabled="ongoing"
-                :invalid="showMissing && !ongoing && !finalDate"
-                aria-label="Phase end date"
-                @update:model-value="endDate = $event"
-              />
-            </UFormField>
-          </div>
-        </template>
+        <StorySetupDateField v-model="dateInput" :label="dateLabel" required mobile :max-date="today" :week-starts-on="weekStartsOn" :invalid="showMissing && !primaryDate" />
+        <div v-if="currentKind === 'phase'" class="mobile-story-editor-field-divider">
+          <StorySetupDateField
+            v-model="endDateInput"
+            label="End"
+            :required="phaseEndState !== 'ongoing'"
+            mobile
+            :disabled="phaseEndState === 'ongoing'"
+            :max-date="today"
+            :week-starts-on="weekStartsOn"
+            :invalid="showMissing && phaseEndState !== 'ongoing' && !finalDate"
+          >
+            <template #after-label>
+              <div class="mb-2 flex items-center justify-start">
+                <label class="flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[color:var(--mobile-ledger-muted)]">
+                  <UCheckbox :model-value="phaseEndState === 'ongoing'" @update:model-value="setPhaseOngoing(Boolean($event))" />
+                  Ongoing
+                </label>
+              </div>
+            </template>
+          </StorySetupDateField>
+        </div>
       </div>
 
-      <UAlert v-if="phaseRules?.blockingMessage" color="error" variant="soft" :title="phaseRules.blockingMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
+      <UAlert v-if="visibleDateBlockingMessage" color="error" variant="soft" :title="visibleDateBlockingMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
       <UAlert v-else-if="phaseRules?.advisoryMessage" color="warning" variant="soft" :title="phaseRules.advisoryMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
 
       <div class="mobile-story-editor-form-card">

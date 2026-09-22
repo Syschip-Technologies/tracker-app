@@ -1,6 +1,6 @@
 # T0028 — Final corrections before completion
 
-Status: Ready for worker implementation.
+Status: Implemented; focused checks pending user authorization.
 Reviewed baseline: `a9c4e888f`, slot w4, 2026-09-22.
 Parent: [Guided Life Setup](T0028__guided-life-setup.md).
 
@@ -97,3 +97,11 @@ Completion requires:
 - No newly identified material ticket-scoped defect remains. Stop after these fixes and their verification; do not invent an additional polishing phase or redo the already accepted user flow.
 
 If all criteria pass, declare Guided Life Setup complete. Report release/deployment operations separately only if they are actually pending; this ticket does not authorize those operations.
+
+## Implementation record — slot w4 (2026-09-22)
+
+- Added one shared possible-bounds rule for mixed day/month ordering and wholly-future dates, then applied it to extraction normalization, review derivation, web/mobile draft editing, and authoritative commit validation.
+- Ordinary mobile Story editing now initializes the shared Day/Month field from persisted precision, keeps independent phase-boundary precision and Ongoing state, and explicitly forwards precision through the existing create/update path. The shared picker retains the user's week-start preference.
+- Review edits now use one production helper to atomically recalculate issues and prospective selection. Corrected invalid items auto-select only when duplicate and phase-conflict checks permit it; manual exclusions and stale-response reconciliation remain intact.
+- Added focused regression coverage for mixed precision (including leap/current/future cases), real review PATCH→confirmation persistence, ordinary mobile precision round-trips, reactive invalid-to-valid selection, stale responses, duplicates, existing-item matches, and fourth-phase conflicts.
+- The standing instruction forbids executing tests, typecheck/lint, or browser/device checks until requested. No such checks were run in this pass; the added coverage must not be described as passing. The user's previously reported flow tests remain accepted evidence only for the otherwise unchanged experience.

@@ -6,7 +6,7 @@ import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { projectStoryDate, storyDateInputSchema, storyDateValueFromProjection, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
-import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
+import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
@@ -430,7 +430,19 @@ const phaseHasNoEnd = computed(() => props.mode === 'draft'
 
 const phaseRuleEvaluation = computed(() => {
   if (props.mode === 'draft') {
-    return { blockingMessage: null, advisoryMessage: null, durationDays: null };
+    const parsedStart = storyDateInputSchema.safeParse(startDateInput.value);
+    const parsedEnd = draftPhaseEndState.value === 'ended'
+      ? storyDateInputSchema.safeParse(endDateInput.value)
+      : null;
+    if (!parsedStart.success || (parsedEnd && !parsedEnd.success)) {
+      return { blockingMessage: null, advisoryMessage: null, durationDays: null };
+    }
+    return evaluateStoryPhaseDateRules({
+      startDate: projectStoryDate(parsedStart.data, 'start'),
+      startDatePrecision: parsedStart.data.precision,
+      endDate: parsedEnd?.success ? projectStoryDate(parsedEnd.data, 'end', todayKey()) : null,
+      endDatePrecision: parsedEnd?.success ? parsedEnd.data.precision : null
+    }, todayKey());
   }
   const parsed = schema.safeParse({
     title: title.value.trim(),
@@ -459,7 +471,8 @@ const phaseRuleEvaluation = computed(() => {
   });
 });
 
-const visibleError = computed(() => error.value ?? props.submitError ?? phaseRuleEvaluation.value.blockingMessage);
+const visibleError = computed(() => error.value ?? props.submitError
+  ?? (props.mode !== 'draft' || didAttemptSubmit.value ? phaseRuleEvaluation.value.blockingMessage : null));
 const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
 
 const onFilesPicked = (event: Event) => {
@@ -1002,6 +1015,7 @@ const handleSave = () => {
     void focusStoryInvalidField(formRoot.value);
     return;
   }
+  if (phaseRuleEvaluation.value.blockingMessage) return;
   if (props.mode === 'draft') {
     emitPhaseSave({ close: true, includeMedia: false });
     emit('update:open', false);
@@ -1236,7 +1250,7 @@ watch(
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <AppButton
                     :loading="mode === 'create' && !!saving"
-                    :disabled="(mode === 'create' && !!saving) || !!phaseRuleEvaluation.blockingMessage"
+                    :disabled="(mode === 'create' && !!saving) || (mode !== 'draft' && !!phaseRuleEvaluation.blockingMessage)"
                     @click="handleSave"
                   >
                     {{ mode === 'create' ? 'Create' : 'Done' }}

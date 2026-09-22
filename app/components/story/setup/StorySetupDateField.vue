@@ -10,6 +10,7 @@ const props = withDefaults(defineProps<{
   required?: boolean;
   disabled?: boolean;
   mobile?: boolean;
+  weekStartsOn?: number;
   labelClass?: string;
 }>(), {
   maxDate: null,
@@ -17,6 +18,7 @@ const props = withDefaults(defineProps<{
   required: false,
   disabled: false,
   mobile: false,
+  weekStartsOn: 1,
   labelClass: undefined
 });
 
@@ -53,6 +55,7 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
           :invalid="props.invalid"
           :disabled="props.disabled"
           :calendar-initial-date="calendarInitialDate"
+          :week-starts-on="props.weekStartsOn"
           :input-ui-base-class="props.mobile ? 'min-h-11' : undefined"
           :aria-label="`Select ${props.label.toLowerCase()}`"
         />

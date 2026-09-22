@@ -12,7 +12,11 @@ import {
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
 import { STORY_EXTRACTION_DEFAULT_MODEL, STORY_EXTRACTION_MODEL_PROFILES, type StoryExtractionModelProfile } from '~~/lib/domain/storyIngestionConfig';
-import { projectStoryDate, storyDateInputSchema, storyDatePossibleBounds } from '~~/lib/domain/storyDates';
+import {
+  isStoryDateInputWhollyAfter,
+  isStoryDateRangeContradictory,
+  storyDateInputSchema
+} from '~~/lib/domain/storyDates';
 
 export const STORY_EXTRACTION_PROMPT_VERSION = 'life-setup-v4';
 export const STORY_EXTRACTION_ALLOWED_AUDIO_TYPES = new Set([
@@ -186,13 +190,21 @@ export function buildStoryExtractionPrompt(categories: StoryCategory[], currentD
   return prompt;
 }
 
+const APPLICATION_DERIVED_EXTRACTION_ISSUES = new Set<StoryIngestionIssueCode>([
+  'unknown_date', 'unknown_phase_end', 'contradictory_dates', 'duplicate_candidate',
+  'possible_existing_duplicate', 'phase_overlap', 'invalid_title', 'invalid_description',
+  'invalid_category', 'invalid_date', 'future_date'
+]);
+
 function semanticIssues(item: {
   kind: 'phase' | 'memory'; title: string; description?: string | null; categoryId?: string | null;
   eventDate?: z.infer<typeof storyDateInputSchema> | null; startDate?: z.infer<typeof storyDateInputSchema> | null;
   endDate?: z.infer<typeof storyDateInputSchema> | null; phaseEndState?: 'ongoing' | 'ended' | 'unknown' | null;
   issues?: StoryIngestionIssueCode[];
 }, categories: Set<string>, currentDate: string): StoryIngestionIssueCode[] {
-  const issues = new Set<StoryIngestionIssueCode>(item.issues ?? []);
+  const issues = new Set<StoryIngestionIssueCode>(
+    (item.issues ?? []).filter((issue) => !APPLICATION_DERIVED_EXTRACTION_ISSUES.has(issue))
+  );
   if (!item.title.trim() || item.title.trim().length > 120) issues.add('invalid_title');
   if ((item.description?.length ?? 0) > 2000) issues.add('invalid_description');
   if (item.categoryId && !categories.has(item.categoryId)) issues.add('invalid_category');
@@ -201,12 +213,11 @@ function semanticIssues(item: {
   if (item.kind === 'phase' && (!item.phaseEndState || item.phaseEndState === 'unknown')) issues.add('unknown_phase_end');
   if (item.kind === 'phase' && item.phaseEndState === 'ended' && !item.endDate) issues.add('unknown_date');
   if (item.kind === 'phase' && item.startDate && item.endDate) {
-    const start = storyDatePossibleBounds(projectStoryDate(item.startDate, 'start'), item.startDate.precision);
-    const end = storyDatePossibleBounds(projectStoryDate(item.endDate, 'end'), item.endDate.precision);
-    if (end.latest < start.earliest) issues.add('contradictory_dates');
+    if (isStoryDateRangeContradictory(item.startDate, item.endDate)) issues.add('contradictory_dates');
+    if (isStoryDateInputWhollyAfter(item.endDate, currentDate)) issues.add('future_date');
   }
   const primaryDate = item.kind === 'memory' ? item.eventDate : item.startDate;
-  if (primaryDate && storyDatePossibleBounds(projectStoryDate(primaryDate, 'start'), primaryDate.precision).earliest > currentDate) issues.add('future_date');
+  if (primaryDate && isStoryDateInputWhollyAfter(primaryDate, currentDate)) issues.add('future_date');
   return [...issues];
 }
 

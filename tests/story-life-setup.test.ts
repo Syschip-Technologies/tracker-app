@@ -6,7 +6,7 @@ import test from 'node:test';
 import { evaluateNormalized } from '../tools/life-setup-eval-scoring';
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
-import { reactive, ref } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import { createEvent } from 'h3';
 import {
   STORY_INGESTION_MAX_ITEMS,
@@ -18,10 +18,12 @@ import {
   type StoryIngestionDraftV1,
   type StoryIngestionItem
 } from '../lib/domain/storyIngestion';
-import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules';
+import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules';
 import {
   formatStoryDate,
   isExactStoryAnniversary,
+  isStoryDateInputWhollyAfter,
+  isStoryDateRangeContradictory,
   isStoryPhaseDefinitelyActiveOn,
   isValidStoryDateValue,
   projectStoryDate,
@@ -40,8 +42,15 @@ import {
   cleanupAllLifeSetupRecordings, cleanupStaleLifeSetupRecordings, createLifeSetupRecorderController
 } from '../app/composables/useLifeSetupRecorder';
 import { useStoryLifeSetup } from '../app/composables/useStoryLifeSetup';
+import { initializeMobileStoryEditorDates, mobileStoryEditorDateValues } from '../app/utils/mobileStoryEditorDates';
+import { buildMobileStoryMutation } from '../app/utils/mobileStorySave';
 import { createStorySetupDateFieldController } from '../app/utils/storySetupDateField';
-import { reconcileLifeSetupReviewItems } from '../app/utils/lifeSetupReview';
+import {
+  applyLifeSetupReviewItemEdit,
+  lifeSetupPhaseConflictIds,
+  reconcileLifeSetupReviewItems,
+  type LifeSetupReviewValidationContext
+} from '../app/utils/lifeSetupReview';
 import { evaluateStorySetupQuota } from '../app/utils/storySetupQuota';
 import { parseStoryIngestionProcessParts } from '../server/utils/storyIngestionProcessRequest';
 import { analyticsEventNames } from '../lib/domain/analytics';
@@ -187,6 +196,135 @@ test('Story dates validate, project, and render without invented precision', () 
   assert.equal(isExactStoryAnniversary({ precision: 'day' }), true);
   assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: '2026-12-31', endDatePrecision: 'month' }, '2026-09-07'), false);
   assert.equal(isStoryPhaseDefinitelyActiveOn({ startDate: '2020-01-01', startDatePrecision: 'month', endDate: null }, '2026-09-07'), true);
+});
+
+test('mixed-precision phase validation uses possible date bounds consistently', () => {
+  const evaluate = (
+    startDate: string,
+    startDatePrecision: 'day' | 'month',
+    endDate: string | null,
+    endDatePrecision: 'day' | 'month' | null,
+    todayDate = '2026-09-15'
+  ) => evaluateStoryPhaseDateRules({ startDate, startDatePrecision, endDate, endDatePrecision }, todayDate);
+
+  assert.equal(evaluate('2020-05-15', 'day', '2020-05-31', 'month').blockingMessage, null);
+  assert.equal(evaluate('2020-05-01', 'month', '2020-05-05', 'day').blockingMessage, null);
+  assert.match(evaluate('2020-06-01', 'day', '2020-05-31', 'month').blockingMessage ?? '', /end on or after/);
+  assert.equal(evaluate('2024-02-29', 'day', '2024-02-29', 'month').blockingMessage, null);
+  assert.equal(evaluate('2026-09-01', 'month', '2026-09-15', 'month').blockingMessage, null);
+  assert.equal(evaluate('2020-05-01', 'month', null, null).blockingMessage, null);
+  assert.match(evaluate('2026-10-01', 'month', null, null).blockingMessage ?? '', /future/);
+  assert.match(evaluate('2020-05-01', 'month', '2026-10-31', 'month').blockingMessage ?? '', /future/);
+  assert.equal(evaluateStoryPhaseRules({
+    phases: [],
+    draft: {
+      startDate: '2020-05-15', startDatePrecision: 'day',
+      endDate: '2020-05-31', endDatePrecision: 'month'
+    },
+    todayDate: '2026-09-15'
+  }).blockingMessage, null);
+
+  assert.equal(isStoryDateRangeContradictory(
+    { value: '2020-05-15', precision: 'day' },
+    { value: '2020-05', precision: 'month' }
+  ), false);
+  assert.equal(isStoryDateRangeContradictory(
+    { value: '2020-06-01', precision: 'day' },
+    { value: '2020-05', precision: 'month' }
+  ), true);
+  assert.equal(isStoryDateInputWhollyAfter({ value: '2026-09', precision: 'month' }, '2026-09-15'), false);
+  assert.equal(isStoryDateInputWhollyAfter({ value: '2026-10', precision: 'month' }, '2026-09-15'), true);
+
+  const normalized = normalizeProviderOutput({ items: [{
+    kind: 'phase', title: 'Same-month phase', startDate: { value: '2020-05-15', precision: 'day' },
+    endDate: { value: '2020-05', precision: 'month' }, phaseEndState: 'ended',
+    issues: ['contradictory_dates']
+  }] }, [], { phases: [], events: [] }, '2026-09-15');
+  assert.deepEqual(normalized.items[0]?.issues, []);
+  assert.equal(normalized.items[0]?.included, true);
+});
+
+test('ordinary mobile Story date mapping preserves precision through edit and save', () => {
+  const timestamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+  const memory = storyEventSchema.parse({
+    id: 'memory-month', title: 'Moved home', eventDate: '2020-05-01', eventDatePrecision: 'month',
+    categoryId: null, colorKey: 'neutral', description: null, media: [], ...timestamps
+  });
+  const memoryState = initializeMobileStoryEditorDates({ kind: 'memory', item: memory, defaultDate: '2026-09-15' });
+  assert.deepEqual(memoryState.dateInput, { value: '2020-05', precision: 'month' });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'memory', ...memoryState, currentDay: '2026-09-15'
+  }), { eventDate: '2020-05-01', eventDatePrecision: 'month' });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'memory', ...memoryState, dateInput: { value: '2020-06', precision: 'month' }, currentDay: '2026-09-15'
+  }), { eventDate: '2020-06-01', eventDatePrecision: 'month' });
+
+  const phase = storyPhaseSchema.parse({
+    id: 'phase-mixed', title: 'A chapter', startDate: '2020-05-15', startDatePrecision: 'day',
+    endDate: '2020-06-30', endDatePrecision: 'month', categoryId: null, colorKey: 'neutral',
+    description: null, media: [], sortOrder: 0, ...timestamps
+  });
+  const phaseState = initializeMobileStoryEditorDates({ kind: 'phase', item: phase, defaultDate: '2026-09-15' });
+  assert.deepEqual(phaseState, {
+    dateInput: { value: '2020-05-15', precision: 'day' },
+    endDateInput: { value: '2020-06', precision: 'month' },
+    phaseEndState: 'ended'
+  });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'phase', ...phaseState, currentDay: '2026-09-15'
+  }), {
+    startDate: '2020-05-15', startDatePrecision: 'day',
+    endDate: '2020-06-30', endDatePrecision: 'month'
+  });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'phase', ...phaseState, endDateInput: { value: '2020-06-18', precision: 'day' }, currentDay: '2026-09-15'
+  }), {
+    startDate: '2020-05-15', startDatePrecision: 'day',
+    endDate: '2020-06-18', endDatePrecision: 'day'
+  });
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'phase', ...phaseState, phaseEndState: 'ongoing', currentDay: '2026-09-15'
+  }), {
+    startDate: '2020-05-15', startDatePrecision: 'day', endDate: null, endDatePrecision: null
+  });
+
+  const legacy = { ...memory } as any;
+  delete legacy.eventDatePrecision;
+  assert.deepEqual(
+    initializeMobileStoryEditorDates({ kind: 'memory', item: legacy, defaultDate: '2026-09-15' }).dateInput,
+    { value: '2020-05-01', precision: 'day' }
+  );
+  assert.deepEqual(mobileStoryEditorDateValues({
+    kind: 'memory', dateInput: { value: '2024-02', precision: 'month' }, endDateInput: null,
+    phaseEndState: 'unknown', currentDay: '2026-09-15'
+  }), { eventDate: '2024-02-01', eventDatePrecision: 'month' });
+
+  const mutation = buildMobileStoryMutation({
+    kind: 'phase', clientId: 'new-phase',
+    values: {
+      title: 'A chapter', startDate: '2020-05-15', startDatePrecision: 'day',
+      endDate: '2020-06-30', endDatePrecision: 'month', categoryId: null,
+      colorKey: 'neutral', description: 'Notes-only edits retain both precisions.'
+    },
+    files: [], mediaOrderIds: [], removedMediaIds: []
+  });
+  assert.deepEqual(mutation, {
+    kind: 'phase',
+    values: {
+      title: 'A chapter', categoryId: null, colorKey: 'neutral',
+      description: 'Notes-only edits retain both precisions.',
+      startDate: '2020-05-15', startDatePrecision: 'day',
+      endDate: '2020-06-30', endDatePrecision: 'month'
+    }
+  });
+  assert.throws(() => buildMobileStoryMutation({
+    kind: 'memory', clientId: 'invalid-memory',
+    values: {
+      title: 'Missing precision', eventDate: '2020-05-01', categoryId: null,
+      colorKey: 'neutral', description: null
+    },
+    files: [], mediaOrderIds: [], removedMediaIds: []
+  }), /specific/);
 });
 
 test('Life Setup selection quota preserves review access while blocking only oversized commits', () => {
@@ -473,6 +611,137 @@ test('production review reconciliation keeps current issues when a server respon
   assert.deepEqual(matching.items[0]?.issues, ['unknown_date', 'relative_date_needs_context']);
 });
 
+test('production review edit path reactively auto-selects only corrected conflict-free items', async () => {
+  const context: LifeSetupReviewValidationContext = {
+    categories: [], phases: [], events: [], currentDay: '2026-09-15'
+  };
+  const invalidMemory: StoryIngestionItem = {
+    id: 'review-memory', canonicalId: 'canonical-memory', kind: 'memory', title: 'Moved home',
+    description: null, categoryId: null, eventDate: null, startDate: null, endDate: null,
+    phaseEndState: null, included: false, issues: ['unknown_date']
+  };
+  const items = ref<StoryIngestionItem[]>([invalidMemory]);
+  const selectedCount = computed(() => items.value.filter((item) => item.included).length);
+  const conflicts = computed(() => lifeSetupPhaseConflictIds(items.value, context.phases, context.currentDay));
+  assert.equal(selectedCount.value, 0);
+  assert.equal(conflicts.value.size, 0);
+
+  const pendingSave = deferred<StoryIngestionItem[]>();
+  const corrected = applyLifeSetupReviewItemEdit({
+    items: items.value,
+    editedItem: { ...invalidMemory, eventDate: { value: '2020-05', precision: 'month' } },
+    context
+  });
+  items.value = corrected.items;
+  await nextTick();
+  assert.equal(selectedCount.value, 1);
+  assert.equal(items.value[0]?.included, true);
+  assert.deepEqual(items.value[0]?.issues, []);
+  assert.equal(conflicts.value.size, 0);
+
+  pendingSave.resolve([invalidMemory]);
+  const staleResponse = await pendingSave.promise;
+  const reconciled = reconcileLifeSetupReviewItems({
+    localItems: items.value,
+    serverItems: staleResponse,
+    knownItemIds: new Set([invalidMemory.id]),
+    replaceAll: false
+  });
+  assert.equal(reconciled.items[0]?.included, true);
+  assert.deepEqual(reconciled.items[0]?.eventDate, { value: '2020-05', precision: 'month' });
+
+  const invalidPhase: StoryIngestionItem = {
+    id: 'review-phase', canonicalId: 'canonical-phase', kind: 'phase', title: 'College',
+    description: null, categoryId: null, eventDate: null, startDate: null, endDate: null,
+    phaseEndState: 'unknown', included: false, issues: ['unknown_date', 'unknown_phase_end']
+  };
+  const correctedPhase = applyLifeSetupReviewItemEdit({
+    items: [invalidPhase],
+    editedItem: {
+      ...invalidPhase, startDate: { value: '2018-08', precision: 'month' },
+      phaseEndState: 'ongoing'
+    },
+    context
+  });
+  assert.equal(correctedPhase.items[0]?.included, true);
+
+  const manuallyExcluded = { ...items.value[0]!, included: false };
+  const ordinaryEdit = applyLifeSetupReviewItemEdit({
+    items: [manuallyExcluded], editedItem: { ...manuallyExcluded, description: 'A note' }, context
+  });
+  assert.equal(ordinaryEdit.items[0]?.included, false);
+
+  const stillInvalid = applyLifeSetupReviewItemEdit({
+    items: [invalidMemory], editedItem: { ...invalidMemory, title: 'Still missing a date' }, context
+  });
+  assert.equal(stillInvalid.items[0]?.included, false);
+  assert.ok(stillInvalid.items[0]?.issues.includes('unknown_date'));
+});
+
+test('corrected review items stay excluded when prospective selection would conflict', () => {
+  const context: LifeSetupReviewValidationContext = {
+    categories: [], phases: [], events: [], currentDay: '2026-09-15'
+  };
+  const selectedMemory: StoryIngestionItem = {
+    id: 'selected-memory', canonicalId: 'selected-memory-canonical', kind: 'memory', title: 'Moved home',
+    description: null, categoryId: null, eventDate: { value: '2020-05', precision: 'month' },
+    startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+  };
+  const invalidDuplicate: StoryIngestionItem = {
+    ...selectedMemory, id: 'duplicate-memory', canonicalId: 'duplicate-memory-canonical',
+    eventDate: null, included: false, issues: ['unknown_date']
+  };
+  const duplicate = applyLifeSetupReviewItemEdit({
+    items: [selectedMemory, invalidDuplicate],
+    editedItem: { ...invalidDuplicate, eventDate: { value: '2020-05', precision: 'month' } },
+    context
+  });
+  assert.equal(duplicate.items[1]?.included, false);
+  assert.ok(duplicate.automaticSelectionIssues.includes('duplicate_candidate'));
+
+  const existingEvent = storyEventSchema.parse({
+    id: 'existing-memory', title: 'First job', eventDate: '2021-04-01', eventDatePrecision: 'month',
+    categoryId: null, colorKey: 'neutral', description: null, media: [],
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+  });
+  const invalidExistingMatch: StoryIngestionItem = {
+    ...invalidDuplicate, id: 'existing-match', canonicalId: 'existing-match-canonical',
+    title: 'First job'
+  };
+  const existingMatch = applyLifeSetupReviewItemEdit({
+    items: [invalidExistingMatch],
+    editedItem: { ...invalidExistingMatch, eventDate: { value: '2021-04', precision: 'month' } },
+    context: { ...context, events: [existingEvent] }
+  });
+  assert.equal(existingMatch.items[0]?.included, false);
+  assert.ok(existingMatch.items[0]?.issues.includes('possible_existing_duplicate'));
+
+  const selectedPhases = Array.from({ length: 3 }, (_, index): StoryIngestionItem => ({
+    id: `selected-phase-${index}`, canonicalId: `selected-phase-canonical-${index}`,
+    kind: 'phase', title: `Phase ${index}`, description: null, categoryId: null, eventDate: null,
+    startDate: { value: '2020-01', precision: 'month' },
+    endDate: { value: '2020-12', precision: 'month' }, phaseEndState: 'ended',
+    included: true, issues: []
+  }));
+  const invalidFourth: StoryIngestionItem = {
+    id: 'fourth-phase', canonicalId: 'fourth-phase-canonical', kind: 'phase', title: 'Fourth phase',
+    description: null, categoryId: null, eventDate: null, startDate: null, endDate: null,
+    phaseEndState: 'unknown', included: false, issues: ['unknown_date', 'unknown_phase_end']
+  };
+  const fourth = applyLifeSetupReviewItemEdit({
+    items: [...selectedPhases, invalidFourth],
+    editedItem: {
+      ...invalidFourth,
+      startDate: { value: '2020-02', precision: 'month' },
+      endDate: { value: '2020-11', precision: 'month' },
+      phaseEndState: 'ended'
+    },
+    context
+  });
+  assert.equal(fourth.items.at(-1)?.included, false);
+  assert.ok(fourth.automaticSelectionIssues.includes('phase_overlap'));
+});
+
 test('a newer checkbox choice does not briefly restore stale warnings on another item', () => {
   const first: StoryIngestionItem = {
     id: '24111111-1111-4111-8111-111111111111', canonicalId: '25111111-1111-4111-8111-111111111111',
@@ -635,6 +904,54 @@ test('production review save allows deleting proposals while preserving item ide
       }),
       (reason: any) => reason?.statusCode === 400
     );
+  } finally {
+    database.close();
+  }
+});
+
+test('production review PATCH and confirmation accept a same-month mixed-precision phase', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const item: StoryIngestionItem = {
+      id: '46111111-1111-4111-8111-111111111111',
+      canonicalId: '47111111-1111-4111-8111-111111111111',
+      kind: 'phase', title: 'Settling in', description: null, categoryId: null,
+      eventDate: null,
+      startDate: { value: '2020-05-15', precision: 'day' },
+      endDate: { value: '2020-05', precision: 'month' },
+      phaseEndState: 'ended', included: true, issues: ['contradictory_dates']
+    };
+    const base = draftFixture({ state: 'review', items: [item] });
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'mixed-precision-user', '48111111-1111-4111-8111-111111111111', 'review', 1, 'life_setup_text', JSON.stringify(base), base.createdAt, base.createdAt, base.expiresAt]
+    });
+    const clock = { now: () => new Date('2026-09-07T12:00:00.000Z') };
+    const reviewed = await patchStoryIngestionDraft('mixed-precision-user', base.id, {
+      action: 'saveReview', expectedRevision: 1, items: [item]
+    }, clock);
+    assert.deepEqual(reviewed.items[0]?.issues, []);
+
+    const receipt = await commitStoryIngestionDraft({
+      userId: 'mixed-precision-user', draftId: base.id, expectedRevision: reviewed.revision,
+      confirmationId: '49111111-1111-4111-8111-111111111111', clock,
+      effects: {
+        invalidateAppDataCache: async () => undefined,
+        invalidateHomeResurfacingCache: async () => undefined,
+        captureAnalyticsEvent: async () => undefined,
+        syncAnalyticsUserProperties: async () => undefined
+      }
+    });
+    assert.deepEqual(receipt.items.map((entry) => entry.canonicalId), [item.canonicalId]);
+    const saved = await database.client.execute({
+      sql: 'SELECT start_date, start_date_precision, end_date, end_date_precision FROM story_phases WHERE id = ?',
+      args: [item.canonicalId]
+    });
+    assert.equal(saved.rows[0]?.start_date, '2020-05-15');
+    assert.equal(saved.rows[0]?.start_date_precision, 'day');
+    assert.equal(saved.rows[0]?.end_date, '2020-05-31');
+    assert.equal(saved.rows[0]?.end_date_precision, 'month');
   } finally {
     database.close();
   }
