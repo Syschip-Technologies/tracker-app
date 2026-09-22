@@ -88,15 +88,8 @@ export function createStorySetupDateFieldController(model: Ref<StoryDateInput | 
     emitModel(null, 'day');
   };
 
-  const clearToUnknown = () => {
-    localMonth.value = '';
-    localDay.value = '';
-    fieldIssue.value = null;
-    emitModel(null, selectedPrecision.value);
-  };
-
   return {
     selectedPrecision, localMonth, localDay, fieldIssue,
-    syncFromModel, onDateInput, onPrecisionChange, clearToUnknown
+    syncFromModel, onDateInput, onPrecisionChange
   };
 }

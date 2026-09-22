@@ -910,7 +910,7 @@ watch(
                 </div>
 
                 <div>
-                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :allow-unknown="mode === 'draft'" :invalid="eventDateInvalid" :max-date="todayKey()" />
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :invalid="eventDateInvalid" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">

@@ -5,7 +5,6 @@ import { createStorySetupDateFieldController } from '~/utils/storySetupDateField
 const model = defineModel<StoryDateInput | null>({ required: true });
 const props = withDefaults(defineProps<{
   label: string;
-  allowUnknown?: boolean;
   maxDate?: string | null;
   invalid?: boolean;
   required?: boolean;
@@ -13,7 +12,6 @@ const props = withDefaults(defineProps<{
   mobile?: boolean;
   labelClass?: string;
 }>(), {
-  allowUnknown: true,
   maxDate: null,
   invalid: false,
   required: false,
@@ -23,7 +21,7 @@ const props = withDefaults(defineProps<{
 });
 
 const dateField = createStorySetupDateFieldController(model);
-const { selectedPrecision, localMonth, localDay, onDateInput, onPrecisionChange, clearToUnknown } = dateField;
+const { selectedPrecision, localMonth, localDay, onDateInput, onPrecisionChange } = dateField;
 
 watch(model, dateField.syncFromModel);
 
@@ -93,9 +91,6 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
       </div>
     </div>
 
-    <div v-if="props.allowUnknown && !props.disabled && (model || localMonth || localDay)" class="mt-1 flex justify-start">
-      <UButton type="button" color="neutral" variant="ghost" size="xs" @click="clearToUnknown">Clear date</UButton>
-    </div>
     <span v-if="props.invalid" class="sr-only">Required date</span>
   </fieldset>
 </template>
