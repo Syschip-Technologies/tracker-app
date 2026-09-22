@@ -211,6 +211,56 @@ test('production migration and reset definitions expose the same billing, media,
   }
 });
 
+test('explicit deployment environment switches override build-time runtime defaults', () => {
+  setRuntimeConfigForTesting({
+    billing: {
+      enabled: true,
+      environment: 'production',
+      quotaEnforcementEnabled: false,
+      paddleEnabled: true
+    },
+    reminders: { enabled: false }
+  });
+  const previous = {
+    nodeEnvironment: process.env.NODE_ENV,
+    environment: process.env.NUXT_BILLING_ENVIRONMENT,
+    enabled: process.env.NUXT_BILLING_ENABLED,
+    quota: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT,
+    paddle: process.env.NUXT_BILLING_PADDLE_ENABLED,
+    reminders: process.env.NUXT_REMINDERS_ENABLED
+  };
+  Object.assign(process.env, {
+    NODE_ENV: 'production',
+    NUXT_BILLING_ENVIRONMENT: 'staging',
+    NUXT_BILLING_ENABLED: 'false',
+    NUXT_BILLING_QUOTA_ENFORCEMENT: 'true',
+    NUXT_BILLING_PADDLE_ENABLED: 'false',
+    NUXT_REMINDERS_ENABLED: 'true'
+  });
+
+  try {
+    const config = getBillingConfig();
+    assert.equal(config.environment, 'staging');
+    assert.equal(config.enabled, false);
+    assert.equal(config.quotaEnforcementEnabled, true);
+    assert.equal(config.channels.paddle, false);
+    assert.equal(config.reminders.enabled, true);
+  } finally {
+    for (const [name, value] of Object.entries({
+      NODE_ENV: previous.nodeEnvironment,
+      NUXT_BILLING_ENVIRONMENT: previous.environment,
+      NUXT_BILLING_ENABLED: previous.enabled,
+      NUXT_BILLING_QUOTA_ENFORCEMENT: previous.quota,
+      NUXT_BILLING_PADDLE_ENABLED: previous.paddle,
+      NUXT_REMINDERS_ENABLED: previous.reminders
+    })) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    setRuntimeConfigForTesting(null);
+  }
+});
+
 function snapshot(pro: boolean): NormalizedEntitlementSnapshot {
   return {
     isPro: pro, plan: pro ? 'pro' : 'free', cadence: pro ? 'annual' : null,

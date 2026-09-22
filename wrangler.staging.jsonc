@@ -15,8 +15,14 @@
   },
   "vars": {
     "NUXT_PUBLIC_APP_ENV": "preview",
+    "NUXT_PUBLIC_WEB_ORIGIN": "https://preview.allmydays.co",
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
     "NUXT_PUBLIC_SENTRY_DSN": "https://43142e623d7270d3bb96f44301f5fae5@o4511116295405568.ingest.us.sentry.io/4511122633850880",
+    "NUXT_BILLING_ENVIRONMENT": "staging",
+    "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
+    "NUXT_REMINDERS_ENABLED": "true",
+    "FCM_PROJECT_ID": "all-my-days",
+    "FCM_CLIENT_EMAIL": "firebase-adminsdk-fbsvc@all-my-days.iam.gserviceaccount.com",
     "NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED": "false",
     "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false",
     "NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED": "false"
