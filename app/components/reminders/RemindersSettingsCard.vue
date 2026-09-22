@@ -40,9 +40,6 @@ const canSave = computed(() => !isFormTimeQuiet.value
   && formDays.value.length > 0
   && (formKind.value !== 'custom' || Boolean(formTitle.value.trim()))
   && (formKind.value !== 'habit' || Boolean(formHabitId.value)))
-const categorySchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind !== 'custom'))
-const customSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'custom'))
-
 const scheduleName = (schedule: ReminderSchedule) => {
   if (schedule.title) return schedule.title
   if (schedule.kind === 'checkin') return 'Daily check-in'

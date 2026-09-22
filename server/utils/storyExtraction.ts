@@ -2,7 +2,6 @@ import { createError } from 'h3';
 import { z } from 'zod';
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import {
-  STORY_INGESTION_AUDIO_MAX_DURATION_MS,
   STORY_INGESTION_AUDIO_MAX_SOURCE_TOKENS,
   STORY_INGESTION_MAX_ITEMS,
   storyIngestionIssueCodeSchema,
