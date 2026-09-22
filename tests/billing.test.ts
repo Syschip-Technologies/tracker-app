@@ -13,6 +13,7 @@ import { runNativeD1Batch } from '../lib/database/d1Batch';
 import { syncBillingRuntimeProjection, claimEntitlementRefresh, saveBillingEntitlement,
   getBillingEntitlement, getOrCreateBillingCustomer, insertWebhookInboxEvent, recordAcquisitionOffer,
   claimAcquisitionOffer, claimClientBillingRefresh, claimWebhookInboxEvent } from '../server/db/repositories/billing';
+import { setDevelopmentBillingPlan } from '../server/db/repositories/billingDevelopment';
 import { createHabit, updateHabit } from '../server/db/repositories/habits';
 import { createEvent, createPhase } from '../server/db/repositories/story';
 import { createReminderSchedule, ensureReminderAccountSettings, updateReminderSchedule,
@@ -32,6 +33,7 @@ import {
 } from '../server/db/repositories/usage';
 import { normalizeCustomerInfo, verifyWebhookSignature, type NormalizedEntitlementSnapshot } from '../server/utils/revenueCat';
 import { getBillingConfig } from '../server/utils/billingConfig';
+import { getAccountBillingStatus } from '../server/utils/entitlements';
 import { calculateNextDueUtc, reminderNotificationDataSchema, validateScheduleTime } from '../lib/domain/reminders';
 import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '../server/db/repositories/reminderDelivery';
 import { accountExportStream } from '../server/db/repositories/accountExport';
@@ -550,6 +552,30 @@ test('downgrade preserves over-quota habits and allows edits and archiving', asy
     await createHabit('u', habit('New slot'));
     await assert.rejects(updateHabit('u', created[0]!.id, { archivedAt: null }));
     assert.equal(await db.count('habits'), 6);
+  } finally { db.close(); }
+});
+
+test('development plan override is account-scoped, reversible, and drives quota enforcement', async () => {
+  const db = await setup();
+  try {
+    await setDevelopmentBillingPlan('u', 'pro');
+    const proStatus = await getAccountBillingStatus('u', true);
+    assert.equal(proStatus.accessStatus, 'confirmed_pro');
+    assert.equal(proStatus.plan, 'pro');
+
+    for (let index = 0; index < 4; index++) {
+      await createHabit('u', habit(`Development habit ${index}`));
+    }
+
+    await setDevelopmentBillingPlan('u', 'free');
+    const freeStatus = await getAccountBillingStatus('u', true);
+    assert.equal(freeStatus.accessStatus, 'confirmed_free');
+    assert.equal(freeStatus.plan, 'free');
+    assert.equal((await getAccountBillingStatus('other')).plan, 'free');
+    await assert.rejects(
+      createHabit('u', habit('Blocked after development downgrade')),
+      (error: any) => error.statusCode === 409 && error.data?.code === 'quota_exceeded'
+    );
   } finally { db.close(); }
 });
 

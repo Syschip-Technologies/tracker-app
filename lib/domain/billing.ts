@@ -79,6 +79,7 @@ export const PLAN_LIMITS = {
 } as const;
 
 export const BILLING_POLICY_VERSION = 1;
+export const DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID = 'allmydays_development_plan_override';
 
 export type PlanLimits = typeof PLAN_LIMITS[PlanId];
 

@@ -1,12 +1,26 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
+import type { BillingStatusResponse, PlanId } from '~~/lib/domain/billing';
 import { useBilling } from '~~/app/composables/useBilling';
 import PaywallModal from './PaywallModal.vue';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription } = useBilling();
+const appApi = useAppApi();
+const toast = useToast();
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
 const paywallOpen = ref(false);
 const paywallReason = ref<string | null>(null);
+const isDevelopment = import.meta.dev;
+const developmentPlan = ref<PlanId>('free');
+const isSavingDevelopmentPlan = ref(false);
+const developmentPlanOptions = [
+  { label: 'Free', value: 'free' },
+  { label: 'Pro', value: 'pro' }
+];
+
+watch(() => status.value?.plan, (plan) => {
+  if (plan) developmentPlan.value = plan;
+}, { immediate: true });
 
 function formatStorageMbGb(bytes: number, decimals = 1): string {
   if (bytes <= 0) return '0 MB';
@@ -29,6 +43,25 @@ function openPaywall(reason?: string) {
   paywallOpen.value = true;
 }
 
+async function applyDevelopmentPlan() {
+  isSavingDevelopmentPlan.value = true;
+  try {
+    status.value = await appApi.fetchApi<BillingStatusResponse>('/api/dev/billing-plan', {
+      method: 'PUT',
+      body: { plan: developmentPlan.value }
+    });
+    toast.add({ title: `Current account set to ${developmentPlan.value === 'pro' ? 'Pro' : 'Free'}` });
+  } catch (cause: any) {
+    toast.add({
+      title: 'Could not change test plan',
+      description: cause?.data?.statusMessage || cause?.message,
+      color: 'error'
+    });
+  } finally {
+    isSavingDevelopmentPlan.value = false;
+  }
+}
+
 </script>
 
 <template>
@@ -48,8 +81,8 @@ function openPaywall(reason?: string) {
               {{ !status ? 'Loading' : status.accessStatus === 'verification_unavailable' ? 'Unverified' : status.accessStatus === 'purchase_pending' ? 'Syncing' : isPro ? 'Pro' : 'Free' }}
             </UBadge>
           </div>
-          <p v-if="status && isPro" class="text-xs text-muted">
-            Subscribed via {{ status?.source || 'web' }}
+          <p v-if="status && isPro && status.source" class="text-xs text-muted">
+            Subscribed via {{ status.source }}
             <span v-if="status.subscriptionState === 'trial' && status.trialEndsAt">
               · Trial ends {{ new Date(status.trialEndsAt).toLocaleDateString() }}
             </span>
@@ -93,14 +126,35 @@ function openPaywall(reason?: string) {
       </div>
     </div>
 
+    <!-- Development-only Plan Override -->
+    <div v-if="isDevelopment" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+      <label class="text-sm font-medium text-highlighted">Test plan</label>
+      <div class="flex flex-wrap items-center gap-2">
+        <USelect
+          v-model="developmentPlan"
+          :items="developmentPlanOptions"
+          value-key="value"
+          label-key="label"
+          size="sm"
+          class="w-28"
+          aria-label="Plan for the current account"
+        />
+        <AppButton
+          tone="secondary"
+          size="sm"
+          :loading="isSavingDevelopmentPlan"
+          :disabled="developmentPlan === status?.plan"
+          @click="applyDevelopmentPlan"
+        >
+          Apply
+        </AppButton>
+        <span class="text-xs text-muted">Current account only</span>
+      </div>
+    </div>
+
     <!-- Usage Metrics Row -->
     <div v-if="usage" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <div class="flex items-center gap-1.5 pt-2">
-        <label class="text-sm font-medium text-highlighted">Usage</label>
-        <UTooltip text="Resource usage and allowances for your current plan." :content="{ side: 'top' }">
-          <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
-        </UTooltip>
-      </div>
+      <label class="pt-2 text-sm font-medium text-highlighted">Usage</label>
 
       <div class="space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -153,6 +207,15 @@ function openPaywall(reason?: string) {
               :color="(usage?.storageBytes?.usedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? 262144000) ? 'warning' : 'primary'"
             />
             <p v-else class="text-xs text-warning">{{ formatStorageMbGb(usage.storageBytes.totalChargedBytes - usage.storageBytes.limitBytes) }} over limit.</p>
+          </div>
+
+          <!-- Journal Entries -->
+          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-3 text-xs">
+              <span class="font-medium text-highlighted">Journal entries</span>
+              <span class="font-medium text-highlighted">Unlimited</span>
+            </div>
+            <p class="text-xs text-muted">Included on Free and Pro.</p>
           </div>
         </div>
 
