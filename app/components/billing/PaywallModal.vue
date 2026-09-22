@@ -3,7 +3,7 @@ import { createReusableTemplate } from '@vueuse/core';
 import { useBilling } from '~~/app/composables/useBilling';
 import type { BillingCadence } from '~~/lib/domain/billing';
 
-const props = defineProps<{ open: boolean; reason?: string | null }>();
+const props = defineProps<{ open: boolean; reason?: string | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; success: [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
@@ -12,9 +12,11 @@ const cadence = ref<BillingCadence>('annual');
 const selected = computed(() => offers.value.find((offer) => offer.cadence === cadence.value));
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
 const busy = computed(() => isPurchasing.value || isRestoring.value);
+const purchaseEnabled = computed(() => status.value?.purchaseChannels[channel].enabled ?? false);
 const [DefineContent, Content] = createReusableTemplate();
 const [DefineActions, Actions] = createReusableTemplate();
 const analytics = useAnalytics();
+const trigger = computed(() => props.trigger ?? (props.reason ? 'contextual' : 'acquisition'));
 let viewed = false;
 const reasonMessage = computed(() => {
   const usage = status.value?.usage;
@@ -26,7 +28,7 @@ const reasonMessage = computed(() => {
   return null;
 });
 function dismiss() {
-  analytics.capture('paywall_dismissed', { trigger: props.reason ? 'contextual' : 'acquisition',
+  analytics.capture('paywall_dismissed', { trigger: trigger.value,
     resource: props.reason ?? null, platform: channel });
   emit('update:open', false);
   emit('close');
@@ -36,10 +38,14 @@ watch(() => props.open, (open) => {
   cadence.value = 'annual';
   if (!viewed) {
     viewed = true;
-    analytics.capture('paywall_viewed', { trigger: props.reason ? 'contextual' : 'acquisition',
+    analytics.capture('paywall_viewed', { trigger: trigger.value,
       resource: props.reason ?? null, platform: channel });
   }
-  void loadOffers();
+  if (status.value) {
+    if (purchaseEnabled.value) void loadOffers();
+  } else {
+    void fetchStatus().then(() => { if (purchaseEnabled.value) void loadOffers(); }).catch(() => undefined);
+  }
 }, { immediate: true });
 watch(cadence, (value) => {
   const offer = offers.value.find((item) => item.cadence === value);
@@ -64,9 +70,11 @@ async function complete(action: () => Promise<unknown>) {
     <div class="space-y-5">
       <p class="text-base text-muted">Keep a fuller personal history, with room to grow.</p>
       <p v-if="reasonMessage" class="text-sm text-muted">{{ reasonMessage }}</p>
-      <div v-if="isCatalogLoading || !status" class="space-y-3" role="status" aria-label="Loading your plan and subscription prices">
+      <div v-if="isCatalogLoading || (!status && isLoading)" class="space-y-3" role="status" aria-label="Loading your plan and subscription prices">
         <USkeleton class="h-24 w-full" /><USkeleton class="h-24 w-full" />
       </div>
+      <p v-else-if="!status" class="text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
+      <p v-else-if="!purchaseEnabled && !isPro" class="text-sm text-muted">Upgrading is not available on this platform yet. You can continue with Free and manage your space in the app.</p>
       <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-3" :disabled="busy">
         <legend class="mb-2 text-sm font-semibold">Choose a subscription</legend>
         <label
@@ -100,7 +108,7 @@ async function complete(action: () => Promise<unknown>) {
   <DefineActions>
     <div class="w-full space-y-2">
       <UButton
-        v-if="!isPro && !pendingPurchase" block size="lg" :loading="isPurchasing"
+        v-if="!isPro && !pendingPurchase && purchaseEnabled" block size="lg" :loading="isPurchasing"
         :disabled="!canPurchase || !selected" @click="complete(() => purchase(cadence))">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
@@ -110,23 +118,25 @@ async function complete(action: () => Promise<unknown>) {
       <UButton
         v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" block variant="outline"
         :loading="isLoading" @click="complete(() => fetchStatus(true))">Refresh purchases</UButton>
-      <UButton v-if="!offers.length && !isPro && !isCatalogLoading" block color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
+      <UButton v-if="!status" block variant="outline" :loading="isLoading" @click="() => { void fetchStatus(); }">Try again</UButton>
+      <UButton v-if="purchaseEnabled && !offers.length && !isPro && !isCatalogLoading" block color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <UButton color="neutral" variant="ghost" class="min-h-11" @click="dismiss">{{ reason ? 'Not now' : 'Continue with Free' }}</UButton>
+        <UButton color="neutral" variant="ghost" class="min-h-11" @click="dismiss">{{ trigger === 'acquisition' ? 'Continue with Free' : trigger === 'contextual' ? 'Back to options' : 'Close' }}</UButton>
         <UButton
+          v-if="purchaseEnabled || pendingPurchase || sources.length"
           color="neutral" variant="ghost" class="min-h-11" :loading="isRestoring" :disabled="busy"
           @click="complete(restorePurchases)">{{ channel === 'paddle' ? 'Refresh purchases' : 'Restore purchases' }}</UButton>
       </div>
     </div>
   </DefineActions>
   <MobileFullscreenSurface
-    v-if="useMobileShell" :open="open" title="All My Days Pro" layer="raised"
+    v-if="useMobileShell" :open="open" title="All My Days Pro" layer="billing"
     content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }">
     <template #done><span /></template>
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
   <UModal
-    v-else :open="open" title="All My Days Pro" :ui="{ content: 'max-w-lg', body: 'p-5', footer: 'p-4' }"
+    v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-lg', body: 'p-5', footer: 'p-4' }"
     @update:open="(value) => { if (!value) dismiss(); }">
     <template #body><Content /></template><template #footer><Actions /></template>
   </UModal>

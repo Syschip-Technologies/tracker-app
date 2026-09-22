@@ -91,6 +91,12 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Storage write admission and unresolved producer obligations: `server/utils/accountStorageProducers.ts`; shared by archive and media uploads, reconciled before account deletion completes.
 - Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-data-operations.md`
 
+## Billing and plan limits
+
+- Shared plan, usage, and error contracts: `lib/domain/billing.ts`, `lib/domain/billingErrors.ts`; authoritative status and mutation admission: `server/utils/entitlements.ts`
+- Client billing state and provider operations: `app/composables/useBilling.ts`; contextual admission/continuation owner: `app/composables/useBillingPaywall.ts`
+- Shared contextual limit and subscription surfaces: `app/components/billing/LimitReachedModal.vue`, `PaywallModal.vue`; authenticated overlay composition: `app/pages/app.vue`
+
 ## Auth, API access, and media
 
 - Public auth routes: `app/pages/login.vue`, `confirm.vue`, `forgot-password.vue`, `update-password.vue`

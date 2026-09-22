@@ -33,6 +33,8 @@ const SLIDESHOW_VIDEO_PRELOAD_LIMIT = 4;
 const appApi = useAppApi();
 const runtimeConfig = useRuntimeConfig();
 const createMultipartUploader = useAppMultipartUpload();
+const billingPaywall = useBillingPaywall();
+const { status: billingStatus } = useBilling();
 
 const props = defineProps<{
   isOpen: boolean;
@@ -1408,6 +1410,11 @@ async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
 
 function openDesktopPicker() {
   if (!canUpload.value) return;
+  if (billingStatus.value?.quotaEnforcementEnabled
+    && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
+    void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' });
+    return;
+  }
   const picker = desktopPicker.value;
   if (!picker) return;
 
@@ -1663,6 +1670,7 @@ async function uploadWithRetry(item: UploadItem) {
     } catch (err: any) {
       item.failureStage = 'transfer';
       item.error = err?.statusMessage ?? err?.message ?? 'Upload failed';
+      billingPaywall.handleMutationError(err, { action: 'media', onUnlocked: retryFailedUploads });
       if (attempt >= item.maxAttempts || !isTransientUploadError(err)) {
         item.status = 'failed';
         return false;
@@ -1692,6 +1700,20 @@ async function runUploadQueue() {
       if (!readyItems.length) break;
 
       for (const item of readyItems) {
+        const requiredBytes = (item.preparedOriginal?.size ?? 0)
+          + (item.preparedDisplay?.size ?? 0) + (item.preparedThumb?.size ?? 0);
+        if (!await billingPaywall.admit({
+          resource: 'storage_bytes', action: 'media', requestedDelta: requiredBytes,
+          onUnlocked: retryFailedUploads
+        })) {
+          item.status = 'failed';
+          item.error = 'Not enough media space. Choose fewer files or manage your storage.';
+          for (const remaining of readyItems.slice(readyItems.indexOf(item) + 1)) {
+            remaining.status = 'failed';
+            remaining.error = 'Waiting for more media space.';
+          }
+          break;
+        }
         await uploadWithRetry(item);
       }
     }
@@ -1977,7 +1999,10 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   }
 }
 
-function openPhoneUploadDialog() {
+async function openPhoneUploadDialog() {
+  if (!await billingPaywall.admit({
+    resource: 'storage_bytes', action: 'media', onUnlocked: openPhoneUploadDialog
+  })) return;
   phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();

@@ -15,16 +15,19 @@ const restoringId = ref<string | null>(null);
 
 const handleRestoreHabit = async (habit: any) => {
   if (!habit?.id || restoringId.value) return;
+  if (!await billingPaywall.admit({ resource: 'active_habits', action: 'restore_habit' })) return;
   restoringId.value = habit.id;
   try {
     await restoreHabit(habit.id);
     toast.add({ title: 'Habit restored', color: 'success' });
   } catch (error) {
-    const problem = billingPaywall.handleMutationError(error);
-    toast.add({
-      title: problem?.code === 'quota_exceeded' ? 'Habit allowance reached' : 'Habit not restored',
+    const problem = billingPaywall.handleMutationError(error, {
+      action: 'restore_habit', onUnlocked: () => handleRestoreHabit(habit)
+    });
+    if (problem?.code !== 'quota_exceeded') toast.add({
+      title: 'Habit not restored',
       description: problem?.message ?? 'Try again when your connection is stable.',
-      color: problem?.code === 'quota_exceeded' ? 'warning' : 'error'
+      color: 'error'
     });
   } finally {
     restoringId.value = null;

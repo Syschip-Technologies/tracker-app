@@ -14,7 +14,7 @@ type EventModalSavePayload = {
   id?: string;
   create?: StoryEventCreateInput;
   patch?: StoryEventUpdateInput;
-  addMediaFiles?: File[];
+  addMediaFiles?: Array<{ id: string; file: File }>;
   phoneDraftId?: string | null;
   close?: boolean;
 };
@@ -23,7 +23,7 @@ type PhaseModalSavePayload = {
   id?: string;
   create?: StoryPhaseCreateInput;
   patch?: StoryPhaseUpdateInput;
-  addMediaFiles?: File[];
+  addMediaFiles?: Array<{ id: string; file: File }>;
   phoneDraftId?: string | null;
   close?: boolean;
 };
@@ -68,7 +68,9 @@ const billingPaywall = useBillingPaywall();
 const billing = useBilling();
 const lifeSetupStoryQuota = computed(() => ({
   used: billing.status.value?.usage.storyItems.used ?? null,
-  limit: billing.status.value?.usage.storyItems.limit ?? null
+  limit: billing.status.value?.quotaEnforcementEnabled
+    ? billing.status.value.usage.storyItems.limit
+    : null
 }));
 
 const {
@@ -265,9 +267,17 @@ const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => {
     return;
   }
   if (lifeSetup.lastCommitError.value) {
-    const problem = billingPaywall.handleMutationError(lifeSetup.lastCommitError.value);
+    const problem = billingPaywall.handleMutationError(lifeSetup.lastCommitError.value, {
+      action: 'guided_story', requestedDelta: items.filter(item => item.included).length,
+      onUnlocked: () => handleLifeSetupCommit(items)
+    });
     if (problem) void billing.fetchStatus(true).catch(() => undefined);
   }
+};
+const handleGuidedUpgrade = (selectedCount: number) => {
+  void billingPaywall.admit({
+    resource: 'story_items', action: 'guided_story', requestedDelta: Math.max(1, selectedCount)
+  });
 };
 watch([() => lifeSetupStoryQuota.value.used, () => lifeSetupStoryQuota.value.limit], ([used, limit], previous) => {
   if (used === previous?.[0] && limit === previous?.[1]) return;
@@ -367,6 +377,7 @@ const eventModalMode = ref<'create' | 'edit'>('create');
 const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
+const eventModalSaving = ref(false);
 const handledHomeComposeKey = ref<string | null>(null);
 const handledResurfacingSourceKey = ref<string | null>(null);
 const deleteConfirmOpen = ref(false);
@@ -428,7 +439,11 @@ const confirmDevelopmentReset = async () => {
   }
 };
 
-const openCreatePhase = (startDate?: string | null) => {
+const openCreatePhase = async (startDate?: string | null, admitted = false) => {
+  if (!admitted && !await billingPaywall.admit({
+    resource: 'story_items', action: 'story_item',
+    onUnlocked: () => openCreatePhase(startDate, true)
+  })) return;
   editingPhaseId.value = null;
   phaseModalMode.value = 'create';
   phaseModalDefaultStartDate.value = startDate ?? todayKey();
@@ -463,12 +478,14 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
       throw new Error('Could not save phase');
     }
 
-    const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
-    for (const file of files) {
+    const files = (payload.addMediaFiles ?? []).filter((candidate) => candidate.file instanceof File);
+    for (const { id, file } of files) {
+      if (phases.value.find(item => item.id === savedPhaseId)?.media.some(media => media.id === id)) continue;
       const items = await uploadAndAttachStoryMedia({
         target: 'phase',
         targetId: savedPhaseId,
-        file
+        file,
+        mediaId: id
       });
       replacePhaseMediaInStoryState(savedPhaseId, items);
     }
@@ -486,7 +503,10 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
     }
     void contextualReminderOffer.checkAfterMeaningfulAction();
   } catch (error: any) {
-    const billingProblem = billingPaywall.handleMutationError(error);
+    const billingProblem = billingPaywall.handleMutationError(error, {
+      action: billingMutationProblem(error)?.resource === 'storage_bytes' ? 'media' : 'story_item',
+      onUnlocked: () => handleSavePhase(payload)
+    });
     phaseModalSubmitError.value = billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Could not save phase.';
   } finally {
     phaseModalSaving.value = false;
@@ -522,18 +542,23 @@ const storyMediaUploadQueues = new Map<string, Promise<void>>();
 const enqueueStoryMediaUploads = async (args: {
   target: 'event' | 'phase';
   targetId: string;
-  files: File[];
+  files: Array<{ id: string; file: File }>;
   replaceMedia: (targetId: string, items: StoryEventMediaItem[]) => void;
 }) => {
   const queueKey = `${args.target}:${args.targetId}`;
   const previous = storyMediaUploadQueues.get(queueKey);
   const base = previous ? previous.catch(() => {}) : Promise.resolve();
   const run = base.then(async () => {
-    for (const file of args.files) {
+    for (const { id, file } of args.files) {
+      const current = args.target === 'event'
+        ? events.value.find(item => item.id === args.targetId)
+        : phases.value.find(item => item.id === args.targetId);
+      if (current?.media.some(media => media.id === id)) continue;
       const items = await uploadAndAttachStoryMedia({
         target: args.target,
         targetId: args.targetId,
-        file
+        file,
+        mediaId: id
       });
       args.replaceMedia(args.targetId, items);
     }
@@ -548,9 +573,13 @@ const enqueueStoryMediaUploads = async (args: {
   await tracked;
 };
 
-const handleAttachPhaseMedia = async (phaseId: string, files: File[]) => {
+const handleAttachPhaseMedia = async (
+  phaseId: string,
+  files: Array<{ id: string; file: File }>,
+  completed: (success: boolean) => void
+) => {
   const phaseExists = phases.value.some((phase) => phase.id === phaseId);
-  if (!phaseExists) return;
+  if (!phaseExists) { completed(false); return; }
 
   try {
     await enqueueStoryMediaUploads({
@@ -559,18 +588,27 @@ const handleAttachPhaseMedia = async (phaseId: string, files: File[]) => {
       files,
       replaceMedia: replacePhaseMediaInStoryState
     });
+    completed(true);
   } catch (error: any) {
-    toast.add({
+    const problem = billingPaywall.handleMutationError(error, {
+      action: 'media', onUnlocked: () => handleAttachPhaseMedia(phaseId, files, completed)
+    });
+    if (problem?.code !== 'quota_exceeded') toast.add({
       title: 'Could not add phase media',
-      description: error?.statusMessage ?? error?.message ?? 'Please try again.',
+      description: problem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
       color: 'error'
     });
+    completed(false);
   }
 };
 
-const handleAttachEventMedia = async (eventId: string, files: File[]) => {
+const handleAttachEventMedia = async (
+  eventId: string,
+  files: Array<{ id: string; file: File }>,
+  completed: (success: boolean) => void
+) => {
   const eventExists = events.value.some((event) => event.id === eventId);
-  if (!eventExists) return;
+  if (!eventExists) { completed(false); return; }
 
   try {
     await enqueueStoryMediaUploads({
@@ -579,12 +617,17 @@ const handleAttachEventMedia = async (eventId: string, files: File[]) => {
       files,
       replaceMedia: replaceEventMediaInStoryState
     });
+    completed(true);
   } catch (error: any) {
-    toast.add({
+    const problem = billingPaywall.handleMutationError(error, {
+      action: 'media', onUnlocked: () => handleAttachEventMedia(eventId, files, completed)
+    });
+    if (problem?.code !== 'quota_exceeded') toast.add({
       title: 'Could not add memory media',
-      description: error?.statusMessage ?? error?.message ?? 'Please try again.',
+      description: problem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
       color: 'error'
     });
+    completed(false);
   }
 };
 
@@ -598,7 +641,11 @@ watch(phaseModalOpen, (isOpen) => {
   phaseModalSubmitError.value = null;
 });
 
-const openCreateEvent = (dateKey?: string) => {
+const openCreateEvent = async (dateKey?: string, admitted = false) => {
+  if (!admitted && !await billingPaywall.admit({
+    resource: 'story_items', action: 'story_item',
+    onUnlocked: () => openCreateEvent(dateKey, true)
+  })) return;
   editingEventId.value = null;
   eventModalMode.value = 'create';
   eventModalDefaultDate.value = dateKey ?? todayKey();
@@ -690,6 +737,8 @@ watch(
 );
 
 const handleSaveEvent = async (payload: EventModalSavePayload) => {
+  if (eventModalSaving.value) return;
+  eventModalSaving.value = true;
   try {
     let savedEventId: string | null = null;
 
@@ -705,12 +754,14 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
       throw new Error('Could not save memory');
     }
 
-    const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
-    for (const file of files) {
+    const files = (payload.addMediaFiles ?? []).filter((candidate) => candidate.file instanceof File);
+    for (const { id, file } of files) {
+      if (events.value.find(item => item.id === savedEventId)?.media.some(media => media.id === id)) continue;
       const items = await uploadAndAttachStoryMedia({
         target: 'event',
         targetId: savedEventId,
-        file
+        file,
+        mediaId: id
       });
       replaceEventMediaInStoryState(savedEventId, items);
     }
@@ -730,13 +781,17 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
     }
     void contextualReminderOffer.checkAfterMeaningfulAction();
   } catch (error: any) {
-    const billingProblem = billingPaywall.handleMutationError(error);
-    toast.add({
-      title: billingProblem?.code === 'quota_exceeded' ? 'Plan allowance reached' : 'Could not save memory',
-      description: billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
-      color: billingProblem?.code === 'quota_exceeded' ? 'warning' : 'error'
+    const billingProblem = billingPaywall.handleMutationError(error, {
+      action: billingMutationProblem(error)?.resource === 'storage_bytes' ? 'media' : 'story_item',
+      onUnlocked: () => handleSaveEvent(payload)
     });
-    throw error;
+    if (billingProblem?.code !== 'quota_exceeded') toast.add({
+      title: 'Could not save memory',
+      description: billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
+      color: 'error'
+    });
+  } finally {
+    eventModalSaving.value = false;
   }
 };
 
@@ -786,6 +841,7 @@ watch(deleteConfirmOpen, (isOpen) => {
 
 watch(eventModalOpen, (isOpen) => {
   if (isOpen) return;
+  eventModalSaving.value = false;
   eventModalDraft.value = null;
   clearMemoryDetailsDraft();
 });
@@ -823,6 +879,7 @@ const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (
   const previouslyUploaded = uploadedMobileStoryMedia.get(payload.clientId) ?? new Set<string>();
   let uploadedFiles = payload.files.filter(file => previouslyUploaded.has(file.id)).length;
   const failedMediaIds: string[] = [];
+  let mediaQuotaError: unknown = null;
 
   if (mutation.kind === 'memory') {
     saved = payload.id
@@ -858,7 +915,8 @@ const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (
         await uploadAndAttachStoryMedia({ target: payload.kind === 'memory' ? 'event' : 'phase', targetId, file: staged.file, mediaId: staged.id });
         previouslyUploaded.add(staged.id);
         uploadedFiles += 1;
-      } catch {
+      } catch (error) {
+        if (!mediaQuotaError && billingMutationProblem(error)?.resource === 'storage_bytes') mediaQuotaError = error;
         failedMediaIds.push(staged.id);
       }
       onProgress(uploadedFiles, payload.files.length, failedMediaIds);
@@ -868,10 +926,10 @@ const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (
       if (payload.kind === 'memory') await reorderEventMedia(targetId, payload.mediaOrderIds);
       else await reorderPhaseMedia(targetId, payload.mediaOrderIds);
     }
-    if (failedMediaIds.length) throw new Error(`${failedMediaIds.length} media item${failedMediaIds.length === 1 ? '' : 's'} still need to be uploaded.`);
+    if (failedMediaIds.length) throw new Error(`${failedMediaIds.length} media item${failedMediaIds.length === 1 ? '' : 's'} still need to be uploaded.`, { cause: mediaQuotaError });
   } catch (error: any) {
     uploadedMobileStoryMedia.set(payload.clientId, previouslyUploaded);
-    throw new Error(`Your ${payload.kind} was saved, but some media changes did not finish. Retry to continue safely. ${error?.message ?? ''}`.trim());
+    throw new Error(`Your ${payload.kind} was saved, but some media changes did not finish. Retry to continue safely. ${error?.message ?? ''}`.trim(), { cause: error });
   }
 
   uploadedMobileStoryMedia.delete(payload.clientId);
@@ -1012,7 +1070,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           @replace-source="handleLifeSetupReplaceSource"
           @add-item="lifeSetup.addItem"
           @check-status="lifeSetup.checkStatus"
-          @upgrade="billingPaywall.open.value = true; billingPaywall.reason.value = 'story_items'"
+          @upgrade="handleGuidedUpgrade"
         />
       </MobileFullscreenSurface>
 
@@ -1171,6 +1229,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :default-date="eventModalDefaultDate"
         :default-draft="eventModalDraft"
         :used-category-ids="usedStoryCategoryIds"
+        :saving="eventModalSaving"
         @save="handleSaveEvent"
         @attach-media="handleAttachEventMedia"
         @delete="requestDeleteEvent"
@@ -1219,7 +1278,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             @replace-source="handleLifeSetupReplaceSource"
             @add-item="lifeSetup.addItem"
             @check-status="lifeSetup.checkStatus"
-            @upgrade="billingPaywall.open.value = true; billingPaywall.reason.value = 'story_items'"
+            @upgrade="handleGuidedUpgrade"
           />
         </template>
       </UModal>

@@ -14,28 +14,26 @@ const optionsRequested = ref(false);
 const managerRequested = ref(false);
 const habitEditorRequested = ref(false);
 const optionsMounted = ref(false);
-const optionsLaunchPending = ref(false);
+const { pending: optionsLaunchPending } = useOptionsModalLaunch();
 const optionsTransitionEnabled = ref(true);
 const managerMounted = ref(false);
 const habitEditorMounted = ref(false);
-const openingOptions = computed(() => optionsLaunchPending.value);
 const openingOtherFlow = computed(() => (managerOpen.value && !managerMounted.value)
   || (addHabitOpen.value && !habitEditorMounted.value));
 watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
 watch(addHabitOpen, value => { if (value) habitEditorRequested.value = true }, { immediate: true });
 
-const launchAddHabitModal = async (_keepOpen?: boolean | Event) => {
+const launchAddHabitModal = async (_keepOpen?: boolean | Event, admitted = false) => {
   if (import.meta.client) console.debug('[Habits] Launching AddHabit modal');
   // Preserve Habits Manager open state to allow nested modals
   await nextTick();
   await new Promise((r) => requestAnimationFrame(() => r(undefined)));
   if (import.meta.client) console.debug('[Habits] Opening AddHabit modal');
-  openAddHabit();
+  await openAddHabit({ admitted });
 };
 
 const onHabitsAddHabit = (e: Event) => {
-  void e;
-  void launchAddHabitModal(e);
+  void launchAddHabitModal(e, Boolean((e as CustomEvent<{ admitted?: boolean }>).detail?.admitted));
 };
 
 const onOpenOptionsModal = () => {
@@ -64,11 +62,6 @@ const onOptionsMounted = async () => {
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   optionsLaunchPending.value = false;
   optionsTransitionEnabled.value = true;
-};
-
-const dismissOptionsLaunch = () => {
-  optionsLaunchPending.value = false;
-  isOptionsModalOpen.value = false;
 };
 
 onMounted(() => {
@@ -110,7 +103,6 @@ onBeforeUnmount(() => {
       :transition-enabled="optionsTransitionEnabled"
       @vue:mounted="onOptionsMounted"
     />
-    <OptionsModalLoading v-if="openingOptions" @dismiss="dismissOptionsLaunch" />
     <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add-habit="() => launchAddHabitModal(true)" />
     <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->

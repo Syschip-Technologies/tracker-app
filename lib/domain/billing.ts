@@ -118,6 +118,7 @@ export const billingUsageSummarySchema = z.object({
 export type BillingUsageSummary = z.infer<typeof billingUsageSummarySchema>;
 
 export const billingStatusResponseSchema = z.object({
+  quotaEnforcementEnabled: z.boolean(),
   accessStatus: billingAccessStatusSchema,
   isPro: z.boolean(),
   plan: planIdSchema,

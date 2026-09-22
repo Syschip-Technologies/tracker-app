@@ -87,6 +87,8 @@ const clientId = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 const selectingMedia = ref(false)
 const mediaPickerError = ref('')
+const billingPaywall = useBillingPaywall()
+const { status: billingStatus } = useBilling()
 const discardOpen = ref(false)
 const today = computed(() => todayKey())
 const mediaReorder = useMobileListReorder<DraftMedia>({
@@ -240,6 +242,11 @@ function addFiles(event: Event) {
 
 async function openMediaPicker() {
   if (props.saving || selectingMedia.value) return
+  if (billingStatus.value?.quotaEnforcementEnabled
+    && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
+    void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' })
+    return
+  }
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - media.value.length)
   if (remaining <= 0) return
   if (!usesAndroidNativeMediaPicker()) {

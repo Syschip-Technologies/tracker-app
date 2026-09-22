@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { habitCountPresetCatalog, habitMeasuredUnitCatalog } from '~~/lib/domain/habits';
 
 defineEmits<{ save: [habit: any] }>();
-const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
+const { isOpen, close, mode, targetHabit, hasEntries, suspended, resuming, suspendForManagement } = useAddHabit();
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 const { weekStartsOn } = useUserPreferences();
 const billingPaywall = useBillingPaywall();
@@ -19,7 +19,7 @@ const modalOpen = computed({
 });
 
 // Reset form when modal closes
-watch(isOpen, (v) => { if (!v) resetForm(); });
+watch(isOpen, (v) => { if (!v && !suspended.value) resetForm(); });
 
 const todayDateKey = useTodayKeyState();
 
@@ -136,7 +136,10 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
   }
 };
 
-watch([mode, targetHabit, isOpen], ([m, habit, open]) => syncEditForm(m, habit, open));
+watch([mode, targetHabit, isOpen], ([m, habit, open]) => {
+  if (suspended.value || resuming.value) return;
+  void syncEditForm(m, habit, open);
+});
 
 const isEditMode = computed(() => mode.value === 'edit');
 const initialHabit = ref<any | null>(null);
@@ -1118,13 +1121,11 @@ function discardChanges() {
       }
     } catch (e: any) {
       console.error('[AddHabit] save_failed');
-      const billingProblem = billingPaywall.handleMutationError(e);
+      const billingProblem = billingPaywall.handleMutationError(e, {
+        action: 'create_habit', onFree: suspendForManagement, onUnlocked: handleSave
+      });
       if (billingProblem) {
-        toast?.add({
-          title: billingProblem.code === 'quota_exceeded' ? 'Plan allowance reached' : 'Billing check unavailable',
-          description: billingProblem.message,
-          color: billingProblem.code === 'quota_exceeded' ? 'warning' : 'error'
-        });
+        if (billingProblem.code === 'billing_unavailable') toast?.add({ title: 'Billing check unavailable', description: billingProblem.message, color: 'error' });
         return;
       }
       if (isDuplicateTitleError(e)) {
