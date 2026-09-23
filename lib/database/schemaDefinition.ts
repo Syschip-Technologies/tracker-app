@@ -13,7 +13,8 @@ export const expectedSchema = {
       'created_at',
       'updated_at',
       'user_id',
-      'current_config_id'
+      'current_config_id',
+      'archive_periods_json'
     ],
     createSql: `CREATE TABLE habits (
       id TEXT NOT NULL,
@@ -29,6 +30,7 @@ export const expectedSchema = {
 	      updated_at TEXT NOT NULL,
 	      user_id TEXT NOT NULL,
 	      current_config_id TEXT,
+	      archive_periods_json TEXT NOT NULL DEFAULT '[]',
 	      PRIMARY KEY (user_id, id)
 	    )`
 	  },
@@ -1037,6 +1039,18 @@ const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table)
 ));
 
 export const expectedTriggersAndIndexes: string[] = [
+  `CREATE TRIGGER IF NOT EXISTS habit_entries_no_archived_insert BEFORE INSERT ON habit_entries
+   WHEN EXISTS (SELECT 1 FROM habits h WHERE h.user_id=NEW.user_id AND h.id=NEW.habit_id
+     AND (h.archived_at IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(h.archive_periods_json) p
+       WHERE NEW.entry_date >= json_extract(p.value, '$.startDate')
+         AND (json_extract(p.value, '$.endDate') IS NULL OR NEW.entry_date < json_extract(p.value, '$.endDate')))))
+   BEGIN SELECT RAISE(ABORT, 'habit_archived'); END`,
+  `CREATE TRIGGER IF NOT EXISTS habit_entries_no_archived_update BEFORE UPDATE ON habit_entries
+   WHEN EXISTS (SELECT 1 FROM habits h WHERE h.user_id=NEW.user_id AND h.id=NEW.habit_id
+     AND (h.archived_at IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(h.archive_periods_json) p
+       WHERE NEW.entry_date >= json_extract(p.value, '$.startDate')
+         AND (json_extract(p.value, '$.endDate') IS NULL OR NEW.entry_date < json_extract(p.value, '$.endDate')))))
+   BEGIN SELECT RAISE(ABORT, 'habit_archived'); END`,
   `CREATE INDEX IF NOT EXISTS idx_account_storage_producers_owner ON account_storage_producers(user_id,state)`,
   `CREATE INDEX IF NOT EXISTS idx_account_storage_producers_upload ON account_storage_producers(pathname,upload_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_user_request ON account_export_jobs(user_id,request_key)`,

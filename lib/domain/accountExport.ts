@@ -75,6 +75,9 @@ export const exportHabitEntrySchema = z.object({
 export const exportHabitBaseSchema = z.object({
   id: z.string(), title: z.string(), description: nullableString, startDate: date,
   endDate: date.nullable(), completedAt: nullableString, archivedAt: nullableString,
+  archivePeriods: z.array(z.object({
+    startedAt: timestamp, startDate: date, endedAt: timestamp.nullable(), endDate: date.nullable()
+  }).strict()).optional(),
   missedEntryMode: z.enum(['neutral', 'not-done']), order: z.number().int(), currentConfigId: nullableString,
   createdAt: timestamp, updatedAt: timestamp
 }).strict();

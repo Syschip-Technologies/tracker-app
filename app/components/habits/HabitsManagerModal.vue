@@ -11,6 +11,8 @@ const { isOpen, close, open, activeHabits, archivedHabits, reorderHabits, remove
 const { openEdit: openEditHabitModal } = useAddHabit();
 const toast = useToast();
 const billingPaywall = useBillingPaywall();
+const billing = useBilling();
+const archiving = useHabitArchiving();
 const restoringId = ref<string | null>(null);
 
 const handleRestoreHabit = async (habit: any) => {
@@ -20,6 +22,7 @@ const handleRestoreHabit = async (habit: any) => {
   try {
     await restoreHabit(habit.id);
     toast.add({ title: 'Habit restored', color: 'success' });
+    void billing.fetchStatus(true).catch(() => undefined);
   } catch (error) {
     const problem = billingPaywall.handleMutationError(error, {
       action: 'restore_habit', onUnlocked: () => handleRestoreHabit(habit)
@@ -308,6 +311,11 @@ function displayMeasurement(habit: any) {
     :loading="confirmDeleting"
     @confirm="confirmDeleteHabit"
   />
+  <ArchiveHabitConfirmModal
+    :open="archiving.open.value" :habit="archiving.candidate.value"
+    :loading="archiving.pending.value" :error="archiving.error.value"
+    @close="archiving.dismiss" @confirm="archiving.confirm"
+  />
 
 <UModal
   v-model:open="modalOpen"
@@ -381,7 +389,7 @@ function displayMeasurement(habit: any) {
 	                  <template v-else>
 	                    <div class="flex items-center gap-3 min-w-0 flex-1">
 	                      <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
-	                      <div class="text-default font-medium truncate flex-1">{{ row.habit.title }}</div>
+	                      <div class="text-default font-medium break-words min-w-0 flex-1">{{ row.habit.title }}</div>
 	                      <div class="flex items-center gap-2 text-xs text-muted shrink-0">
 	                        <template v-if="isBooleanHabit(row.habit)">
 	                          <span v-if="formatBooleanPrimary(row.habit)">{{ formatBooleanPrimary(row.habit) }}</span>
@@ -405,6 +413,7 @@ function displayMeasurement(habit: any) {
 		                      <UDropdownMenu
 		                        :items="[[
 		                          { label: 'Edit', icon: 'i-lucide-pencil', disabled: deletingId === row.habit.id, onSelect: () => handleEditHabit(row.habit) },
+		                          { label: 'Archive', icon: 'i-lucide-archive', disabled: deletingId === row.habit.id || archiving.pending.value, onSelect: () => archiving.request(row.habit) },
 		                          { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === row.habit.id, onSelect: () => handleDeleteHabit(row.habit) }
 		                        ]]"
 		                        :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
@@ -440,6 +449,7 @@ function displayMeasurement(habit: any) {
                     <li v-for="habit in archivedHabits" :key="habit.id" class="px-4 py-3 flex items-center justify-between gap-2">
                       <div class="min-w-0 break-words text-default">{{ habit.title }}</div>
                       <UButton color="primary" variant="ghost" size="xs" label="Restore" :loading="restoringId === habit.id" :disabled="!!restoringId" @click="handleRestoreHabit(habit)" />
+                      <UButton color="error" variant="ghost" size="xs" label="Delete" :disabled="!!restoringId" @click="handleDeleteHabit(habit)" />
                     </li>
                   </ul>
                 </div>

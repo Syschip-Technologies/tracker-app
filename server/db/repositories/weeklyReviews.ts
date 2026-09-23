@@ -20,6 +20,7 @@ import { countRetentionActiveDays, listRecentRetentionSourceIdentities } from '.
 import { fetchWeeklyReviewHistoryCard, habitAchievementsForWindow } from './home'
 import { fetchUserPreferences } from './userPreferences'
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress'
+import { habitPeriodCrossesPause } from '~~/lib/domain/habitArchive'
 import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory'
 import { localDateKey } from '~~/lib/domain/reminders'
 import {
@@ -383,11 +384,10 @@ async function habitFacts(
       const identity = `${habit.id}:${config?.id ?? 'none'}:${bounds.start}:${bounds.end}`
       const endConfig = resolveHabitConfigForDate(configs, bounds.end, habit.currentConfig)
       const startConfig = resolveHabitConfigForDate(configs, bounds.start, habit.currentConfig)
-      const archivedOn = habit.archivedAt?.slice(0, 10) ?? null
       if (!seen.has(identity) && bounds.end >= start && bounds.end < endExclusive
         && bounds.start >= habit.startDate
         && (!habit.endDate || bounds.end <= habit.endDate)
-        && (!archivedOn || bounds.end < archivedOn)
+        && !habitPeriodCrossesPause(habit, bounds.start, bounds.end)
         && endConfig?.id === config?.id && startConfig?.id === config?.id) {
         seen.add(identity)
         periods.push({ habit, config, start: bounds.start, end: bounds.end })

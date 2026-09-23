@@ -31,6 +31,8 @@ const props = withDefaults(defineProps<{
   historyVisibleCountByHabit?: Record<string, number>
   initialHistoryVisibleCount?: number
   deletedHabitId?: string | null
+  archivedHabitId?: string | null
+  archivedCount?: number
   resolutionMotions?: Record<string, HabitResolutionMotion>
   logOverlayVisible?: boolean
 }>(), {
@@ -47,6 +49,7 @@ const emit = defineEmits<{
   prefetchOlderPeriods: [habitId: string]
   resetHistory: [habitId: string]
   delete: [habitId: string]
+  archive: [habitId: string]
 }>()
 
 const selectedSnapshot = ref<HabitCardSummary | null>(null)
@@ -120,6 +123,10 @@ function requestDeleteHabit(habitId: string) {
   emit('delete', habitId)
 }
 
+function requestArchiveHabit(habitId: string) {
+  emit('archive', habitId)
+}
+
 function handleDetailAfterLeave() {
   const habitId = selectedHabitId.value
   if (habitId) emit('resetHistory', habitId)
@@ -127,6 +134,11 @@ function handleDetailAfterLeave() {
 
 watch(() => props.deletedHabitId, (deletedHabitId) => {
   if (!deletedHabitId || selectedHabitId.value !== deletedHabitId) return
+  detailOpen.value = false
+  selectedSnapshot.value = null
+})
+watch(() => props.archivedHabitId, (archivedHabitId) => {
+  if (!archivedHabitId || selectedHabitId.value !== archivedHabitId) return
   detailOpen.value = false
   selectedSnapshot.value = null
 })
@@ -156,10 +168,11 @@ watch(() => props.deletedHabitId, (deletedHabitId) => {
       <MobileEmptyState
         v-else-if="!total"
         icon="i-lucide-list-checks"
-        title="Build your first daily rhythm"
-        description="Add one repeatable action and start tracking it today."
+        :title="archivedCount ? 'All your habits are archived' : 'Build your first daily rhythm'"
+        :description="archivedCount ? 'Your history is safe. Restore a habit from Manage habits, or start a new one.' : 'Add one repeatable action and start tracking it today.'"
       >
-        <UButton color="primary" variant="solid" icon="i-lucide-plus" label="Add habit" @click="emit('add')" />
+        <UButton v-if="archivedCount" color="primary" variant="solid" icon="i-lucide-list" label="Manage habits" @click="emit('manage')" />
+        <UButton :color="archivedCount ? 'neutral' : 'primary'" :variant="archivedCount ? 'outline' : 'solid'" icon="i-lucide-plus" label="Add habit" @click="emit('add')" />
       </MobileEmptyState>
 
       <template v-else>
@@ -258,6 +271,7 @@ watch(() => props.deletedHabitId, (deletedHabitId) => {
       @prefetch-older="selected && emit('prefetchOlderPeriods', selected.habit.id)"
       @edit="editSelectedHabit"
       @delete="requestDeleteHabit"
+      @archive="requestArchiveHabit"
       @after:leave="handleDetailAfterLeave"
     />
   </div>

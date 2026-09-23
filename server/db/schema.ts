@@ -10,6 +10,7 @@ export const habits = sqliteTable('habits', {
   description: text('description'),
   missedEntryMode: text('missed_entry_mode').notNull().default('neutral'),
   archivedAt: text('archived_at'),
+  archivePeriodsJson: text('archive_periods_json').notNull().default('[]'),
   sortOrder: integer('sort_order').notNull().default(0),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
