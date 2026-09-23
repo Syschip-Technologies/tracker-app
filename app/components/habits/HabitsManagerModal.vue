@@ -448,8 +448,10 @@ function displayMeasurement(habit: any) {
                   <ul class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
                     <li v-for="habit in archivedHabits" :key="habit.id" class="px-4 py-3 flex items-center justify-between gap-2">
                       <div class="min-w-0 break-words text-default">{{ habit.title }}</div>
-                      <UButton color="primary" variant="ghost" size="xs" label="Restore" :loading="restoringId === habit.id" :disabled="!!restoringId" @click="handleRestoreHabit(habit)" />
-                      <UButton color="error" variant="ghost" size="xs" label="Delete" :disabled="!!restoringId" @click="handleDeleteHabit(habit)" />
+                      <div class="ml-auto flex shrink-0 items-center gap-1">
+                        <UButton color="primary" variant="outline" size="xs" label="Restore" :loading="restoringId === habit.id" :disabled="!!restoringId" @click="handleRestoreHabit(habit)" />
+                        <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-trash-2" :aria-label="`Delete ${habit.title}`" :disabled="!!restoringId" @click="handleDeleteHabit(habit)" />
+                      </div>
                     </li>
                   </ul>
                 </div>

@@ -208,8 +208,9 @@ async function applyDevelopmentPlan() {
           <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between gap-3 text-xs">
               <span class="font-medium text-highlighted">Journal entries</span>
-              <UBadge color="success" variant="subtle" size="xs">Unlimited</UBadge>
+              <span class="text-highlighted">Unlimited</span>
             </div>
+            <UProgress :model-value="100" size="xs" color="success" />
           </div>
         </div>
 
