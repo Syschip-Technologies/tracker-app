@@ -12,6 +12,7 @@ const props = defineProps<{
   tags: JournalTag[]
   today: string
   compact?: boolean
+  compactDivider?: boolean
 }>()
 
 const emit = defineEmits<{ open: [dateKey: string] }>()
@@ -49,7 +50,6 @@ const badgeStyle = computed(() => {
   if (!badgeSwatch.value) {
     return {
       backgroundColor: 'transparent',
-      borderColor: 'var(--ui-primary)',
       color: 'var(--ui-primary)'
     }
   }
@@ -57,7 +57,6 @@ const badgeStyle = computed(() => {
   const color = journalSwatchColorValue(badgeSwatch.value)
   return {
     backgroundColor: `color-mix(in srgb, ${color} 14%, var(--mobile-ledger-card))`,
-    borderColor: `color-mix(in srgb, ${color} 48%, var(--mobile-ledger-border))`,
     color: `color-mix(in srgb, ${color} 68%, var(--mobile-ledger-heading))`
   }
 })
@@ -69,6 +68,17 @@ const plainJournal = computed(() => (props.entry?.journalEntry ?? '')
   .trim())
 const summaryText = computed(() => (props.entry?.text ?? '').trim() || plainJournal.value)
 const isPlaceholder = computed(() => !summaryText.value)
+const previewUrl = computed(() => props.entry?.mediaThumbPreviewUrl || props.entry?.mediaThumbUrl || null)
+const previewFailed = ref(false)
+watch(previewUrl, () => { previewFailed.value = false })
+const hasPreview = computed(() => !!previewUrl.value && !previewFailed.value)
+// Wide previews can carry a readable bottom caption; square and unknown ratios stay in the side tile.
+const hasWidePreview = computed(() => {
+  const width = props.entry?.mediaThumbWidth
+  const height = props.entry?.mediaThumbHeight
+  return hasPreview.value && typeof width === 'number' && typeof height === 'number'
+    && width > 0 && height > 0 && width / height >= 1.35
+})
 const visibleTags = computed(() => {
   const lookup = new Map(props.tags.map(tag => [tag.id, tag]))
   return (props.entry?.tagIds ?? []).map(id => lookup.get(id)).filter((tag): tag is JournalTag => Boolean(tag)).slice(0, 2)
@@ -80,9 +90,9 @@ const visibleTags = computed(() => {
     <button
       type="button"
       data-journal-day
-      class="relative flex w-full items-center overflow-hidden active:bg-[color:var(--mobile-ledger-field)]"
+      class="relative flex w-full overflow-hidden active:bg-[color:var(--mobile-ledger-field)]"
       :class="[
-        props.compact ? 'min-h-14 justify-center px-1 py-2 text-center' : 'min-h-[78px] gap-3 px-3.5 py-3 text-left',
+        props.compact ? 'h-full min-h-14 items-center justify-center p-0 text-center' : 'min-h-[62px] items-stretch text-left',
         isToday
           ? props.compact
             ? 'bg-primary/5 dark:bg-primary/[0.07]'
@@ -95,14 +105,17 @@ const visibleTags = computed(() => {
     >
       <span
         v-if="showStatusDots && statusDots.length"
-        class="relative z-10 inline-flex shrink-0 flex-col gap-1"
+        class="z-20 inline-flex shrink-0 flex-col gap-1"
+        :class="props.compact ? 'relative' : 'absolute left-1.5 top-1/2 -translate-y-1/2'"
         :aria-label="statusDots.map(item => item.label).join(', ')"
       >
         <span v-for="item in statusDots" :key="item.id" class="size-1.5 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(item.swatch) }" aria-hidden="true" />
       </span>
       <div
-        class="relative z-10 flex size-10 shrink-0 flex-col items-center justify-center rounded-md border"
-        :class="badgeSwatch ? 'shadow-sm' : ''"
+        class="relative z-10 flex shrink-0 self-stretch flex-col items-center justify-center text-center"
+        :class="props.compact
+          ? ['h-full w-full py-2', props.compactDivider ? 'after:absolute after:bottom-[15%] after:right-0 after:top-[15%] after:w-px after:bg-[color:var(--mobile-ledger-divider)]' : '']
+          : 'w-[4.25rem] min-h-[62px] px-2 py-3 after:absolute after:bottom-[15%] after:right-0 after:top-[15%] after:w-px after:bg-[color:var(--mobile-ledger-divider)]'"
         :style="badgeStyle"
       >
         <span class="text-[9px] font-extrabold uppercase leading-none tracking-wide opacity-85">{{ weekday }}</span>
@@ -110,32 +123,49 @@ const visibleTags = computed(() => {
       </div>
 
       <template v-if="!props.compact">
-        <div class="relative z-10 min-w-0 flex-1 pr-1">
-          <p
-            class="line-clamp-2 text-[13px] leading-[1.35]"
-            :class="isPlaceholder ? 'text-center font-medium text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
+        <div
+          class="relative flex min-w-0 flex-1 items-center overflow-hidden"
+          :class="hasWidePreview ? 'min-h-[118px]' : hasPreview ? 'min-h-[96px]' : 'min-h-[62px]'"
+        >
+          <img v-if="hasWidePreview" :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" @error="previewFailed = true" />
+          <div v-if="hasWidePreview" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent" aria-hidden="true" />
+          <span
+            v-if="hasWidePreview && (props.entry?.mediaCount ?? 0) > 0"
+            class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold text-white"
           >
-            <span v-if="isPlaceholder" aria-hidden="true">. . .</span>
-            <span v-else>{{ summaryText }}</span>
-            <span v-if="isPlaceholder" class="sr-only">No entry</span>
-          </p>
-          <div v-if="visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
-            <span
-              v-for="tag in visibleTags"
-              :key="tag.id"
-              class="inline-flex max-w-24 items-center gap-1 truncate rounded-full bg-[color:var(--mobile-ledger-field)] px-2 py-0.5 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]"
+            <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
+          </span>
+          <div
+            class="relative z-10 min-w-0 flex-1"
+            :class="hasWidePreview ? 'self-end px-3.5 pb-2.5 pt-12' : 'px-3.5 py-3'"
+          >
+            <p
+              v-if="!isPlaceholder || !hasPreview"
+              class="line-clamp-2 break-words text-[13px] leading-[1.35]"
+              :class="hasWidePreview ? 'font-semibold text-white' : isPlaceholder ? 'text-center font-medium text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
             >
-              <span class="size-1 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />
-              {{ tag.label }}
-            </span>
-            <span v-if="(props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
-              <UIcon :name="appIcons.media" class="size-3" />{{ props.entry?.mediaCount }}
-            </span>
+              <span v-if="isPlaceholder" aria-hidden="true">. . .</span>
+              <span v-else>{{ summaryText }}</span>
+              <span v-if="isPlaceholder" class="sr-only">No entry</span>
+            </p>
+            <div v-if="visibleTags.length || (!hasWidePreview && (props.entry?.mediaCount ?? 0))" class="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span
+                v-for="tag in visibleTags"
+                :key="tag.id"
+                class="inline-flex max-w-24 items-center gap-1 truncate rounded-full px-2 py-0.5 text-[9px] font-bold"
+                :class="hasWidePreview ? 'bg-black/45 text-white' : 'bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-muted)]'"
+              >
+                <span class="size-1 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />
+                {{ tag.label }}
+              </span>
+              <span v-if="!hasWidePreview && (props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
+                <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
+              </span>
+            </div>
           </div>
-        </div>
-
-        <div v-if="props.entry?.mediaThumbUrl" class="absolute -right-px inset-y-0 w-[42%] overflow-hidden">
-          <img :src="props.entry.mediaThumbPreviewUrl || props.entry.mediaThumbUrl" alt="" class="h-full w-full object-cover opacity-50 [mask-image:linear-gradient(to_right,transparent_0%,black_48%,black_100%)]" />
+          <div v-if="hasPreview && !hasWidePreview" class="relative z-10 my-2 mr-3 h-20 w-[4.5rem] shrink-0 overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
+            <img :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" @error="previewFailed = true" />
+          </div>
         </div>
       </template>
     </button>
