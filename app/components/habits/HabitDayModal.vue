@@ -1160,6 +1160,7 @@ watch(total, (value, previous) => {
               color="error"
               variant="ghost"
               size="sm"
+              class="web-close-x"
               aria-label="Close habit day"
               @click="emit('update:open', false)"
             />

@@ -2919,7 +2919,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
             color="error"
             variant="ghost"
             size="xs"
-            class="absolute right-0 top-0"
+            class="web-close-x absolute right-0 top-0"
             aria-label="Close habit chart"
             @click="close"
           />

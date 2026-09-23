@@ -29,7 +29,7 @@ export default defineAppConfig({
       slots: {
         overlay: 'app-modal-backdrop-anchor',
         content: 'bg-[color:var(--app-modal-bg)]',
-        close: '!text-error hover:!bg-error/10'
+        close: '!text-error'
       }
     },
     icons: {

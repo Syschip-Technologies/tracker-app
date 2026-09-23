@@ -144,7 +144,7 @@ const handleSelect = (result: JournalSearchResult) => {
             color="error"
             variant="ghost"
             size="xs"
-            class="shrink-0"
+            class="web-close-x shrink-0"
             aria-label="Close journal search"
             @click="open = false"
           />

@@ -258,7 +258,7 @@ const howToFreeOpen = ref(false);
     <template #footer><Actions /></template>
   </MobileBottomSheet>
   <UModal
-    v-else :open="open" :title="title" :close="{ color: 'error', variant: 'soft' }"
+    v-else :open="open" :title="title" :close="{ color: 'error', variant: 'ghost' }"
     :ui="{
       overlay: 'z-[130]',
       content: 'z-[131] w-[calc(100vw-2rem)] max-w-lg',

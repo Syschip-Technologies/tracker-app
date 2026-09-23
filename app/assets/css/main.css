@@ -2136,6 +2136,13 @@ body.app-fullscreen-viewport-lock {
   overflow: hidden;
 }
 
+html:not(.is-capacitor-native):not(.is-mobile-shell-preview) [role="dialog"] [data-slot="close"],
+.web-close-x,
+.web-close-x:hover,
+.web-close-x:active {
+  background-color: transparent !important;
+}
+
 .app-modal-card {
   border: 0 !important;
   background: transparent !important;

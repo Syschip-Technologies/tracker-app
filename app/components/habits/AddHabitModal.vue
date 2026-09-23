@@ -1269,11 +1269,11 @@ onMounted(() => {
             <UButton
               type="button"
               color="error"
-              variant="soft"
+              variant="ghost"
               size="sm"
               square
               icon="i-lucide-x"
-              class="shrink-0 rounded-full"
+              class="web-close-x shrink-0 rounded-full"
               aria-label="Close habit editor"
               :disabled="saving"
               @click="requestClose"

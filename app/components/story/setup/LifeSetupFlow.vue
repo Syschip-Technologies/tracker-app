@@ -611,9 +611,9 @@ watch(sourceKind, async (kind) => {
         <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Story View Setup</h2>
         <div class="absolute right-5 top-1/2 -translate-y-1/2">
           <UButton
-            class="shrink-0 rounded-full"
+            class="web-close-x shrink-0 rounded-full"
             color="error"
-            variant="soft"
+            variant="ghost"
             size="sm"
             square
             icon="i-lucide-x"
@@ -1107,7 +1107,13 @@ watch(sourceKind, async (kind) => {
       </template>
     </UModal>
 
-    <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :dismissible="!saveLaterPending" :ui="lifeSetupDecisionDialogUi">
+    <UModal
+      v-model:open="exitChoiceOpen"
+      title="Leave Life Setup?"
+      :dismissible="!saveLaterPending"
+      :close="{ color: 'error', variant: props.mobile ? 'soft' : 'ghost' }"
+      :ui="lifeSetupDecisionDialogUi"
+    >
       <template #description><span aria-live="polite">{{ exitDescription }}</span></template>
       <template #footer>
         <div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'">

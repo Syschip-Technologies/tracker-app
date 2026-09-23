@@ -2424,7 +2424,7 @@ onBeforeUnmount(() => {
                       :aria-label="panelShellActive ? 'Collapse workspace panel' : 'Open workspace panel'"
                       @click="toggleWorkspacePanel"
                     />
-                    <UButton color="error" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
+                    <UButton color="error" variant="ghost" icon="i-lucide-x" class="web-close-x" aria-label="Close journal composer" @click="handleClose" />
                   </div>
                 </div>
               </div>
@@ -3101,9 +3101,9 @@ onBeforeUnmount(() => {
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
           <UButton
-            class="mobile-icon-button mobile-icon-button--close -mr-1.5 shrink-0"
+            class="web-close-x -mr-1.5 shrink-0"
             color="error"
-            variant="soft"
+            variant="ghost"
             square
             icon="i-lucide-x"
             aria-label="Close"
@@ -3185,7 +3185,7 @@ onBeforeUnmount(() => {
         <template #header>
           <div class="flex items-center justify-between gap-3">
             <h3 class="text-sm font-semibold text-default">Delete {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}?</h3>
-            <UButton color="error" variant="ghost" size="xs" icon="i-lucide-x" aria-label="Close delete confirmation" @click="pendingMetadataDelete = null" />
+            <UButton color="error" variant="ghost" size="xs" icon="i-lucide-x" class="web-close-x" aria-label="Close delete confirmation" @click="pendingMetadataDelete = null" />
           </div>
         </template>
 

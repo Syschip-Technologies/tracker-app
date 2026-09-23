@@ -7,6 +7,7 @@ const reminders = useReminders()
 const billing = useBilling()
 const habitsApi = useHabitsApi()
 const native = useNativeCapabilities()
+const { useMobileShell } = useMobileShellRuntime()
 const toast = useToast()
 const billingPaywall = useBillingPaywall()
 const editorOpen = ref(false)
@@ -397,9 +398,9 @@ async function setReactivationEnabled(enabled: boolean) {
             </h2>
             <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
               <UButton
-                class="mobile-icon-button mobile-icon-button--close"
+                :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close' : 'web-close-x'"
                 color="error"
-                variant="soft"
+                :variant="useMobileShell ? 'soft' : 'ghost'"
                 square
                 icon="i-lucide-x"
                 aria-label="Close"
