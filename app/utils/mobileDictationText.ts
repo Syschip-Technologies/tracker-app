@@ -1,7 +1,7 @@
 import type { DictationTarget, DictationSurface } from './mobileDictation'
 
 const noSpaceScript = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
-const wordCharacter = /[\p{L}\p{N}]/u
+const wordCharacter = /[\p{L}\p{M}\p{N}]/u
 
 export function spokenInsertion(value: string, position: number, transcript: string) {
   const safePosition = Math.max(0, Math.min(value.length, position))
@@ -33,7 +33,7 @@ export function plainDictationTarget(options: {
     if (element && document.activeElement === element) selection = element.selectionEnd
   }
   return {
-    owner: options.owner, identity: options.identity, surface: options.surface, rememberSelection,
+    owner: options.owner, identity: options.identity, surface: options.surface, rememberSelection, revision: options.value,
     capture() {
       if (options.currentIdentity() !== options.identity) return null
       const element = options.element()
@@ -41,6 +41,10 @@ export function plainDictationTarget(options: {
       return { identity: options.identity, revision: options.value(), position: position ?? options.value().length }
     },
     current(snapshot) { return options.currentIdentity() === snapshot.identity },
+    fits(snapshot, transcript, atEnd) {
+      const value = options.value()
+      return value.length + spokenInsertion(value, atEnd ? value.length : snapshot.position, transcript).text.length <= options.limit
+    },
     insert(snapshot, transcript, atEnd) {
       if (options.currentIdentity() !== snapshot.identity) return 'conflict'
       const value = options.value()

@@ -12,9 +12,11 @@ export type DictationTarget = {
   owner: string
   surface: DictationSurface
   identity: string
+  revision: () => string
   capture: () => DictationSnapshot | null
   current: (snapshot: DictationSnapshot) => boolean
   insert: (snapshot: DictationSnapshot, text: string, atEnd: boolean) => DictationInsertResult
+  fits?: (snapshot: DictationSnapshot, text: string, atEnd: boolean) => boolean
   rememberSelection?: () => void
 }
 export type DictationProvider = Pick<SpeechRecognitionPlugin,
@@ -61,8 +63,9 @@ export function speechFailure(error: unknown): DictationFailure {
 
 type Session = {
   generation: number
-  target: DictationTarget
-  snapshot: DictationSnapshot
+  target: DictationTarget | null
+  snapshot: DictationSnapshot | null
+  surface: DictationSurface
   leaseToken: number
   plugin: DictationProvider | null
   handles: PluginListenerHandle[]
@@ -72,6 +75,8 @@ type Session = {
   started: boolean
   startMetricSent: boolean
   cancelled: boolean
+  outcome: DictationOutcome
+  failure?: DictationFailure
   finalized: boolean
   ended: boolean
   startedAt: number
@@ -98,7 +103,7 @@ export type DictationDependencies = {
   clearTimeout: typeof globalThis.clearTimeout
   capture: (event: 'dictation_capability' | 'dictation_started' | 'dictation_ended' | 'dictation_completed', properties: Record<string, string>) => void
   platform: 'android' | 'ios' | 'unknown'
-  policy?: Partial<typeof DICTATION_POLICY>
+  policy?: Partial<Record<keyof typeof DICTATION_POLICY, number>>
 }
 
 export function createMobileDictationController(deps: DictationDependencies) {
@@ -121,7 +126,7 @@ export function createMobileDictationController(deps: DictationDependencies) {
   const safeCapture = (event: Parameters<DictationDependencies['capture']>[0], s: Session | null, extra: Record<string, string> = {}) => {
     try {
       deps.capture(event, {
-        ...(s ? { surface: s.target.surface } : {}),
+        ...(s ? { surface: s.surface } : {}),
         platform: deps.platform,
         ...(s ? { duration_bucket: dictationDurationBucket(Math.max(0, deps.now() - s.startedAt)), language_category: speechLanguageCategory(s.language) } : {}),
         ...extra
@@ -171,10 +176,16 @@ export function createMobileDictationController(deps: DictationDependencies) {
     if (!s.startMetricSent) { s.startMetricSent = true; safeCapture('dictation_started', s) }
   }
   const validOwner = (s: Session) => {
-    try { return s.target.owner === deps.ownerId() && s.target.current(s.snapshot) } catch { return false }
+    try { return !!s.target && !!s.snapshot && s.target.owner === deps.ownerId() && s.target.current(s.snapshot) } catch { return false }
+  }
+  const forgetContent = (s: Session) => {
+    s.preview = ''
+    s.target = null
+    s.snapshot = null
+    if (s.finalized && active === s) active = null
   }
   const insert = (s: Session, atEnd = false) => {
-    if (!validOwner(s)) return 'wrong_owner' as const
+    if (!validOwner(s) || !s.target || !s.snapshot) return 'wrong_owner' as const
     if (!s.preview.trim()) return 'empty' as const
     let result: DictationInsertResult
     try { result = s.target.insert(s.snapshot, s.preview, atEnd) }
@@ -189,6 +200,7 @@ export function createMobileDictationController(deps: DictationDependencies) {
       state.message = cleanupPending
         ? 'Dictation added. Reopen the app before dictating again.'
         : 'Dictation added. You can edit the text.'
+      forgetContent(s)
     } else {
       state.phase = 'recovery'
       if (result === 'conflict') state.canAddAtEnd = true
@@ -201,7 +213,6 @@ export function createMobileDictationController(deps: DictationDependencies) {
     s.finalized = true
     await removeHandles(s)
     deps.lease.release(s.leaseToken)
-    if (active === s && s.cancelled) reset()
   }
   const confirmTeardown = (s: Session) => {
     if (!s.ready || !s.stopped) return
@@ -215,7 +226,10 @@ export function createMobileDictationController(deps: DictationDependencies) {
       state.message = s.cancelled ? '' : s.preview.trim()
         ? 'Dictation stopped. You can add the text or discard it.'
         : 'Dictation stopped. You can try again or type.'
-      void release(s)
+      void release(s).then(() => {
+        if (s.cancelled && active === s) reset()
+        if (s.cancelled || !s.preview.trim()) forgetContent(s)
+      })
     }
   }
   const awaitTeardown = (s: Session, timeoutMs: number) => s.ready && s.stopped
@@ -236,6 +250,11 @@ export function createMobileDictationController(deps: DictationDependencies) {
   }
 
   const settle = async (s: Session, outcome: DictationOutcome, requestStop: boolean, failure?: DictationFailure) => {
+    // User cancellation/interruption and native errors can arrive while Stop is settling.
+    if (!s.stopPromise || outcome === 'cancelled' || outcome === 'interrupted' || outcome === 'failed') {
+      s.outcome = outcome
+      s.failure = failure
+    }
     if (s.stopPromise) return s.stopPromise
     s.stopPromise = (async () => {
       if (!live(s)) return
@@ -243,10 +262,13 @@ export function createMobileDictationController(deps: DictationDependencies) {
       if (!s.cancelled) state.phase = 'settling'
       if (!s.startTask && !s.started) {
         await release(s)
-        if (active === s) { endMetric(s, outcome, failure); reset() }
+        if (active === s) { endMetric(s, s.cancelled ? 'cancelled' : s.outcome, s.failure); reset() }
+        forgetContent(s)
         return
       }
       if (s.startTask && !s.startFinished) {
+        // Recording can begin before the native start promise returns.
+        if (requestStop && s.plugin) void bounded(Promise.resolve().then(() => s.plugin!.stop()), policy.stopMs).catch(() => undefined)
         let finished = false
         try { finished = s.startTimedOut ? false : await bounded(s.startTask.then(() => true), policy.bridgeMs) === true } catch { finished = true }
         if (!finished) {
@@ -257,10 +279,11 @@ export function createMobileDictationController(deps: DictationDependencies) {
           state.failure = 'cleanup_timeout'
           state.message = 'Dictation could not finish closing. You can type, but reopen the app before dictating again.'
           endMetric(s, 'failed', 'cleanup_timeout')
+          void forceStopOnce(s)
           return
         }
       }
-      const stopRequest = requestStop && (s.started || s.handles.length) && s.plugin
+      const stopRequest = requestStop && !(s.ready && s.stopped) && (s.started || s.handles.length) && s.plugin
         ? bounded(Promise.resolve().then(() => s.plugin!.stop()), policy.stopMs).catch(() => null)
         : Promise.resolve(null)
       let tornDown = await awaitTeardown(s, policy.stopMs)
@@ -280,22 +303,24 @@ export function createMobileDictationController(deps: DictationDependencies) {
       }
       await release(s)
       if (active !== s) return
-      if (!validOwner(s)) { reset(); return }
-      endMetric(s, outcome, failure)
-      if (s.cancelled) { reset(); return }
+      const terminalOutcome = s.cancelled || !validOwner(s) ? 'cancelled'
+        : s.outcome === 'completed' && !s.preview.trim() ? 'no_speech' : s.outcome
+      endMetric(s, terminalOutcome, terminalOutcome === 'failed' ? s.failure : undefined)
+      if (terminalOutcome === 'cancelled') { reset(); forgetContent(s); return }
       state.elapsedMs = Math.max(0, deps.now() - s.startedAt)
       state.preview = s.preview
-      if (outcome === 'completed' && s.preview.trim() && !s.tooLong) {
+      if (terminalOutcome === 'completed' && s.preview.trim() && !s.tooLong) {
         insert(s)
       } else if (s.preview.trim()) {
         state.phase = 'recovery'
         state.message = s.tooLong ? 'Dictation reached its text limit. Review the captured text before adding it.' : 'Dictation stopped. Add this text or discard it.'
       } else {
-        state.phase = failure ? 'failed' : 'idle'
-        state.failure = failure ?? null
-        state.message = outcome === 'no_speech' ? 'No words heard. You can try again or type.'
-          : failure ? failureMessage(failure)
-            : outcome === 'interrupted' ? 'Dictation stopped. You can try again or type.' : ''
+        state.phase = s.failure ? 'failed' : 'idle'
+        state.failure = s.failure ?? null
+        state.message = terminalOutcome === 'no_speech' ? 'No words heard. You can try again or type.'
+          : s.failure ? failureMessage(s.failure)
+            : terminalOutcome === 'interrupted' ? 'Dictation stopped. You can try again or type.' : ''
+        forgetContent(s)
       }
     })()
     return s.stopPromise
@@ -312,7 +337,7 @@ export function createMobileDictationController(deps: DictationDependencies) {
       if (!live(s) || s.cancelled || s.stopPromise) throw { code: 'CANCELLED' }
     }
     const partial = (event: SpeechRecognitionPartialResultEvent) => {
-      if (!live(s) || s.cancelled || !s.started) return
+      if (!live(s) || s.cancelled || !s.started || state.phase === 'recovery') return
       const hypothesis = event.matches?.[0]
       if (typeof hypothesis !== 'string' || !hypothesis.trim()) return
       if ([...hypothesis].length > policy.maxCodePoints) {
@@ -332,6 +357,10 @@ export function createMobileDictationController(deps: DictationDependencies) {
         if (s.nativeId !== null && s.nativeId !== event.sessionId) return
         s.nativeId = event.sessionId
       }
+      if (event.state === 'startingListening' || event.state === 'started' || event.status === 'started') {
+        s.ready = false
+        s.stopped = false
+      }
       if (!s.cancelled && (event.state === 'started' || event.status === 'started')) {
         markStarted(s)
         if (state.phase === 'starting') state.phase = 'listening'
@@ -343,7 +372,7 @@ export function createMobileDictationController(deps: DictationDependencies) {
           const failed = event.reason === 'error'
           const interrupted = event.reason === 'unknown'
           const noSpeech = failed && !s.preview.trim() && /NO_MATCH|NO_SPEECH|SPEECH_TIMEOUT/i.test(event.errorCode ?? '')
-          void settle(s, noSpeech ? 'no_speech' : failed ? 'failed' : interrupted ? 'interrupted' : s.preview.trim() ? 'completed' : 'no_speech', false,
+          void settle(s, noSpeech ? 'no_speech' : failed ? 'failed' : interrupted ? 'interrupted' : 'completed', false,
             failed && !noSpeech ? speechFailure({ code: event.errorCode }) : undefined)
         }
       }
@@ -405,6 +434,7 @@ export function createMobileDictationController(deps: DictationDependencies) {
       if (state.owner !== target.identity) rejectedAttempt(target, 'busy', language)
       return false
     }
+    if (!active && !deps.lease.current()) state.blocked = false
     if (state.blocked || deps.lease.current()?.blocked) {
       rejectedAttempt(target, 'cleanup_timeout', language)
       state.blocked = true
@@ -415,13 +445,20 @@ export function createMobileDictationController(deps: DictationDependencies) {
       return false
     }
     const token = deps.lease.acquire('dictation')
-    if (token === null) { rejectedAttempt(target, 'busy', language); return false }
+    if (token === null) {
+      rejectedAttempt(target, 'busy', language)
+      state.owner = target.identity
+      state.phase = 'failed'
+      state.failure = 'busy'
+      state.message = 'The microphone is already in use. Stop the other recording first.'
+      return false
+    }
     let snapshot: DictationSnapshot | null = null
     try { snapshot = target.capture() } catch { /* target is no longer mounted */ }
     if (!snapshot || target.owner !== deps.ownerId() || !deps.foreground()) {
       deps.lease.release(token); return false
     }
-    const s: Session = { generation: ++generation, target, snapshot, leaseToken: token, plugin: null, handles: [], nativeId: null,
+    const s: Session = { generation: ++generation, target, snapshot, surface: target.surface, outcome: 'completed', leaseToken: token, plugin: null, handles: [], nativeId: null,
       ready: false, stopped: false, started: false, startMetricSent: false, cancelled: false, finalized: false, ended: false,
       startedAt: deps.now(), preview: '', tooLong: false, language: canonicalSpeechLocale(language), stopPromise: null,
       startTask: null, startFinished: false, startTimedOut: false, forceStopIssued: false,
@@ -443,7 +480,7 @@ export function createMobileDictationController(deps: DictationDependencies) {
       if (permission.speechRecognition === 'prompt' || permission.speechRecognition === 'prompt-with-rationale') permission = await plugin.requestPermissions()
       if (!live(s)) return false
       if (permission.speechRecognition !== 'granted') throw { code: 'PERMISSION_DENIED' }
-      if (!deps.foreground() || !validOwner(s)) { s.cancelled = true; await release(s); reset(); return false }
+      if (!deps.foreground() || !validOwner(s)) { await cancel(); return false }
       state.phase = 'starting'
       const deadline = deps.now() + policy.bridgeMs
       const remaining = () => Math.max(0, deadline - deps.now())
@@ -455,11 +492,21 @@ export function createMobileDictationController(deps: DictationDependencies) {
       s.startTask = task.finally(() => { s.startFinished = true })
       void s.startTask.then(async () => {
         if (!s.startTimedOut || active !== s) return
-        s.ready = false; s.stopped = false; s.startTimedOut = false
+        s.startTimedOut = false
+        if (s.ready && s.stopped) { confirmTeardown(s); return }
+        if (s.forceStopIssued) {
+          await bounded(plugin.stop(), policy.stopMs).catch(() => undefined)
+          return
+        }
         await forceStopOnce(s)
+      }, () => {
+        if (!s.startTimedOut || active !== s) return
+        s.startTimedOut = false
+        confirmTeardown(s)
+        if (!s.ready || !s.stopped) void forceStopOnce(s)
       }).catch(() => undefined)
       const result = await bounded(s.startTask, remaining())
-      if (!live(s) || s.cancelled || s.stopPromise) { void settle(s, 'cancelled', true); return false }
+      if (!live(s) || s.cancelled || s.stopPromise) return false
       if (result === null) { s.startTimedOut = true; throw { code: 'START_TIMEOUT' } }
       markStarted(s)
       state.phase = 'listening'
@@ -469,10 +516,11 @@ export function createMobileDictationController(deps: DictationDependencies) {
         s.elapsedTimer = deps.setTimeout(tick, 1_000)
       }
       tick()
-      s.utteranceTimer = deps.setTimeout(() => { void settle(s, s.preview.trim() ? 'completed' : 'no_speech', true) }, policy.utteranceMs)
+      s.utteranceTimer = deps.setTimeout(() => { void settle(s, 'completed', true) }, policy.utteranceMs)
       return true
     } catch (reason) {
       if (!live(s)) return false
+      if (s.cancelled) { await settle(s, 'cancelled', true); return false }
       const failure = (reason as { code?: string })?.code === 'START_TIMEOUT' ? 'start_timeout' : speechFailure(reason)
       state.failure = failure
       endMetric(s, 'failed', failure)
@@ -483,22 +531,25 @@ export function createMobileDictationController(deps: DictationDependencies) {
         await release(s)
         state.phase = failure === 'unavailable' ? 'unavailable' : 'failed'
         state.message = failureMessage(failure)
+        forgetContent(s)
       }
       return false
     }
   }
   const stop = () => active && !active.finalized
-    ? settle(active, !active.started ? 'cancelled' : active.preview.trim() ? 'completed' : 'no_speech', true)
+    ? active.started ? settle(active, 'completed', true) : cancel()
     : Promise.resolve()
   const cancel = () => {
     const s = active
     if (!s) { reset(); return Promise.resolve() }
     s.cancelled = true
+    forgetContent(s)
+    state.preview = ''
     if (s.finalized) { reset(); return Promise.resolve() }
     if (!s.started && !s.handles.length) {
       endMetric(s, 'cancelled')
       reset()
-      return release(s)
+      return release(s).then(() => forgetContent(s))
     }
     return settle(s, 'cancelled', true)
   }
@@ -507,23 +558,36 @@ export function createMobileDictationController(deps: DictationDependencies) {
     : Promise.resolve()
   const discard = () => {
     if (state.phase !== 'recovery') return
-    if (active) { active.preview = ''; if (state.blocked) active.cancelled = true }
+    if (active) { if (state.blocked) active.cancelled = true; forgetContent(active) }
     reset()
     if (state.blocked) { state.phase = 'failed'; state.message = 'Reopen the app before dictating again.' }
   }
   const editPreview = (text: string) => {
-    if (state.phase !== 'recovery' || !active || state.owner !== active.target.identity) return
+    if (state.phase !== 'recovery' || !active || state.owner !== active.target?.identity) return
     active.preview = text
     state.preview = text
   }
   const addPreview = (atEnd = false) => active && state.phase === 'recovery' ? insert(active, atEnd) : 'empty'
-  const invalidateOwner = () => {
+  const canAddPreview = (atEnd = false) => {
     const s = active
-    if (s) s.preview = ''
-    if (s && !s.finalized) { s.cancelled = true; void settle(s, 'cancelled', true) }
+    return !!s?.target && !!s.snapshot && state.phase === 'recovery' && !!s.preview.trim() && validOwner(s)
+      && (atEnd || s.target.revision() === s.snapshot.revision)
+      && (!s.target.fits || s.target.fits(s.snapshot, s.preview, atEnd))
+  }
+  const invalidateOwner = () => {
+    void cancel()
     reset()
   }
-  const disposeOwner = (identity: string) => { if (state.owner === identity || active?.target.identity === identity) invalidateOwner() }
+  const disposeOwner = (identity: string) => { if (state.owner === identity || active?.target?.identity === identity) invalidateOwner() }
+  const reconcileTarget = (identity: string) => {
+    const s = active
+    if (!s?.target || !s.snapshot || s.target.identity !== identity) return
+    if (!validOwner(s)) { invalidateOwner(); return }
+    if (s.target.revision() !== s.snapshot.revision) {
+      state.canAddAtEnd = true
+      if (!s.finalized) void settle(s, 'interrupted', true)
+    }
+  }
   const foregroundSession = () => { capabilityCache = null }
   const unavailableAttempt = (target: DictationTarget, language: string | null) => {
     rejectedAttempt(target, 'unavailable', language)
@@ -532,5 +596,5 @@ export function createMobileDictationController(deps: DictationDependencies) {
     state.failure = 'unavailable'
     state.message = "Dictation isn't available on this device. You can still type."
   }
-  return { state, probe, languages, start, stop, cancel, interrupt, discard, editPreview, addPreview, invalidateOwner, disposeOwner, foregroundSession, unavailableAttempt }
+  return { state, probe, languages, start, stop, cancel, interrupt, discard, editPreview, addPreview, canAddPreview, invalidateOwner, disposeOwner, reconcileTarget, foregroundSession, unavailableAttempt }
 }

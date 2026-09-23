@@ -232,9 +232,21 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
   let activeGeneration: number | null = null;
   let microphoneToken: number | null = null;
   let nativeStartPending = false;
+  let nativeCancellation: Promise<void> | null = null;
+  const cancelPluginRecording = () => {
+    if (!dependencies.native) return dependencies.getRecorder().then(plugin => plugin.cancelRecording());
+    if (!nativeCancellation) {
+      nativeCancellation = dependencies.getRecorder().then(plugin => plugin.cancelRecording())
+        .finally(() => { nativeCancellation = null; });
+    }
+    return nativeCancellation;
+  };
   const finishMicrophone = (token: number | null, confirmed: boolean) => {
     if (token === null || microphoneToken !== token) return;
-    if (confirmed) dependencies.microphoneLease?.release(token);
+    if (confirmed) {
+      dependencies.microphoneLease?.unblock(token);
+      dependencies.microphoneLease?.release(token);
+    }
     else dependencies.microphoneLease?.block(token);
     if (confirmed) microphoneToken = null;
   };
@@ -341,6 +353,7 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
   };
 
   const handleStopped = async (result: StopRecordingResult, eventGeneration: number) => {
+    const token = microphoneToken;
     const generation = stopping?.generation ?? eventGeneration;
     if (generation == null) return;
     if (activeGeneration !== generation || eventGeneration !== generation) return;
@@ -348,9 +361,10 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
     if (!stopping) {
       const pluginStatus = await dependencies.getRecorder().then((plugin) => plugin.getRecordingStatus()).catch(() => null);
       if (pluginStatus?.status === 'RECORDING' || pluginStatus?.status === 'PAUSED') return;
+      if (dependencies.native && pluginStatus?.status !== 'INACTIVE') { finishMicrophone(token, false); return; }
     }
+    finishMicrophone(token, true);
     await settle(result, generation);
-    finishMicrophone(microphoneToken, true);
   };
 
   const removeListeners = async () => {
@@ -392,7 +406,7 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
         status.value = 'idle';
         error.value = event.message || 'Recording stopped unexpectedly.';
         const token = microphoneToken;
-        void plugin.cancelRecording().then(() => finishMicrophone(token, true))
+        void cancelPluginRecording().then(() => { if (!nativeStartPending) finishMicrophone(token, true); })
           .catch(() => finishMicrophone(token, false));
       })
     ];
@@ -446,7 +460,7 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
       startIssued = true;
       await plugin.startRecording(dependencies.native ? { bitRate: 8_000, sampleRate: 44_100 } : undefined);
       if (generation !== operationGeneration) {
-        const cleaned = await plugin.cancelRecording().then(() => true).catch(() => false);
+        const cleaned = await cancelPluginRecording().then(() => true).catch(() => false);
         finishMicrophone(token, cleaned);
         return;
       }
@@ -454,8 +468,7 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
       timer = dependencies.setInterval(tick, 250);
       tick();
     } catch (reason: any) {
-      const cleaned = !dependencies.native || !startIssued || await dependencies.getRecorder()
-        .then(plugin => plugin.cancelRecording()).then(() => true).catch(() => false);
+      const cleaned = !dependencies.native || !startIssued || await cancelPluginRecording().then(() => true).catch(() => false);
       finishMicrophone(token, cleaned);
       if (generation !== operationGeneration) return;
       activeGeneration = null;
@@ -503,9 +516,8 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
     operation.promise = (async () => {
       try {
         const result = await (await dependencies.getRecorder()).stopRecording();
-        const take = await settle(result, generation);
         finishMicrophone(token, true);
-        return take;
+        return await settle(result, generation);
       } catch (reason: any) {
         finishMicrophone(token, false);
         if (generation === operationGeneration) {
@@ -524,19 +536,21 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
   }
 
   const cancel = async () => {
+    const token = microphoneToken;
     const generation = activeGeneration;
     const hasPendingStop = !!stopping;
     operationGeneration += 1;
     activeGeneration = null;
     if (generation != null && !hasPendingStop) recordingOwners.delete(generation);
     clearTimer();
-    const shouldCancelPlugin = status.value === 'recording' || status.value === 'paused' || !!stopping;
+    const shouldCancelPlugin = status.value === 'recording' || status.value === 'paused' || !!stopping || !!nativeCancellation
+      || (token !== null && !!dependencies.microphoneLease?.current()?.blocked);
     status.value = 'idle';
     if (shouldCancelPlugin) {
-      try { await (await dependencies.getRecorder()).cancelRecording(); if (!nativeStartPending) finishMicrophone(microphoneToken, true); }
-      catch { finishMicrophone(microphoneToken, false); }
+      try { await cancelPluginRecording(); if (!nativeStartPending) finishMicrophone(token, true); }
+      catch { finishMicrophone(token, false); }
     }
-    if (!shouldCancelPlugin && !nativeStartPending) finishMicrophone(microphoneToken, true);
+    if (!shouldCancelPlugin && !nativeStartPending) finishMicrophone(token, true);
     await releaseTake();
   };
 
@@ -549,19 +563,21 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
   };
 
   const teardown = async (options: { keepTake?: boolean } = {}) => {
+    const token = microphoneToken;
     const generation = activeGeneration;
     const hasPendingStop = !!stopping;
     operationGeneration += 1;
     activeGeneration = null;
     if (generation != null && !hasPendingStop) recordingOwners.delete(generation);
     clearTimer();
-    const shouldCancelPlugin = status.value === 'recording' || status.value === 'paused' || !!stopping;
+    const shouldCancelPlugin = status.value === 'recording' || status.value === 'paused' || !!stopping || !!nativeCancellation
+      || (token !== null && !!dependencies.microphoneLease?.current()?.blocked);
     status.value = 'idle';
     if (shouldCancelPlugin) {
-      try { await (await dependencies.getRecorder()).cancelRecording(); if (!nativeStartPending) finishMicrophone(microphoneToken, true); }
-      catch { finishMicrophone(microphoneToken, false); }
+      try { await cancelPluginRecording(); if (!nativeStartPending) finishMicrophone(token, true); }
+      catch { finishMicrophone(token, false); }
     }
-    if (!shouldCancelPlugin && !nativeStartPending) finishMicrophone(microphoneToken, true);
+    if (!shouldCancelPlugin && !nativeStartPending) finishMicrophone(token, true);
     if (!options.keepTake) await releaseTake();
     await removeListeners();
     if (dependencies.document && visibilityAttached) {

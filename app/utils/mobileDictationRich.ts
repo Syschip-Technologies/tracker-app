@@ -17,10 +17,10 @@ export function insertRichDictation(editor: Editor, position: number, spoken: st
   const safe = append ? transaction.doc.content.size - 1 : Math.max(1, Math.min(position, transaction.doc.content.size - 1))
   const resolved = transaction.doc.resolve(safe)
   if (!resolved.parent.isTextblock) return false
-  const left = resolved.nodeBefore?.text?.slice(-1) ?? ''
-  const right = resolved.nodeAfter?.text?.[0] ?? ''
+  const left = [...(resolved.nodeBefore?.text ?? '')].at(-1) ?? ''
+  const right = [...(resolved.nodeAfter?.text ?? '')][0] ?? ''
   const insertion = spokenInsertion(left + right, left.length, text).text
-  const marks = resolved.nodeBefore?.marks ?? resolved.marks()
+  const marks = resolved.parent.type.allowedMarks(state.storedMarks ?? resolved.marks())
   transaction = transaction.insert(safe, state.schema.text(insertion, marks))
   transaction.setSelection(TextSelection.create(transaction.doc, safe + insertion.length))
   view.dispatch(transaction)
@@ -38,17 +38,19 @@ export function richDictationTarget(options: {
   const rememberSelection = () => { const editor = options.editor(); if (editor?.isFocused) selection = editor.state.selection.to }
   return {
     owner: options.owner, identity: options.identity, surface: 'journal_entry', rememberSelection,
+    revision: () => JSON.stringify(options.editor()?.state.doc.toJSON() ?? null),
     capture() {
       const editor = options.editor()
       if (!editor || options.currentIdentity() !== options.identity) return null
-      return { identity: options.identity, revision: JSON.stringify(editor.state.doc.toJSON()), position: selection ?? editor.state.doc.content.size - 1 }
+      if (editor.isFocused) rememberSelection()
+      return { identity: options.identity, revision: JSON.stringify(editor.state.doc.toJSON()), position: selection ?? -1 }
     },
     current(snapshot) { return options.currentIdentity() === snapshot.identity },
     insert(snapshot: DictationSnapshot, text, atEnd) {
       const editor = options.editor()
       if (!editor || options.currentIdentity() !== snapshot.identity) return 'conflict'
       if (!atEnd && JSON.stringify(editor.state.doc.toJSON()) !== snapshot.revision) return 'conflict'
-      return insertRichDictation(editor, atEnd ? editor.state.doc.content.size - 1 : snapshot.position, text, atEnd) ? 'inserted' : 'conflict'
+      return insertRichDictation(editor, snapshot.position, text, atEnd || snapshot.position < 0) ? 'inserted' : 'conflict'
     }
   }
 }

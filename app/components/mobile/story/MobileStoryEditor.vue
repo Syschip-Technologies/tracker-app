@@ -107,6 +107,11 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const selectingMedia = ref(false)
 const mediaPickerError = ref('')
 const discardOpen = ref(false)
+let resolveNavigation: ((allowed: boolean) => void) | null = null
+useMobileOverlayBack(discardOpen, () => { discardOpen.value = false })
+watch(discardOpen, visible => {
+  if (!visible && resolveNavigation) { resolveNavigation(false); resolveNavigation = null }
+})
 const today = computed(() => todayKey())
 const mediaReorder = useMobileListReorder<DraftMedia>({
   items: () => media.value,
@@ -212,7 +217,7 @@ function resetDraft() {
 }
 
 watch(open, isOpen => { if (isOpen) resetDraft() })
-watch(() => props.item?.id, () => { if (open.value) resetDraft() })
+watch([() => props.item?.id, () => props.draftItem?.id], () => { if (open.value) resetDraft() })
 onMounted(() => { if (open.value) resetDraft() })
 watch(
   [open, () => props.focusTarget, () => props.item?.id],
@@ -230,6 +235,22 @@ watch(endDateInput, (value) => {
   if (storyDateInputSchema.safeParse(value).success && phaseEndState.value === 'unknown') phaseEndState.value = 'ended'
 })
 onBeforeUnmount(clearObjectUrls)
+onBeforeUnmount(() => { resolveNavigation?.(false); resolveNavigation = null })
+onBeforeRouteLeave(async () => {
+  if (!open.value) return true
+  if (props.saving || resolveNavigation) return false
+  if (await descriptionDictationControl.value?.beforeLeave() === false) return false
+  if (!dirty.value) return true
+  discardOpen.value = true
+  return new Promise<boolean>(resolve => { resolveNavigation = resolve })
+})
+
+function discardChanges() {
+  resolveNavigation?.(true)
+  resolveNavigation = null
+  discardOpen.value = false
+  open.value = false
+}
 
 function setPhaseOngoing(value: boolean) {
   phaseEndState.value = value ? 'ongoing' : 'ended'
@@ -434,7 +455,7 @@ async function save() {
     </template>
   </MobileFullscreenSurface>
 
-  <MobileConfirmDialog v-model:open="discardOpen" title="Discard changes?" description="Your unsaved changes will be lost." confirm-label="Discard" confirm-icon="i-lucide-trash-2" @confirm="discardOpen = false; open = false" />
+  <MobileConfirmDialog v-model:open="discardOpen" title="Discard changes?" description="Your unsaved changes will be lost." confirm-label="Discard" confirm-icon="i-lucide-trash-2" @confirm="discardChanges" />
 </template>
 
 <style scoped src="./mobile-story-editor.css"></style>

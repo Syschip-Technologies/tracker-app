@@ -3,10 +3,13 @@ import { test } from 'node:test'
 import { createMicrophoneLease } from '../app/utils/mobileMicrophoneLease'
 import { createMobileDictationController, canonicalSpeechLocale, preferredSpeechLocales, speechFailure, speechLanguageCategory, type DictationDependencies, type DictationProvider } from '../app/utils/mobileDictation'
 import { plainDictationTarget, spokenInsertion } from '../app/utils/mobileDictationText'
-import { insertRichDictation } from '../app/utils/mobileDictationRich'
+import { insertRichDictation, richDictationTarget } from '../app/utils/mobileDictationRich'
+import { createDictationActivation } from '../app/utils/mobileDictationActivation'
+import { useAnalytics } from '../app/composables/useAnalytics'
+import { computed, ref } from 'vue'
 import { sanitizeAnalyticsProperties } from '../lib/domain/analytics'
 import { Schema } from '@tiptap/pm/model'
-import { EditorState } from '@tiptap/pm/state'
+import { EditorState, TextSelection } from '@tiptap/pm/state'
 import { history, undo } from '@tiptap/pm/history'
 import type { Editor } from '@tiptap/core'
 import { createLifeSetupRecorderController } from '../app/composables/useLifeSetupRecorder'
@@ -190,6 +193,7 @@ test('plain insertion preserves selected text, Unicode and limits', () => {
   assert.equal(spokenInsertion('helloWorld', 5, 'again').text, ' again ')
   assert.equal(spokenInsertion('你好世界', 2, '今天').text, '今天')
   assert.equal(spokenInsertion('مرحباالعالم', 5, 'يا').text, ' يا ')
+  assert.equal(spokenInsertion('हैअच्छा', 2, 'बहुत').text, ' बहुत ')
   let value = 'abcDEF'
   const element = { selectionEnd: 3 } as HTMLTextAreaElement
   const previousDocument = (globalThis as any).document
@@ -211,6 +215,120 @@ test('plain insertion preserves selected text, Unicode and limits', () => {
   assert.equal(appendValue, 'existing new')
   if (previousDocument === undefined) delete (globalThis as any).document
   else (globalThis as any).document = previousDocument
+})
+
+test('first-use acknowledgement works for this session when local storage is blocked', async () => {
+  const h = harness()
+  const activation = createDictationActivation({
+    controller: h.controller, target: h.target, language: () => null,
+    acknowledged: () => { throw new Error('storage blocked') },
+    acknowledge: () => { throw new Error('storage blocked') }, message: () => {}, started: () => {}
+  })
+  await activation.start()
+  assert.equal(activation.state.disclosure, true)
+  assert.equal(h.startCount, 0)
+  await activation.start(true)
+  assert.equal(h.startCount, 1)
+  assert.equal(activation.state.disclosure, false)
+  await h.controller.cancel()
+})
+
+test('closing a control during capability discovery prevents a late native start', async () => {
+  const h = harness()
+  const capability = deferred<{ available: boolean }>()
+  h.provider.available = () => capability.promise
+  const activation = createDictationActivation({
+    controller: h.controller, target: h.target, language: () => null,
+    acknowledged: () => true, acknowledge: () => {}, message: () => {}, started: () => {}
+  })
+  const starting = activation.start()
+  activation.invalidate()
+  capability.resolve({ available: true })
+  await starting
+  assert.equal(h.startCount, 0)
+  assert.equal(h.lease.current(), null)
+})
+
+test('editing during capability discovery requires a fresh attempt and caret', async () => {
+  const h = harness()
+  const capability = deferred<{ available: boolean }>()
+  let message = ''
+  h.provider.available = () => capability.promise
+  const activation = createDictationActivation({
+    controller: h.controller, target: h.target, language: () => null,
+    acknowledged: () => true, acknowledge: () => {}, message: value => { message = value }, started: () => {}
+  })
+  const starting = activation.start()
+  h.value = 'Manual edit'
+  capability.resolve({ available: true })
+  await starting
+  assert.equal(h.startCount, 0)
+  assert.equal(h.value, 'Manual edit')
+  assert.match(message, /field changed/)
+})
+
+test('analytics consent blocks dictation events through the actual wrapper', () => {
+  const root = globalThis as any
+  const names = ['computed', 'useRuntimeConfig', 'useAnalyticsConsent', 'useNuxtApp']
+  const previous = names.map(name => root[name])
+  const consent = ref(false)
+  const captures: unknown[] = []
+  root.computed = computed
+  root.useRuntimeConfig = () => ({ public: { analytics: { enabled: true } } })
+  root.useAnalyticsConsent = () => ({ enabled: consent })
+  root.useNuxtApp = () => ({ $posthog: () => ({ capture: (name: string, properties: unknown) => captures.push([name, properties]) }) })
+  try {
+    const analytics = useAnalytics()
+    assert.equal(analytics.capture('dictation_completed', { surface: 'today_summary', transcript: 'SECRET_CANARY' }), false)
+    assert.deepEqual(captures, [])
+    consent.value = true
+    assert.equal(analytics.capture('dictation_completed', { surface: 'today_summary', transcript: 'SECRET_CANARY' }), true)
+    assert.deepEqual(captures, [['dictation_completed', { surface: 'today_summary' }]])
+  } finally {
+    names.forEach((name, index) => { if (previous[index] === undefined) delete root[name]; else root[name] = previous[index] })
+  }
+})
+
+test('external revisions stop capture and offer explicit append without overwriting', async () => {
+  const h = harness()
+  const target = h.target()
+  await h.controller.start(target, null)
+  h.emit('partialResults', { matches: ['spoken'] })
+  h.value = 'Remote edit'
+  h.controller.reconcileTarget(target.identity)
+  await flush()
+  assert.equal(h.stopCount, 1)
+  assert.equal(h.controller.state.canAddAtEnd, true)
+  assert.equal(h.value, 'Remote edit')
+  assert.equal(h.controller.addPreview(true), 'inserted')
+  assert.equal(h.value, 'Remote edit spoken')
+})
+
+test('over-limit field recovery only enables Add after the whole insertion fits', async () => {
+  const h = harness()
+  h.value = 'x'.repeat(495)
+  await h.controller.start(h.target(), null)
+  h.emit('partialResults', { matches: ['too long'] })
+  await h.controller.stop()
+  assert.equal(h.controller.state.phase, 'recovery')
+  assert.equal(h.controller.canAddPreview(), false)
+  h.controller.editPreview('fits')
+  assert.equal(h.controller.canAddPreview(), true)
+  assert.equal(h.controller.addPreview(), 'inserted')
+  assert.equal(h.value.length, 500)
+})
+
+test('an overlong utterance stays recoverable and never silently inserts clipped text', async () => {
+  const h = harness({ maxCodePoints: 4 })
+  await h.controller.start(h.target(), null)
+  h.emit('partialResults', { matches: ['🙂🙂🙂🙂🙂'] })
+  await flush()
+  assert.equal(h.value, 'BeforeAfter')
+  assert.equal(h.controller.state.phase, 'recovery')
+  assert.equal(h.controller.state.preview, '🙂🙂🙂🙂')
+  h.controller.editPreview('edited')
+  assert.equal(h.controller.addPreview(), 'inserted')
+  assert.equal(h.value, 'BeforeAfter edited')
 })
 
 test('locale and privacy allowlists reject arbitrary content', () => {
@@ -276,6 +394,28 @@ test('rich insertion is literal, keeps structure and undoes independently', () =
   assert.equal(state.doc.lastChild?.textContent, 'after divider')
 })
 
+test('rich adapter retains a blurred caret and safely appends to a document ending in a divider', () => {
+  const schema = new Schema({
+    nodes: { doc: { content: 'block+' }, paragraph: { content: 'text*', group: 'block' }, horizontal_rule: { group: 'block' }, text: { group: 'inline' } },
+    marks: { link: { attrs: { href: {} }, inclusive: false } }
+  })
+  const doc = schema.node('doc', null, [schema.node('paragraph', null, [schema.text('link', [schema.mark('link', { href: 'https://example.test' })])]), schema.node('horizontal_rule')])
+  let state = EditorState.create({ doc })
+  let focused = true
+  const editor = { get state() { return state }, get isFocused() { return focused }, view: {
+    get state() { return state }, dispatch(transaction: Parameters<typeof state.apply>[0]) { state = state.apply(transaction) }
+  } } as unknown as Editor
+  const target = richDictationTarget({ owner: 'a', identity: 'rich', editor: () => editor, currentIdentity: () => 'rich' })
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 5)))
+  target.rememberSelection()
+  focused = false
+  assert.equal(target.insert(target.capture()!, 'outside link', false), 'inserted')
+  assert.equal(state.doc.firstChild?.lastChild?.marks.length, 0)
+  const withoutCaret = richDictationTarget({ owner: 'a', identity: 'rich', editor: () => editor, currentIdentity: () => 'rich' })
+  assert.equal(withoutCaret.insert(withoutCaret.capture()!, 'after divider', false), 'inserted')
+  assert.equal(state.doc.lastChild?.textContent, 'after divider')
+})
+
 test('delayed stop accepts the last revision and waits for both teardown signals', async () => {
   const h = harness({ stopMs: 50 })
   h.provider.stop = async () => { /* Android settles later */ }
@@ -291,6 +431,50 @@ test('delayed stop accepts the last revision and waits for both teardown signals
   assert.equal(h.value, 'BeforeAfter final words')
   h.emit('listeningState', { state: 'stopped', sessionId: 1 })
   assert.equal(h.events.filter(event => event.name === 'dictation_completed').length, 1)
+})
+
+test('words first delivered during Stop are inserted as ordinary completion', async () => {
+  const h = harness()
+  h.provider.stop = async () => {
+    h.emit('partialResults', { matches: ['last words'] })
+    h.emit('readyForNextSession', { sessionId: 1 })
+    h.emit('listeningState', { state: 'stopped', sessionId: 1 })
+  }
+  await h.controller.start(h.target(), null)
+  await h.controller.stop()
+  assert.equal(h.value, 'BeforeAfter last words')
+  assert.equal(h.events.find(event => event.name === 'dictation_ended')?.properties.outcome, 'completed')
+})
+
+test('Cancel during Stop clears preview immediately and records cancellation', async () => {
+  const h = harness()
+  h.provider.stop = async () => {}
+  await h.controller.start(h.target(), null)
+  h.emit('partialResults', { matches: ['discard me'] })
+  const stopping = h.controller.stop()
+  const cancelling = h.controller.cancel()
+  assert.equal(h.controller.state.preview, '')
+  h.emit('partialResults', { matches: ['forced late words'] })
+  h.emit('readyForNextSession', { sessionId: 1 })
+  h.emit('listeningState', { state: 'stopped', sessionId: 1 })
+  await Promise.all([stopping, cancelling])
+  assert.equal(h.value, 'BeforeAfter')
+  assert.equal(h.events.find(event => event.name === 'dictation_ended')?.properties.outcome, 'cancelled')
+})
+
+test('navigation during Stop retains words for a decision instead of auto-inserting', async () => {
+  const h = harness()
+  h.provider.stop = async () => {}
+  await h.controller.start(h.target(), null)
+  h.emit('partialResults', { matches: ['keep me'] })
+  const stopping = h.controller.stop()
+  const interrupted = h.controller.interrupt()
+  h.emit('readyForNextSession', { sessionId: 1 })
+  h.emit('listeningState', { state: 'stopped', sessionId: 1 })
+  await Promise.all([stopping, interrupted])
+  assert.equal(h.value, 'BeforeAfter')
+  assert.equal(h.controller.state.phase, 'recovery')
+  assert.equal(h.controller.state.preview, 'keep me')
 })
 
 test('natural end inserts once; native error with words keeps a recoverable preview', async () => {
@@ -395,6 +579,48 @@ test('start timeout blocks new capture until late start is force stopped', async
   assert.equal(h.value, 'BeforeAfter')
 })
 
+test('late start rejection with verified teardown releases a timed-out lease', async () => {
+  const clock = fakeClock()
+  const h = harness({ bridgeMs: 10 }, clock)
+  const nativeStart = deferred<{}>()
+  h.provider.start = () => nativeStart.promise
+  const starting = h.controller.start(h.target(), null)
+  await flush()
+  clock.advance(10)
+  assert.equal(await starting, false)
+  h.emit('readyForNextSession', { sessionId: 1 })
+  h.emit('listeningState', { state: 'stopped', sessionId: 1 })
+  nativeStart.reject(new Error('native start failed'))
+  await flush()
+  assert.equal(h.lease.current(), null)
+  assert.equal(h.controller.state.blocked, false)
+})
+
+test('a hung start is stopped immediately and a later native restart is stopped again', async () => {
+  const clock = fakeClock()
+  const h = harness({ bridgeMs: 10 }, clock)
+  const nativeStart = deferred<{}>()
+  h.provider.start = () => {
+    h.emit('listeningState', { state: 'started', sessionId: 1 })
+    return nativeStart.promise
+  }
+  const starting = h.controller.start(h.target(), null)
+  await flush()
+  const cancelling = h.controller.cancel()
+  await flush()
+  assert.equal(h.stopCount, 1)
+  clock.advance(10)
+  await cancelling
+  await starting
+  assert.equal(h.lease.current()?.blocked, true)
+  h.emit('listeningState', { state: 'started', sessionId: 1 })
+  nativeStart.resolve({})
+  await flush()
+  assert.equal(h.stopCount, 2)
+  assert.equal(h.lease.current(), null)
+  assert.equal(h.value, 'BeforeAfter')
+})
+
 test('registration failure removes listeners and releases the lease', async () => {
   const h = harness()
   const original = h.provider.addListener.bind(h.provider)
@@ -438,6 +664,23 @@ test('account replacement invalidates capture and old callbacks', async () => {
   assert.equal(h.controller.state.preview, '')
 })
 
+test('forced record replacement discards speech before a different record can bind', async () => {
+  const h = harness()
+  let identity = 'day-a'
+  const target = plainDictationTarget({ owner: 'account-a', identity, surface: 'today_summary', limit: 500,
+    element: () => null, value: () => h.value, update: value => { h.value = value }, currentIdentity: () => identity })
+  await h.controller.start(target, null)
+  h.emit('partialResults', { matches: ['old day'] })
+  identity = 'day-b'
+  h.controller.reconcileTarget('day-a')
+  await flush()
+  h.emit('partialResults', { matches: ['late old day'] })
+  assert.equal(h.value, 'BeforeAfter')
+  assert.equal(h.controller.state.preview, '')
+  assert.equal(h.lease.current(), null)
+  assert.equal(h.events.filter(event => event.name === 'dictation_ended').length, 1)
+})
+
 test('failed teardown blocks another owner until native readiness is verified', async () => {
   const h = harness({ stopMs: 5, forceStopMs: 5, finalTeardownMs: 5 })
   h.stopEmits = false
@@ -448,8 +691,11 @@ test('failed teardown blocks another owner until native readiness is verified', 
   assert.equal(h.controller.state.blocked, true)
   assert.equal(h.lease.current()?.blocked, true)
   assert.equal(await h.controller.start(h.target(), null), false)
+  h.controller.editPreview('reviewed')
+  h.emit('partialResults', { matches: ['late forced words'] })
+  assert.equal(h.controller.state.preview, 'reviewed')
   assert.equal(h.controller.addPreview(), 'inserted')
-  assert.equal(h.value, 'BeforeAfter recoverable')
+  assert.equal(h.value, 'BeforeAfter reviewed')
   assert.equal(h.lease.current()?.blocked, true)
   h.emit('readyForNextSession', { sessionId: 1 })
   h.emit('listeningState', { state: 'stopped', sessionId: 1 })
@@ -535,6 +781,58 @@ test('Life Setup releases denied starts and blocks after failed native cancellat
   const dictation = createMobileDictationController({ ...h.deps, lease })
   assert.equal(await dictation.start(h.target(), null), false)
   assert.match(dictation.state.message, /Reopen the app/)
+})
+
+test('stale Life Setup stop callbacks cannot release a newer recording lease', async () => {
+  const lease = createMicrophoneLease()
+  const nativeStatus = deferred<{ status: string }>()
+  let stoppedCallback!: (result: unknown) => void
+  const recorder = {
+    requestPermissions: async () => ({ recordAudio: 'granted' }),
+    addListener: async (name: string, callback: (result: unknown) => void) => {
+      if (name === 'recordingStopped') stoppedCallback = callback
+      return { remove: async () => {} }
+    },
+    startRecording: async () => {}, cancelRecording: async () => {},
+    getRecordingStatus: () => nativeStatus.promise
+  }
+  const lifeSetup = createLifeSetupRecorderController({
+    client: true, native: true, microphoneLease: lease, ownerUserId: () => 'account-a', getRecorder: async () => recorder as any,
+    storage: null, document: null, addNativeAppStateListener: async () => ({ remove: async () => {} }),
+    createObjectURL: () => 'blob:test', revokeObjectURL: () => {}
+  })
+  await lifeSetup.start()
+  stoppedCallback({ blob: new Blob(['audio'], { type: 'audio/mp4' }), duration: 1000 })
+  await lifeSetup.cancel()
+  await lifeSetup.start()
+  nativeStatus.resolve({ status: 'INACTIVE' })
+  await flush()
+  assert.deepEqual(lease.current(), { owner: 'life_setup', blocked: false })
+  assert.equal(lifeSetup.status.value, 'recording')
+  await lifeSetup.teardown()
+})
+
+test('concurrent Life Setup cancel and teardown retain the lease until native cleanup finishes', async () => {
+  const lease = createMicrophoneLease()
+  const cleanup = deferred<void>()
+  let cancelCalls = 0
+  const recorder = {
+    requestPermissions: async () => ({ recordAudio: 'granted' }), addListener: async () => ({ remove: async () => {} }),
+    startRecording: async () => {}, cancelRecording: () => { cancelCalls += 1; return cleanup.promise }
+  }
+  const lifeSetup = createLifeSetupRecorderController({
+    client: true, native: true, microphoneLease: lease, ownerUserId: () => 'account-a', getRecorder: async () => recorder as any,
+    storage: null, document: null, addNativeAppStateListener: async () => ({ remove: async () => {} })
+  })
+  await lifeSetup.start()
+  const cancelling = lifeSetup.cancel()
+  const teardown = lifeSetup.teardown()
+  await flush()
+  assert.equal(cancelCalls, 1)
+  assert.equal(lease.acquire('dictation'), null)
+  cleanup.resolve()
+  await Promise.all([cancelling, teardown])
+  assert.equal(lease.current(), null)
 })
 
 test('no speech and network errors have safe outcomes without losing typing', async () => {

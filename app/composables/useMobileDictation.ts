@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { effectScope, watch, type Ref } from 'vue'
+import { effectScope, onMounted, watch, type Ref } from 'vue'
 import type { DictationProvider } from '~/utils/mobileDictation'
 import { createMobileDictationController, preferredSpeechLocales } from '~/utils/mobileDictation'
 import { getCapacitorNativePlatform, isCapacitorNativeRuntime } from '~/utils/capacitorRuntime'
@@ -33,19 +33,23 @@ export function useMobileDictation() {
     return value?.sub || value?.id || null
   }
   const analytics = useAnalytics()
+  let nativeActive = true
+  let disposed = false
+  let appStateHandle: { remove: () => Promise<void> } | null = null
   const controller = createMobileDictationController({
     provider: nativeSpeechProvider,
     lease: useMobileMicrophoneLease(),
     ownerId,
-    foreground: () => document.visibilityState !== 'hidden',
+    foreground: () => nativeActive && document.visibilityState !== 'hidden',
     now: Date.now,
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     platform: getCapacitorNativePlatform(),
-    capture: (event, properties) => { analytics.capture(event, properties) }
+    capture: (event, properties) => { app.runWithContext(() => analytics.capture(event, properties)) }
   })
   app._mobileDictation = controller
-  effectScope(true).run(() => watch(user, (current, previous) => {
+  const scope = effectScope(true)
+  scope.run(() => watch(user, (current, previous) => {
     const prior = previous as { id?: string; sub?: string } | null
     const next = current as { id?: string; sub?: string } | null
     if ((prior?.sub || prior?.id) && (prior?.sub || prior?.id) !== (next?.sub || next?.id)) {
@@ -58,11 +62,24 @@ export function useMobileDictation() {
       if (controller.state.phase === 'listening' || controller.state.phase === 'starting') void controller.interrupt()
     } else controller.foregroundSession()
   }
-  document.addEventListener('visibilitychange', onVisibility)
-  void import('@capacitor/app').then(({ App }) => App.addListener('appStateChange', ({ isActive }) => {
-    if (!isActive && (controller.state.phase === 'listening' || controller.state.phase === 'starting')) void controller.interrupt()
-    if (isActive) controller.foregroundSession()
-  })).catch(() => undefined)
+  onMounted(() => {
+    document.addEventListener('visibilitychange', onVisibility)
+    void import('@capacitor/app').then(({ App }) => App.addListener('appStateChange', ({ isActive }) => {
+      nativeActive = isActive
+      if (!isActive && (controller.state.phase === 'listening' || controller.state.phase === 'starting')) void controller.interrupt()
+      if (isActive) controller.foregroundSession()
+    })).then(handle => {
+      if (disposed) void handle.remove().catch(() => undefined)
+      else appStateHandle = handle
+    }).catch(() => undefined)
+  })
+  app.vueApp.onUnmount(() => {
+    disposed = true
+    scope.stop()
+    controller.invalidateOwner()
+    document.removeEventListener('visibilitychange', onVisibility)
+    void appStateHandle?.remove().catch(() => undefined)
+  })
   return controller
 }
 

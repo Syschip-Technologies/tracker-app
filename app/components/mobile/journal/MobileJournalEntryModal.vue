@@ -114,6 +114,10 @@ const {
   persistNow
 } = useUserPreferences()
 const supabaseUser = useSupabaseUser()
+const authUserId = computed(() => {
+  const user = supabaseUser.value as { sub?: string; id?: string } | null
+  return user?.sub ?? user?.id ?? null
+})
 const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
 const { visible: keyboardVisible } = useNativeKeyboardState()
@@ -162,6 +166,7 @@ onMounted(() => { nativeDictationMounted.value = !!dictation })
 const journalEditorComponent = ref<{ editor: Editor | null } | null>(null)
 const journalEditor = () => journalEditorComponent.value?.editor ?? null
 const editorIds = new WeakMap<Editor, number>()
+const editorTargets = new WeakMap<Editor, ReturnType<typeof richDictationTarget>>()
 let nextEditorId = 0
 const summaryDictationIdentity = computed(() => `journal_summary:${authUserId.value}:${props.dateKey}`)
 const summaryTarget = computed(() => plainDictationTarget({
@@ -176,13 +181,28 @@ const richDictating = computed(() => dictation?.state.owner?.startsWith(`journal
 const richTargetFor = (editor: Editor) => {
   if (!editorIds.has(editor)) editorIds.set(editor, ++nextEditorId)
   const identity = `journal_entry:${authUserId.value}:${props.dateKey}:${editorIds.get(editor)}`
-  return richDictationTarget({
+  const previous = editorTargets.get(editor)
+  if (previous?.identity === identity) return previous
+  const target = richDictationTarget({
     owner: authUserId.value ?? '', identity,
     editor: () => journalEditor() === editor ? editor : null,
     currentIdentity: () => props.open && !props.loading && !props.example && journalEditor() === editor
       ? `journal_entry:${authUserId.value}:${props.dateKey}:${editorIds.get(editor)}` : ''
   })
+  editorTargets.set(editor, target)
+  return target
 }
+watch([journalEditor, richDictating, () => props.example], ([editor, dictating, example]) => {
+  // Nuxt UI 4.6 initializes TipTap options once; changing its editable prop is insufficient.
+  if (editor && !editor.isDestroyed && editor.isEditable !== (!example && !dictating)) editor.setEditable(!example && !dictating, false)
+}, { flush: 'sync' })
+watch(journalEditor, (editor, _previous, onCleanup) => {
+  if (!editor) return
+  const remember = () => richTargetFor(editor).rememberSelection()
+  editor.on('selectionUpdate', remember)
+  editor.on('focus', remember)
+  onCleanup(() => { editor.off('selectionUpdate', remember); editor.off('focus', remember) })
+})
 const activeDictationControl = () => activeWorkspace.value === 'journal' ? journalDictationControl.value : summaryDictationControl.value
 const beforeDictationLeave = async () => await activeDictationControl()?.beforeLeave() ?? true
 const SUMMARY_BASE_HEIGHT_PX = 36
@@ -226,10 +246,6 @@ let headerSwipeCaptureTarget: HTMLElement | null = null
 const headerSwipeDirection = ref<HeaderSwipeDirection | null>(null)
 const headerSwipeOffset = ref(0)
 
-const authUserId = computed(() => {
-  const user = supabaseUser.value as { sub?: string; id?: string } | null
-  return user?.sub ?? user?.id ?? null
-})
 const enabledSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value))
 const resolvedTags = computed(() => resolveJournalTags(journalTags.value, tagIds.value))
 const selectedTags = computed(() => tagIds.value.map(id => resolvedTags.value.find(tag => tag.id === id)).filter((tag): tag is JournalTag => Boolean(tag)))
@@ -1332,17 +1348,14 @@ watch(metadataControls, (element) => {
             :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
             class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
             :ui="{
-              root: 'flex min-h-0 flex-1 flex-col',
-              content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
+              root: dictation && !props.example ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : 'flex min-h-0 flex-1 flex-col',
+              content: dictation && !props.example ? 'h-auto flex-auto shrink-0 bg-transparent' : 'min-h-0 flex-1 overflow-y-auto bg-transparent',
               base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.5] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
             }"
           >
-            <div
-              data-journal-toolbar
-              class="flex shrink-0 min-w-0 flex-wrap items-start border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
-            >
-              <MobileDictationControl v-if="dictation && !props.example && authUserId" ref="journalDictationControl" :target="richTargetFor(editor)" inline-toolbar />
-              <div class="mobile-editor-toolbar-scroll order-1 flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain touch-pan-x px-2 py-2" :data-scroll-active="toolbarScrollActive" @scroll.passive="revealToolbarScrollbar">
+            <MobileDictationControl ref="journalDictationControl" :target="richTargetFor(editor)" :enabled="!!dictation && !props.example && !!authUserId" inline-toolbar>
+              <template #toolbar>
+              <div data-journal-toolbar class="mobile-editor-toolbar-scroll flex min-w-0 shrink-0 grow basis-0 items-center overflow-x-auto overscroll-x-contain touch-pan-x bg-[color:var(--mobile-ledger-card)] px-2 py-2" :data-scroll-active="toolbarScrollActive" @scroll.passive="revealToolbarScrollbar">
                 <div class="flex min-w-max shrink-0 items-center gap-2">
                 <JournalFontSelect
                   v-model="journalFontModel"
@@ -1368,7 +1381,8 @@ watch(metadataControls, (element) => {
                 />
                 </div>
               </div>
-            </div>
+              </template>
+            </MobileDictationControl>
           </UEditor>
         </div>
       </ClientOnly>
