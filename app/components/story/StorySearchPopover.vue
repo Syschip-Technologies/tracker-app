@@ -79,17 +79,36 @@ watch(open, isOpen => { if (isOpen) query.value = ''; });
     />
 
     <template #content>
-      <div class="border-b border-[color:var(--story-right-panel-divider)] p-2">
+      <div class="border-b border-[color:var(--story-right-panel-divider)] p-2.5">
         <UInput
           v-model="query"
           autofocus
           icon="i-lucide-search"
-          size="sm"
+          size="md"
           placeholder="Search memories and phases"
           aria-label="Search memory and phase titles"
-          class="w-full"
+          class="w-full text-sm"
+          :ui="{ base: '!text-sm placeholder:!text-sm h-9' }"
         />
-        <p class="mt-2 px-1 text-[11px] font-medium text-muted" aria-live="polite">{{ summary }}</p>
+        <div class="mt-2.5 flex items-center justify-center px-1 text-[11px]" aria-live="polite">
+          <div v-if="normalizedQuery" class="flex items-center gap-1.5 font-medium text-muted">
+            <span class="font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(results.length) }}</span>
+            <span>{{ results.length === 1 ? 'match found' : 'matches found' }}</span>
+          </div>
+          <div v-else class="inline-flex items-center rounded-md border border-default/50 bg-default/40 px-2.5 py-1 text-xs font-medium text-muted">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="size-2 rounded-full border border-white" aria-hidden="true" />
+              <span class="font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(props.events.length) }}</span>
+              <span>{{ props.events.length === 1 ? 'Memory' : 'Memories' }}</span>
+            </span>
+            <span class="mx-2.5 h-3.5 w-px bg-default/60" aria-hidden="true" />
+            <span class="inline-flex items-center gap-1.5">
+              <UIcon name="i-ph-intersection-duotone" class="size-3.5 text-white" aria-hidden="true" />
+              <span class="font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(props.phases.length) }}</span>
+              <span>{{ props.phases.length === 1 ? 'Phase' : 'Phases' }}</span>
+            </span>
+          </div>
+        </div>
       </div>
 
       <div class="max-h-[min(18rem,55dvh)] overflow-y-auto overscroll-contain p-2">
