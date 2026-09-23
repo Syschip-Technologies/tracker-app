@@ -44,6 +44,7 @@ const props = defineProps<{
   commitRetryAvailable?: boolean;
   storyUsage?: number | null;
   storyLimit?: number | null;
+  planDialogActive?: boolean;
   mobile?: boolean;
 }>();
 const sourceKind = defineModel<StoryIngestionSourceKind>('sourceKind', { required: true });
@@ -138,6 +139,10 @@ const discardConfirmOpen = ref(false);
 const saveLaterPending = ref(false);
 const saveLaterError = ref(false);
 let suppressCloseUntil = 0;
+
+watch(() => props.planDialogActive, (active) => {
+  if (active) exitChoiceOpen.value = false;
+}, { flush: 'sync' });
 
 watch([exitChoiceOpen, discardConfirmOpen], ([exitOpen, discardOpen], [prevExit, prevDiscard]) => {
   if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard)) {
@@ -538,10 +543,11 @@ function handleEditingModalOpen(kind: 'memory' | 'phase', value: boolean) {
 }
 
 async function closeRequested() {
-  if (props.committing) return;
+  if (props.committing || props.planDialogActive) return;
   if (exitChoiceOpen.value || discardConfirmOpen.value) return;
   if (Date.now() < suppressCloseUntil) return;
   if (recorder.status.value === 'recording' || recorder.status.value === 'paused') await recorder.stop();
+  if (props.planDialogActive) return;
   if (props.processing) { discardConfirmOpen.value = true; return; }
   if (activeStep.value === 'review' || reviewedSource.value) { exitChoiceOpen.value = true; return; }
   if (recorder.take.value) { exitChoiceOpen.value = true; return; }
@@ -1125,6 +1131,7 @@ watch(sourceKind, async (kind) => {
     </UModal>
 
     <UModal
+      v-if="!props.planDialogActive"
       v-model:open="exitChoiceOpen"
       title="Leave Life Setup?"
       :dismissible="!saveLaterPending"
