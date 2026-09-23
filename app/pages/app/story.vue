@@ -200,19 +200,16 @@ watch(hydratedLifeSetupCapabilities, (value) => {
   if (value) lifeSetup.applyCapabilities(value);
 }, { immediate: true });
 const lifeSetupHasDraft = computed(() => !!lifeSetup.capabilities.value?.activeDraft);
+const hasSavedStoryItems = computed(() => phases.value.length > 0 || events.value.length > 0);
 const initialLifeSetupAvailable = computed(() => (
   lifeSetupHasDraft.value
   || (!!lifeSetup.capabilities.value?.available && !lifeSetupDismissed.value)
 ));
 const storySetupCandidate = computed(() => (
-  !birthDateReady.value
-  || (
-    phases.value.length === 0
-    && events.value.length === 0
-    && !lifeSetupDismissed.value
-  )
+  !hasSavedStoryItems.value
+  && (!birthDateReady.value || !lifeSetupDismissed.value)
 ));
-const showLifeSetupInvitation = computed(() => dataReady.value && storySetupCandidate.value);
+const showLifeSetupInvitation = computed(() => dataReady.value && (storySetupCandidate.value || lifeSetupHasDraft.value));
 const storyPageLoading = computed(() => (
   prefsLoading.value
   || storyLoading.value
@@ -999,7 +996,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :progress-mode="mobileStoryProgressMode"
         :card-accent-mode="storyCardAccentMode"
         :timeline-birth-date="birthDateForCanvas"
-        :life-setup-available="lifeSetup.capabilities.value?.available ?? false"
+        :life-setup-available="!!lifeSetup.capabilities.value?.available && !hasSavedStoryItems"
         :life-setup-resume="lifeSetupHasDraft"
         :show-life-setup-invitation="showLifeSetupInvitation"
         :development-reset-available="developmentResetAvailable"

@@ -866,26 +866,65 @@ watch(sourceKind, async (kind) => {
       </div>
 
       <div v-else class="mx-auto w-full max-w-2xl space-y-4">
-        <UAlert v-if="props.draft.issues.length" color="warning" variant="soft" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
+        <UAlert v-if="props.draft.issues.length" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
 
-        <UAlert
+        <div
           v-if="quotaBlocksCommit"
-          color="warning"
-          variant="soft"
-          title="Reduce your selection or upgrade"
-          :description="`${quotaOverage} ${quotaOverage === 1 ? 'selected item exceeds' : 'selected items exceed'} your remaining Story allowance. Your full review stays here while you decide.`"
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-warning/30 bg-warning/5 p-4 text-start"
+          role="alert"
         >
-          <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('upgrade', selectedCount)">View options</UButton></template>
-        </UAlert>
-        <UAlert
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-warning/15 text-warning">
+              <UIcon name="i-lucide-circle-alert" class="size-5" aria-hidden="true" />
+            </div>
+            <div class="space-y-0.5 min-w-0">
+              <h4 class="text-base font-semibold text-highlighted">
+                Reduce your selection or upgrade
+              </h4>
+              <p class="text-sm leading-relaxed text-muted">
+                Deselect {{ quotaOverage }} {{ quotaOverage === 1 ? 'item' : 'items' }} to fit your Free plan, or upgrade to Pro for unlimited items.
+              </p>
+            </div>
+          </div>
+          <UButton
+            size="md"
+            color="warning"
+            variant="outline"
+            class="shrink-0 self-start sm:self-center font-medium"
+            @click="emit('upgrade', selectedCount)"
+          >
+            View options
+          </UButton>
+        </div>
+
+        <div
           v-else-if="remainingCapacity === 0"
-          color="neutral"
-          variant="soft"
-          title="Your Story allowance is full"
-          description="You can keep reviewing or editing this draft, remove Story items elsewhere, or view Pro before choosing what to add."
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-default/70 bg-elevated/70 p-4 text-start"
+          role="status"
         >
-          <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade', selectedCount)">View options</UButton></template>
-        </UAlert>
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <UIcon name="i-lucide-info" class="size-5" aria-hidden="true" />
+            </div>
+            <div class="space-y-0.5 min-w-0">
+              <h4 class="text-base font-semibold text-highlighted">
+                Free plan limit reached
+              </h4>
+              <p class="text-sm leading-relaxed text-muted">
+                Your Free plan Story limit is full. Remove items elsewhere or upgrade to Pro to add more.
+              </p>
+            </div>
+          </div>
+          <UButton
+            size="md"
+            color="neutral"
+            variant="outline"
+            class="shrink-0 self-start sm:self-center font-medium"
+            @click="emit('upgrade', selectedCount)"
+          >
+            View options
+          </UButton>
+        </div>
 
         <div
           class="flex items-center justify-between gap-3 border-b pb-3.5"
@@ -895,7 +934,7 @@ watch(sourceKind, async (kind) => {
             <UCheckbox
               :model-value="allSelected ? true : selectedCount > 0 ? 'indeterminate' : false"
               :aria-label="allSelected ? 'Deselect all' : 'Select all'"
-              size="md"
+              :size="props.mobile ? 'md' : 'lg'"
               @update:model-value="toggleSelectAll"
             />
             <span class="whitespace-nowrap font-semibold text-highlighted" :class="props.mobile ? 'text-[13px]' : 'text-xs'">
@@ -965,7 +1004,7 @@ watch(sourceKind, async (kind) => {
                 <UCheckbox
                   v-model="item.included"
                   :aria-label="`Include ${item.title || 'untitled item'}`"
-                  size="md"
+                  :size="props.mobile ? 'md' : 'lg'"
                   class="shrink-0"
                   @click.stop
                 />
