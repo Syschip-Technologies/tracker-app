@@ -1067,6 +1067,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           :commit-retry-available="!!lifeSetupBillingCommitProblem"
           :story-usage="lifeSetupStoryQuota.used"
           :story-limit="lifeSetupStoryQuota.limit"
+          :plan-dialog-active="billingPaywall.isPresenting()"
           mobile
           @close="lifeSetup.closeFlow"
           @save-capture="lifeSetup.saveCapture"
@@ -1276,6 +1277,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             :commit-retry-available="!!lifeSetupBillingCommitProblem"
             :story-usage="lifeSetupStoryQuota.used"
             :story-limit="lifeSetupStoryQuota.limit"
+            :plan-dialog-active="billingPaywall.isPresenting()"
             @close="lifeSetup.closeFlow"
             @save-capture="lifeSetup.saveCapture"
             @save-later="handleLifeSetupSaveLater"
