@@ -2,6 +2,7 @@
 import { appIcons } from '~/utils/appIcons'
 import type { EditorToolbarItem } from '@nuxt/ui'
 import type { DayEntry } from '~~/lib/domain/appData'
+import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples'
 import type { MediaKind } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
@@ -85,6 +86,7 @@ const props = defineProps<{
   dateKey: string
   entry?: DayEntry
   example?: boolean
+  exampleMedia?: ExampleMedia[]
   loading?: boolean
   presentation: MobileJournalEntryPresentation
   tab: MobileJournalEntryTab
@@ -97,6 +99,7 @@ const emit = defineEmits<{
   requestPage: [tab: MobileJournalEntryTab]
   requestDrawer: []
   requestTab: [tab: MobileJournalEntryTab]
+  createEntry: []
   'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
 }>()
 
@@ -143,6 +146,20 @@ const picker = ref<{ type: 'status'; seriesId: string } | { type: 'tags' } | nul
 const saveState = ref<'saving' | 'failed' | null>(null)
 const saveError = ref('')
 const mediaItems = ref<DayMediaItem[]>([])
+const exampleMediaItems = computed<DayMediaItem[]>(() => (props.exampleMedia ?? []).map(item => ({
+  id: item.id,
+  mediaKind: item.mediaKind,
+  source: 'desktop',
+  createdAt: props.entry?.createdAt ?? '',
+  originalContentType: item.contentType ?? 'image/jpeg',
+  originalUrl: item.originalUrl,
+  thumbUrl: item.thumbUrl,
+  width: item.width,
+  height: item.height,
+  aspectRatio: item.aspectRatio,
+  durationMs: item.durationMs,
+  posterTimeMs: null
+})))
 const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
@@ -220,7 +237,7 @@ const workspaceOptions = [
   { label: 'Journal', value: 'journal', icon: appIcons.journalEntry },
   { label: 'Media', value: 'media', icon: appIcons.media }
 ] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
-const journalLauncherDescription = 'Write a diary entry'
+const journalLauncherDescription = computed(() => props.example ? 'Read the sample entry' : 'Write a diary entry')
 const mediaLauncherDescription = computed(() => {
   if (mediaLoading.value) return 'Loading media…'
   if (mediaError.value && !mediaItems.value.length) return 'Could not load media'
@@ -301,7 +318,7 @@ const syncFromEntry = async () => {
   statusSelections.value = { ...(props.entry?.statusSelections ?? {}) }
   tagIds.value = [...(props.entry?.tagIds ?? [])]
   picker.value = null
-  if (props.example) mediaItems.value = []
+  if (props.example) mediaItems.value = exampleMediaItems.value
   mediaError.value = ''
   failedUploadFiles.value = []
   saveState.value = null
@@ -332,7 +349,7 @@ const loadMedia = async () => {
   }
 }
 watch(
-  () => ({ open: props.open, dateKey: props.dateKey, loading: props.loading }),
+  () => ({ open: props.open, dateKey: props.dateKey, loading: props.loading, example: props.example }),
   async (current) => {
     if (!current.open) {
       mediaLoadRevision += 1
@@ -364,6 +381,7 @@ const close = async () => {
   emit('update:open', false)
 }
 const navigate = async (direction: -1 | 1) => {
+  if (props.example) return
   if (direction === 1 && !canMoveNext.value) return
   if (!await prepareForDateChange()) return
   emit('navigate', direction)
@@ -535,7 +553,7 @@ const uploadFiles = async (files: File[]) => {
 }
 
 const runUploads = async (files: File[], retainedFailures: UploadFailure[] = []) => {
-  if (!files.length || uploading.value) return
+  if (props.example || !files.length || uploading.value) return
   uploading.value = true
   mediaError.value = ''
   failedUploadFiles.value = retainedFailures
@@ -558,7 +576,7 @@ const handleFiles = async (event: Event) => {
 }
 
 const openMediaPicker = async () => {
-  if (uploading.value || selectingMedia.value) return
+  if (props.example || uploading.value || selectingMedia.value) return
   if (billingStatus.value?.quotaEnforcementEnabled
     && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
     void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' })
@@ -595,6 +613,7 @@ const clearUploadFailures = () => {
   failedUploadFiles.value = []
 }
 const removeMedia = async (item: DayMediaItem) => {
+  if (props.example) return
   const previous = mediaItems.value
   mediaItems.value = previous.filter(candidate => candidate.id !== item.id); emitMediaSummary()
   try { await $fetch(`/api/day/${props.dateKey}/media/${item.id}`, { method: 'DELETE' }) }
@@ -602,6 +621,7 @@ const removeMedia = async (item: DayMediaItem) => {
 }
 
 const persistMediaOrder = async (previous: DayMediaItem[]) => {
+  if (props.example) return
   const next = [...mediaItems.value]
   if (next.every((item, index) => item.id === previous[index]?.id)) return
   emitMediaSummary()
@@ -748,7 +768,7 @@ const activateMediaDrag = (event: PointerEvent, id: string) => {
 }
 
 const startMediaPress = (event: PointerEvent, id: string) => {
-  if (mediaPointerStart || uploading.value || mediaItems.value.length < 2 || event.button > 0) return
+  if (props.example || mediaPointerStart || uploading.value || mediaItems.value.length < 2 || event.button > 0) return
   mediaPointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
   mediaDragPointerId = event.pointerId
   mediaLongPressTimer = setTimeout(() => activateMediaDrag(event, id), 360)
@@ -797,6 +817,7 @@ const openMediaFromTile = (index: number) => {
 }
 
 const keyboardReorderMedia = (event: KeyboardEvent, id: string) => {
+  if (props.example) return
   if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) return
   event.preventDefault()
   const index = mediaItems.value.findIndex(item => item.id === id)
@@ -1059,7 +1080,7 @@ watch(metadataControls, (element) => {
     :layer="100"
     :dismissible="false"
     :title="dateLabel"
-    description="Edit this day."
+    :description="props.example ? 'Explore an example journal entry.' : 'Edit this day.'"
     @update:open="value => { if (!value) handleClosePrevent() }"
     @close:prevent="handleClosePrevent"
     @after:enter="scheduleSummaryResize"
@@ -1098,6 +1119,7 @@ watch(metadataControls, (element) => {
           class="flex min-w-0 touch-pan-x items-center justify-center gap-2"
         >
           <UButton
+            v-if="!props.example"
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
@@ -1118,6 +1140,7 @@ watch(metadataControls, (element) => {
             <span class="min-h-0 flex-1" aria-hidden="true" />
           </div>
           <UButton
+            v-if="!props.example"
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
@@ -1179,6 +1202,7 @@ watch(metadataControls, (element) => {
         </MobileSegmentedControl>
       </div>
 
+    <MobileExampleGuide v-if="props.example" class="shrink-0" label="Example entry" action-label="Write today's" @create="emit('createEntry')" />
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>
@@ -1213,6 +1237,7 @@ watch(metadataControls, (element) => {
           <textarea
             ref="summaryInput"
             v-model="summary"
+            :readonly="props.example"
             rows="1"
             maxlength="500"
             class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
@@ -1220,7 +1245,7 @@ watch(metadataControls, (element) => {
           />
         </section>
 
-        <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
+        <section v-if="!props.example" class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
           <div ref="metadataControls" class="flex flex-wrap items-center justify-center gap-2">
             <MobileJournalMetadataTrigger
               v-for="series in enabledSeries"
@@ -1308,6 +1333,7 @@ watch(metadataControls, (element) => {
             }"
           >
             <div
+              v-if="!props.example"
               data-journal-toolbar
               class="mobile-editor-toolbar-scroll flex shrink-0 items-center overflow-x-auto overscroll-x-contain touch-pan-x border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
               :data-scroll-active="toolbarScrollActive"
@@ -1343,8 +1369,9 @@ watch(metadataControls, (element) => {
       </ClientOnly>
 
       <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
-        <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
+        <input v-if="!props.example" ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
         <MobileMediaGridHeader
+          v-if="!props.example"
           class="sticky top-0 z-20 mb-3 bg-[color:var(--mobile-ledger-card)] pt-0.5"
           :count="mediaItems.length"
           :limit="MAX_DAY_MEDIA_ITEMS"
@@ -1352,6 +1379,7 @@ watch(metadataControls, (element) => {
           :loading="uploading || selectingMedia"
           @add="openMediaPicker"
         />
+        <h3 v-else class="mb-3 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">Photos and videos · {{ mediaItems.length }}</h3>
         <div v-if="uploading" class="mb-3 flex justify-center">
           <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary" aria-live="polite">
             <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
@@ -1381,8 +1409,8 @@ watch(metadataControls, (element) => {
             <button
               type="button"
               class="h-full w-full touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-              :aria-label="`Open media ${index + 1}. Long press to reorder.`"
-              :aria-describedby="mediaItems.length > 1 ? 'media-reorder-instructions' : undefined"
+              :aria-label="props.example ? `Open example photo ${index + 1}` : `Open media ${index + 1}. Long press to reorder.`"
+              :aria-describedby="!props.example && mediaItems.length > 1 ? 'media-reorder-instructions' : undefined"
               @pointerdown="startMediaPress($event, item.id)"
               @pointermove="moveMediaPress"
               @pointerup="endMediaPress"
@@ -1400,6 +1428,7 @@ watch(metadataControls, (element) => {
               </span>
             </button>
             <UButton
+              v-if="!props.example"
               icon="i-lucide-x"
               size="xs"
               color="neutral"
@@ -1416,7 +1445,7 @@ watch(metadataControls, (element) => {
           <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
           <p class="text-xs text-[color:var(--mobile-ledger-muted)]">Use Add to choose photos or videos.</p>
         </div>
-        <p v-if="mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
+        <p v-if="!props.example && mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
         <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-md border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
           <img :src="mediaDragPreview.item.thumbUrl" alt="" class="h-full w-full object-cover">
         </div>
@@ -1429,7 +1458,7 @@ watch(metadataControls, (element) => {
     </div>
     </div>
   </MobileAdaptiveModal>
-  <MobileJournalPickerSheets :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
+  <MobileJournalPickerSheets v-if="!props.example" :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Media viewer" description="Review media for this day." />
 </template>
 

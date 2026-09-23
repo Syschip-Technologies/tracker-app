@@ -2,6 +2,7 @@
 import type { HabitCardSummary, HabitSectionKey } from '~/components/habits/habitCardModels'
 import { getSectionMetricCharacterCount } from './mobileHabitRowPresentation'
 import type { HabitResolutionMotion } from '~/types/habitMotion'
+import type { HabitEntry } from '~~/lib/domain/habits'
 
 type HabitSection = {
   key: HabitSectionKey
@@ -35,6 +36,8 @@ const props = withDefaults(defineProps<{
   archivedCount?: number
   resolutionMotions?: Record<string, HabitResolutionMotion>
   logOverlayVisible?: boolean
+  example?: boolean
+  exampleEntries?: HabitEntry[]
 }>(), {
   divideIntoSections: true
 })
@@ -50,11 +53,14 @@ const emit = defineEmits<{
   resetHistory: [habitId: string]
   delete: [habitId: string]
   archive: [habitId: string]
+  dismissExample: []
 }>()
 
 const selectedSnapshot = ref<HabitCardSummary | null>(null)
 const selectedHabitId = ref<string | null>(null)
 const detailOpen = ref(false)
+const createAfterDetail = ref(false)
+const selectedIsExample = computed(() => selectedHabitId.value === 'example-habit')
 const { openEdit: openEditHabit } = useAddHabit()
 const mobileHabitDetailRequest = useMobileHabitDetailRequest()
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
@@ -90,7 +96,7 @@ function openDetail(card: HabitCardSummary) {
   selectedSnapshot.value = card
   selectedHabitId.value = card.habit.id
   detailOpen.value = true
-  emit('prepareDetail', card.habit.id)
+  if (!selectedIsExample.value) emit('prepareDetail', card.habit.id)
 }
 
 watch(
@@ -114,23 +120,39 @@ watch(mobileHabitDetailRequest.closeRevision, () => {
 })
 
 function editSelectedHabit(habitId: string) {
+  if (selectedIsExample.value) return
   const habit = selected.value?.habit
   if (!habit || habit.id !== habitId) return
   openEditHabit(habit, { hasEntries: !!habit.hasEntries })
 }
 
 function requestDeleteHabit(habitId: string) {
+  if (selectedIsExample.value) return
   emit('delete', habitId)
 }
 
 function requestArchiveHabit(habitId: string) {
+  if (selectedIsExample.value) return
   emit('archive', habitId)
 }
 
 function handleDetailAfterLeave() {
   const habitId = selectedHabitId.value
-  if (habitId) emit('resetHistory', habitId)
+  if (habitId && !selectedIsExample.value) emit('resetHistory', habitId)
+  if (createAfterDetail.value) {
+    createAfterDetail.value = false
+    emit('add')
+  }
 }
+
+function createFromExample() {
+  createAfterDetail.value = true
+  detailOpen.value = false
+}
+
+watch(() => props.example, (example, wasExample) => {
+  if (!example && wasExample && selectedIsExample.value) detailOpen.value = false
+})
 
 watch(() => props.deletedHabitId, (deletedHabitId) => {
   if (!deletedHabitId || selectedHabitId.value !== deletedHabitId) return
@@ -160,10 +182,20 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
       </template>
 
       <MobileErrorState
-        v-else-if="error && !total"
+        v-else-if="error && (!total || example)"
         title="Habits could not be loaded"
         description="Check your connection and try again."
       />
+
+      <div v-else-if="example && ungroupedCards[0]" class="mt-2 overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)]">
+        <MobileHabitRow
+          :summary="ungroupedCards[0]"
+          :show-streak="props.showStreakPill"
+          class="!rounded-b-none !border-0"
+          @click="openDetail(ungroupedCards[0])"
+        />
+        <MobileExampleGuide label="Example habit" action-label="Create yours" description="Tap the habit to explore its progress and history." dismissible @create="emit('add')" @dismiss="emit('dismissExample')" />
+      </div>
 
       <MobileEmptyState
         v-else-if="!total"
@@ -255,11 +287,13 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
     <MobileHabitDetail
       v-model:open="detailOpen"
       :summary="selected"
+      :example="selectedIsExample"
+      :example-entries="exampleEntries"
       :history-loading="selected ? Boolean(props.historyLoadingByHabit?.[selected.habit.id]) : false"
       :history-navigating="selected ? Boolean(props.historyNavigatingByHabit?.[selected.habit.id]) : false"
       :history-preparing="selected ? Boolean(props.historyPreparingByHabit?.[selected.habit.id]) : false"
       :history-error="selected ? props.historyErrorByHabit?.[selected.habit.id] ?? null : null"
-      :history-visible-count="selected
+      :history-visible-count="selectedIsExample ? selected?.historyItems.length ?? 0 : selected
         ? props.historyVisibleCountByHabit?.[selected.habit.id] ?? props.initialHistoryVisibleCount ?? 5
         : props.initialHistoryVisibleCount ?? 5"
       :show-streak-pill="props.showStreakPill"
@@ -273,6 +307,7 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
       @delete="requestDeleteHabit"
       @archive="requestArchiveHabit"
       @after:leave="handleDetailAfterLeave"
+      @create="createFromExample"
     />
   </div>
 </template>

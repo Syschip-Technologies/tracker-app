@@ -118,12 +118,14 @@ const mobileEntryOpen = computed(() => (
   && mobileEntryDate.value !== null
   && ['drawer', 'page'].includes(queryString(route.query.entry))
 ));
+const mobileExampleRequested = computed(() => useMobileShell.value && queryString(route.query.entryExample) === 'journal');
 
 const withoutMobileEntryQuery = () => {
   const query = { ...route.query };
   delete query.entry;
   delete query.tab;
   delete query.entryReturn;
+  delete query.entryExample;
   delete query.date;
   delete query.compose;
   delete query.modal;
@@ -207,6 +209,7 @@ const setMobileEntryRoute = async (options: {
   tab?: MobileJournalEntryTab;
   returnToDrawer?: boolean;
   replace?: boolean;
+  example?: boolean;
 }) => {
   const query: LocationQueryRaw = {
     ...route.query,
@@ -218,6 +221,8 @@ const setMobileEntryRoute = async (options: {
   delete query.compose;
   delete query.modal;
   delete query.panel;
+  if (options.example) query.entryExample = 'journal';
+  else delete query.entryExample;
   if (options.presentation === 'drawer') {
     delete query.tab;
     delete query.entryReturn;
@@ -241,6 +246,7 @@ const requestMobileEntryPage = async (tab: MobileJournalEntryTab) => {
   if (!mobileEntryDate.value) return;
   await setMobileEntryRoute({
     dateKey: mobileEntryDate.value,
+    example: mobileExampleRequested.value,
     presentation: 'page',
     tab,
     returnToDrawer: mobileEntryPresentation.value === 'drawer',
@@ -252,6 +258,7 @@ const requestMobileEntryDrawer = async () => {
   if (queryString(route.query.entryReturn) === 'drawer' && mobileEntryDate.value) {
     await setMobileEntryRoute({
       dateKey: mobileEntryDate.value,
+      example: mobileExampleRequested.value,
       presentation: 'drawer',
       replace: true
     });
@@ -264,6 +271,7 @@ const requestMobileEntryTab = async (tab: MobileJournalEntryTab) => {
   if (!mobileEntryDate.value || mobileEntryPresentation.value !== 'page') return;
   await setMobileEntryRoute({
     dateKey: mobileEntryDate.value,
+    example: mobileExampleRequested.value,
     presentation: 'page',
     tab,
     returnToDrawer: queryString(route.query.entryReturn) === 'drawer',
@@ -274,8 +282,8 @@ const requestMobileEntryTab = async (tab: MobileJournalEntryTab) => {
 const modalEntry = computed<DayEntry | undefined>(() => {
   if (!selectedEntry.value) return undefined;
 
-  if (selectedEntry.value === journalExampleDayEntry.value?.date) {
-    return journalExampleDayEntry.value;
+  if (isSelectedEntryExample.value) {
+    return journalExampleDayEntry.value ?? undefined;
   }
 
   const existing = getDay(selectedEntry.value);
@@ -390,7 +398,9 @@ const journalExample = computed(() => (
 const journalExampleDayEntry = computed(() => (
   journalExample.value ? buildJournalExampleDayEntry(examplesFirstLoadedDate.value) : null
 ));
-const isSelectedEntryExample = computed(() => selectedEntry.value === journalExampleDayEntry.value?.date);
+const isSelectedEntryExample = computed(() => useMobileShell.value
+  ? mobileExampleRequested.value
+  : selectedEntry.value === journalExampleDayEntry.value?.date);
 const isJournalExampleDay = (dateKey: string) => dateKey === journalExampleDayEntry.value?.date;
 const getDisplayDay = (dateKey: string) => (
   dateKey === journalExampleDayEntry.value?.date ? journalExampleDayEntry.value : getDay(dateKey)
@@ -399,8 +409,9 @@ const openTodayEntry = () => {
   handleCardClick(today);
 };
 const clearJournalExample = () => {
+  const wasSelected = isSelectedEntryExample.value;
   dismissExample('journal');
-  if (isSelectedEntryExample.value) {
+  if (wasSelected) {
     if (useMobileShell.value) void closeMobileEntry();
     else modalOpen.value = false;
     selectedEntry.value = null;
@@ -410,7 +421,7 @@ const clearJournalExample = () => {
 watch(
   journalExampleDayEntry,
   (entry) => {
-    if (!entry) return;
+    if (!entry || useMobileShell.value) return;
     const [exampleYear = 0, exampleMonth = 1] = entry.date.split('-').map((value) => Number.parseInt(value, 10));
     if (Number.isFinite(exampleYear) && exampleYear > 0) {
       year.value = exampleYear;
@@ -421,6 +432,11 @@ watch(
   },
   { immediate: true }
 );
+
+// A stale sample URL must never turn into an editable real day after dismissal or first save.
+watch([dataReady, journalExampleDayEntry, mobileEntryOpen, mobileExampleRequested, mobileEntryDate], ([ready, example, open, requested, date]) => {
+  if (ready && open && requested && (!example || date !== example.date)) void router.replace({ query: withoutMobileEntryQuery() });
+});
 
 type MonthSummary = {
   month: number;
@@ -616,7 +632,7 @@ const earlierMobileMonthsRange = (y: number, m: number) => {
 };
 
 const periodLoading = ref(false);
-const mobileEntryLoading = computed(() => mobileEntryOpen.value && (!dataReady.value || periodLoading.value));
+const mobileEntryLoading = computed(() => mobileEntryOpen.value && (!dataReady.value || (!mobileExampleRequested.value && periodLoading.value)));
 let periodLoadSequence = 0;
 
 watch([dataReady, periodLoading], ([ready, loadingPeriod]) => {
@@ -825,7 +841,7 @@ const weeksByMonth = computed(() => {
 const buildMobileMonth = (targetYear: number, targetMonth: number): MobileJournalMonth => {
   const days = getMonthDays(targetYear, targetMonth);
   const entries = days
-    .map((dateKey) => getDisplayDay(dateKey))
+    .map((dateKey) => getDay(dateKey))
     .filter((entry): entry is DayEntry => Boolean(entry));
   const tagCounts = new Map<string, number>();
   for (const entry of entries) {
@@ -883,13 +899,12 @@ const mobileCalendarMonths = computed(() => {
 const mobileEntryRecord = computed<Record<string, DayEntry>>(() => {
   const record: Record<string, DayEntry> = {};
   for (const day of data.value.days) record[day.date] = day;
-  if (journalExampleDayEntry.value) record[journalExampleDayEntry.value.date] = journalExampleDayEntry.value;
   return record;
 });
 const mobileListDays = computed<MobileJournalDay[]>(() => {
   const items = mobileCurrentMonth.value.days
     .filter((dateKey) => dateKey <= today)
-    .map((dateKey) => ({ dateKey, entry: getDisplayDay(dateKey) ?? null, isToday: dateKey === today }));
+    .map((dateKey) => ({ dateKey, entry: getDay(dateKey) ?? null, isToday: dateKey === today }));
   return journalSortOrder.value === 'desc' ? items.reverse() : items;
 });
 const mobilePeriodLabel = computed(() => journalMobileView.value === 'list'
@@ -933,6 +948,18 @@ const openMobileDay = async (dateKey: string) => {
     returnToDrawer: queryString(route.query.entryReturn) === 'drawer',
     replace: mobileEntryOpen.value
   });
+};
+
+const openMobileExample = async () => {
+  const example = journalExampleDayEntry.value;
+  if (!example) return;
+  if (mobileEntryOpen.value && await mobileEntryModal.value?.prepareForDateChange() === false) return;
+  await setMobileEntryRoute({ dateKey: example.date, presentation: 'drawer', example: true, replace: mobileEntryOpen.value });
+};
+
+const writeMobileToday = async () => {
+  if (mobileEntryOpen.value && await mobileEntryModal.value?.prepareForDateChange() === false) return;
+  await setMobileEntryRoute({ dateKey: today, presentation: 'page', tab: 'journal', replace: mobileEntryOpen.value });
 };
 
 const openMobileSearchResult = async (result: JournalSearchResult) => {
@@ -979,6 +1006,7 @@ watch(
   async ([open, dateKey]) => {
     if (!open || !dateKey) return;
     selectedEntry.value = dateKey;
+    if (mobileExampleRequested.value) return;
     const [targetYear, targetMonth] = dateKey.split('-').map(Number);
     if (Number.isFinite(targetYear)) year.value = targetYear;
     if (Number.isFinite(targetMonth)) month.value = targetMonth;
@@ -1167,6 +1195,10 @@ const handleModalMediaCountChange = (payload: {
         :calendar-months="mobileCalendarMonths"
         :list-days="mobileListDays"
         :entries="mobileEntryRecord"
+        :example-entry="journalExampleDayEntry"
+        @open-example="openMobileExample"
+        @create-entry="writeMobileToday"
+        @dismiss-example="clearJournalExample"
         :status-series="enabledMonthStatusSeries"
         :tags="journalTags"
         :today="today"
@@ -1381,6 +1413,8 @@ const handleModalMediaCountChange = (payload: {
         :entry="modalEntry"
         :example="isSelectedEntryExample"
         :loading="mobileEntryLoading"
+        :example-media="journalExample?.media ?? []"
+        @create-entry="writeMobileToday"
         :presentation="mobileEntryPresentation"
         :tab="mobileEntryTab"
         :save-entry="saveMobileEntry"

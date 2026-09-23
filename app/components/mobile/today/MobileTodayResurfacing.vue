@@ -359,7 +359,7 @@ onBeforeUnmount(() => {
       data-export-ignore="true"
     >
       <p class="min-w-0 flex-1 text-xs leading-relaxed text-toned">
-        This is an example "From Your Journey" card. <br> As you add entries, this space resurfaces your memories and achievements.
+        Example From Your Journey card. <br>Your memories and achievements resurface here
       </p>
       <AppButton
         tone="example"

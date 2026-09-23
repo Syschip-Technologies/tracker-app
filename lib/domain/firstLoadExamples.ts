@@ -87,7 +87,10 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
     contentType: 'image/jpeg',
     originalUrl: '/examples/journal-1.jpg',
     thumbUrl: '/examples/journal-1.jpg',
-    aspect: 'landscape'
+    aspect: 'landscape',
+    width: 1200,
+    height: 800,
+    aspectRatio: 1.5
   },
   journal2: {
     id: 'example-journal-2',
@@ -95,7 +98,10 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
     contentType: 'image/jpeg',
     originalUrl: '/examples/journal-2.jpg',
     thumbUrl: '/examples/journal-2.jpg',
-    aspect: 'landscape'
+    aspect: 'landscape',
+    width: 1200,
+    height: 800,
+    aspectRatio: 1.5
   },
   phase1: {
     id: 'example-phase-1',
@@ -227,6 +233,8 @@ export function buildJournalExampleDayEntry(firstLoadedDate: string): DayEntry {
     completedHabits: [],
     mediaCount: example.media.length,
     mediaThumbUrl: example.media[0]?.thumbUrl ?? null,
+    mediaThumbWidth: example.media[0]?.width ?? null,
+    mediaThumbHeight: example.media[0]?.height ?? null,
     mediaThumbPreviewUrl: example.media[0]?.thumbUrl ?? null,
     mediaThumbKind: example.media[0]?.mediaKind ?? null,
     mediaThumbDurationMs: example.media[0]?.durationMs ?? null,

@@ -19,6 +19,7 @@ const props = defineProps<{
   calendarMonths: MobileJournalMonth[]
   listDays: MobileJournalDay[]
   entries: Record<string, DayEntry>
+  exampleEntry?: DayEntry | null
   statusSeries: JournalStatusSeries[]
   tags: JournalTag[]
   today: string
@@ -37,6 +38,9 @@ const emit = defineEmits<{
   'update:view': [value: JournalMobileView]
   'update:sortOrder': [value: JournalSortOrder]
   dismissEntry: []
+  openExample: []
+  createEntry: []
+  dismissExample: []
 }>()
 
 const goToDayInitialDate = computed(() => {
@@ -150,6 +154,18 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
     </div>
 
     <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading || !monthDisclosureReady">
+      <div v-if="props.exampleEntry" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)]">
+        <MobileJournalDayRow
+          :date-key="props.exampleEntry.date"
+          :entry="props.exampleEntry"
+          :status-series="props.statusSeries"
+          :tags="props.tags"
+          :today="props.today"
+          label="Explore the example journal entry"
+          @open="emit('openExample')"
+        />
+        <MobileExampleGuide label="Example entry" action-label="Write today's" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
+      </div>
       <div v-if="props.periodLoading || (props.view === 'calendar' && !monthDisclosureReady)" class="space-y-4" role="status" aria-live="polite">
         <span class="sr-only">Loading {{ props.periodLabel }}</span>
         <template v-if="props.view === 'calendar'">
