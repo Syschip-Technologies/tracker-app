@@ -182,11 +182,11 @@ function afterLeave() {
       <!-- Unavailable state banner -->
       <div v-if="unavailable" class="flex items-center gap-3 rounded-xl border border-default/70 bg-elevated/70 p-4">
         <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
-          <UIcon name="i-lucide-wifi-off" class="size-4.5" />
+          <UIcon name="i-lucide-circle-alert" class="size-4.5" />
         </div>
         <div class="min-w-0">
-          <div class="text-sm font-semibold text-highlighted">Connection issue</div>
-          <div class="text-xs text-muted">Unable to reach the billing service.</div>
+          <div class="text-sm font-semibold text-highlighted">Plan check unavailable</div>
+          <div class="text-xs text-muted">Your plan could not be verified right now.</div>
         </div>
       </div>
 
@@ -283,7 +283,7 @@ function afterLeave() {
   >
     <template #title>
       <UIcon
-        :name="unavailable ? 'i-lucide-wifi-off' : 'i-solar-speedometer-max-linear'"
+        :name="unavailable ? 'i-lucide-circle-alert' : 'i-solar-speedometer-max-linear'"
         class="size-5 shrink-0 text-warning"
       />
       <span class="leading-none">{{ title }}</span>
@@ -308,7 +308,7 @@ function afterLeave() {
   >
     <template #title>
       <UIcon
-        :name="unavailable ? 'i-lucide-wifi-off' : 'i-solar-speedometer-max-linear'"
+        :name="unavailable ? 'i-lucide-circle-alert' : 'i-solar-speedometer-max-linear'"
         class="size-5 shrink-0 text-warning"
       />
       <span class="leading-none">{{ title }}</span>

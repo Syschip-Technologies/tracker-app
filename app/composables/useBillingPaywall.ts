@@ -78,6 +78,7 @@ export function useBillingPaywall() {
     const value = user.value as { id?: string; sub?: string } | null;
     return value?.id ?? value?.sub ?? null;
   };
+  const isPresenting = () => Boolean(stage.value || runtime.handoff);
 
   function dismiss() {
     stage.value = null;
@@ -144,6 +145,16 @@ export function useBillingPaywall() {
     if (!constrained) return true;
     present(request, latest);
     return false;
+  }
+
+  // An informational limit CTA can use the quota already shown on screen.
+  // Mutation admission still fetches fresh status and the server enforces the quota.
+  function showKnownLimit(request: LimitRequest): boolean {
+    if (isPresenting() || !currentUserId() || !status.value?.quotaEnforcementEnabled) return false;
+    const { used, limit } = usageFor(status.value, request.resource, request.action);
+    if (used + (request.requestedDelta ?? 1) <= limit) return false;
+    present(request, status.value);
+    return true;
   }
 
   function handleMutationError(error: unknown, options: Partial<LimitRequest> = {}): BillingMutationProblem | null {
@@ -261,6 +272,6 @@ export function useBillingPaywall() {
     runtime.handoff = { from: 'details', to: 'unlocked', ownerId: owner, routePath, action: continuation };
   }
 
-  return { open, reason, stage, context, admit, handleMutationError, showDetails, returnToLimit,
+  return { open, reason, stage, context, admit, showKnownLimit, isPresenting, handleMutationError, showDetails, returnToLimit,
     useFreeOption, afterLeave, completeUpgrade, dismiss, retry };
 }

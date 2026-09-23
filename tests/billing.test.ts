@@ -785,6 +785,55 @@ test('limit handoffs wait for the outgoing modal and ignore stale account or rou
   }
 });
 
+test('guided story limit uses known quota without refetching and guards parent modal during handoff', async () => {
+  const globals = globalThis as any;
+  const names = ['useNuxtApp', 'useState', 'useSupabaseUser', 'useRoute', 'useBilling'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const states = new Map<string, ReturnType<typeof ref>>();
+  const status = ref({
+    accessStatus: 'confirmed_free', isPro: false, quotaEnforcementEnabled: true,
+    usage: { storyItems: { used: 7, limit: 8 } }
+  } as any);
+  let statusFetches = 0;
+  globals.useNuxtApp = () => ({});
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  globals.useSupabaseUser = () => ref({ id: 'u' });
+  globals.useRoute = () => ({ path: '/app/story' });
+  globals.useBilling = () => ({ status, fetchStatus: async () => {
+    statusFetches += 1;
+    throw new Error('Status refresh failed');
+  } });
+  try {
+    const paywall = useBillingPaywall();
+    const request = { resource: 'story_items' as const, action: 'guided_story' as const, requestedDelta: 2 };
+    assert.equal(paywall.showKnownLimit(request), true);
+    assert.equal(statusFetches, 0);
+    assert.equal(paywall.stage.value, 'limit');
+    assert.equal(paywall.context.value?.action, 'guided_story');
+    assert.equal(paywall.isPresenting(), true);
+    paywall.showDetails();
+    assert.equal(paywall.stage.value, null);
+    assert.equal(paywall.isPresenting(), true);
+    await paywall.afterLeave('limit');
+    assert.equal(paywall.stage.value, 'details');
+    paywall.returnToLimit();
+    await paywall.afterLeave('details');
+    paywall.useFreeOption();
+    assert.equal(paywall.isPresenting(), true);
+    await paywall.afterLeave('limit');
+    assert.equal(paywall.isPresenting(), false);
+
+    status.value = { ...status.value, usage: { storyItems: { used: 6, limit: 8 } } };
+    assert.equal(paywall.showKnownLimit(request), false);
+    assert.equal(statusFetches, 0);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
 test('multipart completion preserves quota errors, invokes billing recovery and cleans up', async () => {
   const quotaError = { response: { status: 409, _data: { data: {
     code: 'quota_exceeded', resource: 'storage_bytes', message: 'Storage allowance reached.'
