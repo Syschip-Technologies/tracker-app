@@ -348,7 +348,7 @@ function displayMeasurement(habit: any) {
                     size="sm"
 		                icon="i-lucide-x"
 		                aria-label="Close"
-		                class="shrink-0"
+		                class="web-close-x shrink-0"
 		                @click="modalOpen = false"
 		              />
 		            </div>

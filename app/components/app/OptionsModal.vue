@@ -861,9 +861,9 @@ const handleSignOut = async () => {
             <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Settings</h2>
             <div v-if="!props.pageMode" class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
               <UButton
-                class="mobile-icon-button mobile-icon-button--close"
+                class="web-close-x shrink-0"
                 color="error"
-                variant="soft"
+                variant="ghost"
                 square
                 icon="i-lucide-x"
                 aria-label="Close Settings"

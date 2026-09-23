@@ -805,7 +805,13 @@ async function saveHabit() {
     </template>
   </MobileFullscreenSurface>
 
-  <UModal v-model:open="discardOpen" :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'" :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'" :ui="{ overlay: 'z-[80]', content: 'z-[81] max-w-[20rem] rounded-xl' }">
+  <UModal
+    v-model:open="discardOpen"
+    :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'"
+    :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'"
+    :close="{ color: 'error', variant: 'soft' }"
+    :ui="{ overlay: 'z-[80]', content: 'z-[81] max-w-[20rem] rounded-xl' }"
+  >
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton color="neutral" variant="ghost" label="Keep editing" @click="discardOpen = false" />

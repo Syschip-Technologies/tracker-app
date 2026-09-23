@@ -1149,7 +1149,7 @@ watch(
                         <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download phase card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
                       </span>
                     </UTooltip>
-                    <UButton icon="i-lucide-x" variant="ghost" color="error" aria-label="Close phase composer" @click="handleClose" />
+                    <UButton icon="i-lucide-x" variant="ghost" color="error" class="web-close-x" aria-label="Close phase composer" @click="handleClose" />
                   </div>
                 </div>
               </div>
@@ -1329,9 +1329,9 @@ watch(
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
           <UButton
-            class="mobile-icon-button mobile-icon-button--close -mr-1.5 shrink-0"
+            class="web-close-x -mr-1.5 shrink-0"
             color="error"
-            variant="soft"
+            variant="ghost"
             square
             icon="i-lucide-x"
             aria-label="Close"

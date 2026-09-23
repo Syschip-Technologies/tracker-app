@@ -100,16 +100,15 @@ async function complete(action: () => Promise<unknown>) {
 <template>
   <DefineContent>
     <div class="space-y-4">
-      <!-- Subsection: Current Limits (shows all relevant limits, warning color on at/near limit, normal on others) -->
-      <div v-if="usageLimits.length" class="space-y-2 rounded-xl border border-default/60 bg-default/40 p-3.5">
+      <!-- Subsection: Free Plan Limits -->
+      <div v-if="usageLimits.length" class="space-y-2">
         <div class="flex items-center justify-between text-xs font-semibold text-highlighted">
           <span class="flex items-center gap-1.5">
             <UIcon name="i-solar-speedometer-max-linear" class="size-4 text-warning" />
-            <span>Plan usage limits</span>
+            <span>Free plan limits</span>
           </span>
-          <span class="text-[11px] font-normal text-muted">Pro unlocks all limits</span>
         </div>
-        <div class="grid grid-cols-2 gap-2 pt-0.5">
+        <div class="grid grid-cols-2 gap-2 rounded-xl border border-default/60 bg-default/40 p-3.5">
           <div
             v-for="item in usageLimits"
             :key="item.label"
@@ -135,7 +134,6 @@ async function complete(action: () => Promise<unknown>) {
         <USkeleton class="h-20 w-full rounded-xl" /><USkeleton class="h-20 w-full rounded-xl" />
       </div>
       <p v-else-if="!status" class="text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
-      <p v-else-if="!purchaseEnabled && !isPro" class="text-sm text-muted">Upgrading is not available on this platform yet. You can continue with Free.</p>
       <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
         <legend class="sr-only">Choose a subscription</legend>
         <label
@@ -155,9 +153,9 @@ async function complete(action: () => Promise<unknown>) {
       </fieldset>
 
       <!-- Subsection: What's included with Pro -->
-      <div class="space-y-1.5 rounded-xl border border-default/50 bg-default/30 p-3">
-        <div class="text-xs font-semibold text-highlighted pb-1">Included with Pro</div>
-        <div class="space-y-1.5 text-xs text-muted">
+      <div class="space-y-2">
+        <div class="text-xs font-semibold text-highlighted">Included with Pro</div>
+        <div class="space-y-1.5 rounded-xl border border-default/50 bg-default/30 p-3 text-xs text-muted">
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-check-circle-2" class="size-3.5 shrink-0 text-primary" />
             <span>More active habits, memories, and phases</span>
@@ -229,7 +227,7 @@ async function complete(action: () => Promise<unknown>) {
       <div class="relative flex w-full items-center justify-center gap-2 px-10 text-highlighted">
         <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
         <span class="font-display text-base font-semibold">All My Days Pro</span>
-        <UButton color="error" variant="soft" square icon="i-lucide-x" class="absolute right-0" aria-label="Close Pro details" @click="dismiss" />
+        <UButton color="error" variant="ghost" square icon="i-lucide-x" class="web-close-x absolute right-0" aria-label="Close Pro details" @click="dismiss" />
       </div>
     </template>
     <template #body><Content /></template><template #footer><Actions /></template>
