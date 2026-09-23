@@ -3,6 +3,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{
   'close:prevent': []
+  'after:leave': []
 }>()
 
 const props = withDefaults(defineProps<{
@@ -139,6 +140,7 @@ const sheetUi = computed(() => {
     :content="{ onPointerDownOutside }"
     :ui="sheetUi"
     @close:prevent="onClosePrevent"
+    @after:leave="emit('after:leave')"
   >
     <template #content>
       <div

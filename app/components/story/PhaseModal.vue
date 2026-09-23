@@ -1149,7 +1149,7 @@ watch(
                         <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download phase card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
                       </span>
                     </UTooltip>
-                    <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close phase composer" @click="handleClose" />
+                    <UButton icon="i-lucide-x" variant="ghost" color="error" aria-label="Close phase composer" @click="handleClose" />
                   </div>
                 </div>
               </div>

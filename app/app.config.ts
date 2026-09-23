@@ -28,7 +28,8 @@ export default defineAppConfig({
     modal: {
       slots: {
         overlay: 'app-modal-backdrop-anchor',
-        content: 'bg-[color:var(--app-modal-bg)]'
+        content: 'bg-[color:var(--app-modal-bg)]',
+        close: '!text-error hover:!bg-error/10'
       }
     },
     icons: {

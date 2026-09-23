@@ -50,6 +50,7 @@ import { setBlobUploadPartForTesting } from './support/hub-blob';
 import { commitStoryIngestionDraft } from '../server/db/repositories/storyIngestion';
 import { saveAppData } from '../server/db/repositories/appData';
 import { useHabitsApi } from '../app/composables/useHabitsApi';
+import { useBillingPaywall } from '../app/composables/useBillingPaywall';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { computed, ref } from 'vue';
 import { resolvePaddleOfferCatalog, visibleTrialPeriod } from '../app/utils/billingSdk';
@@ -689,6 +690,96 @@ test('habit reactivation uses the app transport and rolls optimistic state back 
     assert.equal(requests[0]?.options.method, 'PUT');
     assert.equal(requests[0]?.options.body.archivedAt, null);
     assert.match(requests[0]?.options.body.lifecycleDate, /^\d{4}-\d{2}-\d{2}$/);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
+test('limit handoffs wait for the outgoing modal and ignore stale account or route actions', async () => {
+  const globals = globalThis as any;
+  const names = ['useNuxtApp', 'useState', 'useSupabaseUser', 'useRoute', 'useBilling'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const states = new Map<string, ReturnType<typeof ref>>();
+  const app = {} as any;
+  const user = ref({ id: 'u' });
+  const route = { path: '/app/habits' };
+  const status = ref({
+    accessStatus: 'confirmed_free', isPro: false, quotaEnforcementEnabled: true,
+    usage: { activeHabits: { used: 3, limit: 3 } }
+  } as any);
+  let failStatus = false;
+  globals.useNuxtApp = () => app;
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  globals.useSupabaseUser = () => user;
+  globals.useRoute = () => route;
+  globals.useBilling = () => ({ status, fetchStatus: async () => {
+    if (failStatus) throw new Error('Billing unavailable');
+    return status.value;
+  } });
+  try {
+    const paywall = useBillingPaywall();
+    let freeActions = 0;
+    let unlockedActions = 0;
+    const request = { resource: 'active_habits' as const, action: 'create_habit' as const,
+      onFree: () => { freeActions += 1; }, onUnlocked: () => { unlockedActions += 1; } };
+    assert.equal(await paywall.admit(request), false);
+    assert.equal(paywall.stage.value, 'limit');
+    paywall.showDetails();
+    assert.equal(paywall.stage.value, null);
+    assert.equal(await paywall.admit(request), false);
+    await paywall.afterLeave('limit');
+    assert.equal(paywall.stage.value, 'details');
+    paywall.returnToLimit();
+    assert.equal(paywall.stage.value, null);
+    await paywall.afterLeave('details');
+    assert.equal(paywall.stage.value, 'limit');
+    paywall.useFreeOption();
+    assert.equal(paywall.stage.value, null);
+    assert.equal(freeActions, 0);
+    await paywall.afterLeave('limit');
+    assert.equal(freeActions, 1);
+    await paywall.afterLeave('limit');
+    assert.equal(freeActions, 1);
+
+    await paywall.admit(request);
+    paywall.showDetails();
+    await paywall.afterLeave('limit');
+    failStatus = true;
+    await paywall.completeUpgrade();
+    assert.equal(paywall.stage.value, null);
+    await paywall.afterLeave('details');
+    assert.equal(paywall.stage.value, 'unavailable');
+    failStatus = false;
+    await paywall.retry();
+    assert.equal(paywall.stage.value, null);
+    await paywall.afterLeave('limit');
+    assert.equal(paywall.stage.value, 'limit');
+
+    paywall.showDetails();
+    await paywall.afterLeave('limit');
+    status.value = { ...status.value, isPro: true, accessStatus: 'confirmed_pro',
+      usage: { activeHabits: { used: 3, limit: 10 } } };
+    await paywall.completeUpgrade();
+    assert.equal(unlockedActions, 0);
+    await paywall.afterLeave('details');
+    assert.equal(unlockedActions, 1);
+    status.value = { ...status.value, isPro: false, accessStatus: 'confirmed_free',
+      usage: { activeHabits: { used: 3, limit: 3 } } };
+
+    await paywall.admit(request);
+    paywall.useFreeOption();
+    route.path = '/app/story';
+    await paywall.afterLeave('limit');
+    assert.equal(freeActions, 1);
+    route.path = '/app/habits';
+    await paywall.admit(request);
+    paywall.useFreeOption();
+    user.value = { id: 'other' };
+    await paywall.afterLeave('limit');
+    assert.equal(freeActions, 1);
   } finally {
     for (const name of names) globals[name] = previous.get(name);
   }

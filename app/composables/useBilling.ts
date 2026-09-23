@@ -14,7 +14,7 @@ export function useBilling() {
   const analytics = useAnalytics();
   const app = useNuxtApp() as ReturnType<typeof useNuxtApp> & {
     billingRuntime?: BillingRuntime;
-    limitRuntime?: { onFree?: unknown; onUnlocked?: unknown; request?: unknown };
+    limitRuntime?: { onFree?: unknown; onUnlocked?: unknown; request?: unknown; handoff?: unknown };
   };
   const runtime = app.billingRuntime ??= { session: createBillingSession(), sdk: createBillingSdk(), watching: false };
   const status = useState<BillingStatusResponse | null>('billing_status', () => null);
@@ -52,6 +52,7 @@ export function useBilling() {
       app.limitRuntime.onFree = undefined;
       app.limitRuntime.onUnlocked = undefined;
       app.limitRuntime.request = undefined;
+      app.limitRuntime.handoff = undefined;
     }
   }
 

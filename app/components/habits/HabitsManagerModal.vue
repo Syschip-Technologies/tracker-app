@@ -343,7 +343,7 @@ function displayMeasurement(habit: any) {
 		                Add Habit
 		              </AppButton>
 		              <UButton
-		                color="neutral"
+		                color="error"
 		                variant="ghost"
                     size="sm"
 		                icon="i-lucide-x"

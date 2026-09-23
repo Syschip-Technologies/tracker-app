@@ -1268,7 +1268,7 @@ onMounted(() => {
 
             <UButton
               type="button"
-              color="neutral"
+              color="error"
               variant="soft"
               size="sm"
               square

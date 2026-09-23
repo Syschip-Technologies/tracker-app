@@ -4,12 +4,11 @@ import { useBilling } from '~~/app/composables/useBilling';
 import type { BillingCadence } from '~~/lib/domain/billing';
 
 const props = defineProps<{ open: boolean; reason?: string | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
-const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; success: [] }>();
+const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
   canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription } = useBilling();
 const cadence = ref<BillingCadence>('annual');
-const whatsFreeOpen = ref(false);
 const selected = computed(() => offers.value.find((offer) => offer.cadence === cadence.value));
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
 const busy = computed(() => isPurchasing.value || isRestoring.value);
@@ -176,23 +175,6 @@ async function complete(action: () => Promise<unknown>) {
 
       <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
-        <div class="space-y-1 rounded-lg border border-default/40 bg-muted/20 px-3 py-2">
-          <button
-            type="button"
-            class="flex w-full items-center justify-between gap-2 text-xs font-medium text-muted transition-colors hover:text-default"
-            @click="whatsFreeOpen = !whatsFreeOpen"
-          >
-            <span>What stays Free?</span>
-            <UIcon
-              :name="whatsFreeOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-              class="size-3.5 shrink-0 text-muted"
-            />
-          </button>
-          <p v-show="whatsFreeOpen" class="text-xs text-muted leading-relaxed pt-1">
-            Unlimited text journaling, reading & exporting history, 3 active habits, 8 memories/phases, 250 MB media, and 1 daily check-in. Downgrading never removes existing data.
-          </p>
-        </div>
-
         <p v-if="selected && !isPro" class="text-[11px] text-muted">
           {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.
         </p>
@@ -236,17 +218,18 @@ async function complete(action: () => Promise<unknown>) {
   </DefineActions>
   <MobileFullscreenSurface
     v-if="useMobileShell" :open="open" title="All My Days Pro" layer="billing"
-    content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }">
+    content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
     <template #done><span /></template>
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
   <UModal
     v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-lg', body: 'p-5', footer: 'p-4' }"
-    @update:open="(value) => { if (!value) dismiss(); }">
+    @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
     <template #header>
-      <div class="flex w-full items-center justify-center gap-2 text-highlighted">
+      <div class="relative flex w-full items-center justify-center gap-2 px-10 text-highlighted">
         <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
         <span class="font-display text-base font-semibold">All My Days Pro</span>
+        <UButton color="error" variant="soft" square icon="i-lucide-x" class="absolute right-0" aria-label="Close Pro details" @click="dismiss" />
       </div>
     </template>
     <template #body><Content /></template><template #footer><Actions /></template>
