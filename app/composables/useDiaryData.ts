@@ -855,7 +855,9 @@ export function useJournalData() {
               ...savedEntry,
               mediaCount: savedEntry.mediaCount ?? optimisticEntry.mediaCount ?? 0,
               mediaThumbUrl: savedEntry.mediaThumbUrl ?? optimisticEntry.mediaThumbUrl ?? null,
-              mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null
+              mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null,
+              mediaThumbWidth: savedEntry.mediaThumbWidth ?? optimisticEntry.mediaThumbWidth ?? null,
+              mediaThumbHeight: savedEntry.mediaThumbHeight ?? optimisticEntry.mediaThumbHeight ?? null
             };
             applyDay(mergedSavedEntry, mergedSavedEntry.date);
             ensureKnownJournalTags([mergedSavedEntry]);

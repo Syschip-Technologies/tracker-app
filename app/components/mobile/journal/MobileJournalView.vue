@@ -111,6 +111,19 @@ const hasExpandedDayContent = (entry: DayEntry | null) => {
 const isCompactWeek = (days: MobileJournalDay[]) => (
   days.length > 0 && days.every(day => !hasExpandedDayContent(day.entry))
 )
+
+const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: number) => {
+  const populatedIndexes = slots.reduce<number[]>((result, day, slotIndex) => {
+    if (day) result.push(slotIndex)
+    return result
+  }, [])
+  const firstIndex = populatedIndexes[0]
+  const lastIndex = populatedIndexes.at(-1)
+  return typeof firstIndex === 'number'
+    && typeof lastIndex === 'number'
+    && index >= firstIndex
+    && index < lastIndex
+}
 </script>
 
 <template>
@@ -165,6 +178,7 @@ const isCompactWeek = (days: MobileJournalDay[]) => (
                   :status-series="props.statusSeries"
                   :tags="props.tags"
                   :today="props.today"
+                  :compact-divider="hasCompactWeekDivider(week.slots, slotIndex)"
                   @open="emit('open', $event)"
                 />
                 <div v-else class="min-h-14" aria-hidden="true" />
