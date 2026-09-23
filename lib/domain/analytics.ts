@@ -16,7 +16,8 @@ export const analyticsEventNames = [
   'billing_usage_snapshot', 'notification_eligibility', 'notification_queued', 'notification_accepted',
   'notification_failed', 'notification_unknown', 'notification_received', 'notification_opened',
   'notification_preference_changed', 'weekly_review_viewed', 'weekly_reflection_saved',
-  'retention_action_completed', 'notification_attributed_action'
+  'retention_action_completed', 'notification_attributed_action',
+  'dictation_capability', 'dictation_started', 'dictation_ended', 'dictation_completed'
 ] as const
 
 export type AnalyticsEventName = typeof analyticsEventNames[number]
@@ -81,7 +82,11 @@ const propertyContracts: Record<AnalyticsEventName, readonly string[]> = {
   weekly_review_viewed: ['review_activity_band', 'review_count_band'],
   weekly_reflection_saved: ['review_activity_band', 'review_count_band', 'action_kind'],
   retention_action_completed: ['action_kind'],
-  notification_attributed_action: ['category', 'source_kind', 'occurrence_id', 'action_kind', 'delay_ms']
+  notification_attributed_action: ['category', 'source_kind', 'occurrence_id', 'action_kind', 'delay_ms'],
+  dictation_capability: ['platform', 'capability'],
+  dictation_started: ['surface', 'platform', 'language_category'],
+  dictation_ended: ['surface', 'platform', 'language_category', 'duration_bucket', 'outcome', 'failure'],
+  dictation_completed: ['surface', 'platform', 'language_category', 'duration_bucket']
 }
 
 const enums: Record<string, ReadonlySet<string>> = {
@@ -105,8 +110,14 @@ const enums: Record<string, ReadonlySet<string>> = {
   review_activity_band: new Set(['unknown', '0-1', '2-3', '4-7']), review_count_band: new Set(['0', '1-3', '4-10']),
   action_kind: new Set(['journal', 'habit', 'story', 'media', 'review_view', 'reflection_save']), stage: new Set(['3', '7']),
   category: new Set(['master', 'checkin', 'habit', 'weekly_reflection', 'custom', 'resurfacing', 'reactivation']),
-  attributed_resource: new Set(['active_habits', 'story_items', 'storage_bytes', 'reminder_schedules'])
+  attributed_resource: new Set(['active_habits', 'story_items', 'storage_bytes', 'reminder_schedules']),
+  capability: new Set(['available', 'unavailable']),
+  outcome: new Set(['completed', 'failed', 'cancelled', 'no_speech', 'interrupted']),
+  failure: new Set(['permission_denied', 'unavailable', 'unsupported_language', 'network', 'busy', 'start_timeout', 'cleanup_timeout', 'native_error']),
+  language_category: new Set(['ar', 'bn', 'de', 'en', 'es', 'fa', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'mr', 'pt', 'ru', 'ta', 'te', 'th', 'tr', 'ur', 'vi', 'zh', 'other', 'unknown'])
 }
+
+const dictationSurfaces = new Set(['today_summary', 'journal_summary', 'journal_entry', 'story_description', 'weekly_reflection'])
 
 const numericBounds: Record<string, number> = {
   activation_version: 1,
@@ -143,6 +154,18 @@ export function sanitizeAnalyticsProperties(eventName: AnalyticsEventName, prope
   const result: Record<string, AnalyticsScalar> = {}
   for (const [key, value] of Object.entries(properties ?? {})) {
     if (!allowed.has(key) || value === undefined || value === null) continue
+    if (eventName.startsWith('dictation_') && key === 'surface') {
+      if (typeof value === 'string' && dictationSurfaces.has(value)) result[key] = value
+      continue
+    }
+    if (eventName.startsWith('dictation_') && key === 'platform') {
+      if (value === 'android' || value === 'ios' || value === 'unknown') result[key] = value
+      continue
+    }
+    if (eventName.startsWith('dictation_') && key === 'duration_bucket') {
+      if (value === 'under_5s' || value === '5_to_15s' || value === '15_to_30s' || value === '30s_plus') result[key] = value
+      continue
+    }
     if (numericBounds[key] !== undefined) {
       if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
         if (key === 'activation_version') {
@@ -175,6 +198,7 @@ export function sanitizeAnalyticsProperties(eventName: AnalyticsEventName, prope
     }
     if (typeof value === 'string' && enums[key]?.has(value)) result[key] = value
   }
+  if (eventName === 'dictation_ended' && result.outcome !== 'failed') delete result.failure
   return result
 }
 

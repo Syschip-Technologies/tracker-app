@@ -50,10 +50,13 @@ Values are also closed enums and bounded numbers in the executable contract. `pr
 | `notification_received`, `notification_opened` | Validated native foreground receipt/action callback | `category`, `platform`, `reason`, `source_kind`, `occurrence_id`, `delay_ms`, `stage` |
 | `notification_preference_changed` | Explicit reminder setting transition | `category`, `platform`, `reason`, `plan` |
 | `weekly_review_viewed`, `weekly_reflection_saved` | Owned loaded review / successful explicit reflection save | view: `review_activity_band`, `review_count_band`; save also `action_kind` |
+| `dictation_capability`, `dictation_started`, `dictation_ended`, `dictation_completed` | Native speech availability change, recognized start, one terminal outcome, and one non-empty insertion into a draft | Closed `surface`, `platform`, `capability`, `outcome`, `failure`, `duration_bucket`, `language_category` as applicable; never transcript or record identity |
 | `retention_action_completed` | Existing durable post-commit owner; meaningful journal text/day summary, habit report including explicit zero, Story save, successful media attachment, review/reflection action | `action_kind` |
 | `notification_attributed_action` | Qualifying committed action within 24 hours after the same account's validated open; association only | `category`, `source_kind`, `occurrence_id`, `action_kind`, `delay_ms` |
 
 No event permits titles, journal text, notes, dates of private entries, category/habit names, filenames, object keys, media, transcript/prompt/result, auth/QR tokens, private paths/URLs, raw provider/error payloads, geo/IP, ad IDs, or arbitrary `$set` person properties.
+
+`dictation_completed` measures an insertion into an editable draft, not a successful save or retained text. Existing ordinary save and activation events continue to measure saved actions. Saved dictation attribution is intentionally deferred; whole-document changes cannot reliably identify dictated text.
 
 ## activation_v1
 

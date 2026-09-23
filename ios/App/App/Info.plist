@@ -40,7 +40,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>All My Days uses the camera only when you choose to add a photo or video to an entry.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>All My Days uses the microphone only when you choose to record audio or video for an entry.</string>
+	<string>All My Days uses the microphone when you choose to dictate text or record audio or video.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>All My Days uses speech recognition when you choose to dictate text. Your device's speech service may process audio online.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>All My Days uses your photo library only when you choose media to attach to an entry.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
 import type { EditorToolbarItem } from '@nuxt/ui'
+import type { Editor } from '@tiptap/core'
+import { plainDictationTarget } from '~/utils/mobileDictationText'
+import { richDictationTarget } from '~/utils/mobileDictationRich'
+import { useMobileDictation } from '~/composables/useMobileDictation'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { MediaKind } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
@@ -149,6 +153,38 @@ const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
 const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
 const summaryInput = ref<HTMLTextAreaElement | null>(null)
+type DictationControlHandle = { beforeLeave: () => Promise<boolean>; handleBack: () => boolean }
+const summaryDictationControl = ref<DictationControlHandle | null>(null)
+const journalDictationControl = ref<DictationControlHandle | null>(null)
+const dictation = useMobileDictation()
+const nativeDictationMounted = ref(false)
+onMounted(() => { nativeDictationMounted.value = !!dictation })
+const journalEditorComponent = ref<{ editor: Editor | null } | null>(null)
+const journalEditor = () => journalEditorComponent.value?.editor ?? null
+const editorIds = new WeakMap<Editor, number>()
+let nextEditorId = 0
+const summaryDictationIdentity = computed(() => `journal_summary:${authUserId.value}:${props.dateKey}`)
+const summaryTarget = computed(() => plainDictationTarget({
+  owner: authUserId.value ?? '', identity: summaryDictationIdentity.value, surface: 'journal_summary', limit: 500,
+  element: () => summaryInput.value, value: () => summary.value, update: value => { summary.value = value },
+  currentIdentity: () => props.open && !props.loading && !props.example ? summaryDictationIdentity.value : ''
+}))
+const summaryDictating = computed(() => dictation?.state.owner === summaryDictationIdentity.value
+  && ['requesting_permission', 'starting', 'listening', 'settling'].includes(dictation.state.phase))
+const richDictating = computed(() => dictation?.state.owner?.startsWith(`journal_entry:${authUserId.value}:${props.dateKey}:`)
+  && ['requesting_permission', 'starting', 'listening', 'settling'].includes(dictation.state.phase))
+const richTargetFor = (editor: Editor) => {
+  if (!editorIds.has(editor)) editorIds.set(editor, ++nextEditorId)
+  const identity = `journal_entry:${authUserId.value}:${props.dateKey}:${editorIds.get(editor)}`
+  return richDictationTarget({
+    owner: authUserId.value ?? '', identity,
+    editor: () => journalEditor() === editor ? editor : null,
+    currentIdentity: () => props.open && !props.loading && !props.example && journalEditor() === editor
+      ? `journal_entry:${authUserId.value}:${props.dateKey}:${editorIds.get(editor)}` : ''
+  })
+}
+const activeDictationControl = () => activeWorkspace.value === 'journal' ? journalDictationControl.value : summaryDictationControl.value
+const beforeDictationLeave = async () => await activeDictationControl()?.beforeLeave() ?? true
 const SUMMARY_BASE_HEIGHT_PX = 36
 const summaryHeight = ref(SUMMARY_BASE_HEIGHT_PX)
 const metadataControls = ref<HTMLElement | null>(null)
@@ -210,7 +246,8 @@ const activeWorkspace = computed(() => composerExpanded.value ? props.tab : null
 const summaryDrawerHeight = computed(() => {
   const summaryGrowth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
   const metadataGrowth = Math.max(0, metadataControlsHeight.value - METADATA_SINGLE_ROW_HEIGHT_PX)
-  return `calc(18rem + ${summaryGrowth}px + ${metadataGrowth}px + var(--native-safe-area-bottom))`
+  const dictationAction = nativeDictationMounted.value && !props.example ? 44 : 0
+  return `calc(18rem + ${summaryGrowth + metadataGrowth + dictationAction}px + var(--native-safe-area-bottom))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
@@ -351,6 +388,7 @@ watch(
 
 const prepareForDateChange = async () => {
   if (uploading.value) return false
+  if (!await beforeDictationLeave()) return false
   if (autosaveTimer) clearTimeout(autosaveTimer)
   await persistDraft().catch(() => undefined)
   return saveState.value !== 'failed'
@@ -811,13 +849,15 @@ const selectedOption = (seriesId: string) => findJournalStatusOption(
   statusSelections.value[seriesId]
 )
 const openWorkspace = async (tab: 'journal' | 'media') => {
+  if (!await beforeDictationLeave()) return
   emit('requestPage', tab)
   if (tab === 'media' && mediaError.value && !mediaItems.value.length) void loadMedia()
   await nextTick()
   workspaceNav.value?.focus()
 }
-const selectContentTab = (tab: string | number) => {
+const selectContentTab = async (tab: string | number) => {
   if (tab === 'summary' || tab === 'journal' || tab === 'media') {
+    if (tab !== activeWorkspace.value && !await beforeDictationLeave()) return
     emit('requestTab', tab)
   }
 }
@@ -825,6 +865,7 @@ const expandLastWorkspace = () => {
   emit('requestPage', 'summary')
 }
 const returnToOverview = async () => {
+  if (activeWorkspace.value === 'journal' && !await beforeDictationLeave()) return
   emit('requestDrawer')
   await nextTick()
   scheduleSummaryResize()
@@ -1193,11 +1234,19 @@ watch(metadataControls, (element) => {
           <textarea
             ref="summaryInput"
             v-model="summary"
+            :readonly="summaryDictating"
             rows="1"
             maxlength="500"
             class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
             placeholder="How was your day?"
+            @select="summaryTarget.rememberSelection()"
+            @keyup="summaryTarget.rememberSelection()"
           />
+          <ClientOnly>
+            <div v-if="dictation && !props.example && authUserId" class="px-[var(--mobile-page-x)] pb-1">
+              <MobileDictationControl ref="summaryDictationControl" :target="summaryTarget" />
+            </div>
+          </ClientOnly>
         </section>
 
         <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
@@ -1275,10 +1324,11 @@ watch(metadataControls, (element) => {
         <div class="flex min-h-0 flex-1 flex-col" :style="journalEditorStyle">
           <UEditor
             v-slot="{ editor }"
+            ref="journalEditorComponent"
             v-model="journalEntry"
             content-type="markdown"
             :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
-            :editable="!props.example"
+            :editable="!props.example && !richDictating"
             :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
             class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
             :ui="{
@@ -1289,11 +1339,11 @@ watch(metadataControls, (element) => {
           >
             <div
               data-journal-toolbar
-              class="mobile-editor-toolbar-scroll flex shrink-0 items-center overflow-x-auto overscroll-x-contain touch-pan-x border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
-              :data-scroll-active="toolbarScrollActive"
-              @scroll.passive="revealToolbarScrollbar"
+              class="flex shrink-0 min-w-0 flex-wrap items-start border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
             >
-              <div class="flex min-w-max shrink-0 items-center gap-2 px-2 py-2">
+              <MobileDictationControl v-if="dictation && !props.example && authUserId" ref="journalDictationControl" :target="richTargetFor(editor)" inline-toolbar />
+              <div class="mobile-editor-toolbar-scroll order-1 flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain touch-pan-x px-2 py-2" :data-scroll-active="toolbarScrollActive" @scroll.passive="revealToolbarScrollbar">
+                <div class="flex min-w-max shrink-0 items-center gap-2">
                 <JournalFontSelect
                   v-model="journalFontModel"
                   :content="mobileSelectContent"
@@ -1316,6 +1366,7 @@ watch(metadataControls, (element) => {
                   class="min-w-max"
                   :ui="{ base: 'w-max flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
                 />
+                </div>
               </div>
             </div>
           </UEditor>

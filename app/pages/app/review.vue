@@ -20,6 +20,7 @@ const { data, pending, error, refresh } = await useAsyncData(asyncKey, () => api
   query: requestedWeek.value ? { weekStart: requestedWeek.value } : undefined
 }), { watch: [requestedWeek] })
 const review = computed(() => data.value?.review ?? null)
+const weeklyBody = ref<{ beforeLeave: () => Promise<boolean>; handleBack: () => boolean } | null>(null)
 
 const note = ref('')
 const selectedKey = ref('')
@@ -64,12 +65,14 @@ const canNext = computed(() => Boolean(review.value && reviewWeekAfter(review.va
 
 async function moveWeek(direction: -1 | 1) {
   if (!review.value || saving.value) return
+  if (await weeklyBody.value?.beforeLeave() === false) return
   const weekStart = direction < 0 ? reviewWeekBefore(review.value.weekStart) : reviewWeekAfter(review.value.weekStart)
   await router.push({ path: '/app/review', query: { ...route.query, weekStart } })
 }
 
 async function goBack() {
   if (saving.value) return
+  if (await weeklyBody.value?.beforeLeave() === false) return
   if (import.meta.client && window.history.length > 1) router.back()
   else await router.push('/app')
 }
@@ -109,6 +112,7 @@ function keepConflictingDraft() {
 
 async function saveReflection() {
   if (!review.value || saving.value || conflict.value) return
+  if (await weeklyBody.value?.beforeLeave() === false) return
   const saveOwner = ownerId.value
   const saveWeek = review.value.weekStart
   const submittedSnapshot = currentSnapshot.value
@@ -159,8 +163,9 @@ async function saveReflection() {
   }
 }
 
-function allowDraftNavigation() {
+async function allowDraftNavigation() {
   if (saving.value) return false
+  if (await weeklyBody.value?.beforeLeave() === false) return false
   if (!dirty.value || !import.meta.client) return true
   return window.confirm('Discard your unsaved reflection changes?')
 }
@@ -209,6 +214,7 @@ async function markHistorySeen() {
     <MobileScrollSurface v-if="useMobileShell" class="min-h-0 flex-1">
       <div class="mx-auto w-full max-w-2xl space-y-4 py-4">
         <WeeklyReviewBody
+          ref="weeklyBody"
           :review="review" :pending="pending" :error-message="error ? 'This review could not load.' : null"
           :note="note" :selected-key="selectedKey" :selection-items="selectionItems"
           :can-previous="canPrevious" :can-next="canNext" :saving="saving" :save-error="saveError" :conflict="conflict"

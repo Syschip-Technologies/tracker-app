@@ -96,6 +96,13 @@ const modalOpen = ref(false);
 const webInitialPanel = ref<'overview' | 'journal' | 'memories' | null>(null);
 const mobileSearchOpen = computed(() => useMobileShell.value && route.query.search === '1');
 const mobileEntryModal = ref<{ prepareForDateChange: () => Promise<boolean> } | null>(null);
+onBeforeRouteLeave(async () => mobileEntryOpen.value ? await mobileEntryModal.value?.prepareForDateChange() ?? true : true);
+onBeforeRouteUpdate(async (to, from) => {
+  if (!mobileEntryOpen.value) return true;
+  const before = `${String(from.query.date ?? '')}:${from.query.entry === 'page' ? String(from.query.tab ?? 'summary') : 'summary'}`;
+  const after = `${String(to.query.date ?? '')}:${to.query.entry === 'page' ? String(to.query.tab ?? 'summary') : 'summary'}`;
+  return before === after ? true : await mobileEntryModal.value?.prepareForDateChange() ?? true;
+});
 
 const firstQueryValue = (value: unknown) => Array.isArray(value) ? value[0] : value;
 const queryString = (value: unknown) => {

@@ -23,6 +23,7 @@ dependencies {
     implementation project(':capacitor-splash-screen')
     implementation project(':capacitor-status-bar')
     implementation project(':capgo-capacitor-audio-recorder')
+    implementation project(':capgo-capacitor-speech-recognition')
     implementation project(':revenuecat-purchases-capacitor')
 
 }

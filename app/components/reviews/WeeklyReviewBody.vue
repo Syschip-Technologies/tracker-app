@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { WeeklyReview, WeeklyReviewSourceRef } from '~~/lib/domain/weeklyReview'
 import { formatStoryDate } from '~~/lib/domain/storyDates'
+import { plainDictationTarget } from '~/utils/mobileDictationText'
+import { useMobileDictation } from '~/composables/useMobileDictation'
 
 const props = defineProps<{
   review: WeeklyReview | null
@@ -29,6 +31,27 @@ const emit = defineEmits<{
   historySeen: []
 }>()
 const historyShell = ref<HTMLElement | null>(null)
+const noteField = ref<HTMLElement | null>(null)
+const dictationControl = ref<{ beforeLeave: () => Promise<boolean>; handleBack: () => boolean } | null>(null)
+const dictation = useMobileDictation()
+const user = useSupabaseUser()
+const dictationOwner = computed(() => {
+  const value = user.value as { id?: string; sub?: string } | null
+  return value?.sub || value?.id || ''
+})
+const noteIdentity = computed(() => `weekly_reflection:${dictationOwner.value}:${props.review?.weekStart ?? ''}`)
+const noteTarget = computed(() => plainDictationTarget({
+  owner: dictationOwner.value, identity: noteIdentity.value, surface: 'weekly_reflection', limit: 1000,
+  element: () => noteField.value?.querySelector('textarea') ?? null,
+  value: () => props.note, update: value => emit('update:note', value),
+  currentIdentity: () => props.review && !props.pending && !props.saving && !props.conflict ? noteIdentity.value : ''
+}))
+const noteDictating = computed(() => dictation?.state.owner === noteIdentity.value
+  && ['requesting_permission', 'starting', 'listening', 'settling'].includes(dictation.state.phase))
+defineExpose({
+  beforeLeave: async () => await dictationControl.value?.beforeLeave() ?? true,
+  handleBack: () => dictationControl.value?.handleBack() ?? false
+})
 useMeaningfulVisibility(
   historyShell,
   () => props.review?.history?.resurfacingKey ?? null,
@@ -114,7 +137,10 @@ const aspectRatio = (width: number | null | undefined, height: number | null | u
     <section class="space-y-3 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] p-4" aria-labelledby="review-reflection-title">
       <div><h2 id="review-reflection-title" class="font-display text-lg font-semibold text-highlighted">What mattered most this week?</h2><p class="mt-1 text-sm text-muted">Optional. Choose an item, write a note, or skip this.</p></div>
       <USelect :model-value="selectedKey" :items="selectionItems" value-key="value" class="w-full" aria-label="Select an item from this review" @update:model-value="emit('update:selectedKey', String($event ?? ''))" />
-      <UTextarea :model-value="note" :maxlength="1000" :rows="5" autoresize placeholder="Write a private reflection" aria-label="Weekly reflection note" @update:model-value="emit('update:note', String($event ?? ''))" />
+      <div ref="noteField">
+        <UTextarea :model-value="note" :maxlength="1000" :rows="5" autoresize :readonly="noteDictating" placeholder="Write a private reflection" aria-label="Weekly reflection note" @update:model-value="emit('update:note', String($event ?? ''))" @select="noteTarget.rememberSelection()" @keyup="noteTarget.rememberSelection()" />
+      </div>
+      <MobileDictationControl v-if="dictation && review && !pending && !saving && !conflict && dictationOwner" ref="dictationControl" :target="noteTarget" />
       <p class="text-right text-xs text-muted">{{ note.length }}/1000</p>
       <UAlert v-if="saveError" color="error" variant="soft" :description="saveError">
         <template v-if="conflict" #actions>

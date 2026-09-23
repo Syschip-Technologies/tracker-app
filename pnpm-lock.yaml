@@ -63,6 +63,9 @@ importers:
       '@capgo/capacitor-audio-recorder':
         specifier: 8.2.7
         version: 8.2.7(@capacitor/core@8.4.1)
+      '@capgo/capacitor-speech-recognition':
+        specifier: 8.3.2
+        version: 8.3.2(@capacitor/core@8.4.1)
       '@internationalized/date':
         specifier: ^3.12.1
         version: 3.12.1
@@ -108,6 +111,12 @@ importers:
       '@supabase/supabase-js':
         specifier: 2.90.1
         version: 2.90.1
+      '@tiptap/core':
+        specifier: 3.22.2
+        version: 3.22.2(@tiptap/pm@3.22.2)
+      '@tiptap/pm':
+        specifier: 3.22.2
+        version: 3.22.2
       '@vercel/blob':
         specifier: ^2.3.0
         version: 2.3.0
@@ -474,6 +483,11 @@ packages:
 
   '@capgo/capacitor-audio-recorder@8.2.7':
     resolution: {integrity: sha512-1auxYMChxZe7+Y/3cIE944t312fNBINVxXiwlfM+BgIzaGPGNLm9YbTqq67CyjaBtjs7eK3jWp6b+XM2GsRVTA==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
+
+  '@capgo/capacitor-speech-recognition@8.3.2':
+    resolution: {integrity: sha512-o91dTZy3gmqPO+nyujoCUezGTvv2Tozm1HDAfvaUZcHsQgs6KjhnO0qV9FIvuazyhdk6dOlqRyEQza0n5fUZxQ==}
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
 
@@ -8384,6 +8398,10 @@ snapshots:
   '@capacitor/synapse@1.0.4': {}
 
   '@capgo/capacitor-audio-recorder@8.2.7(@capacitor/core@8.4.1)':
+    dependencies:
+      '@capacitor/core': 8.4.1
+
+  '@capgo/capacitor-speech-recognition@8.3.2(@capacitor/core@8.4.1)':
     dependencies:
       '@capacitor/core': 8.4.1
 

@@ -25,6 +25,14 @@ const appApi = useAppApi();
 const contextualReminderOffer = useContextualReminderOffer();
 
 const supabaseUser = useSupabaseUser();
+const todayDictationOwner = computed(() => {
+  const user = supabaseUser.value as { id?: string; sub?: string } | null;
+  return user?.sub || user?.id || '';
+});
+const todayJournalDictationControl = ref<{ beforeLeave: () => Promise<boolean>; handleBack: () => boolean } | null>(null);
+onBeforeRouteLeave(async () => {
+  return await todayJournalDictationControl.value?.beforeLeave() ?? true;
+});
 const {
   payload: homeStorePayload,
   error: homeError,
@@ -1075,7 +1083,9 @@ const handleHabitDayClosed = () => {
         />
 
         <MobileTodayJournal
+          ref="todayJournalDictationControl"
           :summary="summaryDraft"
+          :dictation-target-key="`${todayDictationOwner}:${todayKey}`"
           :selections="statusSelectionsDraft"
           :series="mobileHomeStatusSeries"
           :accent="todayJournalAccent"

@@ -6,6 +6,8 @@ import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media'
 import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { appIcons } from '~/utils/appIcons'
+import { plainDictationTarget } from '~/utils/mobileDictationText'
+import { useMobileDictation } from '~/composables/useMobileDictation'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
 import { initializeMobileStoryEditorDates, mobileStoryEditorDateValues } from '~/utils/mobileStoryEditorDates'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
@@ -81,6 +83,23 @@ const description = ref('')
 const media = ref<DraftMedia[]>([])
 const mediaGrid = ref<HTMLElement | null>(null)
 const descriptionSection = ref<HTMLElement | null>(null)
+const descriptionDictationControl = ref<{ beforeLeave: () => Promise<boolean>; handleBack: () => boolean } | null>(null)
+const dictation = useMobileDictation()
+const user = useSupabaseUser()
+const dictationOwner = computed(() => {
+  const value = user.value as { id?: string; sub?: string } | null
+  return value?.sub || value?.id || ''
+})
+const descriptionIdentity = computed(() => `story_description:${dictationOwner.value}:${props.draftItem?.id ?? props.item?.id ?? clientId.value}`)
+const descriptionTarget = computed(() => plainDictationTarget({
+  owner: dictationOwner.value, identity: descriptionIdentity.value, surface: 'story_description',
+  limit: STORY_FORM_DESCRIPTION_MAX_LENGTH,
+  element: () => descriptionSection.value?.querySelector('textarea') ?? null,
+  value: () => description.value, update: value => { description.value = value },
+  currentIdentity: () => open.value && !props.saving ? descriptionIdentity.value : ''
+}))
+const descriptionDictating = computed(() => dictation?.state.owner === descriptionIdentity.value
+  && ['requesting_permission', 'starting', 'listening', 'settling'].includes(dictation.state.phase))
 const mediaSection = ref<HTMLElement | null>(null)
 const initialSignature = ref('')
 const clientId = ref('')
@@ -217,10 +236,16 @@ function setPhaseOngoing(value: boolean) {
   if (!isDraft.value && !value && !endDateInput.value) endDateInput.value = { value: today.value, precision: 'day' }
 }
 
-function requestClose() {
+async function requestClose() {
   if (props.saving) return
+  if (await descriptionDictationControl.value?.beforeLeave() === false) return
   if (dirty.value) discardOpen.value = true
   else open.value = false
+}
+
+function handleNativeBack() {
+  if (descriptionDictationControl.value?.handleBack()) return
+  void requestClose()
 }
 
 function appendFiles(files: File[]) {
@@ -264,7 +289,8 @@ function removeMedia(index: number) {
   media.value = media.value.filter((_, candidate) => candidate !== index)
 }
 
-function save() {
+async function save() {
+  if (await descriptionDictationControl.value?.beforeLeave() === false) return
   submitted.value = true
   if (props.saving) return
   if (!valid.value) {
@@ -313,7 +339,7 @@ function save() {
 </script>
 
 <template>
-  <MobileFullscreenSurface v-model:open="open" :title="headerTitle" header-tone="surface" layer="raised" :footer-visible="true" :native-back="requestClose">
+  <MobileFullscreenSurface v-model:open="open" :title="headerTitle" header-tone="surface" layer="raised" :footer-visible="true" :native-back="handleNativeBack">
     <template #close><span class="size-7" aria-hidden="true" /></template>
     <template #done>
       <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" square icon="i-lucide-x" aria-label="Close editor" @click="requestClose" />
@@ -361,8 +387,9 @@ function save() {
         </UFormField>
         <div ref="descriptionSection" class="mobile-story-editor-field-divider">
           <UFormField label="Notes">
-            <UTextarea id="story-description" v-model="description" size="lg" :rows="3" autoresize :maxrows="10" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="currentKind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" />
+            <UTextarea id="story-description" v-model="description" size="lg" :rows="3" autoresize :maxrows="10" :readonly="descriptionDictating" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="currentKind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" @select="descriptionTarget.rememberSelection()" @keyup="descriptionTarget.rememberSelection()" />
           </UFormField>
+          <MobileDictationControl v-if="dictation && open && !saving && dictationOwner" ref="descriptionDictationControl" :target="descriptionTarget" />
           <p v-if="isDraft" class="mt-3 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">You can add photos and videos after adding this item to My Story.</p>
         </div>
       </div>

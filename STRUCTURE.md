@@ -12,6 +12,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - HTTP handlers: `server/api/`
 - Database schema, client, migrations, and repositories: `server/db/`
 - Native Capacitor projects and configuration: `android/`, `ios/`, `capacitor.config.ts`
+- Native dictation and microphone ownership: `app/composables/useMobileDictation.ts`, `app/utils/mobileDictation.ts`, `mobileDictationText.ts`, `mobileDictationRich.ts`, `mobileMicrophoneLease.ts`; the lease is shared with native `useLifeSetupRecorder.ts`. `MobileDictationControl.vue` owns the reusable field action and recovery UI.
 - Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth middleware. Background route warmup is scheduled after mounting/navigation by `app/plugins/route-warmup.client.ts` and `useAppRouteWarmup.ts`.
 - Web and mobile normally share route pages and data flows. `useMobileShellRuntime()` selects mobile composition where UX differs.
 

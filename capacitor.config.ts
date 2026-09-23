@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: 'All My Days',
   webDir: '.output/public',
   bundledWebRuntime: false,
+  loggingBehavior: 'none',
   server: {
     appStartPath: '/native-launch'
   },

@@ -2,9 +2,12 @@
 import { appIcons } from '~/utils/appIcons'
 import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal'
 import type { HomeJournalAccent } from '~/utils/homeAccent'
+import { plainDictationTarget } from '~/utils/mobileDictationText'
+import { useMobileDictation } from '~/composables/useMobileDictation'
 
 const props = defineProps<{
   summary: string
+  dictationTargetKey: string
   selections: JournalStatusSelections
   series: JournalStatusSeries[]
   accent: HomeJournalAccent | null
@@ -19,6 +22,28 @@ const emit = defineEmits<{
 const activeSeriesId = ref('')
 const haptics = useNativeHaptics()
 const summaryTextarea = useTemplateRef<HTMLTextAreaElement>('summary-textarea')
+const dictationControl = ref<{ beforeLeave: () => Promise<boolean>; handleBack: () => boolean } | null>(null)
+const dictation = useMobileDictation()
+const summaryTarget = computed(() => plainDictationTarget({
+  owner: props.dictationTargetKey.split(':', 1)[0] ?? '',
+  identity: `today_summary:${props.dictationTargetKey}`,
+  surface: 'today_summary',
+  limit: 500,
+  element: () => summaryTextarea.value,
+  value: () => props.summary,
+  update: value => emit('update:summary', value),
+  currentIdentity: () => `today_summary:${props.dictationTargetKey}`
+}))
+const summaryDictating = computed(() => dictation?.state.owner === summaryTarget.value.identity
+  && ['requesting_permission', 'starting', 'listening', 'settling'].includes(dictation.state.phase))
+const openDetails = async () => {
+  if (await dictationControl.value?.beforeLeave() === false) return
+  emit('openDetails')
+}
+defineExpose({
+  beforeLeave: async () => await dictationControl.value?.beforeLeave() ?? true,
+  handleBack: () => dictationControl.value?.handleBack() ?? false
+})
 let summaryResizeObserver: ResizeObserver | null = null
 let summaryResizeFrame: number | null = null
 let summaryTextareaWidth = 0
@@ -134,7 +159,7 @@ const chooseOption = (optionId: string) => {
           class="inline-flex size-10 items-center justify-center rounded-lg text-[color:var(--mobile-today-journal-header-icon,var(--mobile-today-accent))] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           aria-label="Add journal details"
           title="Add journal details"
-          @click="emit('openDetails')"
+          @click="openDetails"
         >
           <UIcon name="i-lucide-arrow-up-right" class="size-5" aria-hidden="true" />
         </button>
@@ -145,13 +170,21 @@ const chooseOption = (optionId: string) => {
       <textarea
         ref="summary-textarea"
         :value="props.summary"
+        :readonly="summaryDictating"
         class="mobile-day-summary-input block w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2.5 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
         rows="1"
         maxlength="500"
         placeholder="How was your day?"
         aria-label="Today summary"
         @input="handleSummaryInput"
+        @select="summaryTarget.rememberSelection()"
+        @keyup="summaryTarget.rememberSelection()"
       />
+      <ClientOnly>
+        <div v-if="dictation && summaryTarget.owner" class="px-[var(--mobile-page-x)] pb-1">
+          <MobileDictationControl ref="dictationControl" :target="summaryTarget" />
+        </div>
+      </ClientOnly>
     </section>
 
     <ClientOnly>
