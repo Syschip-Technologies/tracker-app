@@ -159,7 +159,7 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
   }
 } as const;
 
-export const FIRST_LOAD_EXAMPLE_JOURNAL_ENTRY = `A completely standard Tuesday for the most part. Spent the afternoon running errands and ticking off the usual chores. On my way back from the supermarket, I decided to pick up an Americano at Starbucks. I was waiting in line, when a couple who'd picked up their order and was walking out looked vaguely familiar, and I had to look again. As it turned out, they were staring back at me too. The woman was the first one to shout, "Kevin!"
+export const FIRST_LOAD_EXAMPLE_JOURNAL_ENTRY = `A fairly ordinary day for the most part. Spent the afternoon running errands and ticking off the usual chores. On my way back from the supermarket, I decided to pick up an Americano at Starbucks. I was waiting in line, when a couple who'd picked up their order and was walking out looked vaguely familiar, and I had to look again. As it turned out, they were staring back at me too. The woman was the first one to shout, "Kevin!"
 
 It took a few seconds to click, but it was Josh and Sarah from Mattos High! I hadn't seen them in years, maybe a decade at this point, and we'd completely lost touch. Apparently, they had both been working together for the past year at an office just down the road.
 
@@ -186,14 +186,14 @@ export function addDaysToDateKey(dateKey: string, days: number): string {
   return formatDateKeyFromLocalDate(date);
 }
 
-export function buildJournalExample(firstLoadedDate: string) {
-  const date = addDaysToDateKey(firstLoadedDate, -1);
+export function buildJournalExample(todayDateKey: string) {
+  const date = todayDateKey;
   const localDate = parseDateKeyToLocalDate(date);
   return journalExampleSchema.parse({
     date,
     weekdayLabel: new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(localDate),
     dateLabel: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(localDate),
-    summary: 'Routine workday, ran into Josh and Sarah from school! What are the odds!',
+    summary: 'Ran into Josh and Sarah from school! What are the odds!',
     journalEntry: FIRST_LOAD_EXAMPLE_JOURNAL_ENTRY,
     media: [FIRST_LOAD_EXAMPLE_MEDIA.journal1, FIRST_LOAD_EXAMPLE_MEDIA.journal2]
   });
@@ -221,15 +221,15 @@ export function toExampleStoryMediaItem(item: ExampleMedia): StoryEventMediaItem
   };
 }
 
-export function buildJournalExampleDayEntry(firstLoadedDate: string): DayEntry {
-  const example = buildJournalExample(firstLoadedDate);
+export function buildJournalExampleDayEntry(todayDateKey: string): DayEntry {
+  const example = buildJournalExample(todayDateKey);
   return {
     date: example.date,
     text: example.summary,
     journalEntry: example.journalEntry,
     color: 'green',
-    statusSelections: {},
-    tagIds: [],
+    statusSelections: { mood: 'great' },
+    tagIds: ['friends'],
     completedHabits: [],
     mediaCount: example.media.length,
     mediaThumbUrl: example.media[0]?.thumbUrl ?? null,
@@ -238,9 +238,17 @@ export function buildJournalExampleDayEntry(firstLoadedDate: string): DayEntry {
     mediaThumbPreviewUrl: example.media[0]?.thumbUrl ?? null,
     mediaThumbKind: example.media[0]?.mediaKind ?? null,
     mediaThumbDurationMs: example.media[0]?.durationMs ?? null,
-    createdAt: EXAMPLE_CREATED_AT,
-    updatedAt: EXAMPLE_CREATED_AT
+    createdAt: `${example.date}T12:00:00.000Z`,
+    updatedAt: `${example.date}T12:00:00.000Z`
   };
+}
+
+export function exampleResurfacingSourceDate(todayDateKey: string): string {
+  const today = parseDateKeyToLocalDate(todayDateKey);
+  const sourceYear = today.getFullYear() - 1;
+  const sourceMonth = today.getMonth();
+  const sourceDay = Math.min(today.getDate(), new Date(sourceYear, sourceMonth + 1, 0).getDate());
+  return formatDateKeyFromLocalDate(new Date(sourceYear, sourceMonth, sourceDay));
 }
 
 export const FIRST_LOAD_EXAMPLES = {

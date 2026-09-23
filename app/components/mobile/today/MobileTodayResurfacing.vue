@@ -13,6 +13,7 @@ import { isCapacitorNativeRuntime } from '~/utils/capacitorRuntime'
 const props = withDefaults(defineProps<{
   card: ResurfacingCardPayload
   example?: boolean
+  exampleDate?: string
   suppressing?: boolean
 }>(), {
   example: false,
@@ -65,13 +66,17 @@ const isPhaseMemory = computed(() => props.card.sourceKind === 'phase-start')
 const isHabitAchievement = computed(() => props.card.sourceKind === 'habit-milestone')
 const storyDetails = computed(() => props.card.storyDetails)
 const sourceDateLabel = computed(() => {
+  if (props.example && props.exampleDate) {
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(`${props.exampleDate}T12:00:00Z`))
+  }
   const details = storyDetails.value
   return isPhaseMemory.value && details?.kind === 'phase'
     ? formatStoryResurfacingRangeLabel(details.startDate, details.endDate, details)
     : props.card.dateLabel
 })
 const sourceLookbackLabel = computed(() => (
-  isPhaseMemory.value ? props.card.badge.replace(/\s+ago$/i, ' in') : props.card.badge
+  props.example ? `From ${props.card.badge}` : isPhaseMemory.value ? props.card.badge.replace(/\s+ago$/i, ' in') : props.card.badge
 ))
 const sourceActionLabel = computed(() => {
   if (isJournalQuote.value || isMediaDay.value) return 'Open journal entry'
@@ -440,7 +445,7 @@ onBeforeUnmount(() => {
             <strong>{{ sourceTheme.label }}</strong>
           </div>
           <div class="mobile-today-resurfacing-date">
-            <time :datetime="props.card.sourceDate">{{ sourceDateLabel }}</time>
+            <time :datetime="props.example && props.exampleDate ? props.exampleDate : props.card.sourceDate">{{ sourceDateLabel }}</time>
             <span>{{ sourceLookbackLabel }}</span>
           </div>
         </div>

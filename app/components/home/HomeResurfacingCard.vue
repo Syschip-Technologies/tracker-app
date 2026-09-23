@@ -11,6 +11,7 @@ import { downloadImageBlob, renderElementToPngBlob } from '~/utils/exportElement
 const props = defineProps<{
   card: ResurfacingCardPayload;
   example?: boolean;
+  exampleDate?: string;
   suppressing?: boolean;
 }>();
 
@@ -91,7 +92,8 @@ const supportingText = computed(() => {
 });
 
 const shortDateLabel = computed(() => {
-  const [year, month, day] = props.card.sourceDate.split('-').map((value) => Number.parseInt(value, 10));
+  const displayDate = props.example && props.exampleDate ? props.exampleDate : props.card.sourceDate;
+  const [year, month, day] = displayDate.split('-').map((value) => Number.parseInt(value, 10));
   const date = new Date(year || 1970, (month || 1) - 1, day || 1);
   return new Intl.DateTimeFormat('en-GB', {
     month: 'short',
@@ -388,7 +390,7 @@ async function downloadCardImage() {
           </div>
           <div class="col-start-2 row-start-1 flex items-center justify-end gap-2">
             <div class="grid grid-rows-2 items-center justify-items-end gap-0 text-right">
-              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
+              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ example ? `From ${card.badge}` : card.badge }}</span>
               <span class="self-center text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
             </div>
             <UTooltip :text="sourceActionLabel" :content="{ side: 'bottom' }">

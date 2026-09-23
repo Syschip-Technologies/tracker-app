@@ -214,6 +214,9 @@ const authUserId = computed(() => {
   return user?.sub ?? user?.id ?? null
 })
 const enabledSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value))
+const visibleMetadataSeries = computed(() => props.example
+  ? enabledSeries.value.filter(series => Boolean(statusSelections.value[series.id] && findJournalStatusOption(enabledSeries.value, series.id, statusSelections.value[series.id])))
+  : enabledSeries.value)
 const resolvedTags = computed(() => resolveJournalTags(journalTags.value, tagIds.value))
 const selectedTags = computed(() => tagIds.value.map(id => resolvedTags.value.find(tag => tag.id === id)).filter((tag): tag is JournalTag => Boolean(tag)))
 const primarySelectedTag = computed(() => selectedTags.value[0] ?? null)
@@ -1202,7 +1205,7 @@ watch(metadataControls, (element) => {
         </MobileSegmentedControl>
       </div>
 
-    <MobileExampleGuide v-if="props.example" class="shrink-0" label="Example entry" action-label="Write today's" @create="emit('createEntry')" />
+    <MobileExampleGuide v-if="props.example" class="shrink-0" label="Example journal entry." description="Explore media and long-form writing." action-label="Write today's" @create="emit('createEntry')" />
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>
@@ -1245,22 +1248,25 @@ watch(metadataControls, (element) => {
           />
         </section>
 
-        <section v-if="!props.example" class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
+        <section v-if="!props.example || visibleMetadataSeries.length || selectedTags.length" class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
           <div ref="metadataControls" class="flex flex-wrap items-center justify-center gap-2">
             <MobileJournalMetadataTrigger
-              v-for="series in enabledSeries"
+              v-for="series in visibleMetadataSeries"
               :key="series.id"
               :label="series.label"
               :value="selectedOption(series.id)?.label"
               :swatch="selectedOption(series.id)?.swatch"
+              :disabled="props.example"
               :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
               @click="picker = { type: 'status', seriesId: series.id }"
             />
             <MobileJournalMetadataTrigger
+              v-if="!props.example || selectedTags.length"
               label="Tags"
               :value="selectedTags.length ? tagControlLabel : null"
               :swatch="primarySelectedTag?.swatch"
               empty-icon="i-lucide-tags"
+              :disabled="props.example"
               :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
               @click="picker = { type: 'tags' }"
             />
