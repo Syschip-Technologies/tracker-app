@@ -33,19 +33,19 @@ const emit = defineEmits<{
       <button
         type="button"
         class="group relative flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
-        @click="emit('createPhase')"
+        @click="emit('createEvent')"
       >
-        <UIcon :name="appIcons.phase" class="size-4 shrink-0 self-center text-default" />
-        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">I started a new chapter in my life today</span>
+        <UIcon :name="appIcons.memory" class="size-4 shrink-0 self-center text-default" />
+        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">Something memorable happened today</span>
       </button>
 
       <button
         type="button"
         class="group relative flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
-        @click="emit('createEvent')"
+        @click="emit('createPhase')"
       >
-        <UIcon :name="appIcons.memory" class="size-4 shrink-0 self-center text-default" />
-        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">Something memorable happened today</span>
+        <UIcon :name="appIcons.phase" class="size-4 shrink-0 self-center text-default" />
+        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">I started a new chapter in my life today</span>
       </button>
     </div>
   </UCard>

@@ -798,7 +798,7 @@ watch(sourceKind, async (kind) => {
               aria-label="Memories and periods from your life"
               :ui="{ base: props.mobile
                 ? 'rounded-md border border-[color:var(--mobile-ledger-border)] !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-primary focus:outline-none focus:ring-0 focus-visible:!ring-0'
-                : 'rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none placeholder:text-muted focus:border-primary focus:ring-1 focus:ring-primary/25' }"
+                : 'rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none focus:border-primary focus:ring-1 focus:ring-primary/25' }"
             />
             <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
           </div>
