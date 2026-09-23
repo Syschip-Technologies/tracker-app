@@ -2105,9 +2105,11 @@ body.app-fullscreen-viewport-lock {
 }
 
 .app-modal-backdrop-anchor {
-  position: relative;
+  position: fixed;
+  inset: 0;
   background: transparent !important;
   isolation: isolate;
+  pointer-events: auto;
 }
 
 .app-modal-backdrop-anchor::before {

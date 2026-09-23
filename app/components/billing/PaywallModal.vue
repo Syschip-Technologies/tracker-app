@@ -22,8 +22,12 @@ const usageLimits = computed(() => {
   const usage = status.value?.usage;
   if (!usage) return [];
 
-  const formatBytes = (bytes: number) => {
-    if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
+  const formatStorageValue = (bytes: number) => {
+    if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)}`;
+    return `${Math.ceil(bytes / 1_000_000)}`;
+  };
+  const formatStorageLimit = (bytes: number) => {
+    if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)} GB`;
     return `${Math.ceil(bytes / 1_000_000)} MB`;
   };
 
@@ -48,7 +52,7 @@ const usageLimits = computed(() => {
     {
       label: 'Media storage',
       icon: 'i-lucide-image',
-      used: `${formatBytes(usage.storageBytes.totalChargedBytes)} / ${formatBytes(usage.storageBytes.limitBytes)}`,
+      used: `${formatStorageValue(usage.storageBytes.totalChargedBytes)} / ${formatStorageLimit(usage.storageBytes.limitBytes)}`,
       isAtOrNear: storageAtLimit || usage.storageBytes.isApproachingQuota || props.reason === 'storage_bytes',
     },
     {
@@ -102,25 +106,25 @@ async function complete(action: () => Promise<unknown>) {
     <div class="space-y-4">
       <!-- Subsection: Free Plan Limits -->
       <div v-if="usageLimits.length" class="space-y-2">
-        <div class="flex items-center justify-between text-xs font-semibold text-highlighted">
+        <div class="flex items-center justify-between text-sm font-semibold text-highlighted">
           <span class="flex items-center gap-1.5">
-            <UIcon name="i-solar-speedometer-max-linear" class="size-4 text-warning" />
+            <UIcon name="i-solar-speedometer-max-linear" class="size-4.5 text-warning" />
             <span>Free plan limits</span>
           </span>
         </div>
-        <div class="grid grid-cols-2 gap-2 rounded-xl border border-default/60 bg-default/40 p-3.5">
+        <div class="grid grid-cols-1 gap-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5 sm:grid-cols-2">
           <div
             v-for="item in usageLimits"
             :key="item.label"
-            class="flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs"
-            :class="item.isAtOrNear ? 'border-warning/30 bg-warning/5' : 'border-default/40 bg-default/30'"
+            class="flex flex-wrap items-start gap-x-2 gap-y-1 rounded-lg border px-2.5 py-2 text-sm"
+            :class="item.isAtOrNear ? 'border-warning/40 bg-warning/10' : 'border-default/60 bg-default/50'"
           >
-            <div class="flex items-center gap-1.5 min-w-0">
-              <UIcon :name="item.icon" class="size-3.5 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
-              <span class="truncate" :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
+            <div class="flex min-w-0 flex-1 items-start gap-1.5 break-words">
+              <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
+              <span :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
             </div>
             <span
-              class="font-display font-semibold tabular-nums shrink-0 ml-1.5"
+              class="ml-auto max-w-full shrink-0 font-display font-semibold tabular-nums"
               :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
             >
               {{ item.used }}
@@ -154,19 +158,22 @@ async function complete(action: () => Promise<unknown>) {
 
       <!-- Subsection: What's included with Pro -->
       <div class="space-y-2">
-        <div class="text-xs font-semibold text-highlighted">Included with Pro</div>
-        <div class="space-y-1.5 rounded-xl border border-default/50 bg-default/30 p-3 text-xs text-muted">
+        <div class="flex items-center gap-1.5 text-sm font-semibold text-highlighted">
+          <UIcon name="i-lucide-crown" class="size-4 text-warning" aria-hidden="true" />
+          <span>Included with Pro</span>
+        </div>
+        <div class="space-y-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5 text-sm text-muted">
           <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-check-circle-2" class="size-3.5 shrink-0 text-primary" />
-            <span>More active habits, memories, and phases</span>
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">Unlimited active habits, memories, and phases</span>
           </div>
           <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-check-circle-2" class="size-3.5 shrink-0 text-primary" />
-            <span>10 GB cloud storage for photos, videos and previews</span>
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">10 GB cloud storage for photos, videos and previews</span>
           </div>
           <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-check-circle-2" class="size-3.5 shrink-0 text-primary" />
-            <span>Custom, per-habit, and Weekly Review reminders</span>
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">Custom, per-habit, and Weekly Review reminders</span>
           </div>
         </div>
       </div>
