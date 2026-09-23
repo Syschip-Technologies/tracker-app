@@ -49,7 +49,7 @@ const resourceInfo = computed(() => {
     const isAbove = used > limit;
     return {
       icon: 'i-lucide-milestone',
-      title: 'Story items',
+      title: 'Story items (Memories + Phases)',
       allowance: `Free plan includes ${limit}`,
       ratio: `${used} / ${limit}`,
       statusLabel: isAbove ? 'Above limit' : 'At limit',
@@ -130,6 +130,23 @@ const description = computed(() => {
   return 'Free includes one reminder schedule. Upgrade to Pro for more, or manage existing ones in Settings.';
 });
 
+const descriptionLines = computed(() => {
+  const value = description.value;
+  if (!value.startsWith('Free includes ')) {
+    return { summary: value, guidance: null };
+  }
+
+  const sentenceEnd = value.indexOf('. ');
+  if (sentenceEnd === -1) {
+    return { summary: value, guidance: null };
+  }
+
+  return {
+    summary: value.slice(0, sentenceEnd + 1),
+    guidance: value.slice(sentenceEnd + 2)
+  };
+});
+
 const freeLabel = computed(() => {
   if (props.context?.resource === 'active_habits') return 'Manage habits';
   if (props.context?.action === 'guided_story') return 'Adjust selection';
@@ -146,7 +163,7 @@ const howToFreeOpen = ref(false);
   <DefineBody>
     <div class="space-y-4">
       <!-- Unavailable state banner -->
-      <div v-if="unavailable" class="flex items-center gap-3 rounded-xl border border-default/70 bg-default/40 p-4">
+      <div v-if="unavailable" class="flex items-center gap-3 rounded-xl border border-default/70 bg-elevated/70 p-4">
         <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
           <UIcon name="i-lucide-wifi-off" class="size-4.5" />
         </div>
@@ -157,7 +174,7 @@ const howToFreeOpen = ref(false);
       </div>
 
       <!-- Resource Limit Status Card -->
-      <div v-else-if="context" class="flex items-stretch justify-between gap-3.5 rounded-xl border border-default/70 bg-default/40 p-3.5">
+      <div v-else-if="context" class="flex items-stretch justify-between gap-3.5 rounded-xl border border-default/70 bg-elevated/70 p-3.5">
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <UIcon :name="resourceInfo.icon" class="size-5" />
@@ -179,7 +196,10 @@ const howToFreeOpen = ref(false);
       </div>
 
       <!-- Explanatory body text -->
-      <p class="text-sm leading-relaxed text-muted">{{ description }}</p>
+      <p class="text-sm leading-relaxed text-muted">
+        <span>{{ descriptionLines.summary }}</span>
+        <span v-if="descriptionLines.guidance" class="mt-1 block">{{ descriptionLines.guidance }}</span>
+      </p>
 
       <!-- Media cleanup helper -->
       <div v-if="isMedia && !unavailable" class="space-y-1.5 rounded-lg border border-default/50 bg-muted/15 p-3">

@@ -69,7 +69,7 @@ const confirmSignOut = async () => {
     <MobileConfirmDialog
       v-model:open="signOutConfirmOpen"
       :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"
-      :description="isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access your days.'"
+      :description="isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access All My Days.'"
       :confirm-label="isDemoMode ? 'Exit demo' : 'Sign out'"
       confirm-icon="i-lucide-log-out"
       :confirm-color="isDemoMode ? 'primary' : 'error'"

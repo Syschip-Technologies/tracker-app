@@ -106,7 +106,7 @@ async function complete(action: () => Promise<unknown>) {
     <div class="space-y-4">
       <!-- Subsection: Free Plan Limits -->
       <div v-if="usageLimits.length" class="space-y-2">
-        <div class="flex items-center justify-between text-sm font-semibold text-highlighted">
+        <div class="flex items-center justify-center text-sm font-semibold text-highlighted">
           <span class="flex items-center gap-1.5">
             <UIcon name="i-solar-speedometer-max-linear" class="size-4.5 text-warning" />
             <span>Free plan limits</span>
@@ -116,15 +116,15 @@ async function complete(action: () => Promise<unknown>) {
           <div
             v-for="item in usageLimits"
             :key="item.label"
-            class="flex flex-wrap items-start gap-x-2 gap-y-1 rounded-lg border px-2.5 py-2 text-sm"
+            class="flex flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border px-2.5 py-2 text-sm"
             :class="item.isAtOrNear ? 'border-warning/40 bg-warning/10' : 'border-default/60 bg-default/50'"
           >
-            <div class="flex min-w-0 flex-1 items-start gap-1.5 break-words">
+            <div class="flex min-w-0 flex-1 items-center gap-1.5 break-words">
               <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
               <span :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
             </div>
             <span
-              class="ml-auto max-w-full shrink-0 font-display font-semibold tabular-nums"
+              class="max-w-full shrink-0 font-display text-xs font-semibold tabular-nums"
               :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
             >
               {{ item.used }}
@@ -157,9 +157,9 @@ async function complete(action: () => Promise<unknown>) {
       </fieldset>
 
       <!-- Subsection: What's included with Pro -->
-      <div class="space-y-2">
-        <div class="flex items-center gap-1.5 text-sm font-semibold text-highlighted">
-          <UIcon name="i-lucide-crown" class="size-4 text-warning" aria-hidden="true" />
+      <div class="space-y-2 border-t border-default/40 pt-4">
+        <div class="flex items-center justify-center gap-1.5 text-sm font-semibold text-highlighted">
+          <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
           <span>Included with Pro</span>
         </div>
         <div class="space-y-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5 text-sm text-muted">
@@ -228,7 +228,7 @@ async function complete(action: () => Promise<unknown>) {
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
   <UModal
-    v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-lg', body: 'p-5', footer: 'p-4' }"
+    v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-[36rem]', body: 'p-5', footer: 'p-4' }"
     @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
     <template #header>
       <div class="relative flex w-full items-center justify-center gap-2 px-10 text-highlighted">
