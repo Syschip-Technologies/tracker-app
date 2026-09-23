@@ -206,7 +206,6 @@ function afterLeave() {
           </div>
           <div class="min-w-0">
             <div class="break-words text-sm font-semibold leading-snug text-highlighted">{{ resourceInfo.title }}</div>
-            <div class="break-words text-xs text-muted">{{ resourceInfo.allowance }}</div>
           </div>
         </div>
 

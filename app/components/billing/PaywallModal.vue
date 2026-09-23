@@ -5,7 +5,7 @@ import type { BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
-const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; success: []; 'after:leave': [] }>();
+const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
   canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription } = useBilling();
@@ -72,6 +72,14 @@ function dismiss() {
   emit('update:open', false);
   emit('close');
 }
+function handleFooterDismiss() {
+  if (trigger.value === 'contextual') {
+    emit('update:open', false);
+    emit('back');
+    return;
+  }
+  dismiss();
+}
 watch(() => props.open, (open) => {
   if (!open) { viewed = false; return; }
   cadence.value = 'annual';
@@ -115,23 +123,44 @@ async function complete(action: () => Promise<unknown>) {
             <span>Free plan limits</span>
           </span>
         </div>
-        <div class="grid grid-cols-1 gap-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5 sm:grid-cols-2">
+        <div class="grid grid-cols-2 gap-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5">
           <div
             v-for="item in usageLimits"
             :key="item.label"
-            class="flex flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border px-2.5 py-2 text-sm"
-            :class="item.isAtOrNear ? 'border-warning/40 bg-warning/10' : 'border-default/60 bg-default/50'"
+            class="rounded-lg border px-2.5 py-2 text-sm flex"
+            :class="[
+              useMobileShell
+                ? 'flex-col items-center justify-center gap-1.5 p-3 text-center'
+                : 'sm:flex-row sm:items-center sm:justify-between sm:gap-x-1 sm:gap-y-1',
+              item.isAtOrNear ? 'border-warning/40 bg-warning/10' : 'border-default/60 bg-default/50'
+            ]"
           >
-            <div class="flex min-w-0 flex-1 items-center gap-1.5 break-words">
-              <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
-              <span :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
-            </div>
-            <span
-              class="max-w-full shrink-0 font-display text-xs font-semibold tabular-nums"
-              :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
-            >
-              {{ item.used }}
-            </span>
+            <!-- Mobile: centered compact card -->
+            <template v-if="useMobileShell">
+              <div class="flex items-center justify-center gap-1.5 min-w-0 max-w-full">
+                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
+                <span class="truncate text-xs font-medium" :class="item.isAtOrNear ? 'text-highlighted' : 'text-muted'">{{ item.label }}</span>
+              </div>
+              <div
+                class="font-display text-xs font-bold tabular-nums"
+                :class="item.isAtOrNear ? 'text-warning' : 'text-muted'"
+              >
+                {{ item.used }}
+              </div>
+            </template>
+            <!-- Web / Desktop: row layout -->
+            <template v-else>
+              <div class="flex min-w-0 flex-1 items-center gap-1.5 break-words">
+                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
+                <span :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
+              </div>
+              <span
+                class="max-w-full shrink-0 font-display text-xs font-semibold tabular-nums"
+                :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
+              >
+                {{ item.used }}
+              </span>
+            </template>
           </div>
         </div>
       </div>
@@ -214,7 +243,7 @@ async function complete(action: () => Promise<unknown>) {
         <UButton v-if="purchaseEnabled && !offers.length && !isPro && !isCatalogLoading" color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" @click="dismiss">
+        <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" @click="handleFooterDismiss">
           {{ trigger === 'acquisition' ? 'Continue with Free' : trigger === 'contextual' ? 'Back to options' : 'Close' }}
         </UButton>
         <UButton
@@ -227,7 +256,18 @@ async function complete(action: () => Promise<unknown>) {
   <MobileFullscreenSurface
     v-if="useMobileShell" :open="open" title="All My Days Pro" layer="billing"
     content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
-    <template #done><span /></template>
+    <template #close><span class="size-7" aria-hidden="true" /></template>
+    <template #done>
+      <UButton
+        color="error"
+        variant="soft"
+        square
+        icon="i-lucide-x"
+        class="mobile-icon-button mobile-icon-button--close"
+        aria-label="Close"
+        @click="dismiss"
+      />
+    </template>
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
   <UModal
