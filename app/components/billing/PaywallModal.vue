@@ -2,8 +2,9 @@
 import { createReusableTemplate } from '@vueuse/core';
 import { useBilling } from '~~/app/composables/useBilling';
 import type { BillingCadence } from '~~/lib/domain/billing';
+import type { LimitContext } from '~/composables/useBillingPaywall';
 
-const props = defineProps<{ open: boolean; reason?: string | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
+const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
@@ -32,7 +33,9 @@ const usageLimits = computed(() => {
   };
 
   const habitsAtLimit = usage.activeHabits.used >= usage.activeHabits.limit;
-  const storyAtLimit = usage.storyItems.used >= usage.storyItems.limit;
+  const guidedStoryDelta = props.context?.action === 'guided_story' ? props.context.requestedDelta : 0;
+  const storyIfAdded = usage.storyItems.used + guidedStoryDelta;
+  const storyAtLimit = storyIfAdded >= usage.storyItems.limit;
   const storageAtLimit = usage.storageBytes.totalChargedBytes >= usage.storageBytes.limitBytes;
   const remindersAtLimit = usage.reminderSchedules.accountSchedulesUsed >= usage.reminderSchedules.accountSchedulesLimit;
 
@@ -44,9 +47,9 @@ const usageLimits = computed(() => {
       isAtOrNear: habitsAtLimit || usage.activeHabits.isApproachingQuota || props.reason === 'active_habits',
     },
     {
-      label: 'Story items',
+      label: guidedStoryDelta ? 'Story items if added' : 'Story items',
       icon: 'i-lucide-milestone',
-      used: `${usage.storyItems.used} / ${usage.storyItems.limit}`,
+      used: `${storyIfAdded} / ${usage.storyItems.limit}`,
       isAtOrNear: storyAtLimit || usage.storyItems.isApproachingQuota || props.reason === 'story_items',
     },
     {

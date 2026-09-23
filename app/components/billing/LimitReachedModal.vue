@@ -41,7 +41,7 @@ const resourceInfo = computed(() => {
     };
   }
 
-  const { resource, action, used, limit } = context.value;
+  const { resource, action, used, limit, requestedDelta } = context.value;
 
   if (resource === 'active_habits') {
     const isAbove = used > limit;
@@ -56,13 +56,15 @@ const resourceInfo = computed(() => {
   }
 
   if (resource === 'story_items') {
-    const isAbove = used > limit;
+    const ifAdded = action === 'guided_story';
+    const displayedTotal = used + (ifAdded ? requestedDelta : 0);
+    const isAbove = displayedTotal > limit;
     return {
       icon: 'i-lucide-milestone',
       title: 'Story items (Memories + Phases)',
       allowance: `Free plan includes ${limit}`,
-      ratio: `${used} / ${limit}`,
-      statusLabel: isAbove ? 'Above limit' : 'At limit',
+      ratio: `${displayedTotal} / ${limit}`,
+      statusLabel: ifAdded ? 'If added' : isAbove ? 'Above limit' : 'At limit',
       isAboveLimit: isAbove
     };
   }
@@ -72,12 +74,16 @@ const resourceInfo = computed(() => {
       if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
       return `${Math.ceil(bytes / 1_000_000)} MB`;
     };
+    const formatValueOnly = (bytes: number) => {
+      if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)}`;
+      return `${Math.ceil(bytes / 1_000_000)}`;
+    };
     const isAbove = used > limit;
     return {
       icon: 'i-lucide-image',
       title: 'Media storage',
       allowance: `Free plan includes ${formatBytes(limit)}`,
-      ratio: `${formatBytes(used)} / ${formatBytes(limit)}`,
+      ratio: `${formatValueOnly(used)} / ${formatBytes(limit)}`,
       statusLabel: isAbove ? 'Above limit' : 'At limit',
       isAboveLimit: isAbove
     };
@@ -122,7 +128,8 @@ const description = computed(() => {
   }
 
   if (action === 'guided_story') {
-    return 'Your selection exceeds the Free plan allowance. Upgrade to Pro to import everything, or choose fewer items.';
+    const count = context.value.requestedDelta;
+    return `Adding ${count} selected ${count === 1 ? 'item' : 'items'} would exceed the Free plan allowance. Upgrade to Pro to import everything, or choose fewer items.`;
   }
 
   if (resource === 'story_items') {
@@ -142,7 +149,7 @@ const description = computed(() => {
 
 const descriptionLines = computed(() => {
   const value = description.value;
-  if (!value.startsWith('Free includes ')) {
+  if (!value.startsWith('Free includes ') && !(context.value?.action === 'guided_story' && !unavailable.value && !context.value.isPro)) {
     return { summary: value, guidance: null };
   }
 
@@ -219,22 +226,22 @@ function afterLeave() {
       </p>
 
       <!-- Media cleanup helper -->
-      <div v-if="isMedia && !unavailable" class="space-y-1.5 rounded-lg border border-default/50 bg-muted/15 p-3">
+      <div v-if="isMedia && !unavailable" class="space-y-1.5 rounded-xl border border-default/70 bg-elevated/70 p-3.5">
         <button
           type="button"
-          class="flex w-full items-center justify-between gap-2 text-xs font-semibold text-highlighted transition-colors hover:text-primary"
+          class="flex w-full items-center justify-between gap-2 text-sm font-semibold text-highlighted transition-colors hover:text-primary"
           @click="howToFreeOpen = !howToFreeOpen"
         >
           <span class="flex items-center gap-1.5">
-            <UIcon name="i-lucide-info" class="size-3.5 text-muted" />
+            <UIcon name="i-lucide-info" class="size-4 text-muted" />
             <span>How to free up media space</span>
           </span>
           <UIcon
             :name="howToFreeOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-            class="size-3.5 text-muted"
+            class="size-4 text-muted"
           />
         </button>
-        <p v-show="howToFreeOpen" class="text-xs leading-5 text-muted pt-1">
+        <p v-show="howToFreeOpen" class="text-sm leading-relaxed text-muted pt-1">
           Delete photos or videos from Journal entries or My Story timeline cards. Space is freed immediately once the item is deleted.
         </p>
       </div>
