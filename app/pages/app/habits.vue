@@ -1853,6 +1853,9 @@ onBeforeUnmount(() => {
     <ClientOnly v-if="useMobileShell">
       <MobileHabitsView
         :sections="sectionCards"
+        :example="exampleHabitVisible"
+        :example-entries="exampleHabitEntries"
+        @dismiss-example="dismissExample('habits')"
         :deleted-habit-id="deletedHabitId"
         :archived-habit-id="archivedHabitId"
         :archived-count="archivedHabitCount"

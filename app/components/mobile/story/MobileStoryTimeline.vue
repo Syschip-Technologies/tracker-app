@@ -22,14 +22,18 @@ const props = defineProps<{
   birthDate: string
   todayDate: string
   showBirthMarker?: boolean
+  example?: boolean
 }>()
 
 const emit = defineEmits<{
   memory: [event: StoryEvent]
   phase: [phase: StoryPhase]
+  create: [kind: 'memory' | 'phase']
+  dismissExample: []
 }>()
 
 const rowHeights = shallowRef(new Map<string, number>())
+const rowAnchorOffsets = shallowRef(new Map<string, number>())
 const rowElements = new Map<string, HTMLElement>()
 const root = ref<HTMLElement | null>(null)
 const contextStrip = ref<HTMLElement | null>(null)
@@ -57,12 +61,14 @@ const effectiveHeights = computed(() => {
 const layout = computed(() => buildMobileStoryTimelineLayout({
   rows: props.rows,
   rowHeights: effectiveHeights.value,
+  rowAnchorOffsets: props.example ? rowAnchorOffsets.value : undefined,
   birthDate: props.birthDate,
   todayDate: props.todayDate
 }))
 const rowStyle = {
   gridTemplateColumns: `${MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX}px minmax(0, 1fr)`
 }
+const firstExampleRowKey = computed(() => props.rows.find(row => row.kind === 'memory' || row.kind === 'phase')?.key)
 const memoryMarkerStyle = (placement: MobileStoryPositionedRow) => ({
   left: `${MOBILE_STORY_SPINE_X - (MOBILE_STORY_MEMORY_MARKER_SIZE_PX / 2)}px`,
   top: `${placement.cardAnchorY - placement.top - (MOBILE_STORY_MEMORY_MARKER_SIZE_PX / 2)}px`,
@@ -83,11 +89,14 @@ function visibleAnchor() {
   return element ? { key: element.dataset.storyRowKey ?? '', top: element.getBoundingClientRect().top } : null
 }
 
-function applyMeasuredHeights(next: Map<string, number>) {
-  if ([...next].every(([key, height]) => Math.abs((rowHeights.value.get(key) ?? 0) - height) < 0.5)) return
+function applyMeasuredHeights(next: Map<string, number>, anchors: Map<string, number>) {
+  if ([...next].every(([key, height]) => Math.abs((rowHeights.value.get(key) ?? 0) - height) < 0.5)
+    && anchors.size === rowAnchorOffsets.value.size
+    && [...anchors].every(([key, offset]) => Math.abs((rowAnchorOffsets.value.get(key) ?? 0) - offset) < 0.5)) return
   const anchor = visibleAnchor()
   const revision = ++anchorRevision
   rowHeights.value = next
+  rowAnchorOffsets.value = anchors
   if (!anchor?.key) return
   nextTick(() => {
     if (revision !== anchorRevision || !root.value) return
@@ -101,11 +110,14 @@ function measureRows() {
   measurementFrame = 0
   const retained = new Set(props.rows.map(row => row.key))
   const next = new Map([...rowHeights.value].filter(([key]) => retained.has(key)))
+  const anchors = new Map<string, number>()
   rowElements.forEach((element, key) => {
-    const height = element.getBoundingClientRect().height
-    if (height > 0) next.set(key, height)
+    const bounds = element.getBoundingClientRect()
+    if (bounds.height > 0) next.set(key, bounds.height)
+    const card = props.example ? element.querySelector('[data-story-example-card]')?.getBoundingClientRect() : null
+    if (card?.height) anchors.set(key, card.top - bounds.top + card.height / 2)
   })
-  applyMeasuredHeights(next)
+  applyMeasuredHeights(next, anchors)
 }
 
 function scheduleMeasurement() {
@@ -285,26 +297,43 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <MobileStoryTimelineCard
-            v-if="placement.row.kind === 'memory'"
-            kind="memory"
-            :item="placement.row.event"
-            :density="density"
-            :accent-mode="cardAccentMode"
-            :accent-color="itemColor(placement.row.event)"
-            :today-date="todayDate"
-            @activate="emit('memory', placement.row.event)"
-          />
-          <MobileStoryTimelineCard
-            v-else
-            kind="phase"
-            :item="placement.row.phase"
-            :density="density"
-            :accent-mode="cardAccentMode"
-            :accent-color="itemColor(placement.row.phase)"
-            :today-date="todayDate"
-            @activate="emit('phase', placement.row.phase)"
-          />
+          <div class="min-w-0">
+            <MobileStoryTimelineCard
+              v-if="placement.row.kind === 'memory'"
+              kind="memory"
+              :item="placement.row.event"
+              :density="density"
+              :accent-mode="cardAccentMode"
+              :accent-color="itemColor(placement.row.event)"
+              :today-date="todayDate"
+              :data-story-example-card="example ? '' : undefined"
+              :class="example ? '!rounded-b-none' : undefined"
+              @activate="emit('memory', placement.row.event)"
+            />
+            <MobileStoryTimelineCard
+              v-else
+              kind="phase"
+              :item="placement.row.phase"
+              :density="density"
+              :accent-mode="cardAccentMode"
+              :accent-color="itemColor(placement.row.phase)"
+              :today-date="todayDate"
+              :data-story-example-card="example ? '' : undefined"
+              :class="example ? '!rounded-b-none' : undefined"
+              @activate="emit('phase', placement.row.phase)"
+            />
+            <MobileExampleGuide
+              v-if="example"
+              class="rounded-b-[var(--mobile-surface-radius)]"
+              :label="placement.row.kind === 'memory' ? 'Example memory' : 'Example phase'"
+              action-label="Add yours"
+              :description="placement.row.kind === 'memory' ? 'A moment on a particular day.' : 'A chapter spanning part of your life.'"
+              :dismissible="placement.row.key === firstExampleRowKey"
+              dismiss-label="Hide examples"
+              @create="emit('create', placement.row.kind)"
+              @dismiss="emit('dismissExample')"
+            />
+          </div>
         </template>
       </article>
     </div>

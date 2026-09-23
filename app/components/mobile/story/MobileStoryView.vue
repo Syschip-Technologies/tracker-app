@@ -77,6 +77,7 @@ const editorError = ref<string | null>(null)
 const editorProgress = ref<{ current: number; total: number; failedMediaIds: string[] } | null>(null)
 const editorReturnsExternal = ref(false)
 const detailOpen = ref(false)
+const pendingExampleCreate = ref<MobileStoryEditorKind | null>(null)
 const selection = ref<MobileStorySelection>(null)
 const selectionReadonly = ref(false)
 const detailReturnsExternal = ref(false)
@@ -210,6 +211,22 @@ function editSelection(focusTarget?: MobileStoryEditorFocusTarget) {
   if (!selection.value) return
   openEditor(selection.value.kind, selection.value.item, today.value, undefined, false, focusTarget ?? null)
 }
+
+function createFromExample() {
+  if (!selection.value) return
+  pendingExampleCreate.value = selection.value.kind
+  detailOpen.value = false
+}
+
+function handleDetailAfterLeave() {
+  const kind = pendingExampleCreate.value
+  pendingExampleCreate.value = null
+  if (kind) void openEditor(kind)
+}
+
+watch(() => props.example, (example, wasExample) => {
+  if (!example && wasExample && selection.value?.item.id.startsWith('example-')) detailOpen.value = false
+})
 
 async function saveEditor(payload: MobileStoryEditorSave) {
   editorSaving.value = true
@@ -432,7 +449,7 @@ onBeforeUnmount(() => {
           class="mx-[var(--mobile-page-x)] my-6 h-px bg-[color:var(--story-right-panel-divider,var(--ui-border))]"
           aria-hidden="true"
         />
-        <MobileStoryTimeline v-if="hasStoryItems && rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="timelineBirthDate" :today-date="today" :show-birth-marker="!!birthDate" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" />
+        <MobileStoryTimeline v-if="hasStoryItems && rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="timelineBirthDate" :today-date="today" :show-birth-marker="!!birthDate" :example="example" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" @create="openEditor($event)" @dismiss-example="emit('dismissExample')" />
         <div v-else-if="!showLifeSetupInvitation" class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center py-10 text-center">
           <span class="grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-waypoints" class="size-6" /></span>
           <h2 class="mt-4 text-balance font-display text-xl font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
@@ -517,7 +534,7 @@ onBeforeUnmount(() => {
 
     <MobileStorySearch v-model:open="searchOpen" :events="events" :phases="phases" :categories="categories" @select="selectItem" />
 
-    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" />
+    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :example="selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" @create="createFromExample" @after:leave="handleDetailAfterLeave" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :focus-target="editorFocusTarget" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>

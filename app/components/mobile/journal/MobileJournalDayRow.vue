@@ -13,6 +13,7 @@ const props = defineProps<{
   today: string
   compact?: boolean
   compactDivider?: boolean
+  label?: string
 }>()
 
 const emit = defineEmits<{ open: [dateKey: string] }>()
@@ -100,7 +101,7 @@ const visibleTags = computed(() => {
           : ''
       ]"
       :aria-current="isToday ? 'date' : undefined"
-      :aria-label="props.compact ? `Open ${accessibleDate}` : undefined"
+      :aria-label="props.label ?? (props.compact ? `Open ${accessibleDate}` : undefined)"
       @click="emit('open', props.dateKey)"
     >
       <span
