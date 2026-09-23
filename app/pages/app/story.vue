@@ -275,9 +275,10 @@ const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => {
   }
 };
 const handleGuidedUpgrade = (selectedCount: number) => {
-  void billingPaywall.admit({
+  const request = {
     resource: 'story_items', action: 'guided_story', requestedDelta: Math.max(1, selectedCount)
-  });
+  } as const;
+  if (!billingPaywall.showKnownLimit(request)) void billingPaywall.admit(request);
 };
 watch([() => lifeSetupStoryQuota.value.used, () => lifeSetupStoryQuota.value.limit], ([used, limit], previous) => {
   if (used === previous?.[0] && limit === previous?.[1]) return;
@@ -316,6 +317,14 @@ const lifeSetupFlowRef = ref<{
   requestBack: () => Promise<void>;
   discardRecording: () => Promise<void>;
 } | null>(null);
+const requestLifeSetupClose = () => {
+  if (billingPaywall.isPresenting()) return;
+  void lifeSetupFlowRef.value?.requestClose();
+};
+const requestLifeSetupBack = () => {
+  if (billingPaywall.isPresenting()) return;
+  void lifeSetupFlowRef.value?.requestBack();
+};
 let lifeSetupOfferedTracked = false;
 const lifeSetupOfferVisible = computed(() => (
   showLifeSetupInvitation.value
@@ -1021,7 +1030,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         title="Story View Setup"
         :footer-visible="false"
         content-class="!overflow-hidden !pb-0"
-        :native-back="() => lifeSetupFlowRef?.requestBack()"
+        :native-back="requestLifeSetupBack"
       >
         <template #header>
           <MobileFullscreenHeader title="Story View Setup" layout="centered-actions">
@@ -1244,8 +1253,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :close="false"
         :dismissible="false"
         :ui="{ header: 'sr-only', content: 'app-modal-content max-h-[min(54rem,calc(100dvh-2.5rem))] w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-xl p-0 ring-0' }"
-        @close:prevent="() => lifeSetupFlowRef?.requestClose()"
-        @update:open="(val) => { if (!val) lifeSetupFlowRef?.requestClose(); }"
+        @close:prevent="requestLifeSetupClose"
+        @update:open="(val) => { if (!val) requestLifeSetupClose(); }"
       >
         <template #content>
           <LifeSetupFlow
