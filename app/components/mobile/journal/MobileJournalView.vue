@@ -160,7 +160,7 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
     </div>
 
     <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading || !monthDisclosureReady">
-      <div v-if="props.exampleEntry && props.view === 'list'" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)]">
+      <div v-if="props.exampleEntry && props.view === 'list' && props.currentMonth?.key === props.exampleEntry.date.slice(0, 7)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
         <MobileJournalDayRow
           :date-key="props.exampleEntry.date"
           :entry="props.exampleEntry"
@@ -170,7 +170,25 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
           label="Explore the example journal entry"
           @open="emit('openExample')"
         />
-        <MobileExampleGuide label="Example entry" action-label="Write today's" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
+        <MobileExampleGuide label="Example journal entry." description="Explore media and long-form writing." action-label="Write today's" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
+      </div>
+      <div v-if="props.exampleEntry && props.view === 'calendar' && props.calendarMonths.some(month => month.isCurrent)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <button
+          type="button"
+          data-journal-day
+          class="flex min-h-16 w-full items-center justify-center py-2 active:bg-[color:var(--mobile-ledger-field)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          :aria-label="`Explore example journal entry for ${exampleDateLabel}`"
+          @click="emit('openExample')"
+        >
+          <span class="flex size-11 flex-col items-center justify-center gap-0.5 rounded-md border border-[color:var(--mobile-ledger-border)] font-display text-xs font-bold text-[color:var(--mobile-ledger-heading)]" aria-hidden="true">
+            <span class="leading-none">{{ Number(props.exampleEntry.date.slice(-2)) }}</span>
+            <span class="flex items-center gap-0.5 text-[color:var(--mobile-ledger-muted)]">
+              <UIcon :name="appIcons.media" class="size-2.5" />
+              <UIcon :name="appIcons.journalEntry" class="size-2.5" />
+            </span>
+          </span>
+        </button>
+        <MobileExampleGuide label="Example journal entry." description="Explore media and long-form writing." action-label="Write today's" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
       </div>
       <div v-if="props.periodLoading || (props.view === 'calendar' && !monthDisclosureReady)" class="space-y-4" role="status" aria-live="polite">
         <span class="sr-only">Loading {{ props.periodLabel }}</span>
@@ -225,41 +243,18 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
       </template>
 
       <div v-else class="space-y-6">
-        <div v-for="month in props.calendarMonths" :key="month.key" class="space-y-3">
-          <MobileJournalCalendarMonth
-            :month="month"
-            :entries="props.entries"
-            :status-series="props.statusSeries"
-            :today="props.today"
-            :week-starts-on="props.weekStartsOn"
-            :summary-open="isMonthSummaryOpen(month.key, month.isCurrent)"
-            @open="emit('open', $event)"
-            @update:summary-open="setMonthSummaryOpen(month.key, month.isCurrent, $event)"
-          />
-          <div v-if="month.isCurrent && props.exampleEntry" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
-            <button
-              type="button"
-              data-journal-day
-              class="flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left active:bg-[color:var(--mobile-ledger-field)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              :aria-label="`Explore example journal entry for ${exampleDateLabel}`"
-              @click="emit('openExample')"
-            >
-              <span class="flex size-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border border-[color:var(--mobile-ledger-border)] font-display text-xs font-bold text-[color:var(--mobile-ledger-heading)]" aria-hidden="true">
-                <span class="leading-none">{{ Number(props.exampleEntry.date.slice(-2)) }}</span>
-                <span class="flex items-center gap-0.5 text-[color:var(--mobile-ledger-muted)]">
-                  <UIcon :name="appIcons.media" class="size-2.5" />
-                  <UIcon :name="appIcons.journalEntry" class="size-2.5" />
-                </span>
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block font-semibold text-[color:var(--mobile-ledger-heading)]">Explore an example day</span>
-                <span class="block text-xs text-[color:var(--mobile-ledger-muted)]">{{ exampleDateLabel }} · Photos and journal</span>
-              </span>
-              <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
-            </button>
-            <MobileExampleGuide label="Example entry" action-label="Write today's" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
-          </div>
-        </div>
+        <MobileJournalCalendarMonth
+          v-for="month in props.calendarMonths"
+          :key="month.key"
+          :month="month"
+          :entries="props.entries"
+          :status-series="props.statusSeries"
+          :today="props.today"
+          :week-starts-on="props.weekStartsOn"
+          :summary-open="isMonthSummaryOpen(month.key, month.isCurrent)"
+          @open="emit('open', $event)"
+          @update:summary-open="setMonthSummaryOpen(month.key, month.isCurrent, $event)"
+        />
         <MobileEmptyState v-if="!props.calendarMonths.length" icon="i-lucide-calendar-heart" title="A fresh year" description="No journal entries were captured this year." />
       </div>
     </main>

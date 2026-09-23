@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
+import { exampleResurfacingSourceDate } from '~~/lib/domain/firstLoadExamples';
 import type { Habit } from '~~/lib/domain/habits';
 import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
 import type { JournalStatusSelections } from '~~/lib/domain/journal';
@@ -16,6 +17,7 @@ import { reviewWeekLastDay } from '~~/lib/domain/weeklyReview';
 definePageMeta({ appView: 'home' });
 
 const todayKeyState = useTodayKeyState();
+const exampleTodayKey = useExampleTodayKey();
 const todayKey = todayKeyState.value;
 const { isPreview, useMobileShell } = useMobileShellRuntime();
 const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
@@ -331,7 +333,13 @@ const currentResurfacingLocallySuppressed = computed(() => {
 const visibleResurfacingExample = computed(() => {
   if (homePayload.value?.resurfacingSuppressed || currentResurfacingLocallySuppressed.value) return null;
   const examples = homePayload.value?.examples;
-  return examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
+  const card = examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
+  if (!card) return null;
+  const sourceDate = exampleResurfacingSourceDate(exampleTodayKey.value);
+  const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${sourceDate}T12:00:00Z`));
+  const key = `example-resurfacing:${exampleTodayKey.value}`;
+  return { ...card, candidateKey: key, resurfacingKey: key, sourceDate, dateLabel, headline: dateLabel };
 });
 const visibleRealResurfacingCard = computed(() => {
   if (canToggleResurfacing && hideResurfacing.value) return null;
@@ -1087,6 +1095,7 @@ const handleHabitDayClosed = () => {
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
           :example="!homePayload.resurfacing"
+          :example-date="exampleTodayKey"
           :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
@@ -1147,6 +1156,7 @@ const handleHabitDayClosed = () => {
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
           :example="!homePayload.resurfacing"
+          :example-date="exampleTodayKey"
           :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
@@ -1252,6 +1262,7 @@ const handleHabitDayClosed = () => {
               class="home-dashboard-order-resurfacing"
               :card="visibleResurfacingCard"
               :example="!homePayload.resurfacing"
+              :example-date="exampleTodayKey"
               :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
               @open-source="openResurfacingSource"
               @seen="handleResurfacingSeen"

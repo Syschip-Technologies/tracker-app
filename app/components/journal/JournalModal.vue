@@ -2184,11 +2184,11 @@ watch(
 );
 
 watch(
-  [() => props.isOpen, () => props.dateKey],
-  ([openNow, dateKey], previous) => {
+  [() => props.isOpen, () => props.dateKey, () => props.example],
+  ([openNow, dateKey, example], previous) => {
     if (!openNow) return;
-    const [previousOpen, previousDateKey] = previous ?? [false, ''];
-    if (!previousOpen || previousDateKey !== dateKey) {
+    const [previousOpen, previousDateKey, previousExample] = previous ?? [false, '', false];
+    if (!previousOpen || previousDateKey !== dateKey || previousExample !== example) {
       if (phoneSession.value && phoneSession.value.dayDate !== dateKey) {
         phoneSession.value = null;
         phoneQr.value = null;
