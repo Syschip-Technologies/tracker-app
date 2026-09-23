@@ -9,6 +9,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; details: []; free: []; retry: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
+useMobileOverlayBack(computed(() => useMobileShell.value && props.open), () => emit('close'));
 const [DefineBody, Body] = createReusableTemplate();
 const [DefineActions, Actions] = createReusableTemplate();
 
@@ -204,8 +205,8 @@ function afterLeave() {
             <UIcon :name="resourceInfo.icon" class="size-5" />
           </div>
           <div class="min-w-0">
-            <div class="truncate text-sm font-semibold text-highlighted">{{ resourceInfo.title }}</div>
-            <div class="truncate text-xs text-muted">{{ resourceInfo.allowance }}</div>
+            <div class="break-words text-sm font-semibold leading-snug text-highlighted">{{ resourceInfo.title }}</div>
+            <div class="break-words text-xs text-muted">{{ resourceInfo.allowance }}</div>
           </div>
         </div>
 
@@ -248,11 +249,13 @@ function afterLeave() {
     </div>
   </DefineBody>
   <DefineActions>
-    <div class="flex w-full flex-wrap items-center justify-end gap-2">
+    <div class="flex w-full gap-2" :class="useMobileShell ? 'flex-col items-stretch' : 'flex-wrap items-center justify-end'">
       <UButton
         v-if="context && !unavailable && !context.isPro"
         color="neutral"
         variant="outline"
+        :block="useMobileShell"
+        :class="useMobileShell ? 'min-h-11 rounded-full' : ''"
         @click="emit('free')"
       >
         {{ freeLabel }}
@@ -261,6 +264,8 @@ function afterLeave() {
         v-if="unavailable"
         icon="i-lucide-refresh-cw"
         variant="solid"
+        :block="useMobileShell"
+        :class="useMobileShell ? 'min-h-11 rounded-full' : ''"
         @click="emit('retry')"
       >
         Try again
@@ -269,12 +274,14 @@ function afterLeave() {
         v-else-if="context && !context.isPro"
         icon="i-lucide-crown"
         variant="solid"
+        :block="useMobileShell"
+        :class="useMobileShell ? 'min-h-11 rounded-full' : ''"
         @click="emit('details')"
       >
         View Pro
       </UButton>
       <UButton
-        v-if="context?.isPro"
+        v-if="context?.isPro && !useMobileShell"
         color="neutral"
         variant="outline"
         @click="emit('close')"
@@ -283,8 +290,17 @@ function afterLeave() {
       </UButton>
     </div>
   </DefineActions>
-  <MobileBottomSheet
-    v-if="useMobileShell" :open="open" :title="title" :layer="120" :avoid-tab-bar="false"
+  <UModal
+    v-if="useMobileShell" :open="open" :title="title" :close="false"
+    :ui="{
+      overlay: 'z-[120]',
+      content: 'z-[121] w-[min(calc(100vw-2rem),27rem)] max-w-none max-h-[calc(100dvh-var(--native-safe-area-top)-var(--native-safe-area-bottom)-2rem)] rounded-[var(--mobile-surface-radius)]',
+      header: 'min-w-0 p-4 pb-3',
+      wrapper: 'min-w-0 flex-1',
+      title: 'flex min-w-0 items-center gap-2 font-display text-base font-semibold leading-snug text-highlighted',
+      body: 'min-h-0 overflow-y-auto overscroll-contain px-4 py-3',
+      footer: 'p-4 pt-3'
+    }"
     @update:open="(value) => { if (!value) emit('close'); }"
     @after:leave="afterLeave"
   >
@@ -292,15 +308,16 @@ function afterLeave() {
       <UIcon
         :name="unavailable ? 'i-lucide-circle-alert' : 'i-solar-speedometer-max-linear'"
         class="size-5 shrink-0 text-warning"
+        aria-hidden="true"
       />
-      <span class="leading-none">{{ title }}</span>
+      <span class="min-w-0 break-words">{{ title }}</span>
     </template>
     <template #actions>
-      <UButton color="error" variant="soft" square icon="i-lucide-x" class="mobile-icon-button mobile-icon-button--close" aria-label="Close plan limit" @click="emit('close')" />
+      <UButton color="error" variant="soft" square icon="i-lucide-x" class="mobile-icon-button mobile-icon-button--close shrink-0" aria-label="Close plan limit" @click="emit('close')" />
     </template>
-    <Body />
-    <template #footer><Actions /></template>
-  </MobileBottomSheet>
+    <template #body><Body /></template>
+    <template v-if="!context?.isPro" #footer><Actions /></template>
+  </UModal>
   <UModal
     v-else :open="open" :title="title" :close="{ color: 'error', variant: 'ghost' }"
     :ui="{
