@@ -201,15 +201,17 @@ watch(hydratedLifeSetupCapabilities, (value) => {
 }, { immediate: true });
 const lifeSetupHasDraft = computed(() => !!lifeSetup.capabilities.value?.activeDraft);
 const hasSavedStoryItems = computed(() => phases.value.length > 0 || events.value.length > 0);
+const canStartLifeSetup = computed(() => !hasSavedStoryItems.value && !!lifeSetup.capabilities.value?.available);
+const canResumeLifeSetup = computed(() => canStartLifeSetup.value && lifeSetupHasDraft.value);
 const initialLifeSetupAvailable = computed(() => (
-  lifeSetupHasDraft.value
-  || (!!lifeSetup.capabilities.value?.available && !lifeSetupDismissed.value)
+  canResumeLifeSetup.value
+  || (canStartLifeSetup.value && !lifeSetupDismissed.value)
 ));
 const storySetupCandidate = computed(() => (
   !hasSavedStoryItems.value
   && (!birthDateReady.value || !lifeSetupDismissed.value)
 ));
-const showLifeSetupInvitation = computed(() => dataReady.value && (storySetupCandidate.value || lifeSetupHasDraft.value));
+const showLifeSetupInvitation = computed(() => dataReady.value && (storySetupCandidate.value || canResumeLifeSetup.value));
 const storyPageLoading = computed(() => (
   prefsLoading.value
   || storyLoading.value
@@ -225,7 +227,8 @@ const lifeSetupPlatform = computed(() => useMobileShell.value ? getCapacitorNati
 const trackedLifeSetupReviews = new Set<string>();
 const trackedLifeSetupStarts = new Set<string>();
 const openLifeSetup = async (): Promise<boolean> => {
-  const resume = lifeSetupHasDraft.value;
+  if (!dataReady.value || hasSavedStoryItems.value) return false;
+  const resume = canResumeLifeSetup.value;
   if (!(await lifeSetup.openFlow())) return false;
   if (!billing.status.value) void billing.fetchStatus().catch(() => undefined);
   const draftId = lifeSetup.draft.value?.id;
@@ -235,7 +238,9 @@ const openLifeSetup = async (): Promise<boolean> => {
   }
   return true;
 };
-const lifeSetupOpenError = () => lifeSetup.error.value ?? 'Please try again from Add to My Story.';
+const lifeSetupOpenError = () => hasSavedStoryItems.value
+  ? 'Life Setup is only available before adding a memory or phase.'
+  : lifeSetup.error.value ?? 'Please try again from Add to My Story.';
 const openLifeSetupWithFeedback = async () => {
   if (await openLifeSetup()) return;
   toast.add({
@@ -996,8 +1001,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :progress-mode="mobileStoryProgressMode"
         :card-accent-mode="storyCardAccentMode"
         :timeline-birth-date="birthDateForCanvas"
-        :life-setup-available="!!lifeSetup.capabilities.value?.available && !hasSavedStoryItems"
-        :life-setup-resume="lifeSetupHasDraft"
+        :life-setup-available="canStartLifeSetup"
+        :life-setup-resume="canResumeLifeSetup"
         :show-life-setup-invitation="showLifeSetupInvitation"
         :development-reset-available="developmentResetAvailable"
         :week-starts-on="weekStartsOn"
@@ -1134,7 +1139,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             <div class="mx-auto mt-4 w-full max-w-lg px-4">
               <StoryInitialSetup
                 :life-setup-available="initialLifeSetupAvailable"
-                :life-setup-resume="lifeSetupHasDraft"
+                :life-setup-resume="canResumeLifeSetup"
                 :example-visible="!!storyExample"
                 :complete="completeWebInitialSetup"
               />
@@ -1191,8 +1196,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
                   :viewport-year="storyViewportYear"
                   :viewport-date-key="storyViewportDateKey"
                   :section-mode="sectionMode"
-                  :life-setup-available="lifeSetup.capabilities.value?.available ?? false"
-                  :life-setup-resume="lifeSetupHasDraft"
+                  :life-setup-available="canStartLifeSetup"
+                  :life-setup-resume="canResumeLifeSetup"
                   :development-reset-available="developmentResetAvailable"
                   @hover-phase="hoveredPhaseId = $event"
                   @hover-month="hoveredMonthKey = $event"
