@@ -162,7 +162,6 @@ async function applyDevelopmentPlan() {
               </span>
             </div>
             <UProgress
-              v-if="usage.activeHabits.used <= usage.activeHabits.limit"
               :model-value="usage?.activeHabits ? Math.min(100, Math.round((usage.activeHabits.used / usage.activeHabits.limit) * 100)) : 0"
               size="xs"
               :color="(usage?.activeHabits?.used ?? 0) >= (usage?.activeHabits?.limit ?? 3) ? 'warning' : 'primary'"
@@ -181,7 +180,6 @@ async function applyDevelopmentPlan() {
               </span>
             </div>
             <UProgress
-              v-if="usage.storyItems.used <= usage.storyItems.limit"
               :model-value="usage?.storyItems ? Math.min(100, Math.round((usage.storyItems.used / usage.storyItems.limit) * 100)) : 0"
               size="xs"
               :color="(usage?.storyItems?.used ?? 0) >= (usage?.storyItems?.limit ?? 8) ? 'warning' : 'primary'"
@@ -200,7 +198,6 @@ async function applyDevelopmentPlan() {
               </span>
             </div>
             <UProgress
-              v-if="usage.storageBytes.totalChargedBytes <= usage.storageBytes.limitBytes"
               :model-value="usage?.storageBytes ? Math.min(100, Math.round((usage.storageBytes.totalChargedBytes / usage.storageBytes.limitBytes) * 100)) : 0"
               size="xs"
               :color="(usage?.storageBytes?.usedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? 262144000) ? 'warning' : 'primary'"
@@ -211,7 +208,7 @@ async function applyDevelopmentPlan() {
           <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between gap-3 text-xs">
               <span class="font-medium text-highlighted">Journal entries</span>
-              <span class="font-medium text-highlighted">Unlimited</span>
+              <UBadge color="success" variant="subtle" size="xs">Unlimited</UBadge>
             </div>
           </div>
         </div>

@@ -419,10 +419,13 @@ async function setReactivationEnabled(enabled: boolean) {
               >
                 <option value="checkin">Daily check-in</option>
                 <option value="resurfacing">Meaningful memory</option>
-                <option value="weekly_reflection">Weekly Review — Pro</option>
-                <option value="habit">Habit — Pro</option>
-                <option value="custom">Custom — Pro</option>
+                <optgroup label="Pro only">
+                  <option value="weekly_reflection">Weekly Review</option>
+                  <option value="habit">Habit</option>
+                  <option value="custom">Custom</option>
+                </optgroup>
               </select>
+              <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs text-muted">Weekly Review, Habit, and Custom reminders require Pro.</p>
             </div>
 
             <div v-if="formKind === 'habit'" class="space-y-1.5">
