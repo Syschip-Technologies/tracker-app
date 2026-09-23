@@ -13,6 +13,7 @@ const props = defineProps<{
   showStreakPill?: boolean;
   usePartialFill?: boolean;
   deleting?: boolean;
+  archiving?: boolean;
   example?: boolean;
   resolutionMotion?: HabitResolutionMotion;
 }>();
@@ -22,6 +23,7 @@ const emit = defineEmits<{
   chart: [habitId: string];
   edit: [habitId: string];
   delete: [habitId: string];
+  archive: [habitId: string];
   clearExample: [];
   resolutionFinished: [token: number];
 }>();
@@ -47,6 +49,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
   return [[
     { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
     { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) },
+    { label: 'Archive', icon: 'i-lucide-archive', disabled: !!props.archiving, onSelect: () => emit('archive', props.summary.habit.id) },
     {
       label: 'Delete',
       icon: 'i-lucide-trash-2',
@@ -697,8 +700,8 @@ const activeSingleDayChipClass = computed(() => {
               aria-label="Habit actions"
               class="size-7"
               :ui="menuButtonUi"
-              :loading="deleting"
-              :disabled="deleting"
+              :loading="deleting || archiving"
+              :disabled="deleting || archiving"
             />
           </UDropdownMenu>
         </div>

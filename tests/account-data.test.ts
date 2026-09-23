@@ -323,6 +323,13 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
         VALUES (?,'u1','h1','2026-01-01','boolean','at-least',0,0,?,?)`,
       args: [`c${String(index).padStart(3, '0')}`, now, now]
     })) as any, 'write');
+    await client.execute({
+      sql: 'UPDATE habits SET archive_periods_json = ? WHERE user_id = ? AND id = ?',
+      args: [JSON.stringify([{
+        startedAt: '2026-05-01T12:00:00.000Z', startDate: '2026-05-01',
+        endedAt: '2026-05-09T12:00:00.000Z', endDate: '2026-05-09'
+      }]), 'u1', 'h1']
+    });
     await client.batch(Array.from({ length: 101 }, (_, index) => ({
       sql: `INSERT INTO habit_entries(id,user_id,habit_id,entry_date,value_count,note,created_at,updated_at)
         VALUES (?,'u1','h1',?,?,?, ?,?)`,
@@ -375,6 +382,10 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(data.habits[0]?.entries.length, 101);
     assert.equal(data.habits[0]?.entries[0]?.valueCount, 0);
     assert.equal(data.habits[0]?.entries[1]?.valueCount, null);
+    assert.deepEqual(data.habits[0]?.archivePeriods, [{
+      startedAt: '2026-05-01T12:00:00.000Z', startDate: '2026-05-01',
+      endedAt: '2026-05-09T12:00:00.000Z', endDate: '2026-05-09'
+    }]);
     assert.equal(data.story.phases[0]?.endDate, null);
     assert.equal(data.story.phases[0]?.categoryUnresolved, true);
     assert.equal(data.story.events[0]?.datePrecision, 'month');

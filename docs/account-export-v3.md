@@ -36,6 +36,7 @@ The root contains:
 - `metadata`: journal status groups/options, journal tags and My Story categories, including disabled user-created definitions.
 - `journalEntries`: day identity/date, summary, journal text, color, status/tag relationships, unresolved historical references, legacy completed-habit IDs, media IDs and timestamps.
 - `habits`: each habit definition plus all configuration versions and recorded entries. Unlogged values remain `null`; recorded zero remains zero.
+  An optional `archivePeriods` array records each user-visible pause with start/end local day keys and timestamps; a null end denotes a currently archived habit. Older archives without this field remain valid.
 - `story`: phases, events and plans, including date precision, open-ended dates, categories and media relationships.
 - `media`: one record per saved media object referenced by journal or My Story content, with its archive path, original filename when known, MIME type, byte length, dimensions/duration when known, creation time, relationship links and fidelity marker.
 

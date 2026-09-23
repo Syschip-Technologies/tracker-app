@@ -15,6 +15,7 @@ import type {
 import { isSingleDayBinaryHabit, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { formatSingleDayBinaryProgressLabel, getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
+import { habitPausedOnDate } from '~~/lib/domain/habitArchive';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
 import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
@@ -34,6 +35,7 @@ definePageMeta({ appView: 'habits' });
 const HabitChartModal = defineAsyncComponent(() => import('~/components/habits/HabitChartModal.vue'));
 const HabitDayModal = defineAsyncComponent(() => import('~/components/habits/HabitDayModal.vue'));
 const DeleteHabitConfirmModal = defineAsyncComponent(() => import('~/components/habits/DeleteHabitConfirmModal.vue'));
+const ArchiveHabitConfirmModal = defineAsyncComponent(() => import('~/components/habits/ArchiveHabitConfirmModal.vue'));
 
 const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
@@ -48,6 +50,7 @@ const {
 } = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit, open: openHabitsManager } = useHabitsManager();
+const archiving = useHabitArchiving();
 const { isDemoMode } = useDemoMode();
 const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
@@ -93,6 +96,7 @@ const deleteConfirmOpen = ref(false);
 const deleteConfirmHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
 const deletedHabitId = ref<string | null>(null);
+const archivedHabitId = ref<string | null>(null);
 const dueTodaySectionEl = ref<HTMLElement | null>(null);
 const inProgressSectionEl = ref<HTMLElement | null>(null);
 const completedSectionEl = ref<HTMLElement | null>(null);
@@ -106,8 +110,9 @@ const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractio
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
+const archivedHabitCount = computed(() => (habits.value || []).filter((habit) => !!habit.archivedAt).length);
 const habitsExample = computed(() => (
-  activeHabits.value.length === 0 && !examplesDismissed.value.habits
+  activeHabits.value.length === 0 && archivedHabitCount.value === 0 && !examplesDismissed.value.habits
     ? FIRST_LOAD_EXAMPLES.habits
     : null
 ));
@@ -201,6 +206,7 @@ const exampleHabit = computed<Habit>(() => {
     createdAt: now,
     updatedAt: now,
     archivedAt: null,
+    archivePeriods: [],
     hasEntries: true,
     currentConfig: {
       id: 'example-habit-config',
@@ -767,7 +773,7 @@ function markerVisualForDay(
     && dateKey < habit.startDate
     && dateKey >= currentBounds.start
     && dateKey <= todayKey.value;
-  const isInactive = (!canBackfillCurrentCadenceWindow && dateKey < habit.startDate) || !!(habit.endDate && dateKey > habit.endDate);
+  const isInactive = (!canBackfillCurrentCadenceWindow && dateKey < habit.startDate) || !!(habit.endDate && dateKey > habit.endDate) || habitPausedOnDate(habit, dateKey);
   const isFuture = dateKey > todayKey.value;
   const { actual, required } = dayActualAndRequired(dayHabit, entry);
   const progressTokens = compactProgressTokensForHabit(dayHabit, actual, required, hasReport);
@@ -1723,6 +1729,18 @@ function progressForDate(card: HabitCardSummary, dateKey: string | null) {
   }
 }
 
+function queueArchive(habitId: string) {
+  const habit = activeHabitsById.value[habitId];
+  if (!habit) return;
+  archivedHabitId.value = null;
+  archiving.request(habit);
+}
+
+async function confirmArchiveHabit() {
+  const id = await archiving.confirm();
+  if (id) archivedHabitId.value = id;
+}
+
 function clearWebHabitResolution(habitId: string, token: number) {
   const transition = webHabitResolutionTransitions.value[habitId]
   const motion = habitResolutionMotions.value[habitId]
@@ -1836,6 +1854,8 @@ onBeforeUnmount(() => {
       <MobileHabitsView
         :sections="sectionCards"
         :deleted-habit-id="deletedHabitId"
+        :archived-habit-id="archivedHabitId"
+        :archived-count="archivedHabitCount"
         :ordered-cards="snapshotCards"
         :divide-into-sections="mobileHabitsDivideIntoSections"
         :status-counts="bannerPills"
@@ -1860,6 +1880,7 @@ onBeforeUnmount(() => {
         @prefetch-older-periods="prefetchOlderMobileHabitPeriods"
         @reset-history="resetMobileHabitHistory"
         @delete="queueDelete"
+        @archive="queueArchive"
       />
       <template #fallback>
         <MobileHabitsView
@@ -1992,17 +2013,26 @@ onBeforeUnmount(() => {
           <div class="flex flex-col items-center space-y-5 text-center">
             <div class="space-y-2">
               <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
-                Create your first habit.
+                {{ archivedHabitCount ? 'All your habits are archived.' : 'Create your first habit.' }}
               </h2>
               <p class="max-w-md text-sm leading-relaxed text-toned">
-                Add one repeatable action to start tracking progress.
+                {{ archivedHabitCount ? 'Your history is safe. Restore a habit from Manage habits, or start a new one.' : 'Add one repeatable action to start tracking progress.' }}
               </p>
             </div>
 
             <AppButton
+              v-if="archivedHabitCount"
+              label="Manage habits"
+              icon="i-lucide-list"
+              size="lg"
+              class="w-fit shrink-0 px-5"
+              @click="openHabitsManager()"
+            />
+            <AppButton
               label="Add Habit"
               icon="i-lucide-plus"
               size="lg"
+              :tone="archivedHabitCount ? 'secondary' : 'primary'"
               class="w-fit shrink-0 px-5"
               @click="openCreate()"
             />
@@ -2113,11 +2143,13 @@ onBeforeUnmount(() => {
               :show-streak-pill="habitsShowStreakPill"
               :use-partial-fill="habitsUsePartialFill"
               :deleting="deletingId === card.habit.id"
+              :archiving="archiving.pending.value && archiving.candidate.value?.id === card.habit.id"
               :resolution-motion="habitResolutionMotions[card.habit.id]"
               @open="openTodayModal"
               @chart="openChart"
               @edit="editHabit"
               @delete="queueDelete"
+              @archive="queueArchive"
               @resolution-finished="clearWebHabitResolution(card.habit.id, $event)"
             />
           </div>
@@ -2165,11 +2197,13 @@ onBeforeUnmount(() => {
                 :show-streak-pill="habitsShowStreakPill"
                 :use-partial-fill="habitsUsePartialFill"
                 :deleting="deletingId === card.habit.id"
+                :archiving="archiving.pending.value && archiving.candidate.value?.id === card.habit.id"
                 :resolution-motion="habitResolutionMotions[card.habit.id]"
                 @open="openTodayModal"
                 @chart="openChart"
                 @edit="editHabit"
                 @delete="queueDelete"
+                @archive="queueArchive"
                 @resolution-finished="clearWebHabitResolution(card.habit.id, $event)"
               />
             </div>
@@ -2179,6 +2213,11 @@ onBeforeUnmount(() => {
     </div>
 
     <ClientOnly>
+      <ArchiveHabitConfirmModal
+        :open="archiving.open.value" :habit="archiving.candidate.value"
+        :loading="archiving.pending.value" :error="archiving.error.value"
+        @close="archiving.dismiss" @confirm="confirmArchiveHabit"
+      />
       <DeleteHabitConfirmModal
         v-if="deleteConfirmOpen || !!deleteConfirmHabit"
         v-model:open="deleteConfirmOpen"

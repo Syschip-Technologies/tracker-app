@@ -165,20 +165,21 @@ const sheetUi = computed(() => {
             />
           </div>
           <div
-            v-if="props.title || props.description || $slots.actions"
+            v-if="props.title || $slots.title || props.description || $slots.actions"
             class="relative w-full min-w-0 max-w-full px-[var(--mobile-page-x)] pb-3 pt-2"
           >
             <div class="flex min-h-9 items-center gap-3" :class="props.centerTitle ? 'justify-center' : ''">
               <div class="min-w-0 flex-1" :class="props.centerTitle ? 'text-center' : ''">
                 <h2
-                  v-if="props.title"
+                  v-if="props.title || $slots.title"
                   class="font-display text-base font-extrabold"
                   :class="[
+                    $slots.title ? 'flex items-center gap-2' : '',
                     props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-text)]' : 'text-[color:var(--mobile-ledger-heading)]',
-                    props.centerTitle ? 'text-center' : ''
+                    props.centerTitle ? 'justify-center text-center' : ''
                   ]"
                 >
-                  {{ props.title }}
+                  <slot name="title">{{ props.title }}</slot>
                 </h2>
                 <p
                   v-if="props.description"

@@ -32,6 +32,7 @@ const emit = defineEmits<{
   log: [payload: { habitId: string; dateKey: string }]
   edit: [habitId: string]
   delete: [habitId: string]
+  archive: [habitId: string]
   loadOlder: []
   navigateOlder: []
   prefetchOlder: []
@@ -41,7 +42,7 @@ const emit = defineEmits<{
 
 const activeTab = ref<'progress' | 'chart'>('progress')
 const actionMenuOpen = ref(false)
-const pendingHeaderAction = ref<'edit' | 'delete' | null>(null)
+const pendingHeaderAction = ref<'edit' | 'archive' | 'delete' | null>(null)
 const todayKey = useTodayKeyState()
 const selectedKey = ref<string | null>(null)
 const pendingOlderPeriodStart = ref<string | null>(null)
@@ -213,7 +214,7 @@ function logSelected() {
   if (props.summary) emit('log', { habitId: props.summary.habit.id, dateKey: selectedDateKey.value })
 }
 
-async function dispatchHeaderAction(action: 'edit' | 'delete') {
+async function dispatchHeaderAction(action: 'edit' | 'archive' | 'delete') {
   if (pendingHeaderAction.value || !props.summary) return
 
   pendingHeaderAction.value = action
@@ -228,6 +229,7 @@ async function dispatchHeaderAction(action: 'edit' | 'delete') {
   pendingHeaderAction.value = null
   if (!habitId || !pendingAction) return
   if (pendingAction === 'edit') emit('edit', habitId)
+  else if (pendingAction === 'archive') emit('archive', habitId)
   else emit('delete', habitId)
 }
 
@@ -236,6 +238,11 @@ const headerActionItems = computed(() => [[
     label: 'Edit habit',
     icon: 'i-lucide-pencil',
     onSelect: () => { void dispatchHeaderAction('edit') }
+  },
+  {
+    label: 'Archive habit',
+    icon: 'i-lucide-archive',
+    onSelect: () => { void dispatchHeaderAction('archive') }
   },
   {
     label: 'Delete habit',

@@ -19,14 +19,46 @@ const [DefineActions, Actions] = createReusableTemplate();
 const analytics = useAnalytics();
 const trigger = computed(() => props.trigger ?? (props.reason ? 'contextual' : 'acquisition'));
 let viewed = false;
-const reasonMessage = computed(() => {
+const usageLimits = computed(() => {
   const usage = status.value?.usage;
-  if (!usage) return null;
-  if (props.reason === 'active_habits') return `${usage.activeHabits.used} / ${usage.activeHabits.limit} active habits used — Pro gives you room for more.`;
-  if (props.reason === 'story_items') return `${usage.storyItems.used} / ${usage.storyItems.limit} story items used — Pro makes room for more memories and phases.`;
-  if (props.reason === 'storage_bytes') return 'Your media storage is full. Pro includes 10 GB.';
-  if (props.reason === 'reminder_schedules') return 'Custom, Weekly Review, and per-habit reminders require Pro. Free includes one daily check-in.';
-  return null;
+  if (!usage) return [];
+
+  const formatBytes = (bytes: number) => {
+    if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
+    return `${Math.ceil(bytes / 1_000_000)} MB`;
+  };
+
+  const habitsAtLimit = usage.activeHabits.used >= usage.activeHabits.limit;
+  const storyAtLimit = usage.storyItems.used >= usage.storyItems.limit;
+  const storageAtLimit = usage.storageBytes.totalChargedBytes >= usage.storageBytes.limitBytes;
+  const remindersAtLimit = usage.reminderSchedules.accountSchedulesUsed >= usage.reminderSchedules.accountSchedulesLimit;
+
+  return [
+    {
+      label: 'Active habits',
+      icon: 'i-lucide-circle-check-big',
+      used: `${usage.activeHabits.used} / ${usage.activeHabits.limit}`,
+      isAtOrNear: habitsAtLimit || usage.activeHabits.isApproachingQuota || props.reason === 'active_habits',
+    },
+    {
+      label: 'Story items',
+      icon: 'i-lucide-milestone',
+      used: `${usage.storyItems.used} / ${usage.storyItems.limit}`,
+      isAtOrNear: storyAtLimit || usage.storyItems.isApproachingQuota || props.reason === 'story_items',
+    },
+    {
+      label: 'Media storage',
+      icon: 'i-lucide-image',
+      used: `${formatBytes(usage.storageBytes.totalChargedBytes)} / ${formatBytes(usage.storageBytes.limitBytes)}`,
+      isAtOrNear: storageAtLimit || usage.storageBytes.isApproachingQuota || props.reason === 'storage_bytes',
+    },
+    {
+      label: 'Reminders',
+      icon: 'i-lucide-bell',
+      used: `${usage.reminderSchedules.accountSchedulesUsed} / ${usage.reminderSchedules.accountSchedulesLimit}`,
+      isAtOrNear: remindersAtLimit || props.reason === 'reminder_schedules',
+    },
+  ];
 });
 function dismiss() {
   analytics.capture('paywall_dismissed', { trigger: trigger.value,
@@ -68,69 +100,116 @@ async function complete(action: () => Promise<unknown>) {
 
 <template>
   <DefineContent>
-    <div class="space-y-5">
-      <p v-if="reasonMessage" class="rounded-lg px-3 py-2.5 text-sm bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)]">{{ reasonMessage }}</p>
-      <p class="text-sm text-muted">More room for habits, story, and media — with all your history intact.</p>
-      <div v-if="isCatalogLoading || (!status && isLoading)" class="space-y-3" role="status" aria-label="Loading your plan and subscription prices">
-        <USkeleton class="h-24 w-full" /><USkeleton class="h-24 w-full" />
+    <div class="space-y-4">
+      <!-- Subsection: Current Limits (shows all relevant limits, warning color on at/near limit, normal on others) -->
+      <div v-if="usageLimits.length" class="space-y-2 rounded-xl border border-default/60 bg-default/40 p-3.5">
+        <div class="flex items-center justify-between text-xs font-semibold text-highlighted">
+          <span class="flex items-center gap-1.5">
+            <UIcon name="i-solar-speedometer-max-linear" class="size-4 text-warning" />
+            <span>Plan usage limits</span>
+          </span>
+          <span class="text-[11px] font-normal text-muted">Pro unlocks all limits</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <div
+            v-for="item in usageLimits"
+            :key="item.label"
+            class="flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs"
+            :class="item.isAtOrNear ? 'border-warning/30 bg-warning/5' : 'border-default/40 bg-default/30'"
+          >
+            <div class="flex items-center gap-1.5 min-w-0">
+              <UIcon :name="item.icon" class="size-3.5 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
+              <span class="truncate" :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
+            </div>
+            <span
+              class="font-display font-semibold tabular-nums shrink-0 ml-1.5"
+              :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
+            >
+              {{ item.used }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subsection: Subscription Plans -->
+      <div v-if="isCatalogLoading || (!status && isLoading)" class="space-y-3" role="status" aria-label="Loading subscription prices">
+        <USkeleton class="h-20 w-full rounded-xl" /><USkeleton class="h-20 w-full rounded-xl" />
       </div>
       <p v-else-if="!status" class="text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
-      <p v-else-if="!purchaseEnabled && !isPro" class="text-sm text-muted">Upgrading is not available on this platform yet. You can continue with Free and manage your space in the app.</p>
-      <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-3" :disabled="busy">
-        <legend class="mb-2 text-sm font-semibold">Choose a subscription</legend>
+      <p v-else-if="!purchaseEnabled && !isPro" class="text-sm text-muted">Upgrading is not available on this platform yet. You can continue with Free.</p>
+      <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
+        <legend class="sr-only">Choose a subscription</legend>
         <label
           v-for="offer in offers" :key="offer.cadence"
-          class="flex min-h-16 cursor-pointer items-start gap-3 rounded-xl border border-default p-4"
-          :class="cadence === offer.cadence ? 'bg-elevated' : 'bg-default'">
+          class="flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border border-default p-3.5 transition-colors"
+          :class="cadence === offer.cadence ? 'border-primary/50 bg-elevated shadow-xs' : 'bg-default/50 hover:bg-default'">
           <input v-model="cadence" type="radio" name="billing-cadence" :value="offer.cadence" class="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--ui-primary)]">
-          <span class="min-w-0 space-y-1">
-            <span class="block font-semibold">{{ offer.cadence === 'annual' ? 'Annual' : 'Monthly' }}</span>
-            <span class="block text-lg font-semibold break-words">{{ offer.price }} / {{ offer.cadence === 'annual' ? 'year' : 'month' }}</span>
-            <span v-if="offer.trial" class="block text-sm text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
+          <span class="min-w-0 flex-1 space-y-0.5">
+            <span class="flex items-center justify-between">
+              <span class="font-semibold text-highlighted text-sm">{{ offer.cadence === 'annual' ? 'Annual plan' : 'Monthly plan' }}</span>
+              <UBadge v-if="offer.cadence === 'annual'" color="primary" variant="subtle" size="xs">Best value</UBadge>
+            </span>
+            <span class="block text-base font-bold text-highlighted font-display break-words">{{ offer.price }} / {{ offer.cadence === 'annual' ? 'year' : 'month' }}</span>
+            <span v-if="offer.trial" class="block text-xs text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
           </span>
         </label>
       </fieldset>
+
+      <!-- Subsection: What's included with Pro -->
+      <div class="space-y-1.5 rounded-xl border border-default/50 bg-default/30 p-3">
+        <div class="text-xs font-semibold text-highlighted pb-1">Included with Pro</div>
+        <div class="space-y-1.5 text-xs text-muted">
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-3.5 shrink-0 text-primary" />
+            <span>More active habits, memories, and phases</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-3.5 shrink-0 text-primary" />
+            <span>10 GB cloud storage for photos, videos and previews</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-3.5 shrink-0 text-primary" />
+            <span>Custom, per-habit, and Weekly Review reminders</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
-        <div class="flex items-center gap-2.5 text-sm">
-          <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-          <span>More active habits, memories and phases</span>
+        <div class="space-y-1 rounded-lg border border-default/40 bg-muted/20 px-3 py-2">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between gap-2 text-xs font-medium text-muted transition-colors hover:text-default"
+            @click="whatsFreeOpen = !whatsFreeOpen"
+          >
+            <span>What stays Free?</span>
+            <UIcon
+              :name="whatsFreeOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+              class="size-3.5 shrink-0 text-muted"
+            />
+          </button>
+          <p v-show="whatsFreeOpen" class="text-xs text-muted leading-relaxed pt-1">
+            Unlimited text journaling, reading & exporting history, 3 active habits, 8 memories/phases, 250 MB media, and 1 daily check-in. Downgrading never removes existing data.
+          </p>
         </div>
-        <div class="flex items-center gap-2.5 text-sm">
-          <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-          <span>10 GB for photos, videos and previews</span>
+
+        <p v-if="selected && !isPro" class="text-[11px] text-muted">
+          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.
+        </p>
+        <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
+
+        <!-- Terms and Privacy moved to the right -->
+        <div class="flex flex-wrap justify-end gap-3.5 border-t border-default/40 pt-2 text-xs text-muted">
+          <NuxtLink to="/terms" class="underline underline-offset-2 hover:text-default transition-colors">Terms of Service</NuxtLink>
+          <NuxtLink to="/privacy" class="underline underline-offset-2 hover:text-default transition-colors">Privacy Policy</NuxtLink>
         </div>
-        <div class="flex items-center gap-2.5 text-sm">
-          <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-          <span>Custom, per-habit, and Weekly Review reminders</span>
-        </div>
-      </div>
-      <div class="space-y-1 border-t border-default/40 pt-1">
-        <button
-          type="button"
-          class="flex w-full items-center justify-between gap-2 rounded py-1 text-sm font-medium text-muted transition-colors hover:text-default"
-          @click="whatsFreeOpen = !whatsFreeOpen"
-        >
-          What stays Free?
-          <UIcon
-            :name="whatsFreeOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-            class="size-4 shrink-0 text-muted"
-          />
-        </button>
-        <p v-show="whatsFreeOpen" class="text-sm text-muted leading-6">Unlimited text journaling and history export, basic resurfacing, 3 active habits, 8 memories and phases, 250 MB media, and one daily check-in. Downgrading never removes your data or stops habit logging.</p>
-      </div>
-      <p v-if="selected && !isPro" class="text-sm text-muted">
-        {{ selected.trial ? 'A payment method or store confirmation is required for the trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled. Cancelling keeps access until the period ends.
-      </p>
-      <p v-if="error" role="status" class="text-sm text-muted">{{ error }}</p>
-      <div class="flex flex-wrap gap-4 border-t border-default/40 pt-3 text-sm text-muted">
-        <NuxtLink to="/terms" class="underline underline-offset-2 hover:text-default transition-colors">Terms</NuxtLink><NuxtLink to="/privacy" class="underline underline-offset-2 hover:text-default transition-colors">Privacy</NuxtLink>
       </div>
     </div>
   </DefineContent>
   <DefineActions>
     <div class="w-full space-y-3">
       <UButton
-        v-if="!isPro && !pendingPurchase && purchaseEnabled" block size="lg" :loading="isPurchasing"
+        v-if="!isPro && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
         :disabled="!canPurchase || !selected" @click="complete(() => purchase(cadence))">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
@@ -145,7 +224,9 @@ async function complete(action: () => Promise<unknown>) {
         <UButton v-if="purchaseEnabled && !offers.length && !isPro && !isCatalogLoading" color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <UButton color="neutral" variant="ghost" @click="dismiss">{{ trigger === 'acquisition' ? 'Continue with Free' : trigger === 'contextual' ? 'Back to options' : 'Close' }}</UButton>
+        <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" @click="dismiss">
+          {{ trigger === 'acquisition' ? 'Continue with Free' : trigger === 'contextual' ? 'Back to options' : 'Close' }}
+        </UButton>
         <UButton
           v-if="purchaseEnabled || pendingPurchase || sources.length"
           color="neutral" variant="ghost" :loading="isRestoring" :disabled="busy"
@@ -162,6 +243,12 @@ async function complete(action: () => Promise<unknown>) {
   <UModal
     v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-lg', body: 'p-5', footer: 'p-4' }"
     @update:open="(value) => { if (!value) dismiss(); }">
+    <template #header>
+      <div class="flex w-full items-center justify-center gap-2 text-highlighted">
+        <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
+        <span class="font-display text-base font-semibold">All My Days Pro</span>
+      </div>
+    </template>
     <template #body><Content /></template><template #footer><Actions /></template>
   </UModal>
 </template>

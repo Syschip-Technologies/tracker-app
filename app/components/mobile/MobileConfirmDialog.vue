@@ -35,7 +35,7 @@ const emit = defineEmits<{ confirm: [] }>()
         <UButton color="neutral" variant="outline" size="md" block class="min-h-11 justify-center rounded-full" :disabled="loading" @click="open = false">
           Cancel
         </UButton>
-        <UButton :color="confirmColor" variant="solid" size="md" block class="min-h-11 justify-center rounded-full" :icon="confirmIcon" :loading="loading" @click="emit('confirm')">
+        <UButton :color="confirmColor" variant="solid" size="md" block class="min-h-11 justify-center rounded-full" :icon="confirmIcon" :loading="loading" :disabled="loading" @click="emit('confirm')">
           {{ confirmLabel }}
         </UButton>
       </div>

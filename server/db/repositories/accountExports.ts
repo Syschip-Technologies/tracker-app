@@ -352,6 +352,7 @@ function mapHabitBase(row: typeof habits.$inferSelect) {
   return exportHabitBaseSchema.parse({
     id: row.id, title: row.title, description: row.description, startDate: row.startDate,
     endDate: row.endDate, completedAt: row.completedAt, archivedAt: row.archivedAt,
+    archivePeriods: parseStoredJson(row.archivePeriodsJson, `habit:${row.id}:archive-periods`),
     missedEntryMode: row.missedEntryMode, order: row.sortOrder, currentConfigId: row.currentConfigId,
     createdAt: row.createdAt, updatedAt: row.updatedAt
   });

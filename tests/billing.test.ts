@@ -14,7 +14,9 @@ import { syncBillingRuntimeProjection, claimEntitlementRefresh, saveBillingEntit
   getBillingEntitlement, getOrCreateBillingCustomer, insertWebhookInboxEvent, recordAcquisitionOffer,
   claimAcquisitionOffer, claimClientBillingRefresh, claimWebhookInboxEvent } from '../server/db/repositories/billing';
 import { setDevelopmentBillingPlan } from '../server/db/repositories/billingDevelopment';
-import { createHabit, updateHabit } from '../server/db/repositories/habits';
+import { createHabit, createHabitEntryWithOutcome, getHabit, updateHabit } from '../server/db/repositories/habits';
+import { getHabitPeriodStatus } from '../lib/domain/habitProgress';
+import { getHabitStreak } from '../lib/domain/homeHabits';
 import { createEvent, createPhase } from '../server/db/repositories/story';
 import { createReminderSchedule, ensureReminderAccountSettings, updateReminderSchedule,
   updateReminderAccountSettings, listReminderSchedules } from '../server/db/repositories/reminders';
@@ -555,6 +557,78 @@ test('downgrade preserves over-quota habits and allows edits and archiving', asy
   } finally { db.close(); }
 });
 
+test('archive and restore are idempotent, retain history, and reject reports while archived', async () => {
+  const db = await setup();
+  try {
+    const created = await createHabit('u', habit('Pause safely'));
+    const today = new Date().toISOString().slice(0, 10);
+    await createHabitEntryWithOutcome('u', created.id, { entryDate: today, valueCount: 1 });
+    const archived = await updateHabit('u', created.id, { archivedAt: new Date().toISOString(), lifecycleDate: today });
+    assert.ok(archived?.archivedAt);
+    assert.equal(archived?.archivePeriods.length, 1);
+    assert.equal(archived?.archivePeriods[0]?.startDate, today);
+    await updateHabit('u', created.id, { archivedAt: new Date().toISOString(), lifecycleDate: today });
+    assert.equal((await getHabit('u', created.id))?.archivePeriods.length, 1);
+    await assert.rejects(createHabitEntryWithOutcome('u', created.id, { entryDate: today, valueCount: 0 }),
+      (error: any) => error.statusCode === 409);
+    const restored = await updateHabit('u', created.id, { archivedAt: null, lifecycleDate: today });
+    assert.equal(restored?.archivedAt, null);
+    assert.equal(restored?.archivePeriods[0]?.endDate, today);
+    await updateHabit('u', created.id, { archivedAt: null, lifecycleDate: today });
+    assert.equal((await getHabit('u', created.id))?.archivePeriods.length, 1);
+    await createHabitEntryWithOutcome('u', created.id, { entryDate: today, valueCount: 1 });
+  } finally { db.close(); }
+});
+
+test('archive migration backfills legacy habits and blocks reports on paused dates', async () => {
+  const client = createClient({ url: ':memory:' });
+  try {
+    await client.execute(expectedSchema.habits.createSql.replace(/,\s*archive_periods_json TEXT NOT NULL DEFAULT '\[\]'/, ''));
+    await client.execute(expectedSchema.habit_entries.createSql);
+    await client.execute({
+      sql: `INSERT INTO habits(id, title, start_date, archived_at, created_at, updated_at, user_id)
+        VALUES ('h', 'Legacy', '2026-01-01', '2026-01-04T12:00:00.000Z', '2026-01-01', '2026-01-04', 'u')`,
+      args: []
+    });
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0041_habit_archive_periods.sql'), 'utf8'
+    ));
+    const row = await client.execute("SELECT archive_periods_json AS periods FROM habits WHERE id = 'h'");
+    assert.deepEqual(JSON.parse(String(row.rows[0]?.periods)), [{
+      startedAt: '2026-01-04T12:00:00.000Z', startDate: '2026-01-04', endedAt: null, endDate: null
+    }]);
+    await assert.rejects(client.execute(`INSERT INTO habit_entries
+      (id, user_id, habit_id, entry_date, created_at, updated_at)
+      VALUES ('blocked', 'u', 'h', '2026-01-05', '2026-01-05', '2026-01-05')`), /habit_archived/);
+    await client.execute(`UPDATE habits SET archived_at = NULL, archive_periods_json =
+      json_set(archive_periods_json, '$[0].endedAt', '2026-01-09T12:00:00.000Z', '$[0].endDate', '2026-01-09')
+      WHERE id = 'h'`);
+    await assert.rejects(client.execute(`INSERT INTO habit_entries
+      (id, user_id, habit_id, entry_date, created_at, updated_at)
+      VALUES ('paused', 'u', 'h', '2026-01-05', '2026-01-05', '2026-01-05')`), /habit_archived/);
+    await client.execute(`INSERT INTO habit_entries
+      (id, user_id, habit_id, entry_date, created_at, updated_at)
+      VALUES ('resumed', 'u', 'h', '2026-01-09', '2026-01-09', '2026-01-09')`);
+  } finally { client.close(); }
+});
+
+test('paused habit days and crossing periods do not become missed progress after restoration', async () => {
+  const db = await setup();
+  try {
+    const created = await createHabit('u', habit('History stays'));
+    const restored = { ...created, archivePeriods: [{
+      startedAt: '2026-01-04T12:00:00.000Z', startDate: '2026-01-04',
+      endedAt: '2026-01-09T12:00:00.000Z', endDate: '2026-01-09'
+    }] };
+    assert.equal(getHabitPeriodStatus(restored, [], '2026-01-05').required, null);
+    assert.equal(getHabitPeriodStatus(restored, [], '2026-01-09').required, 1);
+    assert.equal(getHabitStreak(restored, [
+      { entryDate: '2026-01-03', valueCount: 1 },
+      { entryDate: '2026-01-09', valueCount: 1 }
+    ] as any, '2026-01-09'), 1);
+  } finally { db.close(); }
+});
+
 test('development plan override is account-scoped, reversible, and drives quota enforcement', async () => {
   const db = await setup();
   try {
@@ -610,7 +684,11 @@ test('habit reactivation uses the app transport and rolls optimistic state back 
     api.items.value = [{ id: 'archived', archivedAt: '2026-09-01T00:00:00.000Z' } as any];
     await assert.rejects(api.setArchived('archived', null), error => error === quotaError);
     assert.equal(api.items.value[0]!.archivedAt, '2026-09-01T00:00:00.000Z');
-    assert.deepEqual(requests, [{ url: '/api/habits/archived', options: { method: 'PUT', body: { archivedAt: null } } }]);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0]?.url, '/api/habits/archived');
+    assert.equal(requests[0]?.options.method, 'PUT');
+    assert.equal(requests[0]?.options.body.archivedAt, null);
+    assert.match(requests[0]?.options.body.lifecycleDate, /^\d{4}-\d{2}-\d{2}$/);
   } finally {
     for (const name of names) globals[name] = previous.get(name);
   }

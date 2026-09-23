@@ -454,7 +454,7 @@ const journalControlsStyle = computed(() => ({
                 size="md"
                 @click="openOptionsModal"
               >
-                <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" :class="[menuIconClass, { 'animate-[spin_0.8s_linear_infinite]': optionsLaunchPending }]" />
+                <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" :class="[menuIconClass, { 'animate-spin motion-reduce:animate-none': optionsLaunchPending }]" />
                 <span class="text-sm font-medium">Settings</span>
               </UButton>
               <UButton

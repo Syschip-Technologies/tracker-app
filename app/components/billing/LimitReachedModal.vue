@@ -13,43 +13,123 @@ const [DefineBody, Body] = createReusableTemplate();
 const [DefineActions, Actions] = createReusableTemplate();
 
 const isMedia = computed(() => props.context?.resource === 'storage_bytes');
-const reduction = computed(() => props.context
-  ? Math.max(0, props.context.used + props.context.requestedDelta - props.context.limit)
-  : 0);
+
 const title = computed(() => {
-  if (props.unavailable) return 'Could not check your plan';
-  if (props.context?.isPro) return 'No room left on this account';
-  if (props.context?.action === 'create_habit' || props.context?.action === 'restore_habit') return 'Active habit limit reached';
-  if (props.context?.action === 'guided_story') return 'Too many items selected';
-  if (props.context?.resource === 'story_items') return 'Story limit reached';
-  if (isMedia.value) return 'Not enough storage for this upload';
-  if (props.context?.action === 'advanced_reminder') return 'This reminder type requires Pro';
-  return 'Reminder limit reached';
+  if (props.unavailable) return 'Plan check unavailable';
+  return 'Plan limit reached';
 });
-const quantity = computed(() => {
-  if (!props.context) return null;
-  const { used, limit } = props.context;
-  if (isMedia.value) {
-    const format = (bytes: number) => bytes >= 1_000_000_000
-      ? `${(bytes / 1_000_000_000).toFixed(1)} GB` : `${Math.ceil(bytes / 1_000_000)} MB`;
-    return `${format(used)} used of ${format(limit)}`;
+
+const resourceInfo = computed(() => {
+  if (!props.context) {
+    return {
+      icon: 'i-lucide-alert-circle',
+      title: 'Plan limit',
+      allowance: 'Free plan',
+      ratio: '—',
+      statusLabel: 'At limit',
+      isAboveLimit: false
+    };
   }
-  if (props.context.action === 'advanced_reminder') return null;
-  const noun = props.context.resource === 'active_habits' ? 'active habits'
-    : props.context.resource === 'story_items' ? 'memories and phases' : 'reminders';
-  return `${used} / ${limit} ${noun}`;
+
+  const { resource, action, used, limit } = props.context;
+
+  if (resource === 'active_habits') {
+    const isAbove = used > limit;
+    return {
+      icon: 'i-lucide-circle-check-big',
+      title: 'Active habits',
+      allowance: `Free plan includes ${limit}`,
+      ratio: `${used} / ${limit}`,
+      statusLabel: isAbove ? 'Above limit' : 'At limit',
+      isAboveLimit: isAbove
+    };
+  }
+
+  if (resource === 'story_items') {
+    const isAbove = used > limit;
+    return {
+      icon: 'i-lucide-milestone',
+      title: 'Story items',
+      allowance: `Free plan includes ${limit}`,
+      ratio: `${used} / ${limit}`,
+      statusLabel: isAbove ? 'Above limit' : 'At limit',
+      isAboveLimit: isAbove
+    };
+  }
+
+  if (resource === 'storage_bytes') {
+    const formatBytes = (bytes: number) => {
+      if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
+      return `${Math.ceil(bytes / 1_000_000)} MB`;
+    };
+    const isAbove = used > limit;
+    return {
+      icon: 'i-lucide-image',
+      title: 'Media storage',
+      allowance: `Free plan includes ${formatBytes(limit)}`,
+      ratio: `${formatBytes(used)} / ${formatBytes(limit)}`,
+      statusLabel: isAbove ? 'Above limit' : 'At limit',
+      isAboveLimit: isAbove
+    };
+  }
+
+  if (action === 'advanced_reminder') {
+    return {
+      icon: 'i-lucide-bell',
+      title: 'Reminder schedules',
+      allowance: 'Free plan includes 1 daily check-in',
+      ratio: 'Pro',
+      statusLabel: 'At limit',
+      isAboveLimit: false
+    };
+  }
+
+  const isAbove = used > limit;
+  return {
+    icon: 'i-lucide-bell',
+    title: 'Reminder schedules',
+    allowance: `Free plan includes ${limit}`,
+    ratio: `${used} / ${limit}`,
+    statusLabel: isAbove ? 'Above limit' : 'At limit',
+    isAboveLimit: isAbove
+  };
 });
+
 const description = computed(() => {
-  if (props.unavailable) return 'Your plan could not be verified. Your work is safe — try again once your connection is stable.';
+  if (props.unavailable) {
+    return 'Could not verify your plan. Your work is safe — please try again in a moment.';
+  }
   if (!props.context) return '';
-  if (props.context.isPro) return 'Remove or archive an existing item to make room.';
-  if (props.context.resource === 'active_habits') return `Archive ${reduction.value} ${reduction.value === 1 ? 'habit' : 'habits'} to free a slot, or upgrade to Pro for more. Your history isn't affected.`;
-  if (props.context.action === 'guided_story') return `Your selection is over the limit by ${reduction.value}. Remove some items or upgrade to Pro. Your proposals stay in review while you decide.`;
-  if (props.context.resource === 'story_items') return 'Memories and phases share a combined limit. Upgrade to Pro to add more to your story.';
-  if (isMedia.value) return 'All media — photos, videos, and thumbnails — counts toward your storage. Pro includes 10 GB.';
-  if (props.context.action === 'advanced_reminder') return 'Custom, Weekly Review, and per-habit reminders are available on Pro. Free includes one daily check-in.';
-  return 'You have reached the reminder limit on Free. Upgrade to Pro for more, or remove an existing reminder.';
+
+  if (props.context.isPro) {
+    return 'This account has reached its capacity limit. Archive or delete items to make space.';
+  }
+
+  const { resource, action } = props.context;
+
+  if (resource === 'active_habits') {
+    return 'Free includes 3 active habits. Upgrade to Pro for unlimited habits, or archive inactive ones to make room.';
+  }
+
+  if (action === 'guided_story') {
+    return 'Your selection exceeds the Free plan allowance. Upgrade to Pro to import everything, or choose fewer items.';
+  }
+
+  if (resource === 'story_items') {
+    return 'Free includes 8 memories and phases. Upgrade to Pro for more, or remove earlier items.';
+  }
+
+  if (resource === 'storage_bytes') {
+    return 'Free includes 250 MB of media storage. Upgrade to Pro for 10 GB, or delete existing media to free space.';
+  }
+
+  if (action === 'advanced_reminder') {
+    return 'Custom, Weekly Review, and per-habit reminders require Pro. Free includes one daily check-in.';
+  }
+
+  return 'Free includes one reminder schedule. Upgrade to Pro for more, or manage existing ones in Settings.';
 });
+
 const freeLabel = computed(() => {
   if (props.context?.resource === 'active_habits') return 'Manage habits';
   if (props.context?.action === 'guided_story') return 'Adjust selection';
@@ -58,44 +138,115 @@ const freeLabel = computed(() => {
   if (props.context?.action === 'advanced_reminder') return 'Use daily check-in';
   return 'Manage reminders';
 });
+
 const dismissLabel = computed(() => props.context?.action === 'guided_story' ? 'Back to review' : 'Not now');
 const howToFreeOpen = ref(false);
 </script>
 
 <template>
   <DefineBody>
-    <div class="space-y-3">
-      <div
-        v-if="quantity && !unavailable"
-        class="rounded-lg border border-default/70 bg-default/40 px-3 py-2 font-display text-sm font-medium text-highlighted tabular-nums"
-      >{{ quantity }}</div>
-      <p class="text-sm leading-6 text-muted">{{ description }}</p>
-      <div v-if="isMedia && !unavailable" class="space-y-1 border-t border-default/40 pt-2">
+    <div class="space-y-4">
+      <!-- Unavailable state banner -->
+      <div v-if="unavailable" class="flex items-center gap-3 rounded-xl border border-default/70 bg-default/40 p-4">
+        <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
+          <UIcon name="i-lucide-wifi-off" class="size-4.5" />
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-semibold text-highlighted">Connection issue</div>
+          <div class="text-xs text-muted">Unable to reach the billing service.</div>
+        </div>
+      </div>
+
+      <!-- Resource Limit Status Card -->
+      <div v-else-if="context" class="flex items-stretch justify-between gap-3.5 rounded-xl border border-default/70 bg-default/40 p-3.5">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <UIcon :name="resourceInfo.icon" class="size-5" />
+          </div>
+          <div class="min-w-0">
+            <div class="truncate text-sm font-semibold text-highlighted">{{ resourceInfo.title }}</div>
+            <div class="truncate text-xs text-muted">{{ resourceInfo.allowance }}</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-end justify-center shrink-0 min-w-16 text-right">
+          <div class="font-display text-base sm:text-lg font-bold text-warning tabular-nums leading-none">
+            {{ resourceInfo.ratio }}
+          </div>
+          <span class="mt-1 text-[11px] font-semibold tracking-wide text-warning leading-none">
+            {{ resourceInfo.statusLabel }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Explanatory body text -->
+      <p class="text-sm leading-relaxed text-muted">{{ description }}</p>
+
+      <!-- Media cleanup helper -->
+      <div v-if="isMedia && !unavailable" class="space-y-1.5 rounded-lg border border-default/50 bg-muted/15 p-3">
         <button
           type="button"
-          class="flex w-full items-center justify-between gap-2 rounded py-1 text-sm font-medium text-muted transition-colors hover:text-default"
+          class="flex w-full items-center justify-between gap-2 text-xs font-semibold text-highlighted transition-colors hover:text-primary"
           @click="howToFreeOpen = !howToFreeOpen"
         >
-          How to free space
+          <span class="flex items-center gap-1.5">
+            <UIcon name="i-lucide-info" class="size-3.5 text-muted" />
+            <span>How to free up media space</span>
+          </span>
           <UIcon
             :name="howToFreeOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-            class="size-4 shrink-0 text-muted"
+            class="size-3.5 text-muted"
           />
         </button>
-        <p v-show="howToFreeOpen" class="text-sm leading-6 text-muted">
-          Delete media from Journal or My Story entries. Storage is freed once the removal completes.
+        <p v-show="howToFreeOpen" class="text-xs leading-5 text-muted pt-1">
+          Delete photos or videos from Journal entries or My Story timeline cards. Space is freed immediately once the item is deleted.
         </p>
       </div>
     </div>
   </DefineBody>
   <DefineActions>
     <div class="flex w-full flex-wrap items-center gap-2" :class="context?.isPro ? 'justify-end' : 'justify-between'">
-      <UButton v-if="!context?.isPro" color="neutral" variant="ghost" @click="emit('close')">{{ dismissLabel }}</UButton>
+      <UButton
+        v-if="!context?.isPro"
+        color="neutral"
+        variant="ghost"
+        @click="emit('close')"
+      >
+        {{ dismissLabel }}
+      </UButton>
       <div class="flex items-center gap-2">
-        <UButton v-if="context && !unavailable && !context.isPro" color="neutral" variant="outline" @click="emit('free')">{{ freeLabel }}</UButton>
-        <UButton v-if="unavailable" icon="i-lucide-refresh-cw" @click="emit('retry')">Try again</UButton>
-        <UButton v-else-if="context && !context.isPro" icon="i-lucide-crown" @click="emit('details')">View Pro</UButton>
-        <UButton v-if="context?.isPro" color="neutral" variant="outline" @click="emit('close')">Close</UButton>
+        <UButton
+          v-if="context && !unavailable && !context.isPro"
+          color="neutral"
+          variant="outline"
+          @click="emit('free')"
+        >
+          {{ freeLabel }}
+        </UButton>
+        <UButton
+          v-if="unavailable"
+          icon="i-lucide-refresh-cw"
+          variant="solid"
+          @click="emit('retry')"
+        >
+          Try again
+        </UButton>
+        <UButton
+          v-else-if="context && !context.isPro"
+          icon="i-lucide-crown"
+          variant="solid"
+          @click="emit('details')"
+        >
+          View Pro
+        </UButton>
+        <UButton
+          v-if="context?.isPro"
+          color="neutral"
+          variant="outline"
+          @click="emit('close')"
+        >
+          Close
+        </UButton>
       </div>
     </div>
   </DefineActions>
@@ -103,14 +254,34 @@ const howToFreeOpen = ref(false);
     v-if="useMobileShell" :open="open" :title="title" :layer="120" :avoid-tab-bar="false"
     @update:open="(value) => { if (!value) emit('close'); }"
   >
+    <template #title>
+      <UIcon
+        :name="unavailable ? 'i-lucide-wifi-off' : 'i-solar-speedometer-max-linear'"
+        class="size-5 shrink-0 text-warning"
+      />
+      <span class="leading-none">{{ title }}</span>
+    </template>
     <Body />
     <template #footer><Actions /></template>
   </MobileBottomSheet>
   <UModal
     v-else :open="open" :title="title"
-    :ui="{ overlay: 'z-[130]', content: 'z-[131] w-[calc(100vw-2rem)] max-w-lg', body: 'p-5', footer: 'p-4' }"
+    :ui="{
+      overlay: 'z-[130]',
+      content: 'z-[131] w-[calc(100vw-2rem)] max-w-lg',
+      title: 'flex items-center gap-2 font-display text-base font-semibold text-highlighted',
+      body: 'p-5',
+      footer: 'p-4'
+    }"
     @update:open="(value) => { if (!value) emit('close'); }"
   >
+    <template #title>
+      <UIcon
+        :name="unavailable ? 'i-lucide-wifi-off' : 'i-solar-speedometer-max-linear'"
+        class="size-5 shrink-0 text-warning"
+      />
+      <span class="leading-none">{{ title }}</span>
+    </template>
     <template #body><Body /></template>
     <template #footer><Actions /></template>
   </UModal>
