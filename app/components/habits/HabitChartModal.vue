@@ -2916,10 +2916,11 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           </h2>
           <UButton
             icon="i-lucide-x"
-            color="neutral"
+            color="error"
             variant="ghost"
             size="xs"
             class="absolute right-0 top-0"
+            aria-label="Close habit chart"
             @click="close"
           />
         </div>

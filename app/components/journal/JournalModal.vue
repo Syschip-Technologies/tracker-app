@@ -2424,7 +2424,7 @@ onBeforeUnmount(() => {
                       :aria-label="panelShellActive ? 'Collapse workspace panel' : 'Open workspace panel'"
                       @click="toggleWorkspacePanel"
                     />
-                    <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
+                    <UButton color="error" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
                   </div>
                 </div>
               </div>
@@ -3185,7 +3185,7 @@ onBeforeUnmount(() => {
         <template #header>
           <div class="flex items-center justify-between gap-3">
             <h3 class="text-sm font-semibold text-default">Delete {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}?</h3>
-            <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-x" @click="pendingMetadataDelete = null" />
+            <UButton color="error" variant="ghost" size="xs" icon="i-lucide-x" aria-label="Close delete confirmation" @click="pendingMetadataDelete = null" />
           </div>
         </template>
 

@@ -141,10 +141,11 @@ const handleSelect = (result: JournalSearchResult) => {
           />
           <UButton
             icon="i-lucide-x"
-            color="neutral"
+            color="error"
             variant="ghost"
             size="xs"
             class="shrink-0"
+            aria-label="Close journal search"
             @click="open = false"
           />
         </div>

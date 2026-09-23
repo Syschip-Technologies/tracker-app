@@ -7,7 +7,7 @@ const props = defineProps<{
   unavailable: boolean;
   context: LimitContext | null;
 }>();
-const emit = defineEmits<{ close: []; details: []; free: []; retry: [] }>();
+const emit = defineEmits<{ close: []; details: []; free: []; retry: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const [DefineBody, Body] = createReusableTemplate();
 const [DefineActions, Actions] = createReusableTemplate();
@@ -139,7 +139,6 @@ const freeLabel = computed(() => {
   return 'Manage reminders';
 });
 
-const dismissLabel = computed(() => props.context?.action === 'guided_story' ? 'Back to review' : 'Not now');
 const howToFreeOpen = ref(false);
 </script>
 
@@ -205,54 +204,45 @@ const howToFreeOpen = ref(false);
     </div>
   </DefineBody>
   <DefineActions>
-    <div class="flex w-full flex-wrap items-center gap-2" :class="context?.isPro ? 'justify-end' : 'justify-between'">
+    <div class="flex w-full flex-wrap items-center justify-end gap-2">
       <UButton
-        v-if="!context?.isPro"
+        v-if="context && !unavailable && !context.isPro"
         color="neutral"
-        variant="ghost"
+        variant="outline"
+        @click="emit('free')"
+      >
+        {{ freeLabel }}
+      </UButton>
+      <UButton
+        v-if="unavailable"
+        icon="i-lucide-refresh-cw"
+        variant="solid"
+        @click="emit('retry')"
+      >
+        Try again
+      </UButton>
+      <UButton
+        v-else-if="context && !context.isPro"
+        icon="i-lucide-crown"
+        variant="solid"
+        @click="emit('details')"
+      >
+        View Pro
+      </UButton>
+      <UButton
+        v-if="context?.isPro"
+        color="neutral"
+        variant="outline"
         @click="emit('close')"
       >
-        {{ dismissLabel }}
+        Close
       </UButton>
-      <div class="flex items-center gap-2">
-        <UButton
-          v-if="context && !unavailable && !context.isPro"
-          color="neutral"
-          variant="outline"
-          @click="emit('free')"
-        >
-          {{ freeLabel }}
-        </UButton>
-        <UButton
-          v-if="unavailable"
-          icon="i-lucide-refresh-cw"
-          variant="solid"
-          @click="emit('retry')"
-        >
-          Try again
-        </UButton>
-        <UButton
-          v-else-if="context && !context.isPro"
-          icon="i-lucide-crown"
-          variant="solid"
-          @click="emit('details')"
-        >
-          View Pro
-        </UButton>
-        <UButton
-          v-if="context?.isPro"
-          color="neutral"
-          variant="outline"
-          @click="emit('close')"
-        >
-          Close
-        </UButton>
-      </div>
     </div>
   </DefineActions>
   <MobileBottomSheet
     v-if="useMobileShell" :open="open" :title="title" :layer="120" :avoid-tab-bar="false"
     @update:open="(value) => { if (!value) emit('close'); }"
+    @after:leave="emit('after:leave')"
   >
     <template #title>
       <UIcon
@@ -261,11 +251,14 @@ const howToFreeOpen = ref(false);
       />
       <span class="leading-none">{{ title }}</span>
     </template>
+    <template #actions>
+      <UButton color="error" variant="soft" square icon="i-lucide-x" class="mobile-icon-button mobile-icon-button--close" aria-label="Close plan limit" @click="emit('close')" />
+    </template>
     <Body />
     <template #footer><Actions /></template>
   </MobileBottomSheet>
   <UModal
-    v-else :open="open" :title="title"
+    v-else :open="open" :title="title" :close="{ color: 'error', variant: 'soft' }"
     :ui="{
       overlay: 'z-[130]',
       content: 'z-[131] w-[calc(100vw-2rem)] max-w-lg',
@@ -274,6 +267,7 @@ const howToFreeOpen = ref(false);
       footer: 'p-4'
     }"
     @update:open="(value) => { if (!value) emit('close'); }"
+    @after:leave="emit('after:leave')"
   >
     <template #title>
       <UIcon

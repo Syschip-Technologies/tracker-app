@@ -44,6 +44,7 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
         @details="contextualPaywall.showDetails"
         @free="contextualPaywall.useFreeOption"
         @retry="contextualPaywall.retry"
+        @after:leave="contextualPaywall.afterLeave('limit')"
       />
       <PaywallModal
         :open="contextualPaywall.stage.value === 'details'"
@@ -51,6 +52,7 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
         :trigger="contextualPaywall.context.value ? 'contextual' : 'settings'"
         @close="contextualPaywall.returnToLimit"
         @success="contextualPaywall.completeUpgrade"
+        @after:leave="contextualPaywall.afterLeave('details')"
       />
     </template>
 

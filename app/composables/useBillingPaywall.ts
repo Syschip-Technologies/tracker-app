@@ -29,6 +29,13 @@ type LimitRuntime = {
   onUnlocked?: LimitRequest['onUnlocked'];
   request?: LimitRequest;
   routePath?: string;
+  handoff?: {
+    from: 'limit' | 'details';
+    to: 'limit' | 'details' | 'unavailable' | 'free' | 'retry' | 'unlocked';
+    ownerId: string | null;
+    routePath: string;
+    action?: () => void | Promise<void>;
+  };
   watching?: boolean;
 };
 
@@ -75,6 +82,7 @@ export function useBillingPaywall() {
   function dismiss() {
     stage.value = null;
     context.value = null;
+    runtime.handoff = undefined;
     runtime.onFree = undefined;
     runtime.onUnlocked = undefined;
     runtime.request = undefined;
@@ -91,7 +99,8 @@ export function useBillingPaywall() {
     });
   }
 
-  function present(request: LimitRequest, billingStatus: BillingStatusResponse, numbers?: Partial<LimitContext>) {
+  function present(request: LimitRequest, billingStatus: BillingStatusResponse, numbers?: Partial<LimitContext>, show = true) {
+    runtime.handoff = undefined;
     const values = usageFor(billingStatus, request.resource, request.action);
     runtime.ownerId = currentUserId();
     runtime.onFree = request.onFree;
@@ -106,12 +115,12 @@ export function useBillingPaywall() {
       requestedDelta: numbers?.requestedDelta ?? request.requestedDelta ?? 1,
       isPro: billingStatus.isPro
     };
-    stage.value = billingStatus.accessStatus === 'confirmed_free' || billingStatus.accessStatus === 'confirmed_pro'
+    if (show) stage.value = billingStatus.accessStatus === 'confirmed_free' || billingStatus.accessStatus === 'confirmed_pro'
       ? 'limit' : 'unavailable';
   }
 
   async function admit(request: LimitRequest): Promise<boolean> {
-    if (stage.value) return false;
+    if (stage.value || runtime.handoff) return false;
     const owner = currentUserId();
     if (!owner) return true;
     const originPath = route.path;
@@ -140,7 +149,7 @@ export function useBillingPaywall() {
   function handleMutationError(error: unknown, options: Partial<LimitRequest> = {}): BillingMutationProblem | null {
     const problem = billingMutationProblem(error);
     if (!problem || problem.code !== 'quota_exceeded' || !problem.resource) return problem;
-    if (stage.value) {
+    if (stage.value || runtime.handoff) {
       if (context.value?.resource === problem.resource) {
         if (options.action) context.value = { ...context.value, action: options.action };
         if (options.onFree) runtime.onFree = options.onFree;
@@ -172,50 +181,86 @@ export function useBillingPaywall() {
       stage.value = 'unavailable';
     }
     void fetchStatus().then(latest => {
-      if (currentUserId() === owner && runtime.request === request) present(request, latest);
+      if (currentUserId() === owner && runtime.request === request
+        && !runtime.handoff && (stage.value === 'limit' || stage.value === 'unavailable')) present(request, latest);
     }).catch(() => undefined);
     return problem;
   }
 
   async function retry() {
+    if (stage.value !== 'unavailable') return;
     if (!runtime.request || !runtime.ownerId || currentUserId() !== runtime.ownerId) return;
     const request = runtime.request;
     const continuation = runtime.onUnlocked;
     stage.value = null;
-    if (await admit(request)) {
-      dismiss();
-      await continuation?.();
-    }
+    runtime.handoff = {
+      from: 'limit', to: 'retry', ownerId: currentUserId(), routePath: route.path,
+      action: async () => {
+        if (await admit(request)) {
+          dismiss();
+          await continuation?.();
+        }
+      }
+    };
   }
 
-  function showDetails() { stage.value = 'details'; }
-  function returnToLimit() { stage.value = context.value ? 'limit' : null; }
-  async function useFreeOption() {
+  function showDetails() {
+    if (stage.value !== 'limit' || !context.value) return;
+    runtime.handoff = { from: 'limit', to: 'details', ownerId: currentUserId(), routePath: route.path };
+    stage.value = null;
+  }
+  function returnToLimit() {
+    if (stage.value !== 'details') return;
+    if (!context.value) { dismiss(); return; }
+    runtime.handoff = { from: 'details', to: 'limit', ownerId: currentUserId(), routePath: route.path };
+    stage.value = null;
+  }
+  function returnToUnavailable() {
+    if (stage.value !== 'details') return;
+    runtime.handoff = { from: 'details', to: 'unavailable', ownerId: currentUserId(), routePath: route.path };
+    stage.value = null;
+  }
+  function useFreeOption() {
+    if (stage.value !== 'limit') return;
     const owner = runtime.ownerId;
     const action = runtime.onFree;
+    const originPath = route.path;
     dismiss();
-    if (owner && owner === currentUserId()) await action?.();
+    if (owner && owner === currentUserId()) {
+      runtime.handoff = { from: 'limit', to: 'free', ownerId: owner, routePath: originPath, action };
+    }
+  }
+  async function afterLeave(from: 'limit' | 'details') {
+    const handoff = runtime.handoff;
+    if (!handoff || handoff.from !== from) return;
+    runtime.handoff = undefined;
+    if (handoff.ownerId !== currentUserId() || handoff.routePath !== route.path || stage.value) return;
+    if (handoff.to === 'free' || handoff.to === 'retry' || handoff.to === 'unlocked') await handoff.action?.();
+    else if (context.value) stage.value = handoff.to;
   }
   async function completeUpgrade() {
     const owner = runtime.ownerId;
     const request = runtime.request;
     const continuation = runtime.onUnlocked;
+    const originPath = route.path;
     if (!owner || owner !== currentUserId()) { dismiss(); return; }
     let latest: BillingStatusResponse;
-    try { latest = await fetchStatus(); } catch { stage.value = 'unavailable'; return; }
-    if (owner !== currentUserId()) { dismiss(); return; }
-    if (!latest.isPro) { stage.value = 'unavailable'; return; }
+    try { latest = await fetchStatus(); } catch { returnToUnavailable(); return; }
+    if (owner !== currentUserId() || originPath !== route.path) { dismiss(); return; }
+    if (!latest.isPro) { returnToUnavailable(); return; }
     if (request) {
       const { used, limit } = usageFor(latest, request.resource, request.action);
       if (latest.quotaEnforcementEnabled && used + (request.requestedDelta ?? 1) > limit) {
-        present(request, latest);
+        present(request, latest, undefined, false);
+        returnToLimit();
         return;
       }
     }
+    const routePath = route.path;
     dismiss();
-    await continuation?.();
+    runtime.handoff = { from: 'details', to: 'unlocked', ownerId: owner, routePath, action: continuation };
   }
 
   return { open, reason, stage, context, admit, handleMutationError, showDetails, returnToLimit,
-    useFreeOption, completeUpgrade, dismiss, retry };
+    useFreeOption, afterLeave, completeUpgrade, dismiss, retry };
 }

@@ -46,18 +46,22 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
       { label: 'Hide Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
     ]];
   }
-  return [[
-    { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
-    { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) },
-    { label: 'Archive', icon: 'i-lucide-archive', disabled: !!props.archiving, onSelect: () => emit('archive', props.summary.habit.id) },
-    {
-      label: 'Delete',
-      icon: 'i-lucide-trash-2',
-      color: 'error',
-      disabled: !!props.deleting,
-      onSelect: () => emit('delete', props.summary.habit.id)
-    }
-  ]];
+  return [
+    [
+      { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
+      { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) }
+    ],
+    [
+      { label: 'Archive', icon: 'i-lucide-archive', disabled: !!props.archiving, onSelect: () => emit('archive', props.summary.habit.id) },
+      {
+        label: 'Delete',
+        icon: 'i-lucide-trash-2',
+        color: 'error',
+        disabled: !!props.deleting,
+        onSelect: () => emit('delete', props.summary.habit.id)
+      }
+    ]
+  ];
 });
 
 const menuContent = {
@@ -66,16 +70,15 @@ const menuContent = {
   sideOffset: 8,
   style: {
     width: 'max-content',
-    minWidth: '0',
-    maxWidth: 'min(16rem, calc(100vw - 2rem))'
+    maxWidth: 'calc(100vw - 2rem)'
   }
 } as const;
 
 const menuUi = {
-  content: 'w-max min-w-0',
+  content: 'w-max min-w-0 px-1.5',
   viewport: 'w-max min-w-0',
-  item: 'min-w-0 whitespace-nowrap',
-  itemWrapper: 'min-w-0 flex-none',
+  item: 'w-full whitespace-nowrap',
+  itemWrapper: 'min-w-0 flex-1',
   itemLabel: 'whitespace-nowrap'
 } as const;
 

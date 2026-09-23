@@ -612,7 +612,7 @@ watch(sourceKind, async (kind) => {
         <div class="absolute right-5 top-1/2 -translate-y-1/2">
           <UButton
             class="shrink-0 rounded-full"
-            color="neutral"
+            color="error"
             variant="soft"
             size="sm"
             square
