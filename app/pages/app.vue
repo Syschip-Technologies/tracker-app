@@ -49,6 +49,7 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
       <PaywallModal
         :open="contextualPaywall.stage.value === 'details'"
         :reason="contextualPaywall.reason.value"
+        :context="contextualPaywall.context.value"
         :trigger="contextualPaywall.context.value ? 'contextual' : 'settings'"
         @close="contextualPaywall.returnToLimit"
         @success="contextualPaywall.completeUpgrade"
