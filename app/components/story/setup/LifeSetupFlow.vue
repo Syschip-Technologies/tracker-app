@@ -764,7 +764,7 @@ watch(sourceKind, async (kind) => {
             <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
           </div>
 
-          <div v-if="!props.mobile" class="mx-auto flex h-11 max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
+          <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
             <button
               type="button"
               class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
@@ -818,7 +818,7 @@ watch(sourceKind, async (kind) => {
               :class="[
                 props.mobile
                   ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
-                  : 'col-start-1 row-start-1 min-h-44 border-default bg-elevated/60',
+                  : 'col-start-1 row-start-1 flex min-h-44 flex-col justify-center border-default bg-elevated/60',
                 !props.mobile && sourceKind !== 'life_setup_audio' ? 'invisible pointer-events-none' : ''
               ]"
               :inert="!props.mobile && sourceKind !== 'life_setup_audio'"
