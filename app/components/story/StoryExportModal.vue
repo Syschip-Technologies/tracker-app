@@ -86,7 +86,7 @@ async function download() {
     <template #body>
       <div class="border-b border-default/40 pb-5">
         <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
-          <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
+          <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
         </StoryShareCardPreview>
       </div>
 
