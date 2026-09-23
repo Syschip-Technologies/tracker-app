@@ -127,7 +127,6 @@ const activePhases = computed(() => {
 });
 
 const activePhaseCards = computed(() => activePhases.value.slice(0, 3));
-const storySearchOpen = ref(false);
 const sectionJumpPopoverOpen = ref(false);
 const yearJumpPopoverOpen = ref(false);
 
@@ -381,40 +380,37 @@ const lifeProgress = computed(() => {
       </div>
 
       <div class="space-y-3 border-b border-[color:var(--story-right-panel-divider)] pb-4">
-        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2">
+        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-stretch gap-2">
           <UTooltip class="w-full" :text="storyKindHelp.memory" :content="{ side: 'bottom' }" :delay-duration="1500">
             <UButton
               block
+              size="sm"
               color="neutral"
               variant="soft"
               icon="i-lucide-plus"
               label="Memory"
-              class="justify-center rounded-sm bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
+              class="h-8 justify-center rounded-sm px-2 text-sm font-semibold bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
               @click="emit('create-event', todayDateKey)"
             />
           </UTooltip>
           <UTooltip class="w-full" :text="storyKindHelp.phase" :content="{ side: 'bottom' }" :delay-duration="1500">
             <UButton
               block
+              size="sm"
               color="neutral"
               variant="soft"
               icon="i-lucide-plus"
               label="Phase"
-              class="justify-center rounded-sm bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
+              class="h-8 justify-center rounded-sm px-2 text-sm font-semibold bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
               @click="emit('create-phase')"
             />
           </UTooltip>
-          <UTooltip text="Search My Story" :content="{ side: 'bottom' }">
-            <UButton
-              icon="i-lucide-search"
-              color="neutral"
-              variant="ghost"
-              square
-              class="size-11 justify-center rounded-sm text-default hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
-              aria-label="Search memories and phases"
-              @click="storySearchOpen = true"
-            />
-          </UTooltip>
+          <StorySearchPopover
+            :events="events"
+            :phases="phases"
+            :categories="storyCategories"
+            @jump-date="emit('jump-date', $event)"
+          />
         </div>
         <UButton
           v-if="props.developmentResetAvailable"
@@ -630,12 +626,5 @@ const lifeProgress = computed(() => {
         </div>
       </section>
     </div>
-    <StorySearchModal
-      v-model:open="storySearchOpen"
-      :events="events"
-      :phases="phases"
-      :categories="storyCategories"
-      @jump-date="emit('jump-date', $event)"
-    />
   </aside>
 </template>
