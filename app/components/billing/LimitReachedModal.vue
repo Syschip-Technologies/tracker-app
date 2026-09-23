@@ -12,15 +12,25 @@ const { useMobileShell } = useMobileShellRuntime();
 const [DefineBody, Body] = createReusableTemplate();
 const [DefineActions, Actions] = createReusableTemplate();
 
-const isMedia = computed(() => props.context?.resource === 'storage_bytes');
+// Keep the visible contents intact while the surface animates out. Billing
+// clears its context immediately on dismissal, before the leave transition ends.
+const context = shallowRef(props.context);
+const unavailable = ref(props.unavailable);
+watch(() => [props.open, props.context, props.unavailable] as const, ([isOpen, currentContext, isUnavailable]) => {
+  if (!isOpen) return;
+  context.value = currentContext;
+  unavailable.value = isUnavailable;
+}, { immediate: true });
+
+const isMedia = computed(() => context.value?.resource === 'storage_bytes');
 
 const title = computed(() => {
-  if (props.unavailable) return 'Plan check unavailable';
+  if (unavailable.value) return 'Plan check unavailable';
   return 'Plan limit reached';
 });
 
 const resourceInfo = computed(() => {
-  if (!props.context) {
+  if (!context.value) {
     return {
       icon: 'i-lucide-alert-circle',
       title: 'Plan limit',
@@ -31,7 +41,7 @@ const resourceInfo = computed(() => {
     };
   }
 
-  const { resource, action, used, limit } = props.context;
+  const { resource, action, used, limit } = context.value;
 
   if (resource === 'active_habits') {
     const isAbove = used > limit;
@@ -96,16 +106,16 @@ const resourceInfo = computed(() => {
 });
 
 const description = computed(() => {
-  if (props.unavailable) {
+  if (unavailable.value) {
     return 'Could not verify your plan. Your work is safe — please try again in a moment.';
   }
-  if (!props.context) return '';
+  if (!context.value) return '';
 
-  if (props.context.isPro) {
+  if (context.value.isPro) {
     return 'This account has reached its capacity limit. Archive or delete items to make space.';
   }
 
-  const { resource, action } = props.context;
+  const { resource, action } = context.value;
 
   if (resource === 'active_habits') {
     return 'Free includes 3 active habits. Upgrade to Pro for unlimited habits, or archive inactive ones to make room.';
@@ -148,15 +158,22 @@ const descriptionLines = computed(() => {
 });
 
 const freeLabel = computed(() => {
-  if (props.context?.resource === 'active_habits') return 'Manage habits';
-  if (props.context?.action === 'guided_story') return 'Adjust selection';
-  if (props.context?.resource === 'story_items') return 'Back to My Story';
+  if (context.value?.resource === 'active_habits') return 'Manage habits';
+  if (context.value?.action === 'guided_story') return 'Adjust selection';
+  if (context.value?.resource === 'story_items') return 'Back to My Story';
   if (isMedia.value) return 'Back to entry';
-  if (props.context?.action === 'advanced_reminder') return 'Use daily check-in';
+  if (context.value?.action === 'advanced_reminder') return 'Use daily check-in';
   return 'Manage reminders';
 });
 
 const howToFreeOpen = ref(false);
+function afterLeave() {
+  if (!props.open) {
+    context.value = null;
+    unavailable.value = false;
+  }
+  emit('after:leave');
+}
 </script>
 
 <template>
@@ -262,7 +279,7 @@ const howToFreeOpen = ref(false);
   <MobileBottomSheet
     v-if="useMobileShell" :open="open" :title="title" :layer="120" :avoid-tab-bar="false"
     @update:open="(value) => { if (!value) emit('close'); }"
-    @after:leave="emit('after:leave')"
+    @after:leave="afterLeave"
   >
     <template #title>
       <UIcon
@@ -287,7 +304,7 @@ const howToFreeOpen = ref(false);
       footer: 'p-4'
     }"
     @update:open="(value) => { if (!value) emit('close'); }"
-    @after:leave="emit('after:leave')"
+    @after:leave="afterLeave"
   >
     <template #title>
       <UIcon
