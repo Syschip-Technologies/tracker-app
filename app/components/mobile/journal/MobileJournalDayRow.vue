@@ -163,7 +163,7 @@ const visibleTags = computed(() => {
               </span>
             </div>
           </div>
-          <div v-if="hasPreview && !hasWidePreview" class="relative z-10 my-2 mr-3 h-20 w-[4.5rem] shrink-0 overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
+          <div v-if="hasPreview && !hasWidePreview" class="relative z-10 w-[4.5rem] shrink-0 self-stretch overflow-hidden rounded-l-sm bg-[color:var(--mobile-ledger-field)]">
             <img :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" @error="previewFailed = true" />
           </div>
         </div>
