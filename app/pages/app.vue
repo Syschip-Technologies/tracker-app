@@ -51,7 +51,8 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
         :reason="contextualPaywall.reason.value"
         :context="contextualPaywall.context.value"
         :trigger="contextualPaywall.context.value ? 'contextual' : 'settings'"
-        @close="contextualPaywall.returnToLimit"
+        @close="contextualPaywall.dismiss"
+        @back="contextualPaywall.returnToLimit"
         @success="contextualPaywall.completeUpgrade"
         @after:leave="contextualPaywall.afterLeave('details')"
       />
