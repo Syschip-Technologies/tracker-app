@@ -345,7 +345,7 @@ const lifeProgress = computed(() => {
 </script>
 
 <template>
-  <aside class="relative flex min-h-full flex-col overflow-hidden px-4 py-4">
+  <aside class="relative flex min-h-full flex-col overflow-hidden px-2 py-4">
     <div
       class="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-70"
       style="background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--ui-primary) 12%, transparent), transparent 68%);"
