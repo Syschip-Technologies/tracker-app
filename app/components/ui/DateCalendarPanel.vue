@@ -133,6 +133,9 @@ const yearItems = computed(() => {
 
 const { sizerText: monthSizerText, labelForModelValue: monthLabelForModelValue } = useSelectWidestTrigger(monthItems)
 const { sizerText: yearSizerText, labelForModelValue: yearLabelForModelValue } = useSelectWidestTrigger(yearItems)
+// Existing dates can be outside today's allowed range (for example, generated story dates).
+// Keep showing that year in the trigger without adding it to the selectable options.
+const yearTriggerLabel = (value: unknown) => yearLabelForModelValue(value) || String(calendarPlaceholder.value.year)
 const monthTriggerLabel = (modelValue: unknown) => {
   const fullLabel = monthLabelForModelValue(modelValue)
   if (!useMobileShell.value) return fullLabel
@@ -150,10 +153,15 @@ const calendarMonthModel = computed<number>({
     calendarPlaceholder.value = candidate
   }
 })
-const calendarYearModel = computed<number>({
-  get: () => calendarPlaceholder.value.year,
+const calendarYearModel = computed<number | undefined>({
+  // An out-of-range existing date is shown in the trigger, but is not a selected menu option.
+  get: () => {
+    const year = calendarPlaceholder.value.year
+    const minimumYear = calendarMin.value?.year ?? 1900
+    return year >= minimumYear && year <= maximumYear.value ? year : undefined
+  },
   set: (year) => {
-    if (!Number.isInteger(year)) return
+    if (typeof year !== 'number' || !Number.isInteger(year)) return
     const minimumYear = calendarMin.value?.year ?? 1900
     if (year < minimumYear || year > maximumYear.value) return
     const month = Math.min(
@@ -219,8 +227,8 @@ const selectUi = computed(() => ({
           </template>
         </USelect>
         <USelect v-model="calendarYearModel" :items="yearItems" :size="selectSize" :content="selectContent" class="w-fit min-w-0 shrink-0 font-medium" :ui="selectUi">
-          <template #default="{ modelValue: value, ui }">
-            <SelectWidestTrigger :model-value="value" :ui="ui" placeholder="" :label="yearLabelForModelValue(value)" :sizer-text="yearSizerText" />
+          <template #default="{ ui }">
+            <SelectWidestTrigger :model-value="calendarPlaceholder.year" :ui="ui" placeholder="" :label="yearTriggerLabel(calendarPlaceholder.year)" :sizer-text="yearSizerText" />
           </template>
         </USelect>
       </div>
@@ -234,8 +242,8 @@ const selectUi = computed(() => ({
     <div v-else :class="useMobileShell ? 'flex items-center justify-between gap-2 px-1.5 pt-1.5' : 'flex items-center justify-between gap-2 p-2 pb-0'">
       <UButton icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="xs" aria-label="Previous year" :disabled="!canStepYear(-1)" @click="stepCalendarYear(-1)" />
       <USelect v-model="calendarYearModel" :items="yearItems" :size="selectSize" :content="selectContent" class="w-fit min-w-0 font-medium" :ui="selectUi">
-        <template #default="{ modelValue: value, ui }">
-          <SelectWidestTrigger :model-value="value" :ui="ui" placeholder="" :label="yearLabelForModelValue(value)" :sizer-text="yearSizerText" />
+        <template #default="{ ui }">
+          <SelectWidestTrigger :model-value="calendarPlaceholder.year" :ui="ui" placeholder="" :label="yearTriggerLabel(calendarPlaceholder.year)" :sizer-text="yearSizerText" />
         </template>
       </USelect>
       <UButton icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="xs" aria-label="Next year" :disabled="!canStepYear(1)" @click="stepCalendarYear(1)" />
