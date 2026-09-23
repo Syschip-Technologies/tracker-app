@@ -1175,7 +1175,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             }"
           >
             <div class="h-full flex flex-col">
-              <div class="flex-1 overflow-y-auto">
+              <div class="flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
                 <StoryRightPanel
                   :phases="phases"
                   :events="events"
