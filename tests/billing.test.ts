@@ -147,6 +147,9 @@ test('production migration and reset definitions expose the same billing, media,
       resolve(process.cwd(), 'server/db/migrations/0038_security_privacy_analytics.sql'),
       'utf8'
     ));
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0042_scheduled_work_indexes.sql'), 'utf8'
+    ));
 
     for (const table of addedTables) {
       const columns = await client.execute(`PRAGMA table_info(${table})`);

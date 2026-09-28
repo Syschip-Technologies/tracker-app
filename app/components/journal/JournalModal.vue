@@ -24,7 +24,6 @@ import { journalFontFamily } from '~~/app/utils/journalTypography';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 
-const PHONE_POLL_INTERVAL_MS = 2500;
 const MAX_UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_BASE_DELAY_MS = 450;
 const UPLOAD_DONE_AUTO_CLEAR_DELAY_MS = 1200;
@@ -209,7 +208,6 @@ const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
 const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
-let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 let phoneRefreshInFlight = false;
 const nextQueueOrder = ref(1);
@@ -1913,27 +1911,19 @@ function handleMediaGridDragOver(event: DragEvent) {
   autoScrollMediaGrid(event);
 }
 
-function startPhonePolling() {
-  if (phonePollTimer) clearInterval(phonePollTimer);
-  void refreshPhoneSessionMedia({ silent: true });
-  phonePollTimer = setInterval(() => {
+const phonePolling = useForegroundPolling({
+  isActive: () => {
     phoneNowTick.value = Date.now();
-    const s = phoneSession.value;
-    if (!s || !props.isOpen) return;
-    if (Date.now() >= s.expiresAt) {
-      stopPhonePolling();
-      return;
-    }
-    void refreshPhoneSessionMedia({ silent: true });
-  }, PHONE_POLL_INTERVAL_MS);
-}
-
-function stopPhonePolling() {
-  if (phonePollTimer) {
-    clearInterval(phonePollTimer);
-    phonePollTimer = null;
+    return Boolean(props.isOpen && phoneSession.value && phoneNowTick.value < phoneSession.value.expiresAt);
+  },
+  poll: async () => {
+    await refreshPhoneSessionMedia({ silent: true });
+    return JSON.stringify(mediaItems.value.map(item => item.id));
   }
-}
+});
+
+function startPhonePolling() { phonePolling.start(); }
+function stopPhonePolling() { phonePolling.stop(); }
 
 async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!canUpload.value) return;

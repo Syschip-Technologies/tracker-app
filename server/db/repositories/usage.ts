@@ -667,7 +667,6 @@ export async function markMediaStorageDeleteFailed(userId: string, pathname: str
 
 export async function listMediaCleanupWork(limit = 20) {
   const now = nowIso();
-  const staleUnattachedBefore = new Date(Date.now() - MAX_RESERVATION_LIFETIME_MS).toISOString();
   const db = getDb();
   const [objects, reservations] = await Promise.all([
     db.select().from(mediaStorageObjects)
@@ -675,13 +674,14 @@ export async function listMediaCleanupWork(limit = 20) {
         sql`${mediaStorageObjects.status} IN ('pending_delete', 'cleanup_pending')`,
         and(
           eq(mediaStorageObjects.status, 'stored'),
-          lte(mediaStorageObjects.updatedAt, staleUnattachedBefore),
+          lte(mediaStorageObjects.unattachedExpiresAt, now),
           sql`NOT EXISTS (
             SELECT 1 FROM media
             WHERE user_id = ${mediaStorageObjects.userId} AND id = ${mediaStorageObjects.mediaId}
           )`
         )
       ))
+      .orderBy(asc(mediaStorageObjects.updatedAt), asc(mediaStorageObjects.id))
       .limit(Math.max(1, Math.min(100, limit))),
     db.select().from(mediaUploadReservations)
       .where(and(
@@ -691,19 +691,19 @@ export async function listMediaCleanupWork(limit = 20) {
         ),
         lte(mediaUploadReservations.leaseExpiresAt, now)
       ))
+      .orderBy(asc(mediaUploadReservations.leaseExpiresAt), asc(mediaUploadReservations.id))
       .limit(Math.max(1, Math.min(100, limit)))
   ]);
   return { objects, reservations };
 }
 
 export async function markStaleUnattachedObjectForCleanup(userId: string, pathname: string) {
-  const staleBefore = new Date(Date.now() - MAX_RESERVATION_LIFETIME_MS).toISOString();
   const now = nowIso();
   await getDb().update(mediaStorageObjects).set({ status: 'pending_delete', updatedAt: now }).where(and(
     eq(mediaStorageObjects.userId, userId),
     eq(mediaStorageObjects.pathname, pathname),
     eq(mediaStorageObjects.status, 'stored'),
-    lte(mediaStorageObjects.updatedAt, staleBefore),
+    lte(mediaStorageObjects.unattachedExpiresAt, now),
     sql`NOT EXISTS (
       SELECT 1 FROM media
       WHERE user_id = ${mediaStorageObjects.userId} AND id = ${mediaStorageObjects.mediaId}

@@ -552,7 +552,11 @@ export const billingEntitlements = sqliteTable('billing_entitlements', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
-  pk: primaryKey({ columns: [table.environment, table.userId] })
+  pk: primaryKey({ columns: [table.environment, table.userId] }),
+  maintenancePendingIdx: index('idx_billing_entitlements_pending').on(table.environment, table.pendingSync, table.updatedAt),
+  maintenanceExpiryIdx: index('idx_billing_entitlements_expiry').on(
+    table.environment, table.isPro, table.currentPeriodEndsAt, table.lastVerifiedAt, table.updatedAt
+  )
 }));
 
 export const billingAccessProjection = sqliteTable('billing_access_projection', {
@@ -591,6 +595,7 @@ export const billingWebhookInbox = sqliteTable('billing_webhook_inbox', {
 }, (table) => ({
   eventIdentityIdx: uniqueIndex('idx_billing_inbox_identity').on(table.provider, table.projectId, table.environment, table.eventId),
   statusIdx: index('idx_billing_inbox_due').on(table.status, table.nextAttemptAt, table.createdAt),
+  projectDueIdx: index('idx_billing_inbox_project_due').on(table.environment, table.projectId, table.status, table.nextAttemptAt, table.createdAt),
   appUserIdx: index('idx_billing_inbox_app_user').on(table.environment, table.appUserId)
 }));
 
@@ -632,7 +637,9 @@ export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
 }, (table) => ({
   statusCheck: check('billing_analytics_outbox_status_check', sql`${table.status} IN ('pending','processing','delivered','failed','suppressed','discarded')`),
   dedupeIdx: uniqueIndex('idx_billing_analytics_dedupe').on(table.environment, table.dedupeKey),
-  dueIdx: index('idx_billing_analytics_due').on(table.status, table.nextAttemptAt, table.createdAt)
+  dueIdx: index('idx_billing_analytics_due').on(table.status, table.nextAttemptAt, table.createdAt),
+  environmentDueIdx: index('idx_billing_analytics_environment_due').on(table.environment, table.status, table.nextAttemptAt, table.createdAt),
+  cleanupIdx: index('idx_billing_analytics_cleanup').on(table.status, table.updatedAt)
 }));
 
 export const mediaStorageObjects = sqliteTable('media_storage_objects', {
@@ -647,9 +654,12 @@ export const mediaStorageObjects = sqliteTable('media_storage_objects', {
   deleteAttempts: integer('delete_attempts').notNull().default(0),
   lastErrorCode: text('last_error_code'),
   createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull()
+  updatedAt: text('updated_at').notNull(),
+  unattachedExpiresAt: text('unattached_expires_at')
 }, (table) => ({
   userStatusIdx: index('idx_media_storage_user_status').on(table.userId, table.status),
+  cleanupIdx: index('idx_media_storage_cleanup').on(table.status, table.updatedAt),
+  unattachedIdx: index('idx_media_storage_unattached').on(table.status, table.unattachedExpiresAt),
   pathnameIdx: uniqueIndex('idx_media_storage_pathname').on(table.pathname),
   mediaIdIdx: index('idx_media_storage_media_id').on(table.userId, table.mediaId)
 }));
@@ -675,6 +685,7 @@ export const mediaUploadReservations = sqliteTable('media_upload_reservations', 
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
   userStatusIdx: index('idx_media_reservations_user_status').on(table.userId, table.status, table.leaseExpiresAt),
+  cleanupIdx: index('idx_media_reservations_cleanup').on(table.status, table.leaseExpiresAt),
   pathnameIdx: uniqueIndex('idx_media_reservations_pathname').on(table.pathname)
 }));
 
@@ -740,6 +751,9 @@ export const reminderDeliveryOutbox = sqliteTable('reminder_delivery_outbox', {
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
   statusDueIdx: index('idx_reminder_outbox_due').on(table.status, table.nextAttemptAt, table.dueUtc),
+  expiryIdx: index('idx_reminder_outbox_expiry').on(table.status, table.expiresAt),
+  leaseIdx: index('idx_reminder_outbox_lease').on(table.status, table.leaseExpiresAt),
+  cleanupIdx: index('idx_reminder_outbox_cleanup').on(table.status, table.updatedAt),
   userDayIdx: index('idx_reminder_outbox_user_day').on(table.userId, table.localDay, table.status),
   resurfacingOnceIdx: uniqueIndex('idx_reminder_outbox_resurfacing_once').on(table.userId, table.resurfacingKey)
 }));
@@ -783,7 +797,8 @@ export const retentionActivityDays = sqliteTable('retention_activity_days', {
   occurredAt: text('occurred_at').notNull()
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.localDate, table.actionKind] }),
-  userDateIdx: index('idx_retention_activity_days_user_date').on(table.userId, table.localDate)
+  userDateIdx: index('idx_retention_activity_days_user_date').on(table.userId, table.localDate),
+  cleanupIdx: index('idx_retention_activity_days_cleanup').on(table.occurredAt)
 }));
 
 export const weeklyReviews = sqliteTable('weekly_reviews', {
@@ -811,7 +826,8 @@ export const retentionSourceExposures = sqliteTable('retention_source_exposures'
   exposedAt: text('exposed_at').notNull()
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.sourceIdentity, table.surface] }),
-  recentIdx: index('idx_retention_source_exposures_recent').on(table.userId, table.exposedOn)
+  recentIdx: index('idx_retention_source_exposures_recent').on(table.userId, table.exposedOn),
+  cleanupIdx: index('idx_retention_source_exposures_cleanup').on(table.exposedAt)
 }));
 
 export const accountRuntimeState = sqliteTable('account_runtime_state', {
@@ -903,6 +919,7 @@ export const accountExportJobs = sqliteTable('account_export_jobs', {
 }, (table) => ({
   userRequestIdx: uniqueIndex('idx_account_exports_user_request').on(table.userId, table.requestKey),
   dueIdx: index('idx_account_exports_due').on(table.state, table.nextAttemptAt, table.createdAt),
+  expiryIdx: index('idx_account_exports_expiry').on(table.state, table.expiresAt),
   userCreatedIdx: index('idx_account_exports_user_created').on(table.userId, table.createdAt)
 }));
 
@@ -1058,5 +1075,6 @@ export const accountDeletionJobs = sqliteTable('account_deletion_jobs', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
-  dueIdx: index('idx_account_deletions_due').on(table.state, table.nextAttemptAt, table.acceptedAt)
+  dueIdx: index('idx_account_deletions_due').on(table.state, table.nextAttemptAt, table.acceptedAt),
+  retireIdx: index('idx_account_deletions_retire').on(table.state, table.retireAt)
 }));

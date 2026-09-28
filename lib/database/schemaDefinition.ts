@@ -636,7 +636,7 @@ export const expectedSchema = {
   media_storage_objects: {
     columns: [
       'id', 'user_id', 'pathname', 'media_id', 'role', 'byte_size',
-      'status', 'reservation_id', 'delete_attempts', 'last_error_code', 'created_at', 'updated_at'
+      'status', 'reservation_id', 'delete_attempts', 'last_error_code', 'created_at', 'updated_at', 'unattached_expires_at'
     ],
     createSql: `CREATE TABLE media_storage_objects (
       id TEXT PRIMARY KEY NOT NULL,
@@ -650,7 +650,8 @@ export const expectedSchema = {
       delete_attempts INTEGER NOT NULL DEFAULT 0,
       last_error_code TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      unattached_expires_at TEXT
     )`
   },
   media_upload_reservations: {
@@ -1056,6 +1057,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_user_request ON account_export_jobs(user_id,request_key)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_one_active ON account_export_jobs(user_id) WHERE state IN ('queued','preparing')`,
   `CREATE INDEX IF NOT EXISTS idx_account_exports_due ON account_export_jobs(state,next_attempt_at,created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_exports_expiry ON account_export_jobs(state,expires_at)`,
   `CREATE INDEX IF NOT EXISTS idx_account_exports_user_created ON account_export_jobs(user_id,created_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_path ON account_export_artifacts(pathname)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_sequence ON account_export_artifacts(job_id,generation,document_path,sequence)`,
@@ -1068,6 +1070,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_account_export_entries_central ON account_export_entries(job_id,generation,central_offset)`,
   `CREATE INDEX IF NOT EXISTS idx_account_deletion_challenges_user ON account_deletion_challenges(user_id,created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_account_deletions_due ON account_deletion_jobs(state,next_attempt_at,accepted_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_deletions_retire ON account_deletion_jobs(state,retire_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS story_ingestion_drafts_single_active_idx
     ON story_ingestion_drafts(user_id)
     WHERE state IN ('capturing','processing','review','failed')`,
@@ -1232,15 +1235,37 @@ export const expectedTriggersAndIndexes: string[] = [
   END`,
 
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_customers_app_user_env ON billing_customers(environment, app_user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_entitlements_pending ON billing_entitlements(environment, pending_sync, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_entitlements_expiry ON billing_entitlements(environment, is_pro, current_period_ends_at, last_verified_at, updated_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_inbox_identity ON billing_webhook_inbox(provider, project_id, environment, event_id)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_inbox_due ON billing_webhook_inbox(status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_inbox_project_due ON billing_webhook_inbox(environment, project_id, status, next_attempt_at, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_inbox_app_user ON billing_webhook_inbox(environment, app_user_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_analytics_dedupe ON billing_analytics_outbox(environment, dedupe_key)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_analytics_due ON billing_analytics_outbox(status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_analytics_environment_due ON billing_analytics_outbox(environment, status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_analytics_cleanup ON billing_analytics_outbox(status, updated_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_storage_pathname ON media_storage_objects(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_storage_user_status ON media_storage_objects(user_id, status)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_storage_cleanup ON media_storage_objects(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_storage_unattached ON media_storage_objects(status, unattached_expires_at)`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_track_unattached AFTER INSERT ON media_storage_objects
+    WHEN NEW.status='stored' AND NOT EXISTS (SELECT 1 FROM media WHERE user_id=NEW.user_id AND id=NEW.media_id)
+    BEGIN
+      UPDATE media_storage_objects SET unattached_expires_at=strftime('%Y-%m-%dT%H:%M:%fZ', NEW.updated_at, '+1 day') WHERE id=NEW.id;
+    END`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_clear_unattached AFTER INSERT ON media
+    BEGIN
+      UPDATE media_storage_objects SET unattached_expires_at=NULL WHERE user_id=NEW.user_id AND media_id=NEW.id AND unattached_expires_at IS NOT NULL;
+    END`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_retrack_unattached AFTER DELETE ON media
+    BEGIN
+      UPDATE media_storage_objects SET unattached_expires_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 day')
+        WHERE user_id=OLD.user_id AND media_id=OLD.id AND status='stored';
+    END`,
   `CREATE INDEX IF NOT EXISTS idx_media_storage_media_id ON media_storage_objects(user_id, media_id)`,
   `CREATE INDEX IF NOT EXISTS idx_media_reservations_user_status ON media_upload_reservations(user_id, status, lease_expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_reservations_cleanup ON media_upload_reservations(status, lease_expires_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_reservations_pathname ON media_upload_reservations(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_user_created_at ON media(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_day_media_day_sort ON day_media(user_id, day_date, sort_order, created_at)`,
@@ -1249,14 +1274,19 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_habit_once ON reminder_schedules(user_id, habit_id) WHERE kind = 'habit'`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_due ON reminder_schedules(enabled, next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_due ON reminder_delivery_outbox(status, next_attempt_at, due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_expiry ON reminder_delivery_outbox(status, expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_lease ON reminder_delivery_outbox(status, lease_expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_cleanup ON reminder_delivery_outbox(status, updated_at)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_user_day ON reminder_delivery_outbox(user_id, local_day, status)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_outbox_resurfacing_once ON reminder_delivery_outbox(user_id, resurfacing_key) WHERE resurfacing_key IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_occurrence_owner ON reminder_delivery_outbox(user_id, id)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_due ON retention_activity_state(next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_intents_due ON retention_activity_intents(next_attempt_at,lease_expires_at,created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_days_user_date ON retention_activity_days(user_id, local_date)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_activity_days_cleanup ON retention_activity_days(occurred_at)`,
   `CREATE INDEX IF NOT EXISTS idx_weekly_reviews_user_date ON weekly_reviews(user_id, week_start)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_recent ON retention_source_exposures(user_id, exposed_on)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_cleanup ON retention_source_exposures(exposed_at)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_date ON home_resurfacing_suppressions(user_id,for_date)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_source ON home_resurfacing_suppressions(user_id,source_kind,source_id)`,
 

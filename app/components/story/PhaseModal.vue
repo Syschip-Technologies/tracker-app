@@ -141,13 +141,11 @@ const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
 const attachingMedia = ref(false);
 const createAttemptId = ref(crypto.randomUUID());
-let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 let phoneRefreshInFlight = false;
 let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let isApplyingPhaseState = false;
 const EDIT_AUTOSAVE_DELAY_MS = 650;
-const PHONE_POLL_INTERVAL_MS = 1000;
 let phoneRefreshRequestId = 0;
 let appliedFormKey: string | null = null;
 let lastEmittedPhaseSignature: string | null = null;
@@ -648,27 +646,19 @@ const refreshPhoneDraftMedia = async () => {
   }
 };
 
-function startPhonePolling() {
-  if (phonePollTimer) clearInterval(phonePollTimer);
-  void refreshPhoneDraftMedia();
-  phonePollTimer = setInterval(() => {
+const phonePolling = useForegroundPolling({
+  isActive: () => {
     phoneNowTick.value = Date.now();
-    const s = phoneSession.value;
-    if (!s || !open.value) return;
-    if (Date.now() >= s.expiresAt) {
-      stopPhonePolling();
-      return;
-    }
-    void refreshPhoneDraftMedia();
-  }, PHONE_POLL_INTERVAL_MS);
-}
-
-function stopPhonePolling() {
-  if (phonePollTimer) {
-    clearInterval(phonePollTimer);
-    phonePollTimer = null;
+    return Boolean(open.value && phoneSession.value && phoneNowTick.value < phoneSession.value.expiresAt);
+  },
+  poll: async () => {
+    await refreshPhoneDraftMedia();
+    return mediaSignature(existingMedia.value) + mediaSignature(phoneDraftMedia.value);
   }
-}
+});
+
+function startPhonePolling() { phonePolling.start(); }
+function stopPhonePolling() { phonePolling.stop(); }
 
 async function startPhoneUpload(opts: { force?: boolean } = {}) {
   const draftId = phoneDraftId.value;

@@ -252,6 +252,13 @@ async function maybeDeleteOrphanMedia(userId: string, mediaId: string): Promise<
   return await markOrphanMediaForDeletion(userId, mediaId);
 }
 
+export async function getStoryMediaTargetTitle(userId: string, kind: 'memory' | 'phase', id: string) {
+  const table = kind === 'phase' ? storyPhases : storyEvents;
+  const row = await getDb().select({ title: table.title }).from(table)
+    .where(and(eq(table.userId, userId), eq(table.id, id))).get();
+  return row?.title ?? null;
+}
+
 export async function listPhases(
   userId: string,
   options: { sourceMonthDays?: readonly string[]; limit?: number } = {}
