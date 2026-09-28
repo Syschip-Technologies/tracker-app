@@ -2391,11 +2391,11 @@ watch(viewportDateKey, (dateKey) => {
             maxHeight: eventDescriptionExpanded(layout.entry.event.id) ? undefined : `${layout.previewPlan.maxCardHeight}px`,
             ...eventCardShellStyle(layout.entry.event.id),
             transition: 'box-shadow 180ms ease',
-            cursor: props.exampleMode ? 'default' : 'pointer'
+            cursor: 'pointer'
           }"
           @mouseenter="eventHoverEnter(layout.entry.event)"
           @mouseleave="eventHoverLeave"
-          @click="!props.exampleMode && emit('edit-event', layout.entry.event.id)"
+          @click="emit('edit-event', layout.entry.event.id)"
         >
           <!-- Photos: horizontal filmstrip with a single active-image wash behind it. -->
           <div
@@ -2596,9 +2596,9 @@ watch(viewportDateKey, (dateKey) => {
           @mouseleave="setMarkerHover(null)"
           @focus="setMarkerHover(marker.phase.id)"
           @blur="setMarkerHover(null)"
-          @click="!props.exampleMode && emit('edit-phase', marker.phase.id)"
-          @keydown.enter.prevent="!props.exampleMode && emit('edit-phase', marker.phase.id)"
-          @keydown.space.prevent="!props.exampleMode && emit('edit-phase', marker.phase.id)"
+          @click="emit('edit-phase', marker.phase.id)"
+          @keydown.enter.prevent="emit('edit-phase', marker.phase.id)"
+          @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
           <div
             class="relative flex min-w-0 flex-col gap-2.5 overflow-hidden px-4 py-4.5 text-center"

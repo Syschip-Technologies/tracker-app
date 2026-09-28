@@ -53,6 +53,7 @@ const props = defineProps<{
   saving?: boolean;
   allowKindChange?: boolean;
   embedded?: boolean;
+  readonlyExample?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -92,6 +93,7 @@ const open = computed({
   set: (value) => emit('update:open', value)
 });
 const { storyCategories } = useUserPreferences();
+const isReadonlyExample = computed(() => props.readonlyExample === true);
 
 const title = ref('');
 const eventDate = ref('');
@@ -327,6 +329,7 @@ const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim
 const eventDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(eventDateInput.value).success);
 
 function openComputerUpload() {
+  if (isReadonlyExample.value) return;
   if (attachingMedia.value) return;
   const status = billingStatus.value;
   if (status?.quotaEnforcementEnabled
@@ -338,7 +341,7 @@ function openComputerUpload() {
 }
 
 const onFilesPicked = (event: Event) => {
-  if (props.mode === 'draft') return;
+  if (props.mode === 'draft' || isReadonlyExample.value) return;
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
   input.value = '';
@@ -558,6 +561,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 }
 
 async function openPhoneUploadDialog() {
+  if (isReadonlyExample.value) return;
   if (attachingMedia.value) return;
   if (!await billingPaywall.admit({
     resource: 'storage_bytes', action: 'media', onUnlocked: openPhoneUploadDialog
@@ -738,6 +742,7 @@ const exportCategory = computed(() => resolveStoryCategory(storyCategories.value
 const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.event?.categoryId, props.event?.colorKey)));
 
 function emitEventSave(options: { close: boolean; includeMedia: boolean }) {
+  if (isReadonlyExample.value) return false;
   if (props.mode === 'draft') {
     emit('save', { draft: buildEventDraftPayload(), close: true });
     return true;
@@ -777,7 +782,7 @@ function emitEventAutosave() {
 }
 
 function queueEventAutosave() {
-  if (props.mode !== 'edit' || isApplyingEventState) return;
+  if (props.mode !== 'edit' || isApplyingEventState || isReadonlyExample.value) return;
   clearEditAutosaveTimer();
   editAutosaveTimer = setTimeout(() => {
     editAutosaveTimer = null;
@@ -788,13 +793,14 @@ function queueEventAutosave() {
 const handleClose = () => {
   if (props.saving || attachingMedia.value) return;
   clearEditAutosaveTimer();
-  if (props.mode === 'edit') {
+  if (props.mode === 'edit' && !isReadonlyExample.value) {
     void emitEventSave({ close: false, includeMedia: false });
   }
   open.value = false;
 };
 
 const handleSave = () => {
+  if (isReadonlyExample.value) return;
   didAttemptSubmit.value = true;
   error.value = null;
 
@@ -825,6 +831,7 @@ const handleSave = () => {
 };
 
 const handleDelete = () => {
+  if (isReadonlyExample.value) return;
   if (!props.event) return;
   emit('delete', props.event.id);
 };
@@ -868,8 +875,8 @@ watch(
   <StoryModalHost
     v-model:open="open"
     :embedded="embedded"
-    :title="mode === 'create' ? 'New Memory' : 'Edit Memory'"
-    :description="mode === 'draft' ? 'Update this Life Setup proposal.' : mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
+    :title="isReadonlyExample ? 'Example Memory' : mode === 'create' ? 'New Memory' : 'Edit Memory'"
+    :description="isReadonlyExample ? 'View this example memory.' : mode === 'draft' ? 'Update this Life Setup proposal.' : mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
     :close="false"
     :content="modalContentOptions"
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
@@ -877,7 +884,7 @@ watch(
     <template #body>
       <div ref="formRoot" class="w-full overflow-visible">
         <input
-          v-if="mode !== 'draft'"
+          v-if="mode !== 'draft' && !isReadonlyExample"
           ref="uploadInputEl"
           type="file"
           class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
@@ -898,7 +905,7 @@ watch(
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
                   <div class="flex shrink-0 items-center gap-1">
-                    <UTooltip v-if="mode === 'edit' && event" :text="exportBlockedReason">
+                    <UTooltip v-if="mode === 'edit' && event && !isReadonlyExample" :text="exportBlockedReason">
                       <span class="inline-flex">
                         <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download memory card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
                       </span>
@@ -908,9 +915,11 @@ watch(
                 </div>
               </div>
 
+              <ExampleReadonlyNotice v-if="isReadonlyExample" />
+
               <div class="flex flex-col gap-4 px-4 py-4 sm:px-5" :class="mode === 'draft' ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
                 <StoryKindSwitch
-                  v-if="allowKindChange"
+                  v-if="allowKindChange && !isReadonlyExample"
                   :model-value="'memory'"
                   @update:model-value="$event === 'phase' && emit('change-kind', 'phase', buildEventDraftPayload())"
                 />
@@ -922,6 +931,7 @@ watch(
                       :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
                       :aria-invalid="titleInvalid"
                       aria-required="true"
+                      :disabled="isReadonlyExample"
                       variant="ghost"
                       class="w-full"
                       :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
@@ -934,13 +944,14 @@ watch(
                       v-model="categoryId"
                       :used-category-ids="usedCategoryIds"
                       :allow-edit="mode !== 'draft'"
+                      :disabled="isReadonlyExample"
                       @category-deleted="emit('category-deleted', $event)"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :invalid="eventDateInvalid" :max-date="todayKey()" />
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :disabled="isReadonlyExample" :invalid="eventDateInvalid" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">
@@ -949,6 +960,7 @@ watch(
                     v-model="description"
                     :rows="4"
                     :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
+                    :disabled="isReadonlyExample"
                     autoresize
                     variant="ghost"
                     class="w-full"
@@ -960,7 +972,7 @@ watch(
                   You can add photos and videos after adding this item to My Story.
                 </p>
 
-                <div v-if="mode !== 'draft'" class="flex justify-center">
+                <div v-if="mode !== 'draft' && !isReadonlyExample" class="flex justify-center">
                   <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
                     <AppButton
                       trailing-icon="i-lucide-chevron-down"
@@ -993,7 +1005,7 @@ watch(
                 <UAlert v-if="error" color="error" variant="soft" :title="error" />
               </div>
 
-              <div class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
+              <div v-if="!isReadonlyExample" class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
@@ -1012,6 +1024,7 @@ watch(
             :existing-media="existingMedia"
             :draft-files="draftFiles"
             :phone-draft-media="phoneDraftMedia"
+            :readonly="isReadonlyExample"
             @add-computer="openComputerUpload"
             @add-phone="openPhoneUploadDialog"
             @remove-existing="removeExistingMedia"
@@ -1027,7 +1040,7 @@ watch(
   </StoryModalHost>
 
   <StoryExportModal
-    v-if="mode === 'edit' && event"
+    v-if="mode === 'edit' && event && !isReadonlyExample"
     v-model:open="exportPreviewOpen"
     kind="memory"
     :item="event"
@@ -1036,7 +1049,7 @@ watch(
   />
 
   <UModal
-    v-if="mode !== 'draft'"
+    v-if="mode !== 'draft' && !isReadonlyExample"
     v-model:open="phoneDialogOpen"
     :close="false"
     :ui="{ content: 'sm:max-w-lg' }"
