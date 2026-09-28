@@ -257,8 +257,7 @@ const handleClick = () => {
   >
     <div
       v-if="hasMediaPreview"
-      class="pointer-events-none absolute -inset-px overflow-hidden bg-neutral-100 dark:bg-neutral-900"
-      :class="props.example ? 'rounded-md group-hover:rounded-b-none group-focus-within:rounded-b-none' : 'rounded-md'"
+      class="pointer-events-none absolute -inset-px overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900"
     >
       <img
         :src="cardMediaSrc!"
@@ -300,7 +299,7 @@ const handleClick = () => {
 
     <div
       v-if="props.example"
-      class="pointer-events-none absolute top-full z-40 box-border w-[min(18rem,calc(100vw-2rem))] opacity-0 transition-opacity duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      class="pointer-events-none absolute top-full z-40 mt-2 box-border w-[min(16rem,calc(100vw-2rem))] opacity-0 transition-opacity duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
       :class="props.exampleGuideAlign === 'end' ? 'right-0' : props.exampleGuideAlign === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'"
       @click.stop
     >
@@ -308,7 +307,7 @@ const handleClick = () => {
         label="Example journal entry"
         description="Explore media and long-form writing."
         action-label="Write today"
-        placement="attached-footer"
+        placement="standalone"
         dismissible
         @create="emit('addTodayEntry')"
         @dismiss="emit('clearExample')"
@@ -316,11 +315,3 @@ const handleClick = () => {
     </div>
   </div>
 </template>
-
-<style scoped>
-.journal-card--example:hover,
-.journal-card--example:focus-within {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-</style>

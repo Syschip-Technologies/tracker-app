@@ -1375,7 +1375,7 @@ const handleModalMediaCountChange = (payload: {
                         :entry="getDisplayDay(slot)"
                         :is-today="slot === today"
                         :example="slot === journalExampleDayEntry?.date"
-                        :example-guide-align="slotIdx >= 5 ? 'end' : slotIdx >= 2 ? 'center' : 'start'"
+                        :example-guide-align="slotIdx >= 5 ? 'end' : 'center'"
                         @click="handleGridCardClick(slot)"
                         @add-today-entry="openTodayEntry"
                         @clear-example="clearJournalExample"
