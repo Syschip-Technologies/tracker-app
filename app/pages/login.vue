@@ -23,6 +23,8 @@ const {
   serviceUnavailable
 } = useAuthBootstrap();
 const route = useRoute();
+const config = useRuntimeConfig();
+const isCapacitorBuild = config.public.appTarget === 'capacitor';
 const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
@@ -732,7 +734,8 @@ watch(activeTab, () => {
 </script>
 
 <template>
-  <AuthSplash v-if="shouldHoldLoginScreen" loading />
+  <AuthSplash v-if="shouldHoldLoginScreen && isCapacitorBuild" loading />
+  <WebAuthSplash v-else-if="shouldHoldLoginScreen" />
 
   <AuthShell
     v-else
