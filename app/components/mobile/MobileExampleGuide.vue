@@ -24,7 +24,7 @@ const placementClass = computed(() => {
 
 <template>
   <div
-    class="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(6.25rem,auto)] items-stretch overflow-hidden bg-[color:var(--example-helper-bg)]"
+    class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-stretch overflow-hidden bg-[color:var(--example-helper-bg)]"
     :class="placementClass"
   >
     <div class="flex min-w-0 flex-col justify-center px-3 py-2.5">
@@ -32,20 +32,20 @@ const placementClass = computed(() => {
       <p v-if="props.description" class="mt-0.5 text-xs leading-snug text-toned">{{ props.description }}</p>
     </div>
 
-    <div class="flex min-w-[6.25rem] flex-col justify-center gap-1.5 border-l border-default/70 px-1.5 py-2">
+    <div class="flex flex-col items-stretch justify-center gap-1.5 border-l border-default/70 px-1.5 py-2">
       <AppButton
         v-if="props.actionLabel"
         size="xs"
-        class="min-h-9 w-full justify-center px-1.5 text-center text-xs leading-tight"
+        class="min-h-9 w-full justify-center whitespace-nowrap px-1.5 py-1 text-center text-xs leading-tight"
         @click="emit('create')"
       >
-        <span class="whitespace-normal">{{ props.actionLabel }}</span>
+        <span>{{ props.actionLabel }}</span>
       </AppButton>
       <AppButton
         v-if="props.dismissible"
         tone="example"
         size="xs"
-        class="min-h-9 w-full justify-center px-1.5 text-center text-xs leading-tight"
+        class="min-h-9 w-full justify-center whitespace-nowrap px-1.5 py-1 text-center text-xs leading-tight"
         :aria-label="props.dismissLabel ?? `Hide ${props.label.toLowerCase()}`"
         @click="emit('dismiss')"
       >

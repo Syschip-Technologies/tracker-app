@@ -1250,6 +1250,17 @@ watch(exampleGuide, (element) => {
       data-drawer-gesture-stationary
     >
       <div class="mobile-scroll-surface min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div ref="exampleGuide" class="shrink-0">
+          <MobileExampleGuide
+            v-if="props.example"
+            label="Example journal entry"
+            description="Explore media and long-form writing."
+            action-label="Write today"
+            dismissible
+            @create="emit('createEntry')"
+            @dismiss="emit('dismissExample')"
+          />
+        </div>
         <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
           <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
             <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Day summary</h3>
@@ -1289,17 +1300,6 @@ watch(exampleGuide, (element) => {
             />
           </div>
         </section>
-        <div ref="exampleGuide" class="shrink-0">
-          <MobileExampleGuide
-          v-if="props.example"
-          label="Example journal entry"
-          description="Explore media and long-form writing."
-          action-label="Write today"
-          dismissible
-          @create="emit('createEntry')"
-          @dismiss="emit('dismissExample')"
-          />
-        </div>
       </div>
 
       <section v-if="!composerExpanded" class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
