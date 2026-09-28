@@ -38,7 +38,7 @@ const placementClass = computed(() => {
       <p v-if="props.description" class="mt-0.5 leading-snug text-toned" :class="props.prominent ? 'text-[13px]' : 'text-xs'">{{ props.description }}</p>
     </div>
 
-    <div class="relative flex flex-col items-stretch justify-center gap-1.5 px-1.5 py-2">
+    <div class="relative flex flex-col items-stretch justify-center gap-[0.5625rem] px-[0.5625rem] py-3">
       <span aria-hidden="true" class="pointer-events-none absolute left-0 top-1/2 h-3/4 -translate-y-1/2 border-l border-default/70" />
       <AppButton
         v-if="props.actionLabel"
