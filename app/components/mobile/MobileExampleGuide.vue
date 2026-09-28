@@ -36,7 +36,7 @@ const placementClass = computed(() => {
       <AppButton
         v-if="props.actionLabel"
         size="xs"
-        class="min-h-11 w-full justify-center px-2 text-center text-xs leading-tight"
+        class="min-h-9 w-full justify-center px-2 text-center text-xs leading-tight"
         @click="emit('create')"
       >
         <span class="whitespace-normal">{{ props.actionLabel }}</span>
@@ -45,7 +45,7 @@ const placementClass = computed(() => {
         v-if="props.dismissible"
         tone="example"
         size="xs"
-        class="min-h-11 w-full justify-center px-2 text-center text-xs leading-tight"
+        class="min-h-9 w-full justify-center px-2 text-center text-xs leading-tight"
         :aria-label="props.dismissLabel ?? `Hide ${props.label.toLowerCase()}`"
         @click="emit('dismiss')"
       >

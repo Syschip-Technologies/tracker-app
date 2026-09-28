@@ -14,11 +14,14 @@ const props = defineProps<{
   week: WeekMeta;
   getDay: (dateKey: string) => DayEntry | undefined;
   today: string;
+  exampleDateKey?: string | null;
 }>();
 const { weekStartsOn } = useUserPreferences();
 
 const emit = defineEmits<{
   'open-day': [dateKey: string];
+  'add-today-entry': [];
+  'clear-example': [];
 }>();
 
 const MIN_LINES = 2;
@@ -549,7 +552,7 @@ const scheduleMeasurement = (reset: boolean) => {
 };
 
 const contentSignature = () =>
-  props.week.days.map((dateKey) => {
+  `${props.exampleDateKey ?? ''}::${props.week.days.map((dateKey) => {
     const entry = props.getDay(dateKey);
     if (!entry) return dateKey;
     return [
@@ -559,7 +562,7 @@ const contentSignature = () =>
       entry.color ?? 'neutral',
       entry.completedHabits?.join(',') ?? ''
     ].join('|');
-  }).join('||');
+  }).join('||')}`;
 
 watch(
   () => props.week.days.slice(),
@@ -678,7 +681,10 @@ const handleClick = (dateKey: string) => {
           :max-width="maxWidth"
           :calculated-width="calculatedWidths[key]"
           :max-lines="lineCount"
+          :example="key === props.exampleDateKey"
           @click="handleClick(key)"
+          @add-today-entry="emit('add-today-entry')"
+          @clear-example="emit('clear-example')"
         />
         <div
           v-else-if="showGhosts"
