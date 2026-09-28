@@ -1,5 +1,6 @@
 import type { StoryEventMediaItem } from '~~/lib/domain/story'
 import { extForType, normalizeMediaFile } from '~/utils/mediaClient'
+import type { StoryMediaUploadProgress } from '~/types/storyMediaUpload'
 
 type StoryMediaAttachment = {
   mediaId: string
@@ -42,8 +43,10 @@ export function useStoryMediaUpload(args: {
     targetId: string
     file: File
     mediaId?: string
+    onProgress?: (progress: Omit<StoryMediaUploadProgress, 'current' | 'total'>) => void
   }) => {
     if (!userId.value) throw new Error('Uploads are unavailable. Please sign in again.')
+    input.onProgress?.({ percent: 2, stage: 'preparing' })
     const normalized = await normalizeMediaFile(input.file)
     const mediaId = input.mediaId ?? globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2)
     const originalExt = extForType(normalized.originalFile.type || (normalized.mediaKind === 'video' ? 'video/mp4' : 'image/jpeg'))
@@ -60,11 +63,29 @@ export function useStoryMediaUpload(args: {
     let originalPathname: string | null = null
     let thumbPathname: string | null = null
     let attachmentStarted = false
+    let latestProgress = 2
+    const reportProgress = (percent: number, stage: 'preparing' | 'uploading' | 'attaching' | 'failed') => {
+      latestProgress = percent
+      input.onProgress?.({ percent, stage })
+    }
 
     try {
-      const [originalResult, thumbResult] = await Promise.all([uploader(originalFile).completed, uploader(thumbFile).completed])
-      originalPathname = originalResult?.pathname ?? null
-      thumbPathname = thumbResult?.pathname ?? null
+      const originalUpload = uploader(originalFile)
+      const thumbUpload = uploader(thumbFile)
+      const stopProgress = watch(
+        [originalUpload.progress, thumbUpload.progress],
+        ([original, thumb]) => reportProgress(
+          Math.round(5 + ((original + thumb) / 2) * 0.85),
+          'uploading'
+        ),
+        { immediate: true }
+      )
+      const results = await Promise.allSettled([originalUpload.completed, thumbUpload.completed])
+      stopProgress()
+      originalPathname = results[0].status === 'fulfilled' ? results[0].value?.pathname ?? null : null
+      thumbPathname = results[1].status === 'fulfilled' ? results[1].value?.pathname ?? null : null
+      const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
+      if (failed) throw failed.reason
       if (!originalPathname || !thumbPathname) throw new Error('Media upload failed')
       const payload: StoryMediaAttachment = {
         mediaId,
@@ -81,11 +102,15 @@ export function useStoryMediaUpload(args: {
         source: useMobileShell.value ? 'phone' : 'desktop'
       }
       attachmentStarted = true
-      return input.target === 'event'
+      reportProgress(92, 'attaching')
+      const items = input.target === 'event'
         ? await args.attachEventMedia(input.targetId, payload)
         : await args.attachPhaseMedia(input.targetId, payload)
+      reportProgress(100, 'attaching')
+      return items
     } catch (error) {
       if (!attachmentStarted) await cleanupUploadedPaths([originalPathname, thumbPathname])
+      reportProgress(latestProgress, 'failed')
       throw error
     }
   }

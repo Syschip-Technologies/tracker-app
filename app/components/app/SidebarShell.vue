@@ -642,7 +642,7 @@ watch(sidebarWidth, () => {
             size="md"
             @click="openOptionsModal"
           >
-            <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" class="h-4.5 w-4.5 shrink-0" :class="{ 'animate-spin motion-reduce:animate-none': optionsLaunchPending }" />
+            <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" class="h-4.5 w-4.5 shrink-0" :class="{ 'animate-[spin_0.8s_linear_infinite]': optionsLaunchPending }" />
             <span class="text-sm font-medium">Settings</span>
           </UButton>
           <UButton

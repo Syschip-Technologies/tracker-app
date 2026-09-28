@@ -8,6 +8,7 @@ import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { todayKey } from '~/utils/dates';
 import type { MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory';
+import type { StoryMediaUploadProgress } from '~/types/storyMediaUpload';
 import { buildMobileStoryMutation } from '~/utils/mobileStorySave';
 
 type EventModalSavePayload = {
@@ -382,6 +383,7 @@ const editingPhaseId = ref<string | null>(null);
 const phaseModalDefaultStartDate = ref<string | null>(null);
 const phaseModalSaving = ref(false);
 const phaseModalSubmitError = ref<string | null>(null);
+const phaseModalMediaProgress = ref<StoryMediaUploadProgress | null>(null);
 
 const eventModalOpen = ref(false);
 const eventModalMode = ref<'create' | 'edit'>('create');
@@ -389,6 +391,7 @@ const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
 const eventModalSaving = ref(false);
+const eventModalMediaProgress = ref<StoryMediaUploadProgress | null>(null);
 const handledHomeComposeKey = ref<string | null>(null);
 const handledResurfacingSourceKey = ref<string | null>(null);
 const deleteConfirmOpen = ref(false);
@@ -480,9 +483,11 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
   if (payload.id?.startsWith('example-')) return;
   phaseModalSaving.value = true;
   phaseModalSubmitError.value = null;
+  phaseModalMediaProgress.value = null;
 
+  let savedPhaseId: string | null = null;
+  const creating = Boolean(payload.create);
   try {
-    let savedPhaseId: string | null = null;
 
     if (payload?.id && payload?.patch) {
       const updated = await updatePhase(payload.id, payload.patch);
@@ -497,35 +502,54 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
     }
 
     const files = (payload.addMediaFiles ?? []).filter((candidate) => candidate.file instanceof File);
-    for (const { id, file } of files) {
-      if (phases.value.find(item => item.id === savedPhaseId)?.media.some(media => media.id === id)) continue;
-      const items = await uploadAndAttachStoryMedia({
-        target: 'phase',
-        targetId: savedPhaseId,
-        file,
-        mediaId: id
-      });
-      replacePhaseMediaInStoryState(savedPhaseId, items);
-    }
+    const mediaTasks = files.length + (payload.phoneDraftId ? 1 : 0);
+    if (mediaTasks) phaseModalMediaProgress.value = { current: 0, total: mediaTasks, percent: 0, stage: 'preparing' };
+    await enqueueStoryMediaUploads({
+      target: 'phase',
+      targetId: savedPhaseId,
+      files,
+      replaceMedia: replacePhaseMediaInStoryState,
+      progressTotal: mediaTasks,
+      onProgress: progress => { phaseModalMediaProgress.value = progress; }
+    });
 
     if (payload.phoneDraftId) {
+      phaseModalMediaProgress.value = {
+        current: files.length,
+        total: mediaTasks,
+        percent: Math.round((files.length / mediaTasks) * 100),
+        stage: 'attaching'
+      };
       const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
         method: 'POST',
         body: { phaseId: savedPhaseId }
       });
       replacePhaseMediaInStoryState(savedPhaseId, res.items ?? []);
     }
+    phaseModalMediaProgress.value = null;
 
     if (payload.close !== false) {
       phaseModalOpen.value = false;
     }
     void contextualReminderOffer.checkAfterMeaningfulAction();
   } catch (error: any) {
+    let rolledBack = false;
+    if (creating && savedPhaseId) {
+      try {
+        await deletePhase(savedPhaseId);
+        rolledBack = true;
+      } catch { /* Preserve the partial item when rollback itself cannot be confirmed. */ }
+    }
     const billingProblem = billingPaywall.handleMutationError(error, {
       action: billingMutationProblem(error)?.resource === 'storage_bytes' ? 'media' : 'story_item',
       onUnlocked: () => handleSavePhase(payload)
     });
-    phaseModalSubmitError.value = billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Could not save phase.';
+    if (phaseModalMediaProgress.value) {
+      phaseModalMediaProgress.value = { ...phaseModalMediaProgress.value, stage: 'failed' };
+    }
+    phaseModalSubmitError.value = rolledBack
+      ? 'The phase was not created because its media could not be saved. Your draft is still here—try again.'
+      : billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Could not save phase.';
   } finally {
     phaseModalSaving.value = false;
   }
@@ -562,24 +586,44 @@ const enqueueStoryMediaUploads = async (args: {
   targetId: string;
   files: Array<{ id: string; file: File }>;
   replaceMedia: (targetId: string, items: StoryEventMediaItem[]) => void;
+  progressTotal?: number;
+  onProgress?: (progress: StoryMediaUploadProgress) => void;
 }) => {
   const queueKey = `${args.target}:${args.targetId}`;
   const previous = storyMediaUploadQueues.get(queueKey);
   const base = previous ? previous.catch(() => {}) : Promise.resolve();
   const run = base.then(async () => {
+    let completed = 0;
+    const total = args.progressTotal ?? args.files.length;
     for (const { id, file } of args.files) {
       const current = args.target === 'event'
         ? events.value.find(item => item.id === args.targetId)
         : phases.value.find(item => item.id === args.targetId);
-      if (current?.media.some(media => media.id === id)) continue;
+      if (current?.media.some(media => media.id === id)) {
+        completed += 1;
+        continue;
+      }
       const items = await uploadAndAttachStoryMedia({
         target: args.target,
         targetId: args.targetId,
         file,
-        mediaId: id
+        mediaId: id,
+        onProgress: progress => args.onProgress?.({
+          current: completed,
+          total,
+          percent: total ? Math.round(((completed + progress.percent / 100) / total) * 100) : 100,
+          stage: progress.stage
+        })
       });
       args.replaceMedia(args.targetId, items);
+      completed += 1;
     }
+    if (total) args.onProgress?.({
+      current: completed,
+      total,
+      percent: Math.round((completed / total) * 100),
+      stage: 'attaching'
+    });
   });
   const tracked = run.finally(() => {
     if (storyMediaUploadQueues.get(queueKey) === tracked) {
@@ -600,14 +644,18 @@ const handleAttachPhaseMedia = async (
   if (!phaseExists) { completed(false); return; }
 
   try {
+    phaseModalMediaProgress.value = { current: 0, total: files.length, percent: 0, stage: 'preparing' };
     await enqueueStoryMediaUploads({
       target: 'phase',
       targetId: phaseId,
       files,
-      replaceMedia: replacePhaseMediaInStoryState
+      replaceMedia: replacePhaseMediaInStoryState,
+      onProgress: progress => { phaseModalMediaProgress.value = progress; }
     });
+    phaseModalMediaProgress.value = null;
     completed(true);
   } catch (error: any) {
+    if (phaseModalMediaProgress.value) phaseModalMediaProgress.value = { ...phaseModalMediaProgress.value, stage: 'failed' };
     const problem = billingPaywall.handleMutationError(error, {
       action: 'media', onUnlocked: () => handleAttachPhaseMedia(phaseId, files, completed)
     });
@@ -629,14 +677,18 @@ const handleAttachEventMedia = async (
   if (!eventExists) { completed(false); return; }
 
   try {
+    eventModalMediaProgress.value = { current: 0, total: files.length, percent: 0, stage: 'preparing' };
     await enqueueStoryMediaUploads({
       target: 'event',
       targetId: eventId,
       files,
-      replaceMedia: replaceEventMediaInStoryState
+      replaceMedia: replaceEventMediaInStoryState,
+      onProgress: progress => { eventModalMediaProgress.value = progress; }
     });
+    eventModalMediaProgress.value = null;
     completed(true);
   } catch (error: any) {
+    if (eventModalMediaProgress.value) eventModalMediaProgress.value = { ...eventModalMediaProgress.value, stage: 'failed' };
     const problem = billingPaywall.handleMutationError(error, {
       action: 'media', onUnlocked: () => handleAttachEventMedia(eventId, files, completed)
     });
@@ -657,6 +709,7 @@ watch(phaseModalOpen, (isOpen) => {
   if (isOpen) return;
   phaseModalSaving.value = false;
   phaseModalSubmitError.value = null;
+  phaseModalMediaProgress.value = null;
 });
 
 const openCreateEvent = async (dateKey?: string, admitted = false) => {
@@ -762,8 +815,10 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
   if (payload.id?.startsWith('example-')) return;
   if (eventModalSaving.value) return;
   eventModalSaving.value = true;
+  eventModalMediaProgress.value = null;
+  let savedEventId: string | null = null;
+  const creating = Boolean(payload.create);
   try {
-    let savedEventId: string | null = null;
 
     if (payload?.id && payload?.patch) {
       const updated = await updateEvent(payload.id, payload.patch);
@@ -778,24 +833,31 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
     }
 
     const files = (payload.addMediaFiles ?? []).filter((candidate) => candidate.file instanceof File);
-    for (const { id, file } of files) {
-      if (events.value.find(item => item.id === savedEventId)?.media.some(media => media.id === id)) continue;
-      const items = await uploadAndAttachStoryMedia({
-        target: 'event',
-        targetId: savedEventId,
-        file,
-        mediaId: id
-      });
-      replaceEventMediaInStoryState(savedEventId, items);
-    }
+    const mediaTasks = files.length + (payload.phoneDraftId ? 1 : 0);
+    if (mediaTasks) eventModalMediaProgress.value = { current: 0, total: mediaTasks, percent: 0, stage: 'preparing' };
+    await enqueueStoryMediaUploads({
+      target: 'event',
+      targetId: savedEventId,
+      files,
+      replaceMedia: replaceEventMediaInStoryState,
+      progressTotal: mediaTasks,
+      onProgress: progress => { eventModalMediaProgress.value = progress; }
+    });
 
     if (payload.phoneDraftId) {
+      eventModalMediaProgress.value = {
+        current: files.length,
+        total: mediaTasks,
+        percent: Math.round((files.length / mediaTasks) * 100),
+        stage: 'attaching'
+      };
       const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
         method: 'POST',
         body: { eventId: savedEventId }
       });
       replaceEventMediaInStoryState(savedEventId, res.items ?? []);
     }
+    eventModalMediaProgress.value = null;
 
     clearMemoryDetailsDraft();
     eventModalDraft.value = null;
@@ -804,13 +866,25 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
     }
     void contextualReminderOffer.checkAfterMeaningfulAction();
   } catch (error: any) {
+    let rolledBack = false;
+    if (creating && savedEventId) {
+      try {
+        await deleteEvent(savedEventId);
+        rolledBack = true;
+      } catch { /* Preserve the partial item when rollback itself cannot be confirmed. */ }
+    }
     const billingProblem = billingPaywall.handleMutationError(error, {
       action: billingMutationProblem(error)?.resource === 'storage_bytes' ? 'media' : 'story_item',
       onUnlocked: () => handleSaveEvent(payload)
     });
+    if (eventModalMediaProgress.value) {
+      eventModalMediaProgress.value = { ...eventModalMediaProgress.value, stage: 'failed' };
+    }
     if (billingProblem?.code !== 'quota_exceeded') toast.add({
       title: 'Could not save memory',
-      description: billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
+      description: rolledBack
+        ? 'The memory was not created because its media could not be saved. Your draft is still here—try again.'
+        : billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
       color: 'error'
     });
   } finally {
@@ -865,6 +939,7 @@ watch(deleteConfirmOpen, (isOpen) => {
 watch(eventModalOpen, (isOpen) => {
   if (isOpen) return;
   eventModalSaving.value = false;
+  eventModalMediaProgress.value = null;
   eventModalDraft.value = null;
   clearMemoryDetailsDraft();
 });
@@ -896,7 +971,10 @@ const returnFromMobileStoryExternal = () => {
 };
 const uploadedMobileStoryMedia = new Map<string, Set<string>>();
 
-const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (current: number, total: number, failedMediaIds?: string[]) => void): Promise<StoryEvent | StoryPhase> => {
+const saveMobileStoryItem = async (
+  payload: MobileStoryEditorSave,
+  onProgress: (progress: StoryMediaUploadProgress, failedMediaIds?: string[]) => void
+): Promise<StoryEvent | StoryPhase> => {
   const mutation = buildMobileStoryMutation(payload);
   let saved: StoryEvent | StoryPhase;
   const previouslyUploaded = uploadedMobileStoryMedia.get(payload.clientId) ?? new Set<string>();
@@ -919,7 +997,18 @@ const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (
           ...mutation.values
         });
   }
-  if (payload.files.length) onProgress(uploadedFiles, payload.files.length);
+  const reportProgress = (
+    fileProgress: Omit<StoryMediaUploadProgress, 'current' | 'total'>,
+    failedIds = failedMediaIds
+  ) => onProgress({
+    current: uploadedFiles,
+    total: payload.files.length,
+    percent: payload.files.length
+      ? Math.round(((uploadedFiles + fileProgress.percent / 100) / payload.files.length) * 100)
+      : 100,
+    stage: fileProgress.stage
+  }, failedIds);
+  if (payload.files.length) reportProgress({ percent: 0, stage: 'preparing' });
 
   const targetId = saved.id;
   try {
@@ -935,14 +1024,20 @@ const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (
     for (const staged of payload.files) {
       if (previouslyUploaded.has(staged.id)) continue;
       try {
-        await uploadAndAttachStoryMedia({ target: payload.kind === 'memory' ? 'event' : 'phase', targetId, file: staged.file, mediaId: staged.id });
+        await uploadAndAttachStoryMedia({
+          target: payload.kind === 'memory' ? 'event' : 'phase',
+          targetId,
+          file: staged.file,
+          mediaId: staged.id,
+          onProgress: progress => reportProgress(progress)
+        });
         previouslyUploaded.add(staged.id);
         uploadedFiles += 1;
       } catch (error) {
         if (!mediaQuotaError && billingMutationProblem(error)?.resource === 'storage_bytes') mediaQuotaError = error;
         failedMediaIds.push(staged.id);
       }
-      onProgress(uploadedFiles, payload.files.length, failedMediaIds);
+      reportProgress({ percent: 0, stage: failedMediaIds.length ? 'failed' : 'attaching' });
     }
 
     if (payload.mediaOrderIds.length) {
@@ -951,6 +1046,18 @@ const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (
     }
     if (failedMediaIds.length) throw new Error(`${failedMediaIds.length} media item${failedMediaIds.length === 1 ? '' : 's'} still need to be uploaded.`, { cause: mediaQuotaError });
   } catch (error: any) {
+    if (!payload.id) {
+      let rolledBack = false;
+      try {
+        if (payload.kind === 'memory') await deleteEvent(targetId);
+        else await deletePhase(targetId);
+        rolledBack = true;
+      } catch { /* Preserve the partial item when rollback itself cannot be confirmed. */ }
+      if (rolledBack) {
+        uploadedMobileStoryMedia.delete(payload.clientId);
+        throw new Error(`Your ${payload.kind} was not created because its media could not be saved. Your draft is still here—try again.`, { cause: error });
+      }
+    }
     uploadedMobileStoryMedia.set(payload.clientId, previouslyUploaded);
     throw new Error(`Your ${payload.kind} was saved, but some media changes did not finish. Retry to continue safely. ${error?.message ?? ''}`.trim(), { cause: error });
   }
@@ -1239,6 +1346,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :default-start-date="phaseModalDefaultStartDate"
         :saving="phaseModalSaving"
         :submit-error="phaseModalSubmitError"
+        :media-progress="phaseModalMediaProgress"
         :readonly-example="phaseModalReadonlyExample"
         @create-from-example="openCreatePhase(todayKey())"
         @dismiss-example="dismissStoryExampleFromPhaseModal"
@@ -1257,6 +1365,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :default-draft="eventModalDraft"
         :used-category-ids="usedStoryCategoryIds"
         :saving="eventModalSaving"
+        :media-progress="eventModalMediaProgress"
         :readonly-example="eventModalReadonlyExample"
         @create-from-example="openCreateEvent(todayKey())"
         @dismiss-example="dismissStoryExampleFromEventModal"
