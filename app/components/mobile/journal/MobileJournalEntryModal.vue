@@ -14,6 +14,7 @@ import { formatCalendarDateLabel } from '~/utils/dates'
 import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
 import { journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 
 type DayMediaItem = {
   id: string
@@ -166,6 +167,14 @@ const mediaError = ref('')
 const uploading = ref(false)
 const selectingMedia = ref(false)
 const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
+const mediaUploadProgress = computed<MediaUploadProgressState>(() => ({
+  current: uploadProgress.value.current,
+  total: uploadProgress.value.total,
+  percent: uploadProgress.value.total
+    ? Math.round((uploadProgress.value.current / uploadProgress.value.total) * 100)
+    : 0,
+  stage: 'uploading'
+}))
 const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
 const summaryInput = ref<HTMLTextAreaElement | null>(null)
@@ -1414,11 +1423,8 @@ watch(exampleGuide, (element) => {
           @add="openMediaPicker"
         />
         <h3 v-else class="mb-3 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">Photos and videos · {{ mediaItems.length }}</h3>
-        <div v-if="uploading" class="mb-3 flex justify-center">
-          <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary" aria-live="polite">
-            <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-            <span>Uploading {{ uploadProgress.current }}/{{ uploadProgress.total }}</span>
-          </span>
+        <div v-if="uploading" class="mb-3 rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
+          <MediaUploadProgress :progress="mediaUploadProgress" />
         </div>
         <div v-if="failedUploadFiles.length" class="mb-3 flex items-start gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="status" aria-live="polite">
           <UIcon name="i-lucide-alert-circle" class="mt-0.5 size-4 shrink-0" />

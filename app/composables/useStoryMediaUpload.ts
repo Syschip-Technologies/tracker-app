@@ -1,6 +1,6 @@
 import type { StoryEventMediaItem } from '~~/lib/domain/story'
 import { extForType, normalizeMediaFile } from '~/utils/mediaClient'
-import type { StoryMediaUploadProgress } from '~/types/storyMediaUpload'
+import type { MediaUploadProgress } from '~/types/mediaUpload'
 
 type StoryMediaAttachment = {
   mediaId: string
@@ -43,7 +43,7 @@ export function useStoryMediaUpload(args: {
     targetId: string
     file: File
     mediaId?: string
-    onProgress?: (progress: Omit<StoryMediaUploadProgress, 'current' | 'total'>) => void
+    onProgress?: (progress: Omit<MediaUploadProgress, 'current' | 'total'>) => void
   }) => {
     if (!userId.value) throw new Error('Uploads are unavailable. Please sign in again.')
     input.onProgress?.({ percent: 2, stage: 'preparing' })
