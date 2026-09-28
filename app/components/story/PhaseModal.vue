@@ -74,6 +74,7 @@ const props = defineProps<{
   submitError?: string | null;
   allowKindChange?: boolean;
   embedded?: boolean;
+  readonlyExample?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -99,6 +100,7 @@ const open = computed({
   set: (value) => emit('update:open', value)
 });
 const { storyCategories } = useUserPreferences();
+const isReadonlyExample = computed(() => props.readonlyExample === true);
 
 const title = ref('');
 const startDate = ref('');
@@ -481,6 +483,7 @@ const visibleError = computed(() => error.value ?? props.submitError
 const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
 
 function openComputerUpload() {
+  if (isReadonlyExample.value) return;
   if (attachingMedia.value) return;
   const status = billingStatus.value;
   if (status?.quotaEnforcementEnabled
@@ -492,7 +495,7 @@ function openComputerUpload() {
 }
 
 const onFilesPicked = (event: Event) => {
-  if (props.mode === 'draft') return;
+  if (props.mode === 'draft' || isReadonlyExample.value) return;
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
   input.value = '';
@@ -721,6 +724,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 }
 
 async function openPhoneUploadDialog() {
+  if (isReadonlyExample.value) return;
   if (attachingMedia.value) return;
   if (!await billingPaywall.admit({
     resource: 'storage_bytes', action: 'media', onUnlocked: openPhoneUploadDialog
@@ -912,7 +916,7 @@ watch(endDate, (value) => {
 const handleClose = () => {
   if (props.saving || attachingMedia.value) return;
   clearEditAutosaveTimer();
-  if (props.mode === 'edit') {
+  if (props.mode === 'edit' && !isReadonlyExample.value) {
     void emitPhaseSave({ close: false, includeMedia: false });
   }
   open.value = false;
@@ -987,6 +991,7 @@ const exportCategory = computed(() => resolveStoryCategory(storyCategories.value
 const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.phase?.categoryId, props.phase?.colorKey)));
 
 function emitPhaseSave(options: { close: boolean; includeMedia: boolean }) {
+  if (isReadonlyExample.value) return false;
   if (props.mode === 'draft') {
     emit('save', { draft: buildPhaseDraftPayload(), close: true });
     return true;
@@ -1026,7 +1031,7 @@ function emitPhaseAutosave() {
 }
 
 function queuePhaseAutosave() {
-  if (props.mode !== 'edit' || isApplyingPhaseState) return;
+  if (props.mode !== 'edit' || isApplyingPhaseState || isReadonlyExample.value) return;
   clearEditAutosaveTimer();
   editAutosaveTimer = setTimeout(() => {
     editAutosaveTimer = null;
@@ -1035,6 +1040,7 @@ function queuePhaseAutosave() {
 }
 
 const handleSave = () => {
+  if (isReadonlyExample.value) return;
   didAttemptSubmit.value = true;
   error.value = null;
 
@@ -1071,6 +1077,7 @@ const handleSave = () => {
 };
 
 const handleDelete = () => {
+  if (isReadonlyExample.value) return;
   if (!props.phase) return;
   emit('delete', props.phase.id);
 };
@@ -1114,8 +1121,8 @@ watch(
   <StoryModalHost
     v-model:open="open"
     :embedded="embedded"
-    :title="mode === 'create' ? 'New Phase' : 'Edit Phase'"
-    :description="mode === 'draft' ? 'Update this Life Setup proposal.' : 'Create or edit a story phase.'"
+    :title="isReadonlyExample ? 'Example Phase' : mode === 'create' ? 'New Phase' : 'Edit Phase'"
+    :description="isReadonlyExample ? 'View this example phase.' : mode === 'draft' ? 'Update this Life Setup proposal.' : 'Create or edit a story phase.'"
     :close="false"
     :content="modalContentOptions"
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!overflow-visible !p-0' }"
@@ -1123,7 +1130,7 @@ watch(
     <template #body>
       <div ref="formRoot" class="w-full overflow-visible">
         <input
-          v-if="mode !== 'draft'"
+          v-if="mode !== 'draft' && !isReadonlyExample"
           ref="uploadInputEl"
           type="file"
           class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
@@ -1144,7 +1151,7 @@ watch(
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
                   <div class="flex shrink-0 items-center gap-1">
-                    <UTooltip v-if="mode === 'edit' && phase" :text="exportBlockedReason">
+                    <UTooltip v-if="mode === 'edit' && phase && !isReadonlyExample" :text="exportBlockedReason">
                       <span class="inline-flex">
                         <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download phase card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
                       </span>
@@ -1154,10 +1161,12 @@ watch(
                 </div>
               </div>
 
+              <ExampleReadonlyNotice v-if="isReadonlyExample" />
+
               <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
                 <div class="flex flex-col gap-4">
                   <StoryKindSwitch
-                    v-if="allowKindChange"
+                    v-if="allowKindChange && !isReadonlyExample"
                     :model-value="'phase'"
                     @update:model-value="$event === 'memory' && emit('change-kind', 'memory', buildPhaseDraftPayload())"
                   />
@@ -1169,6 +1178,7 @@ watch(
                         :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
                         :aria-invalid="titleInvalid"
                         aria-required="true"
+                        :disabled="isReadonlyExample"
                         variant="ghost"
                         class="w-full"
                         :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
@@ -1182,6 +1192,7 @@ watch(
                         v-model="categoryId"
                         :used-category-ids="usedCategoryIds"
                         :allow-edit="mode !== 'draft'"
+                        :disabled="isReadonlyExample"
                         @category-deleted="emit('category-deleted', $event)"
                       />
                     </div>
@@ -1189,7 +1200,7 @@ watch(
 
                   <div class="space-y-4">
                     <div>
-                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :invalid="startDateInvalid" :max-date="todayKey()" />
+                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :disabled="isReadonlyExample" :invalid="startDateInvalid" :max-date="todayKey()" />
                     </div>
                     <div>
                       <StorySetupDateField
@@ -1197,7 +1208,7 @@ watch(
                         label="End"
                         :required="!isOngoing"
                         label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
-                        :disabled="isOngoing"
+                        :disabled="isOngoing || isReadonlyExample"
                         :invalid="!isOngoing && (endDateInvalid || phaseEndStateInvalid)"
                         :max-date="todayKey()"
                       >
@@ -1209,7 +1220,7 @@ watch(
                             >
                               <UCheckbox
                                 v-model="isOngoing"
-                                :disabled="!canUseOngoingForStart"
+                                :disabled="!canUseOngoingForStart || isReadonlyExample"
                                 @update:model-value="if ($event) draftPhaseEndState = 'ongoing'; else if (draftPhaseEndState === 'ongoing') draftPhaseEndState = 'ended';"
                               />
                               Ongoing
@@ -1226,6 +1237,7 @@ watch(
                       v-model="description"
                       :rows="4"
                       :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
+                      :disabled="isReadonlyExample"
                       autoresize
                       variant="ghost"
                       class="w-full"
@@ -1237,7 +1249,7 @@ watch(
                     You can add photos and videos after adding this item to My Story.
                   </p>
 
-                  <div v-if="mode !== 'draft'" class="flex justify-center">
+                  <div v-if="mode !== 'draft' && !isReadonlyExample" class="flex justify-center">
                     <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
                       <AppButton
                         trailing-icon="i-lucide-chevron-down"
@@ -1272,7 +1284,7 @@ watch(
                 </div>
               </div>
 
-              <div class="flex shrink-0 items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
+              <div v-if="!isReadonlyExample" class="flex shrink-0 items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
@@ -1295,6 +1307,7 @@ watch(
             :existing-media="existingMedia"
             :draft-files="draftFiles"
             :phone-draft-media="phoneDraftMedia"
+            :readonly="isReadonlyExample"
             @add-computer="openComputerUpload"
             @add-phone="openPhoneUploadDialog"
             @remove-existing="removeExistingMedia"
@@ -1310,7 +1323,7 @@ watch(
   </StoryModalHost>
 
   <StoryExportModal
-    v-if="mode === 'edit' && phase"
+    v-if="mode === 'edit' && phase && !isReadonlyExample"
     v-model:open="exportPreviewOpen"
     kind="phase"
     :item="phase"
@@ -1319,7 +1332,7 @@ watch(
   />
 
   <UModal
-    v-if="mode !== 'draft'"
+    v-if="mode !== 'draft' && !isReadonlyExample"
     v-model:open="phoneDialogOpen"
     :close="false"
     :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"

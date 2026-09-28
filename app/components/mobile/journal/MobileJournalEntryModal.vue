@@ -174,6 +174,8 @@ const summaryHeight = ref(SUMMARY_BASE_HEIGHT_PX)
 const metadataControls = ref<HTMLElement | null>(null)
 const METADATA_SINGLE_ROW_HEIGHT_PX = 36
 const metadataControlsHeight = ref(METADATA_SINGLE_ROW_HEIGHT_PX)
+const exampleGuide = ref<HTMLElement | null>(null)
+const exampleGuideHeight = ref(0)
 const mediaDragId = ref<string | null>(null)
 const mediaDragPreview = ref<{ item: DayMediaItem; x: number; y: number } | null>(null)
 const mediaDragSnapshot = ref<DayMediaItem[] | null>(null)
@@ -198,6 +200,7 @@ let mediaDragPoint: MediaDragPoint | null = null
 let mediaDragTargetId: string | null = null
 let summaryResizeFrame: number | null = null
 let metadataResizeObserver: ResizeObserver | null = null
+let exampleGuideResizeObserver: ResizeObserver | null = null
 let suppressMediaClick = false
 let suppressMediaClickTimer: ReturnType<typeof setTimeout> | null = null
 let mediaDragUsesTouchFallback = false
@@ -233,7 +236,7 @@ const activeWorkspace = computed(() => composerExpanded.value ? props.tab : null
 const summaryDrawerHeight = computed(() => {
   const summaryGrowth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
   const metadataGrowth = Math.max(0, metadataControlsHeight.value - METADATA_SINGLE_ROW_HEIGHT_PX)
-  return `calc(18rem + ${summaryGrowth}px + ${metadataGrowth}px + var(--native-safe-area-bottom))`
+  return `calc(18rem + ${summaryGrowth}px + ${metadataGrowth}px + ${exampleGuideHeight.value}px + var(--native-safe-area-bottom))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
@@ -836,6 +839,7 @@ onBeforeUnmount(() => {
   if (mediaDragHitTestFrame !== null) cancelAnimationFrame(mediaDragHitTestFrame)
   if (summaryResizeFrame !== null) cancelAnimationFrame(summaryResizeFrame)
   metadataResizeObserver?.disconnect()
+  exampleGuideResizeObserver?.disconnect()
   window.removeEventListener('touchmove', updateMediaDragTouch)
   window.removeEventListener('touchend', endMediaDragTouch)
   window.removeEventListener('touchcancel', cancelMediaDragTouch)
@@ -1071,6 +1075,19 @@ watch(metadataControls, (element) => {
   metadataResizeObserver = new ResizeObserver(measure)
   metadataResizeObserver.observe(element)
 }, { flush: 'post' })
+watch(exampleGuide, (element) => {
+  exampleGuideResizeObserver?.disconnect()
+  exampleGuideResizeObserver = null
+  if (!element || !import.meta.client) {
+    exampleGuideHeight.value = 0
+    return
+  }
+
+  const measure = () => { exampleGuideHeight.value = Math.ceil(element.getBoundingClientRect().height) }
+  measure()
+  exampleGuideResizeObserver = new ResizeObserver(measure)
+  exampleGuideResizeObserver.observe(element)
+}, { flush: 'post' })
 </script>
 
 <template>
@@ -1206,7 +1223,6 @@ watch(metadataControls, (element) => {
         </MobileSegmentedControl>
       </div>
 
-    <MobileExampleGuide v-if="props.example" class="shrink-0" label="Example journal entry" description="Explore media and long-form writing." action-label="Write today" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>
@@ -1273,6 +1289,17 @@ watch(metadataControls, (element) => {
             />
           </div>
         </section>
+        <div ref="exampleGuide" class="shrink-0">
+          <MobileExampleGuide
+          v-if="props.example"
+          label="Example journal entry"
+          description="Explore media and long-form writing."
+          action-label="Write today"
+          dismissible
+          @create="emit('createEntry')"
+          @dismiss="emit('dismissExample')"
+          />
+        </div>
       </div>
 
       <section v-if="!composerExpanded" class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">

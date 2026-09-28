@@ -2429,6 +2429,8 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
+              <ExampleReadonlyNotice v-if="isReadonlyExample" />
+
               <div :class="coreBodyClass">
                 <section class="space-y-3">
                   <div class="space-y-2">

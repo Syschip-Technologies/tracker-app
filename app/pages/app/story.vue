@@ -399,8 +399,10 @@ const developmentResetLoading = ref(false);
 const developmentResetError = ref<string | null>(null);
 const showDevelopmentReset = import.meta.dev;
 
-const editingPhase = computed(() => phases.value.find((p) => p.id === editingPhaseId.value) ?? null);
-const editingEvent = computed(() => events.value.find((e) => e.id === editingEventId.value) ?? null);
+const editingPhase = computed(() => storyCanvasPhases.value.find((phase) => phase.id === editingPhaseId.value) ?? null);
+const editingEvent = computed(() => storyCanvasEvents.value.find((event) => event.id === editingEventId.value) ?? null);
+const phaseModalReadonlyExample = computed(() => editingPhaseId.value?.startsWith('example-') === true);
+const eventModalReadonlyExample = computed(() => editingEventId.value?.startsWith('example-') === true);
 const usedStoryCategoryIds = computed(() => {
   const ids = new Set<string>();
   for (const phase of phases.value) {
@@ -462,7 +464,6 @@ const openCreatePhase = async (startDate?: string | null, admitted = false) => {
   phaseModalOpen.value = true;
 };
 const openEditPhase = (id: string) => {
-  if (id.startsWith('example-')) return;
   editingPhaseId.value = id;
   phaseModalMode.value = 'edit';
   phaseModalDefaultStartDate.value = null;
@@ -471,6 +472,7 @@ const openEditPhase = (id: string) => {
 };
 
 const handleSavePhase = async (payload: PhaseModalSavePayload) => {
+  if (payload.id?.startsWith('example-')) return;
   phaseModalSaving.value = true;
   phaseModalSubmitError.value = null;
 
@@ -663,7 +665,6 @@ const openCreateEvent = async (dateKey?: string, admitted = false) => {
   eventModalOpen.value = true;
 };
 const openEditEvent = (id: string) => {
-  if (id.startsWith('example-')) return;
   editingEventId.value = id;
   eventModalMode.value = 'edit';
   eventModalDefaultDate.value = null;
@@ -748,6 +749,7 @@ watch(
 );
 
 const handleSaveEvent = async (payload: EventModalSavePayload) => {
+  if (payload.id?.startsWith('example-')) return;
   if (eventModalSaving.value) return;
   eventModalSaving.value = true;
   try {
@@ -1227,6 +1229,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :default-start-date="phaseModalDefaultStartDate"
         :saving="phaseModalSaving"
         :submit-error="phaseModalSubmitError"
+        :readonly-example="phaseModalReadonlyExample"
         @save="handleSavePhase"
         @attach-media="handleAttachPhaseMedia"
         @delete="requestDeletePhase"
@@ -1242,6 +1245,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :default-draft="eventModalDraft"
         :used-category-ids="usedStoryCategoryIds"
         :saving="eventModalSaving"
+        :readonly-example="eventModalReadonlyExample"
         @save="handleSaveEvent"
         @attach-media="handleAttachEventMedia"
         @delete="requestDeleteEvent"
