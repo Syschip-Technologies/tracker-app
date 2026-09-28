@@ -68,7 +68,6 @@ const layout = computed(() => buildMobileStoryTimelineLayout({
 const rowStyle = {
   gridTemplateColumns: `${MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX}px minmax(0, 1fr)`
 }
-const firstExampleRowKey = computed(() => props.rows.find(row => row.kind === 'memory' || row.kind === 'phase')?.key)
 const memoryMarkerStyle = (placement: MobileStoryPositionedRow) => ({
   left: `${MOBILE_STORY_SPINE_X - (MOBILE_STORY_MEMORY_MARKER_SIZE_PX / 2)}px`,
   top: `${placement.cardAnchorY - placement.top - (MOBILE_STORY_MEMORY_MARKER_SIZE_PX / 2)}px`,
@@ -326,9 +325,9 @@ onBeforeUnmount(() => {
               v-if="example"
               class="rounded-b-[var(--mobile-surface-radius)]"
               :label="placement.row.kind === 'memory' ? 'Example memory' : 'Example phase'"
-              action-label="Add yours"
+              :action-label="placement.row.kind === 'memory' ? 'Add memory' : 'Add phase'"
               :description="placement.row.kind === 'memory' ? 'A moment on a particular day.' : 'A chapter spanning part of your life.'"
-              :dismissible="placement.row.key === firstExampleRowKey"
+              dismissible
               dismiss-label="Hide examples"
               @create="emit('create', placement.row.kind)"
               @dismiss="emit('dismissExample')"

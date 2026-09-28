@@ -36,7 +36,7 @@ const emit = defineEmits<{
         @click="emit('createEvent')"
       >
         <UIcon :name="appIcons.memory" class="size-4 shrink-0 self-center text-default" />
-        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">Something memorable happened today</span>
+        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">A memorable event</span>
       </button>
 
       <button
@@ -45,7 +45,7 @@ const emit = defineEmits<{
         @click="emit('createPhase')"
       >
         <UIcon :name="appIcons.phase" class="size-4 shrink-0 self-center text-default" />
-        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">I started a new chapter in my life today</span>
+        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">A new chapter in my life</span>
       </button>
     </div>
   </UCard>

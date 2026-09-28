@@ -150,6 +150,11 @@ function createFromExample() {
   detailOpen.value = false
 }
 
+function dismissOpenExample() {
+  detailOpen.value = false
+  emit('dismissExample')
+}
+
 watch(() => props.example, (example, wasExample) => {
   if (!example && wasExample && selectedIsExample.value) detailOpen.value = false
 })
@@ -194,7 +199,7 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
           class="!rounded-b-none !border-0"
           @click="openDetail(ungroupedCards[0])"
         />
-        <MobileExampleGuide label="Example habit" action-label="Create yours" description="Tap the habit to explore its progress and history." dismissible @create="emit('add')" @dismiss="emit('dismissExample')" />
+        <MobileExampleGuide label="Example habit" action-label="Create habit" description="Open it to explore progress and history." dismissible @create="emit('add')" @dismiss="emit('dismissExample')" />
       </div>
 
       <MobileEmptyState
@@ -308,6 +313,7 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
       @archive="requestArchiveHabit"
       @after:leave="handleDetailAfterLeave"
       @create="createFromExample"
+      @dismiss-example="dismissOpenExample"
     />
   </div>
 </template>

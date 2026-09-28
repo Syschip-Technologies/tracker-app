@@ -100,6 +100,7 @@ const emit = defineEmits<{
   requestDrawer: []
   requestTab: [tab: MobileJournalEntryTab]
   createEntry: []
+  dismissExample: []
   'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
 }>()
 
@@ -1205,7 +1206,7 @@ watch(metadataControls, (element) => {
         </MobileSegmentedControl>
       </div>
 
-    <MobileExampleGuide v-if="props.example" class="shrink-0" label="Example journal entry." description="Explore media and long-form writing." action-label="Write today's" @create="emit('createEntry')" />
+    <MobileExampleGuide v-if="props.example" class="shrink-0" label="Example journal entry" description="Explore media and long-form writing." action-label="Write today" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>

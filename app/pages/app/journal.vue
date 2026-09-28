@@ -1440,6 +1440,7 @@ const handleModalMediaCountChange = (payload: {
         :loading="mobileEntryLoading"
         :example-media="journalExample?.media ?? []"
         @create-entry="writeMobileToday"
+        @dismiss-example="clearJournalExample"
         :presentation="mobileEntryPresentation"
         :tab="mobileEntryTab"
         :save-entry="saveMobileEntry"
