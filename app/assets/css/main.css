@@ -2107,6 +2107,7 @@ body.app-fullscreen-viewport-lock {
 .app-modal-backdrop-anchor {
   position: fixed;
   inset: 0;
+  right: calc(0px - var(--scrollbar-width, 0px));
   background: transparent !important;
   isolation: isolate;
   pointer-events: auto;
@@ -2116,6 +2117,7 @@ body.app-fullscreen-viewport-lock {
   content: '';
   position: fixed;
   inset: 0;
+  right: calc(0px - var(--scrollbar-width, 0px));
   background: var(--app-modal-overlay-bg);
   backdrop-filter: blur(var(--app-modal-overlay-blur));
   -webkit-backdrop-filter: blur(var(--app-modal-overlay-blur));
