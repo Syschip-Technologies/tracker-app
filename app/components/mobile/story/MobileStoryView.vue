@@ -7,6 +7,7 @@ import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story
 import { buildMobileStoryTimeline, type StoryTimelineDensity } from '~~/lib/domain/storyMobileTimeline'
 import { buildStoryLifeArc, storyYearProgressPercent } from '~~/lib/domain/storyLifeArc'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory'
+import type { StoryMediaUploadProgress } from '~/types/storyMediaUpload'
 
 const props = withDefaults(defineProps<{
   phases: StoryPhase[]
@@ -30,7 +31,7 @@ const props = withDefaults(defineProps<{
   initialId?: string | null
   initialCompose?: MobileStoryEditorKind | null
   composeDraft?: { title?: string; eventDate?: string | null; description?: string | null } | null
-  saveItem: (payload: MobileStoryEditorSave, onProgress: (current: number, total: number, failedMediaIds?: string[]) => void) => Promise<StoryEvent | StoryPhase>
+  saveItem: (payload: MobileStoryEditorSave, onProgress: (progress: StoryMediaUploadProgress, failedMediaIds?: string[]) => void) => Promise<StoryEvent | StoryPhase>
   deleteItem: (selection: Exclude<MobileStorySelection, null>) => Promise<void>
   dismissDetailPrompt: (selection: Exclude<MobileStorySelection, null>) => Promise<StoryEvent | StoryPhase>
   openLifeSetup: () => Promise<void>
@@ -74,7 +75,7 @@ const editorDefaultDescription = ref<string | null>(null)
 const editorFocusTarget = ref<MobileStoryEditorFocusTarget | null>(null)
 const editorSaving = ref(false)
 const editorError = ref<string | null>(null)
-const editorProgress = ref<{ current: number; total: number; failedMediaIds: string[] } | null>(null)
+const editorProgress = ref<(StoryMediaUploadProgress & { failedMediaIds: string[] }) | null>(null)
 const editorReturnsExternal = ref(false)
 const detailOpen = ref(false)
 const selection = ref<MobileStorySelection>(null)
@@ -228,8 +229,11 @@ watch(() => props.example, (example, wasExample) => {
 async function saveEditor(payload: MobileStoryEditorSave) {
   editorSaving.value = true
   editorError.value = null
+  editorProgress.value = null
   try {
-    const saved = await props.saveItem(payload, (current, total, failedMediaIds = []) => { editorProgress.value = { current, total, failedMediaIds } })
+    const saved = await props.saveItem(payload, (progress, failedMediaIds = []) => {
+      editorProgress.value = { ...progress, failedMediaIds }
+    })
     const next: Exclude<MobileStorySelection, null> = payload.kind === 'memory'
       ? { kind: 'memory', item: saved as StoryEvent }
       : { kind: 'phase', item: saved as StoryPhase }

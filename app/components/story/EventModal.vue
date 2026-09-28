@@ -11,6 +11,7 @@ import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 import { storySwatchColorValue } from '~~/app/utils/storyUi';
 import { todayKey } from '~/utils/dates';
+import type { StoryMediaUploadProgress as StoryMediaUploadProgressState } from '~/types/storyMediaUpload';
 
 const appApi = useAppApi();
 const billingPaywall = useBillingPaywall();
@@ -51,6 +52,7 @@ const props = defineProps<{
   } | null;
   usedCategoryIds?: string[];
   saving?: boolean;
+  mediaProgress?: StoryMediaUploadProgressState | null;
   allowKindChange?: boolean;
   embedded?: boolean;
   readonlyExample?: boolean;
@@ -916,6 +918,8 @@ watch(
                   </div>
                 </div>
               </div>
+
+              <StoryMediaUploadProgress v-if="mediaProgress" :progress="mediaProgress" />
 
               <ExampleReadonlyNotice
                 v-if="isReadonlyExample"

@@ -1259,7 +1259,21 @@ test('reservation cannot charge more than available bytes; unused cancellation i
     const id = (successes[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof reserve>>>).value.id;
     await cancelMediaUploadReservation('u', id);
     await cancelMediaUploadReservation('u', id);
-    assert.equal((await getMediaUploadReservation('u', id))?.status, 'canceled');
+    const canceled = await getMediaUploadReservation('u', id);
+    assert.equal(canceled?.status, 'canceled');
+    assert.ok(canceled);
+    const retried = await createMediaUploadReservation({
+      userId: 'u',
+      mediaId: canceled.mediaId,
+      expectedBytes: canceled.expectedBytes,
+      contentType: canceled.contentType!,
+      allowedPathnames: [canceled.pathname]
+    });
+    assert.equal(retried.id, id);
+    assert.deepEqual(
+      await getMediaUploadReservation('u', id).then(row => [row?.status, row?.uploadId, row?.acceptedBytes]),
+      ['active', null, 0]
+    );
   } finally { db.close(); }
 });
 

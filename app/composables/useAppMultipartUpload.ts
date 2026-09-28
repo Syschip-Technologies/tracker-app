@@ -143,8 +143,8 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
       const process = async (partNumber: number): Promise<void> => {
         try {
           const part = await upload(prepare(partNumber), await data)
-          progress.value = (parts.length / chunks) * 100
           parts.push(part)
+          progress.value = (parts.length / chunks) * 100
         } catch (error) {
           errors.push(error)
           if (!isRetryable(error) || errors.length >= maxRetry) {

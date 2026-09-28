@@ -1323,7 +1323,11 @@ function uploadStatusLabel(item: UploadItem) {
   if (item.status === 'queued') return 'Queued';
   if (item.status === 'preparing') return 'Preparing media';
   if (item.status === 'ready') return 'Ready to upload';
-  if (item.status === 'uploading') return `Uploading (attempt ${item.attemptCount}/${item.maxAttempts})`;
+  if (item.status === 'uploading') {
+    return item.attemptCount > 1
+      ? `Retrying (attempt ${item.attemptCount}/${item.maxAttempts})`
+      : 'Uploading';
+  }
   if (item.status === 'attaching') return 'Saving to journal';
   if (item.status === 'done') return 'Uploaded';
   if (item.failureStage === 'preparation') return 'Preparation failed';
