@@ -1355,6 +1355,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         @delete="requestDeletePhase"
         @phone-media-attached="replacePhaseMediaInStoryState"
         @category-deleted="handleStoryCategoryDeleted"
+        @clear-media-progress="phaseModalMediaProgress = null"
       />
 
       <EventModal
@@ -1374,6 +1375,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         @delete="requestDeleteEvent"
         @phone-media-attached="replaceEventMediaInStoryState"
         @category-deleted="handleStoryCategoryDeleted"
+        @clear-media-progress="eventModalMediaProgress = null"
       />
 
       <UModal

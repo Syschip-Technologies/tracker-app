@@ -619,10 +619,7 @@ const uploadOverallProgress = computed(() => {
   return Math.min(100, Math.round(sum / total));
 });
 
-const uploadSummaryText = computed(() => {
-  const c = uploadCounters.value;
-  return `${c.done}/${c.total} done${c.failed ? `, ${c.failed} failed` : ''}${c.active ? `, ${c.active} active` : ''}`;
-});
+const failedUploadItems = computed(() => uploadItems.value.filter((item) => item.status === 'failed'));
 
 const journalMediaUploadProgress = computed<MediaUploadProgressState>(() => {
   const counters = uploadCounters.value;
@@ -1335,28 +1332,6 @@ function withCacheVersion(url: string, version: string) {
   if (!version) return url;
   const tag = encodeURIComponent(version);
   return url.includes('?') ? `${url}&v=${tag}` : `${url}?v=${tag}`;
-}
-
-function uploadStatusLabel(item: UploadItem) {
-  if (item.status === 'queued') return 'Queued';
-  if (item.status === 'preparing') return 'Preparing media';
-  if (item.status === 'ready') return 'Ready to upload';
-  if (item.status === 'uploading') {
-    return item.attemptCount > 1
-      ? `Retrying (attempt ${item.attemptCount}/${item.maxAttempts})`
-      : 'Uploading';
-  }
-  if (item.status === 'attaching') return 'Saving to journal';
-  if (item.status === 'done') return 'Uploaded';
-  if (item.failureStage === 'preparation') return 'Preparation failed';
-  return `Transfer failed after ${item.attemptCount} ${item.attemptCount === 1 ? 'attempt' : 'attempts'}`;
-}
-
-function uploadStatusColor(item: UploadItem) {
-  if (item.status === 'done') return 'success';
-  if (item.status === 'failed') return 'error';
-  if (item.status === 'uploading' || item.status === 'attaching') return 'primary';
-  return 'neutral';
 }
 
 async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
@@ -2950,7 +2925,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3">
-                  <MediaUploadProgress :progress="journalMediaUploadProgress" :label="uploadSummaryText">
+                  <MediaUploadProgress :progress="journalMediaUploadProgress">
                     <template #actions>
                       <div class="flex items-center gap-1">
                         <UButton
@@ -2959,18 +2934,18 @@ onBeforeUnmount(() => {
                           color="neutral"
                           variant="soft"
                           icon="i-lucide-rotate-cw"
-                          class="min-h-11"
+                          aria-label="Retry all failed uploads"
                           @click="retryFailedUploads"
                         >
                           Retry all
                         </UButton>
                         <UButton
-                          v-if="uploadCounters.done > 0"
+                          v-if="uploadCounters.done > 0 && uploadCounters.active === 0"
                           size="xs"
                           color="neutral"
                           variant="ghost"
                           icon="i-lucide-check-check"
-                          class="min-h-11"
+                          aria-label="Dismiss completed uploads"
                           @click="dismissCompletedUploads"
                         >
                           Clear
@@ -2979,28 +2954,36 @@ onBeforeUnmount(() => {
                     </template>
                   </MediaUploadProgress>
 
-                  <div class="space-y-2 max-h-52 overflow-auto pr-1">
-                    <div v-for="u in uploadItems" :key="u.localId" class="rounded-md border border-default bg-muted/10 p-2.5">
-                      <div class="flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                          <div class="truncate text-sm text-default">{{ u.originalName }}</div>
-                          <div class="text-xs text-muted">{{ uploadStatusLabel(u) }}</div>
-                        </div>
-                        <UBadge :color="uploadStatusColor(u)" variant="soft">{{ u.status }}</UBadge>
+                  <!-- Per-file recovery details for failed uploads only -->
+                  <div v-if="failedUploadItems.length > 0" class="space-y-2 border-t border-default/70 pt-2.5">
+                    <div
+                      v-for="u in failedUploadItems"
+                      :key="u.localId"
+                      class="flex items-center justify-between gap-3 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate font-medium text-default">{{ u.originalName }}</div>
+                        <div class="truncate text-error">{{ u.error || 'Upload failed' }}</div>
                       </div>
-
-                      <div v-if="u.status !== 'queued' && u.status !== 'preparing'" class="mt-2">
-                        <UProgress :value="Math.round((u.progressOriginal + u.progressThumb) / 2)" />
-                      </div>
-
-                      <div v-if="u.error" class="mt-2 break-words text-xs text-red-500">{{ u.error }}</div>
-                      <div v-if="u.status === 'failed'" class="mt-2 flex flex-wrap gap-2">
-                        <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" class="min-h-11" @click="retryUpload(u)">
+                      <div class="flex shrink-0 items-center gap-1">
+                        <UButton
+                          size="xs"
+                          color="neutral"
+                          variant="soft"
+                          icon="i-lucide-rotate-cw"
+                          aria-label="Retry upload"
+                          @click="retryUpload(u)"
+                        >
                           Retry
                         </UButton>
-                        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" class="min-h-11" @click="removeUploadItem(u.localId)">
-                          Remove
-                        </UButton>
+                        <UButton
+                          size="xs"
+                          color="neutral"
+                          variant="ghost"
+                          icon="i-lucide-x"
+                          aria-label="Remove failed upload"
+                          @click="removeUploadItem(u.localId)"
+                        />
                       </div>
                     </div>
                   </div>
@@ -3016,7 +2999,7 @@ onBeforeUnmount(() => {
                     />
                   </div>
                 </div>
-                <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
+                <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-error">{{ mediaError }}</div>
 
                 <div
                   v-if="mediaItems.length > 0"
@@ -3149,7 +3132,7 @@ onBeforeUnmount(() => {
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
-          <UIcon name="i-lucide-loader-2" class="w-4 h-4 animate-spin" />
+          <UIcon name="i-lucide-loader-circle" class="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
           Creating secure upload link…
         </div>
 

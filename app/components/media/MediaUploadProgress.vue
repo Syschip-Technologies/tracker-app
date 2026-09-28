@@ -12,10 +12,12 @@ const statusLabel = computed(() => {
   if (stage === 'failed') return 'Media upload paused'
   if (stage === 'complete') return total > 1 ? `${total} media items uploaded` : 'Media uploaded'
   if (stage === 'preparing') return total > 1 ? `Preparing ${total} media items` : 'Preparing media'
-  const position = Math.min(total, current + 1)
+  const position = Math.max(1, Math.min(total, current + 1))
   if (stage === 'attaching') return total > 1 ? `Finishing media ${position} of ${total}` : 'Finishing media'
   return total > 1 ? `Uploading media ${position} of ${total}` : 'Uploading media'
 })
+
+const displayPercent = computed(() => Math.min(100, Math.max(0, Math.round(props.progress.percent))))
 
 const statusIcon = computed(() => {
   if (props.progress.stage === 'failed') return 'i-lucide-circle-alert'
@@ -41,9 +43,9 @@ const statusIcon = computed(() => {
       </span>
       <div class="flex shrink-0 items-center gap-2">
         <slot name="actions" />
-        <span class="tabular-nums text-muted">{{ Math.round(progress.percent) }}%</span>
+        <span class="tabular-nums text-muted">{{ displayPercent }}%</span>
       </div>
     </div>
-    <UProgress :value="progress.percent" :color="progress.stage === 'failed' ? 'error' : progress.stage === 'complete' ? 'success' : 'primary'" size="xs" />
+    <UProgress :value="displayPercent" :color="progress.stage === 'failed' ? 'error' : progress.stage === 'complete' ? 'success' : 'primary'" size="xs" />
   </div>
 </template>

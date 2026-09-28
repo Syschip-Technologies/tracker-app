@@ -15,11 +15,15 @@ const managerRequested = ref(false);
 const habitEditorRequested = ref(false);
 const optionsMounted = ref(false);
 const { pending: optionsLaunchPending } = useOptionsModalLaunch();
+const accountData = useAccountDataModal();
+const accountDataMounted = ref(false);
+const accountDataAfterOptions = ref(false);
 const optionsTransitionEnabled = ref(true);
 const managerMounted = ref(false);
 const habitEditorMounted = ref(false);
 const openingOtherFlow = computed(() => (managerOpen.value && !managerMounted.value)
-  || (addHabitOpen.value && !habitEditorMounted.value));
+  || (addHabitOpen.value && !habitEditorMounted.value)
+  || (accountData.open.value && !accountDataMounted.value));
 watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
 watch(addHabitOpen, value => { if (value) habitEditorRequested.value = true }, { immediate: true });
 
@@ -64,6 +68,24 @@ const onOptionsMounted = async () => {
   optionsTransitionEnabled.value = true;
 };
 
+const openAccountDataFromOptions = () => {
+  accountDataAfterOptions.value = true;
+  isOptionsModalOpen.value = false;
+};
+
+const onOptionsAfterLeave = () => {
+  if (!accountDataAfterOptions.value) return;
+  accountData.launch('web-settings');
+};
+
+const onAccountDataAfterLeave = () => {
+  const returnToOptions = accountData.source.value === 'web-settings';
+  accountData.finishLeave();
+  accountDataMounted.value = false;
+  accountDataAfterOptions.value = false;
+  if (returnToOptions) onOpenOptionsModal();
+};
+
 onMounted(() => {
   if (!import.meta.client) return;
   window.addEventListener('open-options-modal', onOpenOptionsModal);
@@ -102,6 +124,15 @@ onBeforeUnmount(() => {
       v-model:open="isOptionsModalOpen"
       :transition-enabled="optionsTransitionEnabled"
       @vue:mounted="onOptionsMounted"
+      @account-data="openAccountDataFromOptions"
+      @after:leave="onOptionsAfterLeave"
+    />
+    <LazyAccountDataModal
+      v-if="accountData.requested.value"
+      :open="accountData.open.value"
+      @vue:mounted="accountDataMounted = true"
+      @close="accountData.dismiss"
+      @after:leave="onAccountDataAfterLeave"
     />
     <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add-habit="() => launchAddHabitModal(true)" />
     <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add="() => launchAddHabitModal(true)" />

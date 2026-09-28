@@ -27,6 +27,7 @@ type DraftMediaFile = {
 };
 
 type PhaseFormPayload = {
+  id?: string;
   title: string;
   startDate: string;
   startDatePrecision: StoryDatePrecision;
@@ -97,6 +98,7 @@ const emit = defineEmits<{
   'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
   'category-deleted': [categoryId: string];
   'change-kind': [kind: 'memory', draft: PhaseDraftFormPayload];
+  'clear-media-progress': [];
 }>();
 
 const open = computed({
@@ -1301,8 +1303,8 @@ watch(
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <AppButton
-                    :loading="attachingMedia || (mode === 'create' && !!saving)"
-                    :disabled="attachingMedia || !!saving || (mode !== 'draft' && !!phaseRuleEvaluation.blockingMessage)"
+                    :loading="Boolean(saving)"
+                    :disabled="attachingMedia || Boolean(saving) || (mode !== 'draft' && !!phaseRuleEvaluation.blockingMessage)"
                     @click="handleSave"
                   >
                     {{ mode === 'create' ? 'Create' : 'Done' }}
@@ -1328,6 +1330,7 @@ watch(
             @reorder-existing="reorderExistingMedia"
             @reorder-draft="reorderDraftFiles"
             @reorder-phone="reorderPhoneDraftMedia"
+            @dismiss-progress="emit('clear-media-progress')"
           />
         </div>
       </div>
@@ -1369,7 +1372,7 @@ watch(
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
-          <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin" />
+          <UIcon name="i-lucide-loader-circle" class="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
           Creating secure upload link…
         </div>
 
