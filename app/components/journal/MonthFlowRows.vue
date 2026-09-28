@@ -440,6 +440,7 @@ watch(() => showMonthFlowWeekSeparator.value, () => scheduleBuild());
 	          :max-lines="item.lines"
 	          :calculated-width="Math.round(item.width)"
 	          :example="item.dateKey === props.exampleDateKey"
+	          :example-guide-align="iIdx >= row.length - 2 && iIdx > 1 ? 'end' : iIdx >= 2 ? 'center' : 'start'"
 	          @click="emit('open-day', item.dateKey)"
 	          @add-today-entry="emit('add-today-entry')"
 	          @clear-example="emit('clear-example')"

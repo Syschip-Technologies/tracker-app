@@ -20,6 +20,7 @@ const props = defineProps<{
   maxLines?: number;
   calculatedWidth?: number;
   example?: boolean;
+  exampleGuideAlign?: 'start' | 'center' | 'end';
 }>();
 
 const emit = defineEmits<{
@@ -299,7 +300,8 @@ const handleClick = () => {
 
     <div
       v-if="props.example"
-      class="pointer-events-none absolute -left-px -right-px top-full z-40 box-border opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      class="pointer-events-none absolute top-full z-40 box-border w-[min(18rem,calc(100vw-2rem))] opacity-0 transition-opacity duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      :class="props.exampleGuideAlign === 'end' ? 'right-0' : props.exampleGuideAlign === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'"
       @click.stop
     >
       <ExampleGuide

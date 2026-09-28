@@ -668,7 +668,7 @@ const handleClick = (dateKey: string) => {
       ref="rowRef"
       class="flex w-full min-w-0 flex-nowrap items-stretch space-x-2"
     >
-      <template v-for="key in slotKeys" :key="key">
+      <template v-for="(key, index) in slotKeys" :key="key">
         <JournalCard
           v-if="!String(key).startsWith('__ghost_')"
           class="flex-shrink-0"
@@ -682,6 +682,7 @@ const handleClick = (dateKey: string) => {
           :calculated-width="calculatedWidths[key]"
           :max-lines="lineCount"
           :example="key === props.exampleDateKey"
+          :example-guide-align="index >= 5 ? 'end' : index >= 2 ? 'center' : 'start'"
           @click="handleClick(key)"
           @add-today-entry="emit('add-today-entry')"
           @clear-example="emit('clear-example')"
