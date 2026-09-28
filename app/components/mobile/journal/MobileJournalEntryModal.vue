@@ -241,8 +241,8 @@ const summaryDrawerHeight = computed(() => {
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
   { label: 'Summary', value: 'summary', icon: 'i-lucide-align-left' },
-  { label: 'Journal', value: 'journal', icon: appIcons.journalEntry },
-  { label: 'Media', value: 'media', icon: appIcons.media }
+  { label: 'Media', value: 'media', icon: appIcons.media },
+  { label: 'Journal', value: 'journal', icon: appIcons.journalEntry }
 ] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
 const journalLauncherDescription = computed(() => props.example ? 'Read the sample entry' : 'Write a diary entry')
 const mediaLauncherDescription = computed(() => {
@@ -1309,26 +1309,6 @@ watch(exampleGuide, (element) => {
           <button
             type="button"
             class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-            :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
-            @click="openWorkspace('journal')"
-          >
-            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
-              <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
-                <UIcon :name="appIcons.journalEntry" class="size-4" aria-hidden="true" />
-                <span
-                  v-if="hasJournalContent"
-                  class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
-                  aria-hidden="true"
-                />
-              </span>
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
-            </span>
-            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
@@ -1344,6 +1324,26 @@ watch(exampleGuide, (element) => {
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
             <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
+            @click="openWorkspace('journal')"
+          >
+            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+              <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
+                <UIcon :name="appIcons.journalEntry" class="size-4" aria-hidden="true" />
+                <span
+                  v-if="hasJournalContent"
+                  class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
+                  aria-hidden="true"
+                />
+              </span>
+              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
+            </span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
         </div>
       </section>
