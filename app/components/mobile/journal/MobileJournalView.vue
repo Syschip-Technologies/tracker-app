@@ -161,6 +161,7 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
 
     <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading || !monthDisclosureReady">
       <div v-if="props.exampleEntry && props.view === 'list' && props.currentMonth?.key === props.exampleEntry.date.slice(0, 7)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" placement="internal-header" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
         <MobileJournalDayRow
           :date-key="props.exampleEntry.date"
           :entry="props.exampleEntry"
@@ -170,9 +171,9 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
           label="Explore the example journal entry"
           @open="emit('openExample')"
         />
-        <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
       </div>
       <div v-if="props.exampleEntry && props.view === 'calendar' && props.calendarMonths.some(month => month.isCurrent)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" placement="internal-header" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
         <button
           type="button"
           data-journal-day
@@ -188,7 +189,6 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
             </span>
           </span>
         </button>
-        <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
       </div>
       <div v-if="props.periodLoading || (props.view === 'calendar' && !monthDisclosureReady)" class="space-y-4" role="status" aria-live="polite">
         <span class="sr-only">Loading {{ props.periodLabel }}</span>

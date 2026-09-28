@@ -297,6 +297,17 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="min-w-0">
+            <MobileExampleGuide
+              v-if="example"
+              :label="placement.row.kind === 'memory' ? 'Example memory' : 'Example phase'"
+              :action-label="placement.row.kind === 'memory' ? 'Add memory' : 'Add phase'"
+              :description="placement.row.kind === 'memory' ? 'A moment on a particular day.' : 'A chapter spanning part of your life.'"
+              placement="attached-header"
+              dismissible
+              dismiss-label="Hide examples"
+              @create="emit('create', placement.row.kind)"
+              @dismiss="emit('dismissExample')"
+            />
             <MobileStoryTimelineCard
               v-if="placement.row.kind === 'memory'"
               kind="memory"
@@ -306,7 +317,7 @@ onBeforeUnmount(() => {
               :accent-color="itemColor(placement.row.event)"
               :today-date="todayDate"
               :data-story-example-card="example ? '' : undefined"
-              :class="example ? '!rounded-b-none' : undefined"
+              :class="example ? '!rounded-t-none' : undefined"
               @activate="emit('memory', placement.row.event)"
             />
             <MobileStoryTimelineCard
@@ -318,19 +329,8 @@ onBeforeUnmount(() => {
               :accent-color="itemColor(placement.row.phase)"
               :today-date="todayDate"
               :data-story-example-card="example ? '' : undefined"
-              :class="example ? '!rounded-b-none' : undefined"
+              :class="example ? '!rounded-t-none' : undefined"
               @activate="emit('phase', placement.row.phase)"
-            />
-            <MobileExampleGuide
-              v-if="example"
-              class="rounded-b-[var(--mobile-surface-radius)]"
-              :label="placement.row.kind === 'memory' ? 'Example memory' : 'Example phase'"
-              :action-label="placement.row.kind === 'memory' ? 'Add memory' : 'Add phase'"
-              :description="placement.row.kind === 'memory' ? 'A moment on a particular day.' : 'A chapter spanning part of your life.'"
-              dismissible
-              dismiss-label="Hide examples"
-              @create="emit('create', placement.row.kind)"
-              @dismiss="emit('dismissExample')"
             />
           </div>
         </template>

@@ -1250,12 +1250,12 @@ watch(exampleGuide, (element) => {
       data-drawer-gesture-stationary
     >
       <div class="mobile-scroll-surface min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div ref="exampleGuide" class="shrink-0">
+        <div v-if="props.example" ref="exampleGuide" class="shrink-0">
           <MobileExampleGuide
-            v-if="props.example"
             label="Example journal entry"
             description="Explore media and long-form writing."
             action-label="Write today"
+            placement="internal-header"
             dismissible
             @create="emit('createEntry')"
             @dismiss="emit('dismissExample')"
