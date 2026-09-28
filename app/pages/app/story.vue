@@ -470,6 +470,11 @@ const openEditPhase = (id: string) => {
   phaseModalSubmitError.value = null;
   phaseModalOpen.value = true;
 };
+const dismissStoryExampleFromPhaseModal = () => {
+  phaseModalOpen.value = false;
+  editingPhaseId.value = null;
+  dismissExample('story');
+};
 
 const handleSavePhase = async (payload: PhaseModalSavePayload) => {
   if (payload.id?.startsWith('example-')) return;
@@ -670,6 +675,11 @@ const openEditEvent = (id: string) => {
   eventModalDefaultDate.value = null;
   eventModalDraft.value = null;
   eventModalOpen.value = true;
+};
+const dismissStoryExampleFromEventModal = () => {
+  eventModalOpen.value = false;
+  editingEventId.value = null;
+  dismissExample('story');
 };
 
 const clearHomeEventComposeQuery = async () => {
@@ -1230,6 +1240,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :saving="phaseModalSaving"
         :submit-error="phaseModalSubmitError"
         :readonly-example="phaseModalReadonlyExample"
+        @create-from-example="openCreatePhase(todayKey())"
+        @dismiss-example="dismissStoryExampleFromPhaseModal"
         @save="handleSavePhase"
         @attach-media="handleAttachPhaseMedia"
         @delete="requestDeletePhase"
@@ -1246,6 +1258,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :used-category-ids="usedStoryCategoryIds"
         :saving="eventModalSaving"
         :readonly-example="eventModalReadonlyExample"
+        @create-from-example="openCreateEvent(todayKey())"
+        @dismiss-example="dismissStoryExampleFromEventModal"
         @save="handleSaveEvent"
         @attach-media="handleAttachEventMedia"
         @delete="requestDeleteEvent"

@@ -48,6 +48,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:isOpen': [value: boolean];
   close: [];
+  createEntry: [];
   clearExample: [];
   save: [patch: Partial<DayEntry>];
   'media-count-change': [payload: {
@@ -1294,6 +1295,7 @@ function primeMediaStateForOpen() {
 
   mediaError.value = null;
   if (isReadonlyExample.value) {
+    activeMediaRequestId += 1;
     mediaItems.value = exampleMediaItems.value;
     mediaLoading.value = false;
     primeMemoryOriginalPreload(mediaItems.value);
@@ -1354,7 +1356,7 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     }
 
     const res = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${requestDateKey}/media`);
-    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
+    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey || !props.isOpen || isReadonlyExample.value) return;
     const items = res.items ?? [];
     applyMediaItemsForDate(requestDateKey, items);
   } catch (err: any) {
@@ -1391,7 +1393,7 @@ async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
   try {
     const res = await fetchMediaUploadSessionStatus(requestToken);
     if (res.scope !== 'journal') return;
-    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
+    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey || !props.isOpen || isReadonlyExample.value) return;
     if (phoneSession.value?.token !== requestToken) return;
     if (res.mediaDayDate !== requestDateKey) return;
 
@@ -2237,7 +2239,7 @@ watch(
 );
 
 watch(
-  [() => props.isOpen, () => props.dateKey, () => props.entry?.mediaCount, () => props.entry?.mediaThumbUrl],
+  [() => props.isOpen, () => props.dateKey, () => props.example, () => props.entry?.mediaCount, () => props.entry?.mediaThumbUrl],
   async ([openNow]) => {
     if (!openNow) return;
     primeMediaStateForOpen();
@@ -2291,6 +2293,7 @@ watch(
 watch(
   () => currentMediaSummary(),
   (summary) => {
+    if (!props.isOpen || isReadonlyExample.value) return;
     emit('media-count-change', summary);
   },
   { deep: true }
@@ -2429,7 +2432,14 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <ExampleReadonlyNotice v-if="isReadonlyExample" />
+              <ExampleReadonlyNotice
+                v-if="isReadonlyExample"
+                action-label="Write today"
+                dismissible
+                dismiss-label="Hide example journal entry"
+                @action="emit('createEntry')"
+                @dismiss="emit('clearExample')"
+              />
 
               <div :class="coreBodyClass">
                 <section class="space-y-3">

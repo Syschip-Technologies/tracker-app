@@ -262,17 +262,21 @@ const handleClick = () => {
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
+        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out dark:opacity-[0.4]"
+        :class="props.example ? '' : 'group-hover:opacity-100'"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
-      <div class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out group-hover:opacity-0 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
+      <div
+        class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out dark:from-black/46 dark:via-black/38 dark:to-black/56"
+        :class="props.example ? '' : 'group-hover:opacity-0'"
+      />
     </div>
 
     <div
       :class="[
         'relative z-[1] transition-opacity duration-200 ease-out',
-        hasMediaPreview ? 'group-hover:opacity-0' : ''
+        hasMediaPreview && !props.example ? 'group-hover:opacity-0' : ''
       ]"
     >
     <!-- Card header -->
