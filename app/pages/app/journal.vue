@@ -210,6 +210,14 @@ const openWebExample = () => {
   modalOpen.value = true;
 };
 
+const handleGridCardClick = (dateKey: string) => {
+  if (dateKey === journalExampleDayEntry.value?.date) {
+    openWebExample();
+    return;
+  }
+  handleCardClick(dateKey);
+};
+
 const setMobileEntryRoute = async (options: {
   dateKey: string;
   presentation: MobileJournalEntryPresentation;
@@ -433,6 +441,10 @@ watch(journalExampleDayEntry, (entry) => {
 const isSelectedEntryExample = computed(() => useMobileShell.value
   ? mobileExampleRequested.value
   : webExampleOpen.value);
+const getDisplayDay = (dateKey: string) => {
+  const example = journalExampleDayEntry.value;
+  return example?.date === dateKey ? example : getDay(dateKey);
+};
 const openTodayEntry = () => {
   handleCardClick(today.value);
 };
@@ -1259,19 +1271,6 @@ const handleModalMediaCountChange = (payload: {
         </div>
       </div>
       <div v-else>
-        <div v-if="journalExampleDayEntry && year === todayYear && (!showMonths || month === todayMonth)" class="px-4 pb-6 sm:px-6 lg:px-8">
-          <JournalCard
-            :key="journalExampleDayEntry.date"
-            :date-key="journalExampleDayEntry.date"
-            :entry="journalExampleDayEntry"
-            :is-today="true"
-            :calculated-width="280"
-            example
-            @click="openWebExample"
-            @add-today-entry="openTodayEntry"
-            @clear-example="clearJournalExample"
-          />
-        </div>
         <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center" style="min-height: calc(100vh - var(--app-header-h, 48px));">
           <UCard class="w-full max-w-md text-center">
             <template #header>
@@ -1317,9 +1316,12 @@ const handleModalMediaCountChange = (payload: {
             <div v-if="isMonthExpanded(monthSummary.year, monthSummary.month)" class="space-y-2">
               <MonthFlowRows
                 :days="monthSummary.visibleDays"
-                :get-day="getDay"
+                :get-day="getDisplayDay"
                 :today="today"
-                @open-day="handleCardClick"
+                :example-date-key="journalExampleDayEntry?.date ?? null"
+                @open-day="handleGridCardClick"
+                @add-today-entry="openTodayEntry"
+                @clear-example="clearJournalExample"
               />
             </div>
           </div>
@@ -1370,9 +1372,12 @@ const handleModalMediaCountChange = (payload: {
                         layout="fill"
                         :show-weekday="false"
                         :date-key="slot"
-                        :entry="getDay(slot)"
+                        :entry="getDisplayDay(slot)"
                         :is-today="slot === today"
-                        @click="handleCardClick(slot)"
+                        :example="slot === journalExampleDayEntry?.date"
+                        @click="handleGridCardClick(slot)"
+                        @add-today-entry="openTodayEntry"
+                        @clear-example="clearJournalExample"
                       />
                       <div v-else class="h-full" aria-hidden="true" />
                     </template>
@@ -1406,9 +1411,12 @@ const handleModalMediaCountChange = (payload: {
                 v-for="week in monthSummary.weeks"
                 :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
                 :week="week"
-                :get-day="getDay"
+                :get-day="getDisplayDay"
                 :today="today"
-                @open-day="handleCardClick"
+                :example-date-key="journalExampleDayEntry?.date ?? null"
+                @open-day="handleGridCardClick"
+                @add-today-entry="openTodayEntry"
+                @clear-example="clearJournalExample"
               />
             </div>
           </div>

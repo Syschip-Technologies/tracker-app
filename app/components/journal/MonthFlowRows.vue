@@ -13,10 +13,13 @@ const props = defineProps<{
   gap?: number; // px gap between cards
   baseLines?: number;
   maxLines?: number;
+  exampleDateKey?: string | null;
 }>();
 
 const emit = defineEmits<{
   'open-day': [dateKey: string];
+  'add-today-entry': [];
+  'clear-example': [];
 }>();
 
 const GAP = computed(() => props.gap ?? 8);
@@ -406,6 +409,7 @@ onBeforeUnmount(() => {
 
 watch(() => props.days.slice(), () => scheduleBuild());
 watch(() => props.getDay, () => scheduleBuild());
+watch(() => props.exampleDateKey, () => scheduleBuild());
 watch(() => showMonthFlowWeekSeparator.value, () => scheduleBuild());
 </script>
 
@@ -435,7 +439,10 @@ watch(() => showMonthFlowWeekSeparator.value, () => scheduleBuild());
 	          :show-weekday="true"
 	          :max-lines="item.lines"
 	          :calculated-width="Math.round(item.width)"
+	          :example="item.dateKey === props.exampleDateKey"
 	          @click="emit('open-day', item.dateKey)"
+	          @add-today-entry="emit('add-today-entry')"
+	          @clear-example="emit('clear-example')"
 	        />
       </template>
     </div>
