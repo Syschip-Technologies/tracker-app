@@ -15,7 +15,7 @@ const placementClass = computed(() => {
     case 'attached-header':
       return 'rounded-t-md border border-b-0 border-default/70'
     case 'standalone':
-      return 'rounded-md border border-default/70 shadow-sm'
+      return 'border border-default/70 shadow-sm'
     default:
       return 'border-t border-default/70'
   }

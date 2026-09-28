@@ -302,25 +302,15 @@ const handleClick = () => {
       class="pointer-events-none absolute -left-px -right-px top-full z-40 box-border opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
       @click.stop
     >
-      <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-3 shadow-lg">
-        <p class="text-left text-sm leading-relaxed text-toned">
-          Example journal entry. Click to explore media and long-form writing.
-        </p>
-        <div class="my-2.5 h-px bg-[color:var(--ui-border)]" />
-        <div class="flex flex-wrap justify-center gap-2">
-          <AppButton
-            label="Add Today's Entry"
-            size="xs"
-            @click.stop="emit('addTodayEntry')"
-          />
-          <AppButton
-            tone="example"
-            label="Hide Example"
-            size="xs"
-            @click.stop="emit('clearExample')"
-          />
-        </div>
-      </div>
+      <ExampleGuide
+        label="Example journal entry"
+        description="Explore media and long-form writing."
+        action-label="Write today"
+        placement="attached-footer"
+        dismissible
+        @create="emit('addTodayEntry')"
+        @dismiss="emit('clearExample')"
+      />
     </div>
   </div>
 </template>
