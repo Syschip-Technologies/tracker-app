@@ -10,6 +10,7 @@ const user = useSupabaseUser()
 const { displayName } = useUserPreferences()
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 const { signOut, signingOut } = useSignOut()
+const accountData = useAccountDataModal()
 const signOutConfirmOpen = ref(false)
 useMobileOverlayBack(signOutConfirmOpen, () => { signOutConfirmOpen.value = false })
 
@@ -60,9 +61,12 @@ const confirmSignOut = async () => {
 
       <MobileRowGroup label="Account">
         <MobileListRow title="Plan & Usage" icon="i-lucide-sparkles" icon-style="plain" :to="destination('/app/settings/billing')" />
-        <MobileListRow title="Your data and account" icon="i-lucide-database" icon-style="plain" :to="destination('/app/settings/data')" />
+        <MobileListRow title="Your data and account" icon="i-lucide-database" icon-style="plain" @click="accountData.launch('mobile-settings')" />
         <MobileListRow title="Notifications" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
         <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
+      </MobileRowGroup>
+      <MobileRowGroup label="Privacy">
+        <AnalyticsConsentControl mobile />
       </MobileRowGroup>
       </div>
     </MobileScrollSurface>

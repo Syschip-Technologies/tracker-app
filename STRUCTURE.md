@@ -87,7 +87,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Canonical export contract: `lib/domain/accountExport.ts`; ZIP STORE/ZIP64 primitives: `lib/archive/zipStore.ts`
 - Export/deletion persistence: `server/db/repositories/accountExports.ts`, `accountLifecycle.ts`; durable workers: `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`
 - Authenticated account-data APIs: `server/api/account/exports/`, `server/api/account/deletion/`; restricted recovery: `server/api/internal/account-data/`
-- Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings owner: `app/components/account/AccountDataCard.vue`, `app/composables/useAccountData.ts`
+- Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings modal and launch state: `app/components/account/AccountDataModal.vue`, `app/composables/useAccountDataModal.ts`; account-data client lifecycle: `app/composables/useAccountData.ts`
 - Storage write admission and unresolved producer obligations: `server/utils/accountStorageProducers.ts`; shared by archive and media uploads, reconciled before account deletion completes.
 - Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-data-operations.md`
 

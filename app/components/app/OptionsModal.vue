@@ -34,6 +34,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:open': [value: boolean];
   close: [];
+  'account-data': [];
+  'after:leave': [];
 }>();
 
 // Auth-related
@@ -833,6 +835,11 @@ const handleSignOut = async () => {
     await signOut();
   }
 };
+
+const openAccountData = () => {
+  void persistNow();
+  emit('account-data');
+};
 </script>
 
 <template>
@@ -850,6 +857,7 @@ const handleSignOut = async () => {
         ? 'options-page-modal ring-0 shadow-none'
         : `top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${OPTIONS_MODAL_SIZE_CLASS} rounded-xl border-0 ring-0 shadow-2xl overflow-hidden`
     }"
+    @after:leave="emit('after:leave')"
   >
     <template #content>
       <UCard
@@ -1557,7 +1565,7 @@ const handleSignOut = async () => {
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Your data</label>
                 <div class="flex justify-start">
-                  <UButton to="/app/settings/data" color="neutral" variant="outline" icon="i-lucide-database">
+                  <UButton color="neutral" variant="outline" icon="i-lucide-database" @click="openAccountData">
                     Export or delete account
                   </UButton>
                 </div>

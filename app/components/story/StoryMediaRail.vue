@@ -34,7 +34,8 @@ const props = withDefaults(defineProps<{
 }>(), {
   panelClass: '',
   title: 'Media',
-  readonly: false
+  readonly: false,
+  progress: null
 });
 
 const emit = defineEmits<{
@@ -46,6 +47,7 @@ const emit = defineEmits<{
   'reorder-existing': [ids: string[]];
   'reorder-draft': [ids: string[]];
   'reorder-phone': [ids: string[]];
+  'dismiss-progress': [];
 }>();
 
 const loadedByKey = ref<Record<string, boolean>>({});
@@ -435,7 +437,19 @@ function handleRailDragOver(event: DragEvent) {
 
     <div class="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
       <div v-if="progress" class="mb-4 rounded-md border border-default bg-default/90 p-3">
-        <MediaUploadProgress :progress="progress" />
+        <MediaUploadProgress :progress="progress">
+          <template #actions>
+            <UButton
+              v-if="progress.stage === 'failed'"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-x"
+              aria-label="Dismiss upload notice"
+              @click="emit('dismiss-progress')"
+            />
+          </template>
+        </MediaUploadProgress>
       </div>
       <div
         v-if="railItems.length > 0"
