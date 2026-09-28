@@ -323,6 +323,7 @@ async function downloadCardImage() {
       label="Example From Your Journey card"
       description="As you add journal, My Story, and habit entries, this space brings back meaningful memories and achievements."
       placement="attached-header"
+      prominent
       dismissible
       data-export-ignore="true"
       @dismiss="emit('hideExample')"

@@ -991,7 +991,7 @@ const openMobileExample = async () => {
 
 const writeMobileToday = async () => {
   if (mobileEntryOpen.value && await mobileEntryModal.value?.prepareForDateChange() === false) return;
-  await setMobileEntryRoute({ dateKey: today.value, presentation: 'page', tab: 'journal', replace: mobileEntryOpen.value });
+  await setMobileEntryRoute({ dateKey: today.value, presentation: 'drawer', replace: mobileEntryOpen.value });
 };
 
 const openMobileSearchResult = async (result: JournalSearchResult) => {
@@ -1375,6 +1375,7 @@ const handleModalMediaCountChange = (payload: {
                         :entry="getDisplayDay(slot)"
                         :is-today="slot === today"
                         :example="slot === journalExampleDayEntry?.date"
+                        :example-guide-align="slotIdx >= 5 ? 'end' : slotIdx >= 2 ? 'center' : 'start'"
                         @click="handleGridCardClick(slot)"
                         @add-today-entry="openTodayEntry"
                         @clear-example="clearJournalExample"
