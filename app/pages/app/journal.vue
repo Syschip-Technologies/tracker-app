@@ -1433,6 +1433,7 @@ const handleModalMediaCountChange = (payload: {
         :example-media="journalExample?.media ?? []"
         :initial-panel="webInitialPanel"
         @close="handleModalClose"
+        @create-entry="openTodayEntry"
         @clear-example="clearJournalExample"
         @media-count-change="handleModalMediaCountChange"
         @save="handleModalSave"

@@ -79,6 +79,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:open': [value: boolean];
+  'create-from-example': [];
+  'dismiss-example': [];
   save: [payload: {
     id?: string;
     create?: PhaseFormPayload;
@@ -1161,7 +1163,14 @@ watch(
                 </div>
               </div>
 
-              <ExampleReadonlyNotice v-if="isReadonlyExample" />
+              <ExampleReadonlyNotice
+                v-if="isReadonlyExample"
+                action-label="Add phase"
+                dismissible
+                dismiss-label="Hide example memory and phase"
+                @action="emit('create-from-example')"
+                @dismiss="emit('dismiss-example')"
+              />
 
               <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
                 <div class="flex flex-col gap-4">

@@ -58,6 +58,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:open': [value: boolean];
+  'create-from-example': [];
+  'dismiss-example': [];
   save: [payload: {
     id?: string;
     create?: {
@@ -915,7 +917,14 @@ watch(
                 </div>
               </div>
 
-              <ExampleReadonlyNotice v-if="isReadonlyExample" />
+              <ExampleReadonlyNotice
+                v-if="isReadonlyExample"
+                action-label="Add memory"
+                dismissible
+                dismiss-label="Hide example memory and phase"
+                @action="emit('create-from-example')"
+                @dismiss="emit('dismiss-example')"
+              />
 
               <div class="flex flex-col gap-4 px-4 py-4 sm:px-5" :class="mode === 'draft' ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
                 <StoryKindSwitch
