@@ -5,13 +5,15 @@ const props = defineProps<{
   description?: string
   dismissible?: boolean
   dismissLabel?: string
-  placement?: 'internal-footer' | 'attached-header' | 'standalone'
+  placement?: 'internal-header' | 'internal-footer' | 'attached-header' | 'standalone'
 }>()
 
 const emit = defineEmits<{ create: []; dismiss: [] }>()
 
 const placementClass = computed(() => {
   switch (props.placement) {
+    case 'internal-header':
+      return 'border-b border-default/70'
     case 'attached-header':
       return 'rounded-t-md border border-b-0 border-default/70'
     case 'standalone':
@@ -37,7 +39,7 @@ const placementClass = computed(() => {
       <AppButton
         v-if="props.actionLabel"
         size="xs"
-        class="min-h-9 w-full justify-center whitespace-nowrap px-1.5 py-1 text-center text-xs leading-tight"
+        class="min-h-9 w-full justify-center whitespace-nowrap px-2.5 py-1 text-center text-xs leading-tight"
         @click="emit('create')"
       >
         <span>{{ props.actionLabel }}</span>
@@ -46,7 +48,7 @@ const placementClass = computed(() => {
         v-if="props.dismissible"
         tone="example"
         size="xs"
-        class="min-h-9 w-full justify-center whitespace-nowrap px-1.5 py-1 text-center text-xs leading-tight"
+        class="min-h-9 w-full justify-center whitespace-nowrap px-2.5 py-1 text-center text-xs leading-tight"
         :aria-label="props.dismissLabel ?? `Hide ${props.label.toLowerCase()}`"
         @click="emit('dismiss')"
       >

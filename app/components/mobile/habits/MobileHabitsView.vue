@@ -193,13 +193,13 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
       />
 
       <div v-else-if="example && ungroupedCards[0]" class="mt-2 overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)]">
+        <MobileExampleGuide label="Example habit" action-label="Create habit" description="Open it to explore progress and history." placement="internal-header" dismissible @create="emit('add')" @dismiss="emit('dismissExample')" />
         <MobileHabitRow
           :summary="ungroupedCards[0]"
           :show-streak="props.showStreakPill"
-          class="!rounded-b-none !border-0"
+          class="!rounded-t-none !border-0"
           @click="openDetail(ungroupedCards[0])"
         />
-        <MobileExampleGuide label="Example habit" action-label="Create habit" description="Open it to explore progress and history." dismissible @create="emit('add')" @dismiss="emit('dismissExample')" />
       </div>
 
       <MobileEmptyState
