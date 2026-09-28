@@ -12,7 +12,7 @@ import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 import { storySwatchColorValue } from '~~/app/utils/storyUi';
 import { todayKey } from '~/utils/dates';
-import type { StoryMediaUploadProgress as StoryMediaUploadProgressState } from '~/types/storyMediaUpload';
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 
 const appApi = useAppApi();
 const billingPaywall = useBillingPaywall();
@@ -72,7 +72,7 @@ const props = defineProps<{
   phases: StoryPhase[];
   usedCategoryIds?: string[];
   saving?: boolean;
-  mediaProgress?: StoryMediaUploadProgressState | null;
+  mediaProgress?: MediaUploadProgressState | null;
   submitError?: string | null;
   allowKindChange?: boolean;
   embedded?: boolean;
@@ -1165,8 +1165,6 @@ watch(
                 </div>
               </div>
 
-              <StoryMediaUploadProgress v-if="mediaProgress" :progress="mediaProgress" />
-
               <ExampleReadonlyNotice
                 v-if="isReadonlyExample"
                 action-label="Add phase"
@@ -1320,6 +1318,7 @@ watch(
             :existing-media="existingMedia"
             :draft-files="draftFiles"
             :phone-draft-media="phoneDraftMedia"
+            :progress="mediaProgress"
             :readonly="isReadonlyExample"
             @add-computer="openComputerUpload"
             @add-phone="openPhoneUploadDialog"

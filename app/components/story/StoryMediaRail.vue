@@ -2,6 +2,7 @@
 import type { MediaKind } from '~~/lib/domain/media';
 import { formatMediaDuration } from '~~/lib/domain/media';
 import type { StoryEventMediaItem } from '~~/lib/domain/story';
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 
 type DraftMediaFile = {
   id: string;
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<{
   existingMedia: StoryEventMediaItem[];
   draftFiles: DraftMediaFile[];
   phoneDraftMedia: StoryEventMediaItem[];
+  progress?: MediaUploadProgressState | null;
   readonly?: boolean;
 }>(), {
   panelClass: '',
@@ -432,6 +434,9 @@ function handleRailDragOver(event: DragEvent) {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
+      <div v-if="progress" class="mb-4 rounded-md border border-default bg-default/90 p-3">
+        <MediaUploadProgress :progress="progress" />
+      </div>
       <div
         v-if="railItems.length > 0"
         ref="railViewportRef"

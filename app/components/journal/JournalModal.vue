@@ -22,6 +22,7 @@ import { appIcons } from '~~/app/utils/appIcons';
 import { JOURNAL_EDITOR_STARTER_KIT } from '~~/app/utils/journalEditor';
 import { journalFontFamily } from '~~/app/utils/journalTypography';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
 const MAX_UPLOAD_ATTEMPTS = 3;
@@ -621,6 +622,23 @@ const uploadOverallProgress = computed(() => {
 const uploadSummaryText = computed(() => {
   const c = uploadCounters.value;
   return `${c.done}/${c.total} done${c.failed ? `, ${c.failed} failed` : ''}${c.active ? `, ${c.active} active` : ''}`;
+});
+
+const journalMediaUploadProgress = computed<MediaUploadProgressState>(() => {
+  const counters = uploadCounters.value;
+  const stage = counters.failed > 0 && counters.active === 0 && counters.queued === 0
+    ? 'failed'
+    : counters.active > 0
+      ? 'uploading'
+      : counters.queued > 0
+        ? 'preparing'
+        : 'complete';
+  return {
+    current: counters.done,
+    total: counters.total,
+    percent: uploadOverallProgress.value,
+    stage
+  };
 });
 
 const phoneSessionExpired = computed(() => {
@@ -2931,36 +2949,35 @@ onBeforeUnmount(() => {
                   {{ isReadonlyExample ? 'Example media is read-only.' : 'Uploads are disabled in demo mode.' }}
                 </div>
 
-                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3" role="status" aria-live="polite">
-                  <div class="flex items-center justify-between gap-3">
-                    <div class="text-sm font-medium text-default">{{ uploadSummaryText }}</div>
-                    <div class="flex items-center gap-2">
-                      <UButton
-                        v-if="uploadCounters.failed > 0"
-                        size="xs"
-                        color="neutral"
-                        variant="soft"
-                        icon="i-lucide-rotate-cw"
-                        class="min-h-11"
-                        @click="retryFailedUploads"
-                      >
-                        Retry all
-                      </UButton>
-                      <UButton
-                        v-if="uploadCounters.done > 0"
-                        size="xs"
-                        color="neutral"
-                        variant="ghost"
-                        icon="i-lucide-check-check"
-                        class="min-h-11"
-                        @click="dismissCompletedUploads"
-                      >
-                        Clear
-                      </UButton>
-                    </div>
-                  </div>
-
-                  <UProgress :value="uploadOverallProgress" />
+                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3">
+                  <MediaUploadProgress :progress="journalMediaUploadProgress" :label="uploadSummaryText">
+                    <template #actions>
+                      <div class="flex items-center gap-1">
+                        <UButton
+                          v-if="uploadCounters.failed > 0"
+                          size="xs"
+                          color="neutral"
+                          variant="soft"
+                          icon="i-lucide-rotate-cw"
+                          class="min-h-11"
+                          @click="retryFailedUploads"
+                        >
+                          Retry all
+                        </UButton>
+                        <UButton
+                          v-if="uploadCounters.done > 0"
+                          size="xs"
+                          color="neutral"
+                          variant="ghost"
+                          icon="i-lucide-check-check"
+                          class="min-h-11"
+                          @click="dismissCompletedUploads"
+                        >
+                          Clear
+                        </UButton>
+                      </div>
+                    </template>
+                  </MediaUploadProgress>
 
                   <div class="space-y-2 max-h-52 overflow-auto pr-1">
                     <div v-for="u in uploadItems" :key="u.localId" class="rounded-md border border-default bg-muted/10 p-2.5">

@@ -8,7 +8,7 @@ import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { todayKey } from '~/utils/dates';
 import type { MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory';
-import type { StoryMediaUploadProgress } from '~/types/storyMediaUpload';
+import type { MediaUploadProgress } from '~/types/mediaUpload';
 import { buildMobileStoryMutation } from '~/utils/mobileStorySave';
 
 type EventModalSavePayload = {
@@ -383,7 +383,7 @@ const editingPhaseId = ref<string | null>(null);
 const phaseModalDefaultStartDate = ref<string | null>(null);
 const phaseModalSaving = ref(false);
 const phaseModalSubmitError = ref<string | null>(null);
-const phaseModalMediaProgress = ref<StoryMediaUploadProgress | null>(null);
+const phaseModalMediaProgress = ref<MediaUploadProgress | null>(null);
 
 const eventModalOpen = ref(false);
 const eventModalMode = ref<'create' | 'edit'>('create');
@@ -391,7 +391,7 @@ const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
 const eventModalSaving = ref(false);
-const eventModalMediaProgress = ref<StoryMediaUploadProgress | null>(null);
+const eventModalMediaProgress = ref<MediaUploadProgress | null>(null);
 const handledHomeComposeKey = ref<string | null>(null);
 const handledResurfacingSourceKey = ref<string | null>(null);
 const deleteConfirmOpen = ref(false);
@@ -587,7 +587,7 @@ const enqueueStoryMediaUploads = async (args: {
   files: Array<{ id: string; file: File }>;
   replaceMedia: (targetId: string, items: StoryEventMediaItem[]) => void;
   progressTotal?: number;
-  onProgress?: (progress: StoryMediaUploadProgress) => void;
+  onProgress?: (progress: MediaUploadProgress) => void;
 }) => {
   const queueKey = `${args.target}:${args.targetId}`;
   const previous = storyMediaUploadQueues.get(queueKey);
@@ -973,7 +973,7 @@ const uploadedMobileStoryMedia = new Map<string, Set<string>>();
 
 const saveMobileStoryItem = async (
   payload: MobileStoryEditorSave,
-  onProgress: (progress: StoryMediaUploadProgress, failedMediaIds?: string[]) => void
+  onProgress: (progress: MediaUploadProgress, failedMediaIds?: string[]) => void
 ): Promise<StoryEvent | StoryPhase> => {
   const mutation = buildMobileStoryMutation(payload);
   let saved: StoryEvent | StoryPhase;
@@ -998,7 +998,7 @@ const saveMobileStoryItem = async (
         });
   }
   const reportProgress = (
-    fileProgress: Omit<StoryMediaUploadProgress, 'current' | 'total'>,
+    fileProgress: Omit<MediaUploadProgress, 'current' | 'total'>,
     failedIds = failedMediaIds
   ) => onProgress({
     current: uploadedFiles,

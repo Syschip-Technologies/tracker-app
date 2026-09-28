@@ -9,7 +9,7 @@ import { appIcons } from '~/utils/appIcons'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
 import { initializeMobileStoryEditorDates, mobileStoryEditorDateValues } from '~/utils/mobileStoryEditorDates'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
-import type { StoryMediaUploadProgress as StoryMediaUploadProgressState } from '~/types/storyMediaUpload'
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules'
 import { clonePlainData, type StoryIngestionItem } from '~~/lib/domain/storyIngestion'
 import {
@@ -33,7 +33,7 @@ const props = withDefaults(defineProps<{
   defaultTitle?: string
   defaultDescription?: string | null
   saving?: boolean
-  progress?: (StoryMediaUploadProgressState & { failedMediaIds: string[] }) | null
+  progress?: (MediaUploadProgressState & { failedMediaIds: string[] }) | null
   error?: string | null
   focusTarget?: MobileStoryEditorFocusTarget | null
 }>(), {
@@ -328,7 +328,6 @@ function save() {
     </template>
 
     <form ref="formRoot" class="mobile-story-editor-body" @submit.prevent="save">
-      <StoryMediaUploadProgress v-if="saving && progress" :progress="progress" />
       <StoryKindSwitch v-if="isDraft" v-model="currentKind" class="justify-self-center" />
       <div class="mobile-story-editor-form-card">
         <UFormField label="Title" required :data-story-invalid="(showMissing && !title.trim()) || undefined" :error="showMissing && !title.trim()">
@@ -386,6 +385,9 @@ function save() {
           :loading="selectingMedia"
           @add="openMediaPicker"
         />
+        <div v-if="saving && progress" class="rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
+          <MediaUploadProgress :progress="progress" />
+        </div>
         <UAlert v-if="mediaPickerError" color="error" variant="soft" title="Could not open media" :description="mediaPickerError" />
         <div ref="mediaGrid" class="contents">
           <TransitionGroup tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid min-w-0 grid-cols-2 gap-2.5">
