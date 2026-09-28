@@ -2383,7 +2383,7 @@ watch(viewportDateKey, (dateKey) => {
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el as Element | null)"
           class="group/card pointer-events-auto absolute rounded-[14px]"
-          :class="props.exampleMode ? 'overflow-visible' : 'overflow-hidden'"
+          :class="props.exampleMode ? 'overflow-visible rounded-t-none' : 'overflow-hidden'"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
@@ -2397,11 +2397,22 @@ watch(viewportDateKey, (dateKey) => {
           @mouseleave="eventHoverLeave"
           @click="emit('edit-event', layout.entry.event.id)"
         >
+          <ExampleGuide
+            v-if="props.exampleMode"
+            class="absolute bottom-full left-0 right-0 z-40"
+            label="Example memory"
+            description="A dated moment with photos and notes."
+            action-label="Add memory"
+            placement="attached-header"
+            dismissible
+            @click.stop
+            @create="emit('create-event', nowKey)"
+            @dismiss="emit('hide-example')"
+          />
           <!-- Photos: horizontal filmstrip with a single active-image wash behind it. -->
           <div
             v-if="layout.previewPlan.mediaItems.length"
             class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
-            :class="props.exampleMode ? 'rounded-t-[14px]' : ''"
             :style="{ height: `${layout.previewPlan.mediaHeight}px` }"
           >
             <img
@@ -2468,7 +2479,7 @@ watch(viewportDateKey, (dateKey) => {
           <!-- Text body: distinct surface bg -->
           <div
             class="px-4 pb-4 pt-3"
-            :class="props.exampleMode ? 'rounded-b-none' : ''"
+            :class="props.exampleMode ? 'rounded-b-[14px]' : ''"
             :style="eventCardTextSurfaceStyle(layout.entry.event)"
           >
             <div
@@ -2526,18 +2537,6 @@ watch(viewportDateKey, (dateKey) => {
               {{ eventDescriptionExpanded(layout.entry.event.id) ? 'See less' : 'See more' }}
             </button>
           </div>
-          <ExampleGuide
-            v-if="props.exampleMode"
-            class="absolute left-0 right-0 top-full z-40"
-            label="Example memory"
-            description="A dated moment with photos and notes."
-            action-label="Add memory"
-            placement="attached-footer"
-            dismissible
-            @click.stop
-            @create="emit('create-event', nowKey)"
-            @dismiss="emit('hide-example')"
-          />
         </div>
       </template>
     </div>
@@ -2577,7 +2576,7 @@ watch(viewportDateKey, (dateKey) => {
           role="button"
           tabindex="0"
           class="group/phase-card pointer-events-auto absolute rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
-          :class="props.exampleMode ? 'overflow-visible' : 'overflow-hidden'"
+          :class="props.exampleMode ? 'overflow-visible rounded-t-none' : 'overflow-hidden'"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
@@ -2587,9 +2586,21 @@ watch(viewportDateKey, (dateKey) => {
           @keydown.enter.prevent="emit('edit-phase', marker.phase.id)"
           @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
+          <ExampleGuide
+            v-if="props.exampleMode"
+            class="absolute bottom-full left-0 right-0 z-40"
+            label="Example phase"
+            description="A chapter spanning part of your life."
+            action-label="Add phase"
+            placement="attached-header"
+            dismissible
+            @click.stop
+            @create="emit('create-phase', nowKey)"
+            @dismiss="emit('hide-example')"
+          />
           <div
             class="relative flex min-w-0 flex-col gap-2.5 overflow-hidden px-4 py-4.5 text-center"
-            :class="props.exampleMode ? 'rounded-t-md' : ''"
+            :class="props.exampleMode && !marker.previewPlan.mediaItems.length ? 'rounded-b-md' : ''"
             :style="{
               ...phaseMarkerColorSurfaceStyle(marker),
               color: 'var(--story-phase-marker-text)',
@@ -2632,6 +2643,7 @@ watch(viewportDateKey, (dateKey) => {
           <div
             v-if="marker.previewPlan.mediaItems.length"
             class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
+            :class="props.exampleMode ? 'rounded-b-md' : ''"
             :style="{ height: `${marker.previewPlan.mediaHeight}px` }"
           >
             <img
@@ -2719,18 +2731,6 @@ watch(viewportDateKey, (dateKey) => {
               {{ phaseDescriptionExpanded(marker.phase.id) ? 'See less' : 'See more' }}
             </button>
           </div>
-          <ExampleGuide
-            v-if="props.exampleMode"
-            class="absolute left-0 right-0 top-full z-40"
-            label="Example phase"
-            description="A chapter spanning part of your life."
-            action-label="Add phase"
-            placement="attached-footer"
-            dismissible
-            @click.stop
-            @create="emit('create-phase', nowKey)"
-            @dismiss="emit('hide-example')"
-          />
         </div>
       </template>
     </div>
