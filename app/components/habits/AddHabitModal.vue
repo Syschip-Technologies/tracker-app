@@ -221,7 +221,6 @@ const trackingMode = ref<'boolean' | 'measured'>('boolean');
 const booleanOncePerDay = ref(true);
 const goalDirection = ref<'at-least' | 'at-most'>('at-least');
 const goalValue = ref<number | null>(null);
-const goalUnit = ref('');
 const measurementCategory = ref<'count' | 'time' | 'distance' | 'volume' | 'weight' | 'energy' | 'money'>('time');
 const measurementUnit = ref('');
 const measurementEveryCount = ref(1);
@@ -548,7 +547,6 @@ watch(measurementCategory, (category) => {
   if (hydratingForm.value) return;
   if (category === 'count') {
     measurementUnit.value = '';
-    goalUnit.value = '';
     goalValue.value = null;
     if (!quantityPreset.value) quantityPreset.value = 'steps';
     applyQuantityPreset(quantityPreset.value);
@@ -556,7 +554,6 @@ watch(measurementCategory, (category) => {
   }
   const next = measurementUnitOptions.value[0]?.value || '';
   measurementUnit.value = next;
-  goalUnit.value = next;
 });
 
 watch(timeFormat, (fmt) => {
@@ -575,14 +572,7 @@ watch(measurementUnitOptions, (options) => {
   if (!options.find((o) => o.value === measurementUnit.value)) {
     const next = options[0]?.value || '';
     measurementUnit.value = next;
-    goalUnit.value = next;
   }
-});
-
-watch(measurementUnit, (unit) => {
-  if (hydratingForm.value) return;
-  if (measurementCategory.value === 'count') return;
-  goalUnit.value = unit;
 });
 
 // Clamp watchers for time inputs
@@ -1062,7 +1052,7 @@ function discardChanges() {
             : { category: measurementCategory.value, goal: {
                 direction: goalDirection.value,
                 value: goalValue.value,
-                unit: goalUnit.value.trim()
+                unit: measurementUnit.value.trim()
               }, unit: measurementUnit.value, cadence: {
                 interval: measurementEveryInterval.value,
                 unit: measurementEveryUnit.value
@@ -1156,7 +1146,6 @@ function discardChanges() {
   booleanOncePerDay.value = true;
   goalDirection.value = 'at-least';
   goalValue.value = null;
-  goalUnit.value = '';
   measurementCategory.value = 'time';
   measurementUnit.value = '';
   measurementEveryCount.value = 1;
