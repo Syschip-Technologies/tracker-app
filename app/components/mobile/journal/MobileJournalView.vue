@@ -2,10 +2,12 @@
 import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
+import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
 import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
 import { startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart'
 import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalMonth } from '~/types/mobileJournal'
 import type { JournalSearchResult } from '~/composables/useJournalSearch'
+import { journalCalendarDayTintStyle, journalSwatchColorValue } from '~/utils/journalUi'
 
 const props = defineProps<{
   ready: boolean
@@ -43,6 +45,28 @@ const emit = defineEmits<{
   createEntry: []
   dismissExample: []
 }>()
+
+const { mobileJournalCardStatusColoringMode: journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
+const showExampleStatusDots = computed(() => journalCardStatusColoringMode.value === 'dots')
+const exampleStatusDots = computed(() => getJournalMetadataItems({
+  color: props.exampleEntry?.color,
+  statusSeries: props.statusSeries,
+  tags: [],
+  statusSelections: props.exampleEntry?.statusSelections,
+  tagIds: []
+}).filter(item => item.kind === 'status'))
+const exampleCalendarCellStyle = computed(() => {
+  if (!props.exampleEntry || journalCardStatusColoringMode.value !== 'tint') return undefined
+  const status = resolveJournalStatusTint({
+    color: props.exampleEntry.color,
+    statusSeries: props.statusSeries,
+    statusSelections: props.exampleEntry.statusSelections,
+    preferredSeriesId: journalCardTintStatusSeriesId.value
+  })
+  return status?.swatch
+    ? journalCalendarDayTintStyle(status.swatch, props.exampleEntry.date === props.today)
+    : undefined
+})
 
 const goToDayInitialDate = computed(() => {
   if (props.view === 'list' && props.currentMonth) return `${props.currentMonth.key}-01`
@@ -181,7 +205,23 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
           :aria-label="`Explore example journal entry for ${exampleDateLabel}`"
           @click="emit('openExample')"
         >
-          <span class="flex size-11 flex-col items-center justify-center gap-0.5 rounded-md border border-[color:var(--mobile-ledger-border)] font-display text-xs font-bold text-[color:var(--mobile-ledger-heading)]" aria-hidden="true">
+          <span
+            class="relative flex size-11 flex-col items-center justify-center gap-0.5 rounded-md font-display text-xs font-bold text-[color:var(--mobile-ledger-heading)]"
+            :class="props.exampleEntry.date === props.today ? 'border-2 border-primary' : 'border border-[color:var(--mobile-ledger-border)]'"
+            :style="exampleCalendarCellStyle"
+            aria-hidden="true"
+          >
+            <span
+              v-if="showExampleStatusDots && exampleStatusDots.length"
+              class="pointer-events-none absolute right-1 top-1 flex items-center gap-px"
+            >
+              <span
+                v-for="item in exampleStatusDots.slice(0, 3)"
+                :key="item.id"
+                class="size-1 rounded-full"
+                :style="{ backgroundColor: journalSwatchColorValue(item.swatch) }"
+              />
+            </span>
             <span class="leading-none">{{ Number(props.exampleEntry.date.slice(-2)) }}</span>
             <span class="flex items-center gap-0.5 text-[color:var(--mobile-ledger-muted)]">
               <UIcon :name="appIcons.media" class="size-2.5" />
