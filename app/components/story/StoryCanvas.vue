@@ -2526,31 +2526,18 @@ watch(viewportDateKey, (dateKey) => {
               {{ eventDescriptionExpanded(layout.entry.event.id) ? 'See less' : 'See more' }}
             </button>
           </div>
-          <div
+          <ExampleGuide
             v-if="props.exampleMode"
-            class="absolute left-0 right-0 top-full z-40 rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 shadow-lg"
+            class="absolute left-0 right-0 top-full z-40"
+            label="Example memory"
+            description="A dated moment with photos and notes."
+            action-label="Add memory"
+            placement="attached-footer"
+            dismissible
             @click.stop
-          >
-            <p class="text-left text-sm leading-relaxed text-toned">
-              This is an example Memory. <br />Memories are dated events, with optional photos, videos, and descriptions.
-            </p>
-            <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
-            <div class="flex flex-wrap justify-center gap-2">
-              <AppButton
-                size="sm"
-                @click.stop="emit('create-event', nowKey)"
-              >
-                Add Memory
-              </AppButton>
-              <AppButton
-                tone="example"
-                size="sm"
-                @click.stop="emit('hide-example')"
-              >
-                Hide Example
-              </AppButton>
-            </div>
-          </div>
+            @create="emit('create-event', nowKey)"
+            @dismiss="emit('hide-example')"
+          />
         </div>
       </template>
     </div>
@@ -2732,32 +2719,18 @@ watch(viewportDateKey, (dateKey) => {
               {{ phaseDescriptionExpanded(marker.phase.id) ? 'See less' : 'See more' }}
             </button>
           </div>
-          <div
+          <ExampleGuide
             v-if="props.exampleMode"
-            class="absolute left-0 right-0 top-full z-40 rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 shadow-lg"
+            class="absolute left-0 right-0 top-full z-40"
+            label="Example phase"
+            description="A chapter spanning part of your life."
+            action-label="Add phase"
+            placement="attached-footer"
+            dismissible
             @click.stop
-          >
-            <p class="text-left text-sm leading-relaxed text-toned">
-              This is an example Phase. <br />
-              Phases are chapters or periods of your life that you'd like to remember.
-            </p>
-            <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
-            <div class="flex flex-wrap justify-center gap-2">
-              <AppButton
-                size="sm"
-                @click.stop="emit('create-phase', nowKey)"
-              >
-                Add Phase
-              </AppButton>
-              <AppButton
-                tone="example"
-                size="sm"
-                @click.stop="emit('hide-example')"
-              >
-                Hide Example
-              </AppButton>
-            </div>
-          </div>
+            @create="emit('create-phase', nowKey)"
+            @dismiss="emit('hide-example')"
+          />
         </div>
       </template>
     </div>

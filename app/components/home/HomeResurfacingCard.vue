@@ -318,25 +318,15 @@ async function downloadCardImage() {
     :class="['home-resurfacing-card-shell w-full', resurfacingToneClass]"
     :style="photoLayoutStyle"
   >
-    <div
+    <ExampleGuide
       v-if="example"
-      class="grid grid-cols-[minmax(0,1fr)_5.75rem] items-stretch overflow-hidden rounded-t-md border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 sm:px-5"
+      label="Example From Your Journey card"
+      description="As you add journal, My Story, and habit entries, this space brings back meaningful memories and achievements."
+      placement="attached-header"
+      dismissible
       data-export-ignore="true"
-    >
-      <p class="self-center text-sm leading-relaxed text-toned sm:text-[0.95rem]">
-        This is an example "From Your Journey" card. <br> As you add journal, my story and habit entries, this space reminds you of your memories and achievements.
-      </p>
-      <div class="ml-3 flex items-stretch border-l border-default/70 pl-3">
-        <AppButton
-          tone="example"
-          type="button"
-          class="mx-auto inline-flex h-fit self-center rounded-md px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-          @click="emit('hideExample')"
-        >
-          <span>Hide<br>Example</span>
-        </AppButton>
-      </div>
-    </div>
+      @dismiss="emit('hideExample')"
+    />
 
     <UCard
       :ui="{

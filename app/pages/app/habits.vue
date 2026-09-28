@@ -1980,32 +1980,15 @@ onBeforeUnmount(() => {
               <UIcon name="i-lucide-chevron-left" class="size-4" />
             </div>
 
-            <div
-              class="habit-example-helper-card relative z-20 w-full max-w-[20rem] rounded-md border border-default/70 bg-[color:var(--example-helper-bg)] px-5 py-4 shadow-sm lg:absolute lg:top-1/2 lg:-translate-y-1/2"
-            >
-              <p class="text-left text-sm leading-relaxed text-toned">
-                This is an example habit. <br>
-                You can create almost any kind of habit, hover over the central label to log completion, and access chart view from the menu on the top right.
-              </p>
-              <div class="my-3 h-px bg-[color:var(--home-panel-divider)]" />
-              <div class="flex flex-nowrap items-stretch justify-center gap-3">
-                <AppButton
-                  size="md"
-                  class="min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
-                  @click="openCreate()"
-                >
-                  <span class="whitespace-normal text-center leading-tight">Add New Habit</span>
-                </AppButton>
-                <AppButton
-                  tone="example"
-                  size="md"
-                  class="min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
-                  @click="dismissExample('habits')"
-                >
-                  <span class="whitespace-normal text-center leading-tight">Hide Example</span>
-                </AppButton>
-              </div>
-            </div>
+            <ExampleGuide
+              class="habit-example-helper-card relative z-20 w-full max-w-[20rem] lg:absolute lg:top-1/2 lg:-translate-y-1/2"
+              label="Example habit"
+              description="Explore logging, progress, history, and chart view."
+              action-label="Create habit"
+              dismissible
+              @create="openCreate()"
+              @dismiss="dismissExample('habits')"
+            />
           </div>
         </div>
 
