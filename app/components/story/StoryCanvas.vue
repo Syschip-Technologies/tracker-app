@@ -2380,10 +2380,27 @@ watch(viewportDateKey, (dateKey) => {
         </template>
       </svg>
       <template v-for="layout in eventCardLayouts" :key="`event-card-${layout.entry.event.id}`">
+        <ExampleGuide
+          v-if="props.exampleMode"
+          class="pointer-events-auto absolute z-40"
+          :style="{
+            left: `${layout.cardLeft}px`,
+            top: `${layout.cardTop}px`,
+            width: `${layout.cardWidth}px`,
+            transform: 'translateY(-100%)'
+          }"
+          label="Example memory"
+          description="A dated moment with photos and notes."
+          action-label="Add memory"
+          placement="attached-header"
+          dismissible
+          @create="emit('create-event', nowKey)"
+          @dismiss="emit('hide-example')"
+        />
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el as Element | null)"
-          class="group/card pointer-events-auto absolute rounded-[14px]"
-          :class="props.exampleMode ? 'overflow-visible rounded-t-none' : 'overflow-hidden'"
+          class="group/card pointer-events-auto absolute overflow-hidden rounded-[14px]"
+          :class="props.exampleMode ? 'rounded-t-none' : ''"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
@@ -2397,18 +2414,6 @@ watch(viewportDateKey, (dateKey) => {
           @mouseleave="eventHoverLeave"
           @click="emit('edit-event', layout.entry.event.id)"
         >
-          <ExampleGuide
-            v-if="props.exampleMode"
-            class="absolute bottom-full left-0 right-0 z-40"
-            label="Example memory"
-            description="A dated moment with photos and notes."
-            action-label="Add memory"
-            placement="attached-header"
-            dismissible
-            @click.stop
-            @create="emit('create-event', nowKey)"
-            @dismiss="emit('hide-example')"
-          />
           <!-- Photos: horizontal filmstrip with a single active-image wash behind it. -->
           <div
             v-if="layout.previewPlan.mediaItems.length"
@@ -2489,24 +2494,33 @@ watch(viewportDateKey, (dateKey) => {
             />
             <div class="flex items-center justify-between gap-3">
               <h3 class="min-w-0 flex-1 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
-                <span
-                  v-if="showCardDots && eventCategoryColor(layout.entry.event)"
-                  class="me-1.5 inline-block size-2 shrink-0 align-middle rounded-full"
-                  :style="{ backgroundColor: eventCategoryColor(layout.entry.event) || undefined }"
-                  aria-hidden="true"
-                />
-                <template
-                  v-for="(segment, segmentIndex) in storyTitleSegments(layout.entry.event.title)"
-                  :key="`event-title-${layout.entry.event.id}-${segmentIndex}`"
+                <button
+                  type="button"
+                  class="rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  :aria-label="`Open memory ${layout.entry.event.title}`"
+                  @focus="eventHoverEnter(layout.entry.event)"
+                  @blur="eventHoverLeave"
+                  @click.stop="emit('edit-event', layout.entry.event.id)"
                 >
-                  <span v-if="segment.kind === 'text'">{{ segment.value }}</span>
-                  <UIcon
-                    v-else
-                    :name="segment.icon"
-                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0 align-middle"
-                    :aria-label="segment.label"
+                  <span
+                    v-if="showCardDots && eventCategoryColor(layout.entry.event)"
+                    class="me-1.5 inline-block size-2 shrink-0 align-middle rounded-full"
+                    :style="{ backgroundColor: eventCategoryColor(layout.entry.event) || undefined }"
+                    aria-hidden="true"
                   />
-                </template>
+                  <template
+                    v-for="(segment, segmentIndex) in storyTitleSegments(layout.entry.event.title)"
+                    :key="`event-title-${layout.entry.event.id}-${segmentIndex}`"
+                  >
+                    <span v-if="segment.kind === 'text'">{{ segment.value }}</span>
+                    <UIcon
+                      v-else
+                      :name="segment.icon"
+                      class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0 align-middle"
+                      :aria-label="segment.label"
+                    />
+                  </template>
+                </button>
               </h3>
               <span class="shrink-0 text-[12px] font-semibold uppercase tracking-widest tabular-nums text-[color:var(--story-event-card-local-title)]">
                 {{ eventDateLabel(layout.entry.event) }}
@@ -2571,33 +2585,32 @@ watch(viewportDateKey, (dateKey) => {
         </template>
       </svg>
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
+        <ExampleGuide
+          v-if="props.exampleMode"
+          class="pointer-events-auto absolute z-40"
+          :style="{
+            left: `${marker.cardLeft}px`,
+            top: `${marker.cardTop}px`,
+            width: `${marker.cardWidth}px`,
+            transform: 'translateY(-100%)'
+          }"
+          label="Example phase"
+          description="A chapter spanning part of your life."
+          action-label="Add phase"
+          placement="attached-header"
+          dismissible
+          @create="emit('create-phase', nowKey)"
+          @dismiss="emit('hide-example')"
+        />
         <div
           :ref="(el) => setPhaseMarkerRef(marker.phase.id, el as Element | null)"
-          role="button"
-          tabindex="0"
-          class="group/phase-card pointer-events-auto absolute rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
-          :class="props.exampleMode ? 'overflow-visible rounded-t-none' : 'overflow-hidden'"
+          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+          :class="props.exampleMode ? 'rounded-t-none' : ''"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
-          @focus="setMarkerHover(marker.phase.id)"
-          @blur="setMarkerHover(null)"
           @click="emit('edit-phase', marker.phase.id)"
-          @keydown.enter.prevent="emit('edit-phase', marker.phase.id)"
-          @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
-          <ExampleGuide
-            v-if="props.exampleMode"
-            class="absolute bottom-full left-0 right-0 z-40"
-            label="Example phase"
-            description="A chapter spanning part of your life."
-            action-label="Add phase"
-            placement="attached-header"
-            dismissible
-            @click.stop
-            @create="emit('create-phase', nowKey)"
-            @dismiss="emit('hide-example')"
-          />
           <div
             class="relative flex min-w-0 flex-col gap-2.5 overflow-hidden px-4 py-4.5 text-center"
             :class="props.exampleMode && !marker.previewPlan.mediaItems.length ? 'rounded-b-md' : ''"
@@ -2614,7 +2627,14 @@ watch(viewportDateKey, (dateKey) => {
               aria-hidden="true"
             />
             <div class="relative flex min-w-0 items-center justify-center">
-              <span class="min-w-0 break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
+              <button
+                type="button"
+                class="min-w-0 rounded-sm text-center text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                :aria-label="`Open phase ${marker.phase.title}`"
+                @focus="setMarkerHover(marker.phase.id)"
+                @blur="setMarkerHover(null)"
+                @click.stop="emit('edit-phase', marker.phase.id)"
+              >
                 <UIcon
                   v-if="showCardDots"
                   name="i-ph-intersection-duotone"
@@ -2634,7 +2654,7 @@ watch(viewportDateKey, (dateKey) => {
                     :aria-label="segment.label"
                   />
                 </template>
-              </span>
+              </button>
             </div>
             <div class="relative self-center whitespace-nowrap text-[12px] font-semibold uppercase leading-none tracking-widest tabular-nums text-[color:var(--story-category-card-title)]">
               {{ phaseMarkerDateLabel(marker.phase) }}

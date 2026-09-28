@@ -77,7 +77,6 @@ const editorError = ref<string | null>(null)
 const editorProgress = ref<{ current: number; total: number; failedMediaIds: string[] } | null>(null)
 const editorReturnsExternal = ref(false)
 const detailOpen = ref(false)
-const pendingExampleCreate = ref<MobileStoryEditorKind | null>(null)
 const selection = ref<MobileStorySelection>(null)
 const selectionReadonly = ref(false)
 const detailReturnsExternal = ref(false)
@@ -214,19 +213,12 @@ function editSelection(focusTarget?: MobileStoryEditorFocusTarget) {
 
 function createFromExample() {
   if (!selection.value) return
-  pendingExampleCreate.value = selection.value.kind
-  detailOpen.value = false
+  void openEditor(selection.value.kind)
 }
 
 function dismissOpenExample() {
   detailOpen.value = false
   emit('dismissExample')
-}
-
-function handleDetailAfterLeave() {
-  const kind = pendingExampleCreate.value
-  pendingExampleCreate.value = null
-  if (kind) void openEditor(kind)
 }
 
 watch(() => props.example, (example, wasExample) => {
@@ -539,7 +531,7 @@ onBeforeUnmount(() => {
 
     <MobileStorySearch v-model:open="searchOpen" :events="events" :phases="phases" :categories="categories" @select="selectItem" />
 
-    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :example="selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" @create="createFromExample" @dismiss-example="dismissOpenExample" @after:leave="handleDetailAfterLeave" />
+    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :example="selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" @create="createFromExample" @dismiss-example="dismissOpenExample" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :focus-target="editorFocusTarget" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>
