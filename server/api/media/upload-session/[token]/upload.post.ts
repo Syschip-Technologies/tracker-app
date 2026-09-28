@@ -294,7 +294,7 @@ export default defineEventHandler(async (event) => {
   if (session.scope === 'journal') {
     invalidateAppDataCache(session.userId);
     invalidateJournalMetaCache(session.userId);
-    invalidateHomeResurfacingCache(session.userId);
+    await invalidateHomeResurfacingCache(session.userId);
   }
   disableCache(event);
   event.node.res.statusCode = 201;

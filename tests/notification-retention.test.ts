@@ -39,7 +39,7 @@ import {
   setRetentionActivityIntentRecorderForTesting
 } from '../server/db/repositories/retentionActivity'
 import { getWeeklyReview, getWeeklyReviewNotificationEligibility, saveWeeklyReviewReflection } from '../server/db/repositories/weeklyReviews'
-import { fetchResurfacingCard } from '../server/db/repositories/home'
+import { fetchResurfacingCard, invalidateHomeResurfacingCache } from '../server/db/repositories/home'
 import {
   createReminderSchedule,
   deleteReminderSchedule,
@@ -1118,6 +1118,53 @@ test('carry-forward memory reads current source content and cannot resurrect del
     assert.ok(await fetchResurfacingCard('carry-current', '2026-09-14'))
     await db.client.execute("DELETE FROM days WHERE user_id='carry-current'")
     assert.equal(await fetchResurfacingCard('carry-current', '2026-09-14'), null)
+  } finally { db.close() }
+})
+
+test('daily resurfacing selection survives unrelated source changes and replaces a deleted source', async () => {
+  const db = await setup()
+  try {
+    const userId = 'stable-daily-resurfacing'
+    const stamp = '2026-09-13T12:00:00.000Z'
+    await ensureReminderAccountSettings(userId)
+    await db.client.execute({ sql: `INSERT INTO days
+      (user_id,date,summary,journal_entry,color,created_at,updated_at)
+      VALUES (?,?,'A remembered anniversary','This was a meaningful day with enough remembered detail to make the moment worth revisiting together one year later.','none',?,?),
+             (?,?,'','Another worthwhile memory with enough detail to qualify, but without media at first.','none',?,?)`, args: [
+      userId, '2025-09-13', stamp, stamp,
+      userId, '2024-09-13', stamp, stamp
+    ] })
+
+    const chosen = await fetchResurfacingCard(userId, '2026-09-13')
+    assert.ok(chosen)
+    assert.equal(chosen.sourceId, 'day:2025-09-13')
+
+    await db.client.execute({ sql: `INSERT INTO media
+      (user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
+       original_content_type,thumb_content_type,original_width,original_height,source,created_at,updated_at)
+      VALUES (?,?,'image','source-preserved',?,?,'image/jpeg','image/jpeg',1200,900,'upload',?,?)`, args: [
+      userId, 'unrelated-upload', `${userId}/unrelated-upload/original`, `${userId}/unrelated-upload/preview`, stamp, stamp
+    ] })
+    for (const role of ['original', 'preview']) {
+      await db.client.execute({ sql: `INSERT INTO media_storage_objects
+        (id,user_id,pathname,media_id,role,status,delete_attempts,created_at,updated_at)
+        VALUES (?,?,?,?,?,'stored',0,?,?)`, args: [
+        `unrelated-upload-${role}`, userId, `${userId}/unrelated-upload/${role}`,
+        'unrelated-upload', role, stamp, stamp
+      ] })
+    }
+    await db.client.execute({ sql: `INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at)
+      VALUES (?,?,'unrelated-upload',0,?)`, args: [userId, '2024-09-13', stamp] })
+    await invalidateHomeResurfacingCache(userId)
+
+    const afterUnrelatedChange = await fetchResurfacingCard(userId, '2026-09-13')
+    assert.equal(afterUnrelatedChange?.resurfacingKey, chosen.resurfacingKey)
+    assert.equal(afterUnrelatedChange?.sourceId, chosen.sourceId)
+
+    await db.client.execute({ sql: `DELETE FROM days WHERE user_id=? AND date='2025-09-13'`, args: [userId] })
+    await invalidateHomeResurfacingCache(userId)
+    const replacement = await fetchResurfacingCard(userId, '2026-09-13')
+    assert.equal(replacement?.sourceId, 'day:2024-09-13')
   } finally { db.close() }
 })
 
