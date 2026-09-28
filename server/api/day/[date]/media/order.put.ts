@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   const items = await reorderMediaForDay(userId, date, payload.mediaIds);
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
-  invalidateHomeResurfacingCache(userId);
+  await invalidateHomeResurfacingCache(userId);
   disableCache(event);
   return { ok: true, items };
 });
