@@ -1,36 +1,56 @@
 <script setup lang="ts">
-defineProps<{
+const props = defineProps<{
   label: string
-  actionLabel: string
+  actionLabel?: string
   description?: string
   dismissible?: boolean
   dismissLabel?: string
+  placement?: 'internal-footer' | 'attached-header' | 'standalone'
 }>()
 
 const emit = defineEmits<{ create: []; dismiss: [] }>()
+
+const placementClass = computed(() => {
+  switch (props.placement) {
+    case 'attached-header':
+      return 'rounded-t-md border border-b-0 border-default/70'
+    case 'standalone':
+      return 'rounded-md border border-default/70 shadow-sm'
+    default:
+      return 'border-t border-default/70'
+  }
+})
 </script>
 
 <template>
-  <div class="border-t border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-1.5">
-    <div class="flex flex-col items-center gap-1 text-center">
-      <p class="text-xs leading-relaxed text-toned">{{ label }}<span v-if="description"> {{ description }}</span></p>
-      <button
-        type="button"
-        class="inline-flex min-h-9 items-center justify-center rounded-md px-2.5 py-1 text-xs font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+  <div
+    class="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(6.25rem,auto)] items-stretch overflow-hidden bg-[color:var(--example-helper-bg)]"
+    :class="placementClass"
+  >
+    <div class="flex min-w-0 flex-col justify-center px-3 py-2.5">
+      <p class="text-[13px] font-semibold leading-snug text-default">{{ props.label }}</p>
+      <p v-if="props.description" class="mt-0.5 text-xs leading-snug text-toned">{{ props.description }}</p>
+    </div>
+
+    <div class="flex min-w-[6.25rem] flex-col justify-center gap-1.5 border-l border-default/70 p-2">
+      <AppButton
+        v-if="props.actionLabel"
+        size="xs"
+        class="min-h-11 w-full justify-center px-2 text-center text-xs leading-tight"
         @click="emit('create')"
       >
-        {{ actionLabel }} <UIcon name="i-lucide-arrow-right" class="ml-1 inline size-3.5 align-middle" aria-hidden="true" />
-      </button>
-    </div>
-    <div class="mt-1.5 flex justify-center">
+        <span class="whitespace-normal">{{ props.actionLabel }}</span>
+      </AppButton>
       <AppButton
-        v-if="dismissible"
+        v-if="props.dismissible"
         tone="example"
         size="xs"
-        class="min-h-11 shrink-0 px-3"
-        :aria-label="dismissLabel ?? `Hide ${label.toLowerCase()}`"
+        class="min-h-11 w-full justify-center px-2 text-center text-xs leading-tight"
+        :aria-label="props.dismissLabel ?? `Hide ${props.label.toLowerCase()}`"
         @click="emit('dismiss')"
-      >Hide</AppButton>
+      >
+        Hide
+      </AppButton>
     </div>
   </div>
 </template>

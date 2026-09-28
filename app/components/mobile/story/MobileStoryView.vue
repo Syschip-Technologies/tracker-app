@@ -218,6 +218,11 @@ function createFromExample() {
   detailOpen.value = false
 }
 
+function dismissOpenExample() {
+  detailOpen.value = false
+  emit('dismissExample')
+}
+
 function handleDetailAfterLeave() {
   const kind = pendingExampleCreate.value
   pendingExampleCreate.value = null
@@ -534,7 +539,7 @@ onBeforeUnmount(() => {
 
     <MobileStorySearch v-model:open="searchOpen" :events="events" :phases="phases" :categories="categories" @select="selectItem" />
 
-    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :example="selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" @create="createFromExample" @after:leave="handleDetailAfterLeave" />
+    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :example="selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" @create="createFromExample" @dismiss-example="dismissOpenExample" @after:leave="handleDetailAfterLeave" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :focus-target="editorFocusTarget" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>

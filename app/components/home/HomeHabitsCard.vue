@@ -431,7 +431,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0 flex-1 space-y-1">
             <div class="text-[0.94rem] font-semibold leading-snug text-default">No habits added yet</div>
-            <p class="text-sm leading-relaxed text-toned">Add one habit to start tracking today.</p>
+            <p class="text-sm leading-relaxed text-toned">Add a habit to start tracking today.</p>
           </div>
           <div class="flex shrink-0 items-center gap-3">
             <AppButton

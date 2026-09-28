@@ -358,23 +358,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="cardShell" class="mobile-today-resurfacing-shell">
-    <div
+    <MobileExampleGuide
       v-if="props.example"
-      class="flex items-center rounded-t-md gap-3 border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-2.5"
+      label="Example From Your Journey card"
+      description="Memories and achievements resurface here."
+      dismissible
+      dismiss-label="Hide From Your Journey example"
+      placement="attached-header"
       data-export-ignore="true"
-    >
-      <p class="min-w-0 flex-1 text-xs leading-relaxed text-toned">
-        Example From Your Journey card. <br>Your memories and achievements resurface here
-      </p>
-      <AppButton
-        tone="example"
-        type="button"
-        class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-2.5 py-2 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        @click="emit('hideExample')"
-      >
-        <span>Hide<br>Example</span>
-      </AppButton>
-    </div>
+      @dismiss="emit('hideExample')"
+    />
 
     <MobileLedgerCard
       label="From Your Journey"

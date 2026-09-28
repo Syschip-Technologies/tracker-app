@@ -40,6 +40,7 @@ const emit = defineEmits<{
   navigateOlder: []
   prefetchOlder: []
   create: []
+  dismissExample: []
   'after:enter': []
   'after:leave': []
 }>()
@@ -374,7 +375,7 @@ onBeforeUnmount(() => {
       </UDropdownMenu>
     </template>
     <template #content-header>
-      <MobileExampleGuide v-if="example" label="Example habit" action-label="Create yours" @create="emit('create')" />
+      <MobileExampleGuide v-if="example" label="Example habit" action-label="Create habit" description="Explore progress and history without changing your data." placement="standalone" dismissible @create="emit('create')" @dismiss="emit('dismissExample')" />
       <div class="mobile-habit-detail-head">
         <MobileSegmentedControl
           v-model="activeTab"

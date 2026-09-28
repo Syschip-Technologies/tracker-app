@@ -17,7 +17,7 @@ const props = defineProps<{
   example?: boolean
   dismissingDetailPrompt?: boolean
 }>()
-const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: []; create: []; 'after:leave': [] }>()
+const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: []; create: []; dismissExample: []; 'after:leave': [] }>()
 
 const toast = useToast()
 const authUser = useSupabaseUser()
@@ -226,7 +226,16 @@ async function shareCard() {
     </template>
 
     <div v-if="item" class="mobile-page space-y-4 py-4">
-      <MobileExampleGuide v-if="example" class="rounded-md" :label="kind === 'memory' ? 'Example memory' : 'Example phase'" action-label="Add yours" @create="emit('create')" />
+      <MobileExampleGuide
+        v-if="example"
+        :label="kind === 'memory' ? 'Example memory' : 'Example phase'"
+        :description="kind === 'memory' ? 'A dated moment with photos and notes.' : 'A chapter spanning part of your life.'"
+        :action-label="kind === 'memory' ? 'Add memory' : 'Add phase'"
+        placement="standalone"
+        dismissible
+        @create="emit('create')"
+        @dismiss="emit('dismissExample')"
+      />
       <!-- Story Title & Metadata Banner in Body -->
       <section class="space-y-3">
         <h1 class="font-display px-1 text-center text-lg font-bold tracking-tight text-[color:var(--mobile-ledger-heading)] text-balance [overflow-wrap:anywhere]">

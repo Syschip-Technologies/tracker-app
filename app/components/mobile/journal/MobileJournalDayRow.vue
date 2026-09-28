@@ -132,15 +132,10 @@ const visibleTags = computed(() => {
           <img v-if="hasWidePreview" :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" @error="previewFailed = true" />
           <div v-if="hasWidePreview" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent" aria-hidden="true" />
           <span
-            v-if="hasWidePreview && ((props.entry?.mediaCount ?? 0) > 0 || hasLongJournal)"
+            v-if="hasWidePreview && (props.entry?.mediaCount ?? 0) > 0"
             class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold text-white"
           >
-            <template v-if="(props.entry?.mediaCount ?? 0) > 0">
-              <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
-            </template>
-            <span v-if="hasLongJournal" class="inline-flex items-center" :class="(props.entry?.mediaCount ?? 0) > 0 ? 'ml-1 border-l border-white/40 pl-1.5' : ''">
-              <UIcon :name="appIcons.journalEntry" class="size-3" aria-hidden="true" /><span class="sr-only">Long-form journal entry</span>
-            </span>
+            <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
           </span>
           <div
             class="relative z-10 min-w-0 flex-1"
@@ -155,7 +150,7 @@ const visibleTags = computed(() => {
               <span v-else>{{ summaryText }}</span>
               <span v-if="isPlaceholder" class="sr-only">No entry</span>
             </p>
-            <div v-if="visibleTags.length || (!hasWidePreview && ((props.entry?.mediaCount ?? 0) > 0 || hasLongJournal))" class="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <div v-if="visibleTags.length || hasLongJournal || (!hasWidePreview && (props.entry?.mediaCount ?? 0) > 0)" class="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
               <span
                 v-for="tag in visibleTags"
                 :key="tag.id"
@@ -168,7 +163,7 @@ const visibleTags = computed(() => {
               <span v-if="!hasWidePreview && (props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
                 <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
               </span>
-              <span v-if="!hasWidePreview && hasLongJournal" class="inline-flex items-center text-[color:var(--mobile-ledger-muted)]">
+              <span v-if="hasLongJournal" class="inline-flex items-center" :class="hasWidePreview ? 'text-white' : 'text-[color:var(--mobile-ledger-muted)]'">
                 <UIcon :name="appIcons.journalEntry" class="size-3" aria-hidden="true" /><span class="sr-only">Long-form journal entry</span>
               </span>
             </div>
