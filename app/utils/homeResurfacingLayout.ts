@@ -64,7 +64,7 @@ export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | nul
     };
   }
   if (card.media.length === 0) {
-    return card.sourceKind === 'phase-start'
+    return card.sourceKind === 'phase-start' || card.layout === 'text-feature'
       ? {
           '--resurface-card-min-width': '24rem',
           '--resurface-card-max-width': '42rem'
