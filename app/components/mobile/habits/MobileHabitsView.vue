@@ -59,9 +59,8 @@ const emit = defineEmits<{
 const selectedSnapshot = ref<HabitCardSummary | null>(null)
 const selectedHabitId = ref<string | null>(null)
 const detailOpen = ref(false)
-const createAfterDetail = ref(false)
 const selectedIsExample = computed(() => selectedHabitId.value === 'example-habit')
-const { openEdit: openEditHabit } = useAddHabit()
+const { openCreate: openCreateHabit, openEdit: openEditHabit } = useAddHabit()
 const mobileHabitDetailRequest = useMobileHabitDetailRequest()
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
   'due-today': true,
@@ -139,15 +138,10 @@ function requestArchiveHabit(habitId: string) {
 function handleDetailAfterLeave() {
   const habitId = selectedHabitId.value
   if (habitId && !selectedIsExample.value) emit('resetHistory', habitId)
-  if (createAfterDetail.value) {
-    createAfterDetail.value = false
-    emit('add')
-  }
 }
 
 function createFromExample() {
-  createAfterDetail.value = true
-  detailOpen.value = false
+  void openCreateHabit({ preserveMobileDetail: true })
 }
 
 function dismissOpenExample() {

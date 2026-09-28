@@ -27,15 +27,16 @@ export function useAddHabit() {
     beginRequest();
   };
 
-  const openCreate = async (options: { admitted?: boolean } = {}) => {
+  const openCreate = async (options: { admitted?: boolean; preserveMobileDetail?: boolean } = {}) => {
     if (!options.admitted && !await billingPaywall.admit({
       resource: 'active_habits', action: 'create_habit',
       onFree: () => manager.open(),
-      onUnlocked: () => openCreate({ admitted: true })
+      onUnlocked: () => openCreate({ admitted: true, preserveMobileDetail: options.preserveMobileDetail })
     })) return;
     // A new-habit flow belongs to the list, not to any detail surface that may
-    // still be mounted underneath a manager or another fullscreen surface.
-    mobileHabitDetail.close();
+    // still be mounted underneath a manager or another fullscreen surface,
+    // except when the detail itself is the explicit launch context.
+    if (!options.preserveMobileDetail) mobileHabitDetail.close();
     mode.value = 'create';
     targetHabit.value = null;
     hasEntries.value = false;
