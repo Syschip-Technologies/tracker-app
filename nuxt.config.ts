@@ -17,6 +17,7 @@ const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
 const isCapacitorTarget = appTarget === 'capacitor'
 const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
 const webOrigin = (process.env.NUXT_PUBLIC_WEB_ORIGIN || (isLocalDev ? 'http://localhost:3000' : '')).replace(/\/+$/, '')
+const phoneUploadBaseUrl = (process.env.NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL || '').replace(/\/+$/, '')
 const capacitorHubBlobStub = fileURLToPath(new URL('./stubs/capacitorHubBlobStub.ts', import.meta.url))
 const apiErrorHandler = fileURLToPath(new URL('./server/error.ts', import.meta.url))
 const vidstackProdPlayer = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player.js', import.meta.url))
@@ -439,6 +440,7 @@ export default defineNuxtConfig({
       appTarget,
       mobileApiOrigin,
       webOrigin,
+      phoneUploadBaseUrl,
       posthog: {
         publicKey: posthogPublicKey,
         host: posthogHost,
