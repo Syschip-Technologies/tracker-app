@@ -39,6 +39,8 @@
 
   "compatibility_date": "2025-04-25",
   "compatibility_flags": ["nodejs_compat"],
+  // Match production's paid CPU budget so preview exercises the same runtime limits.
+  "limits": { "cpu_ms": 30000 },
   "triggers": { "crons": ["* * * * *", "0 * * * *"] },
 
   "d1_databases": [

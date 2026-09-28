@@ -1,0 +1,51 @@
+import { getScheduledWork } from '../db/repositories/scheduledWork';
+import { getBillingConfig } from './billingConfig';
+
+async function isolated(task: string, run: () => Promise<unknown>) {
+  try { await run(); }
+  catch {
+    // Fixed task names only. Never log payloads, user IDs or provider errors.
+    console.error('[scheduled-work] task_failed', { task });
+  }
+}
+
+export async function runScheduledMinute(scheduledAt = new Date()) {
+  await isolated('minute', async () => {
+    const config = getBillingConfig();
+    const work = await getScheduledWork(config, new Date(), scheduledAt.getUTCMinutes() % 5 === 0);
+    const policy = work.policy
+      ? isolated('policy', async () => (await import('../db/repositories/billing')).syncBillingRuntimeProjection())
+      : Promise.resolve();
+    await Promise.all([
+      policy,
+      work.deletion && isolated('deletion', async () => (await import('./accountDeletionJobs')).processOneAccountDeletionJob()),
+      work.exports && isolated('exports', async () => (await import('./accountExportJobs')).processOneAccountExportJob()),
+      work.media && isolated('media', async () => (await import('./mediaCleanup')).runMediaCleanupSweep(20)),
+      (async () => {
+        await policy;
+        await Promise.all([
+          work.webhooks && isolated('webhooks', async () => (await import('./billingReconciliation')).processDueRevenueCatInboxEvents(20)),
+          work.entitlements && isolated('entitlements', async () => (await import('./billingReconciliation')).reconcileDueEntitlements(10)),
+          (async () => {
+            if (work.activity) await isolated('activity', async () => (await import('../db/repositories/retentionActivity')).processRetentionActivityIntents());
+            // Activity can create a reminder after the probe. Re-evaluate in the same tick.
+            if (config.reminders.enabled && (work.reminders || work.activity)) {
+              await isolated('reminders', async () => (await import('./reminderScheduler')).evaluateAndDispatchReminders());
+            }
+          })(),
+          work.analytics && isolated('analytics', async () => (await import('./billingAnalyticsDelivery')).deliverDueBillingAnalytics(25))
+        ]);
+      })()
+    ]);
+  });
+}
+
+export async function runScheduledHour() {
+  await Promise.all([
+    isolated('deletion-tombstones', async () => (await import('./accountDeletionJobs')).retireCompletedDeletionTombstones()),
+    isolated('analytics-retention', async () => (await import('../db/repositories/billingAnalytics')).cleanupAnalyticsOutbox()),
+    isolated('usage', async () => (await import('./billingAnalyticsDelivery')).enqueueDailyBillingUsage(100)),
+    isolated('retention', async () => (await import('../db/repositories/retentionActivity')).cleanupRetentionOperationalState()),
+    isolated('story-drafts', async () => (await import('../db/repositories/storyIngestion')).expireStoryIngestionDrafts())
+  ]);
+}

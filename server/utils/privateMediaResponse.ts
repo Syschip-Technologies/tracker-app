@@ -4,9 +4,52 @@ import { parseSingleByteRange } from '~~/lib/http/singleByteRange';
 import { headMediaBlob, readMediaBlobRange } from './blobMedia';
 import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
 
-const STREAM_CHUNK_BYTES = 1024 * 1024;
 const RECHECK_BYTES = 8 * 1024 * 1024;
 const RECHECK_MS = 5_000;
+
+export function guardPrivateMediaStream(body: BodyInit, length: number, isActive: () => Promise<boolean>, now = Date.now) {
+  const reader = new Response(body).body!.getReader();
+  let received = 0;
+  let checkedBytes = 0;
+  let checkedAt = now();
+  let cancelled = false;
+  const checkAccess = async () => {
+    if (checkedBytes < RECHECK_BYTES && now() - checkedAt < RECHECK_MS) return;
+    if (!await isActive()) throw new Error('media_access_revoked');
+    checkedAt = now();
+    checkedBytes = 0;
+  };
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        await checkAccess();
+        const result = await reader.read();
+        if (cancelled) return;
+        // A slow R2 read must not extend authorization beyond the recheck window.
+        await checkAccess();
+        if (cancelled) return;
+        if (result.done) {
+          if (received !== length) throw new Error('media_storage_incomplete');
+          controller.close();
+          return;
+        }
+        received += result.value.byteLength;
+        if (received > length) throw new Error('media_storage_incomplete');
+        checkedBytes += result.value.byteLength;
+        await checkAccess();
+        if (cancelled) return;
+        controller.enqueue(result.value);
+      } catch (error) {
+        await reader.cancel().catch(() => undefined);
+        if (!cancelled) controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      cancelled = true;
+      await reader.cancel(reason).catch(() => undefined);
+    }
+  });
+}
 
 export async function privateMediaResponse(event: H3Event, input: {
   pathname: string;
@@ -61,32 +104,20 @@ export async function privateMediaResponse(event: H3Event, input: {
   if (parsed.partial) headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${totalSize}`);
   if (event.method === 'HEAD') return new Response(null, { status: parsed.partial ? 206 : 200, headers });
 
-  let offset = parsed.start;
-  let checkedAt = Date.now();
-  let checkedBytes = 0;
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      if (offset > parsed.end) return controller.close();
-      if (checkedBytes >= RECHECK_BYTES || Date.now() - checkedAt >= RECHECK_MS) {
-        if ((await getAccountLifecycle(input.userId))?.state !== 'active') {
-          return controller.error(new Error('media_access_revoked'));
-        }
-        checkedAt = Date.now();
-        checkedBytes = 0;
-      }
-      const requested = Math.min(STREAM_CHUNK_BYTES, parsed.end - offset + 1);
-      const result = await readMediaBlobRange(input.pathname, contentType, { offset, length: requested });
-      if (!result) return controller.error(new Error('media_storage_unavailable'));
-      const bytes = result.body instanceof ArrayBuffer
-        ? new Uint8Array(result.body)
-        : ArrayBuffer.isView(result.body)
-          ? new Uint8Array(result.body.buffer, result.body.byteOffset, result.body.byteLength)
-          : new Uint8Array(await new Response(result.body).arrayBuffer());
-      if (bytes.byteLength !== requested) return controller.error(new Error('media_storage_incomplete'));
-      offset += bytes.byteLength;
-      checkedBytes += bytes.byteLength;
-      controller.enqueue(bytes);
-    }
+  const requestedAt = Date.now();
+  const result = await readMediaBlobRange(input.pathname, contentType, {
+    offset: parsed.start, length, requireBounded: true
   });
+  if (!result) throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  try {
+    if (Date.now() - requestedAt >= RECHECK_MS && (await getAccountLifecycle(input.userId))?.state !== 'active') {
+      throw createError({ statusCode: 410, statusMessage: 'Media access revoked' });
+    }
+  } catch (error) {
+    await new Response(result.body).body?.cancel().catch(() => undefined);
+    throw error;
+  }
+  const stream = guardPrivateMediaStream(result.body, length,
+    async () => (await getAccountLifecycle(input.userId))?.state === 'active');
   return new Response(stream, { status: parsed.partial ? 206 : 200, headers });
 }
