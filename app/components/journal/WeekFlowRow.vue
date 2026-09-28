@@ -682,7 +682,7 @@ const handleClick = (dateKey: string) => {
           :calculated-width="calculatedWidths[key]"
           :max-lines="lineCount"
           :example="key === props.exampleDateKey"
-          :example-guide-align="index >= 5 ? 'end' : index >= 2 ? 'center' : 'start'"
+          :example-guide-align="index >= 5 ? 'end' : 'center'"
           @click="handleClick(key)"
           @add-today-entry="emit('add-today-entry')"
           @clear-example="emit('clear-example')"
