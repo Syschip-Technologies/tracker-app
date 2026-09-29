@@ -28,7 +28,6 @@ import {
 const props = defineProps<{
   open: boolean;
   pageMode?: boolean;
-  transitionEnabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -848,7 +847,7 @@ const openAccountData = () => {
     title="Settings"
     description="Update your All My Days preferences."
     :overlay="!props.pageMode"
-    :transition="!props.pageMode && props.transitionEnabled !== false"
+    :transition="!props.pageMode"
     :modal="!props.pageMode"
     :dismissible="!props.pageMode"
     :ui="{

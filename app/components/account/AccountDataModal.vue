@@ -146,25 +146,28 @@ onBeforeUnmount(() => {
       :class="useMobileShell ? 'space-y-5 px-[var(--mobile-page-x)] py-5' : 'space-y-6 px-5 py-5 sm:px-6 sm:py-6'"
     >
       <template v-if="view === 'overview'">
-        <section aria-labelledby="account-export-title">
+        <section class="space-y-4 border-b border-default/60 pb-5" aria-labelledby="account-export-title">
           <div class="flex items-start gap-3">
-            <div class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
               <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
             </div>
             <div class="min-w-0 flex-1">
               <h3 id="account-export-title" class="font-display text-base font-semibold text-highlighted">Export your data</h3>
-              <p class="mt-1 max-w-[68ch] text-sm leading-relaxed text-muted">
+              <p class="mt-1 text-sm leading-relaxed text-muted">
                 Download one ZIP with portable JSON, a readable journal, and the original media still stored for your account.
               </p>
             </div>
           </div>
 
-          <div class="mt-5 border-y border-default/60 py-4">
-            <USkeleton v-if="account.pending.value" class="h-16 w-full rounded-lg" />
-            <div v-else-if="account.statusError.value" class="space-y-3">
-              <UAlert color="warning" variant="soft" title="Could not load export status" description="Check your connection and try again. Your saved data has not changed." />
-              <UButton color="neutral" variant="outline" :disabled="account.busy.value" @click="account.refresh()">Refresh status</UButton>
-            </div>
+          <div class="border-y border-default/60 py-3.5">
+            <USkeleton v-if="account.pending.value" class="h-12 w-full" />
+            <UAlert
+              v-else-if="account.statusError.value"
+              color="warning"
+              variant="soft"
+              title="Could not load export status"
+              description="Check your connection and try again. Your saved data has not changed."
+            />
             <div v-else-if="account.exportStatus.value" class="space-y-3">
               <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                 <div>
@@ -189,13 +192,28 @@ onBeforeUnmount(() => {
                   : 'Your saved data was not changed. You can retry safely.' }}
               </p>
             </div>
-            <div v-else class="flex items-center gap-3 text-sm text-muted">
+            <div v-else class="flex items-center gap-2.5 text-sm text-muted">
               <UIcon name="i-lucide-archive" class="size-4 shrink-0" aria-hidden="true" />
               <span>No export has been created yet.</span>
             </div>
           </div>
 
-          <div class="mt-4 flex flex-wrap gap-2">
+          <div class="space-y-3 text-xs leading-relaxed text-muted">
+            <p>Exports include saved history, not unsaved drafts or pending uploads, and remain available for seven days.</p>
+            <p>Older photos may reflect conversion during upload. New source files are preserved, including metadata they contain.</p>
+            <p v-if="isNative">Large downloads open the secure web account page in your browser. You may need to sign in there.</p>
+            <p v-if="isDemoMode">Data export and account deletion are unavailable in demo mode.</p>
+          </div>
+
+          <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
+
+          <div class="flex flex-wrap justify-end gap-2">
+            <UButton
+              v-if="account.statusError.value"
+              color="neutral" variant="outline" icon="i-lucide-refresh-cw"
+              :disabled="account.busy.value"
+              @click="account.refresh()"
+            >Refresh status</UButton>
             <UButton
               v-if="account.exportStatus.value?.state === 'ready'"
               color="primary" icon="i-lucide-download"
@@ -222,28 +240,24 @@ onBeforeUnmount(() => {
               @click="account.downloadAvailableExport"
             >{{ isNative ? 'Previous export on web' : 'Download previous ZIP' }}</UButton>
           </div>
-
-          <div class="mt-4 space-y-1 text-xs leading-relaxed text-muted">
-            <p>Exports include saved history, not unsaved drafts or pending uploads, and remain available for seven days.</p>
-            <p>Older photos may reflect conversion during upload. New source files are preserved, including metadata they contain.</p>
-            <p v-if="isNative">Large downloads open the secure web account page in your browser. You may need to sign in there.</p>
-            <p v-if="isDemoMode">Data export and account deletion are unavailable in demo mode.</p>
-          </div>
         </section>
 
-        <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
-
-        <section class="border-t border-default/60 pt-5" aria-labelledby="account-delete-entry-title">
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0">
+        <section class="space-y-4" aria-labelledby="account-delete-entry-title">
+          <div class="flex items-start gap-3">
+            <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-error/10 text-error">
+              <UIcon name="i-lucide-trash-2" class="size-4.5" aria-hidden="true" />
+            </div>
+            <div class="min-w-0 flex-1">
               <h3 id="account-delete-entry-title" class="font-display text-base font-semibold text-error">Delete account</h3>
-              <p class="mt-1 max-w-[58ch] text-sm leading-relaxed text-muted">
+              <p class="mt-1 text-sm leading-relaxed text-muted">
                 Permanently remove your All My Days account and all data owned by it.
               </p>
             </div>
+          </div>
+          <div class="flex justify-end">
             <UButton
               color="error" variant="outline" icon="i-lucide-trash-2"
-              class="shrink-0 self-start sm:self-auto"
+              class="shrink-0"
               :disabled="isDemoMode || account.busy.value"
               @click="openDeletion"
             >Review deletion</UButton>

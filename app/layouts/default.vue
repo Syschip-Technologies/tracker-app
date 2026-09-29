@@ -16,14 +16,7 @@ const habitEditorRequested = ref(false);
 const optionsMounted = ref(false);
 const { pending: optionsLaunchPending } = useOptionsModalLaunch();
 const accountData = useAccountDataModal();
-const accountDataMounted = ref(false);
 const accountDataAfterOptions = ref(false);
-const optionsTransitionEnabled = ref(true);
-const managerMounted = ref(false);
-const habitEditorMounted = ref(false);
-const openingOtherFlow = computed(() => (managerOpen.value && !managerMounted.value)
-  || (addHabitOpen.value && !habitEditorMounted.value)
-  || (accountData.open.value && !accountDataMounted.value));
 watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
 watch(addHabitOpen, value => { if (value) habitEditorRequested.value = true }, { immediate: true });
 
@@ -43,12 +36,10 @@ const onHabitsAddHabit = (e: Event) => {
 const onOpenOptionsModal = () => {
   if (optionsLaunchPending.value) return;
   if (optionsMounted.value) {
-    optionsTransitionEnabled.value = true;
     isOptionsModalOpen.value = true;
     return;
   }
 
-  optionsTransitionEnabled.value = false;
   optionsLaunchPending.value = true;
   optionsRequested.value = true;
 };
@@ -57,15 +48,12 @@ const onOptionsMounted = async () => {
   optionsMounted.value = true;
   if (!optionsLaunchPending.value) return;
 
-  await nextTick();
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  if (!optionsLaunchPending.value) return;
-
-  isOptionsModalOpen.value = true;
-  await nextTick();
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  // End feedback on the launcher before beginning the modal's single entrance.
+  // This also lets a header popover close before the overlay is painted.
   optionsLaunchPending.value = false;
-  optionsTransitionEnabled.value = true;
+  await nextTick();
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  isOptionsModalOpen.value = true;
 };
 
 const openAccountDataFromOptions = () => {
@@ -81,7 +69,6 @@ const onOptionsAfterLeave = () => {
 const onAccountDataAfterLeave = () => {
   const returnToOptions = accountData.source.value === 'web-settings';
   accountData.finishLeave();
-  accountDataMounted.value = false;
   accountDataAfterOptions.value = false;
   if (returnToOptions) onOpenOptionsModal();
 };
@@ -93,6 +80,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  optionsLaunchPending.value = false;
   if (!import.meta.client) return;
   window.removeEventListener('open-options-modal', onOpenOptionsModal);
   window.removeEventListener('habits:add-habit', onHabitsAddHabit);
@@ -122,7 +110,6 @@ onBeforeUnmount(() => {
     <LazyOptionsModal
       v-if="!useMobileShell && optionsRequested"
       v-model:open="isOptionsModalOpen"
-      :transition-enabled="optionsTransitionEnabled"
       @vue:mounted="onOptionsMounted"
       @account-data="openAccountDataFromOptions"
       @after:leave="onOptionsAfterLeave"
@@ -130,20 +117,13 @@ onBeforeUnmount(() => {
     <LazyAccountDataModal
       v-if="accountData.requested.value"
       :open="accountData.open.value"
-      @vue:mounted="accountDataMounted = true"
       @close="accountData.dismiss"
       @after:leave="onAccountDataAfterLeave"
     />
-    <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add-habit="() => launchAddHabitModal(true)" />
-    <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add="() => launchAddHabitModal(true)" />
+    <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @add-habit="() => launchAddHabitModal(true)" />
+    <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @add="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
-    <LazyAddHabitModal v-if="!useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
-    <LazyMobileHabitCreateFlow v-if="useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
-    <div v-if="openingOtherFlow" role="status" class="pointer-events-none fixed inset-x-0 top-1/2 z-[300] flex justify-center">
-      <span class="flex items-center gap-2 rounded-full bg-elevated px-4 py-2 text-sm text-default shadow-md">
-        <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-        Opening…
-      </span>
-    </div>
+    <LazyAddHabitModal v-if="!useMobileShell && habitEditorRequested" />
+    <LazyMobileHabitCreateFlow v-if="useMobileShell && habitEditorRequested" />
   </div>
 </template>
