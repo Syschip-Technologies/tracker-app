@@ -254,17 +254,17 @@ onBeforeUnmount(() => {
       class="mx-auto w-full"
       :class="useMobileShell
         ? 'max-w-2xl space-y-5 px-[var(--mobile-page-x)] py-5'
-        : 'max-w-3xl space-y-6 px-5 py-5 sm:px-6 sm:py-6'"
+        : 'max-w-2xl space-y-6 px-5 py-5 sm:px-6 sm:py-6'"
     >
       <template v-if="view === 'overview'">
         <section class="border-b border-default/60 pb-5" aria-labelledby="account-export-title">
           <div
             class="grid gap-4"
-            :class="useMobileShell ? '' : 'md:grid-cols-[minmax(0,1fr)_minmax(15rem,0.82fr)] md:gap-x-6 md:gap-y-5'"
+            :class="useMobileShell ? '' : 'sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-6'"
           >
             <div
               class="flex items-start gap-3"
-              :class="useMobileShell ? '' : 'md:col-start-1 md:row-start-1'"
+              :class="useMobileShell ? '' : 'sm:col-start-1 sm:row-start-1'"
             >
               <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                 <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
@@ -277,15 +277,12 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <aside
-              class="p-4"
-              :class="useMobileShell
-                ? 'rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
-                : 'rounded-lg border border-default/70 bg-elevated/40 md:col-start-2 md:row-span-2 md:row-start-1'"
+            <div
+              class="border-y border-default/60 py-3.5"
+              :class="useMobileShell ? '' : 'sm:col-span-2 sm:row-start-2'"
               aria-labelledby="account-export-status-title"
             >
-              <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Export status</p>
-              <div class="mt-2.5 flex items-start gap-3" role="status" aria-live="polite" aria-atomic="true">
+              <div class="flex items-start gap-3" role="status" aria-live="polite" aria-atomic="true">
                 <span
                   class="grid size-8 shrink-0 place-items-center rounded-full"
                   :class="exportStatusPresentation.tone === 'success'
@@ -306,11 +303,14 @@ onBeforeUnmount(() => {
                     <UIcon :name="exportStatusPresentation.icon" class="size-4" />
                   </span>
                 </span>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                   <h4 id="account-export-status-title" class="text-sm font-semibold leading-snug text-highlighted">
                     {{ exportStatusPresentation.title }}
                   </h4>
                   <p class="mt-1 text-xs leading-relaxed text-muted">{{ exportStatusPresentation.description }}</p>
+                  <p v-if="exportStatusMetadata.length" class="mt-1.5 text-[11px] leading-relaxed text-muted">
+                    {{ exportStatusMetadata.join(' · ') }}
+                  </p>
                 </div>
               </div>
               <UProgress
@@ -320,9 +320,6 @@ onBeforeUnmount(() => {
                 size="xs"
                 aria-label="Export preparation progress"
               />
-              <p v-if="exportStatusMetadata.length" class="mt-3 text-[11px] leading-relaxed text-muted">
-                {{ exportStatusMetadata.join(' · ') }}
-              </p>
               <UButton
                 v-if="exportStatusUnavailable"
                 class="mt-3"
@@ -333,40 +330,45 @@ onBeforeUnmount(() => {
                 :disabled="account.busy.value"
                 @click="account.refresh()"
               >Check again</UButton>
-            </aside>
+            </div>
+
+            <UAlert
+              v-if="account.error.value"
+              color="error"
+              variant="soft"
+              :title="account.error.value"
+              :class="useMobileShell ? '' : 'sm:col-span-2 sm:row-start-3'"
+            />
 
             <div
-              class="space-y-3"
-              :class="useMobileShell ? '' : 'md:col-start-1 md:row-start-2'"
+              class="flex flex-wrap justify-end gap-2"
+              :class="useMobileShell ? '' : 'sm:col-start-2 sm:row-start-1'"
             >
-              <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
-              <div class="flex flex-wrap gap-2">
-                <UButton
-                  v-if="account.exportStatus.value?.state === 'ready'"
-                  color="primary" icon="i-lucide-download"
-                  :disabled="account.busy.value"
-                  @click="account.downloadExport"
-                >{{ isNative ? 'Download on web' : 'Download ZIP' }}</UButton>
-                <UButton
-                  v-else-if="account.exportStatus.value?.retryable"
-                  color="primary" variant="solid" icon="i-lucide-refresh-cw"
-                  :loading="account.operation.value === 'retry-export'"
-                  @click="account.retryExport"
-                >Try again</UButton>
-                <UButton
-                  v-else
-                  color="primary" icon="i-lucide-package-plus"
-                  :loading="account.operation.value === 'request-export'"
-                  :disabled="isDemoMode || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable"
-                  @click="account.requestExport"
-                >{{ account.exportStatus.value?.state === 'expired' ? 'Create a new export' : 'Create export' }}</UButton>
-                <UButton
-                  v-if="account.availableExport.value"
-                  color="neutral" variant="outline" icon="i-lucide-download"
-                  :disabled="account.busy.value"
-                  @click="account.downloadAvailableExport"
-                >{{ isNative ? 'Previous export on web' : 'Download previous ZIP' }}</UButton>
-              </div>
+              <UButton
+                v-if="account.exportStatus.value?.state === 'ready'"
+                color="primary" icon="i-lucide-download"
+                :disabled="account.busy.value"
+                @click="account.downloadExport"
+              >{{ isNative ? 'Download on web' : 'Download ZIP' }}</UButton>
+              <UButton
+                v-else-if="account.exportStatus.value?.retryable"
+                color="primary" variant="solid" icon="i-lucide-refresh-cw"
+                :loading="account.operation.value === 'retry-export'"
+                @click="account.retryExport"
+              >Try again</UButton>
+              <UButton
+                v-else
+                color="primary" icon="i-lucide-package-plus"
+                :loading="account.operation.value === 'request-export'"
+                :disabled="isDemoMode || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable"
+                @click="account.requestExport"
+              >{{ account.exportStatus.value?.state === 'expired' ? 'Create a new export' : 'Create export' }}</UButton>
+              <UButton
+                v-if="account.availableExport.value"
+                color="neutral" variant="outline" icon="i-lucide-download"
+                :disabled="account.busy.value"
+                @click="account.downloadAvailableExport"
+              >{{ isNative ? 'Previous export on web' : 'Download previous ZIP' }}</UButton>
             </div>
           </div>
         </section>
@@ -551,7 +553,7 @@ onBeforeUnmount(() => {
     :dismissible="!account.busy.value"
     :ui="{
       overlay: 'z-[130]',
-      content: 'z-[131] w-[calc(100vw-2rem)] max-w-3xl max-h-[min(85dvh,52rem)] overflow-hidden',
+      content: 'z-[131] w-[calc(100vw-2rem)] max-w-2xl max-h-[min(85dvh,52rem)] overflow-hidden',
       header: 'border-b border-default/60 px-5 py-4 sm:px-6',
       body: 'min-h-0 overflow-y-auto overscroll-contain p-0'
     }"
