@@ -87,7 +87,7 @@ async function restore(habit: Habit) {
 </script>
 
 <template>
-  <MobileFullscreenModal v-model:open="open" title="Manage habits">
+  <MobileFullscreenModal v-model:open="open" title="Manage habits" :footer-visible="draftOrder.length > 0">
     <template #close>
       <UButton
         color="neutral"
@@ -104,7 +104,7 @@ async function restore(habit: Habit) {
       <span class="size-7" aria-hidden="true" />
     </template>
     <div class="grid gap-5 px-2.5 pb-6 pt-4 [&_section>h3]:mx-[3px] [&_section>h3]:mb-[7px] [&_section>h3]:text-center [&_section>h3]:text-[10px] [&_section>h3]:font-extrabold [&_section>h3]:uppercase [&_section>h3]:tracking-[.09em] [&_section>h3]:text-[var(--mobile-ledger-muted)]">
-      <section>
+      <section v-if="draftOrder.length">
         <h3>Active</h3>
         <div ref="activeListEl" class="mobile-group">
           <div
@@ -133,6 +133,17 @@ async function restore(habit: Habit) {
           </div>
         </div>
       </section>
+
+      <MobileEmptyState
+        v-else
+        icon="i-lucide-list-checks"
+        title="No current habits"
+        :description="manager.archivedHabits.value.length
+          ? 'Create a new habit, or restore one from your archive below.'
+          : 'Create your first habit and start tracking it today.'"
+      >
+        <UButton color="primary" variant="solid" icon="i-lucide-plus" label="Create habit" @click="emit('add')" />
+      </MobileEmptyState>
 
       <section v-if="manager.archivedHabits.value.length">
         <h3>Archived</h3>
