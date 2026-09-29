@@ -198,13 +198,6 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="space-y-3 text-xs leading-relaxed text-muted">
-            <p>Exports include saved history, not unsaved drafts or pending uploads, and remain available for seven days.</p>
-            <p>Older photos may reflect conversion during upload. New source files are preserved, including metadata they contain.</p>
-            <p v-if="isNative">Large downloads open the secure web account page in your browser. You may need to sign in there.</p>
-            <p v-if="isDemoMode">Data export and account deletion are unavailable in demo mode.</p>
-          </div>
-
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
 
           <div class="flex flex-wrap justify-end gap-2">
