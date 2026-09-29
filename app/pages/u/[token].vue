@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~~/app/utils/mediaClient';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 import {
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_VIDEO_MAX_BYTES,
@@ -211,8 +212,35 @@ const activeBatchItems = computed(() => {
 
 const processingUpload = computed(() => queueRunning.value || rollbackRunning.value);
 const completedBatchCount = computed(() => activeBatchItems.value.filter((item) => item.status === 'done').length);
-const totalBatchCount = computed(() => activeBatchItems.value.length);
 const remainingMediaItems = computed(() => session.value?.remainingItems ?? 0);
+const phoneUploadProgress = computed<MediaUploadProgressState | null>(() => {
+  const items = activeBatchItems.value;
+  if (!queueRunning.value || items.length === 0) return null;
+
+  const percent = Math.round(items.reduce((sum, item) => {
+    if (item.status === 'done') return sum + 100;
+    if (item.status === 'uploading') return sum + Math.min(99, Math.max(0, item.progress));
+    return sum;
+  }, 0) / items.length);
+  const uploading = items.filter((item) => item.status === 'uploading');
+  const unfinished = items.filter((item) => item.status !== 'done');
+  const stage = items.some((item) => item.status === 'failed')
+    ? 'failed'
+    : items.every((item) => item.status === 'done')
+      ? 'complete'
+      : uploading.length === 0
+        ? 'preparing'
+        : unfinished.every((item) => item.status === 'uploading' && item.progress >= 94)
+          ? 'attaching'
+          : 'uploading';
+
+  return {
+    completed: completedBatchCount.value,
+    total: items.length,
+    percent,
+    stage
+  };
+});
 
 const uploadPillClass = computed(() => {
   if (bannerTone.value === 'error') return 'border-red-500/35 bg-red-500/10';
@@ -241,8 +269,8 @@ const uploadPillIconClass = computed(() => [
 const uploadPillTitle = computed(() => {
   if (rollbackRunning.value) return cancelRequested.value ? 'Cancelling upload' : 'Reverting upload';
   if (queueRunning.value) {
-    if (activeBatchItems.value.some((item) => item.status === 'preparing')) return `Processing ${totalBatchCount.value} ${totalBatchCount.value === 1 ? 'item' : 'items'}`;
-    return `Uploading ${completedBatchCount.value}/${totalBatchCount.value || activeUploadCount.value}`;
+    if (activeBatchItems.value.some((item) => item.status === 'queued' || item.status === 'preparing' || item.status === 'ready')) return 'Preparing media';
+    return 'Uploading media';
   }
   if (banner.value) {
     if (bannerTone.value === 'error') return 'Upload failed';
@@ -253,45 +281,23 @@ const uploadPillTitle = computed(() => {
 });
 
 const uploadPillDetail = computed(() => {
-  if (banner.value) return banner.value;
   if (rollbackRunning.value) return 'Removing files already uploaded in this batch...';
-  if (queueRunning.value) return 'Keep this page open. You can cancel and revert this batch if needed.';
+  if (queueRunning.value && banner.value) return banner.value;
+  if (queueRunning.value) return 'Keep this page open until every item is complete.';
+  if (banner.value) return banner.value;
   return '';
 });
 
 const showUploadPill = computed(() => processingUpload.value || !!banner.value || activeUploadCount.value > 0);
 
-function uploadStatusLabel(item: UploadItem) {
-  if (item.status === 'queued') return 'Queued';
-  if (item.status === 'preparing') return item.mediaKind === 'video' ? 'Preparing video preview...' : 'Preparing media...';
-  if (item.status === 'ready') return 'Ready to upload';
+function uploadItemState(item: UploadItem) {
+  if (item.status === 'queued' || item.status === 'ready') return 'Waiting';
+  if (item.status === 'preparing') return 'Preparing';
   if (item.status === 'uploading') {
-    if (item.mediaKind === 'video') {
-      if (item.progress >= 96) return 'Saving video to journal...';
-      return 'Uploading video...';
-    }
-    return 'Uploading media...';
+    if (item.progress >= 94) return 'Finishing';
+    return 'Uploading';
   }
-  if (item.status === 'done') return 'Done';
-  return 'Failed';
-}
-
-function uploadProgressWidth(item: UploadItem) {
-  if (item.status === 'done') return '100%';
-  if (item.status === 'preparing') return '18%';
-  if (item.status === 'uploading') return `${Math.max(8, item.progress)}%`;
-  return `${item.progress}%`;
-}
-
-function uploadProgressClass(item: UploadItem) {
-  return [
-    'h-full rounded-full transition-[width] duration-300 ease-out',
-    item.status === 'preparing' || (item.status === 'uploading' && item.progress === 0)
-      ? 'animate-pulse bg-primary/70'
-      : item.status === 'failed'
-        ? 'bg-red-500'
-        : 'bg-primary'
-  ];
+  return '';
 }
 
 async function runWithConcurrency<T>(
@@ -972,7 +978,7 @@ async function runQueue() {
   if (!batchId) return;
   queueRunning.value = true;
   try {
-    setBannerMessage('Preparing media...', { persistent: true });
+    setBannerMessage(null);
 
     while (true) {
       if (cancelRequested.value) {
@@ -1002,7 +1008,6 @@ async function runQueue() {
       const ready = uploads.value.filter((u) => u.batchId === batchId && u.status === 'ready');
       if (!ready.length) break;
       const uploadConcurrency = ready.some((item) => item.mediaKind === 'video') ? 1 : UPLOAD_CONCURRENCY;
-      setBannerMessage('Uploading media...', { persistent: true });
       await runWithConcurrency(ready, uploadConcurrency, async (item) => {
         await uploadOne(item);
       });
@@ -1047,13 +1052,14 @@ const journalMaxDayDate = computed(() => {
   const s = session.value;
   return s?.scope === 'journal' ? s.maxDayDate : undefined;
 });
-const selectedDateLabel = computed(() => selectedDayDate.value ? formatLongDate(selectedDayDate.value) : '');
-const storyDestinationLabel = computed(() => {
+const storyDestinationKind = computed(() => {
   const s = session.value;
   if (!s || s.scope !== 'story-event-draft') return '';
-  const kind = s.targetKind === 'phase' ? 'PHASE' : 'MEMORY';
-  const title = s.targetTitle?.trim();
-  return title ? `UPLOADING TO ${kind}: ${title}` : `UPLOADING TO ${kind}`;
+  return s.targetKind === 'phase' ? 'Phase' : 'Memory';
+});
+const storyDestinationTitle = computed(() => {
+  const s = session.value;
+  return s?.scope === 'story-event-draft' ? s.targetTitle?.trim() || '' : '';
 });
 
 watch(
@@ -1111,11 +1117,11 @@ onBeforeUnmount(() => {
         <div v-else class="space-y-4">
           <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 text-center">
             <div v-if="isJournalSession" class="space-y-1">
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to Journal</div>
-              <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Journal entry</div>
             </div>
-            <div v-else>
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ storyDestinationLabel }}</div>
+            <div v-else class="space-y-1">
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ storyDestinationKind }}</div>
+              <div v-if="storyDestinationTitle" class="text-sm font-medium text-default">{{ storyDestinationTitle }}</div>
             </div>
 
             <DatePopoverPicker
@@ -1139,17 +1145,12 @@ onBeforeUnmount(() => {
               @change="onPicked"
             >
             <button
-              class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-inverted disabled:cursor-not-allowed disabled:opacity-60"
+              class="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-inverted disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               :disabled="!!sessionError || sessionPending || processingUpload || syncingSelectedDay"
               @click="openPicker"
             >
-              <UIcon
-                v-if="processingUpload"
-                name="i-lucide-loader-2"
-                class="h-4 w-4 animate-spin"
-              />
-              <span>{{ processingUpload ? 'Processing upload' : 'Choose media' }}</span>
+              <span>Choose media</span>
             </button>
           </div>
 
@@ -1159,16 +1160,29 @@ onBeforeUnmount(() => {
             v-if="showUploadPill"
             class="rounded-lg border p-4 text-sm text-default transition-colors"
             :class="uploadPillClass"
-            role="status"
-            aria-live="polite"
           >
-            <div class="flex items-start justify-between gap-3">
+            <MediaUploadProgress
+              v-if="phoneUploadProgress && !rollbackRunning"
+              :progress="phoneUploadProgress"
+            >
+              <template #actions>
+                <UButton
+                  v-if="phoneUploadProgress.stage !== 'complete' && phoneUploadProgress.stage !== 'failed'"
+                  class="min-h-11 justify-center"
+                  color="neutral"
+                  variant="subtle"
+                  @click="cancelUploadBatch"
+                >
+                  Cancel upload
+                </UButton>
+              </template>
+            </MediaUploadProgress>
+            <div v-else class="flex items-start justify-between gap-3" role="status" aria-live="polite">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 font-medium">
                   <UIcon :name="uploadPillIcon" class="size-5 shrink-0" :class="uploadPillIconClass" />
                   <span>{{ uploadPillTitle }}</span>
                 </div>
-                <div v-if="uploadPillDetail" class="mt-2 break-words text-sm leading-relaxed text-muted">{{ uploadPillDetail }}</div>
               </div>
               <button
                 v-if="queueRunning && !rollbackRunning"
@@ -1188,6 +1202,7 @@ onBeforeUnmount(() => {
                 @click="dismissUploadMessage"
               />
             </div>
+            <div v-if="uploadPillDetail" class="mt-2 break-words text-sm leading-relaxed text-muted">{{ uploadPillDetail }}</div>
             <div v-if="failedBatch && !processingUpload" class="mt-3 flex flex-wrap gap-2 border-t border-default pt-3">
               <UButton
                 class="min-h-11 justify-center"
@@ -1219,18 +1234,25 @@ onBeforeUnmount(() => {
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="text-sm truncate">{{ u.name }}</div>
-                  <div class="mt-0.5 text-xs text-muted">
-                    <span>{{ uploadStatusLabel(u) }}</span>
-                    <span v-if="isJournalSession"> • {{ formatLongDate(u.targetDayDate) }}</span>
-                    <span v-if="u.status === 'uploading' && u.attempts > 1"> • attempt {{ u.attempts }}/3</span>
+                  <div
+                    v-if="(isJournalSession && u.batchId !== activeBatchId) || (u.status === 'uploading' && u.attempts > 1)"
+                    class="mt-0.5 text-xs text-muted"
+                  >
+                    <span v-if="isJournalSession && u.batchId !== activeBatchId">{{ formatLongDate(u.targetDayDate) }}</span>
+                    <span v-if="isJournalSession && u.batchId !== activeBatchId && u.status === 'uploading' && u.attempts > 1"> • </span>
+                    <span v-if="u.status === 'uploading' && u.attempts > 1">Attempt {{ u.attempts }}/3</span>
                   </div>
                 </div>
-                <div class="flex h-7 w-7 shrink-0 items-center justify-center">
-                  <UIcon
-                    v-if="u.status === 'preparing' || u.status === 'uploading'"
-                    name="i-lucide-loader-2"
-                    class="h-4 w-4 animate-spin text-primary"
-                  />
+                <div
+                  v-if="u.batchId !== activeBatchId || activeBatchItems.length > 1"
+                  class="flex min-h-7 shrink-0 items-center justify-center"
+                >
+                  <span
+                    v-if="u.status === 'queued' || u.status === 'preparing' || u.status === 'ready' || u.status === 'uploading'"
+                    class="text-xs font-medium tabular-nums text-muted"
+                  >
+                    {{ uploadItemState(u) }}
+                  </span>
                   <UIcon
                     v-else-if="u.status === 'done'"
                     name="i-lucide-check-circle"
@@ -1241,16 +1263,6 @@ onBeforeUnmount(() => {
                     name="i-lucide-alert-circle"
                     class="h-4 w-4 text-red-500"
                   />
-                </div>
-              </div>
-
-              <div class="mt-2">
-                <div class="h-2 w-full rounded bg-muted/40 overflow-hidden">
-                  <div :class="uploadProgressClass(u)" :style="{ width: uploadProgressWidth(u) }" />
-                </div>
-                <div class="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted">
-                  <span>{{ uploadStatusLabel(u) }}</span>
-                  <span>{{ u.status === 'preparing' ? 'Preparing' : `${u.progress}%` }}</span>
                 </div>
               </div>
 
