@@ -4,6 +4,7 @@ import type { StoryCategory, StoryEvent, StoryEventMediaItem, StoryPhase } from 
 import { storyCategoryColorKey } from '~~/lib/domain/story'
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media'
 import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
+import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { appIcons } from '~/utils/appIcons'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
@@ -90,6 +91,7 @@ const selectingMedia = ref(false)
 const mediaPickerError = ref('')
 const billingPaywall = useBillingPaywall()
 const { status: billingStatus } = useBilling()
+const toast = useToast()
 const discardOpen = ref(false)
 const today = computed(() => todayKey())
 const mediaReorder = useMobileListReorder<DraftMedia>({
@@ -228,6 +230,14 @@ function requestClose() {
 
 function appendFiles(files: File[]) {
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - media.value.length)
+  const subject = currentKind.value === 'memory' ? 'memory' : 'phase'
+  if (files.length > remaining) {
+    toast.add({
+      title: remaining > 0 ? 'Some media was not added' : 'Media limit reached',
+      description: mediaSelectionLimitMessage(remaining, subject),
+      color: 'warning'
+    })
+  }
   media.value = [...media.value, ...files.slice(0, remaining).map(file => ({
     key: `file:${makeClientId()}`,
     previewUrl: URL.createObjectURL(file),
@@ -249,7 +259,14 @@ async function openMediaPicker() {
     return
   }
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - media.value.length)
-  if (remaining <= 0) return
+  if (remaining <= 0) {
+    toast.add({
+      title: 'Media limit reached',
+      description: mediaItemLimitMessage(currentKind.value === 'memory' ? 'memory' : 'phase'),
+      color: 'warning'
+    })
+    return
+  }
   if (!usesAndroidNativeMediaPicker()) {
     fileInput.value?.click()
     return

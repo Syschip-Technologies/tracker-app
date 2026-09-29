@@ -22,6 +22,7 @@ const props = withDefaults(defineProps<{
   logOverlayVisible?: boolean
   example?: boolean
   exampleEntries?: HabitEntry[]
+  initialDateKey: string
 }>(), {
   historyLoading: false,
   historyNavigating: false,
@@ -120,6 +121,8 @@ watch(() => props.logOverlayVisible, (visible) => {
     : null
 }, { flush: 'sync' })
 const selectedDayKey = ref<string | null>(null)
+const anchoredDateKey = ref<string | null>(null)
+const appliedInitialSelection = ref<string | null>(null)
 const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
 const selectedMarker = computed(() => selectedMarkers.value.find(marker => marker.key === selectedDayKey.value) ?? null)
 const selectedMarkerProgressLabel = computed(() => {
@@ -142,6 +145,9 @@ function chooseDefaultDay() {
 }
 const selectedDateKey = computed(() => {
   if (selectedDayKey.value) return selectedDayKey.value
+  if (anchoredDateKey.value && selectedItem.value
+    && anchoredDateKey.value >= selectedItem.value.startDate
+    && anchoredDateKey.value <= selectedItem.value.endDate) return anchoredDateKey.value
   if (selectedIsCurrent.value) return todayKey.value
   return selectedItem.value?.endDate ?? todayKey.value
 })
@@ -156,9 +162,15 @@ const metricAriaLabel = computed(() => [
   `${selectedActualLabel.value}${selectedGoalLabel.value ? ` of ${selectedGoalLabel.value}` : ''}`,
   props.example ? '' : selectedLogLabel.value
 ].filter(Boolean).join('. '))
-const recentItems = computed(() => historyItems.value
-  .slice(-Math.max(1, props.historyVisibleCount))
-  .reverse())
+const recentItems = computed(() => {
+  const recent = historyItems.value
+    .slice(-Math.max(1, props.historyVisibleCount))
+    .reverse()
+  const selected = selectedItem.value
+  return selected && !recent.some(item => item.key === selected.key)
+    ? [selected, ...recent]
+    : recent
+})
 const recentRows = computed(() => recentItems.value
   .map(item => ({ item, summary: summaryForItem(item) }))
   .filter((row): row is { item: HabitHistoryItem; summary: HabitCardSummary } => row.summary !== null))
@@ -199,8 +211,25 @@ function summaryForItem(item: HabitHistoryItem | null): HabitCardSummary | null 
 
 function selectPeriod(item: HabitHistoryItem | null) {
   if (!item) return
+  anchoredDateKey.value = null
   selectedKey.value = item.key
   chooseDefaultDay()
+}
+
+function applyInitialDateSelection() {
+  const habitId = props.summary?.habit.id
+  const target = props.initialDateKey
+  if (!open.value || !habitId || !target) return
+  const requestKey = `${habitId}:${target}`
+  if (appliedInitialSelection.value === requestKey) return
+  const item = historyItems.value.find(candidate => target >= candidate.startDate && target <= candidate.endDate)
+  if (!item) return
+
+  selectedKey.value = item.key
+  anchoredDateKey.value = target
+  const marker = item.progress.markers.find(candidate => candidate.key === target && !candidate.isInactive && !candidate.isFuture)
+  selectedDayKey.value = marker?.key ?? null
+  appliedInitialSelection.value = requestKey
 }
 
 function movePeriod(direction: -1 | 1) {
@@ -262,8 +291,14 @@ watch(() => props.summary?.habit.id, () => {
   selectedKey.value = null
   activeTab.value = 'progress'
   selectedDayKey.value = null
-  void nextTick(chooseDefaultDay)
+  anchoredDateKey.value = null
+  appliedInitialSelection.value = null
 })
+watch(
+  [open, () => props.initialDateKey, () => props.summary?.habit.id, () => historyItems.value.map(item => item.key).join('|')],
+  () => applyInitialDateSelection(),
+  { immediate: true, flush: 'post' }
+)
 watch([() => selectedItem.value?.key, selectedMarkers], () => {
   if (!selectedDayKey.value || !selectedMarkers.value.some(marker => marker.key === selectedDayKey.value)) {
     chooseDefaultDay()
@@ -327,6 +362,8 @@ watch(open, value => {
     activeTab.value = 'progress'
     selectedKey.value = null
     selectedDayKey.value = null
+    anchoredDateKey.value = null
+    appliedInitialSelection.value = null
     pendingOlderPeriodStart.value = null
     resolutionFeedback.value = null
     fillFeedback.value = null

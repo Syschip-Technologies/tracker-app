@@ -73,6 +73,9 @@ const {
 
 const todayKey = useTodayKeyState();
 const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
+const mobileSelectedDateKey = ref(todayKey.value);
+const mobileDateLoading = ref(false);
+let mobileDateLoadRevision = 0;
 
 const modalOpen = ref(false);
 const mobileHabitLogOverlayVisible = ref(false);
@@ -358,6 +361,7 @@ function normalizeDirection(direction: unknown): 'at-least' | 'at-most' {
 function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
   if (dateKey < habit.startDate) return false;
   if (habit.endDate && dateKey > habit.endDate) return false;
+  if (habitPausedOnDate(habit, dateKey)) return false;
   return true;
 }
 
@@ -622,14 +626,15 @@ function isCountStyleHabit(habit: Habit): boolean {
 
 function getPeriodDecisionState(
   habit: Habit,
-  status: ReturnType<typeof getHabitPeriodStatus>
+  status: ReturnType<typeof getHabitPeriodStatus>,
+  evaluationDate = todayKey.value
 ): {
   successDecided: boolean;
   failureDecided: boolean;
   undecided: boolean;
 } {
   const direction = normalizeDirection(habit.currentConfig?.direction);
-  const windowClosed = status.end < todayKey.value;
+  const windowClosed = status.end < evaluationDate;
 
   if (status.required == null) {
     return {
@@ -1139,13 +1144,17 @@ function progressDisplayForPeriod(
   };
 }
 
-function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSummary {
-  const entries = sourceEntries ?? entriesByHabit.value[habit.id] ?? [];
-  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
-  const currentDecision = getPeriodDecisionState(habit, currentStatus);
-  const currentVisualTone = getHabitPeriodVisualState(habit, entries, todayKey.value, todayKey.value, periodOptions.value).color;
+function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[], anchorDate = todayKey.value): HabitCardSummary {
+  const allEntries = sourceEntries ?? entriesByHabit.value[habit.id] ?? [];
+  const entries = anchorDate === todayKey.value
+    ? allEntries
+    : allEntries.filter(entry => entry.entryDate <= anchorDate);
+  const anchorHabit = effectiveHabitForDate(habit, anchorDate);
+  const currentStatus = getHabitPeriodStatus(anchorHabit, entries, anchorDate, periodOptions.value);
+  const currentDecision = getPeriodDecisionState(anchorHabit, currentStatus, anchorDate);
+  const currentVisualTone = getHabitPeriodVisualState(anchorHabit, entries, anchorDate, anchorDate, periodOptions.value).color;
   const progress = progressDisplayForPeriod(
-    habit,
+    anchorHabit,
     currentStatus.actual,
     currentStatus.required,
     currentStatus.start,
@@ -1154,14 +1163,42 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     currentStatus.hasReports,
     currentVisualTone
   );
-  const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
+  const classification = getHomeHabitStatusSummary(anchorHabit, entries, anchorDate, periodOptions.value);
   const visibleHistoryLimit = mobileHistoryLimitByHabit.value[habit.id]
     ?? (useMobileShell.value ? MOBILE_HISTORY_INITIAL_PERIODS : HABIT_HISTORY_VISIBLE_BARS);
   const historyLimit = Math.max(
     visibleHistoryLimit,
     mobileHistoryNavigationLimitByHabit.value[habit.id] ?? visibleHistoryLimit
   );
-  const historyItems = buildHistory(habit, entries, historyLimit);
+  const historyItems = buildHistory(habit, allEntries, historyLimit);
+  if (anchorDate !== todayKey.value && !historyItems.some(item => anchorDate >= item.startDate && anchorDate <= item.endDate)) {
+    const anchorTooltip = historySummaryForPeriod(
+      anchorHabit,
+      currentStatus.start,
+      currentStatus.end,
+      currentStatus.actual,
+      currentStatus.required,
+      currentStatus.hasReports
+    );
+    historyItems.push({
+      key: `anchor:${currentStatus.start}:${currentStatus.end}`,
+      startDate: currentStatus.start,
+      endDate: currentStatus.end,
+      label: formatHabitPeriodLabel(currentStatus.start, currentStatus.end),
+      tooltipTitle: anchorTooltip.title,
+      tooltipDetail: anchorTooltip.detail,
+      actualLabel: anchorTooltip.actualLabel,
+      goalLabel: anchorTooltip.goalLabel,
+      tone: currentVisualTone,
+      actualValue: currentStatus.actual,
+      hasReports: currentStatus.hasReports,
+      progress,
+      isCurrent: false,
+      isPassed: currentDecision.successDecided,
+      isInactive: false
+    });
+    historyItems.sort((left, right) => left.startDate.localeCompare(right.startDate));
+  }
   const oldestHistoryItem = historyItems[0] ?? null;
   const historyHasMore = Boolean(oldestHistoryItem && oldestHistoryItem.startDate > habit.startDate);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
@@ -1173,8 +1210,8 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     title: habit.title,
     description: habit.description ?? null,
     iconName: resolveHabitIcon(habit.title, habit.description),
-    trackingLabel: formatTrackingLabel(habit),
-    cadenceLabel: toCapitalCaseLabel(formatCadenceLabel(habit)),
+    trackingLabel: formatTrackingLabel(anchorHabit),
+    cadenceLabel: toCapitalCaseLabel(formatCadenceLabel(anchorHabit)),
     streak: classification.streak,
     streakTone: classification.streak > 0 ? 'warning' : 'neutral',
     outlineTone: classification.bucket === 'completed' ? 'success' : classification.bucket === 'due-today' ? 'warning' : classification.bucket === 'behind' ? 'error' : 'neutral',
@@ -1234,6 +1271,121 @@ const bannerPills = computed(() => ([
   { key: 'completed' as const, title: 'Completed', tone: 'success' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'completed').length },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'behind').length }
 ]));
+
+const earliestMobileHabitDate = computed(() => {
+  if (activeHabits.value.length) {
+    const earliest = activeHabits.value.reduce((candidate, habit) => habit.startDate < candidate ? habit.startDate : candidate, activeHabits.value[0]!.startDate);
+    return earliest > todayKey.value ? todayKey.value : earliest;
+  }
+  return exampleHabitVisible.value ? exampleHabit.value.startDate : todayKey.value;
+});
+const mobileHabitsForDate = computed(() => activeHabits.value.filter(habit => isHabitScheduledOnDate(habit, mobileSelectedDateKey.value)));
+const mobileCards = computed(() => mobileHabitsForDate.value.map(habit => {
+  const card = buildHabitCard(habit, entriesForHabit(habit), mobileSelectedDateKey.value);
+  if (mobileSelectedDateKey.value === todayKey.value || card.sectionKey !== 'due-today') return card;
+  return { ...card, statusLabel: 'Due on this day', sectionLabel: 'Due on this day' };
+}));
+const mobileExampleHabitCard = computed(() => habitsExample.value && isHabitScheduledOnDate(exampleHabit.value, mobileSelectedDateKey.value)
+  ? buildHabitCard(exampleHabit.value, exampleHabitEntries.value, mobileSelectedDateKey.value)
+  : null);
+const mobileSnapshotCards = computed(() => mobileExampleHabitCard.value && activeHabits.value.length === 0
+  ? [mobileExampleHabitCard.value]
+  : mobileCards.value);
+const mobileDueLabel = computed(() => mobileSelectedDateKey.value === todayKey.value ? 'Due Today' : 'Due That Day');
+const mobileSectionCards = computed(() => ([
+  { key: 'due-today' as const, title: mobileDueLabel.value, tone: 'warning' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'due-today') },
+  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'in-progress') },
+  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'completed') },
+  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'behind') }
+]).filter(section => section.cards.length > 0));
+const mobileBannerPills = computed(() => ([
+  { key: 'due-today' as const, title: mobileDueLabel.value, tone: 'warning' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'due-today').length },
+  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'in-progress').length },
+  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'completed').length },
+  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'behind').length }
+]));
+
+const mobileSnapshotHabits = computed(() => mobileExampleHabitCard.value && activeHabits.value.length === 0
+  ? [exampleHabit.value]
+  : mobileHabitsForDate.value);
+const mobileLoggedStatuses = computed(() => mobileSnapshotHabits.value.map(habit => ({
+  habitId: habit.id,
+  logged: countsAsLoggedToday(habit, habit.id === exampleHabit.value.id
+    ? exampleHabitEntries.value.find(entry => entry.entryDate === mobileSelectedDateKey.value)
+    : byDate.value[mobileSelectedDateKey.value]?.[habit.id])
+})));
+const mobileLoggedDots = computed(() => {
+  const filled = mobileLoggedStatuses.value.filter(item => item.logged).length;
+  return Array.from({ length: mobileLoggedStatuses.value.length }, (_, index) => index < filled);
+});
+
+function setMobileSelectedDate(dateKey: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
+  const earliest = earliestMobileHabitDate.value;
+  const clamped = dateKey > todayKey.value
+    ? todayKey.value
+    : earliest && dateKey < earliest ? earliest : dateKey;
+  mobileSelectedDateKey.value = clamped;
+}
+
+function moveMobileSelectedDate(days: number) {
+  setMobileSelectedDate(addDaysKey(mobileSelectedDateKey.value, days));
+}
+
+const mobileDateEntryPreloadRequests = computed(() => (
+  buildHabitEntryPreloadRequests(mobileHabitsForDate.value, mobileSelectedDateKey.value, weekStartsOn.value)
+));
+const mobileHistoricalConfigHabitIds = computed(() => mobileHabitsForDate.value
+  .filter(habit => {
+    const currentEffectiveFrom = habit.currentConfig?.effectiveFrom;
+    return currentEffectiveFrom && mobileSelectedDateKey.value < currentEffectiveFrom
+      && !Array.isArray(configsByHabitId.value[habit.id]);
+  })
+  .map(habit => habit.id));
+
+watch(
+  () => [
+    mobileDateEntryPreloadRequests.value.map(request => request.key).join('|'),
+    mobileHistoricalConfigHabitIds.value.join('|'),
+    habitsPageStatus.value
+  ] as const,
+  async ([, , status]) => {
+    const revision = ++mobileDateLoadRevision;
+    if (isDemoMode.value || status === 'pending') return;
+    const requests = mobileDateEntryPreloadRequests.value.filter(request => (
+      request.ids.some(id => !isRangeLoaded(id, { from: request.from, to: request.to }))
+    ));
+    const configHabitIds = mobileHistoricalConfigHabitIds.value;
+    if (!requests.length && !configHabitIds.length) {
+      mobileDateLoading.value = false;
+      return;
+    }
+    mobileDateLoading.value = true;
+    const results = await Promise.allSettled([
+      ...requests.map(request => fetchEntries(request.ids, { from: request.from, to: request.to })),
+      ...configHabitIds.map(habitId => ensureHabitDetailDataLoaded(habitId))
+    ]);
+    if (revision === mobileDateLoadRevision) {
+      mobileDateLoading.value = false;
+      const configFailed = configHabitIds.some(habitId => Boolean(habitDetailDataErrorByHabitId.value[habitId]));
+      if (results.some(result => result.status === 'rejected') || configFailed) {
+        toast.add({
+          title: 'Could not load this date',
+          description: 'Some habit progress may be out of date. Check your connection and try again.',
+          color: 'error'
+        });
+      }
+    }
+  },
+  { immediate: true }
+);
+
+watch(todayKey, (nextToday, previousToday) => {
+  if (mobileSelectedDateKey.value === previousToday) mobileSelectedDateKey.value = nextToday;
+});
+watch(earliestMobileHabitDate, earliest => {
+  if (earliest && mobileSelectedDateKey.value < earliest) mobileSelectedDateKey.value = earliest;
+});
 
 const snapshotHabits = computed(() => (
   exampleHabitCard.value && activeHabits.value.length === 0 ? [exampleHabit.value] : activeHabits.value
@@ -1363,7 +1515,9 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
   try {
     const period = getHabitPeriodBounds(habit, dateKey, { weekStartsOn: weekStartsOn.value })
     await fetchEntries([habitId], { from: period.start, to: period.end }, { force: true });
-    modalResolutionBaseline.value = cards.value.find(card => card.habit.id === habitId) ?? null;
+    modalResolutionBaseline.value = useMobileShell.value
+      ? buildHabitCard(habit, entriesForHabit(habit), dateKey)
+      : cards.value.find(card => card.habit.id === habitId) ?? null;
     modalHabit.value = habit;
     modalDate.value = dateKey;
     habitResolutionGate.begin({ habitId, dateKey });
@@ -1404,6 +1558,7 @@ watch(
         if (handledReminderDestination.value !== key) {
           handledReminderDestination.value = key
           groupedReminderDate.value = validGroupedDate
+          if (useMobileShell.value) setMobileSelectedDate(validGroupedDate)
           const label = new Intl.DateTimeFormat('en-GB', {
             day: 'numeric', month: 'short', year: 'numeric'
           }).format(parseDateKey(validGroupedDate))
@@ -1457,15 +1612,13 @@ function historyWindowStart(habit: Habit, itemLimit: number): string {
   return earliest < habit.startDate ? habit.startDate : earliest
 }
 
-async function prepareMobileHabitDetail(habitId: string) {
+async function prepareMobileHabitDetail({ habitId, dateKey }: { habitId: string; dateKey: string }) {
   if (!habitId || isExampleHabit({ id: habitId })) return
   const habit = activeHabitsById.value[habitId]
   if (!habit) return
   const session = mobileHistorySessionByHabit.value[habitId] ?? 0
   const needsConfig = !Array.isArray(configsByHabitId.value[habitId])
-  if (needsConfig) {
-    mobileHistoryPreparingByHabit.value = { ...mobileHistoryPreparingByHabit.value, [habitId]: true }
-  }
+  mobileHistoryPreparingByHabit.value = { ...mobileHistoryPreparingByHabit.value, [habitId]: true }
   mobileHistoryErrorByHabit.value = { ...mobileHistoryErrorByHabit.value, [habitId]: null }
   try {
     if (needsConfig) await ensureHabitDetailDataLoaded(habitId)
@@ -1477,15 +1630,17 @@ async function prepareMobileHabitDetail(habitId: string) {
       mobileHistoryNavigationLimitByHabit.value[habitId] ?? 0,
       MOBILE_HISTORY_NAVIGATION_BUFFER
     )
-    const from = historyWindowStart(habit, targetLimit)
-    const range = { from, to: todayKey.value }
-    if (isRangeLoaded(habitId, range)) {
-      mobileHistoryNavigationLimitByHabit.value = {
-        ...mobileHistoryNavigationLimitByHabit.value,
-        [habitId]: targetLimit
-      }
+    const recentRange = { from: historyWindowStart(habit, targetLimit), to: todayKey.value }
+    const targetHabit = effectiveHabitForDate(habit, dateKey)
+    const targetBounds = getHabitPeriodBounds(targetHabit, dateKey, periodOptions.value)
+    const targetRange = {
+      from: targetBounds.start < habit.startDate ? habit.startDate : targetBounds.start,
+      to: targetBounds.end > todayKey.value ? todayKey.value : targetBounds.end
     }
-    await fetchEntries([habitId], range)
+    const ranges = targetRange.from >= recentRange.from
+      ? [recentRange]
+      : [recentRange, targetRange]
+    await Promise.all(ranges.map(range => fetchEntries([habitId], range)))
     if ((mobileHistorySessionByHabit.value[habitId] ?? 0) === session) {
       mobileHistoryNavigationLimitByHabit.value = {
         ...mobileHistoryNavigationLimitByHabit.value,
@@ -1499,7 +1654,7 @@ async function prepareMobileHabitDetail(habitId: string) {
       [habitId]: error instanceof Error ? error.message : 'Could not load habit history'
     }
   } finally {
-    if (needsConfig && (mobileHistorySessionByHabit.value[habitId] ?? 0) === session) {
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) === session) {
       mobileHistoryPreparingByHabit.value = { ...mobileHistoryPreparingByHabit.value, [habitId]: false }
     }
   }
@@ -1763,7 +1918,10 @@ function clearWebHabitResolution(habitId: string, token: number) {
 
 function releaseHabitResolution({ habitId, dateKey }: { habitId: string; dateKey: string }) {
   const previousCard = modalResolutionBaseline.value
-  const nextCard = cards.value.find(card => card.habit.id === habitId) ?? null
+  const habit = activeHabitsById.value[habitId]
+  const nextCard = useMobileShell.value && habit
+    ? buildHabitCard(habit, entriesForHabit(habit), dateKey)
+    : cards.value.find(card => card.habit.id === habitId) ?? null
   if (!previousCard || !nextCard) {
     modalResolutionBaseline.value = nextCard
     return
@@ -1852,17 +2010,22 @@ onBeforeUnmount(() => {
   <section>
     <ClientOnly v-if="useMobileShell">
       <MobileHabitsView
-        :sections="sectionCards"
+        :sections="mobileSectionCards"
         :example="exampleHabitVisible"
         :example-entries="exampleHabitEntries"
         @dismiss-example="dismissExample('habits')"
         :deleted-habit-id="deletedHabitId"
         :archived-habit-id="archivedHabitId"
         :archived-count="archivedHabitCount"
-        :ordered-cards="snapshotCards"
+        :ordered-cards="mobileSnapshotCards"
         :divide-into-sections="mobileHabitsDivideIntoSections"
-        :status-counts="bannerPills"
-        :today-activity="loggedTodayDots"
+        :status-counts="mobileBannerPills"
+        :today-activity="mobileLoggedDots"
+        :selected-date-key="mobileSelectedDateKey"
+        :today-key="todayKey"
+        :earliest-date-key="earliestMobileHabitDate"
+        :week-starts-on="weekStartsOn === 0 ? 0 : 1"
+        :date-loading="mobileDateLoading"
         :loading="loading"
         :error="habitsApi.error.value"
         :show-streak-pill="habitsShowStreakPill"
@@ -1876,6 +2039,9 @@ onBeforeUnmount(() => {
         :log-overlay-visible="mobileHabitLogOverlayVisible"
         @add="openCreate"
         @manage="openHabitsManager"
+        @previous-date="moveMobileSelectedDate(-1)"
+        @next-date="moveMobileSelectedDate(1)"
+        @go-to-day="setMobileSelectedDate"
         @log="openMobileHabitLog"
         @prepare-detail="prepareMobileHabitDetail"
         @load-older-history="loadOlderMobileHabitHistory"
@@ -1889,6 +2055,8 @@ onBeforeUnmount(() => {
         <MobileHabitsView
           :sections="[]"
           :status-counts="[]"
+          :selected-date-key="todayKey"
+          :today-key="todayKey"
           loading
         />
       </template>

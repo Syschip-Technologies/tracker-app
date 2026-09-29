@@ -9,6 +9,7 @@ import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
+import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
 import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
@@ -119,6 +120,7 @@ const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
 const billingPaywall = useBillingPaywall()
 const { status: billingStatus } = useBilling()
+const toast = useToast()
 const { visible: keyboardVisible } = useNativeKeyboardState()
 const haptics = useNativeHaptics()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: true })
@@ -585,8 +587,16 @@ const runUploads = async (files: File[], retainedFailures: UploadFailure[] = [])
 const handleFiles = async (event: Event) => {
   const input = event.target as HTMLInputElement
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
-  const files = Array.from(input.files ?? []).slice(0, remaining)
+  const selected = Array.from(input.files ?? [])
+  const files = selected.slice(0, remaining)
   input.value = ''
+  if (selected.length > files.length) {
+    toast.add({
+      title: remaining > 0 ? 'Some media was not added' : 'Media limit reached',
+      description: mediaSelectionLimitMessage(remaining, 'journal entry'),
+      color: 'warning'
+    })
+  }
   if (!files.length) return
   await runUploads(files)
 }
@@ -599,7 +609,10 @@ const openMediaPicker = async () => {
     return
   }
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
-  if (remaining <= 0) return
+  if (remaining <= 0) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('journal entry'), color: 'warning' })
+    return
+  }
   if (!usesAndroidNativeMediaPicker()) {
     fileInput.value?.click()
     return

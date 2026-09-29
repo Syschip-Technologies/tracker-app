@@ -4,6 +4,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind } from '~~/lib/domain/media';
+import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit';
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
@@ -173,6 +174,7 @@ const authUserId = computed<string | null>(() => {
 
 const isReadonlyExample = computed(() => props.example === true);
 const canUpload = computed(() => !isReadonlyExample.value && !!authUserId.value && expectedMediaCount.value < MAX_DAY_MEDIA_ITEMS);
+const uploadControlsDisabled = computed(() => isReadonlyExample.value || !authUserId.value);
 
 const exampleMediaItems = computed<DayMediaItem[]>(() => (
   (props.exampleMedia ?? []).map((item) => ({
@@ -1435,8 +1437,8 @@ function enqueueDesktopFiles(files: File[]) {
     toast.add({
       title: 'Some files were not added',
       description: remaining > 0
-        ? `Only ${remaining} media slot${remaining === 1 ? '' : 's'} remaining for this day.`
-        : 'This day has reached its media limit.',
+        ? mediaSelectionLimitMessage(remaining, 'journal entry')
+        : mediaItemLimitMessage('journal entry'),
       color: 'warning'
     });
   }
@@ -2013,10 +2015,18 @@ async function copyPhoneLink() {
 }
 
 function openAddPhotosFromComputer() {
+  if (expectedMediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('journal entry'), color: 'warning' });
+    return;
+  }
   queueMicrotask(() => openDesktopPicker());
 }
 
 function openAddPhotosFromPhone() {
+  if (expectedMediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('journal entry'), color: 'warning' });
+    return;
+  }
   queueMicrotask(() => openPhoneUploadDialog());
 }
 
@@ -2880,7 +2890,7 @@ onBeforeUnmount(() => {
                   <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
                     <AppButton
                       trailing-icon="i-lucide-chevron-down"
-                      :disabled="!canUpload"
+                      :disabled="uploadControlsDisabled"
                     >
                       Add
                     </AppButton>
@@ -2889,7 +2899,7 @@ onBeforeUnmount(() => {
                         <button
                           type="button"
                           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20 disabled:cursor-not-allowed disabled:opacity-50"
-                          :disabled="!canUpload"
+                          :disabled="uploadControlsDisabled"
                           @click="openAddPhotosFromPhone"
                         >
                           <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
@@ -2898,7 +2908,7 @@ onBeforeUnmount(() => {
                         <button
                           type="button"
                           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20 disabled:cursor-not-allowed disabled:opacity-50"
-                          :disabled="!canUpload"
+                          :disabled="uploadControlsDisabled"
                           @click="openAddPhotosFromComputer"
                         >
                           <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
@@ -2911,7 +2921,11 @@ onBeforeUnmount(() => {
               </div>
               <div class="flex min-h-0 flex-1 flex-col space-y-4 p-4 sm:p-5">
                 <div v-if="!canUpload" class="text-xs text-muted">
-                  {{ isReadonlyExample ? 'Example media is read-only.' : 'Uploads are disabled in demo mode.' }}
+                  {{ isReadonlyExample
+                    ? 'Example media is read-only.'
+                    : !authUserId
+                      ? 'Uploads are disabled in demo mode.'
+                      : mediaItemLimitMessage('journal entry') }}
                 </div>
 
                 <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3">
