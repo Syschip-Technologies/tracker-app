@@ -22,13 +22,6 @@ const title = computed(() => view.value === 'delete' ? 'Delete account' : 'Your 
 const deletionStage = computed(() => !account.challenge.value
   ? 'explain'
   : account.deletionProof.value ? 'confirm' : 'verify')
-const stateLabel = computed(() => ({
-  queued: 'Queued',
-  preparing: 'Preparing your export',
-  ready: 'Ready to download',
-  failed: 'Could not prepare export',
-  expired: 'Export expired'
-})[account.exportStatus.value?.state ?? 'queued'])
 const subscriptionSources = computed(() => [...new Set(
   billing.status.value?.subscriptions.map(subscription => subscription.source) ?? []
 )])
@@ -36,6 +29,20 @@ const subscriptionLabel = (source: string) => source === 'apple' ? 'Apple'
   : source === 'google' ? 'Google Play' : 'Paddle'
 const exportInProgress = computed(() => ['queued', 'preparing'].includes(account.exportStatus.value?.state || ''))
 const exportAvailable = computed(() => account.exportStatus.value?.state === 'ready' || Boolean(account.availableExport.value))
+const exportStatusUnavailable = computed(() => (
+  Boolean(account.statusError.value)
+  && !account.exportStatus.value
+  && !account.availableExport.value
+))
+
+const formatExportDate = (value: string | null | undefined) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en-US', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+  }).format(date)
+}
 
 const formatBytes = (value: number | null | undefined) => {
   if (value == null) return ''
@@ -43,6 +50,99 @@ const formatBytes = (value: number | null | undefined) => {
   if (value < 1024 * 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`
   return `${(value / (1024 * 1024 * 1024)).toFixed(1)} GB`
 }
+
+const exportProgressPercent = computed(() => {
+  const status = account.exportStatus.value
+  if (status?.state !== 'preparing' || !status.totalBytes) return null
+  return Math.min(99, Math.max(0, Math.round(status.progressBytes / status.totalBytes * 100)))
+})
+
+type ExportStatusTone = 'neutral' | 'primary' | 'success' | 'warning' | 'error'
+type ExportStatusPresentation = {
+  title: string
+  description: string
+  icon: string
+  tone: ExportStatusTone
+  busy?: boolean
+}
+
+const exportStatusPresentation = computed<ExportStatusPresentation>(() => {
+  if (account.initialStatusPending.value) return {
+    title: 'Checking export status',
+    description: 'This should only take a moment.',
+    icon: 'i-lucide-circle-dashed',
+    tone: 'primary',
+    busy: true
+  }
+  if (exportStatusUnavailable.value) return {
+    title: 'Export status unavailable',
+    description: 'Your saved data is unchanged. Check your connection and try again.',
+    icon: 'i-lucide-cloud-off',
+    tone: 'warning'
+  }
+
+  const status = account.exportStatus.value
+  if (!status) return {
+    title: 'No export requested',
+    description: 'Create one whenever you want a portable copy of your saved data.',
+    icon: 'i-lucide-archive',
+    tone: 'neutral'
+  }
+  if (status.state === 'queued') return {
+    title: 'Your export is being prepared',
+    description: 'Your request is in line. You can close this screen and check back later.',
+    icon: 'i-lucide-circle-dashed',
+    tone: 'primary',
+    busy: true
+  }
+  if (status.state === 'preparing') {
+    const title = status.phase === 'snapshot'
+      ? 'Collecting your saved data'
+      : status.phase === 'archive'
+        ? 'Packaging your export'
+        : 'Finishing your export'
+    return {
+      title,
+      description: 'You can close this screen and check back later.',
+      icon: 'i-lucide-circle-dashed',
+      tone: 'primary',
+      busy: true
+    }
+  }
+  if (status.state === 'ready') {
+    const expiry = formatExportDate(status.expiresAt)
+    return {
+      title: 'Your export is ready',
+      description: expiry ? `Download it by ${expiry}.` : 'Download it while it is available.',
+      icon: 'i-lucide-circle-check',
+      tone: 'success'
+    }
+  }
+  if (status.state === 'failed') return {
+    title: 'We couldn’t prepare this export',
+    description: status.errorCode === 'account_changed'
+      ? 'Your data changed while it was being prepared. Try again after you finish editing.'
+      : 'Your saved data is unchanged, and it is safe to try again.',
+    icon: 'i-lucide-circle-alert',
+    tone: 'error'
+  }
+  return {
+    title: 'This export has expired',
+    description: 'Create a new export when you are ready to download it.',
+    icon: 'i-lucide-clock-3',
+    tone: 'warning'
+  }
+})
+
+const exportStatusMetadata = computed(() => {
+  const status = account.exportStatus.value
+  if (!status) return []
+  const metadata: string[] = []
+  if (status.archiveBytes) metadata.push(formatBytes(status.archiveBytes))
+  const snapshot = formatExportDate(status.snapshotAt)
+  if (snapshot && status.state !== 'queued') metadata.push(`Data saved by ${snapshot}`)
+  return metadata
+})
 
 const resetDeletionFlow = () => {
   account.cancelDeletionVerification()
@@ -116,6 +216,15 @@ watch(() => [props.open, account.exportStatus.value?.state] as const, () => {
   schedulePoll()
 }, { immediate: true })
 
+watch(
+  () => [account.exportStatus.value?.id, account.exportStatus.value?.state] as const,
+  ([id, state], [previousId, previousState]) => {
+    if (view.value === 'overview' && id && state !== 'failed' && (id !== previousId || state !== previousState)) {
+      account.clearError()
+    }
+  }
+)
+
 onMounted(async () => {
   document.addEventListener('visibilitychange', handleVisibilityChange)
   if (isNative.value) {
@@ -142,96 +251,123 @@ onBeforeUnmount(() => {
 <template>
   <DefineContent>
     <div
-      class="mx-auto w-full max-w-2xl"
-      :class="useMobileShell ? 'space-y-5 px-[var(--mobile-page-x)] py-5' : 'space-y-6 px-5 py-5 sm:px-6 sm:py-6'"
+      class="mx-auto w-full"
+      :class="useMobileShell
+        ? 'max-w-2xl space-y-5 px-[var(--mobile-page-x)] py-5'
+        : 'max-w-3xl space-y-6 px-5 py-5 sm:px-6 sm:py-6'"
     >
       <template v-if="view === 'overview'">
-        <section class="space-y-4 border-b border-default/60 pb-5" aria-labelledby="account-export-title">
-          <div class="flex items-start gap-3">
-            <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-              <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
+        <section class="border-b border-default/60 pb-5" aria-labelledby="account-export-title">
+          <div
+            class="grid gap-4"
+            :class="useMobileShell ? '' : 'md:grid-cols-[minmax(0,1fr)_minmax(15rem,0.82fr)] md:gap-x-6 md:gap-y-5'"
+          >
+            <div
+              class="flex items-start gap-3"
+              :class="useMobileShell ? '' : 'md:col-start-1 md:row-start-1'"
+            >
+              <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <h3 id="account-export-title" class="font-display text-base font-semibold text-highlighted">Export your data</h3>
+                <p class="mt-1 text-sm leading-relaxed text-muted">
+                  Download one ZIP with portable JSON, a readable journal, and your original stored media.
+                </p>
+              </div>
             </div>
-            <div class="min-w-0 flex-1">
-              <h3 id="account-export-title" class="font-display text-base font-semibold text-highlighted">Export your data</h3>
-              <p class="mt-1 text-sm leading-relaxed text-muted">
-                Download one ZIP with portable JSON, a readable journal, and the original media still stored for your account.
-              </p>
-            </div>
-          </div>
 
-          <div class="border-y border-default/60 py-3.5">
-            <USkeleton v-if="account.pending.value" class="h-12 w-full" />
-            <UAlert
-              v-else-if="account.statusError.value"
-              color="warning"
-              variant="soft"
-              title="Could not load export status"
-              description="Check your connection and try again. Your saved data has not changed."
-            />
-            <div v-else-if="account.exportStatus.value" class="space-y-3">
-              <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                <div>
-                  <p class="text-sm font-semibold text-highlighted">{{ stateLabel }}</p>
-                  <p v-if="account.exportStatus.value.snapshotAt" class="mt-0.5 text-xs text-muted">
-                    Snapshot {{ account.exportStatus.value.snapshotAt.slice(0, 10) }}
-                    <template v-if="account.exportStatus.value.expiresAt"> · expires {{ account.exportStatus.value.expiresAt.slice(0, 10) }}</template>
-                  </p>
-                </div>
-                <span v-if="account.exportStatus.value.archiveBytes" class="font-display text-sm font-semibold tabular-nums text-muted">
-                  {{ formatBytes(account.exportStatus.value.archiveBytes) }}
+            <aside
+              class="p-4"
+              :class="useMobileShell
+                ? 'rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
+                : 'rounded-lg border border-default/70 bg-elevated/40 md:col-start-2 md:row-span-2 md:row-start-1'"
+              aria-labelledby="account-export-status-title"
+            >
+              <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Export status</p>
+              <div class="mt-2.5 flex items-start gap-3" role="status" aria-live="polite" aria-atomic="true">
+                <span
+                  class="grid size-8 shrink-0 place-items-center rounded-full"
+                  :class="exportStatusPresentation.tone === 'success'
+                    ? 'bg-success/10 text-success'
+                    : exportStatusPresentation.tone === 'error'
+                      ? 'bg-error/10 text-error'
+                      : exportStatusPresentation.tone === 'warning'
+                        ? 'bg-warning/10 text-warning'
+                        : exportStatusPresentation.tone === 'primary'
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-muted text-muted'"
+                >
+                  <span
+                    class="inline-flex size-4 items-center justify-center"
+                    :class="exportStatusPresentation.busy ? 'animate-[spin_0.8s_linear_infinite] motion-reduce:animate-none' : ''"
+                    aria-hidden="true"
+                  >
+                    <UIcon :name="exportStatusPresentation.icon" class="size-4" />
+                  </span>
                 </span>
+                <div class="min-w-0">
+                  <h4 id="account-export-status-title" class="text-sm font-semibold leading-snug text-highlighted">
+                    {{ exportStatusPresentation.title }}
+                  </h4>
+                  <p class="mt-1 text-xs leading-relaxed text-muted">{{ exportStatusPresentation.description }}</p>
+                </div>
               </div>
               <UProgress
-                v-if="account.exportStatus.value.state === 'preparing' && account.exportStatus.value.totalBytes"
-                :model-value="Math.min(100, Math.round(account.exportStatus.value.progressBytes / account.exportStatus.value.totalBytes * 100))"
+                v-if="exportProgressPercent !== null"
+                class="mt-3"
+                :model-value="exportProgressPercent"
+                size="xs"
                 aria-label="Export preparation progress"
               />
-              <p v-if="account.exportStatus.value.errorCode" class="text-xs leading-relaxed text-muted">
-                {{ account.exportStatus.value.errorCode === 'account_changed'
-                  ? 'Your data changed while the export was being prepared. Retry when you have finished editing.'
-                  : 'Your saved data was not changed. You can retry safely.' }}
+              <p v-if="exportStatusMetadata.length" class="mt-3 text-[11px] leading-relaxed text-muted">
+                {{ exportStatusMetadata.join(' · ') }}
               </p>
-            </div>
-            <div v-else class="flex items-center gap-2.5 text-sm text-muted">
-              <UIcon name="i-lucide-archive" class="size-4 shrink-0" aria-hidden="true" />
-              <span>No export has been created yet.</span>
-            </div>
-          </div>
+              <UButton
+                v-if="exportStatusUnavailable"
+                class="mt-3"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                icon="i-lucide-refresh-cw"
+                :disabled="account.busy.value"
+                @click="account.refresh()"
+              >Check again</UButton>
+            </aside>
 
-          <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
-
-          <div class="flex flex-wrap justify-end gap-2">
-            <UButton
-              v-if="account.statusError.value"
-              color="neutral" variant="outline" icon="i-lucide-refresh-cw"
-              :disabled="account.busy.value"
-              @click="account.refresh()"
-            >Refresh status</UButton>
-            <UButton
-              v-if="account.exportStatus.value?.state === 'ready'"
-              color="primary" icon="i-lucide-download"
-              :disabled="account.busy.value"
-              @click="account.downloadExport"
-            >{{ isNative ? 'Download on web' : 'Download ZIP' }}</UButton>
-            <UButton
-              v-else-if="account.exportStatus.value?.retryable"
-              color="primary" variant="solid" icon="i-lucide-refresh-cw"
-              :loading="account.operation.value === 'retry-export'"
-              @click="account.retryExport"
-            >Retry export</UButton>
-            <UButton
-              v-else
-              color="primary" icon="i-lucide-package-plus"
-              :loading="account.operation.value === 'request-export'"
-              :disabled="isDemoMode || exportInProgress || account.pending.value || Boolean(account.statusError.value)"
-              @click="account.requestExport"
-            >{{ account.exportStatus.value?.state === 'expired' ? 'Create a new export' : 'Create export' }}</UButton>
-            <UButton
-              v-if="account.availableExport.value"
-              color="neutral" variant="outline" icon="i-lucide-download"
-              :disabled="account.busy.value"
-              @click="account.downloadAvailableExport"
-            >{{ isNative ? 'Previous export on web' : 'Download previous ZIP' }}</UButton>
+            <div
+              class="space-y-3"
+              :class="useMobileShell ? '' : 'md:col-start-1 md:row-start-2'"
+            >
+              <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
+              <div class="flex flex-wrap gap-2">
+                <UButton
+                  v-if="account.exportStatus.value?.state === 'ready'"
+                  color="primary" icon="i-lucide-download"
+                  :disabled="account.busy.value"
+                  @click="account.downloadExport"
+                >{{ isNative ? 'Download on web' : 'Download ZIP' }}</UButton>
+                <UButton
+                  v-else-if="account.exportStatus.value?.retryable"
+                  color="primary" variant="solid" icon="i-lucide-refresh-cw"
+                  :loading="account.operation.value === 'retry-export'"
+                  @click="account.retryExport"
+                >Try again</UButton>
+                <UButton
+                  v-else
+                  color="primary" icon="i-lucide-package-plus"
+                  :loading="account.operation.value === 'request-export'"
+                  :disabled="isDemoMode || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable"
+                  @click="account.requestExport"
+                >{{ account.exportStatus.value?.state === 'expired' ? 'Create a new export' : 'Create export' }}</UButton>
+                <UButton
+                  v-if="account.availableExport.value"
+                  color="neutral" variant="outline" icon="i-lucide-download"
+                  :disabled="account.busy.value"
+                  @click="account.downloadAvailableExport"
+                >{{ isNative ? 'Previous export on web' : 'Download previous ZIP' }}</UButton>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -415,7 +551,7 @@ onBeforeUnmount(() => {
     :dismissible="!account.busy.value"
     :ui="{
       overlay: 'z-[130]',
-      content: 'z-[131] w-[calc(100vw-2rem)] max-w-2xl max-h-[min(85dvh,52rem)] overflow-hidden',
+      content: 'z-[131] w-[calc(100vw-2rem)] max-w-3xl max-h-[min(85dvh,52rem)] overflow-hidden',
       header: 'border-b border-default/60 px-5 py-4 sm:px-6',
       body: 'min-h-0 overflow-y-auto overscroll-contain p-0'
     }"
