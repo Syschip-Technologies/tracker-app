@@ -65,8 +65,8 @@ export function useStoryMediaUpload(args: {
     let attachmentStarted = false
     let latestProgress = 2
     const reportProgress = (percent: number, stage: 'preparing' | 'uploading' | 'attaching' | 'failed') => {
-      latestProgress = percent
-      input.onProgress?.({ percent, stage })
+      latestProgress = Math.max(latestProgress, Math.min(99, percent))
+      input.onProgress?.({ percent: latestProgress, stage })
     }
 
     try {
@@ -106,7 +106,7 @@ export function useStoryMediaUpload(args: {
       const items = input.target === 'event'
         ? await args.attachEventMedia(input.targetId, payload)
         : await args.attachPhaseMedia(input.targetId, payload)
-      reportProgress(100, 'attaching')
+      reportProgress(99, 'attaching')
       return items
     } catch (error) {
       if (!attachmentStarted) await cleanupUploadedPaths([originalPathname, thumbPathname])

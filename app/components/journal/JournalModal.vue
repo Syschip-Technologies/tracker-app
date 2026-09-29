@@ -141,6 +141,7 @@ type UploadItem = {
   failureStage: UploadFailureStage | null;
   progressOriginal: number;
   progressThumb: number;
+  progressOverall: number;
   originalPathname: string | null;
   displayPathname: string | null;
   thumbPathname: string | null;
@@ -611,12 +612,7 @@ const uploadCounters = computed(() => {
 const uploadOverallProgress = computed(() => {
   const total = uploadItems.value.length;
   if (!total) return 0;
-  const sum = uploadItems.value.reduce((acc, item) => {
-    if (item.status === 'done') return acc + 100;
-    if (item.status === 'attaching') return acc + 95;
-    if (item.status === 'failed') return acc + Math.max(0, Math.round((item.progressOriginal + item.progressThumb) / 2));
-    return acc + Math.max(0, Math.round((item.progressOriginal + item.progressThumb) / 2));
-  }, 0);
+  const sum = uploadItems.value.reduce((acc, item) => acc + item.progressOverall, 0);
   return Math.min(100, Math.round(sum / total));
 });
 
@@ -1458,6 +1454,7 @@ function enqueueDesktopFiles(files: File[]) {
       failureStage: null,
       progressOriginal: 0,
       progressThumb: 0,
+      progressOverall: 0,
       originalPathname: null,
       displayPathname: null,
       thumbPathname: null,
@@ -1541,6 +1538,7 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
   item.failureStage = null;
   item.progressOriginal = 0;
   item.progressThumb = 0;
+  item.progressOverall = 0;
 
   try {
     const prepared = await normalizeMediaFile(item.file);
@@ -1596,8 +1594,18 @@ async function uploadPreparedOnce(item: UploadItem) {
   const displayUpload = item.preparedDisplay ? uploader(item.preparedDisplay) : null;
   const thumbUpload = uploader(item.preparedThumb);
 
-  const stopOriginal = watch(originalUpload.progress, (p) => (item.progressOriginal = Math.round(p)));
-  const stopThumb = watch(thumbUpload.progress, (p) => (item.progressThumb = Math.round(p)));
+  const updateTransferProgress = () => {
+    const transferPercent = Math.round(((item.progressOriginal + item.progressThumb) / 2) * 0.9);
+    item.progressOverall = Math.max(item.progressOverall, Math.min(90, transferPercent));
+  };
+  const stopOriginal = watch(originalUpload.progress, (p) => {
+    item.progressOriginal = Math.round(p);
+    updateTransferProgress();
+  });
+  const stopThumb = watch(thumbUpload.progress, (p) => {
+    item.progressThumb = Math.round(p);
+    updateTransferProgress();
+  });
 
   let originalPathname: string | null = null;
   let displayPathname: string | null = null;
@@ -1619,6 +1627,7 @@ async function uploadPreparedOnce(item: UploadItem) {
     item.thumbPathname = thumbPathname;
 
     item.status = 'attaching';
+    item.progressOverall = Math.max(item.progressOverall, 95);
     const res = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, {
       method: 'POST',
       body: {
@@ -1645,6 +1654,7 @@ async function uploadPreparedOnce(item: UploadItem) {
     upsertMediaCache(props.dateKey, nextItems);
     item.progressOriginal = 100;
     item.progressThumb = 100;
+    item.progressOverall = 100;
     item.status = 'done';
     item.error = null;
     item.failureStage = null;
