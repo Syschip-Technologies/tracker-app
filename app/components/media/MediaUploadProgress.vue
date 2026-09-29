@@ -45,12 +45,10 @@ const statusIcon = computed(() => {
         class="flex min-w-0 items-center gap-2"
         :class="progress.stage === 'failed' ? 'text-error' : progress.stage === 'complete' ? 'text-success' : 'text-default'"
       >
-        <UIcon
-          :name="statusIcon"
-          class="size-4 shrink-0"
-          :class="isBusy ? 'media-upload-progress-spinner' : ''"
-          aria-hidden="true"
-        />
+        <span v-if="isBusy" class="media-upload-progress-spinner inline-flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+          <UIcon :name="statusIcon" class="size-4" />
+        </span>
+        <UIcon v-else :name="statusIcon" class="size-4 shrink-0" aria-hidden="true" />
         <span class="truncate">{{ statusLabel }}</span>
       </span>
       <span class="flex shrink-0 items-center gap-2 tabular-nums text-xs font-semibold text-muted">
@@ -77,7 +75,7 @@ const statusIcon = computed(() => {
 
 <style scoped>
 .media-upload-progress-spinner {
-  animation: media-upload-progress-spin 800ms linear infinite;
+  animation: media-upload-progress-spin 800ms linear infinite !important;
   transform-origin: center;
   will-change: transform;
 }
