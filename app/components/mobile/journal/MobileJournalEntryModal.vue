@@ -9,7 +9,6 @@ import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
-import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
 import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
@@ -120,7 +119,6 @@ const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
 const billingPaywall = useBillingPaywall()
 const { status: billingStatus } = useBilling()
-const toast = useToast()
 const { visible: keyboardVisible } = useNativeKeyboardState()
 const haptics = useNativeHaptics()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: true })
@@ -168,16 +166,14 @@ const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
 const selectingMedia = ref(false)
-const uploadProgress = ref({ total: 0, completed: 0, failed: 0 })
+const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
 const mediaUploadProgress = computed<MediaUploadProgressState>(() => ({
-  completed: uploadProgress.value.completed,
+  current: uploadProgress.value.current,
   total: uploadProgress.value.total,
   percent: uploadProgress.value.total
-    ? Math.round((uploadProgress.value.completed / uploadProgress.value.total) * 100)
+    ? Math.round((uploadProgress.value.current / uploadProgress.value.total) * 100)
     : 0,
-  stage: uploadProgress.value.total > 0 && uploadProgress.value.completed === uploadProgress.value.total
-    ? 'complete'
-    : 'uploading'
+  stage: 'uploading'
 }))
 const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -487,6 +483,7 @@ const uploadFiles = async (files: File[]) => {
   const recordFailure = (file: File, stage: UploadFailureStage) => {
     failures.push({ file, stage, reason: friendlyUploadFailure(stage) })
     uploadProgress.value.failed += 1
+    uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
   }
 
   for (const [index, file] of files.entries()) {
@@ -546,11 +543,13 @@ const uploadFiles = async (files: File[]) => {
         }
       })
       uploadProgress.value.completed += 1
+      uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
     } catch {
       try {
         const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
         if ((response.items ?? []).some(candidate => candidate.id === item.mediaId)) {
           uploadProgress.value.completed += 1
+          uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
           continue
         }
       } catch {
@@ -574,27 +573,20 @@ const runUploads = async (files: File[], retainedFailures: UploadFailure[] = [])
   uploading.value = true
   mediaError.value = ''
   failedUploadFiles.value = retainedFailures
-  uploadProgress.value = { total: files.length, completed: 0, failed: 0 }
+  uploadProgress.value = { current: 0, total: files.length, completed: 0, failed: 0 }
   try {
     failedUploadFiles.value = [...retainedFailures, ...await uploadFiles(files)]
   } finally {
     uploading.value = false
+    uploadProgress.value.current = 0
   }
 }
 
 const handleFiles = async (event: Event) => {
   const input = event.target as HTMLInputElement
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
-  const selected = Array.from(input.files ?? [])
-  const files = selected.slice(0, remaining)
+  const files = Array.from(input.files ?? []).slice(0, remaining)
   input.value = ''
-  if (selected.length > files.length) {
-    toast.add({
-      title: remaining > 0 ? 'Some media was not added' : 'Media limit reached',
-      description: mediaSelectionLimitMessage(remaining, 'journal entry'),
-      color: 'warning'
-    })
-  }
   if (!files.length) return
   await runUploads(files)
 }
@@ -607,10 +599,7 @@ const openMediaPicker = async () => {
     return
   }
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
-  if (remaining <= 0) {
-    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('journal entry'), color: 'warning' })
-    return
-  }
+  if (remaining <= 0) return
   if (!usesAndroidNativeMediaPicker()) {
     fileInput.value?.click()
     return
@@ -1434,7 +1423,7 @@ watch(exampleGuide, (element) => {
           @add="openMediaPicker"
         />
         <h3 v-else class="mb-3 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">Photos and videos · {{ mediaItems.length }}</h3>
-        <div v-if="uploading" class="mx-auto mb-3 w-fit min-w-[min(18rem,100%)] max-w-full rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
+        <div v-if="uploading" class="mb-3 rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
           <MediaUploadProgress :progress="mediaUploadProgress" />
         </div>
         <div v-if="failedUploadFiles.length" class="mb-3 flex items-start gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="status" aria-live="polite">
