@@ -68,6 +68,7 @@ const DEFAULT_WORKSPACE_PANEL = 'memories' as const;
 const activePanel = ref<'journal' | 'memories' | null>(null);
 const lastPanel = ref<'journal' | 'memories'>(DEFAULT_WORKSPACE_PANEL);
 const tagPickerOpen = ref(false);
+const addMediaPopoverOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
@@ -2015,6 +2016,7 @@ async function copyPhoneLink() {
 }
 
 function openAddPhotosFromComputer() {
+  addMediaPopoverOpen.value = false;
   if (expectedMediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
     toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('journal entry'), color: 'warning' });
     return;
@@ -2023,6 +2025,7 @@ function openAddPhotosFromComputer() {
 }
 
 function openAddPhotosFromPhone() {
+  addMediaPopoverOpen.value = false;
   if (expectedMediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
     toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('journal entry'), color: 'warning' });
     return;
@@ -2887,7 +2890,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="flex min-w-[8rem] justify-end">
-                  <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
+                  <UPopover v-model:open="addMediaPopoverOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
                     <AppButton
                       trailing-icon="i-lucide-chevron-down"
                       :disabled="uploadControlsDisabled"
