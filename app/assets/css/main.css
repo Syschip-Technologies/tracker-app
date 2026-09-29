@@ -1080,15 +1080,15 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   border-radius: 999px !important;
 }
 
-/* Journal page period chevrons match the drawer disclosure pill size and use
-   the shared transparent date-chevron ghost contract on the header surface. */
-.mobile-icon-button.mobile-journal-period-chevron-button {
+/* Page-period chevrons match the drawer disclosure pill size and use the
+   shared transparent date-chevron ghost contract on the header surface. */
+.mobile-icon-button.mobile-period-chevron-button {
   width: 26px !important;
   height: 26px !important;
   min-width: 26px !important;
   min-height: 26px !important;
 }
-.mobile-journal-period-chevron-button :is(svg, .iconify) {
+.mobile-period-chevron-button :is(svg, .iconify) {
   width: 18px !important;
   height: 18px !important;
 }
