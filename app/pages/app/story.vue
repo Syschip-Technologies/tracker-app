@@ -622,7 +622,7 @@ const enqueueStoryMediaUploads = async (args: {
       completed,
       total,
       percent: Math.round((completed / total) * 100),
-      stage: 'attaching'
+      stage: completed >= total ? 'complete' : 'attaching'
     });
   });
   const tracked = run.finally(() => {
@@ -1037,7 +1037,14 @@ const saveMobileStoryItem = async (
         if (!mediaQuotaError && billingMutationProblem(error)?.resource === 'storage_bytes') mediaQuotaError = error;
         failedMediaIds.push(staged.id);
       }
-      reportProgress({ percent: 0, stage: failedMediaIds.length ? 'failed' : 'attaching' });
+      reportProgress({
+        percent: 0,
+        stage: failedMediaIds.length
+          ? 'failed'
+          : uploadedFiles >= payload.files.length
+            ? 'complete'
+            : 'attaching'
+      });
     }
 
     if (payload.mediaOrderIds.length) {

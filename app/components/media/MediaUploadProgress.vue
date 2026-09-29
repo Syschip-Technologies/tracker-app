@@ -16,7 +16,15 @@ const statusLabel = computed(() => {
   return 'Uploading media'
 })
 
-const displayPercent = computed(() => Math.min(100, Math.max(0, Math.round(props.progress.percent))))
+const isBusy = computed(() => (
+  props.progress.stage === 'preparing'
+  || props.progress.stage === 'uploading'
+  || props.progress.stage === 'attaching'
+))
+const displayPercent = computed(() => {
+  const percent = Math.min(100, Math.max(0, Math.round(props.progress.percent)))
+  return props.progress.stage === 'complete' ? 100 : Math.min(99, percent)
+})
 const completedCount = computed(() => Math.min(
   Math.max(0, props.progress.total),
   Math.max(0, Math.round(props.progress.completed))
@@ -40,12 +48,18 @@ const statusIcon = computed(() => {
         <UIcon
           :name="statusIcon"
           class="size-4 shrink-0"
-          :class="progress.stage === 'preparing' || progress.stage === 'uploading' || progress.stage === 'attaching' ? 'animate-spin motion-reduce:animate-none' : ''"
+          :class="isBusy ? 'media-upload-progress-spinner' : ''"
           aria-hidden="true"
         />
         <span class="truncate">{{ statusLabel }}</span>
       </span>
-      <span class="shrink-0 tabular-nums text-xs font-semibold text-muted">{{ displayPercent }}%</span>
+      <span class="flex shrink-0 items-center gap-2 tabular-nums text-xs font-semibold text-muted">
+        <span v-if="progress.total > 1">
+          <span aria-hidden="true">{{ completedCount }}/{{ progress.total }}</span>
+          <span class="sr-only">{{ countLabel }}</span>
+        </span>
+        <span>{{ displayPercent }}%</span>
+      </span>
     </div>
     <UProgress
       :model-value="displayPercent"
@@ -53,12 +67,26 @@ const statusIcon = computed(() => {
       size="xs"
       :ui="{ indicator: 'transition-transform duration-200 ease-out motion-reduce:transition-none' }"
     />
-    <div v-if="progress.total > 1 || $slots.actions" class="flex min-w-0 items-center justify-between gap-3 text-xs">
-      <span v-if="progress.total > 1" class="tabular-nums text-muted">{{ countLabel }}</span>
-      <span v-else />
-      <div v-if="$slots.actions" class="flex shrink-0 items-center gap-1">
+    <div v-if="$slots.actions" class="flex justify-end">
+      <div class="flex shrink-0 items-center gap-1">
         <slot name="actions" />
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.media-upload-progress-spinner {
+  animation: media-upload-progress-spin 800ms linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+@keyframes media-upload-progress-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-upload-progress-spinner { animation: none; }
+}
+</style>
