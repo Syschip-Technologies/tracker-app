@@ -33,7 +33,7 @@ const nextDisabled = computed(() => props.dateKey >= props.today)
   <header
     class="mobile-root-tab-header mobile-root-tab-header--edge relative z-20 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]"
   >
-    <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
+    <div class="mobile-root-tab-header-inner -mx-1 flex items-center gap-2 px-[var(--mobile-page-x)]">
       <template v-if="props.loading">
         <USkeleton class="h-5 flex-1 rounded" />
         <USkeleton class="size-[38px] rounded-full" />
@@ -42,7 +42,7 @@ const nextDisabled = computed(() => props.dateKey >= props.today)
       <template v-else>
         <div class="flex min-w-0 flex-1 items-center gap-0.5">
           <UButton
-            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
+            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
             color="neutral"
             variant="ghost"
             size="xs"
@@ -69,18 +69,18 @@ const nextDisabled = computed(() => props.dateKey >= props.today)
             <template #trigger="{ open }">
               <button
                 type="button"
-                class="flex min-w-0 items-center justify-center gap-1 rounded-full px-1 text-[color:var(--mobile-ledger-header-text)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                class="flex min-w-0 items-center justify-center gap-0.5 rounded-full px-0.5 text-[color:var(--mobile-ledger-header-text)] outline-none transition-colors active:text-[color:var(--mobile-ledger-header-muted)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 :aria-label="`Choose habit date, currently ${label}`"
                 :aria-expanded="open"
                 aria-haspopup="dialog"
               >
-                <span class="mobile-header-title truncate font-display text-lg font-black tracking-tight">{{ label }}</span>
-                <UIcon name="i-lucide-chevrons-up-down" class="size-3.5 shrink-0 text-[color:var(--mobile-ledger-header-muted)]" aria-hidden="true" />
+                <span class="mobile-header-title block min-w-0 truncate text-center font-display text-xl font-black tracking-tight">{{ label }}</span>
+                <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)]" aria-hidden="true" />
               </button>
             </template>
           </DatePopoverPicker>
           <UButton
-            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
+            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
             color="neutral"
             variant="ghost"
             size="xs"
