@@ -503,7 +503,7 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
 
     const files = (payload.addMediaFiles ?? []).filter((candidate) => candidate.file instanceof File);
     const mediaTasks = files.length + (payload.phoneDraftId ? 1 : 0);
-    if (mediaTasks) phaseModalMediaProgress.value = { current: 0, total: mediaTasks, percent: 0, stage: 'preparing' };
+    if (mediaTasks) phaseModalMediaProgress.value = { completed: 0, total: mediaTasks, percent: 0, stage: 'preparing' };
     await enqueueStoryMediaUploads({
       target: 'phase',
       targetId: savedPhaseId,
@@ -515,7 +515,7 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
 
     if (payload.phoneDraftId) {
       phaseModalMediaProgress.value = {
-        current: files.length,
+        completed: files.length,
         total: mediaTasks,
         percent: Math.round((files.length / mediaTasks) * 100),
         stage: 'attaching'
@@ -609,7 +609,7 @@ const enqueueStoryMediaUploads = async (args: {
         file,
         mediaId: id,
         onProgress: progress => args.onProgress?.({
-          current: completed,
+          completed,
           total,
           percent: total ? Math.round(((completed + progress.percent / 100) / total) * 100) : 100,
           stage: progress.stage
@@ -619,7 +619,7 @@ const enqueueStoryMediaUploads = async (args: {
       completed += 1;
     }
     if (total) args.onProgress?.({
-      current: completed,
+      completed,
       total,
       percent: Math.round((completed / total) * 100),
       stage: 'attaching'
@@ -644,7 +644,7 @@ const handleAttachPhaseMedia = async (
   if (!phaseExists) { completed(false); return; }
 
   try {
-    phaseModalMediaProgress.value = { current: 0, total: files.length, percent: 0, stage: 'preparing' };
+    phaseModalMediaProgress.value = { completed: 0, total: files.length, percent: 0, stage: 'preparing' };
     await enqueueStoryMediaUploads({
       target: 'phase',
       targetId: phaseId,
@@ -677,7 +677,7 @@ const handleAttachEventMedia = async (
   if (!eventExists) { completed(false); return; }
 
   try {
-    eventModalMediaProgress.value = { current: 0, total: files.length, percent: 0, stage: 'preparing' };
+    eventModalMediaProgress.value = { completed: 0, total: files.length, percent: 0, stage: 'preparing' };
     await enqueueStoryMediaUploads({
       target: 'event',
       targetId: eventId,
@@ -834,7 +834,7 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
 
     const files = (payload.addMediaFiles ?? []).filter((candidate) => candidate.file instanceof File);
     const mediaTasks = files.length + (payload.phoneDraftId ? 1 : 0);
-    if (mediaTasks) eventModalMediaProgress.value = { current: 0, total: mediaTasks, percent: 0, stage: 'preparing' };
+    if (mediaTasks) eventModalMediaProgress.value = { completed: 0, total: mediaTasks, percent: 0, stage: 'preparing' };
     await enqueueStoryMediaUploads({
       target: 'event',
       targetId: savedEventId,
@@ -846,7 +846,7 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
 
     if (payload.phoneDraftId) {
       eventModalMediaProgress.value = {
-        current: files.length,
+        completed: files.length,
         total: mediaTasks,
         percent: Math.round((files.length / mediaTasks) * 100),
         stage: 'attaching'
@@ -998,10 +998,10 @@ const saveMobileStoryItem = async (
         });
   }
   const reportProgress = (
-    fileProgress: Omit<MediaUploadProgress, 'current' | 'total'>,
+    fileProgress: Omit<MediaUploadProgress, 'completed' | 'total'>,
     failedIds = failedMediaIds
   ) => onProgress({
-    current: uploadedFiles,
+    completed: uploadedFiles,
     total: payload.files.length,
     percent: payload.files.length
       ? Math.round(((uploadedFiles + fileProgress.percent / 100) / payload.files.length) * 100)

@@ -43,7 +43,7 @@ export function useStoryMediaUpload(args: {
     targetId: string
     file: File
     mediaId?: string
-    onProgress?: (progress: Omit<MediaUploadProgress, 'current' | 'total'>) => void
+    onProgress?: (progress: Omit<MediaUploadProgress, 'completed' | 'total'>) => void
   }) => {
     if (!userId.value) throw new Error('Uploads are unavailable. Please sign in again.')
     input.onProgress?.({ percent: 2, stage: 'preparing' })

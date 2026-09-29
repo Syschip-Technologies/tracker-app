@@ -8,27 +8,31 @@ const props = defineProps<{
 
 const statusLabel = computed(() => {
   if (props.label?.trim()) return props.label.trim()
-  const { current, total, stage } = props.progress
+  const { total, stage } = props.progress
   if (stage === 'failed') return 'Media upload paused'
   if (stage === 'complete') return total > 1 ? `${total} media items uploaded` : 'Media uploaded'
   if (stage === 'preparing') return total > 1 ? `Preparing ${total} media items` : 'Preparing media'
-  const position = Math.max(1, Math.min(total, current + 1))
-  if (stage === 'attaching') return total > 1 ? `Finishing media ${position} of ${total}` : 'Finishing media'
-  return total > 1 ? `Uploading media ${position} of ${total}` : 'Uploading media'
+  if (stage === 'attaching') return 'Finishing upload'
+  return 'Uploading media'
 })
 
 const displayPercent = computed(() => Math.min(100, Math.max(0, Math.round(props.progress.percent))))
+const completedCount = computed(() => Math.min(
+  Math.max(0, props.progress.total),
+  Math.max(0, Math.round(props.progress.completed))
+))
+const countLabel = computed(() => `${completedCount.value} of ${Math.max(0, props.progress.total)} complete`)
 
 const statusIcon = computed(() => {
   if (props.progress.stage === 'failed') return 'i-lucide-circle-alert'
   if (props.progress.stage === 'complete') return 'i-lucide-circle-check'
-  return 'i-lucide-loader-circle'
+  return 'i-lucide-circle-dashed'
 })
 </script>
 
 <template>
-  <div class="min-w-0 space-y-2" role="status" aria-live="polite">
-    <div class="flex min-w-0 items-center justify-between gap-3 text-xs font-semibold">
+  <div class="min-w-0 space-y-2.5" role="status" aria-live="polite">
+    <div class="flex min-w-0 items-center justify-between gap-3 text-sm font-semibold">
       <span
         class="flex min-w-0 items-center gap-2"
         :class="progress.stage === 'failed' ? 'text-error' : progress.stage === 'complete' ? 'text-success' : 'text-default'"
@@ -41,11 +45,20 @@ const statusIcon = computed(() => {
         />
         <span class="truncate">{{ statusLabel }}</span>
       </span>
-      <div class="flex shrink-0 items-center gap-2">
+      <span class="shrink-0 tabular-nums text-xs font-semibold text-muted">{{ displayPercent }}%</span>
+    </div>
+    <UProgress
+      :model-value="displayPercent"
+      :color="progress.stage === 'failed' ? 'error' : progress.stage === 'complete' ? 'success' : 'primary'"
+      size="xs"
+      :ui="{ indicator: 'transition-transform duration-200 ease-out motion-reduce:transition-none' }"
+    />
+    <div v-if="progress.total > 1 || $slots.actions" class="flex min-w-0 items-center justify-between gap-3 text-xs">
+      <span v-if="progress.total > 1" class="tabular-nums text-muted">{{ countLabel }}</span>
+      <span v-else />
+      <div v-if="$slots.actions" class="flex shrink-0 items-center gap-1">
         <slot name="actions" />
-        <span class="tabular-nums text-muted">{{ displayPercent }}%</span>
       </div>
     </div>
-    <UProgress :value="displayPercent" :color="progress.stage === 'failed' ? 'error' : progress.stage === 'complete' ? 'success' : 'primary'" size="xs" />
   </div>
 </template>

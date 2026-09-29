@@ -442,7 +442,7 @@ function handleRailDragOver(event: DragEvent) {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
-      <div v-if="progress" class="mb-4 rounded-md border border-default bg-default/90 p-3">
+      <div v-if="progress" class="mx-auto mb-4 w-fit min-w-[min(18rem,100%)] max-w-full rounded-md border border-default bg-default/90 p-3">
         <MediaUploadProgress :progress="progress">
           <template #actions>
             <UButton

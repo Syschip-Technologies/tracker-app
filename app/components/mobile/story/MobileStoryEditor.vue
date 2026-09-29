@@ -402,7 +402,7 @@ function save() {
           :loading="selectingMedia"
           @add="openMediaPicker"
         />
-        <div v-if="saving && progress" class="rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
+        <div v-if="saving && progress" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
           <MediaUploadProgress :progress="progress" />
         </div>
         <UAlert v-if="mediaPickerError" color="error" variant="soft" title="Could not open media" :description="mediaPickerError" />

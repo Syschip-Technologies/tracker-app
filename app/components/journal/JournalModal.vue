@@ -632,7 +632,7 @@ const journalMediaUploadProgress = computed<MediaUploadProgressState>(() => {
         ? 'preparing'
         : 'complete';
   return {
-    current: counters.done,
+    completed: counters.done,
     total: counters.total,
     percent: uploadOverallProgress.value,
     stage
@@ -1431,6 +1431,7 @@ function openDesktopPicker() {
 }
 
 function enqueueDesktopFiles(files: File[]) {
+  if (!uploadQueueRunning.value) dismissCompletedUploads();
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - expectedMediaCount.value - uploadItems.value.filter(item => item.status !== 'failed' && item.status !== 'done').length);
   const picked = files.slice(0, remaining);
 
@@ -1647,7 +1648,6 @@ async function uploadPreparedOnce(item: UploadItem) {
     item.status = 'done';
     item.error = null;
     item.failureStage = null;
-    scheduleUploadItemClear(item.localId);
     return true;
   } catch (err) {
     await cleanupUploadedPaths([originalPathname, displayPathname, thumbPathname, item.originalPathname, item.displayPathname, item.thumbPathname]);
@@ -1684,7 +1684,9 @@ async function uploadWithRetry(item: UploadItem) {
 
 async function runUploadQueue() {
   if (uploadQueueRunning.value) return;
+  clearAllUploadItemTimers();
   uploadQueueRunning.value = true;
+  let completedInRun = 0;
 
   try {
     while (true) {
@@ -1714,15 +1716,18 @@ async function runUploadQueue() {
           }
           break;
         }
-        await uploadWithRetry(item);
+        if (await uploadWithRetry(item)) completedInRun += 1;
       }
     }
 
-    if (uploadCounters.value.done > 0) {
-      toast.add({ title: `Uploaded ${uploadCounters.value.done} media item${uploadCounters.value.done === 1 ? '' : 's'}` });
+    if (completedInRun > 0) {
+      toast.add({ title: `Uploaded ${completedInRun} media item${completedInRun === 1 ? '' : 's'}` });
     }
   } finally {
     uploadQueueRunning.value = false;
+    for (const item of uploadItems.value) {
+      if (item.status === 'done') scheduleUploadItemClear(item.localId);
+    }
   }
 }
 
@@ -2931,7 +2936,7 @@ onBeforeUnmount(() => {
                       : mediaItemLimitMessage('journal entry') }}
                 </div>
 
-                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3">
+                <div v-if="uploadItems.length > 0" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full space-y-3 rounded-md border border-default bg-default/90 p-3">
                   <MediaUploadProgress :progress="journalMediaUploadProgress">
                     <template #actions>
                       <div class="flex items-center gap-1">
