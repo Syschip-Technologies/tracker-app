@@ -136,7 +136,6 @@ async function restore(habit: Habit) {
 
       <MobileEmptyState
         v-else
-        icon="i-lucide-list-checks"
         title="No current habits"
         :description="manager.archivedHabits.value.length
           ? 'Create a new habit, or restore one from your archive below.'

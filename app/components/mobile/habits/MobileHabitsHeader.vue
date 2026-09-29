@@ -21,18 +21,9 @@ const emit = defineEmits<{
   goToDay: [dateKey: string]
 }>()
 
-function addDays(dateKey: string, amount: number) {
-  const [year = 1970, month = 1, day = 1] = dateKey.split('-').map(value => Number.parseInt(value, 10))
-  const date = new Date(year, month - 1, day)
-  date.setDate(date.getDate() + amount)
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
-}
-
 const label = computed(() => {
-  const formatted = formatCalendarDateLabel(props.dateKey, { month: 'short', currentDateKey: props.today })
-  if (props.dateKey === props.today) return `Today · ${formatted}`
-  if (props.dateKey === addDays(props.today, -1)) return `Yesterday · ${formatted}`
-  return formatted
+  if (props.dateKey === props.today) return 'Today'
+  return formatCalendarDateLabel(props.dateKey, { month: 'short', currentDateKey: props.today })
 })
 const previousDisabled = computed(() => Boolean(props.minDate && props.dateKey <= props.minDate))
 const nextDisabled = computed(() => props.dateKey >= props.today)
