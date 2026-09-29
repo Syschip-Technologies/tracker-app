@@ -53,6 +53,7 @@ const emit = defineEmits<{
 const loadedByKey = ref<Record<string, boolean>>({});
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
+const addMediaPopoverOpen = ref(false);
 const railViewportRef = ref<HTMLElement | null>(null);
 const MEDIA_RAIL_GRID_GAP_PX = 12;
 const MEDIA_RAIL_THREE_COLUMN_MIN_COUNT = 9;
@@ -382,6 +383,11 @@ function autoScrollMediaRail(event: DragEvent) {
   }
 }
 
+function chooseMediaSource(source: 'phone' | 'computer') {
+  addMediaPopoverOpen.value = false;
+  queueMicrotask(() => emit(source === 'phone' ? 'add-phone' : 'add-computer'));
+}
+
 function handleRailDragOver(event: DragEvent) {
   if (props.readonly) return;
   if (!dragState.value) return;
@@ -405,7 +411,7 @@ function handleRailDragOver(event: DragEvent) {
       </div>
 
       <div class="flex min-w-[8rem] justify-end">
-        <UPopover v-if="!props.readonly" :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
+        <UPopover v-if="!props.readonly" v-model:open="addMediaPopoverOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
           <AppButton
             trailing-icon="i-lucide-chevron-down"
           >
@@ -416,7 +422,7 @@ function handleRailDragOver(event: DragEvent) {
               <button
                 type="button"
                 class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                @click="emit('add-phone')"
+                @click="chooseMediaSource('phone')"
               >
                 <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
                 <span>From phone</span>
@@ -424,7 +430,7 @@ function handleRailDragOver(event: DragEvent) {
               <button
                 type="button"
                 class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                @click="emit('add-computer')"
+                @click="chooseMediaSource('computer')"
               >
                 <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
                 <span>From computer</span>

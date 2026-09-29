@@ -136,6 +136,7 @@ const phoneDraftMedia = ref<StoryEventMediaItem[]>([]);
 const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
 const phoneDialogOpen = ref(false);
+const addMediaPopoverOpen = ref(false);
 const phoneSessionCreating = ref(false);
 const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
@@ -504,6 +505,11 @@ function openComputerUpload() {
   uploadInputEl.value?.click();
 }
 
+function chooseComputerUpload() {
+  addMediaPopoverOpen.value = false;
+  queueMicrotask(openComputerUpload);
+}
+
 const onFilesPicked = (event: Event) => {
   if (props.mode === 'draft' || isReadonlyExample.value) return;
   const input = event.target as HTMLInputElement;
@@ -748,6 +754,11 @@ async function openPhoneUploadDialog() {
   phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
+}
+
+function choosePhoneUpload() {
+  addMediaPopoverOpen.value = false;
+  queueMicrotask(() => void openPhoneUploadDialog());
 }
 
 async function regeneratePhoneUploadLink() {
@@ -1273,7 +1284,7 @@ watch(
                   </p>
 
                   <div v-if="mode !== 'draft' && !isReadonlyExample" class="flex justify-center">
-                    <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
+                    <UPopover v-model:open="addMediaPopoverOpen" :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
                       <AppButton
                         trailing-icon="i-lucide-chevron-down"
                       >
@@ -1284,7 +1295,7 @@ watch(
                           <button
                             type="button"
                             class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                            @click="openPhoneUploadDialog"
+                            @click="choosePhoneUpload"
                           >
                             <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
                             <span>From phone</span>
@@ -1292,7 +1303,7 @@ watch(
                           <button
                             type="button"
                             class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                            @click="openComputerUpload"
+                            @click="chooseComputerUpload"
                           >
                             <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
                             <span>From computer</span>
