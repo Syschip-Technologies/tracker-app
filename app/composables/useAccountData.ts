@@ -57,6 +57,16 @@ export function useAccountData() {
   );
   const exportStatus = computed(() => data.value?.export ?? null);
   const availableExport = computed(() => data.value?.availableExport ?? null);
+  const statusHasSettled = ref(!pending.value);
+  watch(pending, (isPending) => {
+    if (!isPending) statusHasSettled.value = true;
+  }, { immediate: true });
+  const initialStatusPending = computed(() => (
+    pending.value
+    && !statusHasSettled.value
+    && !exportStatus.value
+    && !availableExport.value
+  ));
 
   watch(accountId, () => {
     accountEpoch += 1;
@@ -67,6 +77,7 @@ export function useAccountData() {
     exportRequestKey.value = null;
     deletionRequestKey.value = null;
     data.value = { export: null, availableExport: null };
+    statusHasSettled.value = false;
     if (accountId.value && !isDemoMode.value) void refresh();
   });
 
@@ -219,7 +230,8 @@ export function useAccountData() {
   };
 
   return {
-    exportStatus, availableExport, pending, statusError, busy, operation: activeOperation, error, challenge, deletionProof, refresh,
+    exportStatus, availableExport, pending, initialStatusPending, statusError,
+    busy, operation: activeOperation, error, challenge, deletionProof, refresh,
     requestExport, retryExport, downloadExport, downloadAvailableExport, startDeletionVerification,
     verifyDeletionCode, cancelDeletionVerification, clearError, permanentlyDelete
   };
