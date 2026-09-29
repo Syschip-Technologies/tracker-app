@@ -168,14 +168,16 @@ const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
 const selectingMedia = ref(false)
-const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
+const uploadProgress = ref({ total: 0, completed: 0, failed: 0 })
 const mediaUploadProgress = computed<MediaUploadProgressState>(() => ({
-  current: uploadProgress.value.current,
+  completed: uploadProgress.value.completed,
   total: uploadProgress.value.total,
   percent: uploadProgress.value.total
-    ? Math.round((uploadProgress.value.current / uploadProgress.value.total) * 100)
+    ? Math.round((uploadProgress.value.completed / uploadProgress.value.total) * 100)
     : 0,
-  stage: 'uploading'
+  stage: uploadProgress.value.total > 0 && uploadProgress.value.completed === uploadProgress.value.total
+    ? 'complete'
+    : 'uploading'
 }))
 const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -485,7 +487,6 @@ const uploadFiles = async (files: File[]) => {
   const recordFailure = (file: File, stage: UploadFailureStage) => {
     failures.push({ file, stage, reason: friendlyUploadFailure(stage) })
     uploadProgress.value.failed += 1
-    uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
   }
 
   for (const [index, file] of files.entries()) {
@@ -545,13 +546,11 @@ const uploadFiles = async (files: File[]) => {
         }
       })
       uploadProgress.value.completed += 1
-      uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
     } catch {
       try {
         const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
         if ((response.items ?? []).some(candidate => candidate.id === item.mediaId)) {
           uploadProgress.value.completed += 1
-          uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
           continue
         }
       } catch {
@@ -575,12 +574,11 @@ const runUploads = async (files: File[], retainedFailures: UploadFailure[] = [])
   uploading.value = true
   mediaError.value = ''
   failedUploadFiles.value = retainedFailures
-  uploadProgress.value = { current: 0, total: files.length, completed: 0, failed: 0 }
+  uploadProgress.value = { total: files.length, completed: 0, failed: 0 }
   try {
     failedUploadFiles.value = [...retainedFailures, ...await uploadFiles(files)]
   } finally {
     uploading.value = false
-    uploadProgress.value.current = 0
   }
 }
 
@@ -1436,7 +1434,7 @@ watch(exampleGuide, (element) => {
           @add="openMediaPicker"
         />
         <h3 v-else class="mb-3 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">Photos and videos · {{ mediaItems.length }}</h3>
-        <div v-if="uploading" class="mb-3 rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
+        <div v-if="uploading" class="mx-auto mb-3 w-fit min-w-[min(18rem,100%)] max-w-full rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
           <MediaUploadProgress :progress="mediaUploadProgress" />
         </div>
         <div v-if="failedUploadFiles.length" class="mb-3 flex items-start gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="status" aria-live="polite">
