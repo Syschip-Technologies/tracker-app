@@ -49,6 +49,8 @@ export default defineEventHandler(async (event) => {
     targetId,
     draftItems,
     targetItems,
+    maxItems: MAX_DAY_MEDIA_ITEMS,
+    remainingItems: Math.max(0, MAX_DAY_MEDIA_ITEMS - draftItems.length - (targetItems?.length ?? 0)),
     expiresAt: session.expiresAt,
     uploadPrefix: `users/${session.userId}/media`
   };

@@ -38,15 +38,25 @@ const props = withDefaults(defineProps<{
   logOverlayVisible?: boolean
   example?: boolean
   exampleEntries?: HabitEntry[]
+  selectedDateKey: string
+  todayKey: string
+  earliestDateKey?: string
+  weekStartsOn?: 0 | 1
+  dateLoading?: boolean
 }>(), {
-  divideIntoSections: true
+  divideIntoSections: true,
+  weekStartsOn: 1,
+  dateLoading: false
 })
 
 const emit = defineEmits<{
   add: []
   manage: []
   log: [payload: { habitId: string; dateKey: string }]
-  prepareDetail: [habitId: string]
+  prepareDetail: [payload: { habitId: string; dateKey: string }]
+  previousDate: []
+  nextDate: []
+  goToDay: [dateKey: string]
   loadOlderHistory: [habitId: string]
   navigateOlderPeriod: [habitId: string]
   prefetchOlderPeriods: [habitId: string]
@@ -89,13 +99,16 @@ const loggedTodayPercent = computed(() => todayActivity.value.length
   ? Math.round((loggedTodayCount.value / todayActivity.value.length) * 100)
   : 0)
 const zeroProgressMessage = computed(() => todayActivity.value.length
-  ? 'Start with one small win!'
-  : 'Nothing scheduled today')
+  ? props.selectedDateKey === props.todayKey ? 'Start with one small win!' : 'Nothing logged on this day'
+  : props.selectedDateKey === props.todayKey ? 'Nothing scheduled today' : 'Nothing scheduled on this day')
+const activityAriaLabel = computed(() => props.selectedDateKey === props.todayKey
+  ? 'Habits logged today'
+  : 'Habits logged on selected day')
 function openDetail(card: HabitCardSummary) {
   selectedSnapshot.value = card
   selectedHabitId.value = card.habit.id
   detailOpen.value = true
-  if (!selectedIsExample.value) emit('prepareDetail', card.habit.id)
+  if (!selectedIsExample.value) emit('prepareDetail', { habitId: card.habit.id, dateKey: props.selectedDateKey })
 }
 
 watch(
@@ -167,9 +180,24 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
 
 <template>
   <div class="min-h-full bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]">
-    <MobileHabitsHeader :loading="loading" @manage="emit('manage')" @add="emit('add')" />
+    <MobileHabitsHeader
+      :loading="loading"
+      :date-key="props.selectedDateKey"
+      :today="props.todayKey"
+      :min-date="props.earliestDateKey"
+      :week-starts-on="props.weekStartsOn"
+      @previous="emit('previousDate')"
+      @next="emit('nextDate')"
+      @go-to-day="emit('goToDay', $event)"
+      @manage="emit('manage')"
+      @add="emit('add')"
+    />
 
-    <main class="min-h-[calc(100dvh-var(--mobile-page-header-height)-14px-var(--mobile-tabbar-height))] px-[10px] pb-[34px] pt-2">
+    <div v-if="props.dateLoading" class="h-0.5 overflow-hidden bg-primary/15" role="status" aria-label="Loading habits for selected date">
+      <div class="h-full w-1/2 animate-pulse rounded-full bg-primary" />
+    </div>
+
+    <main class="min-h-[calc(100dvh-var(--mobile-page-header-height)-14px-var(--mobile-tabbar-height))] px-[10px] pb-[34px] pt-2" :aria-busy="props.dateLoading">
       <template v-if="loading">
         <div class="grid gap-1.5">
           <div v-for="index in 7" :key="index" class="flex min-h-[47px] items-center gap-2.5 rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-2.5 py-2">
@@ -215,7 +243,7 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
             v-if="loggedTodayCount"
             class="mobile-habits-summary-progress relative h-7 overflow-hidden rounded-full border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-habit-track)]"
             role="progressbar"
-            aria-label="Habits logged today"
+            :aria-label="activityAriaLabel"
             :aria-valuemin="0"
             :aria-valuemax="todayActivity.length"
             :aria-valuenow="loggedTodayCount"
@@ -298,6 +326,7 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
       :show-streak-pill="props.showStreakPill"
       :resolution-motion="selected ? props.resolutionMotions?.[selected.habit.id] ?? null : null"
       :log-overlay-visible="props.logOverlayVisible"
+      :initial-date-key="props.selectedDateKey"
       @log="emit('log', $event)"
       @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
       @navigate-older="selected && emit('navigateOlderPeriod', selected.habit.id)"

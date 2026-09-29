@@ -6,8 +6,9 @@ import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { projectStoryDate, storyDateInputSchema, storyDateValueFromProjection, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
-import type { MediaKind } from '~~/lib/domain/media';
+import { MAX_DAY_MEDIA_ITEMS, type MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
+import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 import { storySwatchColorValue } from '~~/app/utils/storyUi';
 import { todayKey } from '~/utils/dates';
@@ -146,6 +147,7 @@ let appliedFormKey: string | null = null;
 let lastEmittedEventSignature: string | null = null;
 
 const existingMedia = computed(() => liveMedia.value ?? props.event?.media ?? []);
+const mediaCount = computed(() => existingMedia.value.length + draftFiles.value.length + phoneDraftMedia.value.length);
 const hasMediaRail = computed(() => props.mode !== 'draft'
   && (existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0));
 const formKey = computed(() => (
@@ -335,6 +337,10 @@ const eventDateInvalid = computed(() => showRequiredErrors.value && !storyDateIn
 function openComputerUpload() {
   if (isReadonlyExample.value) return;
   if (attachingMedia.value) return;
+  if (mediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('memory'), color: 'warning' });
+    return;
+  }
   const status = billingStatus.value;
   if (status?.quotaEnforcementEnabled
     && status.usage.storageBytes.totalChargedBytes >= status.usage.storageBytes.limitBytes) {
@@ -351,8 +357,18 @@ const onFilesPicked = (event: Event) => {
   input.value = '';
   if (!files.length) return;
 
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaCount.value);
+  const supportedFiles = files.filter(file => draftMediaKind(file));
+  if (supportedFiles.length > remaining) {
+    toast.add({
+      title: remaining > 0 ? 'Some media was not added' : 'Media limit reached',
+      description: mediaSelectionLimitMessage(remaining, 'memory'),
+      color: 'warning'
+    });
+  }
+
   const next: DraftMediaFile[] = [];
-  for (const file of files) {
+  for (const file of supportedFiles.slice(0, remaining)) {
     const mediaKind = draftMediaKind(file);
     if (!mediaKind) continue;
     const previewUrl = URL.createObjectURL(file);
@@ -559,6 +575,10 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 async function openPhoneUploadDialog() {
   if (isReadonlyExample.value) return;
   if (attachingMedia.value) return;
+  if (mediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('memory'), color: 'warning' });
+    return;
+  }
   if (!await billingPaywall.admit({
     resource: 'storage_bytes', action: 'media', onUnlocked: openPhoneUploadDialog
   })) return;

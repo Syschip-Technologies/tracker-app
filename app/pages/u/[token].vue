@@ -30,6 +30,8 @@ type StorySessionInfo = {
   targetId: string | null;
   expiresAt: number;
   uploadPrefix: string;
+  maxItems: number;
+  remainingItems: number;
 };
 
 type SessionInfo = JournalSessionInfo | StorySessionInfo;
@@ -210,10 +212,7 @@ const activeBatchItems = computed(() => {
 const processingUpload = computed(() => queueRunning.value || rollbackRunning.value);
 const completedBatchCount = computed(() => activeBatchItems.value.filter((item) => item.status === 'done').length);
 const totalBatchCount = computed(() => activeBatchItems.value.length);
-const journalRemainingItems = computed(() => {
-  const current = session.value;
-  return current?.scope === 'journal' ? current.remainingItems : Number.POSITIVE_INFINITY;
-});
+const remainingMediaItems = computed(() => session.value?.remainingItems ?? 0);
 
 const uploadPillClass = computed(() => {
   if (bannerTone.value === 'error') return 'border-red-500/35 bg-red-500/10';
@@ -328,6 +327,10 @@ async function waitForOnline() {
 }
 
 function openPicker() {
+  if (remainingMediaItems.value <= 0) {
+    setBannerMessage(`This ${session.value?.scope === 'journal' ? 'journal entry' : session.value?.targetKind === 'phase' ? 'phase' : 'memory'} already has the maximum of ${session.value?.maxItems ?? 50} media items. Remove one in All My Days before adding another.`, { persistent: true, tone: 'warning' });
+    return;
+  }
   const el = picker.value;
   if (!el) return;
   // Some mobile browsers behave better with showPicker.
@@ -405,8 +408,11 @@ function onPicked(e: Event) {
     input.value = '';
     if (!files.length) return;
     if (processingUpload.value || syncingSelectedDay.value) return;
-    if (isJournalSession.value && files.length > journalRemainingItems.value) {
-      setBannerMessage(`Only ${journalRemainingItems.value} media slot${journalRemainingItems.value === 1 ? '' : 's'} remaining for this day.`, { persistent: true, tone: 'warning' });
+    if (files.length > remainingMediaItems.value) {
+      const subject = session.value?.scope === 'journal'
+        ? 'journal entry'
+        : session.value?.targetKind === 'phase' ? 'phase' : 'memory';
+      setBannerMessage(`Only ${remainingMediaItems.value} media slot${remainingMediaItems.value === 1 ? '' : 's'} remain for this ${subject}. Choose fewer files.`, { persistent: true, tone: 'warning' });
       return;
     }
 
@@ -1016,6 +1022,13 @@ async function runQueue() {
     }
 
     const completed = uploads.value.filter((u) => u.batchId === batchId && u.status === 'done').length;
+    try {
+      session.value = await $fetch<SessionInfo>(`/api/media/upload-session/${encodeURIComponent(token.value)}`, {
+        query: isJournalSession.value ? { dayDate: selectedDayDate.value } : undefined
+      });
+    } catch {
+      // The upload is already complete. A later poll or date change will refresh capacity.
+    }
     setBannerMessage(`Uploaded ${completed} ${completed === 1 ? 'item' : 'items'}.`, { tone: 'success' });
     activeBatchId.value = null;
   } finally {
