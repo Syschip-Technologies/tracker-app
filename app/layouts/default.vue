@@ -34,27 +34,29 @@ const onHabitsAddHabit = (e: Event) => {
   void launchAddHabitModal(e, Boolean((e as CustomEvent<{ admitted?: boolean }>).detail?.admitted));
 };
 
-const onOpenOptionsModal = () => {
-  if (optionsLaunchPending.value) return;
-  if (optionsMounted.value) {
-    isOptionsModalOpen.value = true;
-    return;
-  }
-
-  optionsLaunchPending.value = true;
-  optionsRequested.value = true;
-};
-
-const onOptionsMounted = async () => {
-  optionsMounted.value = true;
-  if (!optionsLaunchPending.value) return;
-
-  // End feedback on the launcher before beginning the modal's single entrance.
-  // This also lets a header popover close before the overlay is painted.
+let prepareOptionsLauncher: (() => Promise<void>) | null = null;
+let layoutUnmounted = false;
+const finishOptionsLaunch = async () => {
+  const prepare = prepareOptionsLauncher;
+  prepareOptionsLauncher = null;
+  await prepare?.();
+  if (layoutUnmounted) return;
   optionsLaunchPending.value = false;
   await nextTick();
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  isOptionsModalOpen.value = true;
+  if (!layoutUnmounted) isOptionsModalOpen.value = true;
+};
+
+const onOpenOptionsModal = (event?: Event) => {
+  if (optionsLaunchPending.value || isOptionsModalOpen.value) return;
+  prepareOptionsLauncher = (event as CustomEvent<{ beforeOpen?: () => Promise<void> }> | undefined)?.detail?.beforeOpen ?? null;
+  optionsLaunchPending.value = true;
+  optionsRequested.value = true;
+  if (optionsMounted.value) void finishOptionsLaunch();
+};
+
+const onOptionsMounted = () => {
+  optionsMounted.value = true;
+  if (optionsLaunchPending.value) void finishOptionsLaunch();
 };
 
 const openAccountDataFromOptions = (view: AccountDataView) => {
@@ -81,6 +83,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  layoutUnmounted = true;
   optionsLaunchPending.value = false;
   if (!import.meta.client) return;
   window.removeEventListener('open-options-modal', onOpenOptionsModal);

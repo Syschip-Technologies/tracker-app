@@ -16,9 +16,9 @@ export type HabitLogMutationEvent = {
 
 export type HabitLogIdleEvent = Pick<HabitLogMutationEvent, 'habitId' | 'dateKey'>
 
-export const HABIT_RESOLUTION_FILL_MS = 420
-export const HABIT_RESOLUTION_OUTLINE_DELAY_MS = 260
-export const HABIT_RESOLUTION_OUTLINE_MS = 760
+export const HABIT_RESOLUTION_FILL_MS = 650
+export const HABIT_RESOLUTION_OUTLINE_DELAY_MS = HABIT_RESOLUTION_FILL_MS + 50
+export const HABIT_RESOLUTION_OUTLINE_MS = 900
 export const HABIT_RESOLUTION_HANDOFF_MS = HABIT_RESOLUTION_OUTLINE_DELAY_MS + HABIT_RESOLUTION_OUTLINE_MS + 80
 
 export type HabitResolutionMotion = {

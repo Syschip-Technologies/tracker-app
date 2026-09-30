@@ -225,19 +225,36 @@ onBeforeUnmount(() => {
 
 const menuOpen = ref(false);
 const { pending: optionsLaunchPending } = useOptionsModalLaunch();
-const openOptionsModal = () => {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('open-options-modal'));
-  }
-  if (!optionsLaunchPending.value) {
+let resolveSettingsMenuExit: (() => void) | null = null;
+let handingOffToSettings = false;
+const closeMenuForSettings = () => {
+  if (!menuOpen.value) return Promise.resolve();
+  handingOffToSettings = true;
+  return new Promise<void>(resolve => {
+    resolveSettingsMenuExit = resolve;
     menuOpen.value = false;
+  });
+};
+const finishSettingsMenuExit = () => {
+  resolveSettingsMenuExit?.();
+  resolveSettingsMenuExit = null;
+};
+const onMenuCloseAutoFocus = (event: Event) => {
+  // Settings owns focus after this handoff; do not restore the header trigger.
+  if (handingOffToSettings) {
+    event.preventDefault();
+    finishSettingsMenuExit();
   }
 };
-watch(optionsLaunchPending, (pending, wasPending) => {
-  if (!pending && wasPending) {
-    menuOpen.value = false;
+watch(menuOpen, open => { if (open) handingOffToSettings = false; });
+onBeforeUnmount(finishSettingsMenuExit);
+const openOptionsModal = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('open-options-modal', {
+      detail: { beforeOpen: closeMenuForSettings }
+    }));
   }
-});
+};
 const handleSignOut = async () => {
   menuOpen.value = false;
   if (isDemoMode.value) {
@@ -412,7 +429,7 @@ const journalControlsStyle = computed(() => ({
 
         <UPopover
           v-model:open="menuOpen"
-          :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+          :content="{ side: 'bottom', align: 'end', sideOffset: 8, onCloseAutoFocus: onMenuCloseAutoFocus }"
           :ui="{ content: 'w-auto rounded-sm bg-[var(--app-sidebar-bg)] ring ring-default shadow-md' }"
         >
           <UButton variant="ghost" color="neutral" :icon="appIcons.more" size="sm" />
