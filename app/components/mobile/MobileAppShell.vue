@@ -12,8 +12,7 @@ const activeTab = computed(() => {
   return null
 })
 
-const showBottomTabs = computed(() => route.path !== '/app/review'
-  && (route.path === '/app/settings' || !route.path.startsWith('/app/settings/')))
+const showBottomTabs = computed(() => route.path === '/app/settings' || !route.path.startsWith('/app/settings/'))
 const overlayBackStack = useMobileOverlayBackStack()
 let nativeBackHandle: { remove: () => Promise<void> } | null = null
 

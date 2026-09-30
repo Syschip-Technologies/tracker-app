@@ -1,10 +1,9 @@
-import { and, asc, desc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
 import { executeD1Batch, getDb } from '../client'
 import {
   reminderAccountSettings,
   reminderDeliveryOutbox,
   reminderSchedules,
-  retentionActivityDays,
   retentionActivityIntents,
   retentionActivityState,
   retentionSourceExposures
@@ -14,9 +13,7 @@ import { reactivationDueUtc, type RetentionActionKind } from '~~/lib/domain/rete
 import { ensureReminderAccountSettings } from './reminders'
 import { enqueueBillingAnalytics } from './billingAnalytics'
 
-export type NotificationAttributedAction = RetentionActionKind | 'review_view' | 'reflection_save'
-
-export async function captureNotificationAttributedAction(userId: string, actionKind: NotificationAttributedAction, now = new Date()) {
+export async function captureNotificationAttributedAction(userId: string, actionKind: RetentionActionKind, now = new Date()) {
   const cutoff = new Date(now.getTime() - 24 * 60 * 60_000).toISOString()
   const occurrence = await getDb().select({
     id: reminderDeliveryOutbox.id,
@@ -72,15 +69,6 @@ export async function recordRetentionActivity(
     : sql`${retentionActivityState.baselineAt} < ${nowText}
       AND (${retentionActivityState.lastForegroundAt} IS NULL OR ${retentionActivityState.lastForegroundAt} <= ${foregroundCutoff})`
   const statements = []
-  if (input.actionKind) {
-    statements.push(getDb().insert(retentionActivityDays).values({
-      userId, localDate: day, actionKind: input.actionKind, occurredAt: nowText
-    }).onConflictDoUpdate({
-      target: [retentionActivityDays.userId, retentionActivityDays.localDate, retentionActivityDays.actionKind],
-      set: { occurredAt: sql`CASE WHEN ${retentionActivityDays.occurredAt} < ${nowText}
-        THEN ${nowText} ELSE ${retentionActivityDays.occurredAt} END` }
-    }).toSQL())
-  }
   statements.push(getDb().insert(retentionActivityState).values({
     userId,
     lastForegroundAt: input.foreground ? nowText : null,
@@ -155,7 +143,7 @@ export function setRetentionActivityIntentRecorderForTesting(recorder: typeof re
 }
 
 /** Claims and applies durable post-commit activity facts. Replaying an intent is
- * safe: the activity owner is monotonic, the day fact is an upsert, and its
+ * safe: the activity owner is monotonic and its
  * analytics key is derived from the original occurrence time. */
 export async function processRetentionActivityIntents(
   now = new Date(),
@@ -267,19 +255,9 @@ export async function recordRetentionActivityAfterCommit(
   return { queued: false, processed: false, retryExhausted: true }
 }
 
-export async function countRetentionActiveDays(userId: string, start: string, endExclusive: string) {
-  const row = await getDb().select({ count: sql<number>`count(distinct ${retentionActivityDays.localDate})` })
-    .from(retentionActivityDays).where(and(
-      eq(retentionActivityDays.userId, userId),
-      gte(retentionActivityDays.localDate, start),
-      lt(retentionActivityDays.localDate, endExclusive)
-    )).get()
-  return Number(row?.count ?? 0)
-}
-
 export async function recordRetentionSourceExposure(userId: string, input: {
   sourceIdentity: string
-  surface: 'home' | 'review' | 'notification'
+  surface: 'home' | 'notification'
   exposedOn: string
   now?: Date
 }) {
@@ -322,12 +300,6 @@ export async function cleanupRetentionOperationalState(now = new Date()) {
   activityCutoff.setUTCDate(activityCutoff.getUTCDate() - 90)
   const diagnosticsCutoff = activityCutoff.toISOString()
   await executeD1Batch([
-    {
-      sql: `DELETE FROM retention_activity_days WHERE rowid IN (
-        SELECT rowid FROM retention_activity_days WHERE occurred_at<=? ORDER BY occurred_at LIMIT 500
-      )`,
-      params: [diagnosticsCutoff]
-    },
     {
       sql: `DELETE FROM retention_source_exposures WHERE rowid IN (
         SELECT rowid FROM retention_source_exposures WHERE exposed_at<=? ORDER BY exposed_at LIMIT 500

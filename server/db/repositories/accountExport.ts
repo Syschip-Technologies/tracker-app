@@ -3,7 +3,7 @@ import type { AnySQLiteTable, SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { getDb } from '../client';
 import { days, dayHabits, dayMedia, habits, habitConfigVersions, habitEntries,
   storyPhases, storyEvents, storyPlans, storyEventMedia, storyPhaseMedia, media,
-  reminderAccountSettings, reminderSchedules, weeklyReviews } from '../schema';
+  reminderAccountSettings, reminderSchedules } from '../schema';
 import { fetchUserPreferences } from './userPreferences';
 
 const PAGE_SIZE = 100;
@@ -25,8 +25,7 @@ const SECTIONS: ExportSection[] = [
   { name: 'phaseMedia', table: storyPhaseMedia, keys: [storyPhaseMedia.phaseId, storyPhaseMedia.mediaId] },
   { name: 'mediaManifest', table: media, keys: [media.id] },
   { name: 'reminderAccountSettings', table: reminderAccountSettings, keys: [reminderAccountSettings.userId] },
-  { name: 'reminderSchedules', table: reminderSchedules, keys: [reminderSchedules.id] },
-  { name: 'weeklyReflections', table: weeklyReviews, keys: [weeklyReviews.weekStart] }
+  { name: 'reminderSchedules', table: reminderSchedules, keys: [reminderSchedules.id] }
 ];
 
 async function* exportRows(userId: string, section: ExportSection) {
@@ -42,10 +41,7 @@ async function* exportRows(userId: string, section: ExportSection) {
     const rows = await getDb().select().from(section.table)
       .where(and(
         eq(columns.userId!, userId),
-        after,
-        section.name === 'weeklyReflections'
-          ? sql`(${weeklyReviews.note} != '' OR ${weeklyReviews.selectedSourceId} IS NOT NULL)`
-          : undefined
+        after
       ))
       .orderBy(...section.keys.map((key) => asc(key))).limit(PAGE_SIZE).all();
     for (const row of rows) {
@@ -56,16 +52,6 @@ async function* exportRows(userId: string, section: ExportSection) {
         delete content.thumbPathname;
         content.downloadPath = `/api/media/${encodeURIComponent(String(row.id))}`;
         content.previewPath = `/api/media/${encodeURIComponent(String(row.id))}/thumb`;
-      }
-      if (section.name === 'weeklyReflections') {
-        delete content.viewedAt;
-        content.selectedSource = content.selectedSourceKind && content.selectedSourceId
-          ? { kind: content.selectedSourceKind, id: content.selectedSourceId }
-          : null;
-        delete content.selectedSourceKind;
-        delete content.selectedSourceId;
-        content.revision = content.reflectionRevision;
-        delete content.reflectionRevision;
       }
       yield content;
     }
@@ -79,7 +65,7 @@ async function* exportRows(userId: string, section: ExportSection) {
  */
 export async function* accountExportChunks(userId: string, exportedAt = new Date().toISOString()) {
   const preferences = await fetchUserPreferences(userId);
-  yield JSON.stringify({ version: 2, exportedAt, consistency: 'live-paginated',
+  yield JSON.stringify({ version: 3, exportedAt, consistency: 'live-paginated',
     mediaDownload: 'Authenticated GET downloadPath on the app API origin; cookie or Bearer session required. Originals are not embedded.',
     preferences: preferences?.prefs ?? {} }).slice(0, -1);
   for (const section of SECTIONS) {

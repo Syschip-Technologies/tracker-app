@@ -325,8 +325,9 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     })) as any, 'write');
     await client.batch(Array.from({ length: 101 }, (_, index) => ({
       sql: `INSERT INTO habit_entries(id,user_id,habit_id,entry_date,value_count,note,created_at,updated_at)
-        VALUES (?,'u1','h1','2026-09-07',?,?,?,?)`,
-      args: [`e${String(index).padStart(3, '0')}`, index === 0 ? 0 : null, index === 0 ? '' : null, now, now]
+        VALUES (?,'u1','h1',?,?,?,?,?)`,
+      args: [`e${String(index).padStart(3, '0')}`, new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10),
+        index === 0 ? 0 : null, index === 0 ? '' : null, now, now]
     })) as any, 'write');
     await client.execute({
       sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,start_date_approximate,
@@ -389,7 +390,7 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(JSON.parse(`[${historyPage.fragment}]`).length, 25);
     assert.deepEqual(historyPage.next, {
       section: 'habit-entries', habitId: 'h1', habitCursor: 'h1',
-      cursor: { first: '2026-09-07', id: 'e024' }, first: false
+      cursor: { first: '2026-01-25', id: 'e024' }, first: false
     });
     await assert.rejects(client.execute({
       sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
@@ -404,12 +405,14 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     });
     const job = (await client.execute("SELECT * FROM account_export_jobs WHERE id='e1'")).rows[0] as any;
     const drizzleJob = { ...job, userId: 'u1', generation: 1, id: 'e1' } as any;
-    await acquireExportPins(drizzleJob, '2026-09-16T00:00:00.000Z');
+    const pinExpiry = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString();
+    const renewedPinExpiry = new Date(Date.now() + 8 * 24 * 60 * 60_000).toISOString();
+    await acquireExportPins(drizzleJob, pinExpiry);
     assert.equal((await client.execute("SELECT count(*) AS n FROM account_export_media_pins")).rows[0]?.n, 1);
-    await renewExportPins('e1', 1, '2026-09-17T00:00:00.000Z');
+    await renewExportPins('e1', 1, renewedPinExpiry);
     assert.equal((await client.execute(
       "SELECT expires_at FROM account_export_media_pins WHERE job_id='e1' AND generation=1"
-    )).rows[0]?.expires_at, '2026-09-17T00:00:00.000Z');
+    )).rows[0]?.expires_at, renewedPinExpiry);
     await assert.rejects(
       client.execute("UPDATE media_storage_objects SET status='pending_delete' WHERE pathname='users/u1/media/m1/original.jpg'"),
       /export_media_pinned/
