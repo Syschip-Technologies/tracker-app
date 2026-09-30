@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
+import type { AccountDataView } from '~/composables/useAccountDataModal'
 
-const props = defineProps<{ open: boolean }>()
+const props = withDefaults(defineProps<{ open: boolean; initialView?: AccountDataView }>(), {
+  initialView: 'export'
+})
 const emit = defineEmits<{ close: []; 'after:leave': [] }>()
 const account = useAccountData()
 const billing = useBilling()
@@ -10,11 +13,10 @@ const { isNative, useMobileShell } = useMobileShellRuntime()
 const [DefineContent, Content] = createReusableTemplate()
 const [DefineViewSwitch, ViewSwitch] = createReusableTemplate()
 
-type AccountDataView = 'export' | 'delete'
-const view = ref<AccountDataView>('export')
+const view = ref<AccountDataView>(props.initialView)
 const viewItems = [
   { label: 'Export', value: 'export' },
-  { label: 'Delete account', value: 'delete' }
+  { label: 'Delete', value: 'delete' }
 ] as const
 const otp = ref('')
 const confirmation = ref('')
@@ -157,14 +159,20 @@ const resetDeletionFlow = () => {
   subscriptionAcknowledged.value = false
 }
 
+const loadSubscriptionSources = () => {
+  if (!isDemoMode.value && !billing.status.value) void billing.fetchStatus().catch(() => undefined)
+}
+
 const changeView = (nextView: string | number) => {
   if (account.busy.value || nextView === view.value || (nextView !== 'export' && nextView !== 'delete')) return
   resetDeletionFlow()
   view.value = nextView
-  if (nextView === 'delete' && !isDemoMode.value && !billing.status.value) {
-    void billing.fetchStatus().catch(() => undefined)
-  }
+  if (nextView === 'delete') loadSubscriptionSources()
 }
+
+watch(() => props.open, (open) => {
+  if (open && view.value === 'delete') loadSubscriptionSources()
+}, { immediate: true })
 
 const showExport = () => changeView('export')
 
@@ -273,6 +281,10 @@ onBeforeUnmount(() => {
         :items="viewItems"
         aria-label="Account data view"
         class="max-w-xs"
+        :style="view === 'delete' ? {
+          '--mobile-segmented-selected-bg': 'color-mix(in srgb, var(--ui-error) 15%, var(--mobile-ledger-card))',
+          '--mobile-segmented-selected-text': 'var(--ui-error)'
+        } : undefined"
         block
         @update:model-value="changeView"
       />
@@ -286,10 +298,15 @@ onBeforeUnmount(() => {
           v-for="item in viewItems"
           :key="item.value"
           type="button"
-          class="min-w-0 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 motion-reduce:transition-none"
-          :class="view === item.value
-            ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm'
-            : 'bg-transparent text-muted hover:bg-muted/35 hover:text-default'"
+          class="min-w-0 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+          :class="[
+            item.value === 'delete' ? 'focus-visible:ring-error/30' : 'focus-visible:ring-primary/30',
+            view === item.value
+              ? item.value === 'delete'
+                ? 'bg-error/15 text-error ring-1 ring-error/25 shadow-sm'
+                : 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm'
+              : 'bg-transparent text-muted hover:bg-muted/35 hover:text-default'
+          ]"
           role="radio"
           :aria-checked="view === item.value"
           :disabled="account.busy.value"
@@ -307,161 +324,152 @@ onBeforeUnmount(() => {
         : 'max-w-2xl space-y-6 px-5 py-5 sm:px-6 sm:py-6'"
     >
       <template v-if="view === 'export'">
-        <section class="space-y-4" aria-labelledby="account-export-title">
-          <div
-            class="grid gap-4"
-            :class="useMobileShell ? '' : 'sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-6'"
-          >
-            <div class="flex items-start gap-3">
-              <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
+        <div class="@container">
+          <div class="grid grid-cols-1 gap-y-6 @lg:grid-cols-[minmax(0,1fr)_auto] @lg:gap-x-6">
+            <section class="col-span-full grid grid-cols-subgrid items-center gap-y-4" aria-labelledby="account-export-title">
+              <div class="flex items-start gap-3">
+                <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <h3 id="account-export-title" class="font-display text-base font-semibold text-highlighted">Export your data</h3>
+                  <p class="mt-1 text-sm leading-relaxed text-muted">
+                    Download one ZIP with portable JSON, a readable journal, and your original stored media.
+                  </p>
+                  <p class="mt-2 text-sm leading-relaxed text-muted">New exports can be requested once a day.</p>
+                </div>
               </div>
-              <div class="min-w-0 flex-1">
-                <h3 id="account-export-title" class="font-display text-base font-semibold text-highlighted">Export your data</h3>
-                <p class="mt-1 text-sm leading-relaxed text-muted">
-                  Download one ZIP with portable JSON, a readable journal, and your original stored media.
-                </p>
-                <p class="mt-2 text-xs leading-relaxed text-muted">New exports can be requested once a day.</p>
+
+              <div class="flex justify-end">
+                <UButton
+                  color="primary" icon="i-lucide-package-plus"
+                  :loading="account.operation.value === 'request-export'"
+                  :disabled="isDemoMode || account.busy.value || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable || Boolean(account.exportStatus.value?.retryable)"
+                  @click="account.requestExport"
+                >Create export</UButton>
               </div>
-            </div>
+            </section>
 
-            <div class="flex justify-end">
-              <UButton
-                color="primary" icon="i-lucide-package-plus"
-                :loading="account.operation.value === 'request-export'"
-                :disabled="isDemoMode || account.busy.value || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable || Boolean(account.exportStatus.value?.retryable)"
-                @click="account.requestExport"
-              >Create export</UButton>
-            </div>
-          </div>
-        </section>
-
-        <section
-          v-if="account.initialStatusPending.value || exportStatusUnavailable || account.exportStatus.value"
-          class="space-y-4 border-t border-default/60 pt-5"
-          aria-labelledby="account-export-status-title"
-        >
-          <div class="flex items-start gap-3" role="status" aria-live="polite" aria-atomic="true">
-            <span
-              class="grid size-8 shrink-0 place-items-center rounded-full"
-              :class="exportStatusPresentation.tone === 'success'
-                ? 'bg-success/10 text-success'
-                : exportStatusPresentation.tone === 'error'
-                  ? 'bg-error/10 text-error'
-                  : exportStatusPresentation.tone === 'warning'
-                    ? 'bg-warning/10 text-warning'
-                    : exportStatusPresentation.tone === 'primary'
-                      ? 'bg-primary/10 text-primary'
-                      : 'bg-muted text-muted'"
+            <section
+              v-if="account.initialStatusPending.value || exportStatusUnavailable || account.exportStatus.value"
+              class="col-span-full grid grid-cols-subgrid items-center gap-y-4 border-t border-default/60 pt-5"
+              aria-labelledby="account-export-status-title"
             >
-              <span
-                class="inline-flex size-4 items-center justify-center"
-                :class="exportStatusPresentation.busy ? 'animate-[spin_0.8s_linear_infinite] motion-reduce:animate-none' : ''"
-                aria-hidden="true"
-              >
-                <UIcon :name="exportStatusPresentation.icon" class="size-4" />
-              </span>
-            </span>
-            <div class="min-w-0 flex-1">
-              <h3 id="account-export-status-title" class="font-display text-base font-semibold leading-snug text-highlighted">
-                {{ exportStatusPresentation.title }}
-              </h3>
-              <p class="mt-1 text-sm leading-relaxed text-muted">{{ exportStatusPresentation.description }}</p>
-              <p v-if="exportStatusMetadata.length" class="mt-1.5 text-xs leading-relaxed text-muted">
-                {{ exportStatusMetadata.join(' · ') }}
-              </p>
-            </div>
-          </div>
-          <UProgress
-            v-if="exportProgressPercent !== null"
-            :model-value="exportProgressPercent"
-            size="xs"
-            aria-label="Export preparation progress"
-          />
-          <div v-if="account.exportStatus.value?.state === 'ready' || account.exportStatus.value?.retryable || exportStatusUnavailable" class="flex justify-end">
-            <UButton
-              v-if="account.exportStatus.value?.state === 'ready'"
-              color="primary" icon="i-lucide-download"
-              :disabled="account.busy.value"
-              @click="account.downloadExport"
-            >{{ isNative ? 'Download on web' : 'Download ZIP' }}</UButton>
-            <UButton
-              v-else-if="account.exportStatus.value?.retryable"
-              color="primary" variant="solid" icon="i-lucide-refresh-cw"
-              :loading="account.operation.value === 'retry-export'"
-              :disabled="isDemoMode || account.busy.value"
-              @click="account.retryExport"
-            >Try again</UButton>
-            <UButton
-              v-else
-              color="neutral" variant="outline" icon="i-lucide-refresh-cw"
-              :disabled="account.busy.value || account.pending.value"
-              @click="account.refresh()"
-            >Check again</UButton>
-          </div>
-        </section>
+              <div class="flex items-start gap-3" role="status" aria-live="polite" aria-atomic="true">
+                <span
+                  class="grid size-8 shrink-0 place-items-center rounded-full"
+                  :class="exportStatusPresentation.tone === 'success'
+                    ? 'bg-success/10 text-success'
+                    : exportStatusPresentation.tone === 'error'
+                      ? 'bg-error/10 text-error'
+                      : exportStatusPresentation.tone === 'warning'
+                        ? 'bg-warning/10 text-warning'
+                        : exportStatusPresentation.tone === 'primary'
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-muted text-muted'"
+                >
+                  <span
+                    class="inline-flex size-4 items-center justify-center"
+                    :class="exportStatusPresentation.busy ? 'animate-[spin_0.8s_linear_infinite] motion-reduce:animate-none' : ''"
+                    aria-hidden="true"
+                  >
+                    <UIcon :name="exportStatusPresentation.icon" class="size-4" />
+                  </span>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <h3 id="account-export-status-title" class="font-display text-base font-semibold leading-snug text-highlighted">
+                    {{ exportStatusPresentation.title }}
+                  </h3>
+                  <p class="mt-1 text-sm leading-relaxed text-muted">{{ exportStatusPresentation.description }}</p>
+                  <p v-if="exportStatusMetadata.length" class="mt-1.5 text-xs leading-relaxed text-muted">
+                    {{ exportStatusMetadata.join(' · ') }}
+                  </p>
+                </div>
+              </div>
+              <UProgress
+                v-if="exportProgressPercent !== null"
+                class="col-span-full order-last"
+                :model-value="exportProgressPercent"
+                size="xs"
+                aria-label="Export preparation progress"
+              />
+              <div v-if="account.exportStatus.value?.state === 'ready' || account.exportStatus.value?.retryable || exportStatusUnavailable" class="flex justify-end">
+                <UButton
+                  v-if="account.exportStatus.value?.state === 'ready'"
+                  color="primary" icon="i-lucide-download"
+                  :disabled="account.busy.value"
+                  @click="account.downloadExport"
+                >{{ isNative ? 'Download on web' : 'Download ZIP' }}</UButton>
+                <UButton
+                  v-else-if="account.exportStatus.value?.retryable"
+                  color="primary" variant="solid" icon="i-lucide-refresh-cw"
+                  :loading="account.operation.value === 'retry-export'"
+                  :disabled="isDemoMode || account.busy.value"
+                  @click="account.retryExport"
+                >Try again</UButton>
+                <UButton
+                  v-else
+                  color="neutral" variant="outline" icon="i-lucide-refresh-cw"
+                  :disabled="account.busy.value || account.pending.value"
+                  @click="account.refresh()"
+                >Check again</UButton>
+              </div>
+            </section>
 
-        <section v-if="account.availableExport.value" class="space-y-4 border-t border-default/60 pt-5" aria-labelledby="account-previous-export-title">
-          <div class="flex items-start gap-3">
-            <div class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted">
-              <UIcon name="i-lucide-archive" class="size-4" aria-hidden="true" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <h3 id="account-previous-export-title" class="font-display text-base font-semibold text-highlighted">Previous export available</h3>
-              <p class="mt-1 text-sm leading-relaxed text-muted">
-                Your earlier copy is still available<span v-if="formatExportDate(account.availableExport.value.expiresAt)"> until {{ formatExportDate(account.availableExport.value.expiresAt) }}</span>.
-              </p>
-              <p v-if="account.availableExport.value.snapshotAt" class="mt-1.5 text-xs text-muted">
-                Data saved by {{ formatExportDate(account.availableExport.value.snapshotAt) }}
-              </p>
-            </div>
-          </div>
-          <div class="flex justify-end">
-            <UButton
-              color="neutral" variant="outline" icon="i-lucide-download"
-              :disabled="account.busy.value"
-              @click="account.downloadAvailableExport"
-            >{{ isNative ? 'Previous export on web' : 'Download previous ZIP' }}</UButton>
-          </div>
-        </section>
+            <section v-if="account.availableExport.value" class="col-span-full grid grid-cols-subgrid items-center gap-y-4 border-t border-default/60 pt-5" aria-labelledby="account-previous-export-title">
+              <div class="flex items-start gap-3">
+                <div class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted">
+                  <UIcon name="i-lucide-archive" class="size-4" aria-hidden="true" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <h3 id="account-previous-export-title" class="font-display text-base font-semibold text-highlighted">Previous export available</h3>
+                  <p class="mt-1 text-sm leading-relaxed text-muted">
+                    Your earlier copy is still available<span v-if="formatExportDate(account.availableExport.value.expiresAt)"> until {{ formatExportDate(account.availableExport.value.expiresAt) }}</span>.
+                  </p>
+                  <p v-if="account.availableExport.value.snapshotAt" class="mt-1.5 text-xs text-muted">
+                    Data saved by {{ formatExportDate(account.availableExport.value.snapshotAt) }}
+                  </p>
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <UButton
+                  color="neutral" variant="outline" icon="i-lucide-download"
+                  :disabled="account.busy.value"
+                  @click="account.downloadAvailableExport"
+                >{{ isNative ? 'Previous export on web' : 'Download previous ZIP' }}</UButton>
+              </div>
+            </section>
 
-        <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
+            <UAlert v-if="account.error.value" class="col-span-full" color="error" variant="soft" :title="account.error.value" />
+          </div>
+        </div>
       </template>
 
       <template v-else>
         <section v-if="deletionStage === 'explain'" class="space-y-5" aria-labelledby="delete-explanation-title">
           <div>
-            <h3 id="delete-explanation-title" class="font-display text-lg font-semibold text-error">Delete your account</h3>
+            <h3 id="delete-explanation-title" class="font-display text-base font-semibold text-error">Delete your account</h3>
             <p class="mt-2 text-sm leading-relaxed text-muted">
-              This permanently removes your journal, habits, My Story, media, settings, and app account. This cannot be undone.
+              Permanently deletes your account and all saved data. This cannot be undone.
             </p>
           </div>
 
-          <UAlert
-            v-if="exportInProgress"
-            color="warning" variant="soft" title="Your export is still being prepared"
-            description="Wait until it is ready and download it before deleting if you want to keep a copy. Deletion cancels unfinished exports."
-          />
-          <UAlert
-            v-else-if="exportAvailable"
-            color="info" variant="soft" title="Download and check your export first"
-            description="Deletion immediately disables every export link. Files already saved to your device are not removed."
-          />
-          <div v-else class="flex items-start gap-3 rounded-lg bg-elevated/60 p-3.5 text-sm text-muted">
+          <div class="flex items-start gap-3 rounded-lg bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
             <UIcon name="i-lucide-download" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <p>Use the Export view to save a copy of your data before continuing.</p>
+            <p v-if="exportInProgress">Wait for your export and download it first. Deletion cancels unfinished exports.</p>
+            <p v-else-if="exportAvailable">Download your export first. Deletion disables its download links.</p>
+            <p v-else>Export your data first if you want to keep a copy.</p>
           </div>
 
           <div class="space-y-3 border-y border-default/60 py-4">
             <div>
-              <h4 class="text-sm font-semibold text-highlighted">Subscriptions are managed separately</h4>
-              <p class="mt-1 text-xs leading-relaxed text-muted">
-                Deleting All My Days does not cancel an Apple App Store, Google Play, or Paddle subscription and does not issue a refund.
+              <h4 class="font-display text-base font-semibold text-highlighted">Subscriptions</h4>
+              <p class="mt-1 text-sm leading-relaxed text-muted">
+                Account deletion does not cancel subscriptions or issue refunds.
               </p>
             </div>
-            <p v-if="billing.isLoading.value && !billing.status.value" class="text-xs text-muted">Checking subscription sources…</p>
+            <p v-if="billing.isLoading.value && !billing.status.value" class="text-sm text-muted">Checking subscriptions…</p>
             <template v-else-if="subscriptionSources.length">
-              <p class="text-xs leading-relaxed text-muted">Active subscription records were found. Manage each source before deleting if you want billing to stop.</p>
               <div class="flex flex-wrap gap-2">
                 <UButton
                   v-for="source in subscriptionSources" :key="source" size="sm"
@@ -469,22 +477,19 @@ onBeforeUnmount(() => {
                 >Manage {{ subscriptionLabel(source) }}</UButton>
               </div>
             </template>
-            <p v-else-if="!billing.status.value" class="text-xs leading-relaxed text-muted">
-              Subscription status could not be verified. Check your purchasing providers before deleting; this does not prevent deletion.
+            <p v-else-if="!billing.status.value" class="text-sm leading-relaxed text-muted">
+              Subscription status unavailable. Check your store or payment provider.
             </p>
-            <p v-if="billing.error.value" class="text-xs leading-relaxed text-error">{{ billing.error.value }}</p>
+            <p v-if="billing.error.value" class="text-sm leading-relaxed text-error">{{ billing.error.value }}</p>
             <UCheckbox
               v-model="subscriptionAcknowledged"
-              label="I understand that deleting my account does not cancel subscriptions or issue refunds."
+              label="I understand deletion does not cancel subscriptions or refund payments."
             />
           </div>
 
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
 
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <UButton color="neutral" variant="ghost" icon="i-lucide-download" :disabled="account.busy.value" @click="showExport">
-              Review export options
-            </UButton>
+          <div class="flex justify-end">
             <UButton
               color="error" icon="i-lucide-mail-check"
               :loading="account.operation.value === 'request-deletion-code'"
@@ -500,7 +505,7 @@ onBeforeUnmount(() => {
               <UIcon name="i-lucide-mail-check" class="size-4.5" aria-hidden="true" />
             </div>
             <div class="min-w-0">
-              <h3 id="delete-verify-title" class="font-display text-lg font-semibold text-highlighted">Check your email</h3>
+              <h3 id="delete-verify-title" class="font-display text-base font-semibold text-highlighted">Check your email</h3>
               <p class="mt-1 text-sm leading-relaxed text-muted">Enter the code sent to your verified account email.</p>
             </div>
           </div>
@@ -520,13 +525,9 @@ onBeforeUnmount(() => {
         </section>
 
         <section v-else class="space-y-5" aria-labelledby="delete-confirm-title">
-          <UAlert
-            color="error" variant="soft" title="This is the final confirmation"
-            description="Deletion starts immediately, cannot be undone, and disables every existing export link."
-          />
           <div>
-            <h3 id="delete-confirm-title" class="font-display text-lg font-semibold text-highlighted">Permanently delete your account?</h3>
-            <p class="mt-2 text-sm leading-relaxed text-muted">Type DELETE exactly to confirm that you understand the account and its data cannot be recovered.</p>
+            <h3 id="delete-confirm-title" class="font-display text-base font-semibold text-error">Permanently delete your account?</h3>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Type DELETE to confirm. Your data cannot be recovered and export links will stop working.</p>
           </div>
           <UFormField label="Type DELETE to confirm" class="max-w-sm">
             <UInput v-model="confirmation" autocomplete="off" class="w-full" @keydown.enter.prevent="account.permanentlyDelete(confirmation)" />
@@ -575,7 +576,7 @@ onBeforeUnmount(() => {
       </MobileFullscreenHeader>
     </template>
     <template #content-header>
-      <div class="border-b border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)] py-3">
+      <div class="px-[var(--mobile-page-x)] pt-4">
         <ViewSwitch />
       </div>
     </template>
@@ -598,7 +599,7 @@ onBeforeUnmount(() => {
     @after:leave="afterLeave"
   >
     <template #header>
-      <div class="w-full space-y-4">
+      <div class="w-full">
         <div class="grid w-full grid-cols-[minmax(2.5rem,1fr)_minmax(0,auto)_minmax(2.5rem,1fr)] items-center gap-3">
           <div class="justify-self-start">
             <UButton
@@ -615,9 +616,11 @@ onBeforeUnmount(() => {
             :disabled="account.busy.value" @click="requestClose"
           />
         </div>
-        <ViewSwitch />
       </div>
     </template>
-    <template #body><Content /></template>
+    <template #body>
+      <div class="px-5 pt-4 sm:px-6"><ViewSwitch /></div>
+      <Content />
+    </template>
   </UModal>
 </template>
