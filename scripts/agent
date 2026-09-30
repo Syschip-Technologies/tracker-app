@@ -1880,7 +1880,7 @@ cmd_new_session() {
   local model effort cache_xdg
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
-  effort="${CODEX_WORKER_REASONING_EFFORT:-${AGENT_WORKER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
+  effort="${CODEX_START_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
   cache_xdg="$wt_path/.cache/xdg"
   mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
 
@@ -1907,7 +1907,7 @@ cmd_resume() {
   local model effort
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
-  effort="${CODEX_WORKER_REASONING_EFFORT:-${AGENT_WORKER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
+  effort="${CODEX_RESUME_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
   local port base_url artifacts_dir dev_log_file
   port="$(slot_port "$slot")"
   base_url="http://127.0.0.1:$port"

@@ -776,32 +776,6 @@ export const retentionActivityIntents = sqliteTable('retention_activity_intents'
   dueIdx: index('idx_retention_activity_intents_due').on(table.nextAttemptAt, table.leaseExpiresAt, table.createdAt)
 }));
 
-export const retentionActivityDays = sqliteTable('retention_activity_days', {
-  userId: text('user_id').notNull(),
-  localDate: text('local_date').notNull(),
-  actionKind: text('action_kind').notNull(),
-  occurredAt: text('occurred_at').notNull()
-}, (table) => ({
-  pk: primaryKey({ columns: [table.userId, table.localDate, table.actionKind] }),
-  userDateIdx: index('idx_retention_activity_days_user_date').on(table.userId, table.localDate)
-}));
-
-export const weeklyReviews = sqliteTable('weekly_reviews', {
-  userId: text('user_id').notNull(),
-  weekStart: text('week_start').notNull(),
-  weekEndExclusive: text('week_end_exclusive').notNull(),
-  timezone: text('timezone').notNull(),
-  viewedAt: text('viewed_at'),
-  note: text('note').notNull().default(''),
-  selectedSourceKind: text('selected_source_kind'),
-  selectedSourceId: text('selected_source_id'),
-  reflectionRevision: integer('reflection_revision').notNull().default(1),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull()
-}, (table) => ({
-  pk: primaryKey({ columns: [table.userId, table.weekStart] }),
-  userDateIdx: index('idx_weekly_reviews_user_date').on(table.userId, table.weekStart)
-}));
 
 export const retentionSourceExposures = sqliteTable('retention_source_exposures', {
   userId: text('user_id').notNull(),

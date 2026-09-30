@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { createEvent as createH3Event } from 'h3';
@@ -102,20 +102,16 @@ test('production migration and reset definitions expose the same billing, media,
     'reminder_schedules',
     'reminder_delivery_outbox'
   ] as const;
-  const addedTableNames = new Set<string>(addedTables);
   const client = createClient({ url: ':memory:' });
   try {
-    for (const [name, definition] of Object.entries(expectedSchema)) {
-      if (!addedTableNames.has(name)) await client.execute(definition.createSql);
+    const migrations = resolve(process.cwd(), 'server/db/migrations');
+    for (const file of readdirSync(migrations).filter(file => file.endsWith('.sql')).sort()) {
+      await client.executeMultiple(readFileSync(resolve(migrations, file), 'utf8'));
     }
-    await client.executeMultiple(readFileSync(
-      resolve(process.cwd(), 'server/db/migrations/0029_billing_entitlements_usage_limits.sql'),
-      'utf8'
-    ));
 
     for (const table of addedTables) {
       const columns = await client.execute(`PRAGMA table_info(${table})`);
-      assert.deepEqual(columns.rows.map((row) => row.name), expectedSchema[table].columns);
+      assert.deepEqual(columns.rows.map((row) => row.name).sort(), [...expectedSchema[table].columns].sort());
     }
 
     const objects = await client.execute("SELECT name FROM sqlite_master WHERE type IN ('trigger','index')");
@@ -1344,7 +1340,7 @@ test('Free export streams every page with preferences and date precision, exclud
     await getOrCreateBillingCustomer('u');
     const text = await new Response(accountExportStream('u')).text();
     const exported = JSON.parse(text);
-    assert.equal(exported.version, 2);
+    assert.equal(exported.version, 3);
     assert.equal(exported.days.length, 205);
     assert.equal(new Set(exported.days.map((day: { date: string }) => day.date)).size, 205);
     assert.equal(exported.phases[0].startDatePrecision, 'year');

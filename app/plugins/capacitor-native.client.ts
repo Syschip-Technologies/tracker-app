@@ -151,9 +151,6 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         query: source && data.recordId ? { source, sourceId: data.recordId } : {}
       }
     }
-    if (data.destination === 'review' && data.weekStart) {
-      return { path: '/app/review', query: { weekStart: data.weekStart } }
-    }
     return { path: '/app' }
   }
 

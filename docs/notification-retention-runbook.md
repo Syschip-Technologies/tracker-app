@@ -1,16 +1,20 @@
-# Notification, Weekly Review, and retention runbook
+# Notification and retention runbook
 
 ## Deployment order
 
-1. Keep `NUXT_REMINDERS_ENABLED=false`. Confirm the checked-out migration history already includes `0030_account_data_lifecycle.sql` through `0035_story_detail_prompt_dismissal.sql`.
-2. Apply `server/db/migrations/0036_notifications_weekly_review_retention.sql`, followed by `0037_notification_retention_corrections.sql`, to staging (`tracker-app-preview`) before deploying code that reads the new columns and durable activity-intent queue:
+1. Keep `NUXT_REMINDERS_ENABLED=false`. Confirm the target's applied migration history before running only the missing files in order. Migration numbers `0038`–`0040` belong to separate security/Story changes; do not substitute or replay them.
+2. The T0031 migration sequence is `0036`, `0037`, then `0041_remove_weekly_review.sql`. Staging was previously qualified as having `0036` and `0037`; verify that is still true and apply only missing migrations:
 
    `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0036_notifications_weekly_review_retention.sql`
 
    `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0037_notification_retention_corrections.sql`
+
+   `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0041_remove_weekly_review.sql`
+
+   Before `0041`, back up any saved reflection notes that need retaining. The migration deletes Weekly Review notes, schedules, queued occurrences, exposures and derived activity-day records. Stop app writes and scheduled workers and let active executions drain before migrating; deploy the new code before resuming them. Its early guard refuses removal if a Weekly Review was submitted in the last 48 hours, preserving the remaining categories' daily budget and spacing. Keep sends disabled until that window passes and retry if needed. In-progress exports restart through the existing cleanup protocol as v3; completed v2 archives remain downloadable until their normal expiry. Rollback requires restoring the backup together with the previous application version.
 3. Deploy staging and confirm `wrangler.staging.jsonc` retains both `* * * * *` and `0 * * * *` scheduled triggers.
 4. Configure staging secrets `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY`; set `NUXT_BILLING_ENVIRONMENT=staging`, enable the existing billing projection, then deliberately set `NUXT_REMINDERS_ENABLED=true` only for controlled test accounts. The database runtime projection must also have `reminder_dispatch_enabled=1` for the same environment.
-5. After physical-device and data checks, apply both migrations to production in the same order with `pnpm exec wrangler d1 execute tracker-app --remote --config wrangler.jsonc --file server/db/migrations/0036_notifications_weekly_review_retention.sql` and then the equivalent `0037_notification_retention_corrections.sql` command, then deploy. Production sends remain off until `NUXT_REMINDERS_ENABLED=true` and the runtime projection gate are both deliberately enabled. Either is a kill switch.
+5. After physical-device and data checks, apply `0036`, `0037`, and `0041` to production in order, then deploy. The first two migration filenames are historical and immutable; `0041` removes their Weekly Review persistence and schedule values. Production sends remain off until `NUXT_REMINDERS_ENABLED=true` and the runtime projection gate are both deliberately enabled. Either is a kill switch.
 
 Existing analytics configuration is `NUXT_PUBLIC_ANALYTICS_ENABLED`, `NUXT_PUBLIC_POSTHOG_KEY`, and optional `NUXT_PUBLIC_POSTHOG_HOST`. Analytics may stay disabled during notification qualification.
 
