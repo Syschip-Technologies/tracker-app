@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home'
-import { HABIT_RESOLUTION_FILL_MS, HABIT_RESOLUTION_TIMEOUT_MS, HABIT_RESOLUTION_MOVE_MS, type HabitResolutionMotion } from '~/types/habitMotion'
+import { getHabitResolutionTiming, MOBILE_HABIT_PROGRESS_FILL_MS, MOBILE_HABIT_RESOLUTION_MOVE_MS, type HabitResolutionMotion } from '~/types/habitMotion'
 
 const props = defineProps<{
   summary: HomeHabitsSummary
@@ -233,7 +233,7 @@ watch(
         if (motion?.outcome === 'completed') void haptics.success()
         resolutionTimers.set(item.habitId, setTimeout(() => {
           clearResolutionTransition(item.habitId)
-        }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_TIMEOUT_MS))
+        }, prefersReducedMotion() ? 0 : getHabitResolutionTiming(true).timeoutMs))
       }
     }
 
@@ -249,7 +249,7 @@ watch(
         [habitId]: { fromProgress: motion?.fromProgress ?? previous.item.progressFill * 100, animationToken }
       }
       usedCompletionTokens.set(habitId, animationToken)
-      inlineFillTimers.set(habitId, setTimeout(() => clearInlineFillTransition(habitId), prefersReducedMotion() ? 0 : HABIT_RESOLUTION_FILL_MS + 250))
+      inlineFillTimers.set(habitId, setTimeout(() => clearInlineFillTransition(habitId), prefersReducedMotion() ? 0 : MOBILE_HABIT_PROGRESS_FILL_MS + 250))
     }
 
     for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
@@ -333,7 +333,7 @@ const openHabit = (habitId: string) => {
           :css="!isSwitchingFilter"
           tag="div"
           class="mobile-today-habits-grid grid grid-cols-2 gap-1.5 px-2 pb-2 pt-2.5"
-          :style="{ '--habit-resolution-move-duration': `${HABIT_RESOLUTION_MOVE_MS}ms` }"
+          :style="{ '--habit-resolution-move-duration': `${MOBILE_HABIT_RESOLUTION_MOVE_MS}ms` }"
           :data-direct="!props.showStatusFilters"
         >
           <MobileHabitProgress
@@ -438,8 +438,8 @@ const openHabit = (habitId: string) => {
   --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-done) 72%, white);
 }
 .mobile-habit-list-enter-active,
-.mobile-habit-list-leave-active { transition: opacity var(--habit-resolution-move-duration) ease, transform var(--habit-resolution-move-duration) cubic-bezier(.45,0,.55,1); }
-.mobile-habit-list-move { transition: transform var(--habit-resolution-move-duration) cubic-bezier(.45,0,.55,1); }
+.mobile-habit-list-leave-active { transition: opacity 150ms ease, transform 150ms ease; }
+.mobile-habit-list-move { transition: transform var(--habit-resolution-move-duration) cubic-bezier(.2,.8,.2,1); }
 .mobile-habit-list-enter-from,
 .mobile-habit-list-leave-to { opacity: 0; transform: translateY(4px); }
 @media (prefers-reduced-motion: reduce) {

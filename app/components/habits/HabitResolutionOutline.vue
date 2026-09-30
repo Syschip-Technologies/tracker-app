@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
 import {
-  HABIT_RESOLUTION_HANDOFF_MS,
-  HABIT_RESOLUTION_OUTLINE_DELAY_MS,
-  HABIT_RESOLUTION_OUTLINE_MS,
+  getHabitResolutionTiming,
   type HabitResolutionMotion
 } from '~/types/habitMotion'
 
-const props = defineProps<{ motion: HabitResolutionMotion }>()
+const props = defineProps<{ motion: HabitResolutionMotion; mobile?: boolean; fillDuration?: number }>()
 const emit = defineEmits<{ finished: [token: number] }>()
 
-const timingStyle = {
-  '--habit-resolution-lifetime': `${HABIT_RESOLUTION_HANDOFF_MS}ms`,
-  '--habit-resolution-outline-delay': `${HABIT_RESOLUTION_OUTLINE_DELAY_MS}ms`,
-  '--habit-resolution-outline-duration': `${HABIT_RESOLUTION_OUTLINE_MS}ms`
-} as CSSProperties
+const timingStyle = computed<CSSProperties>(() => {
+  const timing = getHabitResolutionTiming(props.mobile, props.fillDuration)
+  return {
+    '--habit-resolution-lifetime': `${timing.handoffMs}ms`,
+    '--habit-resolution-outline-delay': `${timing.outlineDelayMs}ms`,
+    '--habit-resolution-outline-duration': `${timing.outlineMs}ms`
+  }
+})
 
 function finish(event: AnimationEvent) {
   // Scoped CSS suffixes keyframe names; the pseudo-element also bubbles events.
@@ -29,6 +30,8 @@ function finish(event: AnimationEvent) {
     :key="motion.token"
     class="habit-resolution-outline"
     :data-outcome="motion.outcome"
+    :data-tone="motion.after.tone"
+    :data-mobile="mobile || undefined"
     :style="timingStyle"
     aria-hidden="true"
     @animationend="finish"
@@ -48,6 +51,10 @@ function finish(event: AnimationEvent) {
 
 .habit-resolution-outline[data-outcome="completed"] { --habit-resolution-color: var(--home-habit-accent-done); }
 .habit-resolution-outline[data-outcome="behind"] { --habit-resolution-color: var(--home-habit-accent-behind); }
+.habit-resolution-outline[data-outcome="progress"][data-tone="success"] { --habit-resolution-color: var(--home-habit-accent-done); }
+.habit-resolution-outline[data-outcome="progress"][data-tone="warning"] { --habit-resolution-color: var(--home-habit-accent-progress); }
+.habit-resolution-outline[data-outcome="progress"][data-tone="error"] { --habit-resolution-color: var(--home-habit-accent-behind); }
+.habit-resolution-outline[data-outcome="progress"][data-tone="neutral"] { --habit-resolution-color: var(--ui-border-accented); }
 
 .habit-resolution-outline::before {
   content: "";
@@ -69,7 +76,7 @@ function finish(event: AnimationEvent) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .habit-resolution-outline { display: none; animation: none; }
-  .habit-resolution-outline::before { animation: none; }
+  .habit-resolution-outline[data-mobile="true"] { display: none; animation: none; }
+  .habit-resolution-outline[data-mobile="true"]::before { animation: none; }
 }
 </style>
