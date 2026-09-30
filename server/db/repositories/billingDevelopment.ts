@@ -4,12 +4,24 @@ import { getBillingConfig } from '~~/server/utils/billingConfig';
 import type { NormalizedEntitlementSnapshot } from '~~/server/utils/revenueCat';
 import {
   claimEntitlementRefresh,
+  getBillingRuntimeState,
   releaseEntitlementRefresh,
   saveBillingEntitlement
 } from './billing';
 
 export async function setDevelopmentBillingPlan(userId: string, plan: PlanId) {
-  const lease = await claimEntitlementRefresh(userId);
+  // Local development can intentionally use the deployed preview D1. Quota
+  // triggers follow its deployment-owned runtime environment, so the override
+  // must update that same entitlement/projection rather than a disconnected
+  // local "development" projection.
+  const runtime = await getBillingRuntimeState();
+  if (!runtime) {
+    throw createError({ statusCode: 503, statusMessage: 'Billing policy is temporarily unavailable.' });
+  }
+  if (runtime.environment === 'production') {
+    throw createError({ statusCode: 403, statusMessage: 'Test plans cannot modify production billing.' });
+  }
+  const lease = await claimEntitlementRefresh(userId, { environment: runtime.environment });
   if (!lease) {
     throw createError({ statusCode: 409, statusMessage: 'Billing status is being updated. Try again.' });
   }

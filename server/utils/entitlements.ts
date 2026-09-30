@@ -147,18 +147,23 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
   const runtime = await getBillingRuntimeState();
   if (!runtime) throw createError({ statusCode: 503, statusMessage: 'Billing policy is temporarily unavailable' });
   const now = new Date();
-  let entitlement = await getBillingEntitlement(userId);
+  // The persisted runtime policy is deployment-owned and is also what the D1
+  // quota triggers enforce. This matters when local development deliberately
+  // points at preview D1: its build-time environment can differ from the
+  // database's active staging environment.
+  let entitlement = await getBillingEntitlement(userId, runtime.environment);
   let verificationUnavailable = false;
-  const canVerify = Boolean(config.revenueCat.secretKey && config.revenueCat.projectId);
+  const canVerify = runtime.environment === config.environment
+    && Boolean(config.revenueCat.secretKey && config.revenueCat.projectId);
   if (canVerify && !isDevelopmentPlanOverride(entitlement)
     && (forceRefresh || !isFresh(entitlement?.lastVerifiedAt, now.getTime()) || Boolean(entitlement?.pendingSync))) {
     try {
       await refreshAccountEntitlement(userId);
-      entitlement = await getBillingEntitlement(userId);
+      entitlement = await getBillingEntitlement(userId, runtime.environment);
     } catch {
       verificationUnavailable = true;
     }
-  } else if (!entitlement && config.enabled) {
+  } else if (!entitlement && config.enabled && runtime.environment === config.environment) {
     verificationUnavailable = true;
   }
 

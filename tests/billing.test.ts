@@ -636,11 +636,18 @@ test('paused habit days and crossing periods do not become missed progress after
 test('development plan override is account-scoped, reversible, and drives quota enforcement', async () => {
   const db = await setup();
   try {
+    // Local development can share a deployment-owned preview D1. The override
+    // and every quota reader must follow that active environment, not the
+    // process's build-time environment.
+    await db.client.execute("UPDATE billing_runtime_state SET environment='staging' WHERE id=1");
     await setDevelopmentBillingPlan('u', 'pro');
     const proStatus = await getAccountBillingStatus('u', true);
     assert.equal(proStatus.accessStatus, 'confirmed_pro');
     assert.equal(proStatus.plan, 'pro');
     assert.equal(proStatus.quotaEnforcementEnabled, true);
+    assert.equal((await getBillingEntitlement('u', 'staging'))?.plan, 'pro');
+    assert.deepEqual((await db.client.execute("SELECT environment,plan FROM billing_access_projection WHERE user_id='u'"))
+      .rows[0], { environment: 'staging', plan: 'pro' });
 
     for (let index = 0; index < 4; index++) {
       await createHabit('u', habit(`Development habit ${index}`));
@@ -654,6 +661,11 @@ test('development plan override is account-scoped, reversible, and drives quota 
     await assert.rejects(
       createHabit('u', habit('Blocked after development downgrade')),
       (error: any) => error.statusCode === 409 && error.data?.code === 'quota_exceeded'
+    );
+    await db.client.execute("UPDATE billing_runtime_state SET environment='production' WHERE id=1");
+    await assert.rejects(
+      setDevelopmentBillingPlan('u', 'pro'),
+      (error: any) => error.statusCode === 403
     );
   } finally { db.close(); }
 });
