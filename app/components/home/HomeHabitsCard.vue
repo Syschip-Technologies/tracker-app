@@ -530,7 +530,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                       <div
                         v-if="item.progressFill > 0 || resolutionMotionFor(item)"
                         :key="resolutionMotionFor(item)?.token ?? 'steady'"
-                        class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
+                        class="absolute inset-y-0 left-0 rounded-full"
                         :class="[progressFillClass(item), { 'home-habit-progress-fill--feedback': resolutionMotionFor(item) }]"
                         :style="progressFillStyle(item)"
                         @animationend="resolutionMotionFor(item)?.outcome === 'progress' && finishResolution(item.habitId, resolutionMotionFor(item)!.token)"
@@ -556,7 +556,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 
 <style scoped>
 .home-habit-progress-fill--feedback {
-  animation: homeHabitResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.2,.8,.2,1) both;
+  animation: homeHabitResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.4,0,.2,1) both;
 }
 
 @keyframes homeHabitResolutionFill {
@@ -566,7 +566,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 .v-move,
 .v-enter-active,
 .v-leave-active {
-  transition: all 360ms ease;
+  transition: opacity 500ms ease, transform 500ms cubic-bezier(.4,0,.2,1);
 }
 
 .v-enter-from {

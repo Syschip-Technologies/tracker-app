@@ -973,6 +973,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[], limit: number
 
     items.push({
       key: `${bounds.start}:${bounds.end}`,
+      config: periodHabit.currentConfig,
       startDate: bounds.start,
       endDate: bounds.end,
       label: formatHabitPeriodLabel(bounds.start, bounds.end),
@@ -997,6 +998,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[], limit: number
 
   items.push({
     key: `current:${currentBounds.start}:${currentBounds.end}`,
+    config: habit.currentConfig,
     startDate: currentBounds.start,
     endDate: currentBounds.end,
     label: formatHabitPeriodLabel(currentBounds.start, currentBounds.end),
@@ -1182,6 +1184,7 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[], anchorDate =
     );
     historyItems.push({
       key: `anchor:${currentStatus.start}:${currentStatus.end}`,
+      config: anchorHabit.currentConfig,
       startDate: currentStatus.start,
       endDate: currentStatus.end,
       label: formatHabitPeriodLabel(currentStatus.start, currentStatus.end),
@@ -1660,7 +1663,7 @@ async function prepareMobileHabitDetail({ habitId, dateKey }: { habitId: string;
   }
 }
 
-async function loadOlderMobileHabitHistory(habitId: string) {
+async function loadOlderHabitHistory(habitId: string) {
   if (mobileHistoryLoadingByHabit.value[habitId]) return
   const habit = activeHabitsById.value[habitId]
   if (!habit) return
@@ -1674,7 +1677,8 @@ async function loadOlderMobileHabitHistory(habitId: string) {
       throw new Error(habitDetailDataErrorByHabitId.value[habitId] || 'Could not load habit history')
     }
 
-    const currentLimit = mobileHistoryLimitByHabit.value[habitId] ?? MOBILE_HISTORY_INITIAL_PERIODS
+    const currentLimit = mobileHistoryLimitByHabit.value[habitId]
+      ?? (useMobileShell.value ? MOBILE_HISTORY_INITIAL_PERIODS : HABIT_HISTORY_VISIBLE_BARS)
     const nextLimit = currentLimit + MOBILE_HISTORY_BATCH_SIZE
     const currentStart = historyWindowStart(habit, currentLimit)
     const nextStart = historyWindowStart(habit, nextLimit)
@@ -2044,7 +2048,7 @@ onBeforeUnmount(() => {
         @go-to-day="setMobileSelectedDate"
         @log="openMobileHabitLog"
         @prepare-detail="prepareMobileHabitDetail"
-        @load-older-history="loadOlderMobileHabitHistory"
+        @load-older-history="loadOlderHabitHistory"
         @navigate-older-period="navigateOlderMobileHabitPeriod"
         @prefetch-older-periods="prefetchOlderMobileHabitPeriods"
         @reset-history="resetMobileHabitHistory"
@@ -2293,6 +2297,9 @@ onBeforeUnmount(() => {
               v-for="card in flatCards"
               :key="card.habit.id"
               :summary="card"
+              :history-loading="mobileHistoryLoadingByHabit[card.habit.id]"
+              :history-error="mobileHistoryErrorByHabit[card.habit.id]"
+              @load-older="loadOlderHabitHistory"
               :show-history-footer="habitsShowHistoryFooter"
               :show-streak-pill="habitsShowStreakPill"
               :use-partial-fill="habitsUsePartialFill"
@@ -2347,6 +2354,9 @@ onBeforeUnmount(() => {
                 v-for="card in section.cards || []"
                 :key="card.habit.id"
                 :summary="card"
+                :history-loading="mobileHistoryLoadingByHabit[card.habit.id]"
+                :history-error="mobileHistoryErrorByHabit[card.habit.id]"
+                @load-older="loadOlderHabitHistory"
                 :show-history-footer="habitsShowHistoryFooter"
                 :show-streak-pill="habitsShowStreakPill"
                 :use-partial-fill="habitsUsePartialFill"

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { HabitHistoryItem, HabitHistoryVisual } from '~/components/habits/habitCardModels';
+import { habitHistoryWindow } from '~/utils/habitHistoryNavigation';
+import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 
 const props = withDefaults(defineProps<{
   items: HabitHistoryItem[];
@@ -10,6 +12,11 @@ const props = withDefaults(defineProps<{
   variant?: HabitHistoryVisual;
   interactive?: boolean;
   showDivider?: boolean;
+  navigation?: boolean;
+  canMoveOlder?: boolean;
+  canMoveNewer?: boolean;
+  loading?: boolean;
+  error?: string | null;
 }>(), {
   selectedKey: undefined,
   variant: 'dots',
@@ -19,6 +26,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   select: [key: string];
+  previous: [];
+  next: [];
 }>();
 
 const displayLabel = computed(() => {
@@ -26,13 +35,18 @@ const displayLabel = computed(() => {
   return value ? value.toLocaleUpperCase() : value;
 });
 
-const compactHistory = computed(() => props.items.length < 7);
 const MAX_BARS = 7;
+const visibleItems = computed(() => habitHistoryWindow(props.items, props.selectedKey, MAX_BARS));
+const compactHistory = computed(() => visibleItems.value.length < MAX_BARS);
+const visibleRangeLabel = computed(() => {
+  const first = visibleItems.value[0];
+  const last = visibleItems.value.at(-1);
+  return first && last ? formatHabitPeriodLabel(first.startDate, last.endDate) : '';
+});
 
 const barItems = computed(() => {
   if (props.variant !== 'bars') return [];
-  const items = props.items || [];
-  return items.length > MAX_BARS ? items.slice(items.length - MAX_BARS) : items;
+  return visibleItems.value;
 });
 
 const barSlots = computed<(HabitHistoryItem | null)[]>(() => {
@@ -55,8 +69,8 @@ const maxVisibleActualValue = computed(() => {
 });
 
 const mostRecentHistoryKey = computed(() => {
-  for (let index = barItems.value.length - 1; index >= 0; index -= 1) {
-    const item = barItems.value[index];
+  for (let index = props.items.length - 1; index >= 0; index -= 1) {
+    const item = props.items[index];
     if (!item || item.isInactive) continue;
     return item.key;
   }
@@ -156,6 +170,23 @@ function selectItem(key: string) {
     class="pt-2"
     :class="showDivider ? 'border-t border-[color:var(--habit-history-divider)]' : ''"
   >
+    <div v-if="navigation" class="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <span class="text-[10px] text-muted">{{ visibleRangeLabel }}</span>
+      <div class="flex shrink-0 items-center gap-1">
+        <UButton
+          :icon="loading ? 'i-lucide-circle-dashed' : 'i-lucide-chevron-left'"
+          :ui="{ leadingIcon: loading ? 'animate-[spin_0.8s_linear_infinite]' : '' }"
+          color="neutral" variant="ghost" size="xs"
+          :disabled="!canMoveOlder || loading"
+          :aria-label="error ? 'Retry loading earlier periods' : 'Earlier period'"
+          @click.stop="emit('previous')"
+        />
+        <UButton icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="xs"
+          :disabled="!canMoveNewer" aria-label="Later period" @click.stop="emit('next')"
+        />
+      </div>
+    </div>
+    <p v-if="error" role="status" class="mb-2 text-xs text-error">Could not load earlier periods. Try again.</p>
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
         <p class="text-[10px] font-semibold leading-none tracking-[0.08em] text-muted normal-case">
@@ -193,6 +224,8 @@ function selectItem(key: string) {
               class="flex h-8 w-full min-w-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
               :aria-label="item.label"
+              :aria-pressed="selectedKey === item.key"
+              :disabled="item.isInactive"
               @click.stop="selectItem(item.key)"
             >
               <div class="relative flex h-full w-full items-end overflow-visible">
@@ -223,7 +256,7 @@ function selectItem(key: string) {
         :class="compactHistory ? 'justify-end' : 'justify-between'"
       >
         <UTooltip
-          v-for="item in items"
+          v-for="item in visibleItems"
           :key="item.key"
           :delay-duration="0"
           :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
@@ -245,6 +278,8 @@ function selectItem(key: string) {
             class="transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
             :aria-label="item.label"
+            :aria-pressed="selectedKey === item.key"
+            :disabled="item.isInactive"
             @click.stop="selectItem(item.key)"
           >
             <div

@@ -118,10 +118,8 @@ const exportStatusPresentation = computed<ExportStatusPresentation>(() => {
     }
   }
   if (status.state === 'ready') {
-    const expiry = formatExportDate(status.expiresAt)
     return {
       title: 'Your export is ready',
-      description: expiry ? `Download it by ${expiry}.` : 'Download it while it is available.',
       icon: 'i-lucide-circle-check',
       tone: 'success'
     }
@@ -148,7 +146,22 @@ const exportStatusMetadata = computed(() => {
   const metadata: string[] = []
   if (status.archiveBytes) metadata.push(formatBytes(status.archiveBytes))
   const snapshot = formatExportDate(status.snapshotAt)
-  if (snapshot && status.state !== 'queued') metadata.push(`Data saved by ${snapshot}`)
+  if (snapshot && status.state !== 'queued') metadata.push(`Saved ${snapshot}`)
+  return metadata
+})
+const readyExportMetadata = computed(() => {
+  const status = account.exportStatus.value
+  if (status?.state !== 'ready') return []
+
+  const metadata: string[] = []
+  const snapshot = formatExportDate(status.snapshotAt)
+  const expiry = formatExportDate(status.expiresAt)
+  const summary = [
+    status.archiveBytes ? formatBytes(status.archiveBytes) : '',
+    snapshot ? `Saved on ${snapshot}` : '',
+  ].filter(Boolean).join('  ·  ')
+  if (summary) metadata.push(summary)
+  if (expiry) metadata.push(`Available till ${expiry}`)
   return metadata
 })
 
@@ -380,10 +393,16 @@ onBeforeUnmount(() => {
                   <h3 id="account-export-status-title" class="font-display text-base font-semibold leading-snug text-highlighted">
                     {{ exportStatusPresentation.title }}
                   </h3>
-                  <p class="mt-1 text-sm leading-relaxed text-muted">{{ exportStatusPresentation.description }}</p>
-                  <p v-if="exportStatusMetadata.length" class="mt-1.5 text-xs leading-relaxed text-muted">
+                  <p v-if="account.exportStatus.value?.state !== 'ready'" class="mt-1 text-sm leading-relaxed text-muted">{{ exportStatusPresentation.description }}</p>
+                  <p v-if="account.exportStatus.value?.state !== 'ready' && exportStatusMetadata.length" class="mt-1.5 text-sm leading-relaxed text-muted">
                     {{ exportStatusMetadata.join(' · ') }}
                   </p>
+                  <div v-if="readyExportMetadata.length" class="mt-2 flex max-w-full items-center gap-2.5 rounded-lg border border-default/70 bg-elevated px-3 py-2 text-sm leading-relaxed text-muted">
+                    <UIcon name="i-lucide-info" class="size-4 shrink-0 text-muted" aria-hidden="true" />
+                    <div class="flex min-w-0 flex-col">
+                      <span v-for="item in readyExportMetadata" :key="item" class="break-words">{{ item }}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <UProgress
@@ -447,11 +466,16 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <section v-if="deletionStage === 'explain'" class="space-y-5" aria-labelledby="delete-explanation-title">
-          <div>
-            <h3 id="delete-explanation-title" class="font-display text-base font-semibold text-error">Delete your account</h3>
-            <p class="mt-2 text-sm leading-relaxed text-muted">
-              Permanently deletes your account and all saved data. This cannot be undone.
-            </p>
+          <div class="flex items-start gap-3">
+            <div class="grid size-8 shrink-0 place-items-center rounded-full bg-error/10 text-error">
+              <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <h3 id="delete-explanation-title" class="font-display text-base font-semibold text-error">Delete your account</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">
+                Permanently deletes your account and all saved data. This cannot be undone.
+              </p>
+            </div>
           </div>
 
           <div class="flex items-start gap-3 rounded-lg bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
@@ -619,7 +643,7 @@ onBeforeUnmount(() => {
       </div>
     </template>
     <template #body>
-      <div class="px-5 pt-4 sm:px-6"><ViewSwitch /></div>
+      <div class="-mt-2 px-5 sm:px-6"><ViewSwitch /></div>
       <Content />
     </template>
   </UModal>

@@ -37,6 +37,8 @@ const today = useTodayKeyState();
 const haptics = useNativeHaptics();
 const { weekStartsOn } = useUserPreferences();
 const mobileSheetElement = ref<HTMLElement | null>(null);
+const webEntryForm = ref<HTMLElement | null>(null);
+let webPreviousFocus: HTMLElement | null = null;
 let mobileSheetPreviousFocus: HTMLElement | null = null;
 const mobileSheetDragY = ref(0);
 const mobileOverlayOpen = computed(() => Boolean(props.mobile && props.open));
@@ -49,6 +51,20 @@ let activeSaveCount = 0;
 
 function handleCloseAutoFocus(event: Event) {
   event.preventDefault();
+  if (webPreviousFocus?.isConnected) webPreviousFocus.focus({ preventScroll: true });
+  webPreviousFocus = null;
+}
+
+function focusWebEntry(event: Event) {
+  event.preventDefault();
+  webPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  void nextTick(() => {
+    if (!props.open || props.mobile) return;
+    const field = webEntryForm.value?.querySelector<HTMLInputElement>('input:not(:disabled)');
+    const target = field ?? webEntryForm.value?.querySelector<HTMLElement>('button[aria-pressed="true"], button');
+    target?.focus({ preventScroll: true });
+    field?.select();
+  });
 }
 
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
@@ -152,16 +168,6 @@ const isOncePerDay = computed(() => {
   return cfg?.trackingMode === 'boolean' && Boolean(cfg.boolean?.oncePerDay);
 });
 const isAvoidOncePerDay = computed(() => isOncePerDay.value && goalDirection.value === 'at-most');
-const oncePerDayUiLabel = computed(() => (
-  isAvoidOncePerDay.value
-    ? (oncePerDayDone.value ? 'Not avoided' : 'Avoided')
-    : (oncePerDayDone.value ? 'Done' : 'Not done')
-));
-const oncePerDayIcon = computed(() => (
-  isAvoidOncePerDay.value && oncePerDayDone.value
-    ? 'i-lucide-x'
-    : 'i-lucide-check'
-));
 
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredFormat = computed(() => props.habit?.currentConfig?.measured?.timeFormat || null);
@@ -179,18 +185,6 @@ const { noteEntry: noteChartEntry } = useHabitChartCache();
 
 const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
 const oncePerDaySelectionTouched = ref(false);
-const oncePerDayDone = computed<boolean>({
-  get: () => oncePerDayStatus.value === 'done',
-  set: (v) => {
-    oncePerDayStatus.value = v ? 'done' : 'not-done';
-  }
-});
-
-const habitTickCheckboxUi = {
-  base: 'rounded-full ring ring-inset ring-accented overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary p-[2.5px]',
-  indicator: 'flex items-center justify-center size-full rounded-full bg-transparent text-primary',
-  icon: 'size-3.5'
-} as const;
 
 function countLabelFor(value: number): string {
   const m = props.habit?.currentConfig?.measured;
@@ -211,6 +205,9 @@ const currentEntry = computed<HabitEntry | null>(() => {
   const list = entriesMap.value[props.habit.id] || [];
   return list.find((e) => e.entryDate === props.date) || null;
 });
+const canConfirm = computed(() => !saving.value && (
+  !isOncePerDay.value || Boolean(currentEntry.value) || oncePerDaySelectionTouched.value
+));
 
 	function partsToSeconds(parts: { hh?: number; mm?: number; ss?: number }, fmt?: string | null) {
 	  const hh = Number(parts.hh ?? 0);
@@ -372,7 +369,7 @@ const recordedDidText = computed(() => {
 	  return '';
 	});
 
-watch(() => [props.open, props.date] as const, ([open]) => {
+watch(() => [props.open, props.date, props.habit?.id] as const, ([open]) => {
   if (open) initDefaults();
 }, { immediate: true });
 
@@ -561,17 +558,6 @@ const mobileCadenceSummary = computed(() => {
   return `${actual}/${required} done`;
 });
 
-const mobileBooleanChoices = computed(() => (
-  isAvoidOncePerDay.value
-    ? [
-        { value: 'not-done' as const, label: 'Avoided', icon: 'i-lucide-shield-check', tone: 'success' },
-        { value: 'done' as const, label: 'Not avoided', icon: 'i-lucide-circle-x', tone: 'error' }
-      ]
-    : [
-        { value: 'not-done' as const, label: 'Not done', icon: 'i-lucide-circle-x', tone: 'error' },
-        { value: 'done' as const, label: 'Done', icon: 'i-lucide-circle-check', tone: 'success' }
-      ]
-));
 
 const mobileStepAmount = computed(() => {
   const measured = props.habit?.currentConfig?.measured;
@@ -732,6 +718,11 @@ async function resetDayToDefaults() {
     if (saveTokens.get(key) === token) saveTokens.delete(key);
     emit('idle', { habitId, dateKey });
   }
+}
+
+function selectWebBooleanState(status: 'done' | 'not-done') {
+  oncePerDayStatus.value = status;
+  oncePerDaySelectionTouched.value = true;
 }
 
 function buildDraftPayload(): { payload: HabitEntryInput; shouldClearEntry: boolean } | null {
@@ -953,6 +944,7 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
 }
 
 function confirm() {
+  if (!canConfirm.value) return;
   void persistDraft({ closeDrawer: true });
 }
 
@@ -1045,19 +1037,13 @@ watch(total, (value, previous) => {
               <p>{{ mobileCadenceSummary }}</p>
             </div>
 
-            <div class="mobile-habit-boolean-options" role="group" aria-label="Habit status">
-              <button
-                v-for="choice in mobileBooleanChoices"
-                :key="choice.value"
-                type="button"
-                :data-selected="(Boolean(currentEntry) || oncePerDaySelectionTouched) && oncePerDayStatus === choice.value"
-                :data-tone="choice.tone"
-                @click="selectMobileBooleanState(choice.value)"
-              >
-                <UIcon :name="choice.icon" class="size-5" />
-                <span>{{ choice.label }}</span>
-              </button>
-            </div>
+            <HabitBinaryChoices
+              :value="oncePerDayStatus"
+              :has-selection="Boolean(currentEntry) || oncePerDaySelectionTouched"
+              :avoid="isAvoidOncePerDay"
+              mobile
+              @select="selectMobileBooleanState"
+            />
 
             <div v-if="!mobileCadenceDays.length" class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
               <p><span>{{ mobileProgressTitle }}</span><strong>{{ mobileProgressLabel }}</strong></p>
@@ -1122,7 +1108,7 @@ watch(total, (value, previous) => {
     :dismissible="true"
     :title="habitTitle"
     :description="modalDescription"
-    :content="{ onCloseAutoFocus: handleCloseAutoFocus }"
+    :content="{ onOpenAutoFocus: focusWebEntry, onCloseAutoFocus: handleCloseAutoFocus }"
     :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90] border-0 ring-0 shadow-none' }"
     @update:open="emit('update:open', $event)"
     @after:leave="emit('closed')"
@@ -1180,6 +1166,7 @@ watch(total, (value, previous) => {
 
 			            <!-- Entries -->
 			            <div
+			              ref="webEntryForm"
 			              :class="[
 			                'p-4',
 			                'flex flex-col'
@@ -1196,13 +1183,12 @@ watch(total, (value, previous) => {
 	                  
 					            <template v-if="trackingMode === 'boolean'">
 			                    <div v-if="isOncePerDay" class="flex-1 flex items-center justify-center">
-			                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" :icon="oncePerDayIcon">
-			                        <template #label>
-			                          <span class="text-sm text-default font-medium leading-none">
-			                            {{ oncePerDayUiLabel }}
-			                          </span>
-			                        </template>
-			                      </UCheckbox>
+			                      <HabitBinaryChoices
+                            :value="oncePerDayStatus"
+                            :has-selection="Boolean(currentEntry) || oncePerDaySelectionTouched"
+                            :avoid="isAvoidOncePerDay"
+                            @select="selectWebBooleanState"
+                          />
 			                    </div>
 
 		                    <div v-else class="flex-1 flex items-center justify-center">
@@ -1330,7 +1316,7 @@ watch(total, (value, previous) => {
 	          <AppButton tone="secondary" :disabled="saving" @click="reset">
 	            Reset
 	          </AppButton>
-	          <AppButton :disabled="saving" @click="confirm">
+	          <AppButton :disabled="!canConfirm" @click="confirm">
 	            Confirm
 	          </AppButton>
 	        </div>

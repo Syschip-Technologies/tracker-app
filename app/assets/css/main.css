@@ -2050,8 +2050,19 @@ body {
 }
 
 html {
-  /* The root owns the gutter; Reka locks body scrolling while dialogs are open. */
+  /* The root owns both the gutter and web dialog scrolling. */
   scrollbar-gutter: stable;
+}
+
+/* Reka owns the nested lock lifecycle, but body overflow:hidden creates a new
+   scroll container and makes sticky web chrome jump. Lock the viewport instead;
+   clip the body without creating a scroll container. Mobile keeps its own lock. */
+html:not(.is-capacitor-native):not(.app-fullscreen-viewport-lock):not(:has(.mobile-app-frame)):has(> body[style*="overflow: hidden"]) {
+  overflow-y: hidden;
+}
+
+html:not(.is-capacitor-native):not(.app-fullscreen-viewport-lock):not(:has(.mobile-app-frame)) > body[style*="overflow: hidden"] {
+  overflow: clip !important;
 }
 
 html.app-fullscreen-viewport-lock,

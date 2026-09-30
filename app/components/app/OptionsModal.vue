@@ -1565,10 +1565,10 @@ const openAccountData = (view: AccountDataView) => {
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Your data</label>
                 <div class="flex flex-wrap justify-start gap-2">
-                  <UButton color="neutral" variant="outline" icon="i-lucide-download" @click="openAccountData('export')">
+                  <AppButton tone="secondary" size="sm" icon="i-lucide-download" @click="openAccountData('export')">
                     Export
-                  </UButton>
-                  <AppButton tone="danger" icon="i-lucide-trash-2" @click="openAccountData('delete')">Delete</AppButton>
+                  </AppButton>
+                  <AppButton tone="danger" size="sm" icon="i-lucide-trash-2" @click="openAccountData('delete')">Delete</AppButton>
                 </div>
               </div>
 
