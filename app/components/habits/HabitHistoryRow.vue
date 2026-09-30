@@ -30,7 +30,14 @@ const displayLabel = computed(() => {
 });
 
 const MAX_BARS = 7;
-const visibleItems = computed(() => habitHistoryWindow(props.items, props.selectedKey, MAX_BARS));
+const visibleItems = shallowRef<HabitHistoryItem[]>([]);
+watch(
+  [() => props.items, () => props.selectedKey],
+  ([items, selectedKey]) => {
+    visibleItems.value = habitHistoryWindow(items, selectedKey, MAX_BARS, visibleItems.value.at(-1)?.key);
+  },
+  { immediate: true }
+);
 const compactHistory = computed(() => visibleItems.value.length < MAX_BARS);
 
 const barItems = computed(() => {

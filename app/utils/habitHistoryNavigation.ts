@@ -1,10 +1,23 @@
 type HistoryPeriod = { key: string; isInactive?: boolean };
 
-/** Keep a bounded footer window containing the selected period, oldest first. */
-export function habitHistoryWindow<T extends HistoryPeriod>(items: T[], selectedKey?: string, limit = 7): T[] {
+/** Keep the window steady until selection crosses an edge. Key anchors survive prepends. */
+export function habitHistoryWindow<T extends HistoryPeriod>(items: T[], selectedKey?: string, limit = 7, previousEndKey?: string): T[] {
+  if (!items.length) return [];
   const selectedIndex = items.findIndex(item => item.key === selectedKey);
-  const end = selectedIndex < 0 ? items.length : Math.min(items.length, Math.max(limit, selectedIndex + 1));
-  return items.slice(Math.max(0, end - limit), end);
+  const previousEndIndex = items.findIndex(item => item.key === previousEndKey);
+  let end = previousEndIndex < 0 ? items.length : Math.min(items.length, Math.max(limit, previousEndIndex + 1));
+  let start = Math.max(0, end - limit);
+  if (selectedIndex < 0) {
+    end = items.length;
+    start = Math.max(0, end - limit);
+  } else if (selectedIndex < start) {
+    start = selectedIndex;
+    end = Math.min(items.length, start + limit);
+  } else if (selectedIndex >= end) {
+    end = selectedIndex + 1;
+    start = Math.max(0, end - limit);
+  }
+  return items.slice(start, end);
 }
 
 export function adjacentHabitHistoryKey(items: HistoryPeriod[], selectedKey: string | null, direction: -1 | 1): string | null {
