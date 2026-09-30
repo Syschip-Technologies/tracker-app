@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount } from 'vue';
+import type { AccountDataView } from '~/composables/useAccountDataModal';
 
 const isOptionsModalOpen = ref(false);
 
@@ -16,7 +17,7 @@ const habitEditorRequested = ref(false);
 const optionsMounted = ref(false);
 const { pending: optionsLaunchPending } = useOptionsModalLaunch();
 const accountData = useAccountDataModal();
-const accountDataAfterOptions = ref(false);
+const accountDataAfterOptions = ref<AccountDataView | null>(null);
 watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
 watch(addHabitOpen, value => { if (value) habitEditorRequested.value = true }, { immediate: true });
 
@@ -56,20 +57,20 @@ const onOptionsMounted = async () => {
   isOptionsModalOpen.value = true;
 };
 
-const openAccountDataFromOptions = () => {
-  accountDataAfterOptions.value = true;
+const openAccountDataFromOptions = (view: AccountDataView) => {
+  accountDataAfterOptions.value = view;
   isOptionsModalOpen.value = false;
 };
 
 const onOptionsAfterLeave = () => {
   if (!accountDataAfterOptions.value) return;
-  accountData.launch('web-settings');
+  accountData.launch('web-settings', accountDataAfterOptions.value);
 };
 
 const onAccountDataAfterLeave = () => {
   const returnToOptions = accountData.source.value === 'web-settings';
   accountData.finishLeave();
-  accountDataAfterOptions.value = false;
+  accountDataAfterOptions.value = null;
   if (returnToOptions) onOpenOptionsModal();
 };
 
@@ -117,6 +118,7 @@ onBeforeUnmount(() => {
     <LazyAccountDataModal
       v-if="accountData.requested.value"
       :open="accountData.open.value"
+      :initial-view="accountData.initialView.value"
       @close="accountData.dismiss"
       @after:leave="onAccountDataAfterLeave"
     />

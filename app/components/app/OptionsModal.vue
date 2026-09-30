@@ -3,6 +3,7 @@ import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue';
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue';
 import AnalyticsConsentControl from '~/components/analytics/AnalyticsConsentControl.vue';
+import type { AccountDataView } from '~/composables/useAccountDataModal';
 import {
   OPTIONS_MODAL_SIZE_CLASS,
   OPTIONS_NAV_GROUPS,
@@ -33,7 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:open': [value: boolean];
   close: [];
-  'account-data': [];
+  'account-data': [view: AccountDataView];
   'after:leave': [];
 }>();
 
@@ -835,9 +836,9 @@ const handleSignOut = async () => {
   }
 };
 
-const openAccountData = () => {
+const openAccountData = (view: AccountDataView) => {
   void persistNow();
-  emit('account-data');
+  emit('account-data', view);
 };
 </script>
 
@@ -1563,10 +1564,11 @@ const openAccountData = () => {
 
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Your data</label>
-                <div class="flex justify-start">
-                  <UButton color="neutral" variant="outline" icon="i-lucide-database" @click="openAccountData">
-                    Export or delete account
+                <div class="flex flex-wrap justify-start gap-2">
+                  <UButton color="neutral" variant="outline" icon="i-lucide-download" @click="openAccountData('export')">
+                    Export
                   </UButton>
+                  <AppButton tone="danger" icon="i-lucide-trash-2" @click="openAccountData('delete')">Delete</AppButton>
                 </div>
               </div>
 
