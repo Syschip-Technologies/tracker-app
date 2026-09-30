@@ -21,10 +21,6 @@ const viewItems = [
 const otp = ref('')
 const confirmation = ref('')
 const subscriptionAcknowledged = ref(false)
-let pollTimer: ReturnType<typeof setTimeout> | null = null
-let pollDelayMs = 5000
-let appStateListener: { remove: () => Promise<void> } | null = null
-let disposed = false
 
 const title = 'Your data and account'
 const deletionStage = computed(() => !account.challenge.value
@@ -227,30 +223,23 @@ const resendCode = async () => {
   await account.startDeletionVerification()
 }
 
-const schedulePoll = () => {
-  if (pollTimer) clearTimeout(pollTimer)
-  pollTimer = null
-  if (disposed || !props.open || !account.exportsUiEnabled.value || !exportInProgress.value || !import.meta.client) return
-  pollTimer = setTimeout(async () => {
-    pollTimer = null
-    if (disposed || !props.open) return
-    if (document.visibilityState === 'visible' && !account.busy.value) await account.refresh()
-    pollDelayMs = Math.min(30000, Math.round(pollDelayMs * 1.6))
-    schedulePoll()
-  }, pollDelayMs)
-}
-
-const handleVisibilityChange = () => {
-  if (document.visibilityState === 'visible') {
-    pollDelayMs = 5000
-    if (account.exportsUiEnabled.value && props.open && !account.busy.value) void account.refresh()
+const shouldPollExport = computed(() => props.open && view.value === 'export'
+  && account.exportsUiEnabled.value && !isDemoMode.value
+  && exportInProgress.value && !account.busy.value)
+const exportPoller = useForegroundPolling({
+  isActive: () => shouldPollExport.value,
+  initialDelayMs: 5000,
+  maxDelayMs: 30000,
+  poll: async () => {
+    await account.refresh({ dedupe: 'defer' })
+    if (account.statusError.value) throw account.statusError.value
+    const status = account.exportStatus.value
+    return JSON.stringify([status?.id, status?.state, status?.phase, status?.progressBytes])
   }
-  schedulePoll()
-}
-
-watch(() => [props.open, account.exportStatus.value?.state] as const, () => {
-  pollDelayMs = 5000
-  schedulePoll()
+})
+watch(shouldPollExport, (active) => {
+  if (active) exportPoller.start()
+  else exportPoller.stop()
 }, { immediate: true })
 
 watch(
@@ -262,28 +251,6 @@ watch(
   }
 )
 
-onMounted(async () => {
-  if (!account.exportsUiEnabled.value) return
-  document.addEventListener('visibilitychange', handleVisibilityChange)
-  if (isNative.value) {
-    const { App } = await import('@capacitor/app')
-    if (disposed) return
-    const listener = await App.addListener('appStateChange', ({ isActive }) => {
-      if (!disposed && account.exportsUiEnabled.value && isActive && props.open && !account.busy.value) void account.refresh()
-    })
-    if (disposed) await listener.remove()
-    else appStateListener = listener
-  }
-})
-
-onBeforeUnmount(() => {
-  disposed = true
-  if (pollTimer) clearTimeout(pollTimer)
-  pollTimer = null
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
-  void appStateListener?.remove()
-  appStateListener = null
-})
 </script>
 
 <template>

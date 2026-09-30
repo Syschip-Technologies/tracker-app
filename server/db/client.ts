@@ -77,6 +77,10 @@ export async function executeD1Batch(statements: D1BatchStatement[]) {
     retry: 0,
     headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
     body: buildRemoteD1BatchBody(statements)
+  }).catch((error: unknown) => {
+    // Match single-query failures so local remote-D1 callers can recognize
+    // constraint/quota violations rather than treating them as network failures.
+    throw new Error(describeD1ProxyError(error));
   });
   return await validateRemoteD1BatchResponse(response, statements.length);
 }

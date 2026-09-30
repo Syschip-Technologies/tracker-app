@@ -14,6 +14,7 @@ type AppApiOptions = {
   credentials?: RequestCredentials
   signal?: AbortSignal
   responseType?: 'json' | 'blob' | 'text' | 'arrayBuffer'
+  retry?: number | false
 }
 
 const API_PATH_RE = /^\/api(\/|$)/

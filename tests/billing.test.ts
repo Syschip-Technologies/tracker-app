@@ -9,7 +9,7 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/schemaDefinition';
 import * as schema from '../server/db/schema';
 import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
-import { runNativeD1Batch } from '../lib/database/d1Batch';
+import { runNativeD1Batch, validateRemoteD1BatchResponse } from '../lib/database/d1Batch';
 import { syncBillingRuntimeProjection, claimEntitlementRefresh, saveBillingEntitlement,
   getBillingEntitlement, getOrCreateBillingCustomer, insertWebhookInboxEvent, recordAcquisitionOffer,
   claimAcquisitionOffer, claimClientBillingRefresh, claimWebhookInboxEvent } from '../server/db/repositories/billing';
@@ -51,6 +51,7 @@ import { commitStoryIngestionDraft } from '../server/db/repositories/storyIngest
 import { saveAppData } from '../server/db/repositories/appData';
 import { useHabitsApi } from '../app/composables/useHabitsApi';
 import { useBillingPaywall } from '../app/composables/useBillingPaywall';
+import { useBilling } from '../app/composables/useBilling';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { computed, ref } from 'vue';
 import { resolvePaddleOfferCatalog, visibleTrialPeriod } from '../app/utils/billingSdk';
@@ -849,6 +850,102 @@ test('guided story limit uses known quota without refetching and guards parent m
   }
 });
 
+test('billing status coalesces reads and a refresh supersedes stale data and errors', async () => {
+  const globals = globalThis as any;
+  const names = ['useRequestFetch', 'useRuntimeConfig', 'useSupabaseClient', 'useSupabaseSession',
+    'useSupabaseUser', 'useAnalytics', 'useNuxtApp', 'useState', 'isCapacitorNativeRuntime'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const states = new Map<string, ReturnType<typeof ref>>();
+  const user = ref({ id: 'u' });
+  const app = { payload: { state: {} } };
+  const requests: Array<{ path: string; resolve: (value: any) => void; reject: (error: Error) => void }> = [];
+  globals.useRequestFetch = () => (path: string) => new Promise((resolve, reject) => requests.push({ path, resolve, reject }));
+  globals.useRuntimeConfig = () => ({ public: {} });
+  globals.useSupabaseClient = () => ({});
+  globals.useSupabaseSession = () => ref(null);
+  globals.useSupabaseUser = () => user;
+  globals.useAnalytics = () => ({});
+  globals.useNuxtApp = () => app;
+  globals.isCapacitorNativeRuntime = () => false;
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  try {
+    const billing = useBilling();
+    for (const staleFailure of [false, true]) {
+      requests.length = 0;
+      const old = billing.fetchStatus();
+      const shared = billing.fetchStatus();
+      await Promise.resolve();
+      assert.equal(requests.length, 1);
+      const refreshed = billing.fetchStatus(true);
+      const sharedRefresh = billing.fetchStatus(true);
+      await Promise.resolve();
+      assert.equal(requests.length, 2);
+      assert.equal(requests[1]!.path, '/api/billing/refresh');
+      const pro = { isPro: true };
+      requests[1]!.resolve(pro);
+      assert.equal(await refreshed, pro);
+      assert.equal(await sharedRefresh, pro);
+      if (staleFailure) requests[0]!.reject(new Error('Old request failed'));
+      else requests[0]!.resolve({ isPro: false });
+      assert.equal(await old, pro);
+      assert.equal(await shared, pro);
+      assert.equal(billing.status.value?.isPro, true);
+      assert.equal(billing.error.value, null);
+      assert.equal(billing.isLoading.value, false);
+    }
+    const oldAccount = billing.fetchStatus();
+    await Promise.resolve();
+    user.value = { id: 'other' };
+    const newAccount = billing.fetchStatus();
+    await Promise.resolve();
+    requests.at(-2)!.resolve({ isPro: true });
+    await assert.rejects(oldAccount, /signed-in account changed/);
+    assert.equal(billing.isLoading.value, true);
+    requests.at(-1)!.resolve({ isPro: false });
+    await newAccount;
+    assert.equal(billing.status.value?.isPro, false);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
+test('multipart requests use the app transport for reservations, parts and QR capability paths', async () => {
+  const globals = globalThis as any;
+  const previous = globals.useAppApi;
+  const calls: Array<{ path: string; options: any }> = [];
+  const prefix = 'users/u/media/media-one';
+  globals.useAppApi = () => ({ fetchApi: async (path: string, options: any) => {
+    calls.push({ path, options });
+    if (path.endsWith('/reservations')) return { id: 'reservation-one' };
+    if (path.includes('/create/')) return { pathname: `${prefix}/original.jpg`, uploadId: 'upload-one' };
+    if (path.includes('/upload/')) return { etag: 'part-one' };
+    if (path.includes('/complete/')) return { pathname: `${prefix}/original.jpg` };
+    throw new Error('Unexpected request');
+  } });
+  try {
+    const createUploader = useAppMultipartUpload({ blobProvider: 'r2', billingPaywall: { handleMutationError: () => undefined } });
+    for (const baseURL of ['/api/media/blob', '/api/media/upload-session/capability/blob']) {
+      calls.length = 0;
+      const uploader = createUploader(baseURL, {
+        prefix, fetchOptions: { headers: { 'x-test': 'preserved' }, query: { test: 'preserved' } }
+      });
+      const file = Object.assign(new Blob(['media'], { type: 'image/jpeg' }), { name: 'original.jpg' }) as File;
+      assert.equal((await uploader(file).completed)?.pathname, `${prefix}/original.jpg`);
+      assert.equal(calls[0]!.path, baseURL.replace(/\/blob$/, '/reservations'));
+      assert.equal(calls[1]!.path, `${baseURL}/create/${prefix}/original.jpg`);
+      for (const call of calls) {
+        assert.equal(call.options.retry, 0);
+        assert.equal(call.options.headers.get('x-test'), 'preserved');
+        assert.equal(call.options.query.test, 'preserved');
+      }
+      assert.equal(calls[1]!.options.headers.get('x-nuxthub-file-content-type'), 'image/jpeg');
+    }
+  } finally { globals.useAppApi = previous; }
+});
+
 test('multipart completion preserves quota errors, invokes billing recovery and cleans up', async () => {
   const quotaError = { response: { status: 409, _data: { data: {
     code: 'quota_exceeded', resource: 'storage_bytes', message: 'Storage allowance reached.'
@@ -1284,11 +1381,66 @@ test('reservation cannot charge more than available bytes; unused cancellation i
       contentType: canceled.contentType!,
       allowedPathnames: [canceled.pathname]
     });
-    assert.equal(retried.id, id);
+    assert.notEqual(retried.id, id);
+    await cancelMediaUploadReservation('u', id);
     assert.deepEqual(
-      await getMediaUploadReservation('u', id).then(row => [row?.status, row?.uploadId, row?.acceptedBytes]),
+      await getMediaUploadReservation('u', retried.id).then(row => [row?.status, row?.uploadId, row?.acceptedBytes]),
       ['active', null, 0]
     );
+  } finally { db.close(); }
+});
+
+test('concurrent reservation retries enforce quota atomically and preserve the losing allocation', async () => {
+  const db = await setup();
+  try {
+    const reserve = (mediaId: string) => createMediaUploadReservation({
+      userId: 'u', mediaId, expectedBytes: 150_000_000,
+      contentType: 'video/mp4', allowedPathnames: [`users/u/media/${mediaId}/original.mp4`]
+    });
+    const old = [];
+    for (const name of ['retry-one', 'retry-two']) {
+      const reservation = await reserve(name);
+      await cancelMediaUploadReservation('u', reservation.id);
+      old.push(reservation);
+    }
+    const results = await Promise.allSettled([reserve('retry-one'), reserve('retry-two')]);
+    assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+    const losingIndex = results.findIndex(result => result.status === 'rejected');
+    const failure = results[losingIndex] as PromiseRejectedResult;
+    assert.equal(failure.reason.data?.code, 'quota_exceeded');
+    assert.equal((await getMediaUploadReservation('u', old[losingIndex]!.id))?.status, 'canceled');
+    const charged = await db.client.execute("SELECT sum(expected_bytes) AS bytes FROM media_upload_reservations WHERE status='active'");
+    assert.equal(Number(charged.rows[0]!.bytes), 150_000_000);
+  } finally { db.close(); }
+});
+
+test('remote D1 batches preserve quota and conflict signals without returning query content', async () => {
+  await assert.rejects(validateRemoteD1BatchResponse({
+    success: false, errors: [{ message: 'quota_exceeded:storage_bytes: SQL omitted' }]
+  }, 2), (error: Error) => error.message.endsWith('quota_exceeded:storage_bytes'));
+  await assert.rejects(validateRemoteD1BatchResponse({
+    success: true, result: [{ success: true }, { success: false, error: 'UNIQUE constraint failed: private query' }]
+  }, 2), (error: Error) => error.message.endsWith('UNIQUE constraint failed'));
+});
+
+test('reservation retries wait for unresolved storage writes before reusing a path', async () => {
+  const db = await setup();
+  try {
+    const args = {
+      userId: 'u', mediaId: 'retry-pending', expectedBytes: 100,
+      contentType: 'image/jpeg', allowedPathnames: ['users/u/media/retry-pending/original.jpg']
+    };
+    const old = await createMediaUploadReservation(args);
+    await cancelMediaUploadReservation('u', old.id);
+    await db.client.execute({
+      sql: `INSERT INTO account_storage_producers
+        (id,user_id,pathname,operation,state,started_at,deadline_at) VALUES (?,?,?,'create','uncertain',?,?)`,
+      args: ['producer', 'u', old.pathname, new Date().toISOString(), new Date(Date.now() + 60_000).toISOString()]
+    });
+    await assert.rejects(createMediaUploadReservation(args), (error: any) => error.statusCode === 409);
+    assert.equal((await getMediaUploadReservation('u', old.id))?.status, 'canceled');
+    await db.client.execute("DELETE FROM account_storage_producers WHERE id='producer'");
+    assert.notEqual((await createMediaUploadReservation(args)).id, old.id);
   } finally { db.close(); }
 });
 
