@@ -2,7 +2,7 @@
 import { appIcons } from '~/utils/appIcons'
 import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
-import { HABIT_RESOLUTION_FILL_MS, HABIT_RESOLUTION_HANDOFF_MS, type HabitResolutionMotion } from '~/types/habitMotion';
+import { HABIT_RESOLUTION_FILL_MS, HABIT_RESOLUTION_TIMEOUT_MS, HABIT_RESOLUTION_MOVE_MS, type HabitResolutionMotion } from '~/types/habitMotion';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
 type DisplayHabitItem = HomeHabitSummaryItem & {
@@ -122,13 +122,13 @@ watch(
   ([dueTodayCount, inProgressCount, completedCount, behindCount]) => {
     const next: Record<SectionKey, boolean> = {
       ...expanded.value,
-      'due-today': dueTodayCount > 0 ? expanded.value['due-today'] : false,
-      'in-progress': inProgressCount > 0 ? expanded.value['in-progress'] : false,
-      completed: completedCount > 0 ? expanded.value.completed : false,
-      'behind': behindCount > 0 ? expanded.value.behind : false
     };
 
-    const anyExpanded = next['due-today'] || next['in-progress'] || next.completed || next.behind;
+    // Preserve empty source grids until their last card has finished leaving.
+    const anyExpanded = (dueTodayCount > 0 && next['due-today'])
+      || (inProgressCount > 0 && next['in-progress'])
+      || (completedCount > 0 && next.completed)
+      || (behindCount > 0 && next.behind);
     if (!anyExpanded) {
       if (dueTodayCount > 0) next['due-today'] = true;
       else if (inProgressCount > 0) next['in-progress'] = true;
@@ -222,7 +222,7 @@ watch(
 
       const timeoutId = setTimeout(() => {
         clearCompletionTransition(completedItem.habitId);
-      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
+      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_TIMEOUT_MS);
       completionTimeouts.set(completedItem.habitId, timeoutId);
     }
 
@@ -249,7 +249,7 @@ watch(
 
       const timeoutId = setTimeout(() => {
         clearCompletionTransition(behindItem.habitId);
-      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
+      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_TIMEOUT_MS);
       completionTimeouts.set(behindItem.habitId, timeoutId);
     }
 
@@ -265,7 +265,7 @@ watch(
       usedResolutionTokens.set(latest.habitId, animationToken);
       const timeoutId = setTimeout(() => {
         clearInlineTransition(latest.habitId);
-      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
+      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_TIMEOUT_MS);
       completionTimeouts.set(latest.habitId, timeoutId);
     }
 
@@ -360,11 +360,12 @@ const semanticResolutionMotionFor = (item: HomeHabitSummaryItem | DisplayHabitIt
 const progressFillStyle = (item: HomeHabitSummaryItem | DisplayHabitItem) => {
   const motion = resolutionMotionFor(item);
   const target = item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100);
+  const from = motion && motion.fromProgress > 0 ? Math.max(8, Math.min(100, motion.fromProgress)) : 0;
   return {
     width: `${target}%`,
     ...(motion
       ? {
-          '--habit-resolution-fill-from': `${Math.max(0, Math.min(100, motion.fromProgress))}%`,
+          '--habit-resolution-fill-from': `${from}%`,
           '--habit-resolution-fill-to': `${target}%`,
           '--habit-resolution-fill-duration': `${HABIT_RESOLUTION_FILL_MS}ms`
         }
@@ -454,7 +455,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
       </div>
     </div>
 
-    <div v-else class="-mt-3">
+    <div v-else class="-mt-3" :style="{ '--habit-resolution-move-duration': `${HABIT_RESOLUTION_MOVE_MS}ms` }">
       <section
         v-for="section in renderedSections"
         :key="section.key"
@@ -489,7 +490,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           </span>
         </button>
 
-        <div v-if="section.renderCount > 0 && isSectionExpanded(section.key)" :class="props.showStatusFilters ? 'pt-1.5' : ''">
+        <div v-if="isSectionExpanded(section.key)" :class="props.showStatusFilters && section.renderCount > 0 ? 'pt-1.5' : ''">
             <TransitionGroup
               tag="div"
               class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4"
@@ -533,7 +534,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                         class="absolute inset-y-0 left-0 rounded-full"
                         :class="[progressFillClass(item), { 'home-habit-progress-fill--feedback': resolutionMotionFor(item) }]"
                         :style="progressFillStyle(item)"
-                        @animationend="resolutionMotionFor(item)?.outcome === 'progress' && finishResolution(item.habitId, resolutionMotionFor(item)!.token)"
+                        @animationend="$event.animationName.startsWith('homeHabitResolutionFill') && resolutionMotionFor(item)?.outcome === 'progress' && finishResolution(item.habitId, resolutionMotionFor(item)!.token)"
                       />
                     </div>
 
@@ -556,7 +557,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 
 <style scoped>
 .home-habit-progress-fill--feedback {
-  animation: homeHabitResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.4,0,.2,1) both;
+  animation: homeHabitResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.45,0,.55,1) both;
 }
 
 @keyframes homeHabitResolutionFill {
@@ -566,7 +567,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 .v-move,
 .v-enter-active,
 .v-leave-active {
-  transition: opacity 500ms ease, transform 500ms cubic-bezier(.4,0,.2,1);
+  transition: opacity var(--habit-resolution-move-duration) ease, transform var(--habit-resolution-move-duration) cubic-bezier(.45,0,.55,1);
 }
 
 .v-enter-from {

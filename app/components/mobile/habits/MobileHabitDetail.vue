@@ -5,7 +5,7 @@ import type { HabitCardSummary, HabitHistoryItem } from '~/components/habits/hab
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText'
 import {
   HABIT_RESOLUTION_FILL_MS,
-  HABIT_RESOLUTION_HANDOFF_MS,
+  HABIT_RESOLUTION_TIMEOUT_MS,
   type HabitResolutionMotion
 } from '~/types/habitMotion'
 
@@ -346,13 +346,14 @@ watch(
     fillFeedback.value = motion
     resolutionFeedback.value = null
     void nextTick(() => {
+      if (!open.value || props.summary?.habit.id !== habitId || fillFeedback.value?.token !== motion.token) return
       resolutionFeedback.value = motion.outcome === 'progress' ? null : motion.outcome
       if (motion.outcome === 'completed') void haptics.success()
       if (resolutionFeedbackTimer) clearTimeout(resolutionFeedbackTimer)
       resolutionFeedbackTimer = setTimeout(() => {
         resolutionFeedback.value = null
         fillFeedback.value = null
-      }, HABIT_RESOLUTION_HANDOFF_MS)
+      }, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : HABIT_RESOLUTION_TIMEOUT_MS)
     })
   },
   { flush: 'pre' }
@@ -372,6 +373,14 @@ watch(open, value => {
 onBeforeUnmount(() => {
   if (resolutionFeedbackTimer) clearTimeout(resolutionFeedbackTimer)
 })
+
+function finishResolutionFeedback(token: number) {
+  if (fillFeedback.value?.token !== token) return
+  if (resolutionFeedbackTimer) clearTimeout(resolutionFeedbackTimer)
+  resolutionFeedbackTimer = null
+  resolutionFeedback.value = null
+  fillFeedback.value = null
+}
 </script>
 
 <template>
@@ -440,7 +449,7 @@ onBeforeUnmount(() => {
         :data-tone="heldTideTone ?? selectedProgress.ring.tone"
       >
         <div :key="fillFeedback?.token ?? 0" class="mobile-habit-detail-tide" :class="{ 'mobile-habit-detail-tide--feedback': fillFeedback }" :style="tideFillStyle" aria-hidden="true" />
-        <HabitResolutionOutline v-if="fillFeedback && resolutionFeedback" :motion="fillFeedback" />
+        <HabitResolutionOutline v-if="fillFeedback && resolutionFeedback" :motion="fillFeedback" @finished="finishResolutionFeedback" />
         <component :is="example ? 'div' : 'button'" :type="example ? undefined : 'button'" class="mobile-habit-detail-metric" :class="example ? 'pointer-events-none' : undefined" :data-size="metricSize" :role="example ? 'img' : undefined" :aria-label="metricAriaLabel" @click="logSelected">
           <span class="mobile-habit-detail-metric-line">
             <strong class="mobile-habit-detail-metric-actual">{{ selectedActualLabel }}</strong>
