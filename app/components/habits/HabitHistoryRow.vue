@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { HabitHistoryItem, HabitHistoryVisual } from '~/components/habits/habitCardModels';
 import { habitHistoryWindow } from '~/utils/habitHistoryNavigation';
-import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 
 const props = withDefaults(defineProps<{
   items: HabitHistoryItem[];
@@ -12,9 +11,6 @@ const props = withDefaults(defineProps<{
   variant?: HabitHistoryVisual;
   interactive?: boolean;
   showDivider?: boolean;
-  navigation?: boolean;
-  canMoveOlder?: boolean;
-  canMoveNewer?: boolean;
   loading?: boolean;
   error?: string | null;
 }>(), {
@@ -26,8 +22,6 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   select: [key: string];
-  previous: [];
-  next: [];
 }>();
 
 const displayLabel = computed(() => {
@@ -38,11 +32,6 @@ const displayLabel = computed(() => {
 const MAX_BARS = 7;
 const visibleItems = computed(() => habitHistoryWindow(props.items, props.selectedKey, MAX_BARS));
 const compactHistory = computed(() => visibleItems.value.length < MAX_BARS);
-const visibleRangeLabel = computed(() => {
-  const first = visibleItems.value[0];
-  const last = visibleItems.value.at(-1);
-  return first && last ? formatHabitPeriodLabel(first.startDate, last.endDate) : '';
-});
 
 const barItems = computed(() => {
   if (props.variant !== 'bars') return [];
@@ -168,25 +157,10 @@ function selectItem(key: string) {
 <template>
   <div
     class="pt-2"
+    :aria-busy="loading || undefined"
     :class="showDivider ? 'border-t border-[color:var(--habit-history-divider)]' : ''"
   >
-    <div v-if="navigation" class="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-      <span class="text-[10px] text-muted">{{ visibleRangeLabel }}</span>
-      <div class="flex shrink-0 items-center gap-1">
-        <UButton
-          :icon="loading ? 'i-lucide-circle-dashed' : 'i-lucide-chevron-left'"
-          :ui="{ leadingIcon: loading ? 'animate-[spin_0.8s_linear_infinite]' : '' }"
-          color="neutral" variant="ghost" size="xs"
-          :disabled="!canMoveOlder || loading"
-          :aria-label="error ? 'Retry loading earlier periods' : 'Earlier period'"
-          @click.stop="emit('previous')"
-        />
-        <UButton icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="xs"
-          :disabled="!canMoveNewer" aria-label="Later period" @click.stop="emit('next')"
-        />
-      </div>
-    </div>
-    <p v-if="error" role="status" class="mb-2 text-xs text-error">Could not load earlier periods. Try again.</p>
+    <p v-if="error" role="status" class="mb-2 text-xs text-error">Could not load earlier periods. Press left arrow to retry.</p>
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
         <p class="text-[10px] font-semibold leading-none tracking-[0.08em] text-muted normal-case">

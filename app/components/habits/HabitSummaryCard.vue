@@ -197,10 +197,6 @@ const defaultHistoryKey = computed(() => {
 });
 
 const resolvedHistoryKey = computed(() => selectedHistoryKey.value ?? defaultHistoryKey.value);
-const canMoveOlder = computed(() => Boolean(
-  adjacentHabitHistoryKey(props.summary.historyItems, resolvedHistoryKey.value, -1) || props.summary.historyHasMore
-));
-const canMoveNewer = computed(() => Boolean(adjacentHabitHistoryKey(props.summary.historyItems, resolvedHistoryKey.value, 1)));
 
 const activeHistoryItem = computed(() => (
   resolvedHistoryKey.value
@@ -671,7 +667,7 @@ const activeSingleDayChipClass = computed(() => {
     </div>
 
 	    <article
-        class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary"
+        class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col outline-none"
         :tabindex="example ? undefined : 0"
         :aria-label="`${summary.title}. Use left and right arrow keys to browse periods.`"
         @keydown="onHistoryKeydown"
@@ -1022,14 +1018,9 @@ const activeSingleDayChipClass = computed(() => {
           :variant="summary.historyVisual"
           interactive
           :show-divider="false"
-          :can-move-older="!example && canMoveOlder"
-          :can-move-newer="!example && canMoveNewer"
           :loading="historyLoading"
           :error="historyError"
-          :navigation="!example"
           @select="selectHistory"
-          @previous="moveHistory(-1)"
-          @next="moveHistory(1)"
         />
       </div>
     </article>
