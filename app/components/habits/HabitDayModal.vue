@@ -63,7 +63,10 @@ function focusWebEntry(event: Event) {
     const field = webEntryForm.value?.querySelector<HTMLInputElement>('input:not(:disabled)');
     const target = field ?? webEntryForm.value?.querySelector<HTMLElement>('button[aria-pressed="true"], button');
     target?.focus({ preventScroll: true });
-    field?.select();
+    // Text/time inputs support caret positioning; native number inputs do not.
+    if (field && field.selectionStart !== null) {
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
   });
 }
 
