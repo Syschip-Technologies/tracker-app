@@ -16,10 +16,10 @@ export type HabitLogMutationEvent = {
 
 export type HabitLogIdleEvent = Pick<HabitLogMutationEvent, 'habitId' | 'dateKey'>
 
-export const HABIT_RESOLUTION_FILL_MS = 1100
-export const HABIT_RESOLUTION_OUTLINE_DELAY_MS = HABIT_RESOLUTION_FILL_MS + 100
-export const HABIT_RESOLUTION_OUTLINE_MS = 1000
-export const HABIT_RESOLUTION_MOVE_MS = 550
+export const HABIT_RESOLUTION_FILL_MS = 660
+export const HABIT_RESOLUTION_OUTLINE_DELAY_MS = HABIT_RESOLUTION_FILL_MS + 60
+export const HABIT_RESOLUTION_OUTLINE_MS = 600
+export const HABIT_RESOLUTION_MOVE_MS = 330
 export const HABIT_RESOLUTION_HANDOFF_MS = HABIT_RESOLUTION_OUTLINE_DELAY_MS + HABIT_RESOLUTION_OUTLINE_MS + 80
 // Fallback only: allow the browser to paint/start CSS before a timer can cut it off.
 export const HABIT_RESOLUTION_TIMEOUT_MS = HABIT_RESOLUTION_HANDOFF_MS + 250
@@ -31,7 +31,7 @@ export const MOBILE_HABIT_DETAIL_FILL_MS = 650
 export const MOBILE_HABIT_RESOLUTION_MOVE_MS = 260
 
 export function getHabitResolutionTiming(mobile = false, fillMs = mobile ? MOBILE_HABIT_RESOLUTION_FILL_MS : HABIT_RESOLUTION_FILL_MS) {
-  const outlineDelayMs = fillMs + (mobile ? 50 : 100)
+  const outlineDelayMs = fillMs + (mobile ? 50 : HABIT_RESOLUTION_OUTLINE_DELAY_MS - HABIT_RESOLUTION_FILL_MS)
   const outlineMs = mobile ? 900 : HABIT_RESOLUTION_OUTLINE_MS
   const handoffMs = outlineDelayMs + outlineMs + 80
   return { fillMs, outlineDelayMs, outlineMs, handoffMs, timeoutMs: handoffMs + 250 }
