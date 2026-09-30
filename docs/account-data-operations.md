@@ -15,6 +15,17 @@ Account deletion uses a typed email OTP. Configure the Supabase email template u
 
 Feature switches stop accepting new work only. Scheduled processing and authenticated status/download handling continue so disabling a switch cannot strand accepted jobs.
 
+### Temporary export UI hold and re-enablement
+
+`NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED=false` is the default in Nuxt and both Wrangler configs. Web and mobile show **Export is coming soon**, retaining the existing export/status/retry/download interface behind that flag. The held interface does not request status, poll, or submit exports. Account deletion remains separate and its copy does not direct users to an unavailable export. This is a presentation switch, not an authorization boundary; existing backend gates and authenticated APIs retain their semantics, and accepted exports/cleanup continue.
+
+To release export later:
+
+1. Enable **Workers Paid**, independently of R2 billing. Deploy current code and the checked-in 30,000 ms CPU limit; verify the deployed settings and minute cron instead of assuming a local config applies to the live Worker. No database migration is required for these processing optimizations.
+2. Configure the existing `ACCOUNT_DATA_OPERATIONS_SECRET` operator secret if absent. Inspect the active job with the restricted diagnostic, including `progressAt` and `leaseExpiresAt`. Let live leases expire normally; continue from committed parts rather than deleting/recreating jobs. Old exports that have expired or failed need the existing retry path.
+3. Qualify one representative original-media export: reach READY, validate ZIP integrity and original bytes, and confirm the cron no longer reports `exceededCpu`. Reconcile any unresolved producer obligations from the previously terminated workers using the recovery procedure below; never clear them just by age. Preserve lifecycle fences and unrelated-account data.
+4. Keep `NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED=true` and D1 `account_runtime_state.export_requests_enabled=1` in the target environment. Then set `NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED=true` in its Wrangler vars and build environment and redeploy. Set the same public flag when rebuilding bundled Capacitor apps. A flag change does not update an already shipped native bundle. The preserved UI resumes normal status, retry and authenticated downloads without code removal or redesign.
+
 Deploy guard-aware API and worker code everywhere before enabling deletion acceptance. Older workers must not remain able to commit uploads, imports, extraction results, reminders, billing projections, or other user-scoped writes after `account_lifecycle` becomes `deleting`.
 
 ## D1 Time Travel and restore safety
@@ -59,6 +70,8 @@ Use `Authorization: Bearer <ACCOUNT_DATA_OPERATIONS_SECRET>` with exact UUIDs on
 Investigate `auth_cleanup_failed`, `storage_cleanup_failed`, `billing_cleanup_failed`, `completion_verification_failed` or `cleanup_failed` at the responsible provider first. A billing alias conflict requires confirming the identity is genuinely owned by another active account before using the explicit preserve resolution. Never reactivate the D1 lifecycle to work around cleanup. Export failures shown to users are similarly sanitized; inspect internal D1 checkpoints and R2 state without logging archive content or object payloads.
 
 Archive assembly reads keyset pages from durable generation, entry, staged-fragment and media-pin records. Staged paths include the producing lease, while committed rows retain that exact immutable source. Durable multipart part records are the resume checkpoint; a restarted worker does not depend on process memory or splice generations. `progress_at` advances only with committed capture/checksum/plan/part progress. A generation fails after 24 hours without progress or at its absolute seven-day scratch deadline. The implementation rejects more than 100,000 staged artifacts or ZIP entries and any archive that cannot fit within R2's 10,000-part, 5-GiB-part and 5-TiB-object limits with `archive_platform_limit`; operators must not bypass those bounds manually.
+
+The minute cron drains up to eight durable export slices, stopping admission of new work after 20 seconds and after a failed slice. Each slice is independently claimed and released in due order; failures retain normal backoff. Snapshot/plan steps and multipart parts check the shared deadline before starting new work. The budget does not cancel an in-flight storage operation or interrupt a durable checkpoint. A small account can traverse capture, checksums, planning, ZIP assembly and publication in one cron invocation instead of waiting one minute per phase. Large accounts remain resumable and bounded. Journal, story and media relationship queries are grouped per keyset page while preserving account scoping and ordering.
 
 ## Human release qualification
 

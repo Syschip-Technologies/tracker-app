@@ -19,7 +19,7 @@ export async function runScheduledMinute(scheduledAt = new Date()) {
     await Promise.all([
       policy,
       work.deletion && isolated('deletion', async () => (await import('./accountDeletionJobs')).processOneAccountDeletionJob()),
-      work.exports && isolated('exports', async () => (await import('./accountExportJobs')).processOneAccountExportJob()),
+      work.exports && isolated('exports', async () => (await import('./accountExportJobs')).processAccountExportJobs()),
       work.media && isolated('media', async () => (await import('./mediaCleanup')).runMediaCleanupSweep(20)),
       (async () => {
         await policy;

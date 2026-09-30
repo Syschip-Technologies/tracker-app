@@ -68,7 +68,7 @@ const exportProgressPercent = computed(() => {
 type ExportStatusTone = 'neutral' | 'primary' | 'success' | 'warning' | 'error'
 type ExportStatusPresentation = {
   title: string
-  description: string
+  description?: string
   icon: string
   tone: ExportStatusTone
   busy?: boolean
@@ -230,7 +230,7 @@ const resendCode = async () => {
 const schedulePoll = () => {
   if (pollTimer) clearTimeout(pollTimer)
   pollTimer = null
-  if (disposed || !props.open || !exportInProgress.value || !import.meta.client) return
+  if (disposed || !props.open || !account.exportsUiEnabled.value || !exportInProgress.value || !import.meta.client) return
   pollTimer = setTimeout(async () => {
     pollTimer = null
     if (disposed || !props.open) return
@@ -243,7 +243,7 @@ const schedulePoll = () => {
 const handleVisibilityChange = () => {
   if (document.visibilityState === 'visible') {
     pollDelayMs = 5000
-    if (props.open && !account.busy.value) void account.refresh()
+    if (account.exportsUiEnabled.value && props.open && !account.busy.value) void account.refresh()
   }
   schedulePoll()
 }
@@ -263,12 +263,13 @@ watch(
 )
 
 onMounted(async () => {
+  if (!account.exportsUiEnabled.value) return
   document.addEventListener('visibilitychange', handleVisibilityChange)
   if (isNative.value) {
     const { App } = await import('@capacitor/app')
     if (disposed) return
     const listener = await App.addListener('appStateChange', ({ isActive }) => {
-      if (!disposed && isActive && props.open && !account.busy.value) void account.refresh()
+      if (!disposed && account.exportsUiEnabled.value && isActive && props.open && !account.busy.value) void account.refresh()
     })
     if (disposed) await listener.remove()
     else appStateListener = listener
@@ -337,7 +338,16 @@ onBeforeUnmount(() => {
         : 'max-w-2xl space-y-6 px-5 py-5 sm:px-6 sm:py-6'"
     >
       <template v-if="view === 'export'">
-        <div class="@container">
+        <section v-if="!account.exportsUiEnabled.value" class="flex items-start gap-3 rounded-lg border border-default/60 bg-elevated/40 p-4 sm:p-5" aria-labelledby="account-export-coming-soon-title">
+          <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
+          </div>
+          <div class="min-w-0">
+            <h3 id="account-export-coming-soon-title" class="font-display text-base font-semibold text-highlighted">Export is coming soon</h3>
+            <p class="mt-1 text-sm leading-relaxed text-muted">Download a private copy of your journal, habits, life story, and original media. We’re getting this ready for you.</p>
+          </div>
+        </section>
+        <div v-else class="@container">
           <div class="grid grid-cols-1 gap-y-6 @lg:grid-cols-[minmax(0,1fr)_auto] @lg:gap-x-6">
             <section class="col-span-full grid grid-cols-subgrid items-center gap-y-4" aria-labelledby="account-export-title">
               <div class="flex items-start gap-3">
@@ -480,7 +490,8 @@ onBeforeUnmount(() => {
 
           <div class="flex items-start gap-3 rounded-lg bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
             <UIcon name="i-lucide-download" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <p v-if="exportInProgress">Wait for your export and download it first. Deletion cancels unfinished exports.</p>
+            <p v-if="!account.exportsUiEnabled.value">Export is not available yet. Only delete your account if you no longer need your saved data.</p>
+            <p v-else-if="exportInProgress">Wait for your export and download it first. Deletion cancels unfinished exports.</p>
             <p v-else-if="exportAvailable">Download your export first. Deletion disables its download links.</p>
             <p v-else>Export your data first if you want to keep a copy.</p>
           </div>
