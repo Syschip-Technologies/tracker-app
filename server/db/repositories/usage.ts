@@ -204,43 +204,10 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
     if (!reusable) {
       throw createError({ statusCode: 409, statusMessage: 'This media pathname has already been allocated' });
     }
-    await db.update(mediaUploadReservations).set({
-      batchId: args.batchId ?? null,
-      expectedBytes: args.expectedBytes,
-      acceptedBytes: 0,
-      allowedPathnames: JSON.stringify([pathname]),
-      status: 'active',
-      uploadId: null,
-      partsJson: '{}',
-      leaseExpiresAt,
-      absoluteExpiresAt,
-      lastActivityAt: now,
-      revision: existingReservation.revision + 1,
-      updatedAt: now
-    }).where(and(
-      eq(mediaUploadReservations.id, existingReservation.id),
-      eq(mediaUploadReservations.revision, existingReservation.revision),
-      or(
-        eq(mediaUploadReservations.status, 'canceled'),
-        eq(mediaUploadReservations.status, 'completed')
-      )
-    )).run();
-    for (const delay of RESERVATION_VISIBILITY_DELAYS_MS) {
-      if (delay) await wait(delay);
-      const reactivated = await getMediaUploadReservation(args.userId, existingReservation.id);
-      if (reactivated?.status === 'active'
-        && reactivated.revision === existingReservation.revision + 1
-        && reactivated.expectedBytes === args.expectedBytes
-        && reactivated.uploadId === null) {
-        return { id: reactivated.id, pathname, leaseExpiresAt, absoluteExpiresAt, expectedBytes: args.expectedBytes };
-      }
-      if (reactivated?.revision && reactivated.revision > existingReservation.revision + 1) break;
-    }
-    throw createError({ statusCode: 409, statusMessage: 'This media upload is already being retried' });
   }
 
   try {
-    await db.insert(mediaUploadReservations).values({
+    const insert = db.insert(mediaUploadReservations).values({
       id: reservationId,
       userId: args.userId,
       batchId: args.batchId ?? null,
@@ -258,7 +225,25 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
       lastActivityAt: now,
       createdAt: now,
       updatedAt: now
-    }).run();
+    });
+    if (existingReservation) {
+      // A retry is a new allocation: INSERT reapplies the atomic quota/accounting
+      // guards, and a new ID fences off delayed cancellation of the old upload.
+      // If cleanup or another retry wins, uniqueness rejects the insert and the
+      // batch rolls back. Never reuse a path while an old storage write can settle.
+      await executeD1Batch([
+        {
+          sql: `DELETE FROM media_upload_reservations
+            WHERE id=? AND user_id=? AND revision=? AND status IN ('canceled','completed')
+              AND NOT EXISTS (SELECT 1 FROM media_storage_objects WHERE pathname=?)
+              AND NOT EXISTS (SELECT 1 FROM account_storage_producers WHERE pathname=?)`,
+          params: [existingReservation.id, args.userId, existingReservation.revision, pathname, pathname]
+        },
+        insert.toSQL()
+      ]);
+    } else {
+      await insert.run();
+    }
   } catch (error) {
     const message = String((error as any)?.message || '');
     if (message.includes('UNIQUE') || message.includes('unique')) {

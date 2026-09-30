@@ -26,11 +26,18 @@ export async function runNativeD1Batch(binding: D1BindingLike, statements: D1Bat
 
 export async function validateRemoteD1BatchResponse(response: any, expectedCount: number) {
   const { errors, success, result } = response ?? {};
+  const failure = (detail: unknown) => {
+    // Preserve domain constraint signals, not SQL or bound user data.
+    const constraint = String(detail ?? '').match(
+      /quota_exceeded:(?:storage_bytes|story_items|active_habits|reminder_schedules)|media_accounting_pending|account_inactive|UNIQUE constraint failed/i
+    )?.[0];
+    return new Error(`[db] D1 HTTP batch failed${constraint ? `: ${constraint}` : ''}`);
+  };
   if (errors?.length > 0 || !success || !Array.isArray(result) || result.length !== expectedCount) {
-    throw new Error('[db] D1 HTTP batch failed');
+    throw failure(errors?.[0]?.message);
   }
   for (const item of result) {
-    if (!item?.success) throw new Error('[db] D1 HTTP batch statement failed');
+    if (!item?.success) throw failure(item?.error ?? item?.errors?.[0]?.message);
   }
   return result;
 }
