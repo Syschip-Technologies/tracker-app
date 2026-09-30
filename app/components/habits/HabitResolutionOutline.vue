@@ -17,7 +17,10 @@ const timingStyle = {
 } as CSSProperties
 
 function finish(event: AnimationEvent) {
-  if (event.animationName === 'habitResolutionLifetime') emit('finished', props.motion.token)
+  // Scoped CSS suffixes keyframe names; the pseudo-element also bubbles events.
+  if (event.target === event.currentTarget && event.animationName.startsWith('habitResolutionLifetime')) {
+    emit('finished', props.motion.token)
+  }
 }
 </script>
 
@@ -53,7 +56,7 @@ function finish(event: AnimationEvent) {
   border: 1px solid var(--habit-resolution-color);
   border-radius: inherit;
   opacity: 0;
-  animation: habitResolutionOutline var(--habit-resolution-outline-duration) cubic-bezier(.2,.8,.2,1) var(--habit-resolution-outline-delay) both;
+  animation: habitResolutionOutline var(--habit-resolution-outline-duration) linear var(--habit-resolution-outline-delay) both;
 }
 
 @keyframes habitResolutionLifetime {

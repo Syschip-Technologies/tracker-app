@@ -437,7 +437,7 @@ const cardFillStyle = computed(() => {
 
 function finishResolution(event: AnimationEvent) {
   const motion = activeResolutionMotion.value;
-  if (!motion || event.animationName !== 'habitCardResolutionFill' || motion.outcome !== 'progress') return;
+  if (!motion || !event.animationName.startsWith('habitCardResolutionFill') || motion.outcome !== 'progress') return;
   emit('resolutionFinished', motion.token);
 }
 
@@ -1033,7 +1033,7 @@ const activeSingleDayChipClass = computed(() => {
 }
 
 .habit-card-fill--feedback {
-  animation: habitCardResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.4,0,.2,1) both;
+  animation: habitCardResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.45,0,.55,1) both;
 }
 
 @keyframes habitCardResolutionFill {

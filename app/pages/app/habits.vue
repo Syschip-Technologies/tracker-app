@@ -23,7 +23,8 @@ import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
 import {
   createHabitResolutionMotion,
-  HABIT_RESOLUTION_HANDOFF_MS,
+  HABIT_RESOLUTION_TIMEOUT_MS,
+  HABIT_RESOLUTION_MOVE_MS,
   type HabitLogIdleEvent,
   type HabitLogMutationEvent,
   type HabitResolutionMotion,
@@ -82,6 +83,7 @@ const mobileHabitLogOverlayVisible = ref(false);
 const modalHabit = ref<Habit | null>(null);
 const modalDate = ref<string | null>(null);
 const modalResolutionBaseline = ref<HabitCardSummary | null>(null);
+const webHabitLogOverlayVisible = ref(false);
 const habitResolutionMotions = ref<Record<string, HabitResolutionMotion>>({});
 const webHabitResolutionTransitions = ref<Record<string, {
   card: HabitCardSummary
@@ -92,6 +94,7 @@ const webHabitResolutionTransitions = ref<Record<string, {
 const webHabitResolutionTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const habitResolutionGate = useHabitResolutionSaveGate(releaseHabitResolution, () => {
   mobileHabitLogOverlayVisible.value = false
+  webHabitLogOverlayVisible.value = false
 });
 const chartOpen = ref(false);
 const chartHabit = ref<Habit | null>(null);
@@ -1253,6 +1256,9 @@ const snapshotCards = computed(() => {
 });
 
 const displayedSnapshotCards = computed(() => snapshotCards.value.map((card) => {
+  if (webHabitLogOverlayVisible.value && modalResolutionBaseline.value?.habit.id === card.habit.id) {
+    return modalResolutionBaseline.value;
+  }
   const transition = webHabitResolutionTransitions.value[card.habit.id];
   return transition ? { ...transition.card, sectionKey: transition.sourceSection } : card;
 }));
@@ -1260,7 +1266,7 @@ const dueTodayCards = computed(() => displayedSnapshotCards.value.filter((card) 
 const inProgressCards = computed(() => displayedSnapshotCards.value.filter((card) => card.sectionKey === 'in-progress'));
 const completedCards = computed(() => displayedSnapshotCards.value.filter((card) => card.sectionKey === 'completed'));
 const behindCards = computed(() => displayedSnapshotCards.value.filter((card) => card.sectionKey === 'behind'));
-const flatCards = computed(() => cards.value);
+const flatCards = computed(() => displayedSnapshotCards.value.filter(card => !isExampleHabit(card.habit)));
 
 const sectionCards = computed(() => ([
   { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, cards: dueTodayCards.value },
@@ -1524,6 +1530,7 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
     modalHabit.value = habit;
     modalDate.value = dateKey;
     habitResolutionGate.begin({ habitId, dateKey });
+    webHabitLogOverlayVisible.value = !useMobileShell.value;
     mobileHabitLogOverlayVisible.value = useMobileShell.value;
     modalOpen.value = true;
     if (groupedReminderDate.value) {
@@ -1975,7 +1982,7 @@ function releaseHabitResolution({ habitId, dateKey }: { habitId: string; dateKey
       if (existingTimer) clearTimeout(existingTimer)
       webHabitResolutionTimers.set(habitId, setTimeout(
         () => clearWebHabitResolution(habitId, motion.token),
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : HABIT_RESOLUTION_HANDOFF_MS
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : HABIT_RESOLUTION_TIMEOUT_MS
       ))
     }
   }
@@ -2011,7 +2018,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section>
+  <section :style="{ '--habit-resolution-move-duration': `${HABIT_RESOLUTION_MOVE_MS}ms` }">
     <ClientOnly v-if="useMobileShell">
       <MobileHabitsView
         :sections="mobileSectionCards"
@@ -2317,6 +2324,7 @@ onBeforeUnmount(() => {
         </template>
 
         <template v-else>
+          <TransitionGroup name="habit-sections" tag="div" class="space-y-6">
           <section
             v-for="section in sectionCards"
             :key="section.key"
@@ -2349,7 +2357,7 @@ onBeforeUnmount(() => {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" :class="habitCardGridClassFor(section.cards?.length || 0)">
+            <TransitionGroup v-if="isSectionExpanded(section.key)" name="habit-grid" tag="div" :class="habitCardGridClassFor(section.cards?.length || 0)">
               <HabitSummaryCard
                 v-for="card in section.cards || []"
                 :key="card.habit.id"
@@ -2370,8 +2378,9 @@ onBeforeUnmount(() => {
                 @archive="queueArchive"
                 @resolution-finished="clearWebHabitResolution(card.habit.id, $event)"
               />
-            </div>
+            </TransitionGroup>
           </section>
+          </TransitionGroup>
         </template>
       </template>
     </div>
@@ -2414,6 +2423,35 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.habit-grid-enter-active,
+.habit-grid-leave-active,
+.habit-sections-enter-active,
+.habit-sections-leave-active {
+  transition: opacity var(--habit-resolution-move-duration) ease, transform var(--habit-resolution-move-duration) cubic-bezier(.45,0,.55,1);
+}
+.habit-grid-move,
+.habit-sections-move {
+  transition: transform var(--habit-resolution-move-duration) cubic-bezier(.45,0,.55,1);
+}
+.habit-grid-enter-from,
+.habit-grid-leave-to,
+.habit-sections-enter-from,
+.habit-sections-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .habit-grid-enter-active,
+  .habit-grid-leave-active,
+  .habit-grid-move,
+  .habit-sections-enter-active,
+  .habit-sections-leave-active,
+  .habit-sections-move { transition: none; }
+  .habit-grid-enter-from,
+  .habit-grid-leave-to,
+  .habit-sections-enter-from,
+  .habit-sections-leave-to { transform: none; }
+}
 @media (min-width: 64rem) {
   .habit-example-helper-card {
     left: calc(50% + 10rem + 2.25rem);

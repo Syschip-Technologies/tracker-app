@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getMobileHabitPieSlicePath } from '~/components/mobile/habits/mobileHabitRowPresentation'
+import { HABIT_RESOLUTION_FILL_MS, habitResolutionFillEase, type HabitResolutionMotion } from '~/types/habitMotion'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -11,6 +12,7 @@ const props = withDefaults(defineProps<{
   resolution?: 'completed' | 'behind'
   previousProgress?: number
   animationToken?: number
+  motion?: HabitResolutionMotion
   density?: 'default' | 'today'
 }>(), {
   progress: 0,
@@ -18,6 +20,7 @@ const props = withDefaults(defineProps<{
   tone: 'neutral',
   density: 'default'
 })
+const emit = defineEmits<{ resolutionFinished: [token: number] }>()
 
 const boundedProgress = computed(() => Math.min(100, Math.max(0, props.progress)))
 const terminalProgress = computed(() => (
@@ -27,11 +30,18 @@ const targetProgress = computed(() => terminalProgress.value ? 100 : boundedProg
 const renderedProgress = ref(targetProgress.value)
 let progressAnimationFrame: number | null = null
 const pieSlicePath = computed(() => getMobileHabitPieSlicePath(renderedProgress.value))
+const showCompletedCheck = computed(() => props.state === 'done' && (!props.animationToken || renderedProgress.value >= 100))
 
 
 watch(
   () => [props.animationToken, props.resolution, props.previousProgress, targetProgress.value] as const,
-  async ([animationToken, _resolution, previousProgress, target]) => {
+  async ([animationToken, _resolution, previousProgress, target], _previous, onCleanup) => {
+    let cancelled = false
+    onCleanup(() => {
+      cancelled = true
+      if (progressAnimationFrame != null) cancelAnimationFrame(progressAnimationFrame)
+      progressAnimationFrame = null
+    })
     if (progressAnimationFrame != null) {
       cancelAnimationFrame(progressAnimationFrame)
       progressAnimationFrame = null
@@ -45,16 +55,20 @@ watch(
       return
     }
     const from = Math.min(100, Math.max(0, previousProgress))
-    const startedAt = performance.now()
-    const duration = props.resolution ? 420 : 320
     renderedProgress.value = from
     await nextTick()
+    if (cancelled) return
+    const startedAt = performance.now()
     const animate = (now: number) => {
-      const elapsed = Math.min(1, (now - startedAt) / duration)
-      const eased = 1 - Math.pow(1 - elapsed, 3)
+      if (cancelled) return
+      const elapsed = Math.min(1, (now - startedAt) / HABIT_RESOLUTION_FILL_MS)
+      const eased = habitResolutionFillEase(elapsed)
       renderedProgress.value = from + ((target - from) * eased)
       if (elapsed < 1) progressAnimationFrame = requestAnimationFrame(animate)
-      else progressAnimationFrame = null
+      else {
+        progressAnimationFrame = null
+        if (!props.resolution) emit('resolutionFinished', animationToken)
+      }
     }
     progressAnimationFrame = requestAnimationFrame(animate)
   },
@@ -75,7 +89,8 @@ onBeforeUnmount(() => {
     :data-tone="props.tone"
     :data-resolution="props.resolution"
   >
-    <span v-if="props.state === 'done'" class="mobile-habit-check" aria-hidden="true">
+    <HabitResolutionOutline v-if="props.motion && props.resolution" :motion="props.motion" @finished="emit('resolutionFinished', $event)" />
+    <span v-if="showCompletedCheck" class="mobile-habit-check" aria-hidden="true">
       <UIcon name="i-lucide-check" class="size-3.5" />
     </span>
     <span v-else class="mobile-habit-pie" :data-resolution="props.resolution" aria-hidden="true">
