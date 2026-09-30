@@ -18,6 +18,8 @@
 
 Existing analytics configuration is `NUXT_PUBLIC_ANALYTICS_ENABLED`, `NUXT_PUBLIC_POSTHOG_KEY`, and optional `NUXT_PUBLIC_POSTHOG_HOST`. Analytics may stay disabled during notification qualification.
 
+Staging preflight (2026-09-30): `0041` has **not** been applied. Deployed version `10191427-8b0c-40d1-8753-e77b59743765` still references the retired tables, review API, and reflection export section; its reminder switch is enabled. D1 had two review records, one queued/preparing export, and no recent review submissions or pending/processing notification occurrences. Coordinate the application deployment and drain producers before applying the migration. Preflight D1 Time Travel bookmark: `00001e2f-00000086-000050f6-a6ad393007ae7b2667d5d794ae2fc6a0` (capture a fresh bookmark immediately before the actual migration).
+
 ## Safe diagnostics
 
 Run read-only statements with `node tools/sql_helper.mjs "<SQL>" --json` against the intentionally configured environment. Use opaque IDs only; do not select `payload`, tokens, notes, or content.
