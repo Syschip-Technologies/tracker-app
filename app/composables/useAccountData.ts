@@ -17,6 +17,7 @@ export function useAccountData() {
   const api = useAppApi();
   const user = useSupabaseUser();
   const config = useRuntimeConfig();
+  const exportsUiEnabled = computed(() => String(config.public.accountExportUiEnabled) === 'true');
   const { isDemoMode } = useDemoMode();
   const supabase = useSupabaseClient();
   const { resetAnalyticsUser } = useAnalytics();
@@ -47,13 +48,13 @@ export function useAccountData() {
   const { data, pending, refresh, error: statusError } = useAsyncData<ExportResponse>(
     `account-data-export-status:${accountId.value || 'anonymous'}`,
     async () => {
-      if (isDemoMode.value) return { export: null };
+      if (!exportsUiEnabled.value || isDemoMode.value) return { export: null, availableExport: null };
       const owner = accountId.value;
       if (!owner) return { export: null, availableExport: null };
       const result = await api.fetchApi<ExportResponse>('/api/account/exports');
       return accountId.value === owner ? result : { export: null, availableExport: null };
     },
-    { default: () => ({ export: null, availableExport: null }) }
+    { immediate: exportsUiEnabled.value, default: () => ({ export: null, availableExport: null }) }
   );
   const exportStatus = computed(() => data.value?.export ?? null);
   const availableExport = computed(() => data.value?.availableExport ?? null);
@@ -78,11 +79,11 @@ export function useAccountData() {
     deletionRequestKey.value = null;
     data.value = { export: null, availableExport: null };
     statusHasSettled.value = false;
-    if (accountId.value && !isDemoMode.value) void refresh();
+    if (exportsUiEnabled.value && accountId.value && !isDemoMode.value) void refresh();
   });
 
   const requestExport = async () => {
-    if (busy.value || isDemoMode.value) return;
+    if (!exportsUiEnabled.value || busy.value || isDemoMode.value) return;
     const operation = operationContext();
     if (!operation.owner) return;
     activeOperation.value = 'request-export'; error.value = null;
@@ -103,7 +104,7 @@ export function useAccountData() {
   };
 
   const retryExport = async () => {
-    if (!exportStatus.value || busy.value) return;
+    if (!exportsUiEnabled.value || !exportStatus.value || busy.value) return;
     const operation = operationContext();
     if (!operation.owner) return;
     const exportId = exportStatus.value.id;
@@ -136,13 +137,13 @@ export function useAccountData() {
 
   const downloadExport = async () => {
     const path = exportStatus.value?.downloadPath;
-    if (!path || !import.meta.client) return;
+    if (!exportsUiEnabled.value || !path || !import.meta.client) return;
     if (isCapacitorNativeRuntime()) return await openWebAccountData();
     window.location.assign(path);
   };
 
   const downloadAvailableExport = async () => {
-    if (!availableExport.value?.downloadPath || !import.meta.client) return;
+    if (!exportsUiEnabled.value || !availableExport.value?.downloadPath || !import.meta.client) return;
     if (isCapacitorNativeRuntime()) return await openWebAccountData();
     window.location.assign(availableExport.value.downloadPath);
   };
@@ -230,7 +231,7 @@ export function useAccountData() {
   };
 
   return {
-    exportStatus, availableExport, pending, initialStatusPending, statusError,
+    exportsUiEnabled, exportStatus, availableExport, pending, initialStatusPending, statusError,
     busy, operation: activeOperation, error, challenge, deletionProof, refresh,
     requestExport, retryExport, downloadExport, downloadAvailableExport, startDeletionVerification,
     verifyDeletionCode, cancelDeletionVerification, clearError, permanentlyDelete

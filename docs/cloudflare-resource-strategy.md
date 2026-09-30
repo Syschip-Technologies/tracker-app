@@ -13,7 +13,7 @@ The design targets an early-to-growing consumer SaaS workload: roughly 1,000–1
 - Static Nuxt assets remain at Cloudflare's asset edge. Private application data is loaded only for the feature the user opens.
 - The minute trigger costs one indexed D1 admission query when idle. Domain workers are loaded and run only when due work exists.
 - The hourly trigger performs bounded retention and tombstone maintenance. Global cleanup predicates have supporting indexes.
-- Each minute handles bounded batches: one export phase, one deletion phase, up to 20 media cleanup records, 20 billing webhooks, 10 entitlement reconciliations, 25 analytics records and the existing bounded reminder batches. Remaining work retains its durable state for the next tick.
+- Each minute handles bounded batches: up to eight export slices within a 20-second work-admission budget, one deletion phase, up to 20 media cleanup records, 20 billing webhooks, 10 entitlement reconciliations, 25 analytics records and the existing bounded reminder batches. Export slices reacquire through the normal due-order/lease checks and move successful work to the back of the due queue. In-flight storage operations retain their own bounded timeout; the admission deadline never interrupts a commit. Remaining work retains its durable state for the next tick.
 - QR upload status polling is foreground-only, non-overlapping and backs off from 2.5 to 10 seconds while unchanged. It wakes promptly when connectivity or app visibility returns.
 - Private media uses one bounded R2 range read per response and streams it through authorization and exact-length checks. It does not buffer the object or issue one R2 request per megabyte.
 
@@ -84,3 +84,7 @@ Alert on user-visible symptoms and backlog age rather than raw invocation count:
 - media range failures, incomplete streams or cleanup failures above a small non-zero baseline.
 
 Review the budget monthly at first, then after meaningful traffic changes. Increase the 30-second CPU ceiling only from evidence; it is also the guard against runaway code and denial-of-wallet failures.
+
+### September 30 export incident
+
+The preview deployment was still the September 22 version on Workers Free (R2 Paid does not upgrade Workers). A 53.8 MB export remained in progress for hours. During the investigation window, aggregate metrics showed 215 `exceededResources` invocations clustered at 10 ms CPU; a live minute-cron trace confirmed `exceededCpu` at 10 ms. Hard termination skipped lease release and error handling, leaving ten-minute recovery waits with zero recorded application retries. Increasing batch sizes cannot resolve this platform ceiling. Enable Workers Paid and deploy the current 30,000 ms configuration before re-enabling the export UI. Do not shorten leases or discard storage-producer obligations to mask these terminations.
