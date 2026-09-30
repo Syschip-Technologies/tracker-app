@@ -20,17 +20,11 @@ watch(() => status.value?.plan, (plan) => {
   if (plan) developmentPlan.value = plan;
 }, { immediate: true });
 
-function formatStorageValue(bytes: number, decimals = 0): string {
+function formatStorageGb(bytes: number): string {
   if (bytes <= 0) return '0';
-  const mb = bytes / 1_000_000;
-  const value = mb >= 1000 ? bytes / 1_000_000_000 : mb;
-  return `${Number.parseFloat(value.toFixed(decimals))}`;
-}
-
-function formatStorageMbGb(bytes: number, decimals = 0): string {
-  if (bytes <= 0) return '0 MB';
-  const mb = bytes / 1_000_000;
-  return `${formatStorageValue(bytes, decimals)} ${mb >= 1000 ? 'GB' : 'MB'}`;
+  const gigabytes = bytes / 1_000_000_000;
+  if (gigabytes < 0.01) return '<0.01';
+  return Number.parseFloat(gigabytes.toFixed(gigabytes < 1 ? 2 : 1)).toString();
 }
 
 onMounted(() => {
@@ -198,9 +192,9 @@ async function applyDevelopmentPlan() {
               <span class="font-medium text-highlighted">Media Storage</span>
               <span class="text-muted">
                 <span :class="usage.storageBytes.totalChargedBytes > usage.storageBytes.limitBytes ? 'text-warning' : undefined">
-                  {{ formatStorageValue(usage.storageBytes.usedBytes) }}<span v-if="usage.storageBytes.reservedBytes"> + {{ formatStorageValue(usage.storageBytes.reservedBytes) }} reserved</span>
+                  {{ formatStorageGb(usage.storageBytes.totalChargedBytes) }}
                 </span>
-                / {{ formatStorageMbGb(usage.storageBytes.limitBytes) }}
+                / {{ formatStorageGb(usage.storageBytes.limitBytes) }} GB
               </span>
             </div>
             <UProgress

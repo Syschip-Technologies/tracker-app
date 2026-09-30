@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~~/app/utils/mediaClient';
+import { PLAN_LIMITS } from '~~/lib/domain/billing';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 import {
@@ -39,6 +40,8 @@ type SessionInfo = JournalSessionInfo | StorySessionInfo;
 
 type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'done' | 'failed';
 type NoticeTone = 'neutral' | 'success' | 'warning' | 'error';
+type UploadFailureKind = 'storage_free' | 'storage_full' | 'link_expired' | 'file_too_large'
+  | 'unsupported' | 'network' | 'rate_limited' | 'upload_state' | 'server' | 'unknown';
 
 type UploadItem = {
   id: string;
@@ -51,6 +54,7 @@ type UploadItem = {
   status: UploadStatus;
   progress: number;
   error: string | null;
+  failureKind: UploadFailureKind | null;
   attempts: number;
   preparedOriginal: File | null;
   preparedDisplay: File | null;
@@ -79,6 +83,7 @@ type FailedBatch = {
   files: File[];
   targetDayDate: string;
   reason: string;
+  kind: UploadFailureKind;
   rollbackSucceeded: boolean;
 };
 
@@ -112,6 +117,37 @@ const uploadsAnchor = ref<HTMLElement | null>(null);
 const selectedDayDate = ref('');
 const syncingSelectedDay = ref(false);
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
+const failedBatchCanRetry = computed(() => Boolean(failedBatch.value && ![
+  'file_too_large', 'unsupported', 'link_expired'
+].includes(failedBatch.value.kind)));
+const failedBatchCanReselect = computed(() => Boolean(failedBatch.value && ![
+  'storage_free', 'storage_full', 'link_expired'
+].includes(failedBatch.value.kind)));
+
+function requestErrorStatus(error: unknown) {
+  const detail = error as { status?: unknown; statusCode?: unknown; response?: { status?: unknown } };
+  const status = Number(detail?.status ?? detail?.statusCode ?? detail?.response?.status);
+  return Number.isFinite(status) ? status : null;
+}
+
+const sessionFailure = computed(() => {
+  const status = requestErrorStatus(sessionError.value);
+  if (status === 401 || status === 403 || status === 404 || status === 410) return {
+    title: 'Upload link unavailable',
+    detail: 'This link is invalid or has expired. Open All My Days on the device that created it and generate a new phone upload link.',
+    retryable: false
+  };
+  if (status === 429) return {
+    title: 'Too many attempts',
+    detail: 'Wait a minute, then try this link again.',
+    retryable: true
+  };
+  return {
+    title: 'Could not check this link',
+    detail: 'Check your connection and try again. If it still fails, generate a new phone upload link in All My Days.',
+    retryable: true
+  };
+});
 
 function formatLongDate(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -243,9 +279,9 @@ const phoneUploadProgress = computed<MediaUploadProgressState | null>(() => {
 });
 
 const uploadPillClass = computed(() => {
-  if (bannerTone.value === 'error') return 'border-red-500/35 bg-red-500/10';
-  if (bannerTone.value === 'success') return 'border-green-500/35 bg-green-500/10';
-  if (bannerTone.value === 'warning') return 'border-amber-500/35 bg-amber-500/10';
+  if (bannerTone.value === 'error') return 'border-error/35 bg-error/10';
+  if (bannerTone.value === 'success') return 'border-success/35 bg-success/10';
+  if (bannerTone.value === 'warning') return 'border-warning/35 bg-warning/10';
   return 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)]';
 });
 
@@ -260,9 +296,9 @@ const uploadPillIcon = computed(() => {
 const uploadPillIconClass = computed(() => [
   'h-4 w-4',
   processingUpload.value ? 'animate-spin text-primary' : '',
-  !processingUpload.value && bannerTone.value === 'error' ? 'text-red-500' : '',
-  !processingUpload.value && bannerTone.value === 'success' ? 'text-green-600 dark:text-green-400' : '',
-  !processingUpload.value && bannerTone.value === 'warning' ? 'text-amber-600 dark:text-amber-300' : '',
+  !processingUpload.value && bannerTone.value === 'error' ? 'text-error' : '',
+  !processingUpload.value && bannerTone.value === 'success' ? 'text-success' : '',
+  !processingUpload.value && bannerTone.value === 'warning' ? 'text-warning' : '',
   !processingUpload.value && bannerTone.value === 'neutral' ? 'text-primary' : ''
 ]);
 
@@ -273,7 +309,17 @@ const uploadPillTitle = computed(() => {
     return 'Uploading media';
   }
   if (banner.value) {
-    if (bannerTone.value === 'error') return 'Upload failed';
+    if (bannerTone.value === 'error') {
+      if (failedBatch.value?.kind === 'storage_free' || failedBatch.value?.kind === 'storage_full') return 'Media storage is full';
+      if (failedBatch.value?.kind === 'link_expired') return 'Upload link expired';
+      if (failedBatch.value?.kind === 'file_too_large') return 'File is too large';
+      if (failedBatch.value?.kind === 'unsupported') return 'File type not supported';
+      if (failedBatch.value?.kind === 'network') return 'Connection interrupted';
+      if (failedBatch.value?.kind === 'rate_limited') return 'Too many attempts';
+      if (failedBatch.value?.kind === 'upload_state') return 'Upload needs a fresh start';
+      if (failedBatch.value?.kind === 'server') return 'Upload service unavailable';
+      return 'Upload failed';
+    }
     if (bannerTone.value === 'success') return 'Upload complete';
     if (bannerTone.value === 'warning') return 'Upload paused';
   }
@@ -375,6 +421,7 @@ function queueBatch(files: File[], targetDayDate: string) {
       status: 'queued',
       progress: 0,
       error: null,
+      failureKind: null,
       attempts: 0,
       preparedOriginal: null,
       preparedDisplay: null,
@@ -591,34 +638,55 @@ async function rollbackBatch(batchId: string) {
   }
 }
 
-function friendlyUploadFailure(message: string, rollbackSucceeded: boolean) {
+function classifyUploadFailure(message: string, status: number | null = null): UploadFailureKind {
   const lowered = message.toLowerCase();
-  const reason = lowered.includes('quota') || lowered.includes('storage') || lowered.includes('limit exceeded')
-    ? 'Storage limit exceeded.'
-    : lowered.includes('too large') || lowered.includes('larger than') || lowered.includes('file too large')
-      ? 'One selected file is over the upload limit.'
-      : lowered.includes('expired') || lowered.includes('invalid upload token')
-        ? EXPIRED_LINK_BANNER
-        : /network|timed out|timeout|failed to fetch|connection/.test(lowered)
-          ? 'The connection was interrupted. Check your connection and try again.'
-          : /unsupported|file type|format/.test(lowered)
-            ? 'One selected file could not be processed. Choose a supported photo or video.'
-            : 'We could not upload your media. Please try again shortly.';
-  return rollbackSucceeded ? reason : `${reason} Some files from this batch could not be removed. Check your media before retrying.`;
+  if (status === 410 || lowered.includes('expired') || lowered.includes('invalid upload token')) return 'link_expired';
+  if (status === 413 || lowered.includes('too large') || lowered.includes('larger than')) return 'file_too_large';
+  if (status === 429) return 'rate_limited';
+  if (/unsupported|file type|format|declared format/.test(lowered)) return 'unsupported';
+  if (/reservation|could not resume|upload state/.test(lowered)) return 'upload_state';
+  if (/network|timed out|timeout|failed to fetch|connection/.test(lowered)) return 'network';
+  if (status !== null && status >= 500) return 'server';
+  return 'unknown';
 }
 
-async function failAndRetainBatch(batchId: string, message: string) {
+function uploadFailureReason(kind: UploadFailureKind) {
+  if (kind === 'storage_free') return 'This account has reached its media storage allowance.';
+  if (kind === 'storage_full') return 'This account has reached its media storage allowance. Delete existing media in All My Days before trying again.';
+  if (kind === 'link_expired') return EXPIRED_LINK_BANNER;
+  if (kind === 'file_too_large') return 'One selected file exceeds the upload limit. Choose a smaller file.';
+  if (kind === 'unsupported') return 'One selected file could not be processed. Choose a supported photo or video.';
+  if (kind === 'network') return 'The connection was interrupted. Check your connection and try the batch again.';
+  if (kind === 'rate_limited') return 'There were too many upload attempts. Wait a minute, then try the batch again.';
+  if (kind === 'upload_state') return 'The upload could not resume safely. Try the batch again; if it repeats, create a new phone upload link.';
+  if (kind === 'server') return 'All My Days could not finish the upload. Try again shortly.';
+  return 'We could not upload your media. Try the batch again or choose different files.';
+}
+
+function friendlyUploadFailure(message: string, rollbackSucceeded: boolean, knownKind?: UploadFailureKind | null) {
+  const kind = knownKind ?? classifyUploadFailure(message);
+  const reason = uploadFailureReason(kind);
+  return {
+    kind,
+    reason: rollbackSucceeded
+      ? `${reason} No files from this batch were kept.`
+      : `${reason} Some files may still appear in the destination; check it before retrying.`
+  };
+}
+
+async function failAndRetainBatch(batchId: string, message: string, kind?: UploadFailureKind | null) {
   const batch = uploads.value.filter((item) => item.batchId === batchId);
   const rollbackSucceeded = await rollbackBatch(batchId);
   const targetDayDate = batch[0]?.targetDayDate ?? '';
-  const reason = friendlyUploadFailure(message, rollbackSucceeded);
+  const failure = friendlyUploadFailure(message, rollbackSucceeded, kind);
   failedBatch.value = {
     files: batch.map((item) => item.file),
     targetDayDate,
-    reason,
+    reason: failure.reason,
+    kind: failure.kind,
     rollbackSucceeded
   };
-  setBannerMessage(reason, { persistent: true, tone: 'error' });
+  setBannerMessage(failure.reason, { persistent: true, tone: 'error' });
 }
 
 async function cancelAndClearBatch(batchId: string) {
@@ -674,6 +742,7 @@ async function prepareOne(item: UploadItem) {
   if (cancelRequested.value) return;
   item.status = 'preparing';
   item.error = null;
+  item.failureKind = null;
   item.progress = 0;
   item.attempts = 0;
 
@@ -705,6 +774,7 @@ async function prepareOne(item: UploadItem) {
   } catch (err: any) {
     item.status = 'failed';
     item.error = err?.message ?? 'Prepare failed';
+    item.failureKind = classifyUploadFailure(item.error);
   }
 }
 
@@ -804,11 +874,13 @@ async function uploadOne(item: UploadItem) {
   if (!original || !thumb || !item.mediaKind) {
     item.status = 'failed';
     item.error = 'Not prepared';
+    item.failureKind = 'unknown';
     return;
   }
 
   item.status = 'uploading';
   item.error = null;
+  item.failureKind = null;
   item.progress = 0;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -943,9 +1015,14 @@ async function uploadOne(item: UploadItem) {
       item.abortUpload = null;
       const status = uploadErrorStatus(err);
       const message = err?.message ?? 'Upload failed';
-      if (billingMutationProblem(err)?.resource === 'storage_bytes') {
+      const billingProblem = billingMutationProblem(err);
+      if (billingProblem?.resource === 'storage_bytes') {
         item.status = 'failed';
-        item.error = 'This account’s media space is full. Return to All My Days on the device that created this link to manage space or upgrade.';
+        item.failureKind = billingProblem.limit !== null
+          && billingProblem.limit <= PLAN_LIMITS.free.maxStorageBytes
+          ? 'storage_free'
+          : 'storage_full';
+        item.error = uploadFailureReason(item.failureKind);
         return;
       }
 
@@ -954,12 +1031,14 @@ async function uploadOne(item: UploadItem) {
         setBannerMessage(EXPIRED_LINK_BANNER, { persistent: true, tone: 'error' });
         item.status = 'failed';
         item.error = message;
+        item.failureKind = 'link_expired';
         return;
       }
 
       if (attempt >= MAX_ATTEMPTS || !isTransientUploadError(err)) {
         item.status = 'failed';
         item.error = message;
+        item.failureKind = classifyUploadFailure(message, status);
         return;
       }
 
@@ -1000,7 +1079,7 @@ async function runQueue() {
 
         const failedPreparation = queued.find((u) => u.status === 'failed');
         if (failedPreparation) {
-          await failAndRetainBatch(batchId, failedPreparation.error || 'Some media could not be prepared');
+          await failAndRetainBatch(batchId, failedPreparation.error || 'Some media could not be prepared', failedPreparation.failureKind);
           return;
         }
       }
@@ -1017,11 +1096,9 @@ async function runQueue() {
         return;
       }
 
-      if (banner.value === EXPIRED_LINK_BANNER) return;
-
       const failed = uploads.value.find((u) => u.batchId === batchId && u.status === 'failed');
       if (failed) {
-        await failAndRetainBatch(batchId, failed.error || 'Upload failed');
+        await failAndRetainBatch(batchId, failed.error || 'Upload failed', failed.failureKind);
         return;
       }
     }
@@ -1107,11 +1184,24 @@ onBeforeUnmount(() => {
       <div class="mt-5">
         <div v-if="sessionPending" class="text-sm text-muted">Validating link…</div>
 
-        <div v-else-if="sessionError" class="space-y-3">
-          <div class="text-sm text-red-500">This upload link is expired or invalid.</div>
-          <button class="min-h-11 rounded-md border border-default px-3 py-2 text-sm" type="button" @click="retrySessionLink">
-            Retry
-          </button>
+        <div v-else-if="sessionError" class="rounded-lg border border-error/35 bg-error/10 p-4" role="alert">
+          <div class="flex items-start gap-3">
+            <UIcon name="i-lucide-link-2-off" class="mt-0.5 size-5 shrink-0 text-error" aria-hidden="true" />
+            <div class="min-w-0">
+              <p class="font-semibold text-highlighted">{{ sessionFailure.title }}</p>
+              <p class="mt-1 text-sm leading-relaxed text-muted">{{ sessionFailure.detail }}</p>
+              <UButton
+                v-if="sessionFailure.retryable"
+                class="mt-3 min-h-11 justify-center"
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-rotate-cw"
+                @click="retrySessionLink"
+              >
+                Try again
+              </UButton>
+            </div>
+          </div>
         </div>
 
         <div v-else class="space-y-4">
@@ -1203,8 +1293,18 @@ onBeforeUnmount(() => {
               />
             </div>
             <div v-if="uploadPillDetail" class="mt-2 break-words text-sm leading-relaxed text-muted">{{ uploadPillDetail }}</div>
+            <div
+              v-if="failedBatch?.kind === 'storage_free' && !processingUpload"
+              class="mt-3 flex items-start gap-2.5 rounded-md border border-primary/25 bg-primary/10 p-3"
+            >
+              <UIcon name="i-lucide-crown" class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <p class="text-sm leading-relaxed text-default">
+                On a computer, sign in to All My Days on the web. Open <strong>Settings → Plan</strong>, choose <strong>Upgrade to Pro</strong>, then return here and retry the batch.
+              </p>
+            </div>
             <div v-if="failedBatch && !processingUpload" class="mt-3 flex flex-wrap gap-2 border-t border-default pt-3">
               <UButton
+                v-if="failedBatchCanRetry"
                 class="min-h-11 justify-center"
                 color="primary"
                 variant="subtle"
@@ -1214,6 +1314,7 @@ onBeforeUnmount(() => {
                 Retry batch
               </UButton>
               <UButton
+                v-if="failedBatchCanReselect"
                 class="min-h-11 justify-center whitespace-normal"
                 color="neutral"
                 variant="subtle"
