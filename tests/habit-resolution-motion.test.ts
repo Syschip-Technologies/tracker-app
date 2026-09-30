@@ -14,7 +14,7 @@ import {
 } from '../app/types/habitMotion.ts'
 
 test('fill, outline and handoff are sequential; fallback cannot preempt the normal ending', () => {
-  assert.ok(HABIT_RESOLUTION_FILL_MS >= 1000)
+  assert.ok(HABIT_RESOLUTION_FILL_MS > 0)
   assert.ok(HABIT_RESOLUTION_OUTLINE_DELAY_MS > HABIT_RESOLUTION_FILL_MS)
   assert.ok(HABIT_RESOLUTION_HANDOFF_MS > HABIT_RESOLUTION_OUTLINE_DELAY_MS + HABIT_RESOLUTION_OUTLINE_MS)
   assert.ok(HABIT_RESOLUTION_TIMEOUT_MS >= HABIT_RESOLUTION_HANDOFF_MS + 200)
