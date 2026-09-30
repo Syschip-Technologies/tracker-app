@@ -790,8 +790,17 @@ export async function setMediaAccountingState(userId: string, state: 'pending' |
 }
 
 export async function getProjectedPlan(userId: string, now = nowIso()) {
-  const row = await getDb().select().from(billingAccessProjection).where(eq(billingAccessProjection.userId, userId)).get();
-  return row?.environment === configuredEnvironment() && row.plan === 'pro' && row.validUntil && row.validUntil > now ? 'pro' : 'free';
+  const row = await getDb().select({
+    plan: billingAccessProjection.plan,
+    validUntil: billingAccessProjection.validUntil
+  }).from(billingAccessProjection).innerJoin(billingRuntimeState, and(
+    eq(billingRuntimeState.id, 1),
+    eq(billingAccessProjection.environment, billingRuntimeState.environment),
+    eq(billingAccessProjection.policyVersion, billingRuntimeState.policyVersion)
+  )).where(eq(billingAccessProjection.userId, userId)).get();
+  return row?.plan === 'pro' && row.validUntil && row.validUntil > now
+    ? 'pro'
+    : 'free';
 }
 
 export async function readPersistedPlanLimits(plan: 'free' | 'pro') {
