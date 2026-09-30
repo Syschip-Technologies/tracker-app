@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getMobileHabitPieSlicePath } from '~/components/mobile/habits/mobileHabitRowPresentation'
-import { HABIT_RESOLUTION_FILL_MS, habitResolutionFillEase, type HabitResolutionMotion } from '~/types/habitMotion'
+import { MOBILE_HABIT_RESOLUTION_FILL_MS, MOBILE_HABIT_PROGRESS_FILL_MS, habitResolutionFillEase, type HabitResolutionMotion } from '~/types/habitMotion'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -59,9 +59,10 @@ watch(
     await nextTick()
     if (cancelled) return
     const startedAt = performance.now()
+    const duration = props.resolution ? MOBILE_HABIT_RESOLUTION_FILL_MS : MOBILE_HABIT_PROGRESS_FILL_MS
     const animate = (now: number) => {
       if (cancelled) return
-      const elapsed = Math.min(1, (now - startedAt) / HABIT_RESOLUTION_FILL_MS)
+      const elapsed = Math.min(1, (now - startedAt) / duration)
       const eased = habitResolutionFillEase(elapsed)
       renderedProgress.value = from + ((target - from) * eased)
       if (elapsed < 1) progressAnimationFrame = requestAnimationFrame(animate)
@@ -89,7 +90,7 @@ onBeforeUnmount(() => {
     :data-tone="props.tone"
     :data-resolution="props.resolution"
   >
-    <HabitResolutionOutline v-if="props.motion && props.resolution" :motion="props.motion" @finished="emit('resolutionFinished', $event)" />
+    <HabitResolutionOutline v-if="props.motion && props.resolution" :motion="props.motion" mobile @finished="emit('resolutionFinished', $event)" />
     <span v-if="showCompletedCheck" class="mobile-habit-check" aria-hidden="true">
       <UIcon name="i-lucide-check" class="size-3.5" />
     </span>

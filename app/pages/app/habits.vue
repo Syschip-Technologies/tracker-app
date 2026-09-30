@@ -1982,7 +1982,7 @@ function releaseHabitResolution({ habitId, dateKey }: { habitId: string; dateKey
       if (existingTimer) clearTimeout(existingTimer)
       webHabitResolutionTimers.set(habitId, setTimeout(
         () => clearWebHabitResolution(habitId, motion.token),
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : HABIT_RESOLUTION_TIMEOUT_MS
+        HABIT_RESOLUTION_TIMEOUT_MS
       ))
     }
   }
@@ -2439,18 +2439,6 @@ onBeforeUnmount(() => {
 .habit-sections-leave-to {
   opacity: 0;
   transform: translateY(6px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .habit-grid-enter-active,
-  .habit-grid-leave-active,
-  .habit-grid-move,
-  .habit-sections-enter-active,
-  .habit-sections-leave-active,
-  .habit-sections-move { transition: none; }
-  .habit-grid-enter-from,
-  .habit-grid-leave-to,
-  .habit-sections-enter-from,
-  .habit-sections-leave-to { transform: none; }
 }
 @media (min-width: 64rem) {
   .habit-example-helper-card {

@@ -1131,10 +1131,6 @@ const activeSingleDayChipClass = computed(() => {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .habit-card-fill--feedback { animation: none; }
-}
-
 .habit-title {
   font-size: 1.2rem;
   line-height: 1.34rem;
