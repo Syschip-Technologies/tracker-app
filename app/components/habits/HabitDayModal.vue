@@ -208,9 +208,7 @@ const currentEntry = computed<HabitEntry | null>(() => {
   const list = entriesMap.value[props.habit.id] || [];
   return list.find((e) => e.entryDate === props.date) || null;
 });
-const canConfirm = computed(() => !saving.value && (
-  !isOncePerDay.value || Boolean(currentEntry.value) || oncePerDaySelectionTouched.value
-));
+const canConfirm = computed(() => !saving.value);
 
 	function partsToSeconds(parts: { hh?: number; mm?: number; ss?: number }, fmt?: string | null) {
 	  const hh = Number(parts.hh ?? 0);
@@ -699,6 +697,7 @@ async function resetDayToDefaults() {
   const key = `${habitId}:${dateKey}:reset`;
   const mutation = { habitId, dateKey, mutationId: token };
   saveTokens.set(key, token);
+  updateSaving(1);
 
   // Optimistic remove + reset UI.
   removeLocal(habitId, dateKey);
@@ -719,7 +718,8 @@ async function resetDayToDefaults() {
     toast?.add?.({ title: 'Reset failed', description: 'Could not reset this day. Your previous entry was restored.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);
-    emit('idle', { habitId, dateKey });
+    updateSaving(-1);
+    emitIdleWhenSettled(habitId, dateKey);
   }
 }
 
@@ -774,8 +774,10 @@ function buildDraftPayload(): { payload: HabitEntryInput; shouldClearEntry: bool
   }
 
   const shouldClearEntry =
-    !isOncePerDay.value
-    && (
+    isOncePerDay.value
+    // Empty/unreported is distinct from an explicit zero-count binary outcome.
+    ? !currentEntry.value && !oncePerDaySelectionTouched.value
+    : (
       (trackingMode.value === 'boolean' && (basePayload.valueCount ?? 0) <= 0)
       || (
         trackingMode.value === 'measured'
