@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
               placement="attached-header"
               dismissible
               dismiss-label="Hide examples"
-              @create="emit('create', placement.row.kind)"
+              @create="emit('create', placement.row.kind === 'memory' ? 'memory' : 'phase')"
               @dismiss="emit('dismissExample')"
             />
             <MobileStoryTimelineCard

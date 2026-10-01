@@ -619,6 +619,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
         createdAt: nowIso,
         updatedAt: nowIso,
         archivedAt: null,
+        archivePeriods: [],
         hasEntries: false,
         currentConfig: {
           id: `temp-config-${tempSuffix}`,

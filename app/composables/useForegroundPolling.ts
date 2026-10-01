@@ -2,7 +2,7 @@ import { createForegroundPoller } from '~/utils/foregroundPoller';
 
 export function useForegroundPolling(options: {
   isActive: () => boolean;
-  poll: () => Promise<string | void>;
+  poll: () => Promise<string | undefined>;
   initialDelayMs?: number;
   maxDelayMs?: number;
 }) {

@@ -2,7 +2,7 @@
 export function createForegroundPoller(options: {
   isActive: () => boolean;
   isAvailable: () => boolean;
-  poll: () => Promise<string | void>;
+  poll: () => Promise<string | undefined>;
   initialDelayMs?: number;
   maxDelayMs?: number;
   schedule?: typeof setTimeout;
@@ -17,7 +17,7 @@ export function createForegroundPoller(options: {
   let inFlight = false;
   let revision = 0;
   let delay = initial;
-  let signature: string | void;
+  let signature: string | undefined;
   let wakePending = false;
 
   const clear = () => {

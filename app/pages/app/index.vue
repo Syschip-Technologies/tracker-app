@@ -794,7 +794,7 @@ const openStoryPhaseComposer = async () => {
   if (!await billingPaywall.admit({
     resource: 'story_items', action: 'story_item',
     onUnlocked: openStoryPhaseComposer,
-    onFree: () => navigateTo({ path: '/app/story', query: mobilePreviewQuery() })
+    onFree: async () => { await navigateTo({ path: '/app/story', query: mobilePreviewQuery() }); }
   })) return;
   await navigateTo({
     path: '/app/story',
@@ -810,7 +810,7 @@ const openStoryEventComposer = async () => {
   if (!await billingPaywall.admit({
     resource: 'story_items', action: 'story_item',
     onUnlocked: openStoryEventComposer,
-    onFree: () => navigateTo({ path: '/app/story', query: mobilePreviewQuery() })
+    onFree: async () => { await navigateTo({ path: '/app/story', query: mobilePreviewQuery() }); }
   })) return;
   await navigateTo({
     path: '/app/story',

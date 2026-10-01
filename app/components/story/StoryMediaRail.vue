@@ -385,7 +385,10 @@ function autoScrollMediaRail(event: DragEvent) {
 
 function chooseMediaSource(source: 'phone' | 'computer') {
   addMediaPopoverOpen.value = false;
-  queueMicrotask(() => emit(source === 'phone' ? 'add-phone' : 'add-computer'));
+  queueMicrotask(() => {
+    if (source === 'phone') emit('add-phone');
+    else emit('add-computer');
+  });
 }
 
 function handleRailDragOver(event: DragEvent) {

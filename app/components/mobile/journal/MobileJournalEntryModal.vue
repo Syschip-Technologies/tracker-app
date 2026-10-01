@@ -168,12 +168,13 @@ const uploading = ref(false)
 const selectingMedia = ref(false)
 const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
 const mediaUploadProgress = computed<MediaUploadProgressState>(() => ({
-  current: uploadProgress.value.current,
+  completed: uploadProgress.value.completed,
   total: uploadProgress.value.total,
   percent: uploadProgress.value.total
-    ? Math.round((uploadProgress.value.current / uploadProgress.value.total) * 100)
+    ? Math.round((uploadProgress.value.completed / uploadProgress.value.total) * 100)
     : 0,
-  stage: 'uploading'
+  stage: uploadProgress.value.total > 0 && uploadProgress.value.completed === uploadProgress.value.total
+    ? 'complete' : 'uploading'
 }))
 const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
