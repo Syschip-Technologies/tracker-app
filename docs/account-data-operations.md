@@ -15,16 +15,20 @@ Account deletion uses a typed email OTP. Configure the Supabase email template u
 
 Feature switches stop accepting new work only. Scheduled processing and authenticated status/download handling continue so disabling a switch cannot strand accepted jobs.
 
-### Temporary export UI hold and re-enablement
+### Export availability and rollback
 
-`NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED=false` is the default in Nuxt and both Wrangler configs. Web and mobile show **Export is coming soon**, retaining the existing export/status/retry/download interface behind that flag. The held interface does not request status, poll, or submit exports. Account deletion remains separate and its copy does not direct users to an unavailable export. This is a presentation switch, not an authorization boundary; existing backend gates and authenticated APIs retain their semantics, and accepted exports/cleanup continue.
+Workers Paid was confirmed active on 2026-10-01. The existing export/status/retry/download interface is enabled by default for local/preview builds and explicitly enabled in `wrangler.staging.jsonc`. Production still requires explicit qualification and enablement; its Wrangler switches remain off. No worker-budget increase or database migration is needed for this restoration: the bounded processor and 30,000 ms CPU configuration are already implemented.
 
-To release export later:
+`NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED=false` remains a reversible presentation kill switch on web and mobile. It shows **Export is coming soon**, without fetching status, polling or submitting exports. Account deletion remains separate and its copy does not direct users to an unavailable export. This switch is not an authorization boundary; existing backend gates and authenticated APIs retain their semantics, and accepted exports/cleanup continue.
+
+For each deployed environment:
 
 1. Enable **Workers Paid**, independently of R2 billing. Deploy current code and the checked-in 30,000 ms CPU limit; verify the deployed settings and minute cron instead of assuming a local config applies to the live Worker. No database migration is required for these processing optimizations.
 2. Configure the existing `ACCOUNT_DATA_OPERATIONS_SECRET` operator secret if absent. Inspect the active job with the restricted diagnostic, including `progressAt` and `leaseExpiresAt`. Let live leases expire normally; continue from committed parts rather than deleting/recreating jobs. Old exports that have expired or failed need the existing retry path.
 3. Qualify one representative original-media export: reach READY, validate ZIP integrity and original bytes, and confirm the cron no longer reports `exceededCpu`. Reconcile any unresolved producer obligations from the previously terminated workers using the recovery procedure below; never clear them just by age. Preserve lifecycle fences and unrelated-account data.
-4. Keep `NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED=true` and D1 `account_runtime_state.export_requests_enabled=1` in the target environment. Then set `NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED=true` in its Wrangler vars and build environment and redeploy. Set the same public flag when rebuilding bundled Capacitor apps. A flag change does not update an already shipped native bundle. The preserved UI resumes normal status, retry and authenticated downloads without code removal or redesign.
+4. Keep `NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED=true` and D1 `account_runtime_state.export_requests_enabled=1` in the target environment. Set `NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED=true` in its Wrangler vars and build environment and redeploy the current application, not just its settings. Set the same public flag when rebuilding bundled Capacitor apps. A flag change does not update an already shipped native bundle. The interface resumes normal status, retry and authenticated downloads without code removal or redesign. Remove any old explicit `false` build override; Wrangler vars do not configure the build process.
+
+The 2026-10-01 read-only preview audit found the D1 export gate open, both cron triggers registered, and two READY exports with none pending. The live Worker still had export request admission disabled; the current processor optimizations could not be confirmed in its downloaded code. Deploy the updated branch through the normal slot/PR workflow before enabling live admission rather than opening an unverified deployment's gate. This source restoration does not itself deploy preview or qualify production.
 
 Deploy guard-aware API and worker code everywhere before enabling deletion acceptance. Older workers must not remain able to commit uploads, imports, extraction results, reminders, billing projections, or other user-scoped writes after `account_lifecycle` becomes `deleting`.
 

@@ -419,7 +419,11 @@ export default defineNuxtConfig({
     },
     public: {
       appEnv,
-      accountExportUiEnabled: process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true',
+      // Restore local/preview exports; production remains an explicit rollout.
+      // Keep the presentation kill switch independent of backend admission gates.
+      accountExportUiEnabled: process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === undefined
+        ? !isProductionApp
+        : process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true',
       billing: {
         enabled: process.env.NUXT_BILLING_ENABLED === 'true',
         paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
