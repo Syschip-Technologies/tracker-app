@@ -304,3 +304,37 @@ test('Claude unavailable router falls back once and retains resume', async () =>
   assert.ok(r.launches[0].args.includes('--continue'));
   assert.match(r.stderr, /Launching claude directly/);
 });
+
+test('CLI flags override environment before and after public launch commands', async () => {
+  for (const argv of [['--claude','r','w1'], ['r','--claude','w1'],
+    ['resume','w1','--claude'], ['new','w1','--claude'],
+    ['new-session','--claude','planner'], ['resume-planner','--claude']]) {
+    const r = await run(argv);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.launches[0].cli, 'claude');
+    assert.equal(r.launches[0].args.includes('--continue'), !argv.includes('new') && !argv.includes('new-session'));
+  }
+  const r = await run(['r','w1','--codex'], { AGENT_CLI:'claude' });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.launches[0].cli, 'codex');
+  assert.deepEqual(r.launches[0].args.slice(0,2), ['resume',sessionId]);
+});
+
+test('conflicting CLI flags fail before launching or allocating work', async () => {
+  for (const argv of [['--codex','r','w1','--claude'],
+    ['start-worker','T0001','w1','--claude','--codex']]) {
+    const r = await run(argv);
+    assert.notEqual(r.code, 0);
+    assert.equal(r.launches.length, 0);
+    assert.match(r.stderr, /Choose only one/);
+  }
+});
+
+test('CLI selector does not consume unrelated command arguments or literals after --', async () => {
+  const r = await run(['--claude','new','--','w1']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.launches[0].cli, 'claude');
+  const unsupported = await run(['--claude','status']);
+  assert.notEqual(unsupported.code, 0);
+  assert.match(unsupported.stderr, /CLI-selection flags apply/);
+});

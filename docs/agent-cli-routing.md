@@ -4,10 +4,21 @@ The root `scripts/agent` is the launcher for all slots. Change its single
 `AGENT_CLI` default to `codex` or `claude`, or override it for one invocation:
 
 ```bash
+./scripts/agent r w6 --claude
+./scripts/agent --codex new w6
+./scripts/agent start-worker T0031 w5 --claude --goal
 AGENT_CLI=claude ./scripts/agent r w5
 AGENT_CLI=codex ./scripts/agent start-worker T0031 w5 --goal
 ./scripts/agent router
 ```
+
+`--codex` / `--claude` override the environment and file default for one launch.
+They work before the command or among arguments to `plan`, `start-worker`,
+`start`, `new`/`new-session`, and `r`/`resume`/`resume-planner`.
+The choice carries into newly opened worker terminals. Conflicting flags fail.
+Use `--` before literal arguments to prevent their interpretation as flags.
+Resume uses the selected CLI's own history in that slot. Switching CLIs starts
+from their separate conversation histories while sharing the slot's files.
 
 For a persistent default, change `AGENT_CLI="${AGENT_CLI:-codex}"` near the
 top of `scripts/agent` to use `claude` after `:-` (or back to `codex`).

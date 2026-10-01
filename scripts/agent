@@ -29,7 +29,7 @@ CODEX_HOME_ROOT="${CODEX_HOME_ROOT:-"$OPS_DIR/codex-home"}"
 PLANNER_CODEX_HOME="${PLANNER_CODEX_HOME:-"$CODEX_HOME_ROOT/planner"}"
 GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 
-# One selector for plan/start-worker/new/resume. Environment overrides this default.
+# Launch flags override the environment, which overrides this default.
 AGENT_CLI="${AGENT_CLI:-codex}" # codex | claude
 export AGENT_CLI
 
@@ -450,6 +450,11 @@ Worker modes:
   Claude uses the same acceptance-driven prompt; persistent /goal is Codex-only.
 
 CLI:
+  Add --codex or --claude before the command or among launch-command arguments.
+  Example: ./scripts/agent r w6 --claude
+  Example: ./scripts/agent --codex new w6
+  Flags override AGENT_CLI for this invocation and its new worker terminal.
+  Use -- before literal arguments that look like CLI-selection flags.
   AGENT_CLI=$AGENT_CLI (codex | claude; set the default near the top of scripts/agent)
   Both use TeamClaude when available. 'router' opens its shared dashboard.
   Resume continues the chosen CLI's own session in the selected slot.
@@ -2184,7 +2189,35 @@ cmd_status() {
   done
 }
 
+cli_flag=""
+select_cli_flag() {
+  local selected="${1#--}"
+  [[ -z "$cli_flag" || "$cli_flag" == "$selected" ]] || die "Choose only one of --codex or --claude."
+  cli_flag="$selected"
+  export AGENT_CLI="$selected"
+}
+
+while [[ "${1:-}" == --codex || "${1:-}" == --claude ]]; do
+  select_cli_flag "$1"
+  shift
+done
 cmd="${1:-}"; shift || true
+case "$cmd" in
+  plan|start-worker|start|new-session|new|resume|r|resume-planner)
+    launch_args=()
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --codex|--claude) select_cli_flag "$1" ;;
+        --) shift; launch_args+=("$@"); break ;;
+        *) launch_args+=("$1") ;;
+      esac
+      shift
+    done
+    set -- "${launch_args[@]}"
+    ;;
+  ""|-h|--help) ;;
+  *) [[ -z "$cli_flag" ]] || die "CLI-selection flags apply to plan, start-worker, start, new, or resume commands." ;;
+esac
 case "$cmd" in
   ""|-h|--help) usage ;;
   init) cmd_init "$@" ;;
