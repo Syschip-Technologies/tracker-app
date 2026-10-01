@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { journalFontSchema, journalFontSizeSchema, mobileJournalCardStatusColoringModeSchema, storyCardAccentModeSchema, mobileStoryProgressModeSchema } from './userPreferences';
 
 export const ACCOUNT_EXPORT_FORMAT = 'all-my-days-export' as const;
-export const ACCOUNT_EXPORT_SCHEMA_VERSION = 4 as const;
+export const ACCOUNT_EXPORT_SCHEMA_VERSION = 5 as const;
 export const ACCOUNT_EXPORT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const nullableString = z.string().nullable();
@@ -101,10 +102,6 @@ export const exportStoryEventSchema = z.object({
   categoryId: nullableString, categoryUnresolved: z.boolean(), legacyCategory: nullableString, color: nullableString,
   phaseId: nullableString, mediaIds: z.array(z.string()), createdAt: timestamp, updatedAt: timestamp
 }).strict();
-export const exportStoryPlanSchema = z.object({
-  id: z.string(), title: z.string(), description: nullableString, targetDate: date.nullable(),
-  status: z.string(), color: nullableString, createdAt: timestamp, updatedAt: timestamp
-}).strict();
 
 const journalStatusMetadataSchema = z.object({
   id: z.string(), label: z.string(), source: z.enum(['preset', 'custom']), enabled: z.boolean(),
@@ -125,6 +122,9 @@ const exportSettingsSchema = z.object({
     sidebarPinned: z.boolean()
   }).strict(),
   journal: z.object({
+    font: journalFontSchema,
+    fontSizeWeb: journalFontSizeSchema,
+    fontSizeMobile: journalFontSizeSchema,
     layout: z.enum(['calendar', 'month-flow', 'week-flow']),
     viewMode: z.enum(['recent', 'none']),
     mobileView: z.enum(['list', 'calendar']),
@@ -136,6 +136,7 @@ const exportSettingsSchema = z.object({
     expandMonthsWithData: z.boolean(),
     showMonths: z.boolean(),
     statusColoringMode: z.enum(['none', 'dots', 'tint', 'both']),
+    mobileStatusColoringMode: mobileJournalCardStatusColoringModeSchema,
     tintStatusGroupId: nullableString
   }).strict(),
   habits: z.object({
@@ -146,12 +147,14 @@ const exportSettingsSchema = z.object({
   story: z.object({
     timezone: nullableString,
     showStats: z.boolean(),
-    descriptionDisplayMode: z.enum(['both', 'events', 'phases', 'neither'])
+    descriptionDisplayMode: z.enum(['both', 'events', 'phases', 'neither']),
+    cardAccentMode: storyCardAccentModeSchema,
+    mobileProgressMode: mobileStoryProgressModeSchema
   }).strict(),
   reminders: z.object({
     account: z.object({
       deliveryOptIn: z.boolean(), timezone: z.string().min(1),
-      reactivationEnabled: z.boolean(), contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']),
+      reactivationEnabled: z.boolean(),
       createdAt: timestamp, updatedAt: timestamp
     }).strict().nullable(),
     schedules: z.array(z.object({
@@ -182,15 +185,7 @@ export const accountExportDataSchema = z.object({
       revision: z.number().int().nonnegative(),
       decidedAt: timestamp.nullable(),
       source: z.enum(['account', 'anonymous']).nullable()
-    }).strict(),
-    activationMeasurement: z.object({
-      version: z.literal(1), observedFromAt: timestamp, verifiedSignupAt: timestamp.nullable(),
-      cohortEligible: z.boolean(), signupEmittedAt: timestamp.nullable(), storyThresholdAt: timestamp.nullable(),
-      qualifyingActionAt: timestamp.nullable(), storyViewedAt: timestamp.nullable(), activatedAt: timestamp.nullable(),
-      acquisition: z.object({
-        source: nullableString, medium: nullableString, campaign: nullableString
-      }).strict()
-    }).strict().nullable()
+    }).strict()
   }).strict().optional(),
   settings: exportSettingsSchema,
   metadata: z.object({
@@ -202,8 +197,7 @@ export const accountExportDataSchema = z.object({
   habits: z.array(exportHabitSchema),
   story: z.object({
     phases: z.array(exportStoryPhaseSchema),
-    events: z.array(exportStoryEventSchema),
-    plans: z.array(exportStoryPlanSchema)
+    events: z.array(exportStoryEventSchema)
   }).strict(),
   media: z.array(exportMediaSchema)
 }).strict();
@@ -221,7 +215,19 @@ export const accountExportManifestSchema = z.object({
   mediaDirectory: z.literal('media/'),
   consistency: z.literal('revision-verified-snapshot'),
   scope: z.literal('saved-history'),
-  counts: z.record(z.string(), z.number().int().nonnegative()),
+  counts: z.object({
+    journalEntries: z.number().int().nonnegative(),
+    habits: z.number().int().nonnegative(),
+    habitConfigurations: z.number().int().nonnegative(),
+    habitEntries: z.number().int().nonnegative(),
+    phases: z.number().int().nonnegative(),
+    events: z.number().int().nonnegative(),
+    media: z.number().int().nonnegative(),
+    journalStatusGroups: z.number().int().nonnegative(),
+    journalTags: z.number().int().nonnegative(),
+    storyCategories: z.number().int().nonnegative(),
+    reminderSchedules: z.number().int().nonnegative()
+  }).strict(),
   mediaFiles: z.number().int().nonnegative(),
   mediaBytes: z.number().int().nonnegative(),
   notes: z.array(z.string())

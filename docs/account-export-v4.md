@@ -1,4 +1,6 @@
-# All My Days export format v4
+# All My Days export format v4 (historical)
+
+Current exports use [version 5](account-export-v5.md). This document describes the superseded Weekly Review removal contract.
 
 An All My Days export is a private ZIP archive named `AllMyDays-Export-YYYY-MM-DD.zip`. Version 4 is a stable product contract, not a database dump:
 
@@ -39,7 +41,7 @@ The root contains:
 - `story`: phases, events and plans, including date precision, open-ended dates, categories and media relationships.
 - `media`: one record per saved media object referenced by journal or My Story content, with its archive path, original filename when known, MIME type, byte length, dimensions/duration when known, creation time, relationship links and fidelity marker.
 
-The executable strict schema in [`lib/domain/accountExport.ts`](../lib/domain/accountExport.ts) is the field-level authority. Producers validate every object against it. Unknown persistence fields, internal table names, auth/provider identifiers, billing projections, drafts, queues, caches and telemetry are never part of v4.
+The v4 producer schema is preserved in Git history. The current executable schema describes v5 and must not be used to validate historical v4 archives. Unknown persistence fields, internal table names, auth/provider identifiers, billing projections, drafts, queues, caches and telemetry are never part of v4.
 
 ## Media and fidelity
 
