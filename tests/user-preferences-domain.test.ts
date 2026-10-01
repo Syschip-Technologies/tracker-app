@@ -1,10 +1,35 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  bodyFontSchema,
+  journalCardStatusColoringModeSchema,
+  mobileJournalCardStatusColoringModeSchema,
+  mobileStoryProgressModeSchema,
+  neutralPaletteSchema,
+  storyCardAccentModeSchema,
+  storyDescriptionDisplayModeSchema,
+  themePreferenceSchema,
+  titleFontSchema,
   userPreferencesPatchSchema,
-  userPreferencesSchema
+  userPreferencesSchema,
+  weekStartsOnSchema
 } from '../lib/domain/userPreferences.ts'
+import { createDefaultJournalStatusSeries } from '../lib/domain/journal.ts'
 import { getResurfacingExclusionIdentity } from '../lib/domain/home.ts'
+import {
+  APP_FONT_OPTIONS,
+  MOBILE_JOURNAL_STATUS_COLORING_OPTIONS,
+  MOBILE_STORY_PROGRESS_OPTIONS,
+  NEUTRAL_PALETTE_OPTIONS,
+  STORY_ACCENT_OPTIONS,
+  STORY_DESCRIPTION_OPTIONS,
+  THEME_OPTIONS,
+  WEB_JOURNAL_STATUS_COLORING_OPTIONS,
+  WEEK_START_OPTIONS,
+  neutralPaletteOptionsForTheme,
+  neutralPaletteSelectionForTheme,
+  resolveJournalTintSeriesId
+} from '../app/utils/settingsOptions.ts'
 
 test('preference patches preserve omission instead of materializing defaults', () => {
   assert.deepEqual(
@@ -30,6 +55,9 @@ test('platform preference defaults remain independent', () => {
   assert.equal(defaults.journalCardStatusColoringMode, 'dots')
   assert.equal(defaults.mobileJournalCardStatusColoringMode, 'tint')
   assert.equal(defaults.mobileStoryProgressMode, 'none')
+  assert.equal(defaults.habitsSectionCollapse, false)
+  assert.equal(defaults.mobileHabitsDivideIntoSections, true)
+  assert.equal(defaults.storyShowStats, true)
   assert.equal(defaults.journalFontSizeWeb, 16)
   assert.equal(defaults.journalFontSizeMobile, 16)
   assert.deepEqual(userPreferencesPatchSchema.parse({ journalFontSizeWeb: 10 }), { journalFontSizeWeb: 10 })
@@ -37,6 +65,39 @@ test('platform preference defaults remain independent', () => {
   assert.deepEqual(userPreferencesPatchSchema.parse({ journalFontSizeMobile: 20 }), { journalFontSizeMobile: 20 })
   assert.throws(() => userPreferencesPatchSchema.parse({ journalFontSizeWeb: 9 }))
   assert.throws(() => userPreferencesPatchSchema.parse({ journalFontSizeMobile: 25 }))
+})
+
+test('shared settings options stay inside their persisted contracts', () => {
+  for (const item of THEME_OPTIONS) themePreferenceSchema.parse(item.value)
+  for (const item of APP_FONT_OPTIONS) {
+    bodyFontSchema.parse(item.value)
+    titleFontSchema.parse(item.value)
+  }
+  for (const item of NEUTRAL_PALETTE_OPTIONS) neutralPaletteSchema.parse(item.value)
+  for (const item of WEEK_START_OPTIONS) weekStartsOnSchema.parse(item.value)
+  for (const item of WEB_JOURNAL_STATUS_COLORING_OPTIONS) journalCardStatusColoringModeSchema.parse(item.value)
+  for (const item of MOBILE_JOURNAL_STATUS_COLORING_OPTIONS) mobileJournalCardStatusColoringModeSchema.parse(item.value)
+  for (const item of STORY_DESCRIPTION_OPTIONS) storyDescriptionDisplayModeSchema.parse(item.value)
+  for (const item of STORY_ACCENT_OPTIONS) storyCardAccentModeSchema.parse(item.value)
+  for (const item of MOBILE_STORY_PROGRESS_OPTIONS) mobileStoryProgressModeSchema.parse(item.value)
+
+  assert.deepEqual(MOBILE_JOURNAL_STATUS_COLORING_OPTIONS.map(item => item.value), ['dots', 'tint', 'none'])
+  assert.deepEqual(WEB_JOURNAL_STATUS_COLORING_OPTIONS.map(item => item.value), ['dots', 'tint', 'both', 'none'])
+})
+
+test('settings presentation helpers preserve stored values and resolve safe fallbacks', () => {
+  assert.equal(neutralPaletteSelectionForTheme('neutral', 'light'), 'slate')
+  assert.equal(neutralPaletteSelectionForTheme('neutral', 'dark'), 'neutral')
+  assert.equal(neutralPaletteOptionsForTheme('light').find(item => item.value === 'neutral')?.disabled, true)
+  assert.equal(neutralPaletteOptionsForTheme('dark').find(item => item.value === 'neutral')?.disabled, false)
+
+  const series = createDefaultJournalStatusSeries()
+  const enabled = series.filter(item => item.enabled)
+  const selected = enabled.at(-1)?.id
+  assert.ok(selected)
+  assert.equal(resolveJournalTintSeriesId(selected, enabled), selected)
+  assert.equal(resolveJournalTintSeriesId('missing', enabled), enabled[0]?.id)
+  assert.equal(resolveJournalTintSeriesId(null, []), undefined)
 })
 
 test('resurfacing exclusions normalize whole journal and Story sources', () => {

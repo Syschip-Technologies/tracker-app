@@ -83,7 +83,9 @@ export const useSignOut = () => {
   const router = useRouter()
   const native = useNativeCapabilities()
 
-  const signingOut = ref(false)
+  // App-wide so the protected shell can remain mounted between local session
+  // clearing and the final route transition.
+  const signingOut = useState<boolean>('auth.signing-out', () => false)
 
   const redirectToLogin = async () => {
     const target = isCapacitorNativeRuntime() ? '/native-launch' : '/login'

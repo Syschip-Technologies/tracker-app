@@ -35,6 +35,7 @@ const {
   setJournalTags,
   persistNow
 } = useUserPreferences()
+const appApi = useAppApi()
 const { removeMetadataReferences } = useJournalData()
 const manager = ref<'status' | 'tags' | null>(null)
 const editingSeriesId = ref<string | null>(null)
@@ -151,7 +152,7 @@ const metadataUsage = async (target: MetadataDeleteCandidate) => {
     const query = target.kind === 'status'
       ? { kind: 'status', seriesId: target.seriesId, optionId: target.optionId }
       : { kind: 'tag', tagId: target.tagId }
-    const result = await $fetch<{ usedDays: number }>('/api/journal/metadata-usage', { query })
+    const result = await appApi.fetchApi<{ usedDays: number }>('/api/journal/metadata-usage', { query })
     return Number(result.usedDays) > 0
   } catch {
     return true
@@ -205,7 +206,7 @@ const saveStatus = async () => {
       .filter(option => !draft.options.some(item => item.id === option.id))
       .map(option => ({ seriesId: original.id, optionId: option.id }))
     if (deleted.length) {
-      await $fetch('/api/journal/metadata-cleanup', {
+      await appApi.fetchApi('/api/journal/metadata-cleanup', {
         method: 'POST',
         body: { statusOptions: deleted, tagIds: [] }
       })
@@ -227,7 +228,10 @@ const saveStatus = async () => {
     setJournalStatusSeries(journalStatusSeries.value.map(series => (
       series.id === normalized.id ? normalized : series
     )))
-    await persistNow()
+    if (!await persistNow()) {
+      error.value = 'Could not save status options. Check your connection and try again.'
+      return
+    }
     manager.value = null
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Could not save status options.'
@@ -248,7 +252,7 @@ const saveTags = async () => {
       .filter(tag => !tagDraft.value.some(item => item.id === tag.id))
       .map(tag => tag.id)
     if (deletedIds.length) {
-      await $fetch('/api/journal/metadata-cleanup', {
+      await appApi.fetchApi('/api/journal/metadata-cleanup', {
         method: 'POST',
         body: { statusOptions: [], tagIds: deletedIds }
       })
@@ -260,7 +264,10 @@ const saveTags = async () => {
       label: tag.label.trim(),
       sortOrder: index
     })))
-    await persistNow()
+    if (!await persistNow()) {
+      error.value = 'Could not save tags. Check your connection and try again.'
+      return
+    }
     manager.value = null
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Could not save tags.'

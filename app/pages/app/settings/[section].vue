@@ -18,6 +18,18 @@ import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
+import {
+  APP_FONT_OPTIONS,
+  MOBILE_JOURNAL_STATUS_COLORING_OPTIONS,
+  MOBILE_STORY_PROGRESS_OPTIONS,
+  STORY_ACCENT_OPTIONS,
+  STORY_DESCRIPTION_OPTIONS,
+  THEME_OPTIONS,
+  WEEK_START_OPTIONS,
+  neutralPaletteOptionsForTheme,
+  neutralPaletteSelectionForTheme,
+  resolveJournalTintSeriesId
+} from '~/utils/settingsOptions'
 
 type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
 
@@ -61,64 +73,24 @@ const destination = (path: string) => route.query.mobileShell === '1'
   ? { path, query: { mobileShell: '1' } }
   : path
 
-const themeItems = [
-  { label: 'System', value: 'system' },
-  { label: 'Light', value: 'light' },
-  { label: 'Dark', value: 'dark' }
-]
-const weekItems = [
-  { label: 'Monday', value: 1 },
-  { label: 'Sunday', value: 0 }
-]
-const basePaletteItems = [
-  { label: 'Neutral', value: 'neutral' },
-  { label: 'Slate', value: 'slate' },
-  { label: 'Gray', value: 'gray' },
-  { label: 'Zinc', value: 'zinc' },
-  { label: 'Stone', value: 'stone' }
-]
-const paletteItems = computed(() => basePaletteItems.map(item => ({
-  ...item,
-  disabled: effectiveTheme.value === 'light' && item.value === 'neutral'
-})))
-const neutralPaletteModel = computed(() => (
-  effectiveTheme.value === 'light' && preferences.neutralPalette.value === 'neutral'
-    ? 'slate'
-    : preferences.neutralPalette.value
+const themeItems = THEME_OPTIONS
+const weekItems = WEEK_START_OPTIONS
+const paletteItems = computed(() => neutralPaletteOptionsForTheme(effectiveTheme.value))
+const neutralPaletteModel = computed(() => neutralPaletteSelectionForTheme(
+  preferences.neutralPalette.value,
+  effectiveTheme.value
 ))
-const fontItems = [
-  { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
-  { label: 'Outfit', value: 'outfit' },
-  { label: 'Source Sans 3', value: 'source-sans-3' },
-  { label: 'Figtree', value: 'figtree' },
-  { label: 'Inter', value: 'inter' },
-  { label: 'Geist', value: 'geist' }
-]
-const coloringItems = [
-  { label: 'Dots', value: 'dots' },
-  { label: 'Tint', value: 'tint' },
-  { label: 'None', value: 'none' }
-]
+const fontItems = APP_FONT_OPTIONS
+const coloringItems = MOBILE_JOURNAL_STATUS_COLORING_OPTIONS
 const journalCardUsesTint = computed(() => preferences.mobileJournalCardStatusColoringMode.value === 'tint')
-const descriptionItems = [
-  { label: 'Events + phases', value: 'both' },
-  { label: 'Events only', value: 'events' },
-  { label: 'Phases only', value: 'phases' },
-  { label: 'None', value: 'neither' }
-]
-const storyProgressItems = [
-  { label: 'Life progress', value: 'life' },
-  { label: 'Year progress', value: 'year' },
-  { label: 'None', value: 'none' }
-]
+const descriptionItems = STORY_DESCRIPTION_OPTIONS
+const storyProgressItems = MOBILE_STORY_PROGRESS_OPTIONS
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
-const tintSourceModel = computed(() => {
-  const selected = preferences.journalCardTintStatusSeriesId.value
-  return typeof selected === 'string' && enabledStatusSeries.value.some(series => series.id === selected)
-    ? selected
-    : enabledStatusSeries.value[0]?.id
-})
+const tintSourceModel = computed(() => resolveJournalTintSeriesId(
+  preferences.journalCardTintStatusSeriesId.value,
+  enabledStatusSeries.value
+))
 const updateTheme = (value: string | number) => void commit(() => preferences.setTheme(value as ThemePreference))
 const updateWeek = (value: string | number) => void commit(() => preferences.setWeekStartsOn(value as WeekStartsOn))
 const updatePalette = (value: unknown) => {
@@ -354,7 +326,7 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Status coloring">
-          <MobileSettingsControlRow title="Status coloring" description="Choose whether saved statuses appear in Journal as dots, a tinted day, both, or neither.">
+          <MobileSettingsControlRow title="Status coloring" description="Choose whether saved statuses appear in Journal as dots, a tinted day, or neither.">
             <USelect :model-value="preferences.mobileJournalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow v-if="journalCardUsesTint" title="Tint source" description="Choose which status group colors tinted days in Journal and the journal card on Today.">
@@ -429,13 +401,16 @@ onMounted(() => {
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
           <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
-            <USelect :model-value="preferences.storyCardAccentMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
+            <USelect :model-value="preferences.storyCardAccentMode.value" :items="STORY_ACCENT_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Header progress" description="Choose what the thin line under the My Story header tracks. Select None to hide the line.">
             <USelect :model-value="preferences.mobileStoryProgressMode.value" :items="storyProgressItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="My Story header progress" @update:model-value="updateStoryProgressMode" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Show descriptions" description="Choose which event and phase cards show description previews in My Story.">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
+          </MobileSettingsControlRow>
+          <MobileSettingsControlRow title="Time zone" description="Used to interpret and display dates in My Story.">
+            <StoryTimeZoneControl />
           </MobileSettingsControlRow>
         </MobileRowGroup>
       </template>

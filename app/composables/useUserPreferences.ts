@@ -1,6 +1,7 @@
 import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 import { detectBrowserTimeZone } from '~/utils/timeZone';
+import { resolveNeutralPalette as resolveThemeNeutralPalette } from '~~/lib/utils/themePreferences';
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
@@ -343,9 +344,7 @@ export function useUserPreferences() {
   };
 
   const resolveNeutralPalette = (palette: NeutralPalette) => (
-    getResolvedTheme() === 'light' && palette === 'neutral'
-      ? 'slate'
-      : palette
+    resolveThemeNeutralPalette(palette, getResolvedTheme()) as NeutralPalette
   );
 
   // Ensure SSR + client hydration both have the correct neutral palette attribute
