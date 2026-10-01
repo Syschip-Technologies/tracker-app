@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, openSync, closeSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
 const [client, ...args] = process.argv.slice(2);
@@ -30,6 +31,28 @@ function withCodexConfig(argv, overrides) {
 
 if (args.length === 1 && ['--help', '-h', '--version', '-V'].includes(args[0])) {
   run(client, args);
+}
+
+// An explicit ID avoids provider-filtered resume silently creating a session.
+// Leave picker/search/explicit-ID invocations under the CLI's own control.
+if (client === 'codex' && args[0] === 'resume'
+    && (args.length === 1 || args[1] === '--last')) {
+  let cwd = process.cwd();
+  for (let i = 1; i < args.length; i++) {
+    if (['--cd', '-C'].includes(args[i]) && args[i + 1]) cwd = resolve(args[++i]);
+    else if (args[i].startsWith('--cd=')) cwd = resolve(args[i].slice(5));
+  }
+  const helper = join(dirname(fileURLToPath(import.meta.url)), 'codex-resume-session.py');
+  const selected = spawnSync('python3', [helper, process.env.CODEX_HOME || join(homedir(), '.codex'), cwd],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  if (selected.error || selected.status !== 0) {
+    console.error(selected.stderr?.trim() || 'Cannot read Codex session history.');
+    process.exit(1);
+  }
+  const id = selected.stdout.trim();
+  if (args[1] === '--last') args.splice(1, 1, id);
+  else args.splice(1, 0, id);
+  console.error(`Resuming Codex session ${id} in ${cwd}`);
 }
 
 const configDir = process.env.XDG_CONFIG_HOME || join(homedir(), '.config');

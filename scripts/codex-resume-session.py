@@ -28,5 +28,5 @@ if __name__ == "__main__":
     try:
         print(select_session(Path(sys.argv[1]), Path(sys.argv[2]).resolve()))
     except (ValueError, OSError, sqlite3.Error) as error:
-        print(f"Cannot resume: {error}. Use ./scripts/agent new <slot> to start explicitly.", file=sys.stderr)
+        print(f"Cannot resume: {error}. Run tcodex without resume to start a new conversation explicitly.", file=sys.stderr)
         sys.exit(1)
