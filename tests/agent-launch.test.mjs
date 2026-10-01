@@ -28,6 +28,31 @@ enabled = false
 command = "never"
 `);
 writeFileSync(join(ops, 'codex-home/w1/AGENTS.override.md'), 'Worker rules sentinel.');
+const sessionId = '019f6603-2163-7911-a5f7-2cd4c3dceac2';
+for (const slot of ['w1', 'planner']) {
+  const home = join(ops, 'codex-home', slot);
+  mkdirSync(home, { recursive: true });
+  const cwd = slot === 'planner' ? repo : join(repo, '_slots/w1');
+  execFileSync('python3', ['-c', `
+import sqlite3, sys
+from pathlib import Path
+home, cwd, session_id = sys.argv[1:]
+rollout = Path(home) / 'session.jsonl'
+rollout.write_text('{}\\n')
+db = sqlite3.connect(str(Path(home) / 'state_5.sqlite'))
+db.execute('CREATE TABLE threads (id TEXT, cwd TEXT, rollout_path TEXT, archived INTEGER, source TEXT, has_user_event INTEGER, updated_at INTEGER, created_at INTEGER, model_provider TEXT)')
+base = [session_id, cwd, str(rollout), 0, 'cli', 0, 1, 1, 'openai']
+db.execute('INSERT INTO threads VALUES (?,?,?,?,?,?,?,?,?)', base)
+for index, change in enumerate([{3:1}, {4:'exec'}, {4:'subagent'}, {1:cwd+'/other'}, {2:str(rollout)+'.missing'}]):
+    row = base.copy()
+    row[0] = '00000000-0000-4000-8000-' + str(index).zfill(12)
+    row[6] = 100 + index
+    row[8] = 'teamclaude'
+    for key, value in change.items(): row[key] = value
+    db.execute('INSERT INTO threads VALUES (?,?,?,?,?,?,?,?,?)', row)
+db.commit()
+`, home, cwd, sessionId]);
+}
 const captureScript = `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);
@@ -98,7 +123,7 @@ test('resume keeps slot home, cwd, per-slot effort and routes config after subco
   const [launch] = r.launches;
   assert.equal(launch.codexHome, join(ops, 'codex-home/w1'));
   assert.equal(launch.cwd, join(repo, '_slots/w1'));
-  assert.deepEqual(launch.args.slice(0, 2), ['resume', '--last']);
+  assert.deepEqual(launch.args.slice(0, 2), ['resume', sessionId]);
   assert.ok(launch.args.includes('model_reasoning_effort="high"'));
   assert.ok(launch.args.indexOf('model_provider="teamclaude"') > launch.args.indexOf('resume'));
   assert.ok(launch.args.includes('model_providers.teamclaude.stream_idle_timeout_ms=3720000'));
@@ -111,6 +136,7 @@ test('planner new/resume select the same CLI without a branch change', async () 
     assert.equal(r.launches[0].cwd, repo);
     assert.equal(r.launches[0].codexHome, join(ops, 'codex-home/planner'));
     assert.ok(r.launches[0].args.includes('model_reasoning_effort="high"'));
+    assert.equal(r.launches[0].args.includes(sessionId), command === 'resume');
   }
 });
 
@@ -162,6 +188,7 @@ test('unavailable router config falls back to direct Codex once, visibly', async
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.launches.length, 1);
   assert.ok(r.launches[0].args.includes('model_provider="openai"'));
+  assert.deepEqual(r.launches[0].args.slice(0, 2), ['resume', sessionId]);
   assert.match(r.stderr, /account rotation is unavailable/);
 });
 
@@ -203,4 +230,25 @@ test('simultaneous tabs wait for a single automatically started proxy', async ()
 test('shell launchers parse', () => {
   execFileSync('bash', ['-n', join(repo, 'scripts/agent')]);
   execFileSync('bash', ['-n', join(repo, 'scripts/lib/agent-cli.sh')]);
+});
+
+test('resume without history stops instead of creating a conversation', async () => {
+  const r = await run(['r', 'w1'], { CODEX_HOME_ROOT: join(root, 'empty-homes') });
+  assert.notEqual(r.code, 0);
+  assert.equal(r.launches.length, 0);
+  assert.match(r.stderr, /Cannot resume/);
+});
+
+test('resume aliases and fresh launch modes retain their distinct semantics', async () => {
+  for (const command of [['resume', 'w1'], ['resume-planner']]) {
+    const r = await run(command);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(r.launches[0].args.slice(0, 2), ['resume', sessionId]);
+  }
+  for (const mode of ['new', 'standard']) {
+    const r = await run(['__launch', 'w1', mode, 'Work package']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(!r.launches[0].args.includes('resume'));
+    assert.ok(r.launches[0].args.includes('Work package'));
+  }
 });

@@ -19,6 +19,13 @@ Provider/model overrides survive creation of a new Windows Terminal tab.
 - Codex keeps the existing per-slot `CODEX_HOME`, config, history and credentials.
   Ordinary launches use high effort; ticket workers use xhigh; worker resume
   reads the slot's configured effort. Existing `CODEX_*` overrides still work.
+  Resume resolves an explicit session ID from the slot's read-only Codex index,
+  independent of provider, restricted to this directory and interactive sessions.
+  This avoids Codex's provider-filtered `resume --last` silently
+  opening a new conversation after switching to TeamClaude. Archived sessions,
+  subagents and other directories are excluded. Missing/incompatible
+  history stops with an error; use `new` deliberately to start fresh. History is
+  never rewritten, and direct-provider fallback uses the same selected ID.
 - Claude keeps its native settings/login/history. Its `--continue` is scoped to
   the slot directory. New ticket workers start a fresh conversation in the same
   branch workflow. Claude loads the canonical repository and worker/planner
