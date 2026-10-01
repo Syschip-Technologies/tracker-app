@@ -94,6 +94,14 @@ server or worker to apply settings.
 `scripts/open-agent-tabs.ps1` replaces the old Codex Quota tab with TeamClaude,
 then opens the usual WSL slots plus PickMyPhone and a shell. Codex Quota is not
 part of the launch path.
+The PowerShell file is standalone and can be copied to the Windows desktop.
+Its own `$AgentCli` setting selects Codex or Claude; it does not read the
+`scripts/agent` selector or invoke repository helper scripts. It embeds a Python
+runtime and installs a separate copy per launch under
+`~/.local/share/allmydays-terminal/`. Python 3.11+, TeamClaude, the selected CLI,
+and `flock` must be installed in WSL. Existing slot directories and their
+`_ops/codex-home` config/history remain required data; instruction files are read
+when present. Old runtime copies can be removed after their tabs close.
 
 ## Checks
 
