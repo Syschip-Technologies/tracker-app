@@ -55,7 +55,13 @@ launch_agent() (
     fi
     [[ -n "$model" ]] || model="$(codex_model_from_global_config)"
     [[ -n "$effort" ]] || effort=high
-    [[ "$mode" != resume ]] || cli_args+=(resume --last)
+    if [[ "$mode" == resume ]]; then
+      need python3
+      local session_id
+      session_id="$(python3 "$REPO_ROOT/scripts/codex-resume-session.py" "$slot_home" "$path")" || return 1
+      echo "Resuming Codex session $session_id ($target)." >&2
+      cli_args+=(resume "$session_id")
+    fi
     [[ "$mode" != goal ]] || cli_args+=(--enable goals)
     [[ -z "$model" ]] || cli_args+=(-m "$model")
     is_valid_reasoning_effort "$effort" || die "Invalid Codex reasoning effort: $effort"
