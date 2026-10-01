@@ -48,11 +48,15 @@ codex_model_from_global_config() {
   awk -F'"' '/^[[:space:]]*model[[:space:]]*=/{print $2; exit}' "$cfg" 2>/dev/null || true
 }
 
-codex_reasoning_effort_from_global_config() {
-  local cfg="$GLOBAL_CODEX_HOME/config.toml"
+codex_reasoning_effort_from_config() {
+  local cfg="$1"
   [[ -f "$cfg" ]] || return 0
   # Expect: model_reasoning_effort = "high"
   awk -F'"' '/^[[:space:]]*model_reasoning_effort[[:space:]]*=/{print $2; exit}' "$cfg" 2>/dev/null || true
+}
+
+codex_reasoning_effort_from_global_config() {
+  codex_reasoning_effort_from_config "$GLOBAL_CODEX_HOME/config.toml"
 }
 
 is_valid_reasoning_effort() {
@@ -2065,7 +2069,8 @@ cmd_resume() {
   local model effort
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
-  effort="${CODEX_RESUME_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
+  effort="${CODEX_RESUME_REASONING_EFFORT:-$(codex_reasoning_effort_from_config "$CODEX_HOME_ROOT/$slot/config.toml")}"
+  [[ -n "$effort" ]] || effort="high"
   local port base_url artifacts_dir dev_log_file
   port="$(slot_port "$slot")"
   base_url="http://127.0.0.1:$port"

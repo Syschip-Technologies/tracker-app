@@ -4,6 +4,7 @@
   // Preview Worker (deploy from dev)
   // Uses the existing "*-preview" resources for isolation from production.
   "name": "offline-review-32",
+  "keep_vars": true,
 
   // Nuxt/Nitro (cloudflare-module) output
   "main": ".output/server/index.mjs",
@@ -26,7 +27,13 @@
     "NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED": "true",
     "NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED": "false",
     "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false",
-    "NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED": "false"
+    "FCM_PROJECT_ID": "offline-review-3",
+    "FCM_CLIENT_EMAIL": "operator-2@example.invalid",
+    "NUXT_BILLING_ENVIRONMENT": "staging",
+    "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
+    "NUXT_REMINDERS_ENABLED": "true",
+    "NUXT_STORY_LIFE_SETUP_ENABLED": "true",
+    "NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED": "true"
   },
 
   "ratelimits": [

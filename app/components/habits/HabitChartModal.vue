@@ -919,7 +919,9 @@ const X_AXIS_TITLE_PX = 34;
 const X_AXIS_TITLE_GAP_PX = 8;
 const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX + X_AXIS_TITLE_GAP_PX - 14;
 const Y_AXIS_GUTTER_PX = 56;
-const PLOT_TOP_PAD_PX = 10;
+// Keep the top tick and tallest bars below the value badge. The plot viewport
+// clips overflow intentionally, so this must cover the 20px badge plus its gap.
+const PLOT_TOP_PAD_PX = 28;
 const MIN_BAR_GAP_PX = 5;
 const DEFAULT_BAR_GAP_PX = 5;
 const MAX_BAR_GAP_PX = 64;

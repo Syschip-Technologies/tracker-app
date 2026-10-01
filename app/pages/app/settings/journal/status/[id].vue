@@ -30,8 +30,11 @@ initialize()
 const dirty = computed(() => JSON.stringify(status.draft.value) !== baseline.value)
 
 onBeforeRouteLeave(() => {
-  if (!dirty.value || !import.meta.client) return true
-  return window.confirm('Discard your unsaved status changes?')
+  if (dirty.value && import.meta.client && !window.confirm('Discard your unsaved status changes?')) {
+    return false
+  }
+  status.closeDraft()
+  return true
 })
 
 const save = async () => {

@@ -815,7 +815,7 @@ watch(sourceKind, async (kind) => {
                 aria-label="Memories and periods from your life"
                 :ui="{ base: props.mobile
                   ? 'rounded-md border border-[color:var(--mobile-ledger-border)] !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-primary focus:outline-none focus:ring-0 focus-visible:!ring-0'
-                  : 'h-44 resize-none overflow-y-auto overscroll-contain rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none focus:border-primary' }"
+                  : 'h-44 resize-none overflow-y-auto overscroll-contain rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none placeholder:text-[color:var(--ui-text-muted)] focus:border-primary' }"
               />
               <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
             </div>
@@ -974,7 +974,7 @@ watch(sourceKind, async (kind) => {
               <!-- Proposal metadata & selection toggle eyebrow row -->
               <div class="mb-2.5 flex items-center justify-between gap-3">
                 <div
-                  class="inline-flex max-w-full flex-wrap items-center overflow-hidden rounded-md border px-2.5 py-1 text-[11px] font-medium"
+                  class="inline-flex max-w-full flex-wrap items-center overflow-visible rounded-md border px-2.5 py-1 text-[11px] font-medium"
                   :class="props.mobile
                     ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-muted)]'
                     : 'border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-default'"
@@ -984,7 +984,7 @@ watch(sourceKind, async (kind) => {
                     <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
                   </span>
                   <template v-if="itemCategory(item.categoryId)">
-                    <span class="h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                    <span class="mx-1.5 h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
                     <span class="inline-flex min-w-0 items-center gap-1.5 pl-1.5">
                       <span
                         v-if="itemCategory(item.categoryId)?.swatch"
@@ -996,8 +996,8 @@ watch(sourceKind, async (kind) => {
                     </span>
                   </template>
                   <template v-if="itemDateLabel(item)">
-                    <span class="h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
-                    <time class="min-w-0 truncate pl-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
+                    <span class="mx-1.5 h-3 w-px shrink-0 bg-current/25" aria-hidden="true" />
+                    <time class="min-w-0 truncate px-1.5 tabular-nums">{{ itemDateLabel(item) }}</time>
                   </template>
                 </div>
 

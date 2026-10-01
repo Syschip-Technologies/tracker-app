@@ -14,7 +14,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
   2. Use `codebase-memory-mcp` only for unfamiliar or cross-layer architecture, flow and impact; use Serena once likely symbols are known for precise bodies and references. 
   3. Use `apply_patch` for targeted content edits, Serena for whole-symbol changes, and shell commands for whole-file copy, move, rename, or deletion. Before editing, identify the authoritative owner and affected callers in proportion to risk; afterwards inspect only the changed hunks and impacted contracts.
 * For unclear or version-sensitive library behavior, inspect local versions/types first, then use Nuxt/Nuxt UI MCP or Context7; use web search only if those are insufficient. 
-* Read relevant skills only when they significantly improve a non-trivial judgment or provide expert knowledge.
+* Read relevant skills selectively, only when they significantly improve a non-trivial judgment or provide expert knowledge.
 * Use Playwright CLI when UI checks, interaction, screenshots or browser errors are needed. 
     - launch via `./scripts/agent pw-open <root|wN>`.
     - and use the short wrappers for control: `./scripts/agent pw <target> snapshot`

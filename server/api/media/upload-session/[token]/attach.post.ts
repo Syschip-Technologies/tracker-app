@@ -109,7 +109,7 @@ export default defineEventHandler(async (event) => {
       await attachMediaToDay(session.userId, requestedDayDate, mediaInput);
       invalidateAppDataCache(session.userId);
       invalidateJournalMetaCache(session.userId);
-      invalidateHomeResurfacingCache(session.userId);
+      await invalidateHomeResurfacingCache(session.userId);
     }
   } catch (error) {
     await cleanupUploads();

@@ -103,7 +103,7 @@ export default defineEventHandler(async (event) => {
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
-  invalidateHomeResurfacingCache(userId);
+  await invalidateHomeResurfacingCache(userId);
   disableCache(event);
   event.node.res.statusCode = 201;
 

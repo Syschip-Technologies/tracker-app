@@ -1580,11 +1580,17 @@ async function readResurfacingExclusionKeys(userId: string) {
   )));
 }
 
+/** Reconsider cached empty days after source mutations without rerolling a
+ * card already chosen for the day. Selected cards are rehydrated and validated
+ * against current sources by selectResurfacingCard. */
 export function invalidateHomeResurfacingCache(userId: string) {
   const db = getDb();
   return db
     .delete(homeResurfacingDailyCache)
-    .where(eq(homeResurfacingDailyCache.userId, userId))
+    .where(and(
+      eq(homeResurfacingDailyCache.userId, userId),
+      eq(homeResurfacingDailyCache.empty, 1)
+    ))
     .run();
 }
 
@@ -2070,8 +2076,9 @@ async function selectResurfacingCard(
       && candidate.sourceKind === frozenSnapshot.sourceKind
       && candidate.lookbackKind === frozenSnapshot.lookbackKind
     ));
-    if (!current) return null;
-    return (await hydrateCandidateMediaDimensions(userId, current))?.card ?? null;
+    if (current) return (await hydrateCandidateMediaDimensions(userId, current))?.card ?? null;
+    // The chosen source was removed or changed kind. It can no longer remain
+    // stable, so replace the stale snapshot with the best current candidate.
   }
 
   const sourceHash = buildSourceHash(candidates);

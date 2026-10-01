@@ -51,6 +51,7 @@ export const journalFontSizeSchema = z.number().int().min(JOURNAL_FONT_SIZE_MIN)
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
 export const journalCardStatusColoringModeSchema = z.enum(JOURNAL_CARD_STATUS_COLORING_MODES);
+export const mobileJournalCardStatusColoringModeSchema = z.enum(['dots', 'tint', 'none']);
 export const storyDescriptionDisplayModeSchema = z.enum(['both', 'events', 'phases', 'neither']);
 export const storyCardAccentModeSchema = z.enum(['dots', 'tint', 'none']);
 export const mobileStoryProgressModeSchema = z.enum(['life', 'year', 'none']);
@@ -209,7 +210,7 @@ const userPreferencesShape = z.object({
   journalFontSizeMobile: journalFontSizeSchema.default(JOURNAL_FONT_SIZE_MOBILE_DEFAULT),
   neutralPalette: neutralPaletteSchema.default('neutral'),
   journalCardStatusColoringMode: journalCardStatusColoringModeSchema.default('dots'),
-  mobileJournalCardStatusColoringMode: z.enum(['dots', 'tint', 'none']).default('tint'),
+  mobileJournalCardStatusColoringMode: mobileJournalCardStatusColoringModeSchema.default('tint'),
   journalCardTintStatusSeriesId: z.string().min(1).max(48).nullable().default(JOURNAL_MOOD_SERIES_ID),
   journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
   journalTags: z.array(journalTagSchema).default(createDefaultJournalTags()),

@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
     deleted = result.deleted;
     invalidateAppDataCache(session.userId);
     invalidateJournalMetaCache(session.userId);
-    invalidateHomeResurfacingCache(session.userId);
+    await invalidateHomeResurfacingCache(session.userId);
   } else if (session.targetId && session.targetKind === 'phase') {
     const result = await detachMediaFromPhase(session.userId, session.targetId, mediaId);
     deleted = result.deleted;
