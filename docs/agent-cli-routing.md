@@ -9,10 +9,20 @@ AGENT_CLI=codex ./scripts/agent start-worker T0031 w5 --goal
 ./scripts/agent router
 ```
 
+For a persistent default, change `AGENT_CLI="${AGENT_CLI:-codex}"` near the
+top of `scripts/agent` to use `claude` after `:-` (or back to `codex`).
+Alternatively, `export AGENT_CLI=claude` selects Claude for the current shell
+and its children; `unset AGENT_CLI` restores the script default. An exported
+value takes precedence over the file default. Always invoke the root launcher.
+
 `plan`, `start-worker`, `start`, `new`/`new-session`, and `r`/`resume` all use
 that selector. Git, tickets, dev servers, mobile, sync and PR commands keep their
 existing behavior. Use the root launcher when a clone still has an older copy.
 Provider/model overrides survive creation of a new Windows Terminal tab.
+For both CLIs, resume stays in the selected slot and leaves its current Git
+branch unchanged. It does not filter conversations by branch or check out an
+older branch. `start`/`start-worker` retain the existing ticket-branch setup;
+`new` starts a fresh conversation without changing the branch.
 
 ## Sessions and instructions
 
@@ -35,6 +45,9 @@ Provider/model overrides survive creation of a new Windows Terminal tab.
   instructions direct Claude there without copying the library.
 - Claude defaults to its configured model and high effort. Optional
   `CLAUDE_MODEL` and `CLAUDE_REASONING_EFFORT` override those choices.
+  `CLAUDE_CONFIG_DIR`, when set, survives new-terminal launches so resume uses
+  the same Claude history store. A slot needs its own Claude conversation before
+  there is anything for `r` to continue; Codex conversations are not imported.
 - Changing CLI does **not** convert conversations. Each CLI resumes its own
   history. Both work on the same slot files/branch; do not run both concurrently
   against a slot. `--goal` uses Codex's actual goal engine in Codex. In Claude it
