@@ -56,3 +56,14 @@ export const journalOutlineStyle = (swatch: JournalSwatch) => ({
   borderColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 40%, transparent)`,
   color: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 78%, var(--ui-text))`
 });
+
+export const journalCalendarDayTintStyle = (swatch: JournalSwatch, isToday: boolean) => {
+  const color = journalSwatchColorValue(swatch);
+  return {
+    backgroundColor: `color-mix(in srgb, ${color} 14%, var(--mobile-ledger-card))`,
+    borderColor: isToday
+      ? 'var(--ui-primary)'
+      : `color-mix(in srgb, ${color} 48%, var(--mobile-ledger-border))`,
+    color: `color-mix(in srgb, ${color} 68%, var(--mobile-ledger-heading))`
+  };
+};

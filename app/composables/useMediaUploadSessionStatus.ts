@@ -36,6 +36,8 @@ export type StoryUploadSessionStatus = {
   targetId: string | null;
   draftItems: StoryEventMediaItem[];
   targetItems: StoryEventMediaItem[] | null;
+  maxItems: number;
+  remainingItems: number;
   expiresAt: number;
   uploadPrefix: string;
 };

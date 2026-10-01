@@ -154,6 +154,8 @@ function measuredHeight(row: StoryTimelineRow, rowHeights: ReadonlyMap<string, n
 export function buildMobileStoryTimelineLayout(args: {
   rows: StoryTimelineRow[]
   rowHeights: ReadonlyMap<string, number>
+  /** Optional card centres when a row also contains an attached guide. */
+  rowAnchorOffsets?: ReadonlyMap<string, number>
   birthDate: string
   todayDate: string
 }) {
@@ -175,9 +177,10 @@ export function buildMobileStoryTimelineLayout(args: {
 
   groups.forEach((group) => {
     const heights = group.rows.map(row => measuredHeight(row, rowHeights))
+    const anchorOffsets = group.rows.map((row, index) => clamp(args.rowAnchorOffsets?.get(row.key) ?? heights[index]! / 2, 0, heights[index]!))
     const groupHeight = heights.reduce((sum, height) => sum + height, 0)
       + (heights.length - 1) * MOBILE_STORY_CARD_GAP_PX
-    const anchorOffset = ((heights[0]! / 2) + groupHeight - (heights.at(-1)! / 2)) / 2
+    const anchorOffset = (anchorOffsets[0]! + groupHeight - heights.at(-1)! + anchorOffsets.at(-1)!) / 2
     const minimumTop = renderedBottom + intervalSpacing(previousDate, group.dateKey, disjointedYears)
     // Time places the group centre; card height consumes that distance before
     // any whitespace is added. Dense entries therefore retain the collision gap.
@@ -188,7 +191,7 @@ export function buildMobileStoryTimelineLayout(args: {
     group.rows.forEach((row, index) => {
       const height = measuredHeight(row, rowHeights)
       if (index > 0) rowTop += MOBILE_STORY_CARD_GAP_PX
-      const cardAnchorY = rowTop + (height / 2)
+      const cardAnchorY = rowTop + anchorOffsets[index]!
       cardAnchors.push(cardAnchorY)
       positionedRows.push({
         row,

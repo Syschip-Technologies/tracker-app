@@ -16,6 +16,7 @@ import {
   habitSchema,
   habitConfigVersionSchema,
   habitEntrySchema,
+  habitArchivePeriodSchema,
   type HabitCreateInput,
   type HabitUpdateInput,
   type HabitConfigInput,
@@ -32,6 +33,16 @@ type HabitEntryInsert = typeof habitEntries.$inferInsert;
 const nowIso = () => new Date().toISOString();
 const todayKey = () => new Date().toISOString().slice(0, 10);
 const normalizeHabitTitle = (value: string) => value.trim().toLocaleLowerCase();
+
+function rethrowHabitEntryError(error: unknown): never {
+  let current: any = error;
+  for (let depth = 0; depth < 6 && current; depth += 1, current = current.cause) {
+    if (String(current.message ?? '').includes('habit_archived')) {
+      throw createError({ statusCode: 409, statusMessage: 'This habit is archived or this day was paused' });
+    }
+  }
+  throw error;
+}
 
 let habitsSortOrderEnsured = false;
 async function ensureHabitsSortOrderColumn() {
@@ -179,6 +190,7 @@ function mapHabit(row: HabitRow, configRow?: HabitConfigRow | null, hasEntries =
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     archivedAt: row.archivedAt ?? null,
+    archivePeriods: habitArchivePeriodSchema.array().parse(JSON.parse(row.archivePeriodsJson)),
     hasEntries: !!hasEntries,
     currentConfig: mapConfig(configRow)
   });
@@ -401,6 +413,48 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   if (Object.keys(parsed).length === 0) {
     return await getHabit(userId, habitId);
   }
+  if (parsed.archivedAt !== undefined) {
+    if (Object.keys(parsed).some((key) => key !== 'archivedAt' && key !== 'lifecycleDate')) {
+      throw createError({ statusCode: 400, statusMessage: 'Archive state must be changed separately' });
+    }
+    const now = nowIso();
+    const utcDay = now.slice(0, 10);
+    const day = parsed.lifecycleDate ?? utcDay;
+    if (Math.abs(Date.parse(`${day}T00:00:00Z`) - Date.parse(`${utcDay}T00:00:00Z`)) > 86400000) {
+      throw createError({ statusCode: 400, statusMessage: 'Archive date must be today' });
+    }
+    const db = getDb();
+    const existing = await db.select({ archivedAt: habits.archivedAt }).from(habits)
+      .where(and(eq(habits.userId, userId), eq(habits.id, habitId))).get();
+    if (!existing) return null;
+    if (parsed.archivedAt === null && existing.archivedAt) await assertQuotaAvailable(userId, 'active_habits', 1);
+    try {
+      if (parsed.archivedAt !== null) {
+        await db.update(habits).set({
+          archivedAt: now, updatedAt: now,
+          archivePeriodsJson: sql`json_insert(${habits.archivePeriodsJson}, '$[#]', json_object(
+            'startedAt', ${now}, 'startDate', ${day}, 'endedAt', NULL, 'endDate', NULL))`
+        }).where(and(eq(habits.userId, userId), eq(habits.id, habitId), sql`${habits.archivedAt} IS NULL`)).run();
+      } else {
+        await db.update(habits).set({
+          archivedAt: null, updatedAt: now,
+          archivePeriodsJson: sql`CASE WHEN json_array_length(${habits.archivePeriodsJson}) = 0 THEN
+            json_array(json_object('startedAt', ${habits.archivedAt}, 'startDate', substr(${habits.archivedAt}, 1, 10),
+              'endedAt', ${now}, 'endDate', ${day}))
+            ELSE json_set(${habits.archivePeriodsJson},
+              '$[' || (json_array_length(${habits.archivePeriodsJson}) - 1) || '].endedAt', ${now},
+              '$[' || (json_array_length(${habits.archivePeriodsJson}) - 1) || '].endDate', ${day}) END`
+        }).where(and(eq(habits.userId, userId), eq(habits.id, habitId), sql`${habits.archivedAt} IS NOT NULL`)).run();
+      }
+    } catch (error) {
+      await mapQuotaError(error, userId, 'active_habits');
+    }
+    invalidateAppDataCache(userId);
+    return await getHabit(userId, habitId);
+  }
+  if (parsed.lifecycleDate !== undefined) {
+    throw createError({ statusCode: 400, statusMessage: 'Archive date requires archive state' });
+  }
   if (parsed.title !== undefined) {
     await assertHabitTitleAvailable(userId, parsed.title, habitId);
   }
@@ -426,15 +480,7 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   if (parsed.startDate !== undefined) updatePayload.startDate = parsed.startDate;
   if (parsed.endDate !== undefined) updatePayload.endDate = parsed.endDate ?? null;
   if (parsed.missedEntryMode !== undefined) updatePayload.missedEntryMode = parsed.missedEntryMode;
-  if (parsed.archivedAt !== undefined) updatePayload.archivedAt = parsed.archivedAt ?? null;
   const db = getDb();
-  if (parsed.archivedAt === null) {
-    const existing = await db.select({ archivedAt: habits.archivedAt }).from(habits).where(and(
-      eq(habits.userId, userId),
-      eq(habits.id, habitId)
-    )).get();
-    if (existing?.archivedAt) await assertQuotaAvailable(userId, 'active_habits', 1);
-  }
   try {
     await db.update(habits)
       .set(updatePayload)
@@ -702,7 +748,7 @@ export async function upsertHabitEntryForDateWithOutcome(
   };
 
   const db = getDb();
-  await db.insert(habitEntries)
+  try { await db.insert(habitEntries)
     .values(insertRow)
     .onConflictDoUpdate({
       target: [habitEntries.userId, habitEntries.habitId, habitEntries.entryDate],
@@ -715,6 +761,7 @@ export async function upsertHabitEntryForDateWithOutcome(
       }
     })
     .run();
+  } catch (error) { rethrowHabitEntryError(error); }
 
   invalidateAppDataCache(userId);
   return {
@@ -761,10 +808,11 @@ export async function updateHabitEntryWithOutcome(
   if (parsed.valueParts !== undefined) updatePayload.valueParts = parsed.valueParts ? serializeParts(parsed.valueParts) : null;
   if (parsed.note !== undefined) updatePayload.note = parsed.note ?? null;
   const db = getDb();
-  await db.update(habitEntries)
+  try { await db.update(habitEntries)
     .set(updatePayload)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
     .run();
+  } catch (error) { rethrowHabitEntryError(error); }
 
   invalidateAppDataCache(userId);
   return {

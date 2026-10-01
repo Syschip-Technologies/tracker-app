@@ -81,7 +81,7 @@ onBeforeUnmount(() => {
           size="xs"
           color="neutral"
           variant="ghost"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-journal-period-chevron-button shrink-0"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
           aria-label="Previous period"
           @click="emit('previous')"
         />
@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
           size="xs"
           color="neutral"
           variant="ghost"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-journal-period-chevron-button shrink-0"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"

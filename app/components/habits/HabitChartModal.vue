@@ -46,6 +46,8 @@ const props = defineProps<{
   open: boolean;
   habit: Habit | null;
   embedded?: boolean;
+  /** Local illustrative data: bypass account caches, requests, and saved chart preferences. */
+  previewEntries?: HabitEntry[];
 }>();
 
 const emit = defineEmits<{
@@ -58,6 +60,7 @@ const isOpen = computed({
 });
 
 const activeHabit = computed(() => props.habit);
+const isPreview = computed(() => props.previewEntries !== undefined);
 const todayDateKey = useTodayKeyState();
 const today = computed(() => todayDateKey.value as DateKey);
 const { weekStartsOn, habitChartModalByHabitId, setHabitChartModalPreference } = useUserPreferences();
@@ -69,12 +72,21 @@ const { metaByHabitId, configsByHabitId, errorByHabitId, ensureLoaded: ensureCha
 const meta = computed<ChartMeta | null>(() => {
   const habit = activeHabit.value;
   if (!habit) return null;
+  if (isPreview.value) {
+    const dates = (props.previewEntries ?? []).map(entry => entry.entryDate).sort();
+    return {
+      minEntryDate: dates[0] ?? null,
+      maxEntryDate: dates.at(-1) ?? null,
+      years: [...new Set(dates.map(date => yearFromDateKey(date)))]
+    };
+  }
   return (metaByHabitId.value[habit.id] as ChartMeta | undefined) ?? null;
 });
 
 const configs = computed<HabitConfigVersion[]>(() => {
   const habit = activeHabit.value;
   if (!habit) return [];
+  if (isPreview.value) return habit.currentConfig ? [habit.currentConfig] : [];
   return configsByHabitId.value[habit.id] ?? [];
 });
 
@@ -99,6 +111,7 @@ const close = () => {
 };
 
 const habitEntriesAll = computed<HabitEntry[]>(() => {
+  if (isPreview.value) return props.previewEntries ?? [];
   const habit = activeHabit.value;
   if (!habit) return [];
   return entriesMap.value[habit.id] ?? [];
@@ -149,6 +162,7 @@ const yearListDesc = computed(() => {
 const userTouchedRange = ref(false);
 
 const savedChartPreference = computed(() => {
+  if (isPreview.value) return null;
   const habitId = activeHabit.value?.id?.trim();
   if (!habitId) return null;
   return habitChartModalByHabitId.value[habitId] ?? null;
@@ -464,6 +478,7 @@ const applySavedChartPreference = () => {
 };
 
 const persistChartPreference = () => {
+  if (isPreview.value) return;
   const habitId = activeHabit.value?.id?.trim();
   if (!habitId) return;
   const saved = savedChartPreference.value;
@@ -2515,6 +2530,7 @@ const mobileStatItems = computed(() => {
 const initializing = ref(false);
 
 const ensureWindowEntriesLoaded = async (habit: Habit, window: { from: DateKey; to: DateKey } | null) => {
+  if (isPreview.value) return;
   if (!window) return;
   if (isRangeLoaded(habit.id, { from: window.from, to: window.to })) return;
   loading.value = true;
@@ -2563,7 +2579,7 @@ watch(
         await nextTick();
         habit = activeHabit.value;
       }
-      if (habit) {
+      if (habit && !isPreview.value) {
         // To avoid first-paint redraws, wait for meta/config hydration so
         // window bounds and goal lines are computed from final inputs.
         await ensureChartCacheLoaded(habit.id);
@@ -2637,6 +2653,7 @@ watch(
 
 watchEffect(() => {
   if (!isOpen.value) return;
+  if (isPreview.value) return;
   const habit = activeHabit.value;
   if (!habit) return;
   const cachedErr = errorByHabitId.value[habit.id];
@@ -2918,10 +2935,11 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           </h2>
           <UButton
             icon="i-lucide-x"
-            color="neutral"
+            color="error"
             variant="ghost"
             size="xs"
-            class="absolute right-0 top-0"
+            class="web-close-x absolute right-0 top-0"
+            aria-label="Close habit chart"
             @click="close"
           />
         </div>

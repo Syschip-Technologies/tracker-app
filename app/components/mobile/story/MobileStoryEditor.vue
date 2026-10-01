@@ -4,11 +4,13 @@ import type { StoryCategory, StoryEvent, StoryEventMediaItem, StoryPhase } from 
 import { storyCategoryColorKey } from '~~/lib/domain/story'
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media'
 import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
+import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { appIcons } from '~/utils/appIcons'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
 import { initializeMobileStoryEditorDates, mobileStoryEditorDateValues } from '~/utils/mobileStoryEditorDates'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules'
 import { clonePlainData, type StoryIngestionItem } from '~~/lib/domain/storyIngestion'
 import {
@@ -32,7 +34,7 @@ const props = withDefaults(defineProps<{
   defaultTitle?: string
   defaultDescription?: string | null
   saving?: boolean
-  progress?: { current: number; total: number; failedMediaIds: string[] } | null
+  progress?: (MediaUploadProgressState & { failedMediaIds: string[] }) | null
   error?: string | null
   focusTarget?: MobileStoryEditorFocusTarget | null
 }>(), {
@@ -87,6 +89,9 @@ const clientId = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 const selectingMedia = ref(false)
 const mediaPickerError = ref('')
+const billingPaywall = useBillingPaywall()
+const { status: billingStatus } = useBilling()
+const toast = useToast()
 const discardOpen = ref(false)
 const today = computed(() => todayKey())
 const mediaReorder = useMobileListReorder<DraftMedia>({
@@ -225,6 +230,14 @@ function requestClose() {
 
 function appendFiles(files: File[]) {
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - media.value.length)
+  const subject = currentKind.value === 'memory' ? 'memory' : 'phase'
+  if (files.length > remaining) {
+    toast.add({
+      title: remaining > 0 ? 'Some media was not added' : 'Media limit reached',
+      description: mediaSelectionLimitMessage(remaining, subject),
+      color: 'warning'
+    })
+  }
   media.value = [...media.value, ...files.slice(0, remaining).map(file => ({
     key: `file:${makeClientId()}`,
     previewUrl: URL.createObjectURL(file),
@@ -240,8 +253,20 @@ function addFiles(event: Event) {
 
 async function openMediaPicker() {
   if (props.saving || selectingMedia.value) return
+  if (billingStatus.value?.quotaEnforcementEnabled
+    && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
+    void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' })
+    return
+  }
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - media.value.length)
-  if (remaining <= 0) return
+  if (remaining <= 0) {
+    toast.add({
+      title: 'Media limit reached',
+      description: mediaItemLimitMessage(currentKind.value === 'memory' ? 'memory' : 'phase'),
+      color: 'warning'
+    })
+    return
+  }
   if (!usesAndroidNativeMediaPicker()) {
     fileInput.value?.click()
     return
@@ -377,6 +402,9 @@ function save() {
           :loading="selectingMedia"
           @add="openMediaPicker"
         />
+        <div v-if="saving && progress" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
+          <MediaUploadProgress :progress="progress" />
+        </div>
         <UAlert v-if="mediaPickerError" color="error" variant="soft" title="Could not open media" :description="mediaPickerError" />
         <div ref="mediaGrid" class="contents">
           <TransitionGroup tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid min-w-0 grid-cols-2 gap-2.5">
@@ -394,11 +422,6 @@ function save() {
         </div>
       </div>
 
-      <div v-if="saving && progress" class="flex justify-center" aria-live="polite">
-        <span class="inline-flex items-center gap-2 rounded-full bg-primary/12 px-3 py-1.5 text-xs font-bold text-primary">
-          <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" /> Saving {{ progress.current }}/{{ progress.total }}
-        </span>
-      </div>
       <UAlert v-if="error" color="error" variant="soft" title="Some changes were not saved" :description="error" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
     </form>
 

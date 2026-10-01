@@ -1,4 +1,4 @@
-import { createError, getHeader, type H3Event } from 'h3';
+import { createError, getHeader, getRequestURL, type H3Event } from 'h3';
 import { useRuntimeConfig } from '#imports';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -51,6 +51,16 @@ export function configuredWebOrigin(event: H3Event) {
   return normalizedConfiguredOrigin(configured);
 }
 
+function requestWebOrigin(event: H3Event) {
+  if (process.env.NODE_ENV !== 'development') return null;
+  return normalizedRequestOrigin(getRequestURL(event).origin);
+}
+
+function isTrustedWebOrigin(event: H3Event, candidate: string | null) {
+  if (!candidate) return false;
+  return candidate === configuredWebOrigin(event) || candidate === requestWebOrigin(event);
+}
+
 /** Bearer credentials are not ambient browser authority. Cookie-authenticated
  * mutations must prove they came from the same origin. */
 export function assertTrustedMutationOrigin(event: H3Event) {
@@ -59,13 +69,12 @@ export function assertTrustedMutationOrigin(event: H3Event) {
   // Supplied Authorization is validated by requireUserId. It is never allowed
   // to fall through to ambient cookie authority.
   if (getHeader(event, 'authorization')) return;
-  const trustedOrigin = configuredWebOrigin(event);
   const rawOrigin = getHeader(event, 'origin');
   if (rawOrigin !== undefined) {
-    if (trustedOrigin && normalizedRequestOrigin(rawOrigin) === trustedOrigin) return;
+    if (isTrustedWebOrigin(event, normalizedRequestOrigin(rawOrigin))) return;
   } else {
     const referer = normalizedRefererOrigin(getHeader(event, 'referer'));
-    if (trustedOrigin && referer === trustedOrigin) return;
+    if (isTrustedWebOrigin(event, referer)) return;
   }
   throw createError({ statusCode: 403, statusMessage: 'Untrusted request origin' });
 }
@@ -77,12 +86,11 @@ export function assertTrustedPublicMutationOrigin(event: H3Event) {
   if (!UNSAFE_METHODS.has(method)) return;
   const rawOrigin = String(getHeader(event, 'origin') || '').trim();
   if (NATIVE_ORIGINS.has(rawOrigin)) return;
-  const trustedOrigin = configuredWebOrigin(event);
   if (rawOrigin) {
-    if (trustedOrigin && normalizedRequestOrigin(rawOrigin) === trustedOrigin) return;
+    if (isTrustedWebOrigin(event, normalizedRequestOrigin(rawOrigin))) return;
   } else {
     const referer = normalizedRefererOrigin(getHeader(event, 'referer'));
-    if (trustedOrigin && referer === trustedOrigin) return;
+    if (isTrustedWebOrigin(event, referer)) return;
   }
   throw createError({ statusCode: 403, statusMessage: 'Untrusted request origin' });
 }

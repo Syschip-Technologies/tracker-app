@@ -15,7 +15,7 @@ import { getDb, setDbClientForTesting, setD1BatchExecutorForTesting } from '../s
 import { userPreferencesSchema } from '../lib/domain/userPreferences';
 import { accountExportDataSchema, safeExportMediaPath } from '../lib/domain/accountExport';
 import {
-  accountExportDataChunks, acquireExportPins, nextAccountExportDataFragment, releaseExportPins, renewExportPins,
+  accountExportDataChunks, acquireExportPins, nextAccountExportDataFragment, nextAccountJournalMarkdownFragment, releaseExportPins, renewExportPins,
   type AccountExportDataCursor
 } from '../server/db/repositories/accountExports';
 import { markOrphanMediaForDeletion } from '../server/db/repositories/usage';
@@ -28,7 +28,7 @@ import {
   ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob,
   resolveSharedDeletionProviderIdentity, retryAccountDeletionJob, setAccountDeletionRevenueCatDeleterForTesting
 } from '../server/utils/accountDeletionJobs';
-import { chooseMultipartPartSize, processOneAccountExportJob } from '../server/utils/accountExportJobs';
+import { chooseMultipartPartSize, processAccountExportJobs, processOneAccountExportJob } from '../server/utils/accountExportJobs';
 import {
   getAccountArchiveStorage, setAccountArchiveStorageForTesting, type AccountArchiveStorage
 } from '../server/utils/accountArchiveStorage';
@@ -323,6 +323,13 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
         VALUES (?,'u1','h1','2026-01-01','boolean','at-least',0,0,?,?)`,
       args: [`c${String(index).padStart(3, '0')}`, now, now]
     })) as any, 'write');
+    await client.execute({
+      sql: 'UPDATE habits SET archive_periods_json = ? WHERE user_id = ? AND id = ?',
+      args: [JSON.stringify([{
+        startedAt: '2026-05-01T12:00:00.000Z', startDate: '2026-05-01',
+        endedAt: '2026-05-09T12:00:00.000Z', endDate: '2026-05-09'
+      }]), 'u1', 'h1']
+    });
     await client.batch(Array.from({ length: 101 }, (_, index) => ({
       sql: `INSERT INTO habit_entries(id,user_id,habit_id,entry_date,value_count,note,created_at,updated_at)
         VALUES (?,'u1','h1',?,?,?, ?,?)`,
@@ -375,6 +382,10 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(data.habits[0]?.entries.length, 101);
     assert.equal(data.habits[0]?.entries[0]?.valueCount, 0);
     assert.equal(data.habits[0]?.entries[1]?.valueCount, null);
+    assert.deepEqual(data.habits[0]?.archivePeriods, [{
+      startedAt: '2026-05-01T12:00:00.000Z', startDate: '2026-05-01',
+      endedAt: '2026-05-09T12:00:00.000Z', endDate: '2026-05-09'
+    }]);
     assert.equal(data.story.phases[0]?.endDate, null);
     assert.equal(data.story.phases[0]?.categoryUnresolved, true);
     assert.equal(data.story.events[0]?.datePrecision, 'month');
@@ -410,12 +421,12 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     });
     const job = (await client.execute("SELECT * FROM account_export_jobs WHERE id='e1'")).rows[0] as any;
     const drizzleJob = { ...job, userId: 'u1', generation: 1, id: 'e1' } as any;
-    await acquireExportPins(drizzleJob, '2026-09-16T00:00:00.000Z');
+    await acquireExportPins(drizzleJob, '2099-09-16T00:00:00.000Z');
     assert.equal((await client.execute("SELECT count(*) AS n FROM account_export_media_pins")).rows[0]?.n, 1);
-    await renewExportPins('e1', 1, '2026-09-17T00:00:00.000Z');
+    await renewExportPins('e1', 1, '2099-09-17T00:00:00.000Z');
     assert.equal((await client.execute(
       "SELECT expires_at FROM account_export_media_pins WHERE job_id='e1' AND generation=1"
-    )).rows[0]?.expires_at, '2026-09-17T00:00:00.000Z');
+    )).rows[0]?.expires_at, '2099-09-17T00:00:00.000Z');
     await assert.rejects(
       client.execute("UPDATE media_storage_objects SET status='pending_delete' WHERE pathname='users/u1/media/m1/original.jpg'"),
       /export_media_pinned/
@@ -477,6 +488,67 @@ test('snapshot fragments cap every page at 25 rows and preserve cursor order', a
   } finally {
     state.close();
   }
+});
+
+test('journal capture reads relationships per page rather than per entry', async () => {
+  const state = await setup();
+  try {
+    const now = new Date().toISOString();
+    await state.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+      VALUES ('u1','active',0,?,?)`, args: [now, now] });
+    await state.client.batch(Array.from({ length: 26 }, (_, index) => ({
+      sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+        VALUES ('u1',?,'Saved day','Journal text','neutral',?,?)`,
+      args: [`2026-09-${String(index + 1).padStart(2, '0')}`, now, now]
+    })), 'write');
+    const queries: string[] = [];
+    setDbClientForTesting(drizzle(state.client, { schema, logger: { logQuery: query => { queries.push(query); } } }) as any);
+    const data = await nextAccountExportDataFragment('u1', now, { section: 'journal', cursor: null, first: true });
+    assert.equal(JSON.parse(`[${data.fragment}]`).length, 25);
+    assert.equal(queries.length, 4); // preferences + days + both relationship pages
+    assert.equal(queries.filter(query => query.includes('from "day_media"')).length, 1);
+    assert.equal(queries.filter(query => query.includes('from "day_habits"')).length, 1);
+    queries.length = 0;
+    const markdown = await nextAccountJournalMarkdownFragment('u1', null, true);
+    assert.equal(markdown.nextCursor, '2026-09-25');
+    assert.equal(markdown.done, false);
+    assert.equal(queries.length, 4);
+    assert.equal((markdown.fragment.match(/^## /gm) ?? []).length, 25);
+  } finally { state.close(); }
+});
+
+test('scheduled export run yields at its deadline and resumes committed progress on the next run', async (context) => {
+  const state = await setup();
+  const memory = memoryArchiveStorage();
+  const originalNow = Date.now;
+  let elapsed = 0;
+  context.mock.method(Date, 'now', () => originalNow() + elapsed);
+  setAccountArchiveStorageForTesting({
+    ...memory.storage,
+    async put(...args) {
+      const result = await memory.storage.put(...args);
+      elapsed = 21_000;
+      return result;
+    }
+  });
+  try {
+    const now = new Date().toISOString();
+    await state.client.batch([
+      { sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+          VALUES ('u1','active',0,?,?)`, args: [now, now] },
+      { sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generated_at,created_at,updated_at)
+          VALUES ('budget','u1','budget','queued','snapshot',?,?,?)`, args: [now, now, now] }
+    ], 'write');
+    assert.deepEqual(await processAccountExportJobs(), { processed: 1 });
+    const paused = (await state.client.execute("SELECT state,lease_token,progress_entries FROM account_export_jobs WHERE id='budget'")).rows[0]!;
+    assert.equal(paused.state, 'preparing');
+    assert.equal(paused.lease_token, null);
+    assert.equal(paused.progress_entries, 1);
+    context.mock.restoreAll();
+    setAccountArchiveStorageForTesting(memory.storage);
+    await processAccountExportJobs();
+    assert.equal((await state.client.execute("SELECT state FROM account_export_jobs WHERE id='budget'")).rows[0]?.state, 'ready');
+  } finally { context.mock.restoreAll(); state.close(); }
 });
 
 test('native R2 multipart upload uses a fixed-length stream without staging the part', async () => {
@@ -1643,7 +1715,7 @@ test('durable export worker produces a self-contained archive and recovers a los
   }
 });
 
-test('durable export worker produces a valid canonical archive for an empty account', async () => {
+test('scheduled export run completes a small account through all phases without minute-long gaps', async () => {
   const state = await setup();
   const memory = memoryArchiveStorage();
   setAccountArchiveStorageForTesting(memory.storage);
@@ -1659,13 +1731,9 @@ test('durable export worker produces a valid canonical archive for an empty acco
         VALUES ('empty-export','empty-user','empty-request','queued','snapshot',1,0,?,0,0,0,?,?,?)`,
       args: [now, now, now, now]
     });
-    for (let step = 0; step < 50; step += 1) {
-      await processOneAccountExportJob();
-      const row = (await state.client.execute(
-        "SELECT state FROM account_export_jobs WHERE id='empty-export'"
-      )).rows[0];
-      if (row?.state === 'ready') break;
-    }
+    const run = await processAccountExportJobs();
+    assert.ok(run.processed > 1 && run.processed <= 8);
+    assert.deepEqual(await processAccountExportJobs(), { processed: 0 });
     const job = (await state.client.execute(
       "SELECT state,archive_pathname FROM account_export_jobs WHERE id='empty-export'"
     )).rows[0]!;

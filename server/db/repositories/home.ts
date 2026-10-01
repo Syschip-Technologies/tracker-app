@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
-import { FIRST_LOAD_EXAMPLES, FIRST_LOAD_EXAMPLE_MEDIA, buildJournalExample } from '~~/lib/domain/firstLoadExamples';
+import { FIRST_LOAD_EXAMPLES, FIRST_LOAD_EXAMPLE_MEDIA, buildJournalExample, exampleResurfacingSourceDate } from '~~/lib/domain/firstLoadExamples';
 import { normalizeJournalDayMetadata } from '~~/lib/domain/journal';
 import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
@@ -29,7 +29,7 @@ import { formatStoryDate, isExactStoryAnniversary, isStoryPhaseDefinitelyActiveO
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
-import { fetchUserPreferences, upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
+import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { parseImageDimensions } from '~~/server/utils/imageDimensions';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { listRecentRetentionSourceIdentities } from './retentionActivity';
@@ -1334,13 +1334,13 @@ function toExampleResurfacingMedia(item: typeof FIRST_LOAD_EXAMPLE_MEDIA.resurfa
   };
 }
 
-function buildExampleResurfacingCard(firstLoadedDate: string): ResurfacingCardPayload {
-  const sourceDate = addMonths(firstLoadedDate, -12);
+function buildExampleResurfacingCard(forDate: string): ResurfacingCardPayload {
+  const sourceDate = exampleResurfacingSourceDate(forDate);
   const sourceDateLabel = formatFullDate(sourceDate);
 
   return resurfacingCardPayloadSchema.parse({
-    candidateKey: `example-resurfacing:${firstLoadedDate}`,
-    resurfacingKey: `example-resurfacing:${firstLoadedDate}`,
+    candidateKey: `example-resurfacing:${forDate}`,
+    resurfacingKey: `example-resurfacing:${forDate}`,
     sourceKind: 'media-day',
     sourceId: 'example-resurfacing',
     sourceDate,
@@ -2208,34 +2208,30 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
       : selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId, resurfacingExclusions,
           { excludedSourceIdentities: recentSources, preserveFrozenSelection: true })
   ]);
-  const resolvedPreferences = preferences.prefs.examplesFirstLoadedDate
-    ? preferences
-    : await upsertUserPreferences(userId, { examplesFirstLoadedDate: loadDate });
-  const firstLoadedDate = resolvedPreferences.prefs.examplesFirstLoadedDate ?? loadDate;
-  const dismissed = resolvedPreferences.prefs.examplesDismissed;
+  const dismissed = preferences.prefs.examplesDismissed;
   const hasJournalContent = hasJournalCardContent(journal) || await hasAnyJournalContent(userId);
   const hasStoryContent = phases.length > 0 || events.length > 0;
   const hasHabitContent = habits.length > 0;
 
   return homePayloadSchema.parse({
     forDate,
-    greetingName: resolvedPreferences.prefs.displayName,
+    greetingName: preferences.prefs.displayName,
     journal,
     journalDisplay: {
-      statusSeries: resolvedPreferences.prefs.journalStatusSeries,
-      tintStatusSeriesId: resolvedPreferences.prefs.journalCardTintStatusSeriesId,
-      updatedAt: resolvedPreferences.updatedAt
+      statusSeries: preferences.prefs.journalStatusSeries,
+      tintStatusSeriesId: preferences.prefs.journalCardTintStatusSeriesId,
+      updatedAt: preferences.updatedAt
     },
     activePhases,
     habits: habitsSummary,
     resurfacing,
     resurfacingSuppressed: resurfacingDismissed,
     examples: {
-      journal: !hasJournalContent && !dismissed.journal ? buildJournalExample(firstLoadedDate) : null,
+      journal: !hasJournalContent && !dismissed.journal ? buildJournalExample(loadDate) : null,
       story: !hasStoryContent && !dismissed.story ? FIRST_LOAD_EXAMPLES.story : null,
       habits: !hasHabitContent && !dismissed.habits ? FIRST_LOAD_EXAMPLES.habits : null,
       resurfacing: !resurfacing && !resurfacingDismissed && !dismissed.resurfacing
-        ? buildExampleResurfacingCard(firstLoadedDate)
+        ? buildExampleResurfacingCard(loadDate)
         : null
     }
   });

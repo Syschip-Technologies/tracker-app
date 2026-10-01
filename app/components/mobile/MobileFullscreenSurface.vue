@@ -17,7 +17,7 @@ const props = withDefaults(defineProps<{
   headerStyle?: StyleValue
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
-  layer?: 'default' | 'raised'
+  layer?: 'default' | 'raised' | 'billing'
   contentClass?: string
   nativeBack?: () => void
 }>(), {
@@ -55,7 +55,7 @@ useFullscreenViewportLock(open)
       <section
         v-if="open"
         class="fixed inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
-        :class="props.layer === 'raised' ? 'z-[70]' : 'z-[50]'"
+        :class="props.layer === 'billing' ? 'z-[130]' : props.layer === 'raised' ? 'z-[70]' : 'z-[50]'"
         :aria-label="accessibleTitle"
       >
         <div class="flex h-full w-full min-h-0 min-w-0 max-w-full flex-col bg-[color:var(--mobile-ledger-page)] text-default">

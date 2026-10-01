@@ -6,15 +6,24 @@ type ExportResponse = {
   availableExport?: AccountExportStatus | null;
 };
 
+export type AccountDataOperation =
+  | 'request-export'
+  | 'retry-export'
+  | 'request-deletion-code'
+  | 'verify-deletion-code'
+  | 'delete-account';
+
 export function useAccountData() {
   const api = useAppApi();
   const user = useSupabaseUser();
   const config = useRuntimeConfig();
+  const exportsUiEnabled = computed(() => String(config.public.accountExportUiEnabled) === 'true');
   const { isDemoMode } = useDemoMode();
   const supabase = useSupabaseClient();
   const { resetAnalyticsUser } = useAnalytics();
   const nuxtState = useNuxtApp().payload.state as Record<string, unknown>;
-  const busy = ref(false);
+  const activeOperation = ref<AccountDataOperation | null>(null);
+  const busy = computed(() => activeOperation.value !== null);
   const error = ref<string | null>(null);
   const challenge = ref<{ id: string; expiresAt: string } | null>(null);
   const deletionProof = ref<string | null>(null);
@@ -36,37 +45,48 @@ export function useAccountData() {
     && operation.owner === accountId.value
   );
 
-  const { data, pending, refresh } = useAsyncData<ExportResponse>(
+  const { data, pending, refresh, error: statusError } = useAsyncData<ExportResponse>(
     `account-data-export-status:${accountId.value || 'anonymous'}`,
     async () => {
-      if (isDemoMode.value) return { export: null };
+      if (!exportsUiEnabled.value || isDemoMode.value) return { export: null, availableExport: null };
       const owner = accountId.value;
       if (!owner) return { export: null, availableExport: null };
       const result = await api.fetchApi<ExportResponse>('/api/account/exports');
       return accountId.value === owner ? result : { export: null, availableExport: null };
     },
-    { default: () => ({ export: null, availableExport: null }) }
+    { immediate: exportsUiEnabled.value, default: () => ({ export: null, availableExport: null }) }
   );
   const exportStatus = computed(() => data.value?.export ?? null);
   const availableExport = computed(() => data.value?.availableExport ?? null);
+  const statusHasSettled = ref(!pending.value);
+  watch(pending, (isPending) => {
+    if (!isPending) statusHasSettled.value = true;
+  }, { immediate: true });
+  const initialStatusPending = computed(() => (
+    pending.value
+    && !statusHasSettled.value
+    && !exportStatus.value
+    && !availableExport.value
+  ));
 
   watch(accountId, () => {
     accountEpoch += 1;
-    busy.value = false;
+    activeOperation.value = null;
     error.value = null;
     challenge.value = null;
     deletionProof.value = null;
     exportRequestKey.value = null;
     deletionRequestKey.value = null;
     data.value = { export: null, availableExport: null };
-    if (accountId.value && !isDemoMode.value) void refresh();
+    statusHasSettled.value = false;
+    if (exportsUiEnabled.value && accountId.value && !isDemoMode.value) void refresh();
   });
 
   const requestExport = async () => {
-    if (busy.value || isDemoMode.value) return;
+    if (!exportsUiEnabled.value || busy.value || isDemoMode.value) return;
     const operation = operationContext();
     if (!operation.owner) return;
-    busy.value = true; error.value = null;
+    activeOperation.value = 'request-export'; error.value = null;
     try {
       exportRequestKey.value ||= crypto.randomUUID();
       const priorReady = exportStatus.value?.state === 'ready' ? exportStatus.value : availableExport.value;
@@ -80,15 +100,15 @@ export function useAccountData() {
       if (operationIsCurrent(operation)) {
         error.value = reason?.data?.message || reason?.statusMessage || 'Your export could not be requested.';
       }
-    } finally { if (operationIsCurrent(operation)) busy.value = false; }
+    } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
 
   const retryExport = async () => {
-    if (!exportStatus.value || busy.value) return;
+    if (!exportsUiEnabled.value || !exportStatus.value || busy.value) return;
     const operation = operationContext();
     if (!operation.owner) return;
     const exportId = exportStatus.value.id;
-    busy.value = true; error.value = null;
+    activeOperation.value = 'retry-export'; error.value = null;
     try {
       const priorReady = availableExport.value;
       const result = await api.fetchApi<ExportResponse>(`/api/account/exports/${encodeURIComponent(exportId)}/retry`, {
@@ -98,7 +118,7 @@ export function useAccountData() {
       data.value = { ...result, availableExport: result.availableExport ?? priorReady };
     } catch (reason: any) {
       if (operationIsCurrent(operation)) error.value = reason?.statusMessage || 'Your export could not be retried.';
-    } finally { if (operationIsCurrent(operation)) busy.value = false; }
+    } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
 
   const openWebAccountData = async () => {
@@ -117,13 +137,13 @@ export function useAccountData() {
 
   const downloadExport = async () => {
     const path = exportStatus.value?.downloadPath;
-    if (!path || !import.meta.client) return;
+    if (!exportsUiEnabled.value || !path || !import.meta.client) return;
     if (isCapacitorNativeRuntime()) return await openWebAccountData();
     window.location.assign(path);
   };
 
   const downloadAvailableExport = async () => {
-    if (!availableExport.value?.downloadPath || !import.meta.client) return;
+    if (!exportsUiEnabled.value || !availableExport.value?.downloadPath || !import.meta.client) return;
     if (isCapacitorNativeRuntime()) return await openWebAccountData();
     window.location.assign(availableExport.value.downloadPath);
   };
@@ -132,7 +152,7 @@ export function useAccountData() {
     if (busy.value || isDemoMode.value) return;
     const operation = operationContext();
     if (!operation.owner) return;
-    busy.value = true; error.value = null; deletionProof.value = null;
+    activeOperation.value = 'request-deletion-code'; error.value = null; deletionProof.value = null;
     try {
       const result = await api.fetchApi<{ challengeId: string; expiresAt: string }>('/api/account/deletion/challenge', { method: 'POST' });
       if (operationIsCurrent(operation)) {
@@ -140,7 +160,7 @@ export function useAccountData() {
       }
     } catch (reason: any) {
       if (operationIsCurrent(operation)) error.value = reason?.statusMessage || 'A verification email could not be sent.';
-    } finally { if (operationIsCurrent(operation)) busy.value = false; }
+    } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
 
   const verifyDeletionCode = async (token: string) => {
@@ -148,7 +168,7 @@ export function useAccountData() {
     const operation = operationContext();
     if (!operation.owner) return false;
     const challengeId = challenge.value.id;
-    busy.value = true; error.value = null;
+    activeOperation.value = 'verify-deletion-code'; error.value = null;
     try {
       const result = await api.fetchApi<{ proof: string }>('/api/account/deletion/verify', {
         method: 'POST', body: { challengeId, token }
@@ -159,7 +179,7 @@ export function useAccountData() {
     } catch (reason: any) {
       if (operationIsCurrent(operation)) error.value = reason?.statusMessage || 'That verification code is invalid or expired.';
       return false;
-    } finally { if (operationIsCurrent(operation)) busy.value = false; }
+    } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
 
   const cancelDeletionVerification = () => {
@@ -169,6 +189,8 @@ export function useAccountData() {
     error.value = null;
   };
 
+  const clearError = () => { error.value = null; };
+
   const permanentlyDelete = async (confirmation: string) => {
     if (!challenge.value || !deletionProof.value || busy.value || confirmation !== 'DELETE') return false;
     const operation = operationContext();
@@ -176,7 +198,7 @@ export function useAccountData() {
     if (!owner) return false;
     const challengeId = challenge.value.id;
     const proof = deletionProof.value;
-    busy.value = true; error.value = null;
+    activeOperation.value = 'delete-account'; error.value = null;
     try {
       deletionRequestKey.value ||= crypto.randomUUID();
       await api.fetchApi('/api/account/deletion', {
@@ -205,12 +227,13 @@ export function useAccountData() {
         error.value = reason?.statusMessage || 'Deletion could not be confirmed. Check your connection and try again.';
       }
       return false;
-    } finally { if (operationIsCurrent(operation)) busy.value = false; }
+    } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
 
   return {
-    exportStatus, availableExport, pending, busy, error, challenge, deletionProof, refresh,
+    exportsUiEnabled, exportStatus, availableExport, pending, initialStatusPending, statusError,
+    busy, operation: activeOperation, error, challenge, deletionProof, refresh,
     requestExport, retryExport, downloadExport, downloadAvailableExport, startDeletionVerification,
-    verifyDeletionCode, cancelDeletionVerification, permanentlyDelete
+    verifyDeletionCode, cancelDeletionVerification, clearError, permanentlyDelete
   };
 }

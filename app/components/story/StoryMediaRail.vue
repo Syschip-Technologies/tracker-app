@@ -2,6 +2,7 @@
 import type { MediaKind } from '~~/lib/domain/media';
 import { formatMediaDuration } from '~~/lib/domain/media';
 import type { StoryEventMediaItem } from '~~/lib/domain/story';
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 
 type DraftMediaFile = {
   id: string;
@@ -28,9 +29,13 @@ const props = withDefaults(defineProps<{
   existingMedia: StoryEventMediaItem[];
   draftFiles: DraftMediaFile[];
   phoneDraftMedia: StoryEventMediaItem[];
+  progress?: MediaUploadProgressState | null;
+  readonly?: boolean;
 }>(), {
   panelClass: '',
-  title: 'Media'
+  title: 'Media',
+  readonly: false,
+  progress: null
 });
 
 const emit = defineEmits<{
@@ -42,11 +47,13 @@ const emit = defineEmits<{
   'reorder-existing': [ids: string[]];
   'reorder-draft': [ids: string[]];
   'reorder-phone': [ids: string[]];
+  'dismiss-progress': [];
 }>();
 
 const loadedByKey = ref<Record<string, boolean>>({});
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
+const addMediaPopoverOpen = ref(false);
 const railViewportRef = ref<HTMLElement | null>(null);
 const MEDIA_RAIL_GRID_GAP_PX = 12;
 const MEDIA_RAIL_THREE_COLUMN_MIN_COUNT = 9;
@@ -248,6 +255,7 @@ function removeLabel(item: RailItem) {
 }
 
 function removeItem(item: RailItem) {
+  if (props.readonly) return;
   if (item.source === 'existing') emit('remove-existing', item.id);
   else if (item.source === 'draft') emit('remove-draft', item.id);
   else emit('remove-phone', item.id);
@@ -284,6 +292,7 @@ function emitReorder(source: RailItem['source'], ids: string[]) {
 }
 
 function startMediaDrag(item: RailItem, event: DragEvent) {
+  if (props.readonly) return;
   dragState.value = {
     key: item.key,
     source: item.source,
@@ -295,6 +304,7 @@ function startMediaDrag(item: RailItem, event: DragEvent) {
 }
 
 function updateMediaDragTarget(item: RailItem, event: DragEvent) {
+  if (props.readonly) return;
   const current = dragState.value;
   if (!current || current.source !== item.source) return;
   event.preventDefault();
@@ -312,6 +322,7 @@ function mediaDropAfterFromEvent(event: DragEvent) {
 }
 
 function dropMediaItem(item: RailItem, event: DragEvent) {
+  if (props.readonly) return;
   const current = dragState.value;
   if (!current || current.source !== item.source) return;
   event.preventDefault();
@@ -372,7 +383,16 @@ function autoScrollMediaRail(event: DragEvent) {
   }
 }
 
+function chooseMediaSource(source: 'phone' | 'computer') {
+  addMediaPopoverOpen.value = false;
+  queueMicrotask(() => {
+    if (source === 'phone') emit('add-phone');
+    else emit('add-computer');
+  });
+}
+
 function handleRailDragOver(event: DragEvent) {
+  if (props.readonly) return;
   if (!dragState.value) return;
   event.preventDefault();
   autoScrollMediaRail(event);
@@ -394,7 +414,7 @@ function handleRailDragOver(event: DragEvent) {
       </div>
 
       <div class="flex min-w-[8rem] justify-end">
-        <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
+        <UPopover v-if="!props.readonly" v-model:open="addMediaPopoverOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
           <AppButton
             trailing-icon="i-lucide-chevron-down"
           >
@@ -405,7 +425,7 @@ function handleRailDragOver(event: DragEvent) {
               <button
                 type="button"
                 class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                @click="emit('add-phone')"
+                @click="chooseMediaSource('phone')"
               >
                 <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
                 <span>From phone</span>
@@ -413,7 +433,7 @@ function handleRailDragOver(event: DragEvent) {
               <button
                 type="button"
                 class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                @click="emit('add-computer')"
+                @click="chooseMediaSource('computer')"
               >
                 <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
                 <span>From computer</span>
@@ -425,6 +445,21 @@ function handleRailDragOver(event: DragEvent) {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
+      <div v-if="progress" class="mx-auto mb-4 w-fit min-w-[min(18rem,100%)] max-w-full rounded-md border border-default bg-default/90 p-3">
+        <MediaUploadProgress :progress="progress">
+          <template #actions>
+            <UButton
+              v-if="progress.stage === 'failed'"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-x"
+              aria-label="Dismiss upload notice"
+              @click="emit('dismiss-progress')"
+            />
+          </template>
+        </MediaUploadProgress>
+      </div>
       <div
         v-if="railItems.length > 0"
         ref="railViewportRef"
@@ -440,9 +475,12 @@ function handleRailDragOver(event: DragEvent) {
             <div
               v-for="item in columnItems"
               :key="item.key"
-              draggable="true"
-              class="group relative cursor-grab active:cursor-grabbing"
-              :class="dragState?.key === item.key ? 'opacity-55' : ''"
+              :draggable="!props.readonly"
+              class="group relative"
+              :class="[
+                props.readonly ? 'cursor-zoom-in' : 'cursor-grab active:cursor-grabbing',
+                dragState?.key === item.key ? 'opacity-55' : ''
+              ]"
               @dragstart="startMediaDrag(item, $event)"
               @dragover="updateMediaDragTarget(item, $event)"
               @drop="dropMediaItem(item, $event)"
@@ -509,6 +547,7 @@ function handleRailDragOver(event: DragEvent) {
               </button>
 
               <div
+                v-if="!props.readonly"
                 aria-hidden="true"
                 class="pointer-events-none absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
               >
@@ -516,6 +555,7 @@ function handleRailDragOver(event: DragEvent) {
               </div>
 
               <button
+                v-if="!props.readonly"
                 type="button"
                 draggable="false"
                 class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-black focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary group-hover:opacity-100"

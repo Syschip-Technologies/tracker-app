@@ -224,10 +224,35 @@ onBeforeUnmount(() => {
 });
 
 const menuOpen = ref(false);
+const { pending: optionsLaunchPending } = useOptionsModalLaunch();
+let resolveSettingsMenuExit: (() => void) | null = null;
+let handingOffToSettings = false;
+const closeMenuForSettings = () => {
+  if (!menuOpen.value) return Promise.resolve();
+  handingOffToSettings = true;
+  return new Promise<void>(resolve => {
+    resolveSettingsMenuExit = resolve;
+    menuOpen.value = false;
+  });
+};
+const finishSettingsMenuExit = () => {
+  resolveSettingsMenuExit?.();
+  resolveSettingsMenuExit = null;
+};
+const onMenuCloseAutoFocus = (event: Event) => {
+  // Settings owns focus after this handoff; do not restore the header trigger.
+  if (handingOffToSettings) {
+    event.preventDefault();
+    finishSettingsMenuExit();
+  }
+};
+watch(menuOpen, open => { if (open) handingOffToSettings = false; });
+onBeforeUnmount(finishSettingsMenuExit);
 const openOptionsModal = () => {
-  menuOpen.value = false;
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('open-options-modal'));
+    window.dispatchEvent(new CustomEvent('open-options-modal', {
+      detail: { beforeOpen: closeMenuForSettings }
+    }));
   }
 };
 const handleSignOut = async () => {
@@ -404,7 +429,7 @@ const journalControlsStyle = computed(() => ({
 
         <UPopover
           v-model:open="menuOpen"
-          :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+          :content="{ side: 'bottom', align: 'end', sideOffset: 8, onCloseAutoFocus: onMenuCloseAutoFocus }"
           :ui="{ content: 'w-auto rounded-sm bg-[var(--app-sidebar-bg)] ring ring-default shadow-md' }"
         >
           <UButton variant="ghost" color="neutral" :icon="appIcons.more" size="sm" />
@@ -446,7 +471,7 @@ const journalControlsStyle = computed(() => ({
                 size="md"
                 @click="openOptionsModal"
               >
-                <UIcon :name="appIcons.settings" :class="menuIconClass" />
+                <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" :class="[menuIconClass, { 'animate-[spin_0.8s_linear_infinite]': optionsLaunchPending }]" />
                 <span class="text-sm font-medium">Settings</span>
               </UButton>
               <UButton

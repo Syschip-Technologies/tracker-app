@@ -9,11 +9,14 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/schemaDefinition';
 import * as schema from '../server/db/schema';
 import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
-import { runNativeD1Batch } from '../lib/database/d1Batch';
+import { runNativeD1Batch, validateRemoteD1BatchResponse } from '../lib/database/d1Batch';
 import { syncBillingRuntimeProjection, claimEntitlementRefresh, saveBillingEntitlement,
   getBillingEntitlement, getOrCreateBillingCustomer, insertWebhookInboxEvent, recordAcquisitionOffer,
   claimAcquisitionOffer, claimClientBillingRefresh, claimWebhookInboxEvent } from '../server/db/repositories/billing';
-import { createHabit, updateHabit } from '../server/db/repositories/habits';
+import { setDevelopmentBillingPlan } from '../server/db/repositories/billingDevelopment';
+import { createHabit, createHabitEntryWithOutcome, getHabit, updateHabit } from '../server/db/repositories/habits';
+import { getHabitPeriodStatus } from '../lib/domain/habitProgress';
+import { getHabitStreak } from '../lib/domain/homeHabits';
 import { createEvent, createPhase } from '../server/db/repositories/story';
 import { createReminderSchedule, ensureReminderAccountSettings, updateReminderSchedule,
   updateReminderAccountSettings, listReminderSchedules } from '../server/db/repositories/reminders';
@@ -32,6 +35,7 @@ import {
 } from '../server/db/repositories/usage';
 import { normalizeCustomerInfo, verifyWebhookSignature, type NormalizedEntitlementSnapshot } from '../server/utils/revenueCat';
 import { getBillingConfig } from '../server/utils/billingConfig';
+import { getAccountBillingStatus } from '../server/utils/entitlements';
 import { calculateNextDueUtc, reminderNotificationDataSchema, validateScheduleTime } from '../lib/domain/reminders';
 import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '../server/db/repositories/reminderDelivery';
 import { accountExportStream } from '../server/db/repositories/accountExport';
@@ -46,6 +50,8 @@ import { setBlobUploadPartForTesting } from './support/hub-blob';
 import { commitStoryIngestionDraft } from '../server/db/repositories/storyIngestion';
 import { saveAppData } from '../server/db/repositories/appData';
 import { useHabitsApi } from '../app/composables/useHabitsApi';
+import { useBillingPaywall } from '../app/composables/useBillingPaywall';
+import { useBilling } from '../app/composables/useBilling';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { computed, ref } from 'vue';
 import { resolvePaddleOfferCatalog, visibleTrialPeriod } from '../app/utils/billingSdk';
@@ -142,6 +148,9 @@ test('production migration and reset definitions expose the same billing, media,
       resolve(process.cwd(), 'server/db/migrations/0038_security_privacy_analytics.sql'),
       'utf8'
     ));
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0042_scheduled_work_indexes.sql'), 'utf8'
+    ));
 
     for (const table of addedTables) {
       const columns = await client.execute(`PRAGMA table_info(${table})`);
@@ -211,6 +220,56 @@ test('production migration and reset definitions expose the same billing, media,
   }
 });
 
+test('explicit deployment environment switches override build-time runtime defaults', () => {
+  setRuntimeConfigForTesting({
+    billing: {
+      enabled: true,
+      environment: 'production',
+      quotaEnforcementEnabled: false,
+      paddleEnabled: true
+    },
+    reminders: { enabled: false }
+  });
+  const previous = {
+    nodeEnvironment: process.env.NODE_ENV,
+    environment: process.env.NUXT_BILLING_ENVIRONMENT,
+    enabled: process.env.NUXT_BILLING_ENABLED,
+    quota: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT,
+    paddle: process.env.NUXT_BILLING_PADDLE_ENABLED,
+    reminders: process.env.NUXT_REMINDERS_ENABLED
+  };
+  Object.assign(process.env, {
+    NODE_ENV: 'production',
+    NUXT_BILLING_ENVIRONMENT: 'staging',
+    NUXT_BILLING_ENABLED: 'false',
+    NUXT_BILLING_QUOTA_ENFORCEMENT: 'true',
+    NUXT_BILLING_PADDLE_ENABLED: 'false',
+    NUXT_REMINDERS_ENABLED: 'true'
+  });
+
+  try {
+    const config = getBillingConfig();
+    assert.equal(config.environment, 'staging');
+    assert.equal(config.enabled, false);
+    assert.equal(config.quotaEnforcementEnabled, true);
+    assert.equal(config.channels.paddle, false);
+    assert.equal(config.reminders.enabled, true);
+  } finally {
+    for (const [name, value] of Object.entries({
+      NODE_ENV: previous.nodeEnvironment,
+      NUXT_BILLING_ENVIRONMENT: previous.environment,
+      NUXT_BILLING_ENABLED: previous.enabled,
+      NUXT_BILLING_QUOTA_ENFORCEMENT: previous.quota,
+      NUXT_BILLING_PADDLE_ENABLED: previous.paddle,
+      NUXT_REMINDERS_ENABLED: previous.reminders
+    })) {
+      if (value === undefined) Reflect.deleteProperty(process.env, name);
+      else process.env[name] = value;
+    }
+    setRuntimeConfigForTesting(null);
+  }
+});
+
 function snapshot(pro: boolean): NormalizedEntitlementSnapshot {
   return {
     isPro: pro, plan: pro ? 'pro' : 'free', cadence: pro ? 'annual' : null,
@@ -259,6 +318,43 @@ test('atomic final habit slot: one concurrent create wins and each habit has its
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     assert.equal(await db.count('habits'), 3);
     assert.equal(await db.count('habit_config_versions'), 3);
+  } finally { db.close(); }
+});
+
+test('local request configuration cannot disable the shared D1 quota policy', async () => {
+  const db = await setup();
+  try {
+    const before = (await db.client.execute(
+      'SELECT quota_enforcement_enabled, updated_at FROM billing_runtime_state WHERE id=1'
+    )).rows[0]!;
+    process.env.NUXT_BILLING_QUOTA_ENFORCEMENT = 'false';
+    setRuntimeConfigForTesting({
+      billing: { quotaEnforcementEnabled: false },
+      public: { appEnv: 'development', analytics: { enabled: false }, posthog: {} }
+    });
+
+    await createHabit('u', habit('One'));
+    await createHabit('u', habit('Two'));
+    await createHabit('u', habit('Three'));
+    await assert.rejects(createHabit('u', habit('Blocked')), (error: any) => (
+      error.statusCode === 409 && error.data?.code === 'quota_exceeded'
+    ));
+
+    const after = (await db.client.execute(
+      'SELECT quota_enforcement_enabled, updated_at FROM billing_runtime_state WHERE id=1'
+    )).rows[0]!;
+    assert.deepEqual(after, before);
+  } finally { db.close(); }
+});
+
+test('missing shared quota policy fails closed for expanding mutations', async () => {
+  const db = await setup();
+  try {
+    await db.client.execute('DELETE FROM billing_runtime_state WHERE id=1');
+    await assert.rejects(createHabit('u', habit('Blocked')), (error: any) => (
+      error.statusCode === 503 && error.data?.code === 'billing_unavailable'
+    ));
+    assert.equal(await db.count('habits'), 0);
   } finally { db.close(); }
 });
 
@@ -466,6 +562,115 @@ test('downgrade preserves over-quota habits and allows edits and archiving', asy
   } finally { db.close(); }
 });
 
+test('archive and restore are idempotent, retain history, and reject reports while archived', async () => {
+  const db = await setup();
+  try {
+    const created = await createHabit('u', habit('Pause safely'));
+    const today = new Date().toISOString().slice(0, 10);
+    await createHabitEntryWithOutcome('u', created.id, { entryDate: today, valueCount: 1 });
+    const archived = await updateHabit('u', created.id, { archivedAt: new Date().toISOString(), lifecycleDate: today });
+    assert.ok(archived?.archivedAt);
+    assert.equal(archived?.archivePeriods.length, 1);
+    assert.equal(archived?.archivePeriods[0]?.startDate, today);
+    await updateHabit('u', created.id, { archivedAt: new Date().toISOString(), lifecycleDate: today });
+    assert.equal((await getHabit('u', created.id))?.archivePeriods.length, 1);
+    await assert.rejects(createHabitEntryWithOutcome('u', created.id, { entryDate: today, valueCount: 0 }),
+      (error: any) => error.statusCode === 409);
+    const restored = await updateHabit('u', created.id, { archivedAt: null, lifecycleDate: today });
+    assert.equal(restored?.archivedAt, null);
+    assert.equal(restored?.archivePeriods[0]?.endDate, today);
+    await updateHabit('u', created.id, { archivedAt: null, lifecycleDate: today });
+    assert.equal((await getHabit('u', created.id))?.archivePeriods.length, 1);
+    await createHabitEntryWithOutcome('u', created.id, { entryDate: today, valueCount: 1 });
+  } finally { db.close(); }
+});
+
+test('archive migration backfills legacy habits and blocks reports on paused dates', async () => {
+  const client = createClient({ url: ':memory:' });
+  try {
+    await client.execute(expectedSchema.habits.createSql.replace(/,\s*archive_periods_json TEXT NOT NULL DEFAULT '\[\]'/, ''));
+    await client.execute(expectedSchema.habit_entries.createSql);
+    await client.execute({
+      sql: `INSERT INTO habits(id, title, start_date, archived_at, created_at, updated_at, user_id)
+        VALUES ('h', 'Legacy', '2026-01-01', '2026-01-04T12:00:00.000Z', '2026-01-01', '2026-01-04', 'u')`,
+      args: []
+    });
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0041_habit_archive_periods.sql'), 'utf8'
+    ));
+    const row = await client.execute("SELECT archive_periods_json AS periods FROM habits WHERE id = 'h'");
+    assert.deepEqual(JSON.parse(String(row.rows[0]?.periods)), [{
+      startedAt: '2026-01-04T12:00:00.000Z', startDate: '2026-01-04', endedAt: null, endDate: null
+    }]);
+    await assert.rejects(client.execute(`INSERT INTO habit_entries
+      (id, user_id, habit_id, entry_date, created_at, updated_at)
+      VALUES ('blocked', 'u', 'h', '2026-01-05', '2026-01-05', '2026-01-05')`), /habit_archived/);
+    await client.execute(`UPDATE habits SET archived_at = NULL, archive_periods_json =
+      json_set(archive_periods_json, '$[0].endedAt', '2026-01-09T12:00:00.000Z', '$[0].endDate', '2026-01-09')
+      WHERE id = 'h'`);
+    await assert.rejects(client.execute(`INSERT INTO habit_entries
+      (id, user_id, habit_id, entry_date, created_at, updated_at)
+      VALUES ('paused', 'u', 'h', '2026-01-05', '2026-01-05', '2026-01-05')`), /habit_archived/);
+    await client.execute(`INSERT INTO habit_entries
+      (id, user_id, habit_id, entry_date, created_at, updated_at)
+      VALUES ('resumed', 'u', 'h', '2026-01-09', '2026-01-09', '2026-01-09')`);
+  } finally { client.close(); }
+});
+
+test('paused habit days and crossing periods do not become missed progress after restoration', async () => {
+  const db = await setup();
+  try {
+    const created = await createHabit('u', habit('History stays'));
+    const restored = { ...created, archivePeriods: [{
+      startedAt: '2026-01-04T12:00:00.000Z', startDate: '2026-01-04',
+      endedAt: '2026-01-09T12:00:00.000Z', endDate: '2026-01-09'
+    }] };
+    assert.equal(getHabitPeriodStatus(restored, [], '2026-01-05').required, null);
+    assert.equal(getHabitPeriodStatus(restored, [], '2026-01-09').required, 1);
+    assert.equal(getHabitStreak(restored, [
+      { entryDate: '2026-01-03', valueCount: 1 },
+      { entryDate: '2026-01-09', valueCount: 1 }
+    ] as any, '2026-01-09'), 1);
+  } finally { db.close(); }
+});
+
+test('development plan override is account-scoped, reversible, and drives quota enforcement', async () => {
+  const db = await setup();
+  try {
+    // Local development can share a deployment-owned preview D1. The override
+    // and every quota reader must follow that active environment, not the
+    // process's build-time environment.
+    await db.client.execute("UPDATE billing_runtime_state SET environment='staging' WHERE id=1");
+    await setDevelopmentBillingPlan('u', 'pro');
+    const proStatus = await getAccountBillingStatus('u', true);
+    assert.equal(proStatus.accessStatus, 'confirmed_pro');
+    assert.equal(proStatus.plan, 'pro');
+    assert.equal(proStatus.quotaEnforcementEnabled, true);
+    assert.equal((await getBillingEntitlement('u', 'staging'))?.plan, 'pro');
+    assert.deepEqual((await db.client.execute("SELECT environment,plan FROM billing_access_projection WHERE user_id='u'"))
+      .rows[0], { environment: 'staging', plan: 'pro' });
+
+    for (let index = 0; index < 4; index++) {
+      await createHabit('u', habit(`Development habit ${index}`));
+    }
+
+    await setDevelopmentBillingPlan('u', 'free');
+    const freeStatus = await getAccountBillingStatus('u', true);
+    assert.equal(freeStatus.accessStatus, 'confirmed_free');
+    assert.equal(freeStatus.plan, 'free');
+    assert.equal((await getAccountBillingStatus('other')).plan, 'free');
+    await assert.rejects(
+      createHabit('u', habit('Blocked after development downgrade')),
+      (error: any) => error.statusCode === 409 && error.data?.code === 'quota_exceeded'
+    );
+    await db.client.execute("UPDATE billing_runtime_state SET environment='production' WHERE id=1");
+    await assert.rejects(
+      setDevelopmentBillingPlan('u', 'pro'),
+      (error: any) => error.statusCode === 403
+    );
+  } finally { db.close(); }
+});
+
 test('habit reactivation uses the app transport and rolls optimistic state back on quota failure', async () => {
   const globals = globalThis as any;
   const previous = new Map<string, unknown>();
@@ -496,10 +701,249 @@ test('habit reactivation uses the app transport and rolls optimistic state back 
     api.items.value = [{ id: 'archived', archivedAt: '2026-09-01T00:00:00.000Z' } as any];
     await assert.rejects(api.setArchived('archived', null), error => error === quotaError);
     assert.equal(api.items.value[0]!.archivedAt, '2026-09-01T00:00:00.000Z');
-    assert.deepEqual(requests, [{ url: '/api/habits/archived', options: { method: 'PUT', body: { archivedAt: null } } }]);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0]?.url, '/api/habits/archived');
+    assert.equal(requests[0]?.options.method, 'PUT');
+    assert.equal(requests[0]?.options.body.archivedAt, null);
+    assert.match(requests[0]?.options.body.lifecycleDate, /^\d{4}-\d{2}-\d{2}$/);
   } finally {
     for (const name of names) globals[name] = previous.get(name);
   }
+});
+
+test('limit handoffs wait for the outgoing modal and ignore stale account or route actions', async () => {
+  const globals = globalThis as any;
+  const names = ['useNuxtApp', 'useState', 'useSupabaseUser', 'useRoute', 'useBilling'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const states = new Map<string, ReturnType<typeof ref>>();
+  const app = {} as any;
+  const user = ref({ id: 'u' });
+  const route = { path: '/app/habits' };
+  const status = ref({
+    accessStatus: 'confirmed_free', isPro: false, quotaEnforcementEnabled: true,
+    usage: { activeHabits: { used: 3, limit: 3 } }
+  } as any);
+  let failStatus = false;
+  globals.useNuxtApp = () => app;
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  globals.useSupabaseUser = () => user;
+  globals.useRoute = () => route;
+  globals.useBilling = () => ({ status, fetchStatus: async () => {
+    if (failStatus) throw new Error('Billing unavailable');
+    return status.value;
+  } });
+  try {
+    const paywall = useBillingPaywall();
+    let freeActions = 0;
+    let unlockedActions = 0;
+    const request = { resource: 'active_habits' as const, action: 'create_habit' as const,
+      onFree: () => { freeActions += 1; }, onUnlocked: () => { unlockedActions += 1; } };
+    assert.equal(await paywall.admit(request), false);
+    assert.equal(paywall.stage.value, 'limit');
+    paywall.showDetails();
+    assert.equal(paywall.stage.value, null);
+    assert.equal(await paywall.admit(request), false);
+    await paywall.afterLeave('limit');
+    assert.equal(paywall.stage.value, 'details');
+    paywall.returnToLimit();
+    assert.equal(paywall.stage.value, null);
+    await paywall.afterLeave('details');
+    assert.equal(paywall.stage.value, 'limit');
+    paywall.useFreeOption();
+    assert.equal(paywall.stage.value, null);
+    assert.equal(freeActions, 0);
+    await paywall.afterLeave('limit');
+    assert.equal(freeActions, 1);
+    await paywall.afterLeave('limit');
+    assert.equal(freeActions, 1);
+
+    await paywall.admit(request);
+    paywall.showDetails();
+    await paywall.afterLeave('limit');
+    failStatus = true;
+    await paywall.completeUpgrade();
+    assert.equal(paywall.stage.value, null);
+    await paywall.afterLeave('details');
+    assert.equal(paywall.stage.value, 'unavailable');
+    failStatus = false;
+    await paywall.retry();
+    assert.equal(paywall.stage.value, null);
+    await paywall.afterLeave('limit');
+    assert.equal(paywall.stage.value, 'limit');
+
+    paywall.showDetails();
+    await paywall.afterLeave('limit');
+    status.value = { ...status.value, isPro: true, accessStatus: 'confirmed_pro',
+      usage: { activeHabits: { used: 3, limit: 10 } } };
+    await paywall.completeUpgrade();
+    assert.equal(unlockedActions, 0);
+    await paywall.afterLeave('details');
+    assert.equal(unlockedActions, 1);
+    status.value = { ...status.value, isPro: false, accessStatus: 'confirmed_free',
+      usage: { activeHabits: { used: 3, limit: 3 } } };
+
+    await paywall.admit(request);
+    paywall.useFreeOption();
+    route.path = '/app/story';
+    await paywall.afterLeave('limit');
+    assert.equal(freeActions, 1);
+    route.path = '/app/habits';
+    await paywall.admit(request);
+    paywall.useFreeOption();
+    user.value = { id: 'other' };
+    await paywall.afterLeave('limit');
+    assert.equal(freeActions, 1);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
+test('guided story limit uses known quota without refetching and guards parent modal during handoff', async () => {
+  const globals = globalThis as any;
+  const names = ['useNuxtApp', 'useState', 'useSupabaseUser', 'useRoute', 'useBilling'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const states = new Map<string, ReturnType<typeof ref>>();
+  const status = ref({
+    accessStatus: 'confirmed_free', isPro: false, quotaEnforcementEnabled: true,
+    usage: { storyItems: { used: 7, limit: 8 } }
+  } as any);
+  let statusFetches = 0;
+  globals.useNuxtApp = () => ({});
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  globals.useSupabaseUser = () => ref({ id: 'u' });
+  globals.useRoute = () => ({ path: '/app/story' });
+  globals.useBilling = () => ({ status, fetchStatus: async () => {
+    statusFetches += 1;
+    throw new Error('Status refresh failed');
+  } });
+  try {
+    const paywall = useBillingPaywall();
+    const request = { resource: 'story_items' as const, action: 'guided_story' as const, requestedDelta: 2 };
+    assert.equal(paywall.showKnownLimit(request), true);
+    assert.equal(statusFetches, 0);
+    assert.equal(paywall.stage.value, 'limit');
+    assert.equal(paywall.context.value?.action, 'guided_story');
+    assert.equal(paywall.isPresenting(), true);
+    paywall.showDetails();
+    assert.equal(paywall.stage.value, null);
+    assert.equal(paywall.isPresenting(), true);
+    await paywall.afterLeave('limit');
+    assert.equal(paywall.stage.value, 'details');
+    paywall.returnToLimit();
+    await paywall.afterLeave('details');
+    paywall.useFreeOption();
+    assert.equal(paywall.isPresenting(), true);
+    await paywall.afterLeave('limit');
+    assert.equal(paywall.isPresenting(), false);
+
+    status.value = { ...status.value, usage: { storyItems: { used: 6, limit: 8 } } };
+    assert.equal(paywall.showKnownLimit(request), false);
+    assert.equal(statusFetches, 0);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
+test('billing status coalesces reads and a refresh supersedes stale data and errors', async () => {
+  const globals = globalThis as any;
+  const names = ['useRequestFetch', 'useRuntimeConfig', 'useSupabaseClient', 'useSupabaseSession',
+    'useSupabaseUser', 'useAnalytics', 'useNuxtApp', 'useState', 'isCapacitorNativeRuntime'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const states = new Map<string, ReturnType<typeof ref>>();
+  const user = ref({ id: 'u' });
+  const app = { payload: { state: {} } };
+  const requests: Array<{ path: string; resolve: (value: any) => void; reject: (error: Error) => void }> = [];
+  globals.useRequestFetch = () => (path: string) => new Promise((resolve, reject) => requests.push({ path, resolve, reject }));
+  globals.useRuntimeConfig = () => ({ public: {} });
+  globals.useSupabaseClient = () => ({});
+  globals.useSupabaseSession = () => ref(null);
+  globals.useSupabaseUser = () => user;
+  globals.useAnalytics = () => ({});
+  globals.useNuxtApp = () => app;
+  globals.isCapacitorNativeRuntime = () => false;
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  try {
+    const billing = useBilling();
+    for (const staleFailure of [false, true]) {
+      requests.length = 0;
+      const old = billing.fetchStatus();
+      const shared = billing.fetchStatus();
+      await Promise.resolve();
+      assert.equal(requests.length, 1);
+      const refreshed = billing.fetchStatus(true);
+      const sharedRefresh = billing.fetchStatus(true);
+      await Promise.resolve();
+      assert.equal(requests.length, 2);
+      assert.equal(requests[1]!.path, '/api/billing/refresh');
+      const pro = { isPro: true };
+      requests[1]!.resolve(pro);
+      assert.equal(await refreshed, pro);
+      assert.equal(await sharedRefresh, pro);
+      if (staleFailure) requests[0]!.reject(new Error('Old request failed'));
+      else requests[0]!.resolve({ isPro: false });
+      assert.equal(await old, pro);
+      assert.equal(await shared, pro);
+      assert.equal(billing.status.value?.isPro, true);
+      assert.equal(billing.error.value, null);
+      assert.equal(billing.isLoading.value, false);
+    }
+    const oldAccount = billing.fetchStatus();
+    await Promise.resolve();
+    user.value = { id: 'other' };
+    const newAccount = billing.fetchStatus();
+    await Promise.resolve();
+    requests.at(-2)!.resolve({ isPro: true });
+    await assert.rejects(oldAccount, /signed-in account changed/);
+    assert.equal(billing.isLoading.value, true);
+    requests.at(-1)!.resolve({ isPro: false });
+    await newAccount;
+    assert.equal(billing.status.value?.isPro, false);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
+test('multipart requests use the app transport for reservations, parts and QR capability paths', async () => {
+  const globals = globalThis as any;
+  const previous = globals.useAppApi;
+  const calls: Array<{ path: string; options: any }> = [];
+  const prefix = 'users/u/media/media-one';
+  globals.useAppApi = () => ({ fetchApi: async (path: string, options: any) => {
+    calls.push({ path, options });
+    if (path.endsWith('/reservations')) return { id: 'reservation-one' };
+    if (path.includes('/create/')) return { pathname: `${prefix}/original.jpg`, uploadId: 'upload-one' };
+    if (path.includes('/upload/')) return { etag: 'part-one' };
+    if (path.includes('/complete/')) return { pathname: `${prefix}/original.jpg` };
+    throw new Error('Unexpected request');
+  } });
+  try {
+    const createUploader = useAppMultipartUpload({ blobProvider: 'r2', billingPaywall: { handleMutationError: () => undefined } });
+    for (const baseURL of ['/api/media/blob', '/api/media/upload-session/capability/blob']) {
+      calls.length = 0;
+      const uploader = createUploader(baseURL, {
+        prefix, fetchOptions: { headers: { 'x-test': 'preserved' }, query: { test: 'preserved' } }
+      });
+      const file = Object.assign(new Blob(['media'], { type: 'image/jpeg' }), { name: 'original.jpg' }) as File;
+      assert.equal((await uploader(file).completed)?.pathname, `${prefix}/original.jpg`);
+      assert.equal(calls[0]!.path, baseURL.replace(/\/blob$/, '/reservations'));
+      assert.equal(calls[1]!.path, `${baseURL}/create/${prefix}/original.jpg`);
+      for (const call of calls) {
+        assert.equal(call.options.retry, 0);
+        assert.equal(call.options.headers.get('x-test'), 'preserved');
+        assert.equal(call.options.query.test, 'preserved');
+      }
+      assert.equal(calls[1]!.options.headers.get('x-nuxthub-file-content-type'), 'image/jpeg');
+    }
+  } finally { globals.useAppApi = previous; }
 });
 
 test('multipart completion preserves quota errors, invokes billing recovery and cleans up', async () => {
@@ -927,7 +1371,76 @@ test('reservation cannot charge more than available bytes; unused cancellation i
     const id = (successes[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof reserve>>>).value.id;
     await cancelMediaUploadReservation('u', id);
     await cancelMediaUploadReservation('u', id);
-    assert.equal((await getMediaUploadReservation('u', id))?.status, 'canceled');
+    const canceled = await getMediaUploadReservation('u', id);
+    assert.equal(canceled?.status, 'canceled');
+    assert.ok(canceled);
+    const retried = await createMediaUploadReservation({
+      userId: 'u',
+      mediaId: canceled.mediaId,
+      expectedBytes: canceled.expectedBytes,
+      contentType: canceled.contentType!,
+      allowedPathnames: [canceled.pathname]
+    });
+    assert.notEqual(retried.id, id);
+    await cancelMediaUploadReservation('u', id);
+    assert.deepEqual(
+      await getMediaUploadReservation('u', retried.id).then(row => [row?.status, row?.uploadId, row?.acceptedBytes]),
+      ['active', null, 0]
+    );
+  } finally { db.close(); }
+});
+
+test('concurrent reservation retries enforce quota atomically and preserve the losing allocation', async () => {
+  const db = await setup();
+  try {
+    const reserve = (mediaId: string) => createMediaUploadReservation({
+      userId: 'u', mediaId, expectedBytes: 150_000_000,
+      contentType: 'video/mp4', allowedPathnames: [`users/u/media/${mediaId}/original.mp4`]
+    });
+    const old = [];
+    for (const name of ['retry-one', 'retry-two']) {
+      const reservation = await reserve(name);
+      await cancelMediaUploadReservation('u', reservation.id);
+      old.push(reservation);
+    }
+    const results = await Promise.allSettled([reserve('retry-one'), reserve('retry-two')]);
+    assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+    const losingIndex = results.findIndex(result => result.status === 'rejected');
+    const failure = results[losingIndex] as PromiseRejectedResult;
+    assert.equal(failure.reason.data?.code, 'quota_exceeded');
+    assert.equal((await getMediaUploadReservation('u', old[losingIndex]!.id))?.status, 'canceled');
+    const charged = await db.client.execute("SELECT sum(expected_bytes) AS bytes FROM media_upload_reservations WHERE status='active'");
+    assert.equal(Number(charged.rows[0]!.bytes), 150_000_000);
+  } finally { db.close(); }
+});
+
+test('remote D1 batches preserve quota and conflict signals without returning query content', async () => {
+  await assert.rejects(validateRemoteD1BatchResponse({
+    success: false, errors: [{ message: 'quota_exceeded:storage_bytes: SQL omitted' }]
+  }, 2), (error: Error) => error.message.endsWith('quota_exceeded:storage_bytes'));
+  await assert.rejects(validateRemoteD1BatchResponse({
+    success: true, result: [{ success: true }, { success: false, error: 'UNIQUE constraint failed: private query' }]
+  }, 2), (error: Error) => error.message.endsWith('UNIQUE constraint failed'));
+});
+
+test('reservation retries wait for unresolved storage writes before reusing a path', async () => {
+  const db = await setup();
+  try {
+    const args = {
+      userId: 'u', mediaId: 'retry-pending', expectedBytes: 100,
+      contentType: 'image/jpeg', allowedPathnames: ['users/u/media/retry-pending/original.jpg']
+    };
+    const old = await createMediaUploadReservation(args);
+    await cancelMediaUploadReservation('u', old.id);
+    await db.client.execute({
+      sql: `INSERT INTO account_storage_producers
+        (id,user_id,pathname,operation,state,started_at,deadline_at) VALUES (?,?,?,'create','uncertain',?,?)`,
+      args: ['producer', 'u', old.pathname, new Date().toISOString(), new Date(Date.now() + 60_000).toISOString()]
+    });
+    await assert.rejects(createMediaUploadReservation(args), (error: any) => error.statusCode === 409);
+    assert.equal((await getMediaUploadReservation('u', old.id))?.status, 'canceled');
+    await db.client.execute("DELETE FROM account_storage_producers WHERE id='producer'");
+    assert.notEqual((await createMediaUploadReservation(args)).id, old.id);
   } finally { db.close(); }
 });
 
@@ -1450,6 +1963,10 @@ test('billing mutation errors preserve real H3 nesting and never turn outages in
   }), {
     code: 'quota_exceeded',
     resource: 'active_habits',
+    used: 3,
+    limit: 3,
+    requestedDelta: null,
+    remainingCapacity: null,
     message: 'Quota exceeded for active_habits'
   });
   assert.deepEqual(billingMutationProblem({
@@ -1460,6 +1977,10 @@ test('billing mutation errors preserve real H3 nesting and never turn outages in
   }), {
     code: 'billing_unavailable',
     resource: null,
+    used: null,
+    limit: null,
+    requestedDelta: null,
+    remainingCapacity: null,
     message: 'Retry billing verification before expanding this resource.'
   });
   assert.equal(billingMutationProblem(new Error('ordinary validation failure')), null);
