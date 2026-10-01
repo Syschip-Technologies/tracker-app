@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount } from 'vue';
+import type { AccountDataView } from '~/composables/useAccountDataModal';
 
 const isOptionsModalOpen = ref(false);
 
@@ -14,61 +15,65 @@ const optionsRequested = ref(false);
 const managerRequested = ref(false);
 const habitEditorRequested = ref(false);
 const optionsMounted = ref(false);
-const optionsLaunchPending = ref(false);
-const optionsTransitionEnabled = ref(true);
-const managerMounted = ref(false);
-const habitEditorMounted = ref(false);
-const openingOptions = computed(() => optionsLaunchPending.value);
-const openingOtherFlow = computed(() => (managerOpen.value && !managerMounted.value)
-  || (addHabitOpen.value && !habitEditorMounted.value));
+const { pending: optionsLaunchPending } = useOptionsModalLaunch();
+const accountData = useAccountDataModal();
+const accountDataAfterOptions = ref<AccountDataView | null>(null);
 watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
 watch(addHabitOpen, value => { if (value) habitEditorRequested.value = true }, { immediate: true });
 
-const launchAddHabitModal = async (_keepOpen?: boolean | Event) => {
+const launchAddHabitModal = async (_keepOpen?: boolean | Event, admitted = false) => {
   if (import.meta.client) console.debug('[Habits] Launching AddHabit modal');
   // Preserve Habits Manager open state to allow nested modals
   await nextTick();
   await new Promise((r) => requestAnimationFrame(() => r(undefined)));
   if (import.meta.client) console.debug('[Habits] Opening AddHabit modal');
-  openAddHabit();
+  await openAddHabit({ admitted });
 };
 
 const onHabitsAddHabit = (e: Event) => {
-  void e;
-  void launchAddHabitModal(e);
+  void launchAddHabitModal(e, Boolean((e as CustomEvent<{ admitted?: boolean }>).detail?.admitted));
 };
 
-const onOpenOptionsModal = () => {
-  if (optionsLaunchPending.value) return;
-  if (optionsMounted.value) {
-    optionsTransitionEnabled.value = true;
-    isOptionsModalOpen.value = true;
-    return;
-  }
+let prepareOptionsLauncher: (() => Promise<void>) | null = null;
+let layoutUnmounted = false;
+const finishOptionsLaunch = async () => {
+  const prepare = prepareOptionsLauncher;
+  prepareOptionsLauncher = null;
+  await prepare?.();
+  if (layoutUnmounted) return;
+  optionsLaunchPending.value = false;
+  await nextTick();
+  if (!layoutUnmounted) isOptionsModalOpen.value = true;
+};
 
-  optionsTransitionEnabled.value = false;
+const onOpenOptionsModal = (event?: Event) => {
+  if (optionsLaunchPending.value || isOptionsModalOpen.value) return;
+  prepareOptionsLauncher = (event as CustomEvent<{ beforeOpen?: () => Promise<void> }> | undefined)?.detail?.beforeOpen ?? null;
   optionsLaunchPending.value = true;
   optionsRequested.value = true;
+  if (optionsMounted.value) void finishOptionsLaunch();
 };
 
-const onOptionsMounted = async () => {
+const onOptionsMounted = () => {
   optionsMounted.value = true;
-  if (!optionsLaunchPending.value) return;
-
-  await nextTick();
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  if (!optionsLaunchPending.value) return;
-
-  isOptionsModalOpen.value = true;
-  await nextTick();
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  optionsLaunchPending.value = false;
-  optionsTransitionEnabled.value = true;
+  if (optionsLaunchPending.value) void finishOptionsLaunch();
 };
 
-const dismissOptionsLaunch = () => {
-  optionsLaunchPending.value = false;
+const openAccountDataFromOptions = (view: AccountDataView) => {
+  accountDataAfterOptions.value = view;
   isOptionsModalOpen.value = false;
+};
+
+const onOptionsAfterLeave = () => {
+  if (!accountDataAfterOptions.value) return;
+  accountData.launch('web-settings', accountDataAfterOptions.value);
+};
+
+const onAccountDataAfterLeave = () => {
+  const returnToOptions = accountData.source.value === 'web-settings';
+  accountData.finishLeave();
+  accountDataAfterOptions.value = null;
+  if (returnToOptions) onOpenOptionsModal();
 };
 
 onMounted(() => {
@@ -78,6 +83,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  layoutUnmounted = true;
+  optionsLaunchPending.value = false;
   if (!import.meta.client) return;
   window.removeEventListener('open-options-modal', onOpenOptionsModal);
   window.removeEventListener('habits:add-habit', onHabitsAddHabit);
@@ -107,20 +114,21 @@ onBeforeUnmount(() => {
     <LazyOptionsModal
       v-if="!useMobileShell && optionsRequested"
       v-model:open="isOptionsModalOpen"
-      :transition-enabled="optionsTransitionEnabled"
       @vue:mounted="onOptionsMounted"
+      @account-data="openAccountDataFromOptions"
+      @after:leave="onOptionsAfterLeave"
     />
-    <OptionsModalLoading v-if="openingOptions" @dismiss="dismissOptionsLaunch" />
-    <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add-habit="() => launchAddHabitModal(true)" />
-    <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @vue:mounted="managerMounted = true" @add="() => launchAddHabitModal(true)" />
+    <LazyAccountDataModal
+      v-if="accountData.requested.value"
+      :open="accountData.open.value"
+      :initial-view="accountData.initialView.value"
+      @close="accountData.dismiss"
+      @after:leave="onAccountDataAfterLeave"
+    />
+    <LazyHabitsManagerModal v-if="!useMobileShell && managerRequested" @add-habit="() => launchAddHabitModal(true)" />
+    <LazyMobileHabitsManager v-if="useMobileShell && managerRequested" @add="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
-    <LazyAddHabitModal v-if="!useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
-    <LazyMobileHabitCreateFlow v-if="useMobileShell && habitEditorRequested" @vue:mounted="habitEditorMounted = true" />
-    <div v-if="openingOtherFlow" role="status" class="pointer-events-none fixed inset-x-0 top-1/2 z-[300] flex justify-center">
-      <span class="flex items-center gap-2 rounded-full bg-elevated px-4 py-2 text-sm text-default shadow-md">
-        <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-        Opening…
-      </span>
-    </div>
+    <LazyAddHabitModal v-if="!useMobileShell && habitEditorRequested" />
+    <LazyMobileHabitCreateFlow v-if="useMobileShell && habitEditorRequested" />
   </div>
 </template>

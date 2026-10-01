@@ -14,6 +14,7 @@ type AppApiOptions = {
   credentials?: RequestCredentials
   signal?: AbortSignal
   responseType?: 'json' | 'blob' | 'text' | 'arrayBuffer'
+  retry?: number | false
 }
 
 const API_PATH_RE = /^\/api(\/|$)/
@@ -138,7 +139,7 @@ export function useAppApi() {
     }
   }
 
-  const fetchApi = async <T = unknown>(path: string, options: AppApiOptions = {}) => {
+  const fetchApi = async <T = unknown>(path: string, options: AppApiOptions = {}): Promise<T> => {
     const account = import.meta.client ? requestAccount() : null
     const context = import.meta.client ? requestContext() : null
     const requestOptions = withClientAuth(options, account?.accessToken ?? null)
@@ -147,7 +148,7 @@ export function useAppApi() {
       if (context) assertRequestContext(context)
       const result = await fetcher<T>(resolveUrl(path), requestOptions as any)
       if (context) assertRequestContext(context)
-      return result
+      return result as T
     } catch (error) {
       if (!(error instanceof AccountClientOperationInvalidatedError)) {
         await handleAccountUnavailable(error, account)

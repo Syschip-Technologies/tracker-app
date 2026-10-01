@@ -12,17 +12,18 @@ import {
 import {
   claimEntitlementRefresh,
   getBillingEntitlement,
+  getBillingRuntimeState,
   getProjectedPlan,
   recordContextualOfferTouch,
   releaseEntitlementRefresh,
   saveBillingEntitlement,
-  syncBillingRuntimeProjection,
   type EntitlementRefreshLease
 } from '../db/repositories/billing';
 import { enqueueBillingAnalytics } from '../db/repositories/billingAnalytics';
 import { fetchRevenueCatCustomerInfo, type NormalizedSubscription } from './revenueCat';
 import { getBillingConfig, getPurchaseChannelStatus } from './billingConfig';
 import {
+  DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID,
   PLAN_LIMITS,
   evaluateQuotaState,
   type BillingStatusResponse,
@@ -43,13 +44,19 @@ function isFresh(lastVerifiedAt: string | null | undefined, nowMs: number) {
   return Number.isFinite(timestamp) && nowMs - timestamp <= MAX_STALENESS_MS;
 }
 
+function isDevelopmentPlanOverride(entitlement: Awaited<ReturnType<typeof getBillingEntitlement>>) {
+  return getBillingConfig().environment !== 'production'
+    && entitlement?.productId === DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID;
+}
+
 function entitlementCurrentlyPro(entitlement: Awaited<ReturnType<typeof getBillingEntitlement>>, nowIso: string) {
   return Boolean(
     entitlement?.isPro
     && entitlement.plan === 'pro'
     && entitlement.currentPeriodEndsAt
     && entitlement.currentPeriodEndsAt > nowIso
-    && entitlement.verifiedProjectId === getBillingConfig().revenueCat.projectId
+    && (isDevelopmentPlanOverride(entitlement)
+      || entitlement.verifiedProjectId === getBillingConfig().revenueCat.projectId)
   );
 }
 
@@ -136,24 +143,31 @@ function parseSubscriptions(value: string | null | undefined): NormalizedSubscri
 }
 
 export async function getAccountBillingStatus(userId: string, forceRefresh = false): Promise<BillingStatusResponse> {
-  await syncBillingRuntimeProjection();
   const config = getBillingConfig();
+  const runtime = await getBillingRuntimeState();
+  if (!runtime) throw createError({ statusCode: 503, statusMessage: 'Billing policy is temporarily unavailable' });
   const now = new Date();
-  let entitlement = await getBillingEntitlement(userId);
+  // The persisted runtime policy is deployment-owned and is also what the D1
+  // quota triggers enforce. This matters when local development deliberately
+  // points at preview D1: its build-time environment can differ from the
+  // database's active staging environment.
+  let entitlement = await getBillingEntitlement(userId, runtime.environment);
   let verificationUnavailable = false;
-  const canVerify = Boolean(config.revenueCat.secretKey && config.revenueCat.projectId);
-  if (canVerify && (forceRefresh || !isFresh(entitlement?.lastVerifiedAt, now.getTime()) || Boolean(entitlement?.pendingSync))) {
+  const canVerify = runtime.environment === config.environment
+    && Boolean(config.revenueCat.secretKey && config.revenueCat.projectId);
+  if (canVerify && !isDevelopmentPlanOverride(entitlement)
+    && (forceRefresh || !isFresh(entitlement?.lastVerifiedAt, now.getTime()) || Boolean(entitlement?.pendingSync))) {
     try {
       await refreshAccountEntitlement(userId);
-      entitlement = await getBillingEntitlement(userId);
+      entitlement = await getBillingEntitlement(userId, runtime.environment);
     } catch {
       verificationUnavailable = true;
     }
-  } else if (!entitlement && config.enabled) {
+  } else if (!entitlement && config.enabled && runtime.environment === config.environment) {
     verificationUnavailable = true;
   }
 
-  const fresh = isFresh(entitlement?.lastVerifiedAt, now.getTime());
+  const fresh = isDevelopmentPlanOverride(entitlement) || isFresh(entitlement?.lastVerifiedAt, now.getTime());
   const confirmedPro = fresh && entitlementCurrentlyPro(entitlement, now.toISOString());
   const plan = confirmedPro ? 'pro' : 'free';
   const usage = await getAccountUsage(userId, plan);
@@ -167,6 +181,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
         : 'confirmed_free';
 
   return {
+    quotaEnforcementEnabled: Boolean(runtime.quotaEnforcementEnabled),
     accessStatus,
     isPro: confirmedPro,
     plan,
@@ -183,8 +198,8 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     purchaseChannels: getPurchaseChannelStatus(config, { hasUsedTrial: Boolean(entitlement?.trialEverStartedAt) }),
     usage,
     capabilities: {
-      canCreateHabit: usage.activeHabits.used < limits.maxActiveHabits,
-      canCreateStoryItem: usage.storyItems.used < limits.maxStoryItems,
+      canCreateHabit: !runtime.quotaEnforcementEnabled || usage.activeHabits.used < limits.maxActiveHabits,
+      canCreateStoryItem: !runtime.quotaEnforcementEnabled || usage.storyItems.used < limits.maxStoryItems,
       canCreateAccountSchedule: usage.reminderSchedules.accountSchedulesUsed < limits.maxAccountSchedules,
       canCreateHabitSchedule: confirmedPro && usage.reminderSchedules.habitSchedulesUsed < limits.maxHabitSchedules
     }
@@ -199,8 +214,16 @@ function quotaValues(status: BillingStatusResponse, resource: QuotaResource) {
 }
 
 export async function assertQuotaAvailable(userId: string, resource: QuotaResource, requestedDelta = 1) {
-  await syncBillingRuntimeProjection();
-  if (requestedDelta <= 0 || !getBillingConfig().quotaEnforcementEnabled) return;
+  if (requestedDelta <= 0) return;
+  const runtime = await getBillingRuntimeState();
+  if (!runtime) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Billing policy is temporarily unavailable',
+      data: { code: 'billing_unavailable', message: 'Retry after billing policy initialization completes.' }
+    });
+  }
+  if (!runtime.quotaEnforcementEnabled) return;
   const status = await getAccountBillingStatus(userId);
   const { used, limit } = quotaValues(status, resource);
   const evaluation = evaluateQuotaState(used, limit, requestedDelta);

@@ -1,4 +1,4 @@
-import { ofetch, type FetchOptions } from 'ofetch'
+import type { FetchOptions } from 'ofetch'
 import { readonly, ref, type Ref } from 'vue'
 import { billingMutationProblem } from '~~/lib/domain/billingErrors'
 
@@ -38,20 +38,36 @@ type MultipartUploader = (file: File) => {
   progress: Readonly<Ref<number>>
   abort: () => Promise<void>
 }
-type MultipartRequest = ReturnType<typeof ofetch.create>
+type MultipartRequest = <T = unknown>(path: string, options?: FetchOptions<'json'>) => Promise<T>
 
 type MultipartUploadDependencies = {
   blobProvider?: string;
   billingPaywall?: { handleMutationError: (error: unknown) => unknown };
-  requestFactory?: (baseURL: string | undefined, options: Record<string, unknown>) => MultipartRequest;
+  requestFactory?: (baseURL: string | undefined, options: MultipartUploadOptions['fetchOptions']) => MultipartRequest;
 }
 
 /** Builds Nuxthub-compatible uploaders using setup-time runtime configuration. */
 export function useAppMultipartUpload(dependencies: MultipartUploadDependencies = {}) {
   const blobProvider = dependencies.blobProvider ?? useRuntimeConfig().public.hub?.blobProvider
   const billingPaywall = dependencies.billingPaywall ?? useBillingPaywall()
+  const api = dependencies.requestFactory ? undefined : useAppApi()
   const requestFactory = dependencies.requestFactory
-    ?? ((baseURL: string | undefined, options: Record<string, unknown>) => ofetch.create({ ...(baseURL ? { baseURL } : {}), ...options }))
+    ?? ((baseURL: string | undefined, defaults: MultipartUploadOptions['fetchOptions']): MultipartRequest => (
+      <T>(path: string, requestOptions: FetchOptions<'json'> = {}) => {
+        const headers = new Headers(defaults?.headers)
+        new Headers(requestOptions.headers).forEach((value, key) => headers.set(key, value))
+        // All steps use the same native origin, current auth, and account guards
+        // as other app APIs. Retry belongs to the multipart loop, not two layers.
+        return api!.fetchApi<T>(joinPath(baseURL, path), {
+          ...defaults,
+          ...requestOptions,
+          headers,
+          query: { ...defaults?.query, ...requestOptions.query },
+          signal: requestOptions.signal ?? defaults?.signal ?? undefined,
+          retry: 0
+        })
+      }
+    ))
 
   return (baseURL: string, options: MultipartUploadOptions = {}): MultipartUploader => {
     const partSize = options.partSize ?? 10 * 1024 * 1024
@@ -143,8 +159,8 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
       const process = async (partNumber: number): Promise<void> => {
         try {
           const part = await upload(prepare(partNumber), await data)
-          progress.value = (parts.length / chunks) * 100
           parts.push(part)
+          progress.value = (parts.length / chunks) * 100
         } catch (error) {
           errors.push(error)
           if (!isRetryable(error) || errors.length >= maxRetry) {

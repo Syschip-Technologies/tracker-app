@@ -44,10 +44,12 @@ const props = defineProps<{
   commitRetryAvailable?: boolean;
   storyUsage?: number | null;
   storyLimit?: number | null;
+  planDialogActive?: boolean;
   mobile?: boolean;
 }>();
 const sourceKind = defineModel<StoryIngestionSourceKind>('sourceKind', { required: true });
 const typedText = defineModel<string>('typedText', { required: true });
+const recordingPlayback = ref<HTMLAudioElement | null>(null);
 const { storyBirthDate, setStoryBirthDate, persistNow } = useUserPreferences();
 const birthDateDraft = ref(storyBirthDate.value ?? '');
 const birthDateTouched = ref(false);
@@ -96,7 +98,7 @@ const emit = defineEmits<{
   'replace-source': [items: StoryIngestionItem[], take: LifeSetupRecordingTake | null];
   'add-item': [kind: 'memory' | 'phase'];
   'check-status': [];
-  upgrade: [];
+  upgrade: [selectedCount: number];
 }>();
 
 const recorder = useLifeSetupRecorder();
@@ -137,6 +139,10 @@ const discardConfirmOpen = ref(false);
 const saveLaterPending = ref(false);
 const saveLaterError = ref(false);
 let suppressCloseUntil = 0;
+
+watch(() => props.planDialogActive, (active) => {
+  if (active) exitChoiceOpen.value = false;
+}, { flush: 'sync' });
 
 watch([exitChoiceOpen, discardConfirmOpen], ([exitOpen, discardOpen], [prevExit, prevDiscard]) => {
   if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard)) {
@@ -537,10 +543,11 @@ function handleEditingModalOpen(kind: 'memory' | 'phase', value: boolean) {
 }
 
 async function closeRequested() {
-  if (props.committing) return;
+  if (props.committing || props.planDialogActive) return;
   if (exitChoiceOpen.value || discardConfirmOpen.value) return;
   if (Date.now() < suppressCloseUntil) return;
   if (recorder.status.value === 'recording' || recorder.status.value === 'paused') await recorder.stop();
+  if (props.planDialogActive) return;
   if (props.processing) { discardConfirmOpen.value = true; return; }
   if (activeStep.value === 'review' || reviewedSource.value) { exitChoiceOpen.value = true; return; }
   if (recorder.take.value) { exitChoiceOpen.value = true; return; }
@@ -594,6 +601,7 @@ watch([() => props.draft.id, () => props.draft.state, () => props.conflict], ([d
   }
 }, { immediate: true });
 watch(sourceKind, async (kind) => {
+  if (kind !== 'life_setup_audio') recordingPlayback.value?.pause();
   if (kind !== 'life_setup_audio' && (recorder.status.value === 'recording' || recorder.status.value === 'paused')) {
     await recorder.stop();
   }
@@ -611,9 +619,9 @@ watch(sourceKind, async (kind) => {
         <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Story View Setup</h2>
         <div class="absolute right-5 top-1/2 -translate-y-1/2">
           <UButton
-            class="shrink-0 rounded-full"
-            color="neutral"
-            variant="soft"
+            class="web-close-x shrink-0 rounded-full"
+            color="error"
+            variant="ghost"
             size="sm"
             square
             icon="i-lucide-x"
@@ -762,11 +770,11 @@ watch(sourceKind, async (kind) => {
             <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
           </div>
 
-          <div v-if="!props.mobile" class="mx-auto flex h-10 w-max items-center gap-1 rounded-lg bg-elevated p-1 ring-1 ring-default" role="radiogroup" aria-label="How to share">
+          <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
             <button
               type="button"
-              class="inline-flex h-full items-center rounded-md px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              :class="sourceKind === 'life_setup_audio' ? 'bg-primary text-inverted shadow-xs' : 'bg-transparent text-muted hover:text-default'"
+              class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :class="sourceKind === 'life_setup_audio' ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'bg-transparent text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
               role="radio"
               :aria-checked="sourceKind === 'life_setup_audio'"
               @click="sourceKind = 'life_setup_audio'"
@@ -775,8 +783,8 @@ watch(sourceKind, async (kind) => {
             </button>
             <button
               type="button"
-              class="inline-flex h-full items-center rounded-md px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              :class="sourceKind === 'life_setup_text' ? 'bg-primary text-inverted shadow-xs' : 'bg-transparent text-muted hover:text-default'"
+              class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :class="sourceKind === 'life_setup_text' ? 'bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'bg-transparent text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
               role="radio"
               :aria-checked="sourceKind === 'life_setup_text'"
               @click="sourceKind = 'life_setup_text'"
@@ -787,82 +795,136 @@ watch(sourceKind, async (kind) => {
 
           <MobileSegmentedControl v-if="props.mobile" v-model="sourceKind" :items="[{ label: 'Record', value: 'life_setup_audio' }, { label: 'Write', value: 'life_setup_text' }]" aria-label="How to share" block compact />
 
-          <div v-if="sourceKind === 'life_setup_text'" class="space-y-1.5">
-            <UTextarea
-              v-model="typedText"
-              :maxlength="STORY_INGESTION_TEXT_MAX_LENGTH"
-              :rows="6"
-              autoresize
-              class="w-full ph-no-capture"
-              placeholder="Rough notes or bullet points work fine — doesn't need to be exact or neat…"
-              aria-label="Memories and periods from your life"
-              :ui="{ base: props.mobile
-                ? 'rounded-md border border-[color:var(--mobile-ledger-border)] !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-primary focus:outline-none focus:ring-0 focus-visible:!ring-0'
-                : 'rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none placeholder:text-[color:var(--ui-text-muted)] focus:border-primary focus:ring-1 focus:ring-primary/25' }"
-            />
-            <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
-          </div>
-          <div
-            v-else
-            class="relative rounded-md border p-5 text-center sm:p-6"
-            :class="props.mobile
-              ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
-              : 'border-default bg-elevated/60'"
-          >
-            <div class="absolute right-3.5 top-3 text-right text-xs leading-tight text-muted">
-              <span class="font-normal tabular-nums text-muted">10:00</span>
-              <span class="block text-xs text-muted">Limit</span>
+          <div :class="props.mobile ? '' : 'grid'">
+            <div
+              v-if="sourceKind === 'life_setup_text' || !props.mobile"
+              class="space-y-1.5"
+              :class="!props.mobile ? ['col-start-1 row-start-1', sourceKind !== 'life_setup_text' ? 'invisible pointer-events-none' : ''] : ''"
+              :inert="!props.mobile && sourceKind !== 'life_setup_text'"
+              :aria-hidden="!props.mobile && sourceKind !== 'life_setup_text' ? 'true' : undefined"
+            >
+              <UTextarea
+                v-model="typedText"
+                :maxlength="STORY_INGESTION_TEXT_MAX_LENGTH"
+                :rows="6"
+                :autoresize="props.mobile"
+                variant="none"
+                class="w-full ph-no-capture"
+                :data-app-scrolling="props.mobile ? undefined : 'true'"
+                placeholder="Rough notes or bullet points work fine — doesn't need to be exact or neat…"
+                aria-label="Memories and periods from your life"
+                :ui="{ base: props.mobile
+                  ? 'rounded-md border border-[color:var(--mobile-ledger-border)] !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-primary focus:outline-none focus:ring-0 focus-visible:!ring-0'
+                  : 'h-44 resize-none overflow-y-auto overscroll-contain rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none placeholder:text-[color:var(--ui-text-muted)] focus:border-primary' }"
+              />
+              <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
             </div>
-            <p class="font-display font-bold tabular-nums text-highlighted" :class="props.mobile ? 'text-2xl' : 'text-3xl'">{{ Math.floor(recorder.elapsedMs.value / 60000) }}:{{ String(Math.floor((recorder.elapsedMs.value % 60000) / 1000)).padStart(2, '0') }}</p>
-            <div class="mt-4 flex flex-wrap justify-center gap-2">
-              <AppButton v-if="recorder.status.value === 'idle'" tone="primary" :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : ''" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
-                <UIcon name="i-lucide-mic" class="size-4" />
-                <span>Record</span>
-              </AppButton>
-              <AppButton v-if="recorder.status.value === 'recording' || recorder.status.value === 'paused'" tone="secondary" class="!text-error" :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : ''" @click="stopRecording">
-                <UIcon name="i-lucide-square" class="size-4" />
-                <span>Stop</span>
-              </AppButton>
-              <AppButton v-if="recorder.status.value === 'recording' && recorder.pauseSupported.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.pause">
-                Pause
-              </AppButton>
-              <AppButton v-if="recorder.status.value === 'paused'" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.resume">
-                Resume
-              </AppButton>
-              <AppButton v-if="recorder.take.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.discardTake">
-                Cancel
-              </AppButton>
-              <AppButton v-if="recorder.take.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
-                Record again
-              </AppButton>
+            <div
+              v-if="sourceKind === 'life_setup_audio' || !props.mobile"
+              class="relative rounded-md border p-5 text-center sm:p-6"
+              :class="[
+                props.mobile
+                  ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
+                  : 'col-start-1 row-start-1 flex min-h-44 flex-col justify-center border-default bg-elevated/60',
+                !props.mobile && sourceKind !== 'life_setup_audio' ? 'invisible pointer-events-none' : ''
+              ]"
+              :inert="!props.mobile && sourceKind !== 'life_setup_audio'"
+              :aria-hidden="!props.mobile && sourceKind !== 'life_setup_audio' ? 'true' : undefined"
+            >
+              <div class="absolute right-3.5 top-3 text-right text-xs leading-tight text-muted">
+                <span class="font-normal tabular-nums text-muted">10:00</span>
+                <span class="block text-xs text-muted">Limit</span>
+              </div>
+              <p class="font-display font-bold tabular-nums text-highlighted" :class="props.mobile ? 'text-2xl' : 'text-3xl'">{{ Math.floor(recorder.elapsedMs.value / 60000) }}:{{ String(Math.floor((recorder.elapsedMs.value % 60000) / 1000)).padStart(2, '0') }}</p>
+              <div class="mt-4 flex flex-wrap justify-center gap-2">
+                <AppButton v-if="recorder.status.value === 'idle'" tone="primary" :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : ''" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
+                  <UIcon name="i-lucide-mic" class="size-4" />
+                  <span>Record</span>
+                </AppButton>
+                <AppButton v-if="recorder.status.value === 'recording' || recorder.status.value === 'paused'" tone="secondary" class="!text-error" :class="props.mobile ? 'min-h-11 px-5 text-sm font-semibold' : ''" @click="stopRecording">
+                  <UIcon name="i-lucide-square" class="size-4" />
+                  <span>Stop</span>
+                </AppButton>
+                <AppButton v-if="recorder.status.value === 'recording' && recorder.pauseSupported.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.pause">
+                  Pause
+                </AppButton>
+                <AppButton v-if="recorder.status.value === 'paused'" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.resume">
+                  Resume
+                </AppButton>
+                <AppButton v-if="recorder.take.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="recorder.discardTake">
+                  Cancel
+                </AppButton>
+                <AppButton v-if="recorder.take.value" tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" :disabled="!birthDateValid || birthDateSaving" @click="startRecording">
+                  Record again
+                </AppButton>
+              </div>
+              <audio v-if="recorder.take.value" ref="recordingPlayback" class="mt-4 w-full" :src="recorder.take.value.playbackUrl" controls preload="metadata" />
+              <p v-if="recorder.error.value" class="mt-3 text-sm text-error" aria-live="polite">{{ recorder.error.value }}</p>
             </div>
-            <audio v-if="recorder.take.value" class="mt-4 w-full" :src="recorder.take.value.playbackUrl" controls preload="metadata" />
-            <p v-if="recorder.error.value" class="mt-3 text-sm text-error" aria-live="polite">{{ recorder.error.value }}</p>
           </div>
         </div>
       </div>
 
       <div v-else class="mx-auto w-full max-w-2xl space-y-4">
-        <UAlert v-if="props.draft.issues.length" color="warning" variant="soft" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
+        <UAlert v-if="props.draft.issues.length" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
 
-        <UAlert
+        <div
           v-if="quotaBlocksCommit"
-          color="warning"
-          variant="soft"
-          title="Reduce your selection or upgrade"
-          :description="`${quotaOverage} ${quotaOverage === 1 ? 'selected item exceeds' : 'selected items exceed'} your remaining Story allowance. Your full review stays here while you decide.`"
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-warning/30 bg-warning/5 p-4 text-start"
+          role="alert"
         >
-          <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
-        </UAlert>
-        <UAlert
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-warning/15 text-warning">
+              <UIcon name="i-lucide-circle-alert" class="size-5" aria-hidden="true" />
+            </div>
+            <div class="space-y-0.5 min-w-0">
+              <h4 class="text-base font-semibold text-highlighted">
+                Reduce your selection or upgrade
+              </h4>
+              <p class="text-sm leading-relaxed text-muted">
+                Deselect {{ quotaOverage }} {{ quotaOverage === 1 ? 'item' : 'items' }} to fit your Free plan, or upgrade to Pro for unlimited items.
+              </p>
+            </div>
+          </div>
+          <UButton
+            size="md"
+            color="warning"
+            variant="outline"
+            class="shrink-0 self-start sm:self-center font-medium"
+            @click="emit('upgrade', selectedCount)"
+          >
+            View options
+          </UButton>
+        </div>
+
+        <div
           v-else-if="remainingCapacity === 0"
-          color="neutral"
-          variant="soft"
-          title="Your Story allowance is full"
-          description="You can keep reviewing or editing this draft, remove Story items elsewhere, or view Pro before choosing what to add."
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-default/70 bg-elevated/70 p-4 text-start"
+          role="status"
         >
-          <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
-        </UAlert>
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <UIcon name="i-lucide-info" class="size-5" aria-hidden="true" />
+            </div>
+            <div class="space-y-0.5 min-w-0">
+              <h4 class="text-base font-semibold text-highlighted">
+                Free plan limit reached
+              </h4>
+              <p class="text-sm leading-relaxed text-muted">
+                Your Free plan Story limit is full. Remove items elsewhere or upgrade to Pro to add more.
+              </p>
+            </div>
+          </div>
+          <UButton
+            size="md"
+            color="neutral"
+            variant="outline"
+            class="shrink-0 self-start sm:self-center font-medium"
+            @click="emit('upgrade', selectedCount)"
+          >
+            View options
+          </UButton>
+        </div>
 
         <div
           class="flex items-center justify-between gap-3 border-b pb-3.5"
@@ -872,7 +934,7 @@ watch(sourceKind, async (kind) => {
             <UCheckbox
               :model-value="allSelected ? true : selectedCount > 0 ? 'indeterminate' : false"
               :aria-label="allSelected ? 'Deselect all' : 'Select all'"
-              size="md"
+              :size="props.mobile ? 'md' : 'lg'"
               @update:model-value="toggleSelectAll"
             />
             <span class="whitespace-nowrap font-semibold text-highlighted" :class="props.mobile ? 'text-[13px]' : 'text-xs'">
@@ -942,7 +1004,7 @@ watch(sourceKind, async (kind) => {
                 <UCheckbox
                   v-model="item.included"
                   :aria-label="`Include ${item.title || 'untitled item'}`"
-                  size="md"
+                  :size="props.mobile ? 'md' : 'lg'"
                   class="shrink-0"
                   @click.stop
                 />
@@ -1107,7 +1169,14 @@ watch(sourceKind, async (kind) => {
       </template>
     </UModal>
 
-    <UModal v-model:open="exitChoiceOpen" title="Leave Life Setup?" :dismissible="!saveLaterPending" :ui="lifeSetupDecisionDialogUi">
+    <UModal
+      v-if="!props.planDialogActive"
+      v-model:open="exitChoiceOpen"
+      title="Leave Life Setup?"
+      :dismissible="!saveLaterPending"
+      :close="{ color: 'error', variant: props.mobile ? 'soft' : 'ghost' }"
+      :ui="lifeSetupDecisionDialogUi"
+    >
       <template #description><span aria-live="polite">{{ exitDescription }}</span></template>
       <template #footer>
         <div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'">

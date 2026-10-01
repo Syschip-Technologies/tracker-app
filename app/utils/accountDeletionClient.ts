@@ -104,10 +104,10 @@ const EMPTY_OBJECT_STATE_KEYS = new Set([
   'habits.entries.fullyLoaded', 'journal.mobile-month-summaries.state'
 ]);
 const FALSE_STATE_KEYS = new Set([
-  'billing_acquisition_offer_open', 'billing_catalog_loading', 'billing_loading',
-  'billing_contextual_paywall_open',
+  'billing_acquisition_offer_open', 'billing_catalog_loading', 'billing_contextual_paywall_open', 'billing_loading',
   'billing_pending_purchase', 'billing_purchasing', 'billing_restoring',
   'habits.addHabit.hasEntries', 'habits.addHabit.open', 'habits.manager.open',
+  'habits.addHabit.suspended', 'habits.addHabit.resuming',
   'habits.api.hasLoaded', 'habits.api.loading', 'home.loading', 'home.ready',
   'journal.scope.contentLoading',
   'journal.mobile-month-summaries.ready', 'journal:loading', 'journal:ready',

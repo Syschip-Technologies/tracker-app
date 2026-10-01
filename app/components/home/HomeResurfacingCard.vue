@@ -11,6 +11,7 @@ import { downloadImageBlob, renderElementToPngBlob } from '~/utils/exportElement
 const props = defineProps<{
   card: ResurfacingCardPayload;
   example?: boolean;
+  exampleDate?: string;
   suppressing?: boolean;
 }>();
 
@@ -91,7 +92,8 @@ const supportingText = computed(() => {
 });
 
 const shortDateLabel = computed(() => {
-  const [year, month, day] = props.card.sourceDate.split('-').map((value) => Number.parseInt(value, 10));
+  const displayDate = props.example && props.exampleDate ? props.exampleDate : props.card.sourceDate;
+  const [year, month, day] = displayDate.split('-').map((value) => Number.parseInt(value, 10));
   const date = new Date(year || 1970, (month || 1) - 1, day || 1);
   return new Intl.DateTimeFormat('en-GB', {
     month: 'short',
@@ -316,25 +318,16 @@ async function downloadCardImage() {
     :class="['home-resurfacing-card-shell w-full', resurfacingToneClass]"
     :style="photoLayoutStyle"
   >
-    <div
+    <ExampleGuide
       v-if="example"
-      class="grid grid-cols-[minmax(0,1fr)_5.75rem] items-stretch overflow-hidden rounded-t-md border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 sm:px-5"
+      label="Example From Your Journey card"
+      description="As you add journal, My Story, and habit entries, this space brings back meaningful memories and achievements."
+      placement="attached-header"
+      prominent
+      dismissible
       data-export-ignore="true"
-    >
-      <p class="self-center text-sm leading-relaxed text-toned sm:text-[0.95rem]">
-        This is an example "From Your Journey" card. <br> As you add journal, my story and habit entries, this space reminds you of your memories and achievements.
-      </p>
-      <div class="ml-3 flex items-stretch border-l border-default/70 pl-3">
-        <AppButton
-          tone="example"
-          type="button"
-          class="mx-auto inline-flex h-fit self-center rounded-md px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-          @click="emit('hideExample')"
-        >
-          <span>Hide<br>Example</span>
-        </AppButton>
-      </div>
-    </div>
+      @dismiss="emit('hideExample')"
+    />
 
     <UCard
       :ui="{
@@ -388,7 +381,7 @@ async function downloadCardImage() {
           </div>
           <div class="col-start-2 row-start-1 flex items-center justify-end gap-2">
             <div class="grid grid-rows-2 items-center justify-items-end gap-0 text-right">
-              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
+              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ example ? `From ${card.badge}` : card.badge }}</span>
               <span class="self-center text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
             </div>
             <UTooltip :text="sourceActionLabel" :content="{ side: 'bottom' }">

@@ -6,6 +6,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 import { HABIT_RESOLUTION_FILL_MS, type HabitResolutionMotion } from '~/types/habitMotion';
+import { adjacentHabitHistoryKey } from '~/utils/habitHistoryNavigation';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -13,8 +14,11 @@ const props = defineProps<{
   showStreakPill?: boolean;
   usePartialFill?: boolean;
   deleting?: boolean;
+  archiving?: boolean;
   example?: boolean;
   resolutionMotion?: HabitResolutionMotion;
+  historyLoading?: boolean;
+  historyError?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -22,8 +26,10 @@ const emit = defineEmits<{
   chart: [habitId: string];
   edit: [habitId: string];
   delete: [habitId: string];
+  archive: [habitId: string];
   clearExample: [];
   resolutionFinished: [token: number];
+  loadOlder: [habitId: string];
 }>();
 
 const cardClass = computed(() => {
@@ -44,17 +50,22 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
       { label: 'Hide Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
     ]];
   }
-  return [[
-    { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
-    { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) },
-    {
-      label: 'Delete',
-      icon: 'i-lucide-trash-2',
-      color: 'error',
-      disabled: !!props.deleting,
-      onSelect: () => emit('delete', props.summary.habit.id)
-    }
-  ]];
+  return [
+    [
+      { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
+      { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) }
+    ],
+    [
+      { label: 'Archive', icon: 'i-lucide-archive', disabled: !!props.archiving, onSelect: () => emit('archive', props.summary.habit.id) },
+      {
+        label: 'Delete',
+        icon: 'i-lucide-trash-2',
+        color: 'error',
+        disabled: !!props.deleting,
+        onSelect: () => emit('delete', props.summary.habit.id)
+      }
+    ]
+  ];
 });
 
 const menuContent = {
@@ -63,16 +74,15 @@ const menuContent = {
   sideOffset: 8,
   style: {
     width: 'max-content',
-    minWidth: '0',
-    maxWidth: 'min(16rem, calc(100vw - 2rem))'
+    maxWidth: 'calc(100vw - 2rem)'
   }
 } as const;
 
 const menuUi = {
-  content: 'w-max min-w-0',
+  content: 'w-max min-w-0 px-1.5',
   viewport: 'w-max min-w-0',
-  item: 'min-w-0 whitespace-nowrap',
-  itemWrapper: 'min-w-0 flex-none',
+  item: 'w-full whitespace-nowrap',
+  itemWrapper: 'min-w-0 flex-1',
   itemLabel: 'whitespace-nowrap'
 } as const;
 
@@ -84,6 +94,7 @@ const menuButtonUi = {
 const hasMounted = ref(false);
 const showStreak = computed(() => hasMounted.value && props.showStreakPill !== false && props.summary.streak > 0);
 const selectedHistoryKey = ref<string | null>(null);
+const pendingOlderKey = ref<string | null>(null);
 const headerEl = ref<HTMLElement | null>(null);
 const headerTitleSlotEl = ref<HTMLElement | null>(null);
 const headerTitleMeasureEl = ref<HTMLElement | null>(null);
@@ -149,9 +160,24 @@ function updateHeaderLayout() {
 }
 
 watch(
-  () => `${props.summary.habit.id}:${props.summary.historyItems.map((item) => item.key).join('|')}`,
-  () => {
-    selectedHistoryKey.value = null;
+  [() => props.summary.habit.id, () => props.summary.historyItems, () => props.historyLoading],
+  ([habitId, items, loading], [previousHabitId]) => {
+    if (habitId !== previousHabitId) {
+      selectedHistoryKey.value = null;
+      pendingOlderKey.value = null;
+      return;
+    }
+    if (selectedHistoryKey.value && !items.some(item => item.key === selectedHistoryKey.value && !item.isInactive)) {
+      selectedHistoryKey.value = null;
+    }
+    if (!loading && pendingOlderKey.value && pendingOlderKey.value === resolvedHistoryKey.value) {
+      const olderKey = adjacentHabitHistoryKey(items, resolvedHistoryKey.value, -1);
+      if (olderKey) {
+        selectedHistoryKey.value = olderKey;
+        pendingOlderKey.value = null;
+      }
+    }
+    if (!loading) pendingOlderKey.value = null;
   }
 );
 
@@ -179,6 +205,7 @@ const activeHistoryItem = computed(() => (
 ));
 
 const activeProgress = computed(() => activeHistoryItem.value?.progress ?? props.summary.progress);
+const activeConfig = computed(() => activeHistoryItem.value?.config ?? props.summary.habit.currentConfig);
 
 const normalizeDirection = (direction: unknown): 'at-least' | 'at-most' => {
   const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
@@ -268,7 +295,7 @@ const currentRangeShort = computed(() => {
 });
 
 const centerDisplay = computed(() => {
-  const config = props.summary.habit.currentConfig;
+  const config = activeConfig.value;
   const direction = normalizeDirection(config?.direction);
   const singleCheck = Boolean(
     config?.trackingMode === 'boolean'
@@ -361,7 +388,7 @@ const centerIsLabelOnly = computed(() => !!centerDisplay.value.compact);
 const CARD_FILL_ARC_PATH = 'M0 10 Q50 3.2 100 10';
 const CARD_FILL_SHAPE_PATH = `${CARD_FILL_ARC_PATH} L100 100 L0 100 Z`;
 const CARD_FILL_FULL_PATH = 'M0 0 H100 V100 H0 Z';
-const fillDirection = computed(() => normalizeDirection(props.summary.habit.currentConfig?.direction));
+const fillDirection = computed(() => normalizeDirection(activeConfig.value?.direction));
 
 const cardFillRatio = computed(() => {
   const ring = activeProgress.value.ring;
@@ -410,7 +437,7 @@ const cardFillStyle = computed(() => {
 
 function finishResolution(event: AnimationEvent) {
   const motion = activeResolutionMotion.value;
-  if (!motion || event.animationName !== 'habitCardResolutionFill' || motion.outcome !== 'progress') return;
+  if (!motion || !event.animationName.startsWith('habitCardResolutionFill') || motion.outcome !== 'progress') return;
   emit('resolutionFinished', motion.token);
 }
 
@@ -434,7 +461,7 @@ const habitIconShellClass = computed(() => (
 ));
 
 const titleTooltip = computed(() => {
-  const config = props.summary.habit.currentConfig;
+  const config = activeConfig.value;
   const { goal } = formatHabitGoalTooltip(config);
   const description = (props.summary.description || '').trim() || null;
   if (!goal && !description) return null;
@@ -503,7 +530,32 @@ const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
 };
 
 function selectHistory(key: string) {
+  if (!props.summary.historyItems.some(item => item.key === key && !item.isInactive)) return;
+  pendingOlderKey.value = null;
   selectedHistoryKey.value = selectedHistoryKey.value === key ? null : key;
+}
+
+function moveHistory(direction: -1 | 1) {
+  if (props.example) return;
+  if (direction === 1) pendingOlderKey.value = null;
+  const nextKey = adjacentHabitHistoryKey(props.summary.historyItems, resolvedHistoryKey.value, direction);
+  if (nextKey) {
+    pendingOlderKey.value = null;
+    selectedHistoryKey.value = nextKey;
+  } else if (direction === -1 && props.summary.historyHasMore && !props.historyLoading) {
+    pendingOlderKey.value = resolvedHistoryKey.value;
+    emit('loadOlder', props.summary.habit.id);
+  }
+}
+
+function onHistoryKeydown(event: KeyboardEvent) {
+  if (props.example || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const target = event.target as HTMLElement;
+  if (target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"]')) return;
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+  moveHistory(event.key === 'ArrowLeft' ? -1 : 1);
 }
 
 function openActiveDate() {
@@ -614,7 +666,12 @@ const activeSingleDayChipClass = computed(() => {
       </svg>
     </div>
 
-	    <article class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col">
+	    <article
+        class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col outline-none"
+        :tabindex="example ? undefined : 0"
+        :aria-label="`${summary.title}. Use left and right arrow keys to browse periods.`"
+        @keydown="onHistoryKeydown"
+      >
 		      <header ref="headerEl" :class="headerClass">
 		        <div class="habit-card-header__icon flex size-8 shrink-0 items-center justify-center">
 		            <UTooltip
@@ -697,8 +754,8 @@ const activeSingleDayChipClass = computed(() => {
               aria-label="Habit actions"
               class="size-7"
               :ui="menuButtonUi"
-              :loading="deleting"
-              :disabled="deleting"
+              :loading="deleting || archiving"
+              :disabled="deleting || archiving"
             />
           </UDropdownMenu>
         </div>
@@ -961,6 +1018,8 @@ const activeSingleDayChipClass = computed(() => {
           :variant="summary.historyVisual"
           interactive
           :show-divider="false"
+          :loading="historyLoading"
+          :error="historyError"
           @select="selectHistory"
         />
       </div>
@@ -974,7 +1033,7 @@ const activeSingleDayChipClass = computed(() => {
 }
 
 .habit-card-fill--feedback {
-  animation: habitCardResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.2,.8,.2,1) both;
+  animation: habitCardResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.45,0,.55,1) both;
 }
 
 @keyframes habitCardResolutionFill {
@@ -1070,10 +1129,6 @@ const activeSingleDayChipClass = computed(() => {
     transform: translateY(0);
     opacity: 1;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .habit-card-fill--feedback { animation: none; }
 }
 
 .habit-title {
