@@ -3,9 +3,11 @@ import { createStoryIngestionDraft } from '~~/server/db/repositories/storyIngest
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { getStoryIngestionConfig } from '~~/server/utils/storyIngestionConfig';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event, { allowDemo: false });
+  await enforceBurstRateLimit(event, 'ai', userId);
   disableCache(event);
   if (!getStoryIngestionConfig(event).enabled) {
     throw createError({ statusCode: 403, statusMessage: 'Life Setup is not available', data: { code: 'feature_unavailable' } });

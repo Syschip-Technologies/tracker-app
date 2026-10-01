@@ -74,8 +74,13 @@ export async function executeD1Batch(statements: D1BatchStatement[]) {
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
   const response = await $fetch(endpoint, {
     method: 'POST',
+    retry: 0,
     headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
     body: buildRemoteD1BatchBody(statements)
+  }).catch((error: unknown) => {
+    // Match single-query failures so local remote-D1 callers can recognize
+    // constraint/quota violations rather than treating them as network failures.
+    throw new Error(describeD1ProxyError(error));
   });
   return await validateRemoteD1BatchResponse(response, statements.length);
 }
@@ -114,11 +119,15 @@ export function getDb() {
     const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/raw`;
     let response: any;
     let lastError: unknown;
+    // A lost mutation response may already have committed. Domain idempotency,
+    // not a transport retry, decides whether it is safe to replay that write.
+    const maxRetries = /^\s*SELECT\b/i.test(sql) ? D1_PROXY_MAX_RETRIES : 0;
 
-    for (let attempt = 0; attempt <= D1_PROXY_MAX_RETRIES; attempt += 1) {
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       try {
         response = await $fetch(endpoint, {
           method: 'POST',
+          retry: 0,
           headers: {
             Authorization: `Bearer ${apiToken}`,
             'Content-Type': 'application/json',
@@ -142,7 +151,7 @@ export function getDb() {
           || message.includes('fetch failed')
           || message.includes('<no response>');
 
-        if (!isTransient || attempt === D1_PROXY_MAX_RETRIES) {
+        if (!isTransient || attempt === maxRetries) {
           break;
         }
 

@@ -22,14 +22,16 @@ import {
 } from '~~/lib/domain/media';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
-import { setMediaAccountingState, syncBillingRuntimeProjection } from './billing';
+import { setMediaAccountingState } from './billing';
 import { headMediaBlob } from '~~/server/utils/blobMedia';
 
 const DEFAULT_LEASE_DURATION_MS = 60 * 60 * 1000;
 const MAX_RESERVATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const MAX_UPLOAD_PARTS = 10_000;
+const RESERVATION_VISIBILITY_DELAYS_MS = [0, 20, 50, 100, 200, 400] as const;
 
 const nowIso = () => new Date().toISOString();
+const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 function billingUnavailable(message: string): never {
   throw createError({
@@ -60,7 +62,6 @@ function assertReservationPath(userId: string, mediaId: string, pathname: string
 }
 
 async function ensureMediaAccountingReady(userId: string) {
-  await syncBillingRuntimeProjection();
   const projection = await getDb().select().from(billingAccessProjection)
     .where(eq(billingAccessProjection.userId, userId)).get();
   if (projection?.mediaAccountingState === 'ready') return;
@@ -193,8 +194,20 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
   const absoluteExpiresAt = new Date(nowMs + MAX_RESERVATION_LIFETIME_MS).toISOString();
   const reservationId = crypto.randomUUID();
 
+  const existingReservation = await db.select().from(mediaUploadReservations)
+    .where(eq(mediaUploadReservations.pathname, pathname)).get();
+  if (existingReservation) {
+    const reusable = existingReservation.userId === args.userId
+      && existingReservation.mediaId === args.mediaId
+      && existingReservation.contentType === args.contentType
+      && (existingReservation.status === 'canceled' || existingReservation.status === 'completed');
+    if (!reusable) {
+      throw createError({ statusCode: 409, statusMessage: 'This media pathname has already been allocated' });
+    }
+  }
+
   try {
-    await db.insert(mediaUploadReservations).values({
+    const insert = db.insert(mediaUploadReservations).values({
       id: reservationId,
       userId: args.userId,
       batchId: args.batchId ?? null,
@@ -212,7 +225,25 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
       lastActivityAt: now,
       createdAt: now,
       updatedAt: now
-    }).run();
+    });
+    if (existingReservation) {
+      // A retry is a new allocation: INSERT reapplies the atomic quota/accounting
+      // guards, and a new ID fences off delayed cancellation of the old upload.
+      // If cleanup or another retry wins, uniqueness rejects the insert and the
+      // batch rolls back. Never reuse a path while an old storage write can settle.
+      await executeD1Batch([
+        {
+          sql: `DELETE FROM media_upload_reservations
+            WHERE id=? AND user_id=? AND revision=? AND status IN ('canceled','completed')
+              AND NOT EXISTS (SELECT 1 FROM media_storage_objects WHERE pathname=?)
+              AND NOT EXISTS (SELECT 1 FROM account_storage_producers WHERE pathname=?)`,
+          params: [existingReservation.id, args.userId, existingReservation.revision, pathname, pathname]
+        },
+        insert.toSQL()
+      ]);
+    } else {
+      await insert.run();
+    }
   } catch (error) {
     const message = String((error as any)?.message || '');
     if (message.includes('UNIQUE') || message.includes('unique')) {
@@ -270,6 +301,41 @@ export async function bindMediaMultipartUpload(args: {
     eq(mediaUploadReservations.id, reservation.id),
     eq(mediaUploadReservations.revision, reservation.revision)
   )).run();
+
+  for (const delay of RESERVATION_VISIBILITY_DELAYS_MS) {
+    if (delay) await wait(delay);
+    const confirmed = await getActiveReservationForPath(args.userId, args.pathname, args.reservationId);
+    if (confirmed?.uploadId === args.uploadId) return confirmed;
+    if (confirmed?.uploadId && confirmed.uploadId !== args.uploadId) {
+      throw createError({ statusCode: 409, statusMessage: 'Upload reservation is already bound' });
+    }
+  }
+  throw createError({
+    statusCode: 503,
+    statusMessage: 'Upload reservation is still being prepared; retry shortly',
+    data: { code: 'upload_reservation_pending' }
+  });
+}
+
+export async function getActiveReservationForUpload(args: {
+  userId: string;
+  reservationId: string;
+  pathname: string;
+  uploadId: string;
+}) {
+  for (const delay of RESERVATION_VISIBILITY_DELAYS_MS) {
+    if (delay) await wait(delay);
+    const reservation = await getActiveReservationForPath(args.userId, args.pathname, args.reservationId);
+    if (reservation?.uploadId === args.uploadId) return reservation;
+    if (reservation?.uploadId && reservation.uploadId !== args.uploadId) {
+      throw createError({ statusCode: 409, statusMessage: 'Upload ID does not match its reservation' });
+    }
+  }
+  throw createError({
+    statusCode: 503,
+    statusMessage: 'Upload reservation is still being prepared; retry shortly',
+    data: { code: 'upload_reservation_pending' }
+  });
 }
 
 export async function recordMediaUploadPart(args: {
@@ -289,7 +355,14 @@ export async function recordMediaUploadPart(args: {
 
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const reservation = await getActiveReservationForPath(args.userId, args.pathname, args.reservationId);
-    if (!reservation || reservation.uploadId !== args.uploadId) {
+    if (!reservation || !reservation.uploadId) {
+      if (attempt < 3) {
+        await wait(RESERVATION_VISIBILITY_DELAYS_MS[attempt + 2]!);
+        continue;
+      }
+      throw createError({ statusCode: 503, statusMessage: 'Upload reservation is still being prepared; retry shortly' });
+    }
+    if (reservation.uploadId !== args.uploadId) {
       throw createError({ statusCode: 409, statusMessage: 'Upload reservation is not active for this upload' });
     }
     const parts = parseParts(reservation.partsJson);
@@ -305,7 +378,7 @@ export async function recordMediaUploadPart(args: {
       throw createError({
         statusCode: 409,
         statusMessage: 'Upload exceeded its reserved size',
-        data: { code: 'quota_exceeded', resource: 'storage_bytes', used: reservation.acceptedBytes, limit: reservation.expectedBytes, requestedDelta: args.byteSize, remainingCapacity: Math.max(0, reservation.expectedBytes - reservation.acceptedBytes) }
+        data: { code: 'reservation_size_exceeded' }
       });
     }
     const now = nowIso();
@@ -393,21 +466,21 @@ export async function completeMediaUploadReservation(
   } catch (error) {
     await mapQuotaError(error, reservation.userId, 'storage_bytes', Math.max(0, object.byteSize - reservation.expectedBytes));
   }
-  const [completedReservation, completedObject] = await Promise.all([
-    getMediaUploadReservation(reservation.userId, reservation.id),
-    db.select().from(mediaStorageObjects).where(eq(mediaStorageObjects.pathname, object.pathname)).get()
-  ]);
-  if (
-    completedReservation?.status !== 'completed'
-    || !completedObject
-    || completedObject.userId !== reservation.userId
-    || completedObject.mediaId !== object.mediaId
-    || completedObject.role !== object.role
-    || completedObject.byteSize !== object.byteSize
-  ) {
-    throw createError({ statusCode: 409, statusMessage: 'Stored media allocation could not be finalized' });
+  for (const delay of RESERVATION_VISIBILITY_DELAYS_MS) {
+    if (delay) await wait(delay);
+    const [completedReservation, completedObject] = await Promise.all([
+      getMediaUploadReservation(reservation.userId, reservation.id),
+      db.select().from(mediaStorageObjects).where(eq(mediaStorageObjects.pathname, object.pathname)).get()
+    ]);
+    if (
+      completedReservation?.status === 'completed'
+      && completedObject?.userId === reservation.userId
+      && completedObject.mediaId === object.mediaId
+      && completedObject.role === object.role
+      && completedObject.byteSize === object.byteSize
+    ) return completedObject;
   }
-  return completedObject;
+  throw createError({ statusCode: 503, statusMessage: 'Stored media allocation is still being finalized; retry shortly' });
 }
 
 export async function cancelMediaUploadReservation(userId: string, reservationId: string, storageAborted = false) {
@@ -540,12 +613,15 @@ export async function authorizeMediaBlobDeletion(userId: string, pathname: strin
       WHERE user_id=? AND pathname=? AND status IN ('stored','pending_delete','cleanup_pending') AND ${noReferences}`,
     params: [now, userId, pathname, ...referenceParams]
   }]);
-  const authorized = await db.select().from(mediaStorageObjects).where(and(
-    eq(mediaStorageObjects.userId, userId), eq(mediaStorageObjects.pathname, pathname),
-    sql`${mediaStorageObjects.status} IN ('pending_delete','cleanup_pending')`
-  )).get();
-  if (!authorized) throw createError({ statusCode: 409, statusMessage: 'Media is still in use' });
-  return authorized;
+  for (const delay of RESERVATION_VISIBILITY_DELAYS_MS) {
+    if (delay) await wait(delay);
+    const authorized = await db.select().from(mediaStorageObjects).where(and(
+      eq(mediaStorageObjects.userId, userId), eq(mediaStorageObjects.pathname, pathname),
+      sql`${mediaStorageObjects.status} IN ('pending_delete','cleanup_pending')`
+    )).get();
+    if (authorized) return authorized;
+  }
+  throw createError({ statusCode: 409, statusMessage: 'Media is still in use' });
 }
 
 export async function markMediaStorageObjectDeleted(userId: string, pathname: string) {
@@ -554,6 +630,15 @@ export async function markMediaStorageObjectDeleted(userId: string, pathname: st
     eq(mediaStorageObjects.pathname, pathname),
     sql`${mediaStorageObjects.status} IN ('pending_delete', 'cleanup_pending')`
   )).run();
+  for (const delay of RESERVATION_VISIBILITY_DELAYS_MS) {
+    if (delay) await wait(delay);
+    const remaining = await getDb().select({ pathname: mediaStorageObjects.pathname })
+      .from(mediaStorageObjects)
+      .where(and(eq(mediaStorageObjects.userId, userId), eq(mediaStorageObjects.pathname, pathname)))
+      .get();
+    if (!remaining) return;
+  }
+  throw createError({ statusCode: 503, statusMessage: 'Media cleanup is still being finalized; retry shortly' });
 }
 
 export async function markMediaStorageDeleteFailed(userId: string, pathname: string, diagnosticCode: string) {
@@ -567,7 +652,6 @@ export async function markMediaStorageDeleteFailed(userId: string, pathname: str
 
 export async function listMediaCleanupWork(limit = 20) {
   const now = nowIso();
-  const staleUnattachedBefore = new Date(Date.now() - MAX_RESERVATION_LIFETIME_MS).toISOString();
   const db = getDb();
   const [objects, reservations] = await Promise.all([
     db.select().from(mediaStorageObjects)
@@ -575,13 +659,14 @@ export async function listMediaCleanupWork(limit = 20) {
         sql`${mediaStorageObjects.status} IN ('pending_delete', 'cleanup_pending')`,
         and(
           eq(mediaStorageObjects.status, 'stored'),
-          lte(mediaStorageObjects.updatedAt, staleUnattachedBefore),
+          lte(mediaStorageObjects.unattachedExpiresAt, now),
           sql`NOT EXISTS (
             SELECT 1 FROM media
             WHERE user_id = ${mediaStorageObjects.userId} AND id = ${mediaStorageObjects.mediaId}
           )`
         )
       ))
+      .orderBy(asc(mediaStorageObjects.updatedAt), asc(mediaStorageObjects.id))
       .limit(Math.max(1, Math.min(100, limit))),
     db.select().from(mediaUploadReservations)
       .where(and(
@@ -591,19 +676,19 @@ export async function listMediaCleanupWork(limit = 20) {
         ),
         lte(mediaUploadReservations.leaseExpiresAt, now)
       ))
+      .orderBy(asc(mediaUploadReservations.leaseExpiresAt), asc(mediaUploadReservations.id))
       .limit(Math.max(1, Math.min(100, limit)))
   ]);
   return { objects, reservations };
 }
 
 export async function markStaleUnattachedObjectForCleanup(userId: string, pathname: string) {
-  const staleBefore = new Date(Date.now() - MAX_RESERVATION_LIFETIME_MS).toISOString();
   const now = nowIso();
   await getDb().update(mediaStorageObjects).set({ status: 'pending_delete', updatedAt: now }).where(and(
     eq(mediaStorageObjects.userId, userId),
     eq(mediaStorageObjects.pathname, pathname),
     eq(mediaStorageObjects.status, 'stored'),
-    lte(mediaStorageObjects.updatedAt, staleBefore),
+    lte(mediaStorageObjects.unattachedExpiresAt, now),
     sql`NOT EXISTS (
       SELECT 1 FROM media
       WHERE user_id = ${mediaStorageObjects.userId} AND id = ${mediaStorageObjects.mediaId}

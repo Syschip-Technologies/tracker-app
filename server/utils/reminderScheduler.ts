@@ -12,7 +12,7 @@ import {
   reminderSchedules,
   retentionActivityState
 } from '~~/server/db/schema';
-import { getBillingRuntimeState, getProjectedPlan, syncBillingRuntimeProjection } from '~~/server/db/repositories/billing';
+import { getBillingRuntimeState, getProjectedPlan } from '~~/server/db/repositories/billing';
 import { getHabit, listHabitConfigVersions, listHabitEntries, listHabits } from '~~/server/db/repositories/habits';
 import { fetchResurfacingCard } from '~~/server/db/repositories/home';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -574,12 +574,11 @@ async function enqueueDueReactivations(now: Date) {
       }).catch(() => undefined);
       enqueued += 1;
     }
-    } catch (error) {
+    } catch {
       suppressed += 1;
       console.warn('[reminders] isolated reactivation evaluation failure', {
-        userId: row.userId,
         generation: row.cycleGeneration,
-        error: error instanceof Error ? error.name : 'unknown'
+        code: 'evaluation_failed'
       });
     }
   }
@@ -934,7 +933,7 @@ async function dispatchOutbox(now: Date) {
     try {
       const outcome = await deliverClaimed(claimed, now);
       if (outcome in result) result[outcome as keyof typeof result] += 1;
-    } catch (error) {
+    } catch {
       const current = await getDb().select({ submittedAt: reminderDeliveryOutbox.submittedAt })
         .from(reminderDeliveryOutbox).where(eq(reminderDeliveryOutbox.id, claimed.id)).get();
       if (current?.submittedAt) {
@@ -945,8 +944,7 @@ async function dispatchOutbox(now: Date) {
         result.retried += 1;
       }
       console.warn('[reminders] isolated dispatch failure', {
-        occurrenceId: claimed.id,
-        error: error instanceof Error ? error.name : 'unknown'
+        code: 'dispatch_failed'
       });
     }
   }
@@ -958,7 +956,6 @@ export async function evaluateAndDispatchReminders(_event?: H3Event, clock = new
   if (!config.reminders.enabled) {
     return { evaluated: 0, enqueued: 0, accepted: 0, suppressed: 0, skipped: 0, failed: 0, unknown: 0, retried: 0 };
   }
-  await syncBillingRuntimeProjection();
   const runtime = await getBillingRuntimeState();
   if (!runtime?.reminderDispatchEnabled || runtime.environment !== config.environment) {
     return { evaluated: 0, enqueued: 0, accepted: 0, suppressed: 0, skipped: 0, failed: 0, unknown: 0, retried: 0 };

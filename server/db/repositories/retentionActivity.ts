@@ -12,6 +12,7 @@ import { localDateKey } from '~~/lib/domain/reminders'
 import { reactivationDueUtc, type RetentionActionKind } from '~~/lib/domain/retention'
 import { ensureReminderAccountSettings } from './reminders'
 import { enqueueBillingAnalytics } from './billingAnalytics'
+import { recordAnalyticsQualifyingAction } from './analyticsMeasurement'
 
 export async function captureNotificationAttributedAction(userId: string, actionKind: RetentionActionKind, now = new Date()) {
   const cutoff = new Date(now.getTime() - 24 * 60 * 60_000).toISOString()
@@ -34,7 +35,7 @@ export async function captureNotificationAttributedAction(userId: string, action
     action_kind: actionKind,
     occurrence_id: occurrence.id,
     delay_ms: Math.max(0, now.getTime() - Date.parse(occurrence.openedAt))
-  }).catch(() => undefined)
+  }, now.toISOString()).catch(() => undefined)
   return true
 }
 
@@ -125,10 +126,10 @@ export async function recordRetentionActivity(
   }).from(retentionActivityState).where(eq(retentionActivityState.userId, userId)).get()
   const recorded = input.actionKind ? current?.lastActionAt === nowText : current?.lastForegroundAt === nowText
   if (input.actionKind) {
-    await Promise.all([
+    await Promise.allSettled([
       captureNotificationAttributedAction(userId, input.actionKind, now),
       enqueueBillingAnalytics(userId, 'retention_action_completed',
-        `retention-action:${userId}:${input.actionKind}:${nowText}`, { action_kind: input.actionKind }).catch(() => undefined)
+        `retention-action:${userId}:${input.actionKind}:${nowText}`, { action_kind: input.actionKind }, nowText).catch(() => undefined)
     ])
   }
   return recorded ? { recorded: true, localDate: day } : { recorded: false, coalesced: true }
@@ -186,12 +187,15 @@ export async function processRetentionActivityIntents(
         todaySurface: claimed.todaySurface,
         now: new Date(claimed.occurredAt)
       })
+      if (claimed.actionKind === 'journal' || claimed.actionKind === 'habit') {
+        await recordAnalyticsQualifyingAction(claimed.userId, new Date(claimed.occurredAt))
+      }
       await getDb().delete(retentionActivityIntents).where(and(
         eq(retentionActivityIntents.id, claimed.id),
         eq(retentionActivityIntents.leaseToken, leaseToken)
       )).run()
       processed += 1
-    } catch (error) {
+    } catch {
       const retryMinutes = Math.min(60, 2 ** Math.min(6, claimed.attempts))
       await getDb().update(retentionActivityIntents).set({
         nextAttemptAt: new Date(now.getTime() + retryMinutes * 60_000).toISOString(),
@@ -206,9 +210,8 @@ export async function processRetentionActivityIntents(
       )).run()
       deferred += 1
       console.warn('[retention] activity intent deferred', {
-        intentId: claimed.id,
         attempt: claimed.attempts,
-        error: error instanceof Error ? error.name : 'unknown'
+        code: 'activity_apply_failed'
       })
     }
   }
@@ -226,7 +229,6 @@ export async function recordRetentionActivityAfterCommit(
   const occurredAt = input.now ?? new Date()
   const timestamp = new Date().toISOString()
   const intentId = crypto.randomUUID()
-  let lastError: unknown = null
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       await getDb().insert(retentionActivityIntents).values({
@@ -243,14 +245,11 @@ export async function recordRetentionActivityAfterCommit(
       }).onConflictDoNothing().run()
       const result = await processRetentionActivityIntents(new Date(timestamp), { limit: 1, intentId })
       return { queued: true, processed: result.processed === 1 }
-    } catch (error) {
-      lastError = error
-    }
+    } catch { /* retry the bounded durable insert */ }
   }
   console.error('[retention] activity intent persistence exhausted retries', {
-    userId,
     actionKind: input.actionKind ?? 'foreground',
-    error: lastError instanceof Error ? lastError.name : 'unknown'
+    code: 'intent_persistence_failed'
   })
   return { queued: false, processed: false, retryExhausted: true }
 }

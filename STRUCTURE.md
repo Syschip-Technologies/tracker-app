@@ -12,7 +12,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - HTTP handlers: `server/api/`
 - Database schema, client, migrations, and repositories: `server/db/`
 - Native Capacitor projects and configuration: `android/`, `ios/`, `capacitor.config.ts`
-- Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth middleware. Background route warmup is scheduled after mounting/navigation by `app/plugins/route-warmup.client.ts` and `useAppRouteWarmup.ts`.
+- Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth middleware. Route data loads on demand through each feature's cache/composable; link prefetching must not fetch unrelated private API data.
 - Web and mobile normally share route pages and data flows. `useMobileShellRuntime()` selects mobile composition where UX differs.
 
 ## App shell and Home
@@ -69,17 +69,32 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Unified notification settings: `app/components/reminders/RemindersSettingsCard.vue`, `app/composables/useReminders.ts`; schedule/account persistence: `server/db/repositories/reminders.ts`
 - Cloudflare evaluation, atomic dispatch, and FCM boundary: `server/utils/reminderScheduler.ts`, `server/db/repositories/reminderDelivery.ts`, `server/utils/fcm.ts`
 - Native registration, validated tap/receipt routing, and auth continuation: `app/composables/useNativeCapabilities.ts`, `app/plugins/capacitor-native.client.ts`, `server/api/native/push-token.post.ts`, `server/api/notifications/`
-- Operational activity/attribution/exposure state and the durable post-commit activity-intent queue: `server/db/repositories/retentionActivity.ts`, `server/api/retention/`; lifecycle processing/cleanup runs from `server/plugins/story-ingestion-cleanup.ts`
+- Operational activity/attribution/exposure state and the durable post-commit activity-intent queue: `server/db/repositories/retentionActivity.ts`, `server/api/retention/`; lifecycle processing/cleanup runs from `server/plugins/scheduled-work.ts`
 - Analytics definitions and operations: `lib/domain/analytics.ts`, `docs/notification-retention-analytics.md`, `docs/notification-retention-runbook.md`
+
+## Privacy analytics and observability
+
+- Optional analytics consent and client initialization: `app/composables/useAnalyticsConsent.ts`, `useAnalyticsAcquisition.ts`, `useAnalytics.ts`, `app/plugins/analytics.client.ts`, `app/utils/analyticsClientControl.ts`; shared controls: `app/components/analytics/`
+- Closed event/transport contracts: `lib/domain/analytics.ts`, `lib/domain/analyticsTransport.ts`; consent and activation persistence: `server/db/repositories/analyticsConsent.ts`, `analyticsMeasurement.ts`; authenticated measurement handshake: `server/api/analytics/`
+- Durable optional-event outbox and delivery: `server/db/repositories/billingAnalytics.ts`, `server/utils/billingAnalyticsDelivery.ts`; strict Sentry collection boundary: `lib/observability/sentry-scrub.ts`, `server/api/bridge/envelope.post.ts`
+- API error response boundary: `server/error.ts` (generic opaque-ID responses for unexpected failures; safe handled domain errors retain their status contract)
+- Burst-abuse owner and deployment bindings: `server/utils/burstRateLimit.ts`, `wrangler.jsonc`, `wrangler.staging.jsonc`; cookie/public mutation-origin policy: `server/utils/mutationOrigin.ts`, `server/middleware/02.public-mutation-origin.ts`
+- Review, deployment/privacy operations, and report definitions: `docs/production-security-review.md`, `docs/production-security-operations.md`, `docs/lean-analytics.md`
 
 ## Account data ownership
 
 - Canonical export contract: `lib/domain/accountExport.ts`; ZIP STORE/ZIP64 primitives: `lib/archive/zipStore.ts`
 - Export/deletion persistence: `server/db/repositories/accountExports.ts`, `accountLifecycle.ts`; durable workers: `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`
 - Authenticated account-data APIs: `server/api/account/exports/`, `server/api/account/deletion/`; restricted recovery: `server/api/internal/account-data/`
-- Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings owner: `app/components/account/AccountDataCard.vue`, `app/composables/useAccountData.ts`
+- Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings modal and launch state: `app/components/account/AccountDataModal.vue`, `app/composables/useAccountDataModal.ts`; account-data client lifecycle: `app/composables/useAccountData.ts`
 - Storage write admission and unresolved producer obligations: `server/utils/accountStorageProducers.ts`; shared by archive and media uploads, reconciled before account deletion completes.
-- Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-export-v3.md`, `docs/account-data-operations.md`
+- Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-export-v3.md`, `docs/account-export-v4.md`, `docs/account-data-operations.md`
+
+## Billing and plan limits
+
+- Shared plan, usage, and error contracts: `lib/domain/billing.ts`, `lib/domain/billingErrors.ts`; authoritative status and mutation admission: `server/utils/entitlements.ts`
+- Client billing state and provider operations: `app/composables/useBilling.ts`; contextual admission/continuation owner: `app/composables/useBillingPaywall.ts`
+- Shared contextual limit and subscription surfaces: `app/components/billing/LimitReachedModal.vue`, `PaywallModal.vue`; authenticated overlay composition: `app/pages/app.vue`
 
 ## Auth, API access, and media
 
@@ -90,6 +105,12 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Media APIs: `server/api/media/`; blob/session lifecycle: `server/utils/blobMedia.ts`, `mediaUploadSession.ts`
 - Video UI loads its browser runtime on demand through `app/components/ui/AppVideoPlayer.vue` and `app/utils/videoPlayerRuntime.client.ts`.
 - Media persistence: `server/db/repositories/media.ts`
+- Private streamed reads: `server/utils/privateMediaResponse.ts`; foreground-only QR polling: `app/composables/useForegroundPolling.ts`; unattached-upload expiry and cleanup: `server/db/repositories/usage.ts`, `server/utils/mediaCleanup.ts` and the ledger triggers in `0042_scheduled_work_indexes.sql`.
+
+## Scheduled work and resource budgets
+
+- Cron registration: `server/plugins/scheduled-work.ts`; cheap due-work admission: `server/db/repositories/scheduledWork.ts`; bounded dispatch/failure isolation: `server/utils/scheduledWork.ts`. Domain repositories remain authoritative for claims and retries.
+- Runtime budgets, rollout and capacity guidance: `docs/cloudflare-resource-strategy.md`.
 
 ## Persistence foundations
 

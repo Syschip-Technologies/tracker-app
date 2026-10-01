@@ -13,7 +13,8 @@ export const expectedSchema = {
       'created_at',
       'updated_at',
       'user_id',
-      'current_config_id'
+      'current_config_id',
+      'archive_periods_json'
     ],
     createSql: `CREATE TABLE habits (
       id TEXT NOT NULL,
@@ -29,6 +30,7 @@ export const expectedSchema = {
 	      updated_at TEXT NOT NULL,
 	      user_id TEXT NOT NULL,
 	      current_config_id TEXT,
+	      archive_periods_json TEXT NOT NULL DEFAULT '[]',
 	      PRIMARY KEY (user_id, id)
 	    )`
 	  },
@@ -39,10 +41,8 @@ export const expectedSchema = {
       'title',
       'start_date',
       'start_date_precision',
-      'start_date_approximate',
       'end_date',
       'end_date_precision',
-      'end_date_approximate',
       'category_id',
       'color_key',
       'description',
@@ -57,11 +57,9 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       start_date TEXT NOT NULL,
-      start_date_precision TEXT NOT NULL DEFAULT 'day',
-      start_date_approximate INTEGER NOT NULL DEFAULT 0,
+      start_date_precision TEXT NOT NULL DEFAULT 'day' CHECK (start_date_precision IN ('day','month')),
       end_date TEXT,
-      end_date_precision TEXT,
-      end_date_approximate INTEGER NOT NULL DEFAULT 0,
+      end_date_precision TEXT CHECK (end_date_precision IS NULL OR end_date_precision IN ('day','month')),
       category_id TEXT,
       color_key TEXT NOT NULL DEFAULT 'violet',
       description TEXT,
@@ -80,7 +78,6 @@ export const expectedSchema = {
       'title',
       'event_date',
       'event_date_precision',
-      'event_date_approximate',
       'category',
       'category_id',
       'color_key',
@@ -96,8 +93,7 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       event_date TEXT NOT NULL,
-      event_date_precision TEXT NOT NULL DEFAULT 'day',
-      event_date_approximate INTEGER NOT NULL DEFAULT 0,
+      event_date_precision TEXT NOT NULL DEFAULT 'day' CHECK (event_date_precision IN ('day','month')),
       category TEXT NOT NULL DEFAULT 'none',
       category_id TEXT,
       color_key TEXT,
@@ -617,7 +613,7 @@ export const expectedSchema = {
     )`
   },
   billing_analytics_outbox: {
-    columns: ['id', 'user_id', 'environment', 'event_name', 'dedupe_key', 'properties_json', 'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'delivered_at', 'diagnostic_code', 'created_at', 'updated_at'],
+    columns: ['id', 'user_id', 'environment', 'event_name', 'dedupe_key', 'properties_json', 'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'delivered_at', 'diagnostic_code', 'occurred_at', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE billing_analytics_outbox (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL,
@@ -625,13 +621,14 @@ export const expectedSchema = {
       event_name TEXT NOT NULL,
       dedupe_key TEXT NOT NULL,
       properties_json TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','delivered','failed','suppressed','discarded')),
       attempts INTEGER NOT NULL DEFAULT 0,
       next_attempt_at TEXT,
       lease_token TEXT,
       lease_expires_at TEXT,
       delivered_at TEXT,
       diagnostic_code TEXT,
+      occurred_at TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`
@@ -639,7 +636,7 @@ export const expectedSchema = {
   media_storage_objects: {
     columns: [
       'id', 'user_id', 'pathname', 'media_id', 'role', 'byte_size',
-      'status', 'reservation_id', 'delete_attempts', 'last_error_code', 'created_at', 'updated_at'
+      'status', 'reservation_id', 'delete_attempts', 'last_error_code', 'created_at', 'updated_at', 'unattached_expires_at'
     ],
     createSql: `CREATE TABLE media_storage_objects (
       id TEXT PRIMARY KEY NOT NULL,
@@ -653,7 +650,8 @@ export const expectedSchema = {
       delete_attempts INTEGER NOT NULL DEFAULT 0,
       last_error_code TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      unattached_expires_at TEXT
     )`
   },
   media_upload_reservations: {
@@ -684,16 +682,16 @@ export const expectedSchema = {
     )`
   },
   reminder_account_settings: {
-    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'reactivation_enabled', 'contextual_offer_state', 'created_at', 'updated_at'],
+    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state'],
     createSql: `CREATE TABLE reminder_account_settings (
       user_id TEXT PRIMARY KEY NOT NULL,
       delivery_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (delivery_opt_in IN (0,1)),
       timezone TEXT NOT NULL,
       legacy_migrated_at TEXT,
-      reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
-      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed')),
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
+      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed'))
     )`
   },
   reminder_schedules: {
@@ -811,6 +809,39 @@ export const expectedSchema = {
       updated_at TEXT NOT NULL
     )`
   },
+  analytics_consent: {
+    columns: ['user_id','state','revision','decided_at','source','created_at','updated_at'],
+    createSql: `CREATE TABLE analytics_consent (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      state TEXT NOT NULL CHECK (state IN ('allowed','denied')),
+      revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+      decided_at TEXT NOT NULL,
+      source TEXT NOT NULL CHECK (source IN ('account','anonymous')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  account_analytics_measurement: {
+    columns: ['user_id','consent_revision','observed_from_at','verified_signup_at','cohort_eligible','signup_emitted_at','story_threshold_at','qualifying_action_at','story_viewed_at','activated_at','acquisition_source','acquisition_medium','acquisition_campaign','created_at','updated_at'],
+    createSql: `CREATE TABLE account_analytics_measurement (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      consent_revision INTEGER NOT NULL CHECK (consent_revision >= 1),
+      observed_from_at TEXT NOT NULL,
+      verified_signup_at TEXT,
+      cohort_eligible INTEGER NOT NULL DEFAULT 0 CHECK (cohort_eligible IN (0,1)),
+      signup_emitted_at TEXT, story_threshold_at TEXT, qualifying_action_at TEXT, story_viewed_at TEXT, activated_at TEXT,
+      acquisition_source TEXT, acquisition_medium TEXT, acquisition_campaign TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )`
+  },
+  analytics_erasure_handoffs: {
+    columns: ['user_id','requested_at','due_at','status','completed_at','updated_at'],
+    createSql: `CREATE TABLE analytics_erasure_handoffs (
+      user_id TEXT PRIMARY KEY NOT NULL, requested_at TEXT NOT NULL, due_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','complete','failed')),
+      completed_at TEXT, updated_at TEXT NOT NULL
+    )`
+  },
   account_export_jobs: {
     columns: ['id','user_id','request_key','state','phase','generation','capture_attempts','snapshot_revision','snapshot_at','snapshot_cursor_json','generated_at','ready_at','expires_at','archive_pathname','multipart_upload_id','multipart_part_size','archive_bytes','progress_entries','progress_bytes','total_entries','total_bytes','lease_token','lease_expires_at','attempts','next_attempt_at','error_code','created_at','updated_at'],
     createSql: `CREATE TABLE account_export_jobs (
@@ -916,8 +947,8 @@ export const expectedSchema = {
   push_device_tokens: {
     columns: [
       'user_id', 'device_id', 'fcm_token', 'platform', 'provider',
-      'app_version', 'routing_version', 'enabled', 'created_at', 'updated_at',
-      'last_seen_at', 'revoked_at'
+      'app_version', 'enabled', 'created_at', 'updated_at',
+      'last_seen_at', 'revoked_at', 'routing_version'
     ],
     createSql: `CREATE TABLE push_device_tokens (
       user_id TEXT NOT NULL,
@@ -926,12 +957,12 @@ export const expectedSchema = {
       platform TEXT NOT NULL DEFAULT 'unknown',
       provider TEXT NOT NULL DEFAULT 'fcm',
       app_version TEXT,
-      routing_version INTEGER NOT NULL DEFAULT 1 CHECK (routing_version BETWEEN 1 AND 10),
       enabled INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       last_seen_at TEXT NOT NULL,
       revoked_at TEXT,
+      routing_version INTEGER NOT NULL DEFAULT 1 CHECK (routing_version BETWEEN 1 AND 10),
       PRIMARY KEY (user_id, device_id)
     )`
   }
@@ -966,7 +997,7 @@ const accountProducerInsertGuardTables = [
   'story_event_media_drafts', 'story_mutation_versions', 'story_commit_guards',
   'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen', 'home_resurfacing_suppressions',
   'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents',
-  'retention_source_exposures'
+  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
 ] as const;
 
 const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
@@ -980,7 +1011,7 @@ const accountProducerUpdateGuardTables = [
   'story_ingestion_drafts', 'story_event_media_drafts', 'story_mutation_versions',
   'home_resurfacing_daily_cache', 'home_resurfacing_seen', 'home_resurfacing_suppressions', 'retention_activity_state',
   'retention_activity_intents',
-  'retention_source_exposures'
+  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
 ] as const;
 
 const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table) => (
@@ -990,11 +1021,24 @@ const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table)
 ));
 
 export const expectedTriggersAndIndexes: string[] = [
+  `CREATE TRIGGER IF NOT EXISTS habit_entries_no_archived_insert BEFORE INSERT ON habit_entries
+   WHEN EXISTS (SELECT 1 FROM habits h WHERE h.user_id=NEW.user_id AND h.id=NEW.habit_id
+     AND (h.archived_at IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(h.archive_periods_json) p
+       WHERE NEW.entry_date >= json_extract(p.value, '$.startDate')
+         AND (json_extract(p.value, '$.endDate') IS NULL OR NEW.entry_date < json_extract(p.value, '$.endDate')))))
+   BEGIN SELECT RAISE(ABORT, 'habit_archived'); END`,
+  `CREATE TRIGGER IF NOT EXISTS habit_entries_no_archived_update BEFORE UPDATE ON habit_entries
+   WHEN EXISTS (SELECT 1 FROM habits h WHERE h.user_id=NEW.user_id AND h.id=NEW.habit_id
+     AND (h.archived_at IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(h.archive_periods_json) p
+       WHERE NEW.entry_date >= json_extract(p.value, '$.startDate')
+         AND (json_extract(p.value, '$.endDate') IS NULL OR NEW.entry_date < json_extract(p.value, '$.endDate')))))
+   BEGIN SELECT RAISE(ABORT, 'habit_archived'); END`,
   `CREATE INDEX IF NOT EXISTS idx_account_storage_producers_owner ON account_storage_producers(user_id,state)`,
   `CREATE INDEX IF NOT EXISTS idx_account_storage_producers_upload ON account_storage_producers(pathname,upload_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_user_request ON account_export_jobs(user_id,request_key)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_one_active ON account_export_jobs(user_id) WHERE state IN ('queued','preparing')`,
   `CREATE INDEX IF NOT EXISTS idx_account_exports_due ON account_export_jobs(state,next_attempt_at,created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_exports_expiry ON account_export_jobs(state,expires_at)`,
   `CREATE INDEX IF NOT EXISTS idx_account_exports_user_created ON account_export_jobs(user_id,created_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_path ON account_export_artifacts(pathname)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_sequence ON account_export_artifacts(job_id,generation,document_path,sequence)`,
@@ -1007,6 +1051,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_account_export_entries_central ON account_export_entries(job_id,generation,central_offset)`,
   `CREATE INDEX IF NOT EXISTS idx_account_deletion_challenges_user ON account_deletion_challenges(user_id,created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_account_deletions_due ON account_deletion_jobs(state,next_attempt_at,accepted_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_deletions_retire ON account_deletion_jobs(state,retire_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS story_ingestion_drafts_single_active_idx
     ON story_ingestion_drafts(user_id)
     WHERE state IN ('capturing','processing','review','failed')`,
@@ -1039,6 +1084,31 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE TRIGGER IF NOT EXISTS story_events_version_delete AFTER DELETE ON story_events BEGIN
     INSERT INTO story_mutation_versions(user_id, version) VALUES (OLD.user_id, 1)
     ON CONFLICT(user_id) DO UPDATE SET version = version + 1;
+  END`,
+
+  `CREATE TRIGGER IF NOT EXISTS story_phases_precision_insert BEFORE INSERT ON story_phases
+  WHEN NEW.start_date_precision NOT IN ('day','month')
+    OR (NEW.end_date_precision IS NOT NULL AND NEW.end_date_precision NOT IN ('day','month'))
+  BEGIN
+    SELECT RAISE(ABORT, 'story_date_precision_invalid');
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS story_phases_precision_update
+  BEFORE UPDATE OF start_date_precision, end_date_precision ON story_phases
+  WHEN NEW.start_date_precision NOT IN ('day','month')
+    OR (NEW.end_date_precision IS NOT NULL AND NEW.end_date_precision NOT IN ('day','month'))
+  BEGIN
+    SELECT RAISE(ABORT, 'story_date_precision_invalid');
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS story_events_precision_insert BEFORE INSERT ON story_events
+  WHEN NEW.event_date_precision NOT IN ('day','month')
+  BEGIN
+    SELECT RAISE(ABORT, 'story_date_precision_invalid');
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS story_events_precision_update
+  BEFORE UPDATE OF event_date_precision ON story_events
+  WHEN NEW.event_date_precision NOT IN ('day','month')
+  BEGIN
+    SELECT RAISE(ABORT, 'story_date_precision_invalid');
   END`,
 
   `CREATE TRIGGER IF NOT EXISTS story_phases_overlap_insert BEFORE INSERT ON story_phases
@@ -1083,14 +1153,14 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE TRIGGER IF NOT EXISTS story_phases_dense_boundaries_insert BEFORE INSERT ON story_phases
   WHEN EXISTS (
     SELECT 1 FROM (
-      SELECT NEW.start_date AS candidate WHERE NEW.start_date_precision = 'day' AND NEW.start_date_approximate = 0
-      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day' AND NEW.end_date_approximate = 0
+      SELECT NEW.start_date AS candidate WHERE NEW.start_date_precision = 'day'
+      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day'
     ) candidates
     WHERE (SELECT COUNT(*) FROM (
-      SELECT start_date AS boundary FROM story_phases WHERE user_id = NEW.user_id AND start_date_precision = 'day' AND start_date_approximate = 0
-      UNION ALL SELECT end_date FROM story_phases WHERE user_id = NEW.user_id AND end_date IS NOT NULL AND end_date_precision = 'day' AND end_date_approximate = 0
-      UNION ALL SELECT NEW.start_date WHERE NEW.start_date_precision = 'day' AND NEW.start_date_approximate = 0
-      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day' AND NEW.end_date_approximate = 0
+      SELECT start_date AS boundary FROM story_phases WHERE user_id = NEW.user_id AND start_date_precision = 'day'
+      UNION ALL SELECT end_date FROM story_phases WHERE user_id = NEW.user_id AND end_date IS NOT NULL AND end_date_precision = 'day'
+      UNION ALL SELECT NEW.start_date WHERE NEW.start_date_precision = 'day'
+      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day'
     ) boundaries WHERE abs(julianday(boundary) - julianday(candidates.candidate)) <= 45) > 4
   )
   BEGIN
@@ -1098,17 +1168,17 @@ export const expectedTriggersAndIndexes: string[] = [
   END`,
 
   `CREATE TRIGGER IF NOT EXISTS story_phases_dense_boundaries_update
-  BEFORE UPDATE OF start_date, start_date_precision, start_date_approximate, end_date, end_date_precision, end_date_approximate ON story_phases
+  BEFORE UPDATE OF start_date, start_date_precision, end_date, end_date_precision ON story_phases
   WHEN EXISTS (
     SELECT 1 FROM (
-      SELECT NEW.start_date AS candidate WHERE NEW.start_date_precision = 'day' AND NEW.start_date_approximate = 0
-      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day' AND NEW.end_date_approximate = 0
+      SELECT NEW.start_date AS candidate WHERE NEW.start_date_precision = 'day'
+      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day'
     ) candidates
     WHERE (SELECT COUNT(*) FROM (
-      SELECT start_date AS boundary FROM story_phases WHERE user_id = NEW.user_id AND id != NEW.id AND start_date_precision = 'day' AND start_date_approximate = 0
-      UNION ALL SELECT end_date FROM story_phases WHERE user_id = NEW.user_id AND id != NEW.id AND end_date IS NOT NULL AND end_date_precision = 'day' AND end_date_approximate = 0
-      UNION ALL SELECT NEW.start_date WHERE NEW.start_date_precision = 'day' AND NEW.start_date_approximate = 0
-      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day' AND NEW.end_date_approximate = 0
+      SELECT start_date AS boundary FROM story_phases WHERE user_id = NEW.user_id AND id != NEW.id AND start_date_precision = 'day'
+      UNION ALL SELECT end_date FROM story_phases WHERE user_id = NEW.user_id AND id != NEW.id AND end_date IS NOT NULL AND end_date_precision = 'day'
+      UNION ALL SELECT NEW.start_date WHERE NEW.start_date_precision = 'day'
+      UNION ALL SELECT NEW.end_date WHERE NEW.end_date IS NOT NULL AND NEW.end_date_precision = 'day'
     ) boundaries WHERE abs(julianday(boundary) - julianday(candidates.candidate)) <= 45) > 4
   )
   BEGIN
@@ -1146,15 +1216,37 @@ export const expectedTriggersAndIndexes: string[] = [
   END`,
 
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_customers_app_user_env ON billing_customers(environment, app_user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_entitlements_pending ON billing_entitlements(environment, pending_sync, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_entitlements_expiry ON billing_entitlements(environment, is_pro, current_period_ends_at, last_verified_at, updated_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_inbox_identity ON billing_webhook_inbox(provider, project_id, environment, event_id)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_inbox_due ON billing_webhook_inbox(status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_inbox_project_due ON billing_webhook_inbox(environment, project_id, status, next_attempt_at, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_inbox_app_user ON billing_webhook_inbox(environment, app_user_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_analytics_dedupe ON billing_analytics_outbox(environment, dedupe_key)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_analytics_due ON billing_analytics_outbox(status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_analytics_environment_due ON billing_analytics_outbox(environment, status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_analytics_cleanup ON billing_analytics_outbox(status, updated_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_storage_pathname ON media_storage_objects(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_storage_user_status ON media_storage_objects(user_id, status)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_storage_cleanup ON media_storage_objects(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_storage_unattached ON media_storage_objects(status, unattached_expires_at)`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_track_unattached AFTER INSERT ON media_storage_objects
+    WHEN NEW.status='stored' AND NOT EXISTS (SELECT 1 FROM media WHERE user_id=NEW.user_id AND id=NEW.media_id)
+    BEGIN
+      UPDATE media_storage_objects SET unattached_expires_at=strftime('%Y-%m-%dT%H:%M:%fZ', NEW.updated_at, '+1 day') WHERE id=NEW.id;
+    END`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_clear_unattached AFTER INSERT ON media
+    BEGIN
+      UPDATE media_storage_objects SET unattached_expires_at=NULL WHERE user_id=NEW.user_id AND media_id=NEW.id AND unattached_expires_at IS NOT NULL;
+    END`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_retrack_unattached AFTER DELETE ON media
+    BEGIN
+      UPDATE media_storage_objects SET unattached_expires_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 day')
+        WHERE user_id=OLD.user_id AND media_id=OLD.id AND status='stored';
+    END`,
   `CREATE INDEX IF NOT EXISTS idx_media_storage_media_id ON media_storage_objects(user_id, media_id)`,
   `CREATE INDEX IF NOT EXISTS idx_media_reservations_user_status ON media_upload_reservations(user_id, status, lease_expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_reservations_cleanup ON media_upload_reservations(status, lease_expires_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_reservations_pathname ON media_upload_reservations(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_user_created_at ON media(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_day_media_day_sort ON day_media(user_id, day_date, sort_order, created_at)`,
@@ -1163,12 +1255,16 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_habit_once ON reminder_schedules(user_id, habit_id) WHERE kind = 'habit'`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_due ON reminder_schedules(enabled, next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_due ON reminder_delivery_outbox(status, next_attempt_at, due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_expiry ON reminder_delivery_outbox(status, expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_lease ON reminder_delivery_outbox(status, lease_expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_cleanup ON reminder_delivery_outbox(status, updated_at)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_user_day ON reminder_delivery_outbox(user_id, local_day, status)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_outbox_resurfacing_once ON reminder_delivery_outbox(user_id, resurfacing_key) WHERE resurfacing_key IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_occurrence_owner ON reminder_delivery_outbox(user_id, id)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_due ON retention_activity_state(next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_intents_due ON retention_activity_intents(next_attempt_at,lease_expires_at,created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_recent ON retention_source_exposures(user_id, exposed_on)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_cleanup ON retention_source_exposures(exposed_at)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_date ON home_resurfacing_suppressions(user_id,for_date)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_source ON home_resurfacing_suppressions(user_id,source_kind,source_id)`,
 
@@ -1506,6 +1602,9 @@ export const dropStatements = [
   // Retired tables still need cleanup when resetting a pre-removal development database.
   'DROP TABLE IF EXISTS weekly_reviews',
   'DROP TABLE IF EXISTS retention_activity_days',
+  'DROP TABLE IF EXISTS analytics_erasure_handoffs',
+  'DROP TABLE IF EXISTS account_analytics_measurement',
+  'DROP TABLE IF EXISTS analytics_consent',
   'DROP TABLE IF EXISTS account_deletion_challenges',
   'DROP TABLE IF EXISTS account_deletion_jobs',
   'DROP TABLE IF EXISTS account_export_parts',

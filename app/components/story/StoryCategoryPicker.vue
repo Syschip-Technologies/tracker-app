@@ -11,6 +11,8 @@ import {
 const props = defineProps<{
   modelValue: string | null;
   usedCategoryIds?: string[];
+  allowEdit?: boolean;
+  disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -54,6 +56,7 @@ function uniqueLabel(base: string, labels: string[]) {
 }
 
 function startEdit() {
+  if (props.disabled) return;
   draft.value = cloneStoryCategories(storyCategories.value);
   editMode.value = true;
   inlineError.value = null;
@@ -155,20 +158,27 @@ function removeCategory(categoryId: string) {
 }
 
 function selectCategory(categoryId: string | null) {
+  if (props.disabled) return;
   emit('update:modelValue', categoryId);
   open.value = false;
+}
+
+function handleOpenChange(value: boolean) {
+  if (!props.disabled) open.value = value;
 }
 
 </script>
 
 <template>
   <UPopover
-    v-model:open="open"
+    :open="props.disabled ? false : open"
+    @update:open="handleOpenChange"
     :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12 }"
   >
     <button
       type="button"
-      class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium leading-5 shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium leading-5 shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-default disabled:opacity-70 disabled:hover:bg-[color:var(--habit-modal-flat-bg)]"
+      :disabled="props.disabled"
     >
       <span class="flex min-w-0 items-center gap-2 truncate">
         <span
@@ -207,7 +217,7 @@ function selectCategory(categoryId: string | null) {
             <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
             <UIcon v-if="!modelValue" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
-          <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
+          <div v-if="allowEdit !== false" class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
             <UButton
               color="primary"
               variant="soft"

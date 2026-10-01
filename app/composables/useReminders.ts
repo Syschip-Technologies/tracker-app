@@ -5,6 +5,7 @@ import type {
   ReminderKind,
   ReminderSchedule
 } from '~~/lib/domain/reminders';
+import { detectBrowserTimeZone } from '~/utils/timeZone';
 
 export function useReminders() {
   const api = useAppApi();
@@ -48,12 +49,31 @@ export function useReminders() {
       const res = await api.fetchApi<{
         settings: ReminderAccountSettings;
         schedules: ReminderSchedule[];
-      }>('/api/reminders/schedules');
+      }>('/api/reminders/schedules', {
+        query: { timezone: detectBrowserTimeZone() ?? undefined }
+      });
       settings.value = res.settings;
       schedules.value = res.schedules;
       return res.schedules;
     } catch (err: any) {
       error.value = err?.data?.message || err?.message || 'Failed to fetch schedules';
+      throw err;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  async function fetchSettings() {
+    isLoading.value = true;
+    error.value = null;
+    try {
+      const res = await api.fetchApi<{ settings: ReminderAccountSettings }>('/api/reminders/settings', {
+        query: { timezone: detectBrowserTimeZone() ?? undefined }
+      });
+      settings.value = res.settings;
+      return res.settings;
+    } catch (err: any) {
+      error.value = err?.data?.message || err?.message || 'Failed to fetch reminder settings';
       throw err;
     } finally {
       isLoading.value = false;
@@ -157,6 +177,7 @@ export function useReminders() {
     settings,
     isLoading,
     error,
+    fetchSettings,
     fetchSchedules,
     createSchedule,
     updateSchedule,

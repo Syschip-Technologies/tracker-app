@@ -4,6 +4,8 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind } from '~~/lib/domain/media';
+import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit';
+import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
   JOURNAL_STATUS_MAX_OPTIONS,
@@ -17,9 +19,12 @@ import {
   resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
+import { appIcons } from '~~/app/utils/appIcons';
+import { JOURNAL_EDITOR_STARTER_KIT } from '~~/app/utils/journalEditor';
+import { journalFontFamily } from '~~/app/utils/journalTypography';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 
-const PHONE_POLL_INTERVAL_MS = 2500;
 const MAX_UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_BASE_DELAY_MS = 450;
 const UPLOAD_DONE_AUTO_CLEAR_DELAY_MS = 1200;
@@ -29,6 +34,8 @@ const SLIDESHOW_VIDEO_PRELOAD_LIMIT = 4;
 const appApi = useAppApi();
 const runtimeConfig = useRuntimeConfig();
 const createMultipartUploader = useAppMultipartUpload();
+const billingPaywall = useBillingPaywall();
+const { status: billingStatus } = useBilling();
 
 const props = defineProps<{
   isOpen: boolean;
@@ -42,6 +49,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:isOpen': [value: boolean];
   close: [];
+  createEntry: [];
   clearExample: [];
   save: [patch: Partial<DayEntry>];
   'media-count-change': [payload: {
@@ -60,12 +68,42 @@ const DEFAULT_WORKSPACE_PANEL = 'memories' as const;
 const activePanel = ref<'journal' | 'memories' | null>(null);
 const lastPanel = ref<'journal' | 'memories'>(DEFAULT_WORKSPACE_PANEL);
 const tagPickerOpen = ref(false);
+const addMediaPopoverOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
 const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
-const { journalStatusSeries, journalTags, setJournalStatusSeries, setJournalTags, persistNow } = useUserPreferences();
+const {
+  journalFont,
+  journalFontSizeWeb,
+  journalStatusSeries,
+  journalTags,
+  setJournalFont,
+  setJournalFontSizeWeb,
+  setJournalStatusSeries,
+  setJournalTags,
+  persistNow
+} = useUserPreferences();
 const { data: journalData, removeMetadataReferences } = useJournalData();
+
+const journalFontModel = computed<JournalFont>({
+  get: () => journalFont.value,
+  set: (value) => {
+    setJournalFont(value);
+    void persistNow({ journalFont: value });
+  }
+});
+const journalFontSizeModel = computed<JournalFontSize>({
+  get: () => journalFontSizeWeb.value,
+  set: (value) => {
+    setJournalFontSizeWeb(value);
+    void persistNow({ journalFontSizeWeb: value });
+  }
+});
+const journalEditorStyle = computed(() => ({
+  '--journal-editor-font': journalFontFamily(journalFont.value),
+  '--journal-editor-font-size': `${journalFontSizeWeb.value}px`
+}));
 
 type DayMediaItem = {
   id: string;
@@ -103,6 +141,7 @@ type UploadItem = {
   failureStage: UploadFailureStage | null;
   progressOriginal: number;
   progressThumb: number;
+  progressOverall: number;
   originalPathname: string | null;
   displayPathname: string | null;
   thumbPathname: string | null;
@@ -137,6 +176,7 @@ const authUserId = computed<string | null>(() => {
 
 const isReadonlyExample = computed(() => props.example === true);
 const canUpload = computed(() => !isReadonlyExample.value && !!authUserId.value && expectedMediaCount.value < MAX_DAY_MEDIA_ITEMS);
+const uploadControlsDisabled = computed(() => isReadonlyExample.value || !authUserId.value);
 
 const exampleMediaItems = computed<DayMediaItem[]>(() => (
   (props.exampleMedia ?? []).map((item) => ({
@@ -170,8 +210,8 @@ const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
 const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
+const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
-let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 let phoneRefreshInFlight = false;
 const nextQueueOrder = ref(1);
@@ -540,7 +580,8 @@ const editorToolbarItems = [
   [
     { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', tooltip: { text: 'Bold' } },
     { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', tooltip: { text: 'Italic' } },
-    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } }
+    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } },
+    { kind: 'link', icon: 'i-lucide-link', tooltip: { text: 'Add or remove link' } }
   ],
   [
     { kind: 'bulletList', icon: 'i-lucide-list', tooltip: { text: 'Bullet list' } },
@@ -571,18 +612,27 @@ const uploadCounters = computed(() => {
 const uploadOverallProgress = computed(() => {
   const total = uploadItems.value.length;
   if (!total) return 0;
-  const sum = uploadItems.value.reduce((acc, item) => {
-    if (item.status === 'done') return acc + 100;
-    if (item.status === 'attaching') return acc + 95;
-    if (item.status === 'failed') return acc + Math.max(0, Math.round((item.progressOriginal + item.progressThumb) / 2));
-    return acc + Math.max(0, Math.round((item.progressOriginal + item.progressThumb) / 2));
-  }, 0);
+  const sum = uploadItems.value.reduce((acc, item) => acc + item.progressOverall, 0);
   return Math.min(100, Math.round(sum / total));
 });
 
-const uploadSummaryText = computed(() => {
-  const c = uploadCounters.value;
-  return `${c.done}/${c.total} done${c.failed ? `, ${c.failed} failed` : ''}${c.active ? `, ${c.active} active` : ''}`;
+const failedUploadItems = computed(() => uploadItems.value.filter((item) => item.status === 'failed'));
+
+const journalMediaUploadProgress = computed<MediaUploadProgressState>(() => {
+  const counters = uploadCounters.value;
+  const stage = counters.failed > 0 && counters.active === 0 && counters.queued === 0
+    ? 'failed'
+    : counters.active > 0
+      ? 'uploading'
+      : counters.queued > 0
+        ? 'preparing'
+        : 'complete';
+  return {
+    completed: counters.done,
+    total: counters.total,
+    percent: uploadOverallProgress.value,
+    stage
+  };
 });
 
 const phoneSessionExpired = computed(() => {
@@ -1141,8 +1191,8 @@ function readPersistedMedia(uid: string): Record<string, CachedDayMedia> {
       out[k] = { items: items as DayMediaItem[], fetchedAt };
     }
     return out;
-  } catch (err) {
-    console.warn('[JournalModal] Failed to read media cache', err);
+  } catch {
+    console.warn('[JournalModal] media_cache_read_failed');
     return {};
   }
 }
@@ -1153,8 +1203,8 @@ function persistMediaCache() {
   if (!uid) return;
   try {
     localStorage.setItem(mediaStorageKey(uid), JSON.stringify(mediaCache.value));
-  } catch (err) {
-    console.warn('[JournalModal] Failed to persist media cache', err);
+  } catch {
+    console.warn('[JournalModal] media_cache_write_failed');
   }
 }
 
@@ -1257,6 +1307,7 @@ function primeMediaStateForOpen() {
 
   mediaError.value = null;
   if (isReadonlyExample.value) {
+    activeMediaRequestId += 1;
     mediaItems.value = exampleMediaItems.value;
     mediaLoading.value = false;
     primeMemoryOriginalPreload(mediaItems.value);
@@ -1280,24 +1331,6 @@ function withCacheVersion(url: string, version: string) {
   return url.includes('?') ? `${url}&v=${tag}` : `${url}?v=${tag}`;
 }
 
-function uploadStatusLabel(item: UploadItem) {
-  if (item.status === 'queued') return 'Queued';
-  if (item.status === 'preparing') return 'Preparing media';
-  if (item.status === 'ready') return 'Ready to upload';
-  if (item.status === 'uploading') return `Uploading (attempt ${item.attemptCount}/${item.maxAttempts})`;
-  if (item.status === 'attaching') return 'Saving to journal';
-  if (item.status === 'done') return 'Uploaded';
-  if (item.failureStage === 'preparation') return 'Preparation failed';
-  return `Transfer failed after ${item.attemptCount} ${item.attemptCount === 1 ? 'attempt' : 'attempts'}`;
-}
-
-function uploadStatusColor(item: UploadItem) {
-  if (item.status === 'done') return 'success';
-  if (item.status === 'failed') return 'error';
-  if (item.status === 'uploading' || item.status === 'attaching') return 'primary';
-  return 'neutral';
-}
-
 async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
   if (!props.isOpen) return;
   if (isReadonlyExample.value) return;
@@ -1317,7 +1350,7 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     }
 
     const res = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${requestDateKey}/media`);
-    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
+    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey || !props.isOpen || isReadonlyExample.value) return;
     const items = res.items ?? [];
     applyMediaItemsForDate(requestDateKey, items);
   } catch (err: any) {
@@ -1354,7 +1387,7 @@ async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
   try {
     const res = await fetchMediaUploadSessionStatus(requestToken);
     if (res.scope !== 'journal') return;
-    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
+    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey || !props.isOpen || isReadonlyExample.value) return;
     if (phoneSession.value?.token !== requestToken) return;
     if (res.mediaDayDate !== requestDateKey) return;
 
@@ -1373,6 +1406,11 @@ async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
 
 function openDesktopPicker() {
   if (!canUpload.value) return;
+  if (billingStatus.value?.quotaEnforcementEnabled
+    && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
+    void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' });
+    return;
+  }
   const picker = desktopPicker.value;
   if (!picker) return;
 
@@ -1389,6 +1427,7 @@ function openDesktopPicker() {
 }
 
 function enqueueDesktopFiles(files: File[]) {
+  if (!uploadQueueRunning.value) dismissCompletedUploads();
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - expectedMediaCount.value - uploadItems.value.filter(item => item.status !== 'failed' && item.status !== 'done').length);
   const picked = files.slice(0, remaining);
 
@@ -1396,8 +1435,8 @@ function enqueueDesktopFiles(files: File[]) {
     toast.add({
       title: 'Some files were not added',
       description: remaining > 0
-        ? `Only ${remaining} media slot${remaining === 1 ? '' : 's'} remaining for this day.`
-        : 'This day has reached its media limit.',
+        ? mediaSelectionLimitMessage(remaining, 'journal entry')
+        : mediaItemLimitMessage('journal entry'),
       color: 'warning'
     });
   }
@@ -1415,6 +1454,7 @@ function enqueueDesktopFiles(files: File[]) {
       failureStage: null,
       progressOriginal: 0,
       progressThumb: 0,
+      progressOverall: 0,
       originalPathname: null,
       displayPathname: null,
       thumbPathname: null,
@@ -1498,6 +1538,7 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
   item.failureStage = null;
   item.progressOriginal = 0;
   item.progressThumb = 0;
+  item.progressOverall = 0;
 
   try {
     const prepared = await normalizeMediaFile(item.file);
@@ -1553,8 +1594,18 @@ async function uploadPreparedOnce(item: UploadItem) {
   const displayUpload = item.preparedDisplay ? uploader(item.preparedDisplay) : null;
   const thumbUpload = uploader(item.preparedThumb);
 
-  const stopOriginal = watch(originalUpload.progress, (p) => (item.progressOriginal = Math.round(p)));
-  const stopThumb = watch(thumbUpload.progress, (p) => (item.progressThumb = Math.round(p)));
+  const updateTransferProgress = () => {
+    const transferPercent = Math.round(((item.progressOriginal + item.progressThumb) / 2) * 0.9);
+    item.progressOverall = Math.max(item.progressOverall, Math.min(90, transferPercent));
+  };
+  const stopOriginal = watch(originalUpload.progress, (p) => {
+    item.progressOriginal = Math.round(p);
+    updateTransferProgress();
+  });
+  const stopThumb = watch(thumbUpload.progress, (p) => {
+    item.progressThumb = Math.round(p);
+    updateTransferProgress();
+  });
 
   let originalPathname: string | null = null;
   let displayPathname: string | null = null;
@@ -1576,6 +1627,7 @@ async function uploadPreparedOnce(item: UploadItem) {
     item.thumbPathname = thumbPathname;
 
     item.status = 'attaching';
+    item.progressOverall = Math.max(item.progressOverall, 95);
     const res = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, {
       method: 'POST',
       body: {
@@ -1602,10 +1654,10 @@ async function uploadPreparedOnce(item: UploadItem) {
     upsertMediaCache(props.dateKey, nextItems);
     item.progressOriginal = 100;
     item.progressThumb = 100;
+    item.progressOverall = 100;
     item.status = 'done';
     item.error = null;
     item.failureStage = null;
-    scheduleUploadItemClear(item.localId);
     return true;
   } catch (err) {
     await cleanupUploadedPaths([originalPathname, displayPathname, thumbPathname, item.originalPathname, item.displayPathname, item.thumbPathname]);
@@ -1628,6 +1680,7 @@ async function uploadWithRetry(item: UploadItem) {
     } catch (err: any) {
       item.failureStage = 'transfer';
       item.error = err?.statusMessage ?? err?.message ?? 'Upload failed';
+      billingPaywall.handleMutationError(err, { action: 'media', onUnlocked: retryFailedUploads });
       if (attempt >= item.maxAttempts || !isTransientUploadError(err)) {
         item.status = 'failed';
         return false;
@@ -1641,7 +1694,9 @@ async function uploadWithRetry(item: UploadItem) {
 
 async function runUploadQueue() {
   if (uploadQueueRunning.value) return;
+  clearAllUploadItemTimers();
   uploadQueueRunning.value = true;
+  let completedInRun = 0;
 
   try {
     while (true) {
@@ -1657,15 +1712,32 @@ async function runUploadQueue() {
       if (!readyItems.length) break;
 
       for (const item of readyItems) {
-        await uploadWithRetry(item);
+        const requiredBytes = (item.preparedOriginal?.size ?? 0)
+          + (item.preparedDisplay?.size ?? 0) + (item.preparedThumb?.size ?? 0);
+        if (!await billingPaywall.admit({
+          resource: 'storage_bytes', action: 'media', requestedDelta: requiredBytes,
+          onUnlocked: retryFailedUploads
+        })) {
+          item.status = 'failed';
+          item.error = 'Not enough media space. Choose fewer files or manage your storage.';
+          for (const remaining of readyItems.slice(readyItems.indexOf(item) + 1)) {
+            remaining.status = 'failed';
+            remaining.error = 'Waiting for more media space.';
+          }
+          break;
+        }
+        if (await uploadWithRetry(item)) completedInRun += 1;
       }
     }
 
-    if (uploadCounters.value.done > 0) {
-      toast.add({ title: `Uploaded ${uploadCounters.value.done} media item${uploadCounters.value.done === 1 ? '' : 's'}` });
+    if (completedInRun > 0) {
+      toast.add({ title: `Uploaded ${completedInRun} media item${completedInRun === 1 ? '' : 's'}` });
     }
   } finally {
     uploadQueueRunning.value = false;
+    for (const item of uploadItems.value) {
+      if (item.status === 'done') scheduleUploadItemClear(item.localId);
+    }
   }
 }
 
@@ -1857,27 +1929,19 @@ function handleMediaGridDragOver(event: DragEvent) {
   autoScrollMediaGrid(event);
 }
 
-function startPhonePolling() {
-  if (phonePollTimer) clearInterval(phonePollTimer);
-  void refreshPhoneSessionMedia({ silent: true });
-  phonePollTimer = setInterval(() => {
+const phonePolling = useForegroundPolling({
+  isActive: () => {
     phoneNowTick.value = Date.now();
-    const s = phoneSession.value;
-    if (!s || !props.isOpen) return;
-    if (Date.now() >= s.expiresAt) {
-      stopPhonePolling();
-      return;
-    }
-    void refreshPhoneSessionMedia({ silent: true });
-  }, PHONE_POLL_INTERVAL_MS);
-}
-
-function stopPhonePolling() {
-  if (phonePollTimer) {
-    clearInterval(phonePollTimer);
-    phonePollTimer = null;
+    return Boolean(props.isOpen && phoneSession.value && phoneNowTick.value < phoneSession.value.expiresAt);
+  },
+  poll: async () => {
+    await refreshPhoneSessionMedia({ silent: true });
+    return JSON.stringify(mediaItems.value.map(item => item.id));
   }
-}
+});
+
+function startPhonePolling() { phonePolling.start(); }
+function stopPhonePolling() { phonePolling.stop(); }
 
 async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!canUpload.value) return;
@@ -1887,6 +1951,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   }
 
   phoneSessionCreating.value = true;
+  phoneSessionError.value = null;
   try {
     const localNow = new Date();
     const localToday = [
@@ -1934,13 +1999,18 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
     startPhonePolling();
   } catch (err: any) {
-    toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+    const errorMsg = err?.statusMessage || err?.data?.statusMessage || err?.data?.message || err?.message || 'Failed to create phone upload link';
+    phoneSessionError.value = errorMsg;
   } finally {
     phoneSessionCreating.value = false;
   }
 }
 
-function openPhoneUploadDialog() {
+async function openPhoneUploadDialog() {
+  if (!await billingPaywall.admit({
+    resource: 'storage_bytes', action: 'media', onUnlocked: openPhoneUploadDialog
+  })) return;
+  phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
 }
@@ -1961,10 +2031,20 @@ async function copyPhoneLink() {
 }
 
 function openAddPhotosFromComputer() {
+  addMediaPopoverOpen.value = false;
+  if (expectedMediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('journal entry'), color: 'warning' });
+    return;
+  }
   queueMicrotask(() => openDesktopPicker());
 }
 
 function openAddPhotosFromPhone() {
+  addMediaPopoverOpen.value = false;
+  if (expectedMediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('journal entry'), color: 'warning' });
+    return;
+  }
   queueMicrotask(() => openPhoneUploadDialog());
 }
 
@@ -2121,11 +2201,11 @@ watch(
 );
 
 watch(
-  [() => props.isOpen, () => props.dateKey],
-  ([openNow, dateKey], previous) => {
+  [() => props.isOpen, () => props.dateKey, () => props.example],
+  ([openNow, dateKey, example], previous) => {
     if (!openNow) return;
-    const [previousOpen, previousDateKey] = previous ?? [false, ''];
-    if (!previousOpen || previousDateKey !== dateKey) {
+    const [previousOpen, previousDateKey, previousExample] = previous ?? [false, '', false];
+    if (!previousOpen || previousDateKey !== dateKey || previousExample !== example) {
       if (phoneSession.value && phoneSession.value.dayDate !== dateKey) {
         phoneSession.value = null;
         phoneQr.value = null;
@@ -2174,7 +2254,7 @@ watch(
 );
 
 watch(
-  [() => props.isOpen, () => props.dateKey, () => props.entry?.mediaCount, () => props.entry?.mediaThumbUrl],
+  [() => props.isOpen, () => props.dateKey, () => props.example, () => props.entry?.mediaCount, () => props.entry?.mediaThumbUrl],
   async ([openNow]) => {
     if (!openNow) return;
     primeMediaStateForOpen();
@@ -2228,6 +2308,7 @@ watch(
 watch(
   () => currentMediaSummary(),
   (summary) => {
+    if (!props.isOpen || isReadonlyExample.value) return;
     emit('media-count-change', summary);
   },
   { deep: true }
@@ -2361,10 +2442,19 @@ onBeforeUnmount(() => {
                       :aria-label="panelShellActive ? 'Collapse workspace panel' : 'Open workspace panel'"
                       @click="toggleWorkspacePanel"
                     />
-                    <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
+                    <UButton color="error" variant="ghost" icon="i-lucide-x" class="web-close-x" aria-label="Close journal composer" @click="handleClose" />
                   </div>
                 </div>
               </div>
+
+              <ExampleReadonlyNotice
+                v-if="isReadonlyExample"
+                action-label="Write today"
+                dismissible
+                dismiss-label="Hide example journal entry"
+                @action="emit('createEntry')"
+                @dismiss="emit('clearExample')"
+              />
 
               <div :class="coreBodyClass">
                 <section class="space-y-3">
@@ -2378,7 +2468,7 @@ onBeforeUnmount(() => {
                       :disabled="isReadonlyExample"
                       autofocus
                       class="w-full"
-                      :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                      :ui="{ base: 'rounded-md border-0 !border-transparent !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-0 focus:!border-transparent focus:outline-none focus:ring-0 focus-visible:!ring-0' }"
                     />
                   </div>
 
@@ -2398,7 +2488,7 @@ onBeforeUnmount(() => {
                           >
                             <button
                               type="button"
-                              class="flex h-10 min-h-10 w-full min-w-[8.5rem] items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                              class="flex h-10 min-h-10 w-full min-w-[8.5rem] items-center justify-between gap-2 rounded-md border-0 bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                               :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
                             >
                               <span class="flex min-w-0 items-center gap-2 truncate">
@@ -2407,11 +2497,11 @@ onBeforeUnmount(() => {
                                     class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
                                     :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
                                   />
-                                  <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
+                                  <span class="truncate text-[color:var(--mobile-ledger-heading)]">{{ statusOptionForSeries(series.id)?.label }}</span>
                                 </template>
-                                <span v-else class="truncate text-sm text-muted">{{ `Select ${series.label}` }}</span>
+                                <span v-else class="truncate text-sm text-[color:var(--mobile-ledger-muted)]">{{ `Select ${series.label}` }}</span>
                               </span>
-                              <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                              <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
                             </button>
 
                             <template #content>
@@ -2559,12 +2649,12 @@ onBeforeUnmount(() => {
                       >
                         <button
                           type="button"
-                          class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                          class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border-0 bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                         >
-                          <span class="min-w-0 truncate text-muted">
+                          <span class="min-w-0 truncate" :class="selectedTagItems.length > 0 ? 'text-[color:var(--mobile-ledger-heading)] font-medium' : 'text-[color:var(--mobile-ledger-muted)]'">
                             {{ selectedTagItems.length > 0 ? `${selectedTagItems.length} tag${selectedTagItems.length === 1 ? '' : 's'} selected` : (tagMenuItems.length > 0 ? 'Select tags' : 'No tags yet') }}
                           </span>
-                          <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                          <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
                         </button>
 
                         <template #content>
@@ -2677,38 +2767,38 @@ onBeforeUnmount(() => {
                 </section>
 
                 <section class="relative mt-3 min-h-11 border-t border-default/60 pt-3">
-                  <div class="flex justify-center px-[3.75rem]">
+                  <div class="flex justify-center">
                     <div class="flex h-11 max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
-                  <button
-                    type="button"
-                    class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('memories')"
-                  >
-                    <span>Media</span>
-	                    <span
-	                      v-if="expectedMediaCount > 0"
-	                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
-                        :class="footerActivePanel === 'memories' ? 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface-hover)] text-[var(--app-primary-surface-text)]' : 'border-default/70 text-muted'"
-	                    >
-	                      {{ expectedMediaCount }}
-	                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        :class="footerActivePanel === 'memories' ? 'gap-1.5 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-1.5 bg-transparent text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                        @click="togglePanel('memories')"
+                      >
+                        <span>Media</span>
+                        <span
+                          v-if="expectedMediaCount > 0"
+                          class="flex size-5 items-center justify-center rounded-full border text-[10px] font-semibold"
+                          :class="footerActivePanel === 'memories' ? 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface-hover)] text-[var(--app-primary-surface-text)]' : 'border-default/70 text-muted'"
+                        >
+                          {{ expectedMediaCount }}
+                        </span>
+                      </button>
 
-                  <button
-                    type="button"
-                    class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('journal')"
-                  >
-                    <span>Journal</span>
-                    <span
-                      v-if="hasJournalContent"
-                      class="inline-flex items-center justify-center"
-                    >
-                      <UIcon name="hugeicons:content-writing"/>
-                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        class="inline-flex h-full items-center rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        :class="footerActivePanel === 'journal' ? 'gap-1.5 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-1.5 bg-transparent text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                        @click="togglePanel('journal')"
+                      >
+                        <span>Journal</span>
+                        <span
+                          v-if="hasJournalContent"
+                          class="inline-flex items-center justify-center"
+                        >
+                          <UIcon :name="appIcons.journalEntry" />
+                        </span>
+                      </button>
                     </div>
                   </div>
 
@@ -2741,27 +2831,40 @@ onBeforeUnmount(() => {
                       v-if="hasJournalContent"
                       class="inline-flex items-center justify-center text-primary"
                     >
-                      <UIcon name="hugeicons:content-writing" />
+                      <UIcon :name="appIcons.journalEntry" />
                     </span>
                   </div>
                 </div>
                 <ClientOnly>
-                  <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :style="journalEditorStyle">
                     <UEditor
                       v-slot="{ editor }"
                       v-model="journalEntry"
                       content-type="markdown"
+                      :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
                       :editable="!isReadonlyExample"
-                    :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+                      :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
                       class="flex min-h-0 flex-1 flex-col"
                       :ui="{
                         root: 'flex min-h-0 flex-1 flex-col',
                         content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
-                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto scroll-pb-[clamp(5rem,18vh,9rem)] px-6 pt-6 pb-8 [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.6] text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-[inherit] [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)] [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
                       }"
                     >
                       <div class="-mt-2 bg-default/95 px-4 py-2 sm:px-5">
-                        <div class="mx-auto flex w-full max-w-[43rem] justify-center">
+                        <div class="mx-auto flex w-full max-w-[43rem] flex-wrap items-center justify-center gap-x-2.5 gap-y-2">
+                          <div class="flex shrink-0 items-center gap-1.5">
+                            <JournalFontSelect
+                              v-model="journalFontModel"
+                              size="sm"
+                              aria-label="Journal writing font"
+                            />
+                            <JournalFontSizeSelect
+                              v-model="journalFontSizeModel"
+                              size="sm"
+                              aria-label="Journal writing font size"
+                            />
+                          </div>
                           <UEditorToolbar
                             :editor="editor"
                             :items="editorToolbarItems"
@@ -2769,7 +2872,7 @@ onBeforeUnmount(() => {
                             variant="ghost"
                             active-variant="soft"
                             :ui="{
-                              root: 'w-full bg-transparent',
+                              root: 'min-w-0 flex-1 bg-transparent',
                               base: 'flex-wrap items-center justify-center gap-1.5',
                               group: 'items-center gap-1',
                               separator: 'mx-1 h-5 bg-default/50'
@@ -2802,10 +2905,10 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="flex min-w-[8rem] justify-end">
-                  <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
+                  <UPopover v-model:open="addMediaPopoverOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
                     <AppButton
                       trailing-icon="i-lucide-chevron-down"
-                      :disabled="!canUpload"
+                      :disabled="uploadControlsDisabled"
                     >
                       Add
                     </AppButton>
@@ -2814,7 +2917,7 @@ onBeforeUnmount(() => {
                         <button
                           type="button"
                           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20 disabled:cursor-not-allowed disabled:opacity-50"
-                          :disabled="!canUpload"
+                          :disabled="uploadControlsDisabled"
                           @click="openAddPhotosFromPhone"
                         >
                           <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
@@ -2823,7 +2926,7 @@ onBeforeUnmount(() => {
                         <button
                           type="button"
                           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20 disabled:cursor-not-allowed disabled:opacity-50"
-                          :disabled="!canUpload"
+                          :disabled="uploadControlsDisabled"
                           @click="openAddPhotosFromComputer"
                         >
                           <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
@@ -2836,62 +2939,73 @@ onBeforeUnmount(() => {
               </div>
               <div class="flex min-h-0 flex-1 flex-col space-y-4 p-4 sm:p-5">
                 <div v-if="!canUpload" class="text-xs text-muted">
-                  {{ isReadonlyExample ? 'Example media is read-only.' : 'Uploads are disabled in demo mode.' }}
+                  {{ isReadonlyExample
+                    ? 'Example media is read-only.'
+                    : !authUserId
+                      ? 'Uploads are disabled in demo mode.'
+                      : mediaItemLimitMessage('journal entry') }}
                 </div>
 
-                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3" role="status" aria-live="polite">
-                  <div class="flex items-center justify-between gap-3">
-                    <div class="text-sm font-medium text-default">{{ uploadSummaryText }}</div>
-                    <div class="flex items-center gap-2">
-                      <UButton
-                        v-if="uploadCounters.failed > 0"
-                        size="xs"
-                        color="neutral"
-                        variant="soft"
-                        icon="i-lucide-rotate-cw"
-                        class="min-h-11"
-                        @click="retryFailedUploads"
-                      >
-                        Retry all
-                      </UButton>
-                      <UButton
-                        v-if="uploadCounters.done > 0"
-                        size="xs"
-                        color="neutral"
-                        variant="ghost"
-                        icon="i-lucide-check-check"
-                        class="min-h-11"
-                        @click="dismissCompletedUploads"
-                      >
-                        Clear
-                      </UButton>
-                    </div>
-                  </div>
-
-                  <UProgress :value="uploadOverallProgress" />
-
-                  <div class="space-y-2 max-h-52 overflow-auto pr-1">
-                    <div v-for="u in uploadItems" :key="u.localId" class="rounded-md border border-default bg-muted/10 p-2.5">
-                      <div class="flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                          <div class="truncate text-sm text-default">{{ u.originalName }}</div>
-                          <div class="text-xs text-muted">{{ uploadStatusLabel(u) }}</div>
-                        </div>
-                        <UBadge :color="uploadStatusColor(u)" variant="soft">{{ u.status }}</UBadge>
+                <div v-if="uploadItems.length > 0" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full space-y-3 rounded-md border border-default bg-default/90 p-3">
+                  <MediaUploadProgress :progress="journalMediaUploadProgress">
+                    <template #actions>
+                      <div class="flex items-center gap-1">
+                        <UButton
+                          v-if="uploadCounters.failed > 0"
+                          size="xs"
+                          color="neutral"
+                          variant="soft"
+                          icon="i-lucide-rotate-cw"
+                          aria-label="Retry all failed uploads"
+                          @click="retryFailedUploads"
+                        >
+                          Retry all
+                        </UButton>
+                        <UButton
+                          v-if="uploadCounters.done > 0 && uploadCounters.active === 0"
+                          size="xs"
+                          color="neutral"
+                          variant="ghost"
+                          icon="i-lucide-check-check"
+                          aria-label="Dismiss completed uploads"
+                          @click="dismissCompletedUploads"
+                        >
+                          Clear
+                        </UButton>
                       </div>
+                    </template>
+                  </MediaUploadProgress>
 
-                      <div v-if="u.status !== 'queued' && u.status !== 'preparing'" class="mt-2">
-                        <UProgress :value="Math.round((u.progressOriginal + u.progressThumb) / 2)" />
+                  <!-- Per-file recovery details for failed uploads only -->
+                  <div v-if="failedUploadItems.length > 0" class="space-y-2 border-t border-default/70 pt-2.5">
+                    <div
+                      v-for="u in failedUploadItems"
+                      :key="u.localId"
+                      class="flex items-center justify-between gap-3 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate font-medium text-default">{{ u.originalName }}</div>
+                        <div class="truncate text-error">{{ u.error || 'Upload failed' }}</div>
                       </div>
-
-                      <div v-if="u.error" class="mt-2 break-words text-xs text-red-500">{{ u.error }}</div>
-                      <div v-if="u.status === 'failed'" class="mt-2 flex flex-wrap gap-2">
-                        <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" class="min-h-11" @click="retryUpload(u)">
+                      <div class="flex shrink-0 items-center gap-1">
+                        <UButton
+                          size="xs"
+                          color="neutral"
+                          variant="soft"
+                          icon="i-lucide-rotate-cw"
+                          aria-label="Retry upload"
+                          @click="retryUpload(u)"
+                        >
                           Retry
                         </UButton>
-                        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" class="min-h-11" @click="removeUploadItem(u.localId)">
-                          Remove
-                        </UButton>
+                        <UButton
+                          size="xs"
+                          color="neutral"
+                          variant="ghost"
+                          icon="i-lucide-x"
+                          aria-label="Remove failed upload"
+                          @click="removeUploadItem(u.localId)"
+                        />
                       </div>
                     </div>
                   </div>
@@ -2907,7 +3021,7 @@ onBeforeUnmount(() => {
                     />
                   </div>
                 </div>
-                <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
+                <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-error">{{ mediaError }}</div>
 
                 <div
                   v-if="mediaItems.length > 0"
@@ -3017,16 +3131,40 @@ onBeforeUnmount(() => {
 
   <UModal
     v-model:open="phoneDialogOpen"
-    title="Upload media from phone"
-    description="Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates."
+    :close="false"
     :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"
   >
+    <template #header>
+      <div class="w-full space-y-1">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
+          <UButton
+            class="web-close-x -mr-1.5 shrink-0"
+            color="error"
+            variant="ghost"
+            square
+            icon="i-lucide-x"
+            aria-label="Close"
+            @click="phoneDialogOpen = false"
+          />
+        </div>
+        <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates.</p>
+      </div>
+    </template>
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
-          <UIcon name="i-lucide-loader-2" class="w-4 h-4 animate-spin" />
+          <UIcon name="i-lucide-loader-circle" class="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
           Creating secure upload link…
         </div>
+
+        <UAlert
+          v-else-if="phoneSessionError"
+          color="error"
+          variant="soft"
+          title="Failed to create phone upload link"
+          :description="phoneSessionError"
+        />
 
         <template v-else-if="phoneSession">
           <div class="text-xs text-muted">
@@ -3056,10 +3194,10 @@ onBeforeUnmount(() => {
           </div>
         </template>
 
-        <div class="flex justify-end">
-          <AppButton tone="secondary" @click="phoneDialogOpen = false">
-            Close
-          </AppButton>
+        <div v-if="phoneSessionError" class="flex justify-end">
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+            Try again
+          </UButton>
         </div>
       </div>
     </template>
@@ -3085,7 +3223,7 @@ onBeforeUnmount(() => {
         <template #header>
           <div class="flex items-center justify-between gap-3">
             <h3 class="text-sm font-semibold text-default">Delete {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}?</h3>
-            <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-x" @click="pendingMetadataDelete = null" />
+            <UButton color="error" variant="ghost" size="xs" icon="i-lucide-x" class="web-close-x" aria-label="Close delete confirmation" @click="pendingMetadataDelete = null" />
           </div>
         </template>
 

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { habitCountPresetCatalog, habitMeasuredUnitCatalog } from '~~/lib/domain/habits';
 
 defineEmits<{ save: [habit: any] }>();
-const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
+const { isOpen, close, mode, targetHabit, hasEntries, suspended, resuming, suspendForManagement } = useAddHabit();
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 const { weekStartsOn } = useUserPreferences();
 const billingPaywall = useBillingPaywall();
@@ -19,7 +19,7 @@ const modalOpen = computed({
 });
 
 // Reset form when modal closes
-watch(isOpen, (v) => { if (!v) resetForm(); });
+watch(isOpen, (v) => { if (!v && !suspended.value) resetForm(); });
 
 const todayDateKey = useTodayKeyState();
 
@@ -115,8 +115,8 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
     furthestStep.value = 5;
     try {
       await refreshEntryStats();
-    } catch (err) {
-      console.error('[AddHabitModal] Failed to preload entries for edit habit', err);
+    } catch {
+      console.error('[AddHabitModal] preload_entries_failed');
     }
   }
   if (!open) {
@@ -136,7 +136,10 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
   }
 };
 
-watch([mode, targetHabit, isOpen], ([m, habit, open]) => syncEditForm(m, habit, open));
+watch([mode, targetHabit, isOpen], ([m, habit, open]) => {
+  if (suspended.value || resuming.value) return;
+  void syncEditForm(m, habit, open);
+});
 
 const isEditMode = computed(() => mode.value === 'edit');
 const initialHabit = ref<any | null>(null);
@@ -218,7 +221,6 @@ const trackingMode = ref<'boolean' | 'measured'>('boolean');
 const booleanOncePerDay = ref(true);
 const goalDirection = ref<'at-least' | 'at-most'>('at-least');
 const goalValue = ref<number | null>(null);
-const goalUnit = ref('');
 const measurementCategory = ref<'count' | 'time' | 'distance' | 'volume' | 'weight' | 'energy' | 'money'>('time');
 const measurementUnit = ref('');
 const measurementEveryCount = ref(1);
@@ -545,7 +547,6 @@ watch(measurementCategory, (category) => {
   if (hydratingForm.value) return;
   if (category === 'count') {
     measurementUnit.value = '';
-    goalUnit.value = '';
     goalValue.value = null;
     if (!quantityPreset.value) quantityPreset.value = 'steps';
     applyQuantityPreset(quantityPreset.value);
@@ -553,7 +554,6 @@ watch(measurementCategory, (category) => {
   }
   const next = measurementUnitOptions.value[0]?.value || '';
   measurementUnit.value = next;
-  goalUnit.value = next;
 });
 
 watch(timeFormat, (fmt) => {
@@ -572,14 +572,7 @@ watch(measurementUnitOptions, (options) => {
   if (!options.find((o) => o.value === measurementUnit.value)) {
     const next = options[0]?.value || '';
     measurementUnit.value = next;
-    goalUnit.value = next;
   }
-});
-
-watch(measurementUnit, (unit) => {
-  if (hydratingForm.value) return;
-  if (measurementCategory.value === 'count') return;
-  goalUnit.value = unit;
 });
 
 // Clamp watchers for time inputs
@@ -1008,8 +1001,8 @@ function discardChanges() {
 	  if (editingExisting && hasEntries.value && initialHabit.value?.id) {
 	    try {
 	      await fetchEntries([initialHabit.value.id]);
-    } catch (err) {
-      console.error('[AddHabitModal] Failed to fetch entries before validating start date', err);
+    } catch {
+      console.error('[AddHabitModal] validation_entries_fetch_failed');
     }
     const earliest = earliestEntryDate.value;
     if (earliest && startDate.value > earliest) {
@@ -1059,7 +1052,7 @@ function discardChanges() {
             : { category: measurementCategory.value, goal: {
                 direction: goalDirection.value,
                 value: goalValue.value,
-                unit: goalUnit.value.trim()
+                unit: measurementUnit.value.trim()
               }, unit: measurementUnit.value, cadence: {
                 interval: measurementEveryInterval.value,
                 unit: measurementEveryUnit.value
@@ -1088,7 +1081,7 @@ function discardChanges() {
   // Final validation: ensure safe for persistence
   const parsed = habitSchema.safeParse(habit);
   if (!parsed.success) {
-    console.error('Habit validation failed', parsed.error);
+    console.error('[AddHabitModal] validation_failed');
     if (toast && toast.add) toast.add({ title: 'Please correct invalid inputs', description: 'One or more fields are out of bounds.', color: 'error' });
     currentStep.value = firstInvalidStep.value ?? 3;
     saving.value = false;
@@ -1117,14 +1110,12 @@ function discardChanges() {
         close();
       }
     } catch (e: any) {
-      console.error('[AddHabit] save failed', e);
-      const billingProblem = billingPaywall.handleMutationError(e);
+      console.error('[AddHabit] save_failed');
+      const billingProblem = billingPaywall.handleMutationError(e, {
+        action: 'create_habit', onFree: suspendForManagement, onUnlocked: handleSave
+      });
       if (billingProblem) {
-        toast?.add({
-          title: billingProblem.code === 'quota_exceeded' ? 'Plan allowance reached' : 'Billing check unavailable',
-          description: billingProblem.message,
-          color: billingProblem.code === 'quota_exceeded' ? 'warning' : 'error'
-        });
+        if (billingProblem.code === 'billing_unavailable') toast?.add({ title: 'Billing check unavailable', description: billingProblem.message, color: 'error' });
         return;
       }
       if (isDuplicateTitleError(e)) {
@@ -1155,7 +1146,6 @@ function discardChanges() {
   booleanOncePerDay.value = true;
   goalDirection.value = 'at-least';
   goalValue.value = null;
-  goalUnit.value = '';
   measurementCategory.value = 'time';
   measurementUnit.value = '';
   measurementEveryCount.value = 1;
@@ -1267,12 +1257,12 @@ onMounted(() => {
 
             <UButton
               type="button"
-              color="neutral"
-              variant="soft"
+              color="error"
+              variant="ghost"
               size="sm"
               square
               icon="i-lucide-x"
-              class="shrink-0 rounded-full"
+              class="web-close-x shrink-0 rounded-full"
               aria-label="Close habit editor"
               :disabled="saving"
               @click="requestClose"

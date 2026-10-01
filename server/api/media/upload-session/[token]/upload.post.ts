@@ -57,7 +57,7 @@ function formMediaKind(parts: Awaited<ReturnType<typeof readMultipartFormData>>)
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
 
   // Reservation IDs travel outside the multipart envelope so ownership and a
   // byte ceiling are established before the request stream is buffered.
@@ -294,7 +294,7 @@ export default defineEventHandler(async (event) => {
   if (session.scope === 'journal') {
     invalidateAppDataCache(session.userId);
     invalidateJournalMetaCache(session.userId);
-    invalidateHomeResurfacingCache(session.userId);
+    await invalidateHomeResurfacingCache(session.userId);
   }
   disableCache(event);
   event.node.res.statusCode = 201;

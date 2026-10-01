@@ -127,6 +127,17 @@ export async function acceptAccountDeletion(input: {
       ]
     },
     {
+      sql: `INSERT INTO analytics_erasure_handoffs (user_id,requested_at,due_at,status,updated_at)
+        SELECT ?,?,?,'pending',? WHERE EXISTS (
+          SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?
+        ) AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)
+        ON CONFLICT(user_id) DO NOTHING`,
+      params: [
+        input.userId, now, new Date(Date.parse(now) + 30 * 24 * 60 * 60_000).toISOString(), now,
+        input.jobId, input.userId, input.requestKey, input.challengeId, acceptanceMarker
+      ]
+    },
+    {
       sql: `UPDATE account_export_jobs SET state='cleanup',phase='cleanup',next_attempt_at=?,
         lease_token=NULL,lease_expires_at=NULL,updated_at=?
         WHERE user_id=? AND state IN ('queued','preparing','ready','failed')

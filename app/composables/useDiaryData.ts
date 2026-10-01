@@ -247,8 +247,8 @@ export function useJournalData() {
           Number.isFinite(last) ? last : null
         )
       };
-    } catch (err) {
-      console.warn('[useJournalData] Failed to read cached journal data', err);
+    } catch {
+      console.warn('[useJournalData] cache_read_failed');
       return null;
     }
   };
@@ -320,8 +320,8 @@ export function useJournalData() {
         removeStorageKey('local', 'tracker.journal.v2');
         removeStorageKey('local', 'tracker.journal.last.v2');
         removeStorageKey('local', 'tracker.journal.range.v2');
-      } catch (err) {
-        console.warn('[useJournalData] Failed to clear journal cache', err);
+      } catch {
+        console.warn('[useJournalData] cache_clear_failed');
       }
     }
   };
@@ -429,7 +429,7 @@ export function useJournalData() {
         // Ignore unauthenticated fetch errors; auth middleware will redirect.
         return;
       }
-      console.warn('[useJournalData] Failed to load journal meta', err);
+      console.warn('[useJournalData] metadata_load_failed');
     }
   };
 
@@ -631,9 +631,8 @@ export function useJournalData() {
             initialDelay: 300,
             onRetry: opts.background
               ? () => {}
-              : (attempt, err) => {
-                  const message = err instanceof Error ? err.message : String(err ?? '');
-                  console.warn(`[useJournalData] Retry attempt ${attempt}/3 after error:`, message);
+              : (attempt) => {
+                  console.warn('[useJournalData] request_retry', { attempt });
                 }
           }
         );
@@ -656,12 +655,11 @@ export function useJournalData() {
           return;
         }
 
-        const message = err?.message ? String(err.message) : 'Failed to load data';
         if (opts.background) {
-          console.warn('[useJournalData] Background journal prefetch failed:', message);
+          console.warn('[useJournalData] background_prefetch_failed');
         } else {
-          error.value = `${message} (after retries)`;
-          console.error('[useJournalData] Load failed after all retries:', e);
+          error.value = 'Failed to load journal data. Please try again.';
+          console.error('[useJournalData] load_failed_after_retries');
           captureHandledError(e, {
             feature: 'journal',
             operation: 'load_data',
@@ -730,8 +728,8 @@ export function useJournalData() {
           // Supabase runs auth callbacks while holding its session lock.
           setTimeout(() => {
             // On sign-in, always ensure we have a fresh snapshot for this user.
-            void loadData({ silent: true, force: true }).catch((err) => {
-              console.warn('[useJournalData] Auth-triggered refresh failed', err);
+            void loadData({ silent: true, force: true }).catch(() => {
+              console.warn('[useJournalData] auth_refresh_failed');
             });
           }, 0);
         }
@@ -838,9 +836,8 @@ export function useJournalData() {
         {
           maxRetries: 2,
           initialDelay: 200,
-          onRetry: (attempt, err) => {
-            const message = err instanceof Error ? err.message : String(err ?? '');
-            console.warn(`[useJournalData] Save retry ${attempt}/2 for ${dateKey}:`, message);
+          onRetry: (attempt) => {
+            console.warn('[useJournalData] save_retry', { attempt });
           }
         }
       );
@@ -858,7 +855,9 @@ export function useJournalData() {
               ...savedEntry,
               mediaCount: savedEntry.mediaCount ?? optimisticEntry.mediaCount ?? 0,
               mediaThumbUrl: savedEntry.mediaThumbUrl ?? optimisticEntry.mediaThumbUrl ?? null,
-              mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null
+              mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null,
+              mediaThumbWidth: savedEntry.mediaThumbWidth ?? optimisticEntry.mediaThumbWidth ?? null,
+              mediaThumbHeight: savedEntry.mediaThumbHeight ?? optimisticEntry.mediaThumbHeight ?? null
             };
             applyDay(mergedSavedEntry, mergedSavedEntry.date);
             ensureKnownJournalTags([mergedSavedEntry]);
@@ -884,7 +883,7 @@ export function useJournalData() {
         markDayChanged(dateKey);
       }
       error.value = 'Failed to save data';
-      console.error('[useJournalData] Save failed after retries:', e);
+      console.error('[useJournalData] save_failed_after_retries');
       captureHandledError(e, {
         feature: 'journal',
         operation: 'save_day',

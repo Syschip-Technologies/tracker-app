@@ -2,12 +2,12 @@
 import { appIcons } from '~/utils/appIcons'
 import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
-import { HABIT_RESOLUTION_FILL_MS, HABIT_RESOLUTION_HANDOFF_MS, type HabitResolutionMotion } from '~/types/habitMotion';
+import { HABIT_RESOLUTION_FILL_MS, HABIT_RESOLUTION_TIMEOUT_MS, HABIT_RESOLUTION_MOVE_MS, type HabitResolutionMotion } from '~/types/habitMotion';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
 type DisplayHabitItem = HomeHabitSummaryItem & {
   transientResolution?: {
-    targetBucket?: 'completed' | 'behind';
+    targetBucket?: SectionKey;
     motion: HabitResolutionMotion;
   };
 };
@@ -15,12 +15,10 @@ type ResolutionTransition = {
   item: HomeHabitSummaryItem;
   sourceBucket: SectionKey;
   sourceIndex: number;
-  targetBucket: 'completed' | 'behind';
+  targetBucket: SectionKey;
   animationToken: number;
   motion: HabitResolutionMotion;
 };
-
-const prefersReducedMotion = () => import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const props = withDefaults(defineProps<{
   summary: HomeHabitsSummary;
@@ -63,8 +61,8 @@ const displaySections = computed<Array<{
     behind: props.summary.behind.length
   };
   const sectionMap: Record<SectionKey, { key: SectionKey; label: string; items: DisplayHabitItem[] }> = {
-    'due-today': { key: 'due-today', label: 'Due Today', items: props.summary.dueToday.map(decorate) },
-    'in-progress': { key: 'in-progress', label: 'In Progress', items: props.summary.inProgress.map(decorate) },
+    'due-today': { key: 'due-today', label: 'Due Today', items: props.summary.dueToday.filter(item => completionTransitions.value[item.habitId]?.targetBucket !== 'due-today').map(decorate) },
+    'in-progress': { key: 'in-progress', label: 'In Progress', items: props.summary.inProgress.filter(item => completionTransitions.value[item.habitId]?.targetBucket !== 'in-progress').map(decorate) },
     completed: {
       key: 'completed',
       label: 'Completed',
@@ -122,13 +120,13 @@ watch(
   ([dueTodayCount, inProgressCount, completedCount, behindCount]) => {
     const next: Record<SectionKey, boolean> = {
       ...expanded.value,
-      'due-today': dueTodayCount > 0 ? expanded.value['due-today'] : false,
-      'in-progress': inProgressCount > 0 ? expanded.value['in-progress'] : false,
-      completed: completedCount > 0 ? expanded.value.completed : false,
-      'behind': behindCount > 0 ? expanded.value.behind : false
     };
 
-    const anyExpanded = next['due-today'] || next['in-progress'] || next.completed || next.behind;
+    // Preserve empty source grids until their last card has finished leaving.
+    const anyExpanded = (dueTodayCount > 0 && next['due-today'])
+      || (inProgressCount > 0 && next['in-progress'])
+      || (completedCount > 0 && next.completed)
+      || (behindCount > 0 && next.behind);
     if (!anyExpanded) {
       if (dueTodayCount > 0) next['due-today'] = true;
       else if (inProgressCount > 0) next['in-progress'] = true;
@@ -194,78 +192,44 @@ watch(
     for (const [habitId, transition] of Object.entries({ ...completionTransitions.value })) {
       const latest = nextItemsById[habitId];
       const latestMotion = resolutionMotions[habitId];
-      if (!latest || (latestMotion && latestMotion.token > transition.animationToken)) {
+      if (!latest || latest.bucket !== transition.targetBucket || (latestMotion && latestMotion.token > transition.animationToken)) {
         clearCompletionTransition(habitId);
       }
-    }
-
-    for (const completedItem of summary.completed) {
-      const previous = previousMap[completedItem.habitId];
-      const motion = resolutionMotions[completedItem.habitId];
-      const animationToken = motion?.token ?? 0;
-      if (!previous || previous.bucket === 'completed' || completionTransitions.value[completedItem.habitId]) continue;
-      if (previous.bucket !== 'due-today' && previous.bucket !== 'in-progress' && previous.bucket !== 'behind') continue;
-      if (motion?.outcome !== 'completed' || animationToken <= (usedResolutionTokens.get(completedItem.habitId) ?? 0)) continue;
-
-      completionTransitions.value = {
-        ...completionTransitions.value,
-        [completedItem.habitId]: {
-          item: completedItem,
-          sourceBucket: previous.bucket,
-          sourceIndex: previous.index,
-          targetBucket: 'completed',
-          animationToken,
-          motion
-        }
-      };
-      usedResolutionTokens.set(completedItem.habitId, animationToken);
-
-      const timeoutId = setTimeout(() => {
-        clearCompletionTransition(completedItem.habitId);
-      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
-      completionTimeouts.set(completedItem.habitId, timeoutId);
-    }
-
-    for (const behindItem of summary.behind) {
-      const previous = previousMap[behindItem.habitId];
-      const motion = resolutionMotions[behindItem.habitId];
-      const animationToken = motion?.token ?? 0;
-      if (!previous || previous.bucket === 'behind' || completionTransitions.value[behindItem.habitId]) continue;
-      if (previous.bucket !== 'due-today' && previous.bucket !== 'in-progress' && previous.bucket !== 'completed') continue;
-      if (motion?.outcome !== 'behind' || animationToken <= (usedResolutionTokens.get(behindItem.habitId) ?? 0)) continue;
-
-      completionTransitions.value = {
-        ...completionTransitions.value,
-        [behindItem.habitId]: {
-          item: behindItem,
-          sourceBucket: previous.bucket,
-          sourceIndex: previous.index,
-          targetBucket: 'behind',
-          animationToken,
-          motion
-        }
-      };
-      usedResolutionTokens.set(behindItem.habitId, animationToken);
-
-      const timeoutId = setTimeout(() => {
-        clearCompletionTransition(behindItem.habitId);
-      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
-      completionTimeouts.set(behindItem.habitId, timeoutId);
     }
 
     for (const { item: latest } of Object.values(nextItemsById)) {
       const previous = previousMap[latest.habitId];
       const motion = resolutionMotions[latest.habitId];
       const animationToken = motion?.token ?? 0;
-      if (!previous || previous.bucket !== latest.bucket || completionTransitions.value[latest.habitId]) continue;
+      if (!previous || completionTransitions.value[latest.habitId]) continue;
       if (!motion || animationToken <= (usedResolutionTokens.get(latest.habitId) ?? 0)) continue;
-      if (Math.abs(previous.item.progressFill - latest.progressFill) <= 0.001 && previous.item.progressTone === latest.progressTone) continue;
+      // The saved motion owns the before-state, even if a refresh delivered the
+      // new summary before the motion prop arrived.
+      const sourceBucket = motion.before.section ?? previous.bucket;
+      if (motion.after.section && motion.after.section !== latest.bucket) continue;
+      if (sourceBucket === latest.bucket && Math.abs(motion.fromProgress - motion.toProgress) <= 0.001 && motion.before.tone === motion.after.tone) continue;
+      clearInlineTransition(latest.habitId);
 
-      inlineTransitions.value = { ...inlineTransitions.value, [latest.habitId]: motion };
+      if (sourceBucket !== latest.bucket) {
+        completionTransitions.value = {
+          ...completionTransitions.value,
+          [latest.habitId]: {
+            item: latest,
+            sourceBucket,
+            sourceIndex: previous.bucket === sourceBucket ? previous.index : 0,
+            targetBucket: latest.bucket,
+            animationToken,
+            motion
+          }
+        };
+      } else {
+        inlineTransitions.value = { ...inlineTransitions.value, [latest.habitId]: motion };
+      }
       usedResolutionTokens.set(latest.habitId, animationToken);
       const timeoutId = setTimeout(() => {
+        clearCompletionTransition(latest.habitId);
         clearInlineTransition(latest.habitId);
-      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
+      }, HABIT_RESOLUTION_TIMEOUT_MS);
       completionTimeouts.set(latest.habitId, timeoutId);
     }
 
@@ -360,11 +324,12 @@ const semanticResolutionMotionFor = (item: HomeHabitSummaryItem | DisplayHabitIt
 const progressFillStyle = (item: HomeHabitSummaryItem | DisplayHabitItem) => {
   const motion = resolutionMotionFor(item);
   const target = item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100);
+  const from = motion && motion.fromProgress > 0 ? Math.max(8, Math.min(100, motion.fromProgress)) : 0;
   return {
     width: `${target}%`,
     ...(motion
       ? {
-          '--habit-resolution-fill-from': `${Math.max(0, Math.min(100, motion.fromProgress))}%`,
+          '--habit-resolution-fill-from': `${from}%`,
           '--habit-resolution-fill-to': `${target}%`,
           '--habit-resolution-fill-duration': `${HABIT_RESOLUTION_FILL_MS}ms`
         }
@@ -372,7 +337,7 @@ const progressFillStyle = (item: HomeHabitSummaryItem | DisplayHabitItem) => {
   };
 };
 
-const transitionTargetBucket = (item: HomeHabitSummaryItem | DisplayHabitItem): 'completed' | 'behind' | null => (
+const transitionTargetBucket = (item: HomeHabitSummaryItem | DisplayHabitItem): SectionKey | null => (
   'transientResolution' in item && item.transientResolution
     ? (item.transientResolution.targetBucket ?? null)
     : null
@@ -431,7 +396,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0 flex-1 space-y-1">
             <div class="text-[0.94rem] font-semibold leading-snug text-default">No habits added yet</div>
-            <p class="text-sm leading-relaxed text-toned">Add one habit to start tracking today.</p>
+            <p class="text-sm leading-relaxed text-toned">Add a habit to start tracking today.</p>
           </div>
           <div class="flex shrink-0 items-center gap-3">
             <AppButton
@@ -454,7 +419,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
       </div>
     </div>
 
-    <div v-else class="-mt-3">
+    <div v-else class="-mt-3" :style="{ '--habit-resolution-move-duration': `${HABIT_RESOLUTION_MOVE_MS}ms` }">
       <section
         v-for="section in renderedSections"
         :key="section.key"
@@ -489,7 +454,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           </span>
         </button>
 
-        <div v-if="section.renderCount > 0 && isSectionExpanded(section.key)" :class="props.showStatusFilters ? 'pt-1.5' : ''">
+        <div v-if="isSectionExpanded(section.key)" :class="props.showStatusFilters && section.renderCount > 0 ? 'pt-1.5' : ''">
             <TransitionGroup
               tag="div"
               class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4"
@@ -505,7 +470,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                @click="emit('openHabitDay', item.habitId)"
 	              >
                   <HabitResolutionOutline
-                    v-if="resolutionMotionFor(item) && resolutionMotionFor(item)?.outcome !== 'progress'"
+                    v-if="resolutionMotionFor(item)"
                     :motion="semanticResolutionMotionFor(item)"
                     @finished="finishResolution(item.habitId, $event)"
                   />
@@ -530,10 +495,9 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                       <div
                         v-if="item.progressFill > 0 || resolutionMotionFor(item)"
                         :key="resolutionMotionFor(item)?.token ?? 'steady'"
-                        class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
+                        class="absolute inset-y-0 left-0 rounded-full"
                         :class="[progressFillClass(item), { 'home-habit-progress-fill--feedback': resolutionMotionFor(item) }]"
                         :style="progressFillStyle(item)"
-                        @animationend="resolutionMotionFor(item)?.outcome === 'progress' && finishResolution(item.habitId, resolutionMotionFor(item)!.token)"
                       />
                     </div>
 
@@ -556,7 +520,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 
 <style scoped>
 .home-habit-progress-fill--feedback {
-  animation: homeHabitResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.2,.8,.2,1) both;
+  animation: homeHabitResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.45,0,.55,1) both;
 }
 
 @keyframes homeHabitResolutionFill {
@@ -566,7 +530,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 .v-move,
 .v-enter-active,
 .v-leave-active {
-  transition: all 360ms ease;
+  transition: opacity var(--habit-resolution-move-duration) ease, transform var(--habit-resolution-move-duration) cubic-bezier(.45,0,.55,1);
 }
 
 .v-enter-from {
@@ -579,13 +543,4 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   transform: translateY(-4px) scale(0.985);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .home-habit-progress-fill--feedback,
-  .v-move,
-  .v-enter-active,
-  .v-leave-active {
-    animation: none;
-    transition: none;
-  }
-}
 </style>

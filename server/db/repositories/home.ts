@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
-import { FIRST_LOAD_EXAMPLES, FIRST_LOAD_EXAMPLE_MEDIA, buildJournalExample } from '~~/lib/domain/firstLoadExamples';
+import { FIRST_LOAD_EXAMPLES, FIRST_LOAD_EXAMPLE_MEDIA, buildJournalExample, exampleResurfacingSourceDate } from '~~/lib/domain/firstLoadExamples';
 import { normalizeJournalDayMetadata } from '~~/lib/domain/journal';
 import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
@@ -29,7 +29,7 @@ import { formatStoryDate, isExactStoryAnniversary, isStoryPhaseDefinitelyActiveO
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
-import { fetchUserPreferences, upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
+import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { parseImageDimensions } from '~~/server/utils/imageDimensions';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { listRecentRetentionSourceIdentities } from './retentionActivity';
@@ -109,7 +109,6 @@ type EventSource = {
   sourceId: string;
   date: string;
   datePrecision: StoryDatePrecision;
-  dateApproximate: boolean;
   title: string;
   description: string | null;
   colorKey: string;
@@ -121,13 +120,10 @@ type PhaseStartSource = {
   sourceId: string;
   date: string;
   datePrecision: StoryDatePrecision;
-  dateApproximate: boolean;
   startDate: string;
   startDatePrecision: StoryDatePrecision;
-  startDateApproximate: boolean;
   endDate: string | null;
   endDatePrecision: StoryDatePrecision | null;
-  endDateApproximate: boolean;
   title: string;
   description: string | null;
   kind: 'phase-start';
@@ -1003,8 +999,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     storyDetails: {
       kind: 'event',
       eventDate: source.date,
-      eventDatePrecision: source.datePrecision,
-      eventDateApproximate: source.dateApproximate
+      eventDatePrecision: source.datePrecision
     },
     presentationVersion: HOME_RESURFACING_STORY_PRESENTATION_VERSION
   });
@@ -1032,7 +1027,7 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
     sourceId: source.sourceId,
     sourceDate: source.date,
     lookbackKind,
-    dateLabel: formatStoryDate({ date: source.date, precision: source.datePrecision, approximate: source.dateApproximate }),
+    dateLabel: formatStoryDate({ date: source.date, precision: source.datePrecision }),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.title,
     snippet: null,
@@ -1045,10 +1040,8 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
       kind: 'phase',
       startDate: source.startDate,
       startDatePrecision: source.startDatePrecision,
-      startDateApproximate: source.startDateApproximate,
       endDate: source.endDate,
-      endDatePrecision: source.endDatePrecision,
-      endDateApproximate: source.endDateApproximate
+      endDatePrecision: source.endDatePrecision
     },
     presentationVersion: HOME_RESURFACING_STORY_PRESENTATION_VERSION
   });
@@ -1257,13 +1250,11 @@ function activePhasesForDate(phases: StoryPhase[], forDate: string): HomeActiveP
       title: active.title,
       startDate: active.startDate,
       startDatePrecision: active.startDatePrecision,
-      startDateApproximate: active.startDateApproximate,
       endDate: active.endDate ?? null,
       endDatePrecision: active.endDatePrecision,
-      endDateApproximate: active.endDateApproximate,
       colorKey: active.colorKey,
-      label: `${active.title} · ${formatStoryDate({ date: active.startDate, precision: active.startDatePrecision, approximate: active.startDateApproximate })}${active.endDate
-        ? ` - ${formatStoryDate({ date: active.endDate, precision: active.endDatePrecision, approximate: active.endDateApproximate })}`
+      label: `${active.title} · ${formatStoryDate({ date: active.startDate, precision: active.startDatePrecision })}${active.endDate
+        ? ` - ${formatStoryDate({ date: active.endDate, precision: active.endDatePrecision })}`
         : ' - Present'}`
     }));
 }
@@ -1343,13 +1334,13 @@ function toExampleResurfacingMedia(item: typeof FIRST_LOAD_EXAMPLE_MEDIA.resurfa
   };
 }
 
-function buildExampleResurfacingCard(firstLoadedDate: string): ResurfacingCardPayload {
-  const sourceDate = addMonths(firstLoadedDate, -12);
+function buildExampleResurfacingCard(forDate: string): ResurfacingCardPayload {
+  const sourceDate = exampleResurfacingSourceDate(forDate);
   const sourceDateLabel = formatFullDate(sourceDate);
 
   return resurfacingCardPayloadSchema.parse({
-    candidateKey: `example-resurfacing:${firstLoadedDate}`,
-    resurfacingKey: `example-resurfacing:${firstLoadedDate}`,
+    candidateKey: `example-resurfacing:${forDate}`,
+    resurfacingKey: `example-resurfacing:${forDate}`,
     sourceKind: 'media-day',
     sourceId: 'example-resurfacing',
     sourceDate,
@@ -1589,11 +1580,17 @@ async function readResurfacingExclusionKeys(userId: string) {
   )));
 }
 
+/** Reconsider cached empty days after source mutations without rerolling a
+ * card already chosen for the day. Selected cards are rehydrated and validated
+ * against current sources by selectResurfacingCard. */
 export function invalidateHomeResurfacingCache(userId: string) {
   const db = getDb();
   return db
     .delete(homeResurfacingDailyCache)
-    .where(eq(homeResurfacingDailyCache.userId, userId))
+    .where(and(
+      eq(homeResurfacingDailyCache.userId, userId),
+      eq(homeResurfacingDailyCache.empty, 1)
+    ))
     .run();
 }
 
@@ -1838,8 +1835,8 @@ export async function suppressResurfacingCard(
 
   // Suppression is authoritative. Seen history is ancillary and may safely be
   // retried independently without making a hidden card visible again.
-  await markResurfacingSeen(userId, cachedCard, input.forDate).catch((error) => {
-    console.warn('[home] resurfacing suppression saved but seen history could not be updated', error);
+  await markResurfacingSeen(userId, cachedCard, input.forDate).catch(() => {
+    console.warn('[home] suppression_history_failed', { code: 'ancillary_write_failed' });
   });
 }
 
@@ -1921,7 +1918,6 @@ async function selectResurfacingCard(
         sourceId: `event:${event.id}`,
         date: event.eventDate,
         datePrecision: event.eventDatePrecision,
-        dateApproximate: event.eventDateApproximate,
         title: event.title,
         description: event.description ?? null,
         colorKey: event.colorKey,
@@ -1930,7 +1926,6 @@ async function selectResurfacingCard(
           event.id,
           event.eventDate,
           event.eventDatePrecision,
-          event.eventDateApproximate,
           event.title,
           event.description,
           event.colorKey,
@@ -1949,14 +1944,11 @@ async function selectResurfacingCard(
         sourceId: `phase:${phase.id}:start`,
         date: phase.startDate,
         datePrecision: phase.startDatePrecision,
-        dateApproximate: phase.startDateApproximate,
         title: phase.title,
         startDate: phase.startDate,
         startDatePrecision: phase.startDatePrecision,
-        startDateApproximate: phase.startDateApproximate,
         endDate: phase.endDate,
         endDatePrecision: phase.endDatePrecision,
-        endDateApproximate: phase.endDateApproximate,
         description: phase.description ?? null,
         kind: 'phase-start' as const,
         colorKey: phase.colorKey,
@@ -1966,10 +1958,8 @@ async function selectResurfacingCard(
           'start',
           phase.startDate,
           phase.startDatePrecision,
-          phase.startDateApproximate,
           phase.endDate,
           phase.endDatePrecision,
-          phase.endDateApproximate,
           phase.title,
           phase.description,
           phase.colorKey,
@@ -1997,7 +1987,7 @@ async function selectResurfacingCard(
   const reservationSourceIds = new Set<string>();
   for (const source of [...daySources, ...eventSources, ...phaseStartSources, ...habitMilestoneSources]) {
     const exactEligible = !('datePrecision' in source)
-      || isExactStoryAnniversary({ precision: source.datePrecision, approximate: source.dateApproximate });
+      || isExactStoryAnniversary({ precision: source.datePrecision });
     if (exactEligible && isFutureExactReservation(source.date, forDate)) reservationSourceIds.add(source.sourceId);
   }
 
@@ -2021,7 +2011,7 @@ async function selectResurfacingCard(
   }
 
   for (const source of eventSources) {
-    if (isExactStoryAnniversary({ precision: source.datePrecision, approximate: source.dateApproximate })) {
+    if (isExactStoryAnniversary({ precision: source.datePrecision })) {
       for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
         candidates.push(buildEventCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
       }
@@ -2035,7 +2025,7 @@ async function selectResurfacingCard(
   }
 
   for (const source of phaseStartSources) {
-    if (isExactStoryAnniversary({ precision: source.datePrecision, approximate: source.dateApproximate })) {
+    if (isExactStoryAnniversary({ precision: source.datePrecision })) {
       for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
         candidates.push(buildPhaseStartCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
       }
@@ -2080,8 +2070,9 @@ async function selectResurfacingCard(
       && candidate.sourceKind === frozenSnapshot.sourceKind
       && candidate.lookbackKind === frozenSnapshot.lookbackKind
     ));
-    if (!current) return null;
-    return (await hydrateCandidateMediaDimensions(userId, current))?.card ?? null;
+    if (current) return (await hydrateCandidateMediaDimensions(userId, current))?.card ?? null;
+    // The chosen source was removed or changed kind. It can no longer remain
+    // stable, so replace the stale snapshot with the best current candidate.
   }
 
   const sourceHash = buildSourceHash(candidates);
@@ -2168,34 +2159,30 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
       : selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId, resurfacingExclusions,
           { excludedSourceIdentities: recentSources })
   ]);
-  const resolvedPreferences = preferences.prefs.examplesFirstLoadedDate
-    ? preferences
-    : await upsertUserPreferences(userId, { examplesFirstLoadedDate: loadDate });
-  const firstLoadedDate = resolvedPreferences.prefs.examplesFirstLoadedDate ?? loadDate;
-  const dismissed = resolvedPreferences.prefs.examplesDismissed;
+  const dismissed = preferences.prefs.examplesDismissed;
   const hasJournalContent = hasJournalCardContent(journal) || await hasAnyJournalContent(userId);
   const hasStoryContent = phases.length > 0 || events.length > 0;
   const hasHabitContent = habits.length > 0;
 
   return homePayloadSchema.parse({
     forDate,
-    greetingName: resolvedPreferences.prefs.displayName,
+    greetingName: preferences.prefs.displayName,
     journal,
     journalDisplay: {
-      statusSeries: resolvedPreferences.prefs.journalStatusSeries,
-      tintStatusSeriesId: resolvedPreferences.prefs.journalCardTintStatusSeriesId,
-      updatedAt: resolvedPreferences.updatedAt
+      statusSeries: preferences.prefs.journalStatusSeries,
+      tintStatusSeriesId: preferences.prefs.journalCardTintStatusSeriesId,
+      updatedAt: preferences.updatedAt
     },
     activePhases,
     habits: habitsSummary,
     resurfacing,
     resurfacingSuppressed: resurfacingDismissed,
     examples: {
-      journal: !hasJournalContent && !dismissed.journal ? buildJournalExample(firstLoadedDate) : null,
+      journal: !hasJournalContent && !dismissed.journal ? buildJournalExample(loadDate) : null,
       story: !hasStoryContent && !dismissed.story ? FIRST_LOAD_EXAMPLES.story : null,
       habits: !hasHabitContent && !dismissed.habits ? FIRST_LOAD_EXAMPLES.habits : null,
       resurfacing: !resurfacing && !resurfacingDismissed && !dismissed.resurfacing
-        ? buildExampleResurfacingCard(firstLoadedDate)
+        ? buildExampleResurfacingCard(loadDate)
         : null
     }
   });

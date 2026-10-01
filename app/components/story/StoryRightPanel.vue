@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { storyKindHelp } from '~/utils/storyKindHelp';
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { buildStoryTimelineSections, type StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 import { buildStoryLifeArc } from '~~/lib/domain/storyLifeArc';
 import { formatStoryDate, formatStoryPhaseRange, isExactStoryAnniversary, isStoryPhaseDefinitelyActiveOn, type StoryDatePrecision } from '~~/lib/domain/storyDates';
+import { storyColorValue } from '~/utils/storyUi';
 
 const props = defineProps<{
   phases: StoryPhase[];
@@ -16,6 +18,7 @@ const props = defineProps<{
   sectionMode: StorySectionMode;
   lifeSetupAvailable?: boolean;
   lifeSetupResume?: boolean;
+  developmentResetAvailable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -25,6 +28,7 @@ const emit = defineEmits<{
   'edit-phase': [id: string];
   'create-event': [dateKey?: string];
   'open-life-setup': [];
+  'reset-story-development': [];
   'edit-event': [id: string];
   'update:section-mode': [value: StorySectionMode];
   'jump-year': [year: number];
@@ -42,37 +46,6 @@ const shortMonthFormatter = new Intl.DateTimeFormat('en', {
 
 const todayDateKey = computed(() => todayKey());
 const { storyBirthDate, storyCategories, storyShowStats, storyLifeExpectancyYears } = useUserPreferences();
-
-const storyColorFamilies = new Set([
-  'blue',
-  'rose',
-  'emerald',
-  'amber',
-  'violet',
-  'cyan',
-  'lime',
-  'orange',
-  'pink',
-  'red',
-  'yellow',
-  'teal',
-  'indigo',
-  'purple',
-  'neutral'
-]);
-const normalizeStoryColorFamily = (key: string | null | undefined) => {
-  const safe = (key || 'neutral').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  const [family] = safe.split('-');
-  return storyColorFamilies.has(family || '') ? family : 'neutral';
-};
-
-const storyColorValue = (key: string | null | undefined) => {
-  const safe = (key || 'neutral').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  const [family, shadePart] = safe.split('-');
-  const tokenFamily = normalizeStoryColorFamily(family);
-  const shade = /^\d+$/.test(shadePart || '') ? shadePart : '500';
-  return `var(--story-phase-${tokenFamily}-${shade})`;
-};
 
 const phaseBaseColorKey = (phase: StoryPhase) => (
   storyCategoryColorKey(storyCategories.value, phase.categoryId, 'neutral')
@@ -131,13 +104,13 @@ const formatActivePhaseDuration = (startDate: string, effectiveEndDate: string) 
 };
 
 const activePhaseDateRange = (phase: StoryPhase) => {
-  const exact = isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }));
+  const exact = isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision }));
   return exact ? formatActivePhaseDateRange(phase.startDate, phase.endDate) : formatStoryPhaseRange(phase);
 };
 const activePhaseDuration = (phase: StoryPhase) => {
-  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }))) return '';
+  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision }))) return '';
   const endDate = phase.endDate ?? todayDateKey.value;
   return formatActivePhaseDuration(phase.startDate, endDate);
 };
@@ -154,10 +127,6 @@ const activePhases = computed(() => {
 });
 
 const activePhaseCards = computed(() => activePhases.value.slice(0, 3));
-const phaseSearchQuery = ref('');
-const memorySearchQuery = ref('');
-const phaseListPopoverOpen = ref(false);
-const memoryListPopoverOpen = ref(false);
 const sectionJumpPopoverOpen = ref(false);
 const yearJumpPopoverOpen = ref(false);
 
@@ -229,30 +198,6 @@ const memoriesInSelectedYear = computed(() => (
   })
 ));
 
-const allMemoriesSorted = computed(() => (
-  [...(props.events ?? [])].sort((left, right) => {
-    if (left.eventDate !== right.eventDate) return right.eventDate.localeCompare(left.eventDate);
-    return left.title.localeCompare(right.title);
-  })
-));
-
-const allPhasesSorted = computed(() => (
-  [...(props.phases ?? [])].sort((left, right) => {
-    if (left.startDate !== right.startDate) return right.startDate.localeCompare(left.startDate);
-    if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
-    return left.title.localeCompare(right.title);
-  })
-));
-
-const filterByTitle = <T extends { title: string }>(items: T[], query: string) => {
-  const normalized = query.trim().toLowerCase();
-  if (!normalized) return items;
-  return items.filter((item) => item.title.toLowerCase().includes(normalized));
-};
-
-const filteredPhases = computed(() => filterByTitle(allPhasesSorted.value, phaseSearchQuery.value));
-const filteredMemories = computed(() => filterByTitle(allMemoriesSorted.value, memorySearchQuery.value));
-
 const phasesTouchingSelectedYear = computed(() => (
   (props.phases ?? []).filter((phase) => {
     const endDate = phase.endDate ?? todayDateKey.value;
@@ -266,15 +211,15 @@ const phasesTouchingSelectedYear = computed(() => (
   })
 ));
 
-const formatMonthDay = (dateKey: string, precision: StoryDatePrecision = 'day', approximate = false) => {
-  if (precision !== 'day' || approximate) return formatStoryDate({ date: dateKey, precision, approximate });
+const formatMonthDay = (dateKey: string, precision: StoryDatePrecision = 'day') => {
+  if (precision !== 'day') return formatStoryDate({ date: dateKey, precision });
   const parsed = parseDateKeyToUTC(dateKey);
   const month = shortMonthFormatter.format(parsed);
   return `${parsed.getUTCDate()} ${month === 'Sep' ? 'Sept' : month}`;
 };
 const formatPhaseYearLensRange = (phase: StoryPhase) => {
-  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
-    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }))) {
+  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision })
+    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision }))) {
     return formatStoryPhaseRange(phase);
   }
   const startsInYear = phase.startDate >= selectedYearStart.value && phase.startDate <= selectedYearEnd.value;
@@ -317,7 +262,7 @@ const yearTimelineItems = computed<YearTimelineItem[]>(() => {
     kind: 'event' as const,
     title: event.title,
     sortDate: event.eventDate,
-    meta: formatMonthDay(event.eventDate, event.eventDatePrecision, event.eventDateApproximate),
+    meta: formatMonthDay(event.eventDate, event.eventDatePrecision),
     color: eventColor(event),
     event
   }));
@@ -368,16 +313,6 @@ const yearTimelineClick = (item: YearTimelineItem) => {
   if (item.event) emit('jump-date', item.event.eventDate);
 };
 
-const jumpToPhase = (phase: StoryPhase) => {
-  phaseListPopoverOpen.value = false;
-  emit('jump-date', phase.startDate);
-};
-
-const jumpToMemory = (event: StoryEvent) => {
-  memoryListPopoverOpen.value = false;
-  emit('jump-date', event.eventDate);
-};
-
 const jumpToSection = (sectionKey: string) => {
   sectionJumpPopoverOpen.value = false;
   emit('jump-section', sectionKey);
@@ -409,7 +344,7 @@ const lifeProgress = computed(() => {
 </script>
 
 <template>
-  <aside class="relative flex min-h-full flex-col overflow-hidden px-4 py-4">
+  <aside class="relative flex min-h-full flex-col overflow-hidden px-2 py-4">
     <div
       class="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-70"
       style="background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--ui-primary) 12%, transparent), transparent 68%);"
@@ -445,49 +380,57 @@ const lifeProgress = computed(() => {
       </div>
 
       <div class="space-y-3 border-b border-[color:var(--story-right-panel-divider)] pb-4">
-        <div class="grid grid-cols-2 gap-2.5">
-          <UTooltip class="w-full" text="A chapter in your life, e.g. College years." :content="{ side: 'bottom' }" :delay-duration="1500">
+        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-stretch gap-2">
+          <UTooltip class="w-full" :text="storyKindHelp.memory" :content="{ side: 'bottom' }" :delay-duration="1500">
             <UButton
               block
+              size="sm"
               color="neutral"
               variant="soft"
-              icon="i-lucide-plus"
-              label="Phase"
-              class="justify-center rounded-sm bg-[color:var(--story-action-phase-bg)] text-[color:var(--story-action-phase-text)] hover:bg-[color:var(--story-action-phase-bg-hover)]"
-              @click="emit('create-phase')"
-            />
-          </UTooltip>
-          <UTooltip class="w-full" text="A dated event in your life, e.g. Graduation day." :content="{ side: 'bottom' }" :delay-duration="1500">
-            <UButton
-              block
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-plus"
+              icon="i-lucide-camera"
               label="Memory"
-              class="justify-center rounded-sm bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
+              class="h-8 justify-center rounded-sm px-2 text-sm font-semibold bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
               @click="emit('create-event', todayDateKey)"
             />
           </UTooltip>
+          <UTooltip class="w-full" :text="storyKindHelp.phase" :content="{ side: 'bottom' }" :delay-duration="1500">
+            <UButton
+              block
+              size="sm"
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-split"
+              label="Phase"
+              class="h-8 justify-center rounded-sm px-2 text-sm font-semibold bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
+              @click="emit('create-phase')"
+            />
+          </UTooltip>
+          <StorySearchPopover
+            :events="events"
+            :phases="phases"
+            :categories="storyCategories"
+            @jump-date="emit('jump-date', $event)"
+          />
         </div>
         <UButton
-          v-if="props.lifeSetupAvailable || props.lifeSetupResume"
+          v-if="props.developmentResetAvailable"
           block
-          color="neutral"
+          color="error"
           variant="ghost"
-          icon="i-lucide-sparkles"
+          icon="i-lucide-trash-2"
           class="justify-center"
-          @click="emit('open-life-setup')"
+          @click="emit('reset-story-development')"
         >
-          {{ props.lifeSetupResume ? 'Continue Life Setup' : 'Life Setup' }}
+          Reset My Story test data
         </UButton>
       </div>
 
-      <section class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
+      <section v-if="storyShowStats && lifeProgress" class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
         <div class="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
           Life So Far
         </div>
 
-        <div v-if="storyShowStats && lifeProgress" class="relative mt-2 text-center">
+        <div class="relative mt-2 text-center">
           <div
             class="relative mx-auto max-w-[170px]"
             role="progressbar"
@@ -526,105 +469,6 @@ const lifeProgress = computed(() => {
           </div>
         </div>
 
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          <UPopover v-model:open="phaseListPopoverOpen" class="order-2 w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
-            <button
-              type="button"
-              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-mini-card-hover-bg)]"
-              aria-label="Show all phases"
-            >
-              <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Phases</div>
-              <div class="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-default">{{ allPhasesSorted.length }}</div>
-            </button>
-
-            <template #content>
-              <div class="w-72 overflow-hidden rounded-sm bg-[color:var(--story-right-panel-block-bg)] shadow-xl">
-                <div class="p-2">
-                  <UInput
-                    v-model="phaseSearchQuery"
-                    size="sm"
-                    icon="i-lucide-search"
-                    placeholder="Search phases"
-                    :ui="{ root: 'w-full', base: 'rounded-sm' }"
-                  />
-                </div>
-                <div class="h-px bg-[color:var(--story-right-panel-divider)]" />
-                <div class="max-h-72 overflow-y-auto p-2">
-                  <button
-                    v-for="phase in filteredPhases"
-                    :key="phase.id"
-                    type="button"
-                    class="group/item flex w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
-                    :style="{ '--timeline-item-color': phaseColor(phase) }"
-                    @click="jumpToPhase(phase)"
-                  >
-                    <span
-                      class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[color:var(--story-right-panel-block-bg)]"
-                      aria-hidden="true"
-                    >
-                      <UIcon
-                        name="i-ph-intersection-duotone"
-                        class="h-[15px] w-[15px] text-[color:var(--timeline-item-color)]"
-                      />
-                    </span>
-                    <span class="min-w-0 flex-1 rounded-sm bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]">
-                      <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ phase.title }}</span>
-                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ activePhaseDateRange(phase) }}</span>
-                    </span>
-                  </button>
-                  <div v-if="!filteredPhases.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">
-                    No phases found
-                  </div>
-                </div>
-              </div>
-            </template>
-          </UPopover>
-
-          <UPopover v-model:open="memoryListPopoverOpen" class="order-1 w-full" :content="{ align: 'start', side: 'bottom', sideOffset: 8 }">
-            <button
-              type="button"
-              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-mini-card-hover-bg)]"
-              aria-label="Show all memories"
-            >
-              <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Memories</div>
-              <div class="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-default">{{ allMemoriesSorted.length }}</div>
-            </button>
-
-            <template #content>
-              <div class="w-72 overflow-hidden rounded-sm bg-[color:var(--story-right-panel-block-bg)] shadow-xl">
-                <div class="p-2">
-                  <UInput
-                    v-model="memorySearchQuery"
-                    size="sm"
-                    icon="i-lucide-search"
-                    placeholder="Search memories"
-                    :ui="{ root: 'w-full', base: 'rounded-sm' }"
-                  />
-                </div>
-                <div class="h-px bg-[color:var(--story-right-panel-divider)]" />
-                <div class="max-h-72 overflow-y-auto p-2">
-                  <button
-                    v-for="event in filteredMemories"
-                    :key="event.id"
-                    type="button"
-                    class="group/item flex w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
-                    :style="{ '--timeline-item-color': eventColor(event) }"
-                    @click="jumpToMemory(event)"
-                  >
-                    <span class="h-3 w-3 shrink-0 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--story-right-panel-block-bg)] shadow-sm" />
-                    <span class="min-w-0 flex-1">
-                      <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ event.title }}</span>
-                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ formatMonthDay(event.eventDate, event.eventDatePrecision, event.eventDateApproximate) }}</span>
-                    </span>
-                  </button>
-                  <div v-if="!filteredMemories.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">
-                    No memories found
-                  </div>
-                </div>
-              </div>
-            </template>
-          </UPopover>
-        </div>
       </section>
 
       <div v-if="sectionOptions.length" class="text-center">

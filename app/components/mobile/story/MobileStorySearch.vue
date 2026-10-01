@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story'
+import { formatStoryDate } from '~~/lib/domain/storyDates'
 import type { MobileStorySelection } from '~/types/mobileStory'
 import { appIcons } from '~/utils/appIcons'
 import { formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
@@ -30,7 +31,6 @@ type TextSegment = {
 const query = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
 const pendingSelection = ref<Exclude<MobileStorySelection, null> | null>(null)
-const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const normalizedQuery = computed(() => query.value.trim().toLocaleLowerCase())
 
 const results = computed<SearchResult[]>(() => {
@@ -68,9 +68,14 @@ const highlightText = (text: string | null | undefined, term: string): TextSegme
 
 const categoryFor = (item: StoryEvent | StoryPhase) => resolveStoryCategory(props.categories, item.categoryId)
 const colorFor = (item: StoryEvent | StoryPhase) => `var(--story-phase-${storyCategoryColorKey(props.categories, item.categoryId, item.colorKey)}-500, var(--story-phase-neutral-500))`
-const dateFor = (result: SearchResult) => result.kind === 'memory'
-  ? dateFormatter.format(new Date(`${(result.item as StoryEvent).eventDate}T00:00:00.000Z`))
-  : formatStoryPhaseRangeLabel((result.item as StoryPhase).startDate, (result.item as StoryPhase).endDate)
+const dateFor = (result: SearchResult) => {
+  if (result.kind === 'memory') {
+    const memory = result.item as StoryEvent
+    return formatStoryDate({ date: memory.eventDate, precision: memory.eventDatePrecision })
+  }
+  const phase = result.item as StoryPhase
+  return formatStoryPhaseRangeLabel(phase.startDate, phase.endDate, phase)
+}
 
 function selectResult(result: SearchResult) {
   pendingSelection.value = result.kind === 'memory'

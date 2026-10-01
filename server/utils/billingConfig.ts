@@ -64,7 +64,14 @@ export function getBillingConfig(): BillingConfig {
   }
 
   const billingRuntime = runtimeConfig.billing || {};
-  const configuredEnvironment = billingRuntime.environment || process.env.NUXT_BILLING_ENVIRONMENT;
+  const envValue = (name: string) => String(process.env[name] || '').trim();
+  const envBoolean = (name: string, fallback = false) => {
+    const value = envValue(name);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return fallback;
+  };
+  const configuredEnvironment = envValue('NUXT_BILLING_ENVIRONMENT') || billingRuntime.environment;
   const env = process.env.NODE_ENV === 'test'
     ? 'test'
     : (configuredEnvironment || 'development') as BillingConfig['environment'];
@@ -75,21 +82,20 @@ export function getBillingConfig(): BillingConfig {
 
   const publicBilling = runtimeConfig.public?.billing || {};
 
-  const envValue = (name: string) => String(process.env[name] || '').trim();
   const product = (channel: keyof typeof DEFAULT_PRODUCTS, cadence: 'monthly' | 'annual') =>
     envValue(`BILLING_PRODUCT_${channel.toUpperCase()}_PRO_${cadence.toUpperCase()}`)
     || DEFAULT_PRODUCTS[channel][cadence];
 
   return {
-    enabled: billingRuntime.enabled ?? (process.env.NUXT_BILLING_ENABLED === 'true'),
+    enabled: envBoolean('NUXT_BILLING_ENABLED', billingRuntime.enabled ?? false),
     operationsSecret: billingRuntime.operationsSecret || envValue('BILLING_OPERATIONS_SECRET'),
     acquisitionRolloutAt: billingRuntime.acquisitionRolloutAt || envValue('BILLING_ACQUISITION_ROLLOUT_AT') || null,
-    quotaEnforcementEnabled: billingRuntime.quotaEnforcementEnabled ?? (process.env.NUXT_BILLING_QUOTA_ENFORCEMENT === 'true'),
+    quotaEnforcementEnabled: envBoolean('NUXT_BILLING_QUOTA_ENFORCEMENT', billingRuntime.quotaEnforcementEnabled ?? false),
     environment: env,
     channels: {
-      paddle: billingRuntime.paddleEnabled ?? (process.env.NUXT_BILLING_PADDLE_ENABLED === 'true'),
-      apple: billingRuntime.appleEnabled ?? (process.env.NUXT_BILLING_APPLE_ENABLED === 'true'),
-      google: billingRuntime.googleEnabled ?? (process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true')
+      paddle: envBoolean('NUXT_BILLING_PADDLE_ENABLED', billingRuntime.paddleEnabled ?? false),
+      apple: envBoolean('NUXT_BILLING_APPLE_ENABLED', billingRuntime.appleEnabled ?? false),
+      google: envBoolean('NUXT_BILLING_GOOGLE_ENABLED', billingRuntime.googleEnabled ?? false)
     },
     revenueCat: {
       publicKeys: {
@@ -103,7 +109,7 @@ export function getBillingConfig(): BillingConfig {
       webhookSignatureSecret: billingRuntime.revenueCatWebhookSecret || envValue('REVENUECAT_WEBHOOK_SECRET')
     },
     reminders: {
-      enabled: runtimeConfig.reminders?.enabled ?? (process.env.NUXT_REMINDERS_ENABLED === 'true')
+      enabled: envBoolean('NUXT_REMINDERS_ENABLED', runtimeConfig.reminders?.enabled ?? false)
     },
     catalog: {
       entitlementId: 'pro',

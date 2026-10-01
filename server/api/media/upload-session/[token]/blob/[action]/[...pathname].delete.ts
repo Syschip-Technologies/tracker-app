@@ -4,7 +4,7 @@ import { handleReservedMultipartUpload, removeOwnedMediaBlob } from '~~/server/u
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
 
   const { pathname } = event.context.params ?? {};
   if (!pathname || typeof pathname !== 'string') {

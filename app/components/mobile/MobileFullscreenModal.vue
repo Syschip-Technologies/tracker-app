@@ -13,12 +13,14 @@ const props = withDefaults(defineProps<{
   headerTone?: 'surface' | 'ledger'
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
+  nativeBack?: () => void
 }>(), {
   dismissible: true,
   layer: 'default',
   headerTone: 'surface',
   footerVisible: true,
-  saveState: null
+  saveState: null,
+  nativeBack: undefined
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile dialog')
@@ -30,7 +32,11 @@ const modalUi = computed(() => ({
     props.layer === 'raised' ? 'z-[70]' : undefined
   ]
 }))
-useMobileOverlayBack(open, () => { open.value = false })
+const handleNativeBack = () => {
+  if (props.nativeBack) props.nativeBack()
+  else open.value = false
+}
+useMobileOverlayBack(open, handleNativeBack)
 useFullscreenViewportLock(open)
 </script>
 

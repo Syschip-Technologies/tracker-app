@@ -129,8 +129,8 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
         items: parsed,
         lastFetchedAt: Number.isFinite(last) ? last : null
       };
-    } catch (err) {
-      console.warn('[useHabitsApi] Failed to read cached habits', err);
+    } catch {
+      console.warn('[useHabitsApi] cache_read_failed');
       return null;
     }
   };
@@ -178,8 +178,8 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
         // Back-compat cleanup (old unscoped keys).
         removeStorageKey('local', 'tracker.habits');
         removeStorageKey('local', 'tracker.habits.last');
-      } catch (err) {
-        console.warn('[useHabitsApi] Failed to clear habits cache', err);
+      } catch {
+        console.warn('[useHabitsApi] cache_clear_failed');
       }
     }
   };
@@ -259,9 +259,8 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
           {
             maxRetries: 3,
             initialDelay: 300,
-            onRetry: (attempt, err) => {
-              const message = err instanceof Error ? err.message : String(err ?? '');
-              console.warn(`[useHabitsApi] Retry attempt ${attempt}/3 after error:`, message);
+            onRetry: (attempt) => {
+              console.warn('[useHabitsApi] request_retry', { attempt });
             }
           }
         );
@@ -282,10 +281,8 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
           // Keep existing state instead of blanking the UI.
           return;
         }
-        const dataMessage = (e as { data?: string })?.data;
-        const message = e instanceof Error ? e.message : undefined;
-        error.value = dataMessage ?? message ?? 'Failed to load habits (after retries)';
-        console.error('[useHabitsApi] refresh failed after all retries:', e);
+        error.value = 'Failed to load habits. Please try again.';
+        console.error('[useHabitsApi] refresh_failed_after_retries');
         captureHandledError(e, {
           feature: 'habits',
           operation: 'refresh',
@@ -579,7 +576,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
         }
       } catch (err) {
         // Roll back optimistic update
-        console.error('[useHabitsApi] updateHabitFromModal failed, rolling back', err);
+        console.error('[useHabitsApi] update_failed_rollback');
         captureHandledError(err, {
           feature: 'habits',
           operation: 'update_habit',
@@ -622,6 +619,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
         createdAt: nowIso,
         updatedAt: nowIso,
         archivedAt: null,
+        archivePeriods: [],
         hasEntries: false,
         currentConfig: {
           id: `temp-config-${tempSuffix}`,
@@ -679,7 +677,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
       try {
         await appApi.fetchApi(`/api/habits/${id}`, { method: 'DELETE' });
       } catch (err) {
-        console.error('[useHabitsApi] deleteHabit failed, rolling back', err);
+        console.error('[useHabitsApi] delete_failed_rollback');
         captureHandledError(err, {
           feature: 'habits',
           operation: 'delete_habit',
@@ -710,7 +708,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
       lastFetchedAt.value = Date.now();
       persist();
     } catch (err) {
-      console.error('[useHabitsApi] reorderItems failed, rolling back', err);
+      console.error('[useHabitsApi] reorder_failed_rollback');
       captureHandledError(err, {
         feature: 'habits',
         operation: 'persist_order',
@@ -758,7 +756,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
     try {
       const updated = await appApi.fetchApi<Habit>(`/api/habits/${habitId}`, {
         method: 'PUT',
-        body: { archivedAt }
+        body: { archivedAt, lifecycleDate: localTodayKey() }
       });
       items.value = items.value.map(habit => habit.id === habitId ? { ...habit, ...updated } : habit);
       lastFetchedAt.value = Date.now();
@@ -811,8 +809,8 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
           }
           // Supabase runs auth callbacks while holding its session lock.
           setTimeout(() => {
-            void refresh({ silent: true, force: true }).catch((err) => {
-              console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
+            void refresh({ silent: true, force: true }).catch(() => {
+              console.warn('[useHabitsApi] auth_refresh_failed');
             });
           }, 0);
         }

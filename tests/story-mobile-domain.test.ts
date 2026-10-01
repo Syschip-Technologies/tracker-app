@@ -320,7 +320,7 @@ test('blocks a fourth overlapping phase', () => {
 test('keeps story card tint as the compatibility default', () => {
   const preferences = userPreferencesSchema.parse({})
   assert.equal(preferences.storyCardAccentMode, 'tint')
-  assert.equal(preferences.mobileStoryProgressMode, 'life')
+  assert.equal(preferences.mobileStoryProgressMode, 'none')
   assert.equal(userPreferencesSchema.parse({ storyCardAccentMode: 'dots' }).storyCardAccentMode, 'dots')
   assert.equal(userPreferencesSchema.parse({ mobileStoryProgressMode: 'year' }).mobileStoryProgressMode, 'year')
   assert.equal(userPreferencesSchema.parse({ mobileStoryProgressMode: 'none' }).mobileStoryProgressMode, 'none')

@@ -28,7 +28,8 @@ export default defineAppConfig({
     modal: {
       slots: {
         overlay: 'app-modal-backdrop-anchor',
-        content: 'bg-[color:var(--app-modal-bg)]'
+        content: 'bg-[color:var(--app-modal-bg)]',
+        close: '!text-error'
       }
     },
     icons: {
@@ -49,6 +50,13 @@ export default defineAppConfig({
     switch: {
       slots: {
         base: 'data-[state=unchecked]:!bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:!bg-[var(--app-toggle-active-bg)]'
+      }
+    },
+    checkbox: {
+      slots: {
+        base: "relative rounded-full bg-default/40 transition-colors after:absolute after:-inset-2 after:content-['']",
+        indicator: 'rounded-full shadow-xs',
+        icon: 'size-[70%]'
       }
     },
     authForm: {

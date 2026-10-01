@@ -8,6 +8,7 @@ import {
 import { removeOrphanedMediaAllocation } from '~~/server/utils/reservedMultipartUpload';
 import { inspectOwnedMediaObjects } from '~~/server/utils/mediaFormatValidation';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 const BodySchema = z.object({
   mediaId: z.string().min(1),
@@ -28,6 +29,7 @@ const BodySchema = z.object({
 }).strict();
 
 export async function parseStoryMediaAttachment(event: H3Event, userId: string) {
+  await enforceBurstRateLimit(event, 'upload', userId);
   const body = await readBoundedJsonBody(event, 32 * 1024, 'Media attachment request is too large');
   const parsed = BodySchema.parse(body ?? {});
 

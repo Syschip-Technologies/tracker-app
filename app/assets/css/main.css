@@ -152,6 +152,7 @@
   --ui-text-muted: var(--ui-color-neutral-600);
   --ui-text-toned: var(--ui-color-neutral-700);
   --ui-text-highlighted: var(--ui-color-neutral-950);
+  --journal-editor-divider: color-mix(in srgb, var(--ui-text-muted) 42%, var(--ui-border));
 
   /* Shared surface tokens (light) */
   --ui-card-bg: color-mix(in srgb, white 16%, var(--light-palette-100) 84%);
@@ -191,6 +192,7 @@
   --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 15%, white);
   --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
   --auth-surface: white;
+  --auth-form-surface: color-mix(in srgb, white 72%, var(--color-blue-50) 28%);
   --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
   --auth-border: color-mix(in srgb, var(--color-slate-300) 72%, white);
   --auth-control-fill: color-mix(in srgb, var(--color-slate-200) 72%, white);
@@ -200,6 +202,7 @@
   --auth-text: var(--color-slate-950);
   --auth-text-muted: var(--color-slate-600);
   --auth-text-faint: var(--color-slate-500);
+  --auth-placeholder: color-mix(in srgb, var(--auth-text-faint) 76%, var(--auth-surface));
   --auth-error: var(--color-red-600);
   --auth-error-soft: color-mix(in srgb, var(--color-red-500) 9%, white);
   --auth-success: var(--color-emerald-700);
@@ -1077,15 +1080,15 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   border-radius: 999px !important;
 }
 
-/* Journal page period chevrons match the drawer disclosure pill size and use
-   the shared transparent date-chevron ghost contract on the header surface. */
-.mobile-icon-button.mobile-journal-period-chevron-button {
+/* Page-period chevrons match the drawer disclosure pill size and use the
+   shared transparent date-chevron ghost contract on the header surface. */
+.mobile-icon-button.mobile-period-chevron-button {
   width: 26px !important;
   height: 26px !important;
   min-width: 26px !important;
   min-height: 26px !important;
 }
-.mobile-journal-period-chevron-button :is(svg, .iconify) {
+.mobile-period-chevron-button :is(svg, .iconify) {
   width: 18px !important;
   height: 18px !important;
 }
@@ -1423,6 +1426,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --ui-text-muted: var(--ui-color-neutral-200);
   --ui-text-toned: var(--ui-color-neutral-300);
   --ui-text-highlighted: var(--color-neutral-50);
+  --journal-editor-divider: color-mix(in srgb, var(--ui-text-muted) 44%, var(--ui-border));
 
   /* Shared surface tokens (dark) */
   --ui-card-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, black 12%);
@@ -2011,7 +2015,15 @@ body {
   font-feature-settings: "liga", "kern";
   background: var(--ui-bg);
   color: var(--ui-text);
-  scrollbar-gutter: stable;
+}
+
+/* Pages never use the viewport itself as a horizontal scroll surface. Keep
+   explicit galleries and toolbars locally scrollable without allowing wide or
+   teleported content to pan the whole application. */
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
 /* Keep downloaded resurfacing cards deterministic across transient UI states. */
@@ -2038,7 +2050,19 @@ body {
 }
 
 html {
+  /* The root owns both the gutter and web dialog scrolling. */
   scrollbar-gutter: stable;
+}
+
+/* Reka owns the nested lock lifecycle, but body overflow:hidden creates a new
+   scroll container and makes sticky web chrome jump. Lock the viewport instead;
+   clip the body without creating a scroll container. Mobile keeps its own lock. */
+html:not(.is-capacitor-native):not(.app-fullscreen-viewport-lock):not(:has(.mobile-app-frame)):has(> body[style*="overflow: hidden"]) {
+  overflow-y: hidden;
+}
+
+html:not(.is-capacitor-native):not(.app-fullscreen-viewport-lock):not(:has(.mobile-app-frame)) > body[style*="overflow: hidden"] {
+  overflow: clip !important;
 }
 
 html.app-fullscreen-viewport-lock,
@@ -2092,15 +2116,19 @@ body.app-fullscreen-viewport-lock {
 }
 
 .app-modal-backdrop-anchor {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  right: calc(0px - var(--scrollbar-width, 0px));
   background: transparent !important;
   isolation: isolate;
+  pointer-events: auto;
 }
 
 .app-modal-backdrop-anchor::before {
   content: '';
   position: fixed;
   inset: 0;
+  right: calc(0px - var(--scrollbar-width, 0px));
   background: var(--app-modal-overlay-bg);
   backdrop-filter: blur(var(--app-modal-overlay-blur));
   -webkit-backdrop-filter: blur(var(--app-modal-overlay-blur));
@@ -2121,6 +2149,13 @@ body.app-fullscreen-viewport-lock {
   filter: none !important;
   pointer-events: auto;
   overflow: hidden;
+}
+
+html:not(.is-capacitor-native):not(.is-mobile-shell-preview) [role="dialog"] [data-slot="close"],
+.web-close-x,
+.web-close-x:hover,
+.web-close-x:active {
+  background-color: transparent !important;
 }
 
 .app-modal-card {

@@ -1,5 +1,7 @@
 import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
+import { detectBrowserTimeZone } from '~/utils/timeZone';
+import { resolveNeutralPalette as resolveThemeNeutralPalette } from '~~/lib/utils/themePreferences';
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
@@ -13,6 +15,8 @@ import {
   type ThemePreference,
   type BodyFont,
   type TitleFont,
+  type JournalFont,
+  type JournalFontSize,
   type NeutralPalette,
   type WeekStartsOn,
   type JournalCardStatusColoringMode,
@@ -78,8 +82,8 @@ const readLocalCache = (
     const prefs = userPreferencesSchema.parse(parsed.prefs ?? {});
     const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
     return { prefs, updatedAt };
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to read local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] cache_read_failed');
     // Fall through to legacy cache migration attempt below.
   }
 
@@ -95,8 +99,8 @@ const readLocalCache = (
       localStorage.removeItem(LEGACY_LOCAL_CACHE_KEY);
     } catch { /* ignore */ }
     return { prefs, updatedAt };
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to read legacy local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] legacy_cache_read_failed');
     return null;
   }
 };
@@ -117,8 +121,8 @@ const writeLocalCache = (
       localCacheKeyForUser(userId),
       JSON.stringify({ prefs, updatedAt })
     );
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to write local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] cache_write_failed');
   }
 };
 
@@ -340,9 +344,7 @@ export function useUserPreferences() {
   };
 
   const resolveNeutralPalette = (palette: NeutralPalette) => (
-    getResolvedTheme() === 'light' && palette === 'neutral'
-      ? 'slate'
-      : palette
+    resolveThemeNeutralPalette(palette, getResolvedTheme()) as NeutralPalette
   );
 
   // Ensure SSR + client hydration both have the correct neutral palette attribute
@@ -605,7 +607,7 @@ export function useUserPreferences() {
       pendingPatch.value = { ...prefs, ...pendingPatch.value };
       isDirty.value = true;
       pendingServerPush.value = true;
-      console.error('[useUserPreferences] Failed to persist preferences', error);
+      console.error('[useUserPreferences] persist_failed');
       captureHandledError(error, {
         feature: 'preferences',
         operation: 'persist_preferences',
@@ -636,6 +638,19 @@ export function useUserPreferences() {
       });
     app[preferenceWriteQueueKey] = result.then(() => undefined, () => undefined);
     return result;
+  };
+
+  const persistDetectedStoryTimeZone = async () => {
+    const uid = authUserId.value;
+    if (!import.meta.client || !uid || isDemoMode.value || state.value.storyTimeZone) return;
+    const storyTimeZone = detectBrowserTimeZone();
+    if (!storyTimeZone) return;
+    const stamp = new Date().toISOString();
+    state.value = { ...state.value, storyTimeZone };
+    manualUpdatedAt.value = stamp;
+    writeLocalCache(uid, state.value, stamp);
+    writeStorySetupCache(uid, state.value);
+    await pushPreferences({ storyTimeZone });
   };
 
   const loadFromServer = async () => {
@@ -753,7 +768,7 @@ export function useUserPreferences() {
           await pushPreferences({ examplesDismissed: state.value.examplesDismissed });
         }
       } catch (error) {
-        console.error('[useUserPreferences] Failed to load preferences', error);
+        console.error('[useUserPreferences] load_failed');
         captureHandledError(error, {
           feature: 'preferences',
           operation: 'load_preferences',
@@ -856,6 +871,7 @@ export function useUserPreferences() {
         }
 
         await loadFromServer();
+        await persistDetectedStoryTimeZone();
       },
       { immediate: true }
     );
@@ -1134,6 +1150,21 @@ export function useUserPreferences() {
     }
   };
 
+  const setJournalFont = (value: JournalFont) => {
+    if (state.value.journalFont === value) return;
+    state.value = { ...state.value, journalFont: value };
+  };
+
+  const setJournalFontSizeWeb = (value: JournalFontSize) => {
+    if (state.value.journalFontSizeWeb === value) return;
+    state.value = { ...state.value, journalFontSizeWeb: value };
+  };
+
+  const setJournalFontSizeMobile = (value: JournalFontSize) => {
+    if (state.value.journalFontSizeMobile === value) return;
+    state.value = { ...state.value, journalFontSizeMobile: value };
+  };
+
   const setNeutralPalette = (value: NeutralPalette) => {
     if (state.value.neutralPalette === value) return;
     state.value = { ...state.value, neutralPalette: value };
@@ -1397,6 +1428,9 @@ export function useUserPreferences() {
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
+    journalFont: computed(() => state.value.journalFont),
+    journalFontSizeWeb: computed(() => state.value.journalFontSizeWeb),
+    journalFontSizeMobile: computed(() => state.value.journalFontSizeMobile),
     neutralPalette: computed(() => state.value.neutralPalette),
     tintJournalCards: computed(() => state.value.journalCardStatusColoringMode === 'tint' || state.value.journalCardStatusColoringMode === 'both'),
     journalCardStatusColoringMode: computed(() => state.value.journalCardStatusColoringMode),
@@ -1451,6 +1485,9 @@ export function useUserPreferences() {
     setTheme,
     setBodyFont,
     setTitleFont,
+    setJournalFont,
+    setJournalFontSizeWeb,
+    setJournalFontSizeMobile,
     setNeutralPalette,
     setTintJournalCards,
     setJournalCardStatusColoringMode,

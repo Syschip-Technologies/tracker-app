@@ -16,7 +16,7 @@ const journalDeleteBodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
   const mediaId = getRouterParam(event, 'mediaId');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
 
   if (!mediaId) {
     throw createError({ statusCode: 400, statusMessage: 'Missing media id' });
@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
     deleted = result.deleted;
     invalidateAppDataCache(session.userId);
     invalidateJournalMetaCache(session.userId);
-    invalidateHomeResurfacingCache(session.userId);
+    await invalidateHomeResurfacingCache(session.userId);
   } else if (session.targetId && session.targetKind === 'phase') {
     const result = await detachMediaFromPhase(session.userId, session.targetId, mediaId);
     deleted = result.deleted;

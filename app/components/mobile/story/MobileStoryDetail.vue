@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Share } from '@capacitor/share'
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
+import { formatStoryDate } from '~~/lib/domain/storyDates'
 import { storyExportExcerpt, type StoryExportCoverMode, type StoryExportNoteSize } from '~~/lib/domain/storyExport'
 import type { MobileStoryEditorFocusTarget } from '~/types/mobileStory'
 import { cacheBlobForSharing, downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
-import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
+import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel, hasExactStoryPhaseDuration } from '~/utils/storyPhaseDateDisplay'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
@@ -13,9 +14,10 @@ const props = defineProps<{
   categoryLabel?: string | null
   categoryColor?: string
   readonly?: boolean
+  example?: boolean
   dismissingDetailPrompt?: boolean
 }>()
-const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: [] }>()
+const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: []; create: []; dismissExample: []; 'after:leave': [] }>()
 
 const toast = useToast()
 const authUser = useSupabaseUser()
@@ -43,13 +45,13 @@ const memory = computed(() => props.kind === 'memory' ? props.item as StoryEvent
 const phase = computed(() => props.kind === 'phase' ? props.item as StoryPhase | null : null)
 const title = computed(() => props.item?.title ?? '')
 const surfaceTitle = computed(() => props.kind === 'phase' ? 'Life Phase' : 'Memory')
-const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dateLabel = computed(() => {
-  if (memory.value) return dateFormatter.format(new Date(`${memory.value.eventDate}T00:00:00.000Z`))
-  if (phase.value) return formatStoryPhaseRangeLabel(phase.value.startDate, phase.value.endDate)
+  if (memory.value) return formatStoryDate({ date: memory.value.eventDate, precision: memory.value.eventDatePrecision })
+  if (phase.value) return formatStoryPhaseRangeLabel(phase.value.startDate, phase.value.endDate, phase.value)
   return ''
 })
 const durationLabel = computed(() => phase.value
+  && hasExactStoryPhaseDuration(phase.value)
   ? formatStoryPhaseDurationLongLabel(phase.value.startDate, phase.value.endDate ?? todayDate.value)
   : '')
 const media = computed(() => props.item?.media ?? [])
@@ -213,7 +215,7 @@ async function shareCard() {
 </script>
 
 <template>
-  <MobileFullscreenSurface v-model:open="open" :title="surfaceTitle" header-tone="ledger" header-layout="centered-actions" :header-style="detailHeaderStyle" :footer-visible="false">
+  <MobileFullscreenSurface v-model:open="open" :title="surfaceTitle" header-tone="ledger" header-layout="centered-actions" :header-style="detailHeaderStyle" :footer-visible="false" @after:leave="emit('after:leave')">
     <template #close>
       <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to My Story" @click="open = false" />
     </template>
@@ -224,6 +226,16 @@ async function shareCard() {
     </template>
 
     <div v-if="item" class="mobile-page space-y-4 py-4">
+      <MobileExampleGuide
+        v-if="example"
+        :label="kind === 'memory' ? 'Example memory' : 'Example phase'"
+        :description="kind === 'memory' ? 'A dated moment with photos and notes.' : 'A chapter spanning part of your life.'"
+        :action-label="kind === 'memory' ? 'Add memory' : 'Add phase'"
+        placement="standalone"
+        dismissible
+        @create="emit('create')"
+        @dismiss="emit('dismissExample')"
+      />
       <!-- Story Title & Metadata Banner in Body -->
       <section class="space-y-3">
         <h1 class="font-display px-1 text-center text-lg font-bold tracking-tight text-[color:var(--mobile-ledger-heading)] text-balance [overflow-wrap:anywhere]">

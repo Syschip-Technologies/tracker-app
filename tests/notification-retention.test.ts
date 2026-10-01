@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import './notification-retention-client.test'
@@ -31,7 +31,7 @@ import {
   recordRetentionSourceExposure,
   setRetentionActivityIntentRecorderForTesting
 } from '../server/db/repositories/retentionActivity'
-import { fetchResurfacingCard } from '../server/db/repositories/home'
+import { fetchResurfacingCard, invalidateHomeResurfacingCache } from '../server/db/repositories/home'
 import {
   createReminderSchedule,
   deleteReminderSchedule,
@@ -50,12 +50,22 @@ import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '..
 import notificationResolverHandler from '../server/api/notifications/occurrences/[id].get'
 import notificationObservationHandler from '../server/api/notifications/occurrences/[id]/observe.post'
 import { setSupabaseServerAuthForTesting } from './support/supabase-server'
+import { setRuntimeConfigForTesting } from './support/nuxt-imports'
 import { accountExportDataSchema, ACCOUNT_EXPORT_SCHEMA_VERSION } from '../lib/domain/accountExport'
 import { accountExportDataChunks } from '../server/db/repositories/accountExports'
 import { ACCOUNT_DELETION_DATABASE_TABLES } from '../server/utils/accountDeletionJobs'
 import { upsertDayEntryWithOutcome } from '../server/db/repositories/appData'
 
 async function setup() {
+  setRuntimeConfigForTesting({
+    hubRemoteDev: {},
+    public: {
+      appEnv: 'test',
+      webOrigin: 'http://app.example.test',
+      analytics: { enabled: true },
+      posthog: { publicKey: 'phc_test', host: 'https://us.i.posthog.com' }
+    }
+  })
   const client = createClient({ url: ':memory:' })
   for (const table of Object.values(expectedSchema)) await client.execute(table.createSql)
   await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)')
@@ -82,10 +92,29 @@ async function setup() {
       setDbClientForTesting(null)
       setD1BatchExecutorForTesting(null)
       setSupabaseServerAuthForTesting(null)
+      setRuntimeConfigForTesting(null)
       setRetentionActivityIntentRecorderForTesting(null)
       client.close()
     }
   }
+}
+
+async function allowAnalytics(
+  db: Awaited<ReturnType<typeof setup>>,
+  userId: string,
+  now = new Date('2026-09-13T00:00:00.000Z')
+) {
+  const stamp = now.toISOString()
+  await db.client.execute({
+    sql: `INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+      VALUES (?,'active',0,?,?)`,
+    args: [userId, stamp, stamp]
+  })
+  await db.client.execute({
+    sql: `INSERT INTO analytics_consent(user_id,state,revision,decided_at,source,created_at,updated_at)
+      VALUES (?,'allowed',1,?,'account',?,?)`,
+    args: [userId, stamp, stamp, stamp]
+  })
 }
 
 const dailyHabit = (title: string, direction: 'at-least' | 'at-most' = 'at-least') => ({
@@ -303,7 +332,7 @@ test('leap-day and precision policy only permits high-confidence resurfacing pus
   }, '2026-03-02'), true)
   assert.equal(isPushEligibleResurfacingCard({ ...base, lookbackKind: 'recent-three-days' }, '2026-02-28'), false)
   assert.equal(isPushEligibleResurfacingCard({ ...base, sourceKind: 'story-event', sourceId: 'event:e', storyDetails: {
-    kind: 'event', eventDate: '2024-02-29', eventDatePrecision: 'month', eventDateApproximate: false
+    kind: 'event', eventDate: '2024-02-29', eventDatePrecision: 'month'
   } }, '2026-02-28'), false)
   assert.equal(isPushEligibleResurfacingCard({ ...base, resurfacingKey: 'example-resurfacing:1', sourceId: 'example-resurfacing' }, '2026-02-28'), false)
 })
@@ -311,11 +340,11 @@ test('leap-day and precision policy only permits high-confidence resurfacing pus
 test('retention analytics has a closed privacy allowlist', () => {
   assert.deepEqual(sanitizeAnalyticsProperties('notification_opened', {
     category: 'habit', platform: 'ios', reason: 'opened', source_kind: 'habit-reminder',
-    occurrence_id: 'opaque:123', delay_ms: 42, stage: '3', note: 'private note',
+    occurrence_id: '55555555-5555-4555-8555-555555555555', delay_ms: 42, stage: '3', note: 'private note',
     title: 'private habit', email: 'person@example.test', token: 'secret', journal_date: '2026-09-01'
   } as any), {
     category: 'habit', platform: 'ios', reason: 'opened', source_kind: 'habit-reminder',
-    occurrence_id: 'opaque:123', delay_ms: 42, stage: '3'
+    occurrence_id: '55555555-5555-4555-8555-555555555555', delay_ms: 42, stage: '3'
   })
   assert.deepEqual(sanitizeAnalyticsProperties('notification_eligibility', {
     reason: 'private-looking-but-valid-shape', source_kind: 'private-source'
@@ -957,6 +986,7 @@ test('action and preference analytics remain distinct across accounts at the sam
   try {
     const now = new Date('2026-09-13T12:00:00Z')
     for (const userId of ['analytics-a', 'analytics-b']) {
+      await allowAnalytics(db, userId, now)
       await recordRetentionActivity(userId, { actionKind: 'journal', now })
       await updateReminderAccountSettings(userId, { deliveryOptIn: true }, { now })
     }
@@ -980,12 +1010,60 @@ test('carry-forward memory reads current source content and cannot resurrect del
   } finally { db.close() }
 })
 
+test('daily resurfacing selection survives unrelated source changes and replaces a deleted source', async () => {
+  const db = await setup()
+  try {
+    const userId = 'stable-daily-resurfacing'
+    const stamp = '2026-09-13T12:00:00.000Z'
+    await ensureReminderAccountSettings(userId)
+    await db.client.execute({ sql: `INSERT INTO days
+      (user_id,date,summary,journal_entry,color,created_at,updated_at)
+      VALUES (?,?,'A remembered anniversary','This was a meaningful day with enough remembered detail to make the moment worth revisiting together one year later.','none',?,?),
+             (?,?,'','Another worthwhile memory with enough detail to qualify, but without media at first.','none',?,?)`, args: [
+      userId, '2025-09-13', stamp, stamp,
+      userId, '2024-09-13', stamp, stamp
+    ] })
+
+    const chosen = await fetchResurfacingCard(userId, '2026-09-13')
+    assert.ok(chosen)
+    assert.equal(chosen.sourceId, 'day:2025-09-13')
+
+    await db.client.execute({ sql: `INSERT INTO media
+      (user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
+       original_content_type,thumb_content_type,original_width,original_height,source,created_at,updated_at)
+      VALUES (?,?,'image','source-preserved',?,?,'image/jpeg','image/jpeg',1200,900,'upload',?,?)`, args: [
+      userId, 'unrelated-upload', `${userId}/unrelated-upload/original`, `${userId}/unrelated-upload/preview`, stamp, stamp
+    ] })
+    for (const role of ['original', 'preview']) {
+      await db.client.execute({ sql: `INSERT INTO media_storage_objects
+        (id,user_id,pathname,media_id,role,status,delete_attempts,created_at,updated_at)
+        VALUES (?,?,?,?,?,'stored',0,?,?)`, args: [
+        `unrelated-upload-${role}`, userId, `${userId}/unrelated-upload/${role}`,
+        'unrelated-upload', role, stamp, stamp
+      ] })
+    }
+    await db.client.execute({ sql: `INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at)
+      VALUES (?,?,'unrelated-upload',0,?)`, args: [userId, '2024-09-13', stamp] })
+    await invalidateHomeResurfacingCache(userId)
+
+    const afterUnrelatedChange = await fetchResurfacingCard(userId, '2026-09-13')
+    assert.equal(afterUnrelatedChange?.resurfacingKey, chosen.resurfacingKey)
+    assert.equal(afterUnrelatedChange?.sourceId, chosen.sourceId)
+
+    await db.client.execute({ sql: `DELETE FROM days WHERE user_id=? AND date='2025-09-13'`, args: [userId] })
+    await invalidateHomeResurfacingCache(userId)
+    const replacement = await fetchResurfacingCard(userId, '2026-09-13')
+    assert.equal(replacement?.sourceId, 'day:2024-09-13')
+  } finally { db.close() }
+})
+
 test('re-enabling delivery and changing check-in time only schedule future inactivity stages', async () => {
   const db = await setup()
   try {
     const userId = 'future-reactivation'
     const baseline = new Date('2026-09-01T12:00:00.000Z')
     await ensureReminderAccountSettings(userId)
+    await allowAnalytics(db, userId, baseline)
     const schedule = await createReminderSchedule(userId, {
       kind: 'checkin', destination: 'home', time: '20:30',
       daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
@@ -1332,6 +1410,7 @@ test('native receipt and open replays are idempotent and only opens create sourc
     const owned = await insertPendingCheckin(db, 'observer', now)
     await db.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
       VALUES ('observer','active',0,?,?)`, args: [now.toISOString(), now.toISOString()] })
+    await allowAnalytics(db, 'observer', now)
     const stored = await db.client.execute({
       sql: 'SELECT payload FROM reminder_delivery_outbox WHERE id=?', args: [owned.occurrenceId]
     })
@@ -1342,16 +1421,28 @@ test('native receipt and open replays are idempotent and only opens create sourc
       args: [JSON.stringify(payload), owned.occurrenceId]
     })
     const eventFor = (eventName: 'received' | 'opened') => {
-      const request = { method: 'POST', url: `/api/notifications/occurrences/${owned.occurrenceId}/observe`, headers: {} }
+      const request = {
+        method: 'POST',
+        url: `/api/notifications/occurrences/${owned.occurrenceId}/observe`,
+        headers: { authorization: 'Bearer native-test-token' }
+      }
       const response = { setHeader() {}, getHeader() {}, removeHeader() {} }
       const event = createH3Event(request as any, response as any)
       event.context.params = { id: owned.occurrenceId }
       ;(event as any).web = { request: new Request(`https://app.test${request.url}`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: eventName })
+        method: 'POST', headers: {
+          authorization: 'Bearer native-test-token',
+          'content-type': 'application/json'
+        }, body: JSON.stringify({ event: eventName })
       }) }
       return event
     }
-    setSupabaseServerAuthForTesting({ user: { id: 'observer' } })
+    setSupabaseServerAuthForTesting({
+      client: { auth: { getUser: async (token: string) => ({
+        data: { user: token === 'native-test-token' ? { id: 'observer' } : null },
+        error: token === 'native-test-token' ? null : new Error('invalid token')
+      }) } }
+    })
     await notificationObservationHandler(eventFor('received'))
     await notificationObservationHandler(eventFor('received'))
     assert.equal((await db.client.execute("SELECT count(*) AS n FROM retention_source_exposures WHERE user_id='observer'")).rows[0]!.n, 0)
@@ -1376,6 +1467,7 @@ test('notification attribution preserves different capture actions independently
   try {
     const opened = new Date('2026-09-13T10:00:00.000Z')
     const owned = await insertPendingCheckin(db, 'attribution', opened)
+    await allowAnalytics(db, 'attribution', opened)
     await db.client.execute({ sql: `UPDATE reminder_delivery_outbox
       SET opened_at=?,status='accepted' WHERE id=?`, args: [opened.toISOString(), owned.occurrenceId] })
     assert.equal(await captureNotificationAttributedAction('attribution', 'habit', opened), true)
@@ -1512,11 +1604,22 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
         VALUES ('old','u','staging','weekly_review_viewed','old','{}','${stamp}','${stamp}'),
           ('action','u','staging','notification_attributed_action','action','{"action_kind":"review_view"}','${stamp}','${stamp}'),
           ('keep','u','staging','notification_opened','keep','{}','${stamp}','${stamp}');
-      INSERT INTO account_export_jobs(id,user_id,request_key,state,snapshot_cursor_json,generated_at,created_at,updated_at)
-        VALUES ('inflight','u','export-key','preparing','{"document":"data","state":{"section":"weekly-reflections"}}','${stamp}','${stamp}','${stamp}'),
-          ('ready','u','ready-key','ready',NULL,'${stamp}','${stamp}','${stamp}');
+      INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,snapshot_cursor_json,generated_at,created_at,updated_at)
+        VALUES ('inflight','u','export-key','preparing','archive','{"document":"data","state":{"section":"weekly-reflections"}}','${stamp}','${stamp}','${stamp}'),
+          ('ready','u','ready-key','ready','archive',NULL,'${stamp}','${stamp}','${stamp}');
     `)
-    const removal = readFileSync(resolve(process.cwd(), 'server/db/migrations/0041_remove_weekly_review.sql'), 'utf8')
+    const migrationDirectory = resolve(process.cwd(), 'server/db/migrations')
+    for (const file of readdirSync(migrationDirectory).filter(file => /^00(38|39|40|41|42)_.*\.sql$/.test(file)).sort()) {
+      await client.executeMultiple(readFileSync(resolve(migrationDirectory, file), 'utf8'))
+    }
+    const preservedIndexes = ['idx_reminder_outbox_expiry', 'idx_reminder_outbox_lease',
+      'idx_reminder_outbox_cleanup', 'idx_retention_source_exposures_cleanup']
+    for (const name of preservedIndexes) assert.equal((await client.execute({
+      sql: "SELECT name FROM sqlite_master WHERE type='index' AND name=?", args: [name]
+    })).rows.length, 1)
+    // 0042 is not replayable once its media column exists, as on staging.
+    await assert.rejects(client.executeMultiple(readFileSync(resolve(migrationDirectory, '0042_scheduled_work_indexes.sql'), 'utf8')), /duplicate column/)
+    const removal = readFileSync(resolve(migrationDirectory, '0043_remove_weekly_review.sql'), 'utf8')
     await client.execute({ sql: "UPDATE reminder_delivery_outbox SET submitted_at=? WHERE id='weekly-out'", args: [new Date().toISOString()] })
     await assert.rejects(client.executeMultiple(removal), /retired_review_submissions_require_48h_cooldown/)
     assert.equal((await client.execute("SELECT count(*) AS n FROM weekly_reviews")).rows[0]!.n, 1)
@@ -1572,8 +1675,10 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   const journalPage = readFileSync(resolve(process.cwd(), 'app/pages/app/journal.vue'), 'utf8')
   const storyPage = readFileSync(resolve(process.cwd(), 'app/pages/app/story.vue'), 'utf8')
   const scheduler = readFileSync(resolve(process.cwd(), 'server/utils/reminderScheduler.ts'), 'utf8')
+  const analyticsIdentity = readFileSync(resolve(process.cwd(), 'app/plugins/observability-user.client.ts'), 'utf8')
+  const analyticsPrompt = readFileSync(resolve(process.cwd(), 'app/components/analytics/AnalyticsConsentPrompt.vue'), 'utf8')
 
-  assert.match(settings, /only an installed mobile app with notification permission receives them/)
+  assert.match(settings, /Push notifications are received on mobile apps with notification permission/)
   assert.match(settings, /requestAndRegisterPushDevice\(\)/)
   assert.ok(settings.indexOf('requestAndRegisterPushDevice()') < settings.indexOf('updateSettings({ deliveryOptIn: enabled })'))
   assert.match(settings, />Paused on Free</)
@@ -1605,16 +1710,27 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(scheduler, /reserveReminderSubmission\(row\.id, row\.leaseToken!, now\)/)
   assert.equal((scheduler.match(/reminderSender\(/g) ?? []).length, 1,
     'all categories must pass through the shared submission reservation before transport')
+  assert.match(analyticsIdentity, /watch\(\[authReady, user\]/)
+  assert.match(analyticsIdentity, /consent\.pauseForSessionResolution\(\)/)
+  assert.match(analyticsIdentity, /if \(!ready\)/)
+  assert.match(analyticsPrompt, /await waitUntilReady\(\)/)
+  assert.match(analyticsPrompt, /ready\.value && authReady\.value/)
 
   for (const relative of [
+    'app/components/analytics/AnalyticsConsentControl.vue',
+    'app/components/analytics/AnalyticsConsentPrompt.vue',
     'app/components/app/OptionsModal.vue',
     'app/components/mobile/MobileAppShell.vue',
     'app/components/reminders/RemindersSettingsCard.vue',
     'app/pages/app/index.vue',
     'app/pages/app/journal.vue',
+    'app/pages/app/settings/data.vue',
     'app/pages/app/settings/[section].vue',
     'app/pages/app/settings/index.vue',
-    'app/pages/app/story.vue'
+    'app/pages/app/story.vue',
+    'app/pages/confirm.vue',
+    'app/pages/login.vue',
+    'app/pages/privacy.vue'
   ]) {
     const filename = resolve(process.cwd(), relative)
     const parsed = parseVueSfc(readFileSync(filename, 'utf8'), { filename })

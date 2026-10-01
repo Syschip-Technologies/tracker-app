@@ -105,7 +105,7 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
                 />
                 <UIcon
                   v-if="result.hasJournalEntry"
-                  :name="appIcons.journal"
+                  :name="appIcons.journalEntry"
                   class="size-3 shrink-0 text-primary"
                   aria-hidden="true"
                 />

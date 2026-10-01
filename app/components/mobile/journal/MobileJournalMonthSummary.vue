@@ -63,7 +63,7 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
             <span class="shrink-0 text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ series.label }}</span>
             <span class="min-w-0 truncate text-[10px] text-[color:var(--mobile-ledger-muted)]">
               <template v-for="(option, index) in series.options.filter(item => item.count > 0)" :key="option.id">
-                <span v-if="index" aria-hidden="true"> · </span>
+                <span v-if="index" aria-hidden="true" class="px-1.5">·</span>
                 <span :style="{ color: summaryStatusTextColor(option.swatch) }">{{ option.label }} {{ option.count }}</span>
               </template>
             </span>

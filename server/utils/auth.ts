@@ -2,6 +2,7 @@ import type { H3Event } from 'h3';
 import { createError, deleteCookie, getHeader, parseCookies, setResponseHeader } from 'h3';
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
 import { requireActiveAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
+import { assertTrustedMutationOrigin, configuredWebOrigin } from './mutationOrigin';
 
 type AuthMeta = {
   userId: string;
@@ -63,11 +64,14 @@ function clearSupabaseAuthCookies(event: H3Event) {
 
 function getBearerToken(event: H3Event): string | null {
   const authorization = getHeader(event, 'authorization');
-  if (!authorization) return null;
+  if (authorization === undefined) return null;
 
   const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
   const token = match?.[1]?.trim() ?? '';
-  return token.length > 0 ? token : null;
+  if (!token || /\s/.test(token) || token.length > 8192) {
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
+  }
+  return token;
 }
 
 async function getValidatedBearerUserId(event: H3Event): Promise<string | null> {
@@ -85,17 +89,27 @@ async function getValidatedBearerUserId(event: H3Event): Promise<string | null> 
 
 export async function requireUserId(event: H3Event, options: { allowDemo?: boolean; allowDeleting?: boolean } = {}) {
   const allowDemo = options.allowDemo !== false;
+  disableCache(event);
 
   // Explicit bearer authority must not be blocked by a stale ambient SSR cookie.
   // This also avoids refresh-token rotation races for client-triggered API calls.
   const bearerUserId = await getValidatedBearerUserId(event);
   if (bearerUserId) {
+    disableCache(event);
     setRequestAuth(event, { userId: bearerUserId, source: 'supabase', isDemo: false });
     if (!options.allowDeleting) {
       await requireActiveAccountLifecycle(bearerUserId, async () => true);
     }
     return bearerUserId;
   }
+
+  const origin = getHeader(event, 'origin');
+  if (origin && ['capacitor://localhost', 'http://localhost', 'https://localhost'].includes(origin)
+    && origin !== configuredWebOrigin(event)) {
+    throw createError({ statusCode: 401, statusMessage: 'Bearer authorization required' });
+  }
+  assertTrustedMutationOrigin(event);
+  disableCache(event);
 
   let claims: unknown = null;
   try {

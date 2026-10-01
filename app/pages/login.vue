@@ -23,9 +23,12 @@ const {
   serviceUnavailable
 } = useAuthBootstrap();
 const route = useRoute();
+const config = useRuntimeConfig();
+const isCapacitorBuild = config.public.appTarget === 'capacitor';
 const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
+const analyticsConsent = useAnalyticsConsent();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
@@ -65,6 +68,12 @@ watch([authBootstrapReady, user, session], ([ready]) => {
 const activeTab = ref(0);
 const runtimePlatform = ref<'ios' | 'android' | 'web' | 'unknown'>('unknown');
 
+const trackSignupCandidate = async (userId: string | null | undefined) => {
+  // Session synchronization owns identity and the measurement handshake.
+  if (!userId || analyticsConsent.ownerId.value !== userId) return;
+  await analyticsConsent.adoptAnonymousChoiceForSignup();
+};
+
 watchEffect(() => {
   if (route.query.tab === 'signup') {
     activeTab.value = 1;
@@ -78,6 +87,7 @@ const error = ref('');
 
 const currentEmail = ref('');
 const signUpPassword = ref('');
+const passwordRequirementsRequested = ref(false);
 const signInForm = useTemplateRef<{ state?: Record<string, unknown> }>('signInForm');
 
 watchEffect(() => {
@@ -157,9 +167,22 @@ const setNativeAuthPending = () => {
   }
 
   try {
-    sessionStorage.setItem(NATIVE_AUTH_PENDING_KEY, String(Date.now()));
+    sessionStorage.setItem(NATIVE_AUTH_PENDING_KEY, JSON.stringify({
+      startedAt: Date.now(),
+      signupCandidate: activeTab.value === 1
+    }));
   } catch {
     // ignore unavailable storage
+  }
+};
+
+const nativeAuthWasSignupCandidate = () => {
+  if (!import.meta.client) return false;
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(NATIVE_AUTH_PENDING_KEY) || 'null');
+    return pending?.signupCandidate === true;
+  } catch {
+    return false;
   }
 };
 
@@ -223,6 +246,7 @@ const handleNativeAuthCallback = async (url: string) => {
   error.value = '';
 
   try {
+    const signupCandidate = nativeAuthWasSignupCandidate();
     const params = getNativeAuthParams(url);
     const errorCode = params.get('error_code') || params.get('error');
     if (errorCode) {
@@ -231,8 +255,9 @@ const handleNativeAuthCallback = async (url: string) => {
 
     const code = params.get('code');
     if (code) {
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+      const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
+      if (signupCandidate) await trackSignupCandidate(data.session?.user?.id);
       markNativeCallbackHandled(callbackKey);
       clearNativeAuthPending();
       await finishNativeAuthSuccess();
@@ -242,11 +267,12 @@ const handleNativeAuthCallback = async (url: string) => {
     const accessToken = params.get('access_token');
     const refreshToken = params.get('refresh_token');
     if (accessToken && refreshToken) {
-      const { error: sessionError } = await supabase.auth.setSession({
+      const { data, error: sessionError } = await supabase.auth.setSession({
         access_token: accessToken,
         refresh_token: refreshToken
       });
       if (sessionError) throw sessionError;
+      if (signupCandidate) await trackSignupCandidate(data.session?.user?.id);
       markNativeCallbackHandled(callbackKey);
       clearNativeAuthPending();
       await finishNativeAuthSuccess();
@@ -395,12 +421,22 @@ const passwordStrength = computed(() => {
     .filter(Boolean).length;
 });
 
+const showPasswordRequirements = computed(() => (
+  passwordRequirementsRequested.value && passwordStrength.value < 4
+));
+
 const passwordStrengthLabel = computed(() => {
-  if (!signUpPassword.value) return 'Use 8+ characters with upper, lower and a number';
+  if (showPasswordRequirements.value) return 'Use 8+ characters with upper, lower and a number';
   if (passwordStrength.value < 2) return 'Password is too weak';
   if (passwordStrength.value < 4) return 'Almost there';
   return 'Strong password';
 });
+
+const handleSignUpValidationError = (event: { errors?: Array<{ name?: string }> }) => {
+  if (event.errors?.some(issue => issue.name === 'password')) {
+    passwordRequirementsRequested.value = true;
+  }
+};
 
 // Zod validation schemas with proper empty field handling
 const signInSchema = z.object({
@@ -470,6 +506,7 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
 const handleSignUp = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
+  passwordRequirementsRequested.value = false;
   loading.value = true;
 
   try {
@@ -508,8 +545,8 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
     if (signUpData?.user && !signUpData.user.email_confirmed_at) {
       try {
         sessionStorage.setItem('pendingVerificationEmail', email)
-      } catch (storageError) {
-        console.warn('Failed to store pending verification email', storageError)
+      } catch {
+        console.warn('[login] pending_verification_storage_failed')
       }
       await navigateTo({ path: '/confirm', query: confirmationQuery })
       return
@@ -517,6 +554,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
 
     // Auto-confirmed (rare). Route straight to the app.
     if (signUpData?.user?.email_confirmed_at) {
+      await trackSignupCandidate(signUpData.user.id)
       await navigateTo(authRedirectTarget.value, { replace: true })
       return
     }
@@ -564,6 +602,7 @@ const handleGoogleSignIn = async () => {
     const callbackUrl = new URL('/confirm', window.location.origin);
     callbackUrl.searchParams.set('flow', 'oauth');
     callbackUrl.searchParams.set('popup', '1');
+    if (activeTab.value === 1) callbackUrl.searchParams.set('source', 'signup');
     if (authRedirectTarget.value !== '/app') {
       callbackUrl.searchParams.set('redirect', authRedirectTarget.value);
     }
@@ -664,7 +703,7 @@ const signUpFields = [
     name: 'password',
     type: 'password' as const,
     label: 'Password',
-    placeholder: '8+ chars, upper, lower and number',
+    placeholder: 'Create a password',
   },
   {
     name: 'confirmPassword',
@@ -690,11 +729,13 @@ watch(activeTab, () => {
   error.value = '';
   currentEmail.value = '';
   signUpPassword.value = '';
+  passwordRequirementsRequested.value = false;
 });
 </script>
 
 <template>
-  <AuthSplash v-if="shouldHoldLoginScreen" loading />
+  <AuthSplash v-if="shouldHoldLoginScreen && isCapacitorBuild" loading />
+  <WebAuthSplash v-else-if="shouldHoldLoginScreen" />
 
   <AuthShell
     v-else
@@ -712,7 +753,7 @@ watch(activeTab, () => {
           root: 'flex w-full flex-col',
           list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
           indicator: 'hidden',
-          trigger: 'min-h-10 flex-1 !rounded-[10px] px-3 py-2 font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:bg-[var(--auth-tab-active-bg)] data-[state=active]:text-[var(--auth-tab-active-text)] data-[state=active]:shadow-[0_2px_7px_rgb(15_23_42/0.14)]'
+          trigger: 'min-h-10 flex-1 !rounded-[10px] border border-transparent px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:border-[var(--auth-primary)] data-[state=active]:bg-[var(--auth-primary-soft)] data-[state=active]:text-[var(--auth-primary)] data-[state=active]:shadow-none sm:text-sm'
         }"
       />
 
@@ -757,11 +798,25 @@ watch(activeTab, () => {
             :separator="providers.length ? authFormSeparator : undefined"
             :schema="signInSchema"
             :validate-on="authFormValidateOn"
-            :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'xl', class: authPrimaryButtonClass }"
             @submit="handleSignIn"
             @input="handleFormInput($event, 'signin')"
             @update:model-value="handleEmailUpdate"
-          />
+          >
+            <template #submit>
+              <UButton
+                type="submit"
+                block
+                color="primary"
+                variant="solid"
+                size="xl"
+                :loading="loading"
+                :class="authPrimaryButtonClass"
+                loading-icon="i-lucide-circle-dashed"
+              >
+                Sign in
+              </UButton>
+            </template>
+          </UAuthForm>
 
           <div class="flex justify-end" @pointerdown.capture="rememberCurrentSignInEmail">
             <UButton
@@ -785,12 +840,13 @@ watch(activeTab, () => {
             :schema="signUpSchema"
             :validate-on="authFormValidateOn"
             @submit="handleSignUp"
+            @error="handleSignUpValidationError"
             @input="handleFormInput($event, 'signup')"
             @update:model-value="handleSignUpUpdate"
           >
             <template #submit>
               <div class="space-y-3" aria-live="polite">
-                <div>
+                <div v-if="signUpPassword || showPasswordRequirements">
                   <div class="-mt-1.5 grid grid-cols-4 gap-1" aria-hidden="true">
                     <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-slate-200 transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
                   </div>
@@ -804,6 +860,7 @@ watch(activeTab, () => {
                   size="xl"
                   :loading="loading"
                   :class="authPrimaryButtonClass"
+                  loading-icon="i-lucide-circle-dashed"
                 >
                   Create account
                 </UButton>

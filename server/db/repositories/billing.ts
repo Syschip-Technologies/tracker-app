@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { useRuntimeConfig } from '#imports';
+import { analyticsPolicyFromRuntime } from '~~/lib/domain/analyticsTransport';
 import { and, asc, eq, lte, or, sql } from 'drizzle-orm';
 import { executeD1Batch, getDb } from '../client';
 import {
@@ -14,6 +16,7 @@ import {
 import { BILLING_POLICY_VERSION, PLAN_LIMITS } from '~~/lib/domain/billing';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import type { NormalizedEntitlementSnapshot } from '~~/server/utils/revenueCat';
+import { sanitizeAnalyticsProperties, type AnalyticsEventName } from '~~/lib/domain/analytics';
 
 const nowIso = () => new Date().toISOString();
 const NEVER_VERIFIED_AT = '1970-01-01T00:00:00.000Z';
@@ -32,6 +35,8 @@ function configuredEnvironment(environmentOverride?: string) {
 }
 
 export async function syncBillingRuntimeProjection() {
+  // Deployment-owned operation. User request paths must only read this
+  // projection so local processes sharing preview D1 cannot change its policy.
   const config = getBillingConfig();
   const now = nowIso();
   const values = (plan: 'free' | 'pro') => {
@@ -57,7 +62,13 @@ export async function syncBillingRuntimeProjection() {
         ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
           max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
           max_storage_bytes=excluded.max_storage_bytes, max_account_schedules=excluded.max_account_schedules,
-          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at`,
+          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at
+        WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
+          OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
+          OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
+          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes
+          OR billing_plan_limits.max_account_schedules IS NOT excluded.max_account_schedules
+          OR billing_plan_limits.max_habit_schedules IS NOT excluded.max_habit_schedules`,
       params: values('free')
     },
     {
@@ -67,7 +78,13 @@ export async function syncBillingRuntimeProjection() {
         ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
           max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
           max_storage_bytes=excluded.max_storage_bytes, max_account_schedules=excluded.max_account_schedules,
-          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at`,
+          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at
+        WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
+          OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
+          OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
+          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes
+          OR billing_plan_limits.max_account_schedules IS NOT excluded.max_account_schedules
+          OR billing_plan_limits.max_habit_schedules IS NOT excluded.max_habit_schedules`,
       params: values('pro')
     },
     {
@@ -76,7 +93,11 @@ export async function syncBillingRuntimeProjection() {
         VALUES (1, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET environment=excluded.environment, policy_version=excluded.policy_version,
           quota_enforcement_enabled=excluded.quota_enforcement_enabled,
-          reminder_dispatch_enabled=excluded.reminder_dispatch_enabled, updated_at=excluded.updated_at`,
+          reminder_dispatch_enabled=excluded.reminder_dispatch_enabled, updated_at=excluded.updated_at
+        WHERE billing_runtime_state.environment IS NOT excluded.environment
+          OR billing_runtime_state.policy_version IS NOT excluded.policy_version
+          OR billing_runtime_state.quota_enforcement_enabled IS NOT excluded.quota_enforcement_enabled
+          OR billing_runtime_state.reminder_dispatch_enabled IS NOT excluded.reminder_dispatch_enabled`,
       params: [
         config.environment,
         BILLING_POLICY_VERSION,
@@ -261,7 +282,6 @@ export async function claimEntitlementRefresh(
   options: { leaseMs?: number; environment?: string } = {}
 ): Promise<EntitlementRefreshLease | null> {
   const environment = configuredEnvironment(options.environment);
-  await syncBillingRuntimeProjection();
   await ensureEntitlementRow(userId, environment);
   const token = crypto.randomUUID();
   const now = nowIso();
@@ -406,14 +426,20 @@ export async function saveBillingEntitlement(
     }
   ];
   if (inbox) {
-    for (const event of lifecycle?.events ?? []) {
+    const analyticsRuntime = useRuntimeConfig();
+    const analyticsEnabled = analyticsRuntime.public.analytics?.enabled && analyticsRuntime.public.posthog?.publicKey;
+    for (const event of analyticsEnabled ? lifecycle?.events ?? [] : []) {
       statements.push({
         sql: `INSERT OR IGNORE INTO billing_analytics_outbox
-          (id, user_id, environment, event_name, dedupe_key, properties_json, status, attempts, next_attempt_at, created_at, updated_at)
-          SELECT ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?
+          (id, user_id, environment, event_name, dedupe_key, properties_json, status, attempts, next_attempt_at, occurred_at, created_at, updated_at)
+          SELECT ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?
           WHERE EXISTS (
             SELECT 1 FROM billing_entitlements
             WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?
+          ) AND EXISTS (
+            SELECT 1 FROM analytics_consent consent JOIN account_lifecycle lifecycle ON lifecycle.user_id=consent.user_id
+            WHERE consent.user_id=? AND consent.state='allowed' AND lifecycle.state='active'
+              AND ?>=COALESCE((SELECT observed_from_at FROM account_analytics_measurement WHERE user_id=consent.user_id),consent.decided_at)
           )`,
         params: [
           crypto.randomUUID(),
@@ -421,17 +447,20 @@ export async function saveBillingEntitlement(
           lease.environment,
           event.name,
           event.dedupeIdentity,
-          JSON.stringify({ provider: snapshot.source, cadence: snapshot.cadence, product_id: inbox.productId ?? snapshot.productId,
+          JSON.stringify(sanitizeAnalyticsProperties(event.name as AnalyticsEventName, { provider: snapshot.source, cadence: snapshot.cadence, product_id: inbox.productId ?? snapshot.productId,
             platform: snapshot.source === 'paddle' ? 'web' : snapshot.source,
             attributed_touch_at: attributed ? touchAt : null,
-            attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null }),
+            attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null }, analyticsPolicyFromRuntime(analyticsRuntime))),
           now,
+          inbox.eventTimestampAt,
           now,
           now,
           lease.environment,
           userId,
           lease.generation,
-          committedLeaseToken
+          committedLeaseToken,
+          userId,
+          inbox.eventTimestampAt
         ]
       });
     }
@@ -617,9 +646,12 @@ export async function requeueWebhookInboxEvent(id: string) {
 
 export async function listDueWebhookInboxEvents(limit = 20) {
   const now = nowIso();
+  const config = getBillingConfig();
   return await getDb().select({ id: billingWebhookInbox.id })
     .from(billingWebhookInbox)
     .where(and(
+      eq(billingWebhookInbox.environment, config.environment),
+      eq(billingWebhookInbox.projectId, config.revenueCat.projectId),
       or(
         eq(billingWebhookInbox.status, 'pending'),
         eq(billingWebhookInbox.status, 'failed'),
@@ -758,8 +790,17 @@ export async function setMediaAccountingState(userId: string, state: 'pending' |
 }
 
 export async function getProjectedPlan(userId: string, now = nowIso()) {
-  const row = await getDb().select().from(billingAccessProjection).where(eq(billingAccessProjection.userId, userId)).get();
-  return row?.environment === configuredEnvironment() && row.plan === 'pro' && row.validUntil && row.validUntil > now ? 'pro' : 'free';
+  const row = await getDb().select({
+    plan: billingAccessProjection.plan,
+    validUntil: billingAccessProjection.validUntil
+  }).from(billingAccessProjection).innerJoin(billingRuntimeState, and(
+    eq(billingRuntimeState.id, 1),
+    eq(billingAccessProjection.environment, billingRuntimeState.environment),
+    eq(billingAccessProjection.policyVersion, billingRuntimeState.policyVersion)
+  )).where(eq(billingAccessProjection.userId, userId)).get();
+  return row?.plan === 'pro' && row.validUntil && row.validUntil > now
+    ? 'pro'
+    : 'free';
 }
 
 export async function readPersistedPlanLimits(plan: 'free' | 'pro') {

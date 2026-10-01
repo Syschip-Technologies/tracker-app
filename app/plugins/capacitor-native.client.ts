@@ -67,8 +67,8 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         silent: true,
         forDate: todayKey.value
       })
-    } catch (error) {
-      console.warn('[capacitor] failed to refresh Today after resume', error)
+    } catch {
+      console.warn('[capacitor] today_refresh_failed')
     }
   }
 
@@ -233,16 +233,16 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   }
 
   native.attachSafeAreaClass()
-  const chromeReady = native.configureStatusBar().catch(error => {
-    console.warn('[capacitor] status bar setup failed', error)
+  const chromeReady = native.configureStatusBar().catch(() => {
+    console.warn('[capacitor] status_bar_setup_failed')
   })
   const stopStatusBarThemeWatch = watch(
     () => colorMode.value,
     () => void native.syncStatusBarStyle(),
     { flush: 'post' }
   )
-  void native.setupKeyboard().then(handles => handles.forEach(retainHandle)).catch(error => {
-    console.warn('[capacitor] keyboard setup failed', error)
+  void native.setupKeyboard().then(handles => handles.forEach(retainHandle)).catch(() => {
+    console.warn('[capacitor] keyboard_setup_failed')
   })
 
   const stopAuthenticatedPushWatch = watch(
@@ -278,8 +278,8 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     await native.hideSplashWhenReady()
     optionalSetupTimer = setTimeout(() => {
       optionalSetupTimer = null
-      void native.setupNetwork().then(handle => { if (handle) retainHandle(handle) }).catch(error => {
-        console.warn('[capacitor] network setup failed', error)
+      void native.setupNetwork().then(handle => { if (handle) retainHandle(handle) }).catch(() => {
+        console.warn('[capacitor] network_setup_failed')
       })
       void (async () => {
         if (await native.isPushNotificationsConfigured()) {
@@ -289,7 +289,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
           lastPushRefreshAt = Date.now()
           if (!disposed) void native.registerPushIfAlreadyPermitted()
         }
-      })().catch(error => console.warn('[capacitor] push setup failed', error))
+      })().catch(() => console.warn('[capacitor] push_setup_failed'))
     }, 500)
   })
 
@@ -309,7 +309,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     if (router.currentRoute.value.path === '/app') {
       scheduleResumeRefresh()
     }
-  }).then(retainHandle).catch(error => console.warn('[capacitor] app state listener failed', error))
+  }).then(retainHandle).catch(() => console.warn('[capacitor] app_state_listener_failed'))
 
   const cleanup = () => {
     if (disposed) return

@@ -27,8 +27,8 @@ onMounted(async () => {
         <div class="auth-splash-logo-wrap relative mx-auto mb-7 grid size-[7.5rem] place-items-center [@media(max-height:680px)]:mb-[1.4rem] [@media(max-height:680px)]:size-[6.75rem]">
           <Logo class="relative z-[1] size-[5.25rem] rounded-[1.25rem] [filter:drop-shadow(0_0_0.85rem_rgb(255_255_255/0.2))_drop-shadow(0_0.75rem_1rem_rgb(30_64_175/0.28))] [@media(max-height:680px)]:size-[4.75rem]" />
         </div>
-        <h1 class="auth-splash-rise font-display text-[2.125rem] font-extrabold leading-[1.05] tracking-[0.025em]">All My Days</h1>
-        <p class="auth-splash-rise-delayed mt-3.5 text-[15px] leading-[1.65] tracking-[0.035em] text-white/75">Build a joyful daily record<br>in under 20 seconds</p>
+        <h1 class="auth-splash-rise font-display text-[1.875rem] font-extrabold leading-[1.05] tracking-[0.025em] sm:text-[2.125rem]">All My Days</h1>
+        <p class="auth-splash-rise-delayed mt-3.5 text-sm leading-[1.6] tracking-[0.035em] text-white/75 sm:text-[15px] sm:leading-[1.65]">Build a joyful daily record<br>in under 20 seconds</p>
       </div>
 
       <div v-if="props.loading" class="mb-auto mt-5 flex min-h-8 w-[min(100%,24rem)] flex-col items-center justify-start gap-3.5 text-center text-[0] text-white/75" role="status" aria-live="polite">
@@ -37,20 +37,19 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div v-else class="auth-splash-actions mt-auto w-[min(100%,24rem)] text-center">
+      <div v-else class="auth-splash-actions mt-auto mb-[clamp(2.5rem,9vh,6rem)] flex w-[min(100%,24rem)] flex-col items-center text-center [@media(max-height:680px)]:mb-8">
         <UButton
-          block
           color="neutral"
           variant="solid"
           size="xl"
-          class="min-h-[3.25rem] rounded-[0.9rem] !bg-white font-bold !text-blue-800"
+          class="min-h-[3.125rem] min-w-44 justify-center px-8 rounded-[0.9rem] !bg-white text-center text-sm font-bold !text-blue-800 shadow-md sm:text-base"
           @click="emit('start')"
         >
           Get Started
         </UButton>
-        <p class="mt-[0.7rem] text-sm text-white/70">
+        <p class="mt-1 text-[13px] text-white/70 sm:text-sm">
           Already have an account?
-          <UButton color="neutral" variant="link" class="-ml-1.5 min-h-11 !px-1.5 font-bold !text-white" @click="emit('signIn')">
+          <UButton color="neutral" variant="link" class="-ml-1.5 min-h-11 !px-1.5 text-[13px] font-bold !text-white sm:text-sm" @click="emit('signIn')">
             Sign in
           </UButton>
         </p>
@@ -70,7 +69,7 @@ onMounted(async () => {
   animation: auth-orb-breathe 7s ease-in-out infinite;
 }
 .auth-splash-orb-delayed { animation-delay: -3.5s; }
-.auth-splash-logo-wrap { animation: auth-logo-arrive 520ms cubic-bezier(.2,.85,.3,1.35) both; }
+.auth-splash-logo-wrap { animation: auth-logo-arrive 520ms cubic-bezier(.22,1,.36,1) both; }
 .auth-splash-rise { animation: auth-rise-in 420ms 100ms ease-out both; }
 .auth-splash-rise-delayed { animation: auth-rise-in 420ms 160ms ease-out both; }
 .auth-splash-actions { animation: auth-rise-in 440ms 220ms ease-out both; }

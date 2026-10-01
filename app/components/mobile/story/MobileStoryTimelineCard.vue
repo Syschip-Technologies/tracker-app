@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
+import { formatStoryDate } from '~~/lib/domain/storyDates'
 import type { StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import type { StoryTimelineDensity } from '~~/lib/domain/storyMobileTimeline'
-import { formatStoryPhaseDurationLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
+import { formatStoryPhaseDurationLabel, formatStoryPhaseRangeLabel, hasExactStoryPhaseDuration } from '~/utils/storyPhaseDateDisplay'
 
 const props = defineProps<{
   kind: 'memory' | 'phase'
@@ -14,13 +15,13 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ activate: [] }>()
-const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const dateLabel = computed(() => 'eventDate' in props.item
-  ? dateFormatter.format(new Date(`${props.item.eventDate}T00:00:00.000Z`))
-  : formatStoryPhaseRangeLabel(props.item.startDate, props.item.endDate))
+  ? formatStoryDate({ date: props.item.eventDate, precision: props.item.eventDatePrecision })
+  : formatStoryPhaseRangeLabel(props.item.startDate, props.item.endDate, props.item))
 const phaseDurationLabel = computed(() => {
   if (props.kind !== 'phase') return ''
   const phase = props.item as StoryPhase
+  if (!hasExactStoryPhaseDuration(phase)) return ''
   return formatStoryPhaseDurationLabel(phase.startDate, phase.endDate ?? props.todayDate)
 })
 const surfaceStyle = computed(() => ({
@@ -81,7 +82,7 @@ const surfaceStyle = computed(() => ({
           class="flex items-baseline justify-between gap-3 text-xs font-semibold leading-tight text-[color:var(--mobile-ledger-muted)]"
         >
           <span class="min-w-0">{{ dateLabel }}</span>
-          <span class="shrink-0 tabular-nums">{{ phaseDurationLabel }}</span>
+          <span v-if="phaseDurationLabel" class="shrink-0 tabular-nums">{{ phaseDurationLabel }}</span>
         </div>
       </div>
     </div>
