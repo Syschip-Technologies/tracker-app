@@ -1,6 +1,6 @@
 # All My Days export format v2 (historical)
 
-Current exports use [version 4](account-export-v4.md). This document describes previously generated archives.
+Current exports use [version 5](account-export-v5.md). This document describes previously generated archives.
 
 An All My Days export is a private ZIP archive named `AllMyDays-Export-YYYY-MM-DD.zip`. Version 2 is a stable product contract, not a database dump:
 
@@ -40,7 +40,7 @@ The root contains:
 - `story`: phases, events and plans, including date precision/approximation, open-ended dates, categories and media relationships.
 - `media`: one record per saved media object referenced by journal or My Story content, with its archive path, original filename when known, MIME type, byte length, dimensions/duration when known, creation time, relationship links and fidelity marker.
 
-The v2 producer schema is preserved in Git history. The current executable schema describes v4 and must not be used to validate historical v2 archives. Unknown persistence fields, internal table names, auth/provider identifiers, billing projections, drafts, queues, caches and telemetry are never part of v2.
+The v2 producer schema is preserved in Git history. The current executable schema describes v5 and must not be used to validate historical v2 archives. Unknown persistence fields, internal table names, auth/provider identifiers, billing projections, drafts, queues, caches and telemetry are never part of v2.
 
 ## Media and fidelity
 

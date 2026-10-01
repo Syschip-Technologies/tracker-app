@@ -1515,9 +1515,9 @@ test('account export includes reminder preferences without retired or operationa
     assert.equal(parsed.schemaVersion, ACCOUNT_EXPORT_SCHEMA_VERSION)
     assert.deepEqual(parsed.settings.reminders.account && {
       deliveryOptIn: parsed.settings.reminders.account.deliveryOptIn,
-      reactivationEnabled: parsed.settings.reminders.account.reactivationEnabled,
-      contextualOfferState: parsed.settings.reminders.account.contextualOfferState
-    }, { deliveryOptIn: true, reactivationEnabled: true, contextualOfferState: 'dismissed' })
+      reactivationEnabled: parsed.settings.reminders.account.reactivationEnabled
+    }, { deliveryOptIn: true, reactivationEnabled: true })
+    assert.equal(json.includes('contextualOfferState'), false)
     assert.equal(json.includes('weeklyReflections'), false)
     assert.equal(json.includes('retention_activity_state'), false)
     assert.equal(json.includes('last_action_at'), false)
@@ -1644,6 +1644,9 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     assert.deepEqual((await client.execute("SELECT state,phase,snapshot_cursor_json FROM account_export_jobs WHERE id='inflight'")).rows[0], {
       state: 'preparing', phase: 'snapshot', snapshot_cursor_json: '{"document":"reset"}'
     })
+    assert.equal((await client.execute("SELECT state FROM account_export_jobs WHERE id='ready'")).rows[0]!.state, 'ready')
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0044_account_export_v5_reset.sql'), 'utf8'))
+    assert.equal((await client.execute("SELECT snapshot_cursor_json FROM account_export_jobs WHERE id='inflight'")).rows[0]!.snapshot_cursor_json, '{"document":"reset"}')
     assert.equal((await client.execute("SELECT state FROM account_export_jobs WHERE id='ready'")).rows[0]!.state, 'ready')
 
     // Rebuilt tables must retain the same indexes and lifecycle/quota fences as a clean install.

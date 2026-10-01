@@ -3,17 +3,17 @@ import { and, asc, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
-  accountAnalyticsMeasurement, accountExportArtifacts, accountExportJobs, accountLifecycle, analyticsConsent,
+  accountExportArtifacts, accountExportJobs, accountLifecycle, analyticsConsent,
   dayHabits, dayMedia, days, habitConfigVersions, habitEntries, habits, media,
   reminderAccountSettings, reminderSchedules, storyEvents,
-  storyEventMedia, storyPhaseMedia, storyPhases, storyPlans, userPreferences
+  storyEventMedia, storyPhaseMedia, storyPhases, userPreferences
 } from '../schema';
 import { userPreferencesSchema } from '~~/lib/domain/userPreferences';
 import {
   ACCOUNT_EXPORT_FORMAT, ACCOUNT_EXPORT_SCHEMA_VERSION,
   accountExportManifestSchema, exportHabitConfigSchema, exportHabitEntrySchema,
   exportHabitBaseSchema, exportJournalEntrySchema, exportMediaSchema, exportStoryEventSchema,
-  exportStoryPhaseSchema, exportStoryPlanSchema, markdownLabel, parseStoredJson, safeExportMediaPath,
+  exportStoryPhaseSchema, markdownLabel, parseStoredJson, safeExportMediaPath,
   accountExportStatusSchema, type AccountExportManifest
 } from '~~/lib/domain/accountExport';
 
@@ -68,25 +68,11 @@ async function rawPreferences(userId: string) {
 }
 
 async function privacyExport(userId: string) {
-  const [consent, measurement] = await Promise.all([
-    getDb().select().from(analyticsConsent).where(eq(analyticsConsent.userId, userId)).get(),
-    getDb().select().from(accountAnalyticsMeasurement).where(eq(accountAnalyticsMeasurement.userId, userId)).get()
-  ]);
+  const consent = await getDb().select().from(analyticsConsent).where(eq(analyticsConsent.userId, userId)).get();
   return {
     optionalUsageAnalytics: consent
       ? { state: consent.state, revision: consent.revision, decidedAt: consent.decidedAt, source: consent.source }
-      : { state: 'unknown', revision: 0, decidedAt: null, source: null },
-    activationMeasurement: measurement ? {
-      version: 1, observedFromAt: measurement.observedFromAt, verifiedSignupAt: measurement.verifiedSignupAt,
-      cohortEligible: Boolean(measurement.cohortEligible), signupEmittedAt: measurement.signupEmittedAt,
-      storyThresholdAt: measurement.storyThresholdAt, qualifyingActionAt: measurement.qualifyingActionAt,
-      storyViewedAt: measurement.storyViewedAt, activatedAt: measurement.activatedAt,
-      acquisition: {
-        source: measurement.acquisitionSource,
-        medium: measurement.acquisitionMedium,
-        campaign: measurement.acquisitionCampaign
-      }
-    } : null
+      : { state: 'unknown', revision: 0, decidedAt: null, source: null }
   } as const;
 }
 
@@ -103,12 +89,14 @@ function settingsFromPreferences(prefs: ReturnType<typeof userPreferencesSchema.
         neutralPalette: prefs.neutralPalette, sidebarPinned: prefs.sidebarPinned
       },
       journal: {
+        font: prefs.journalFont, fontSizeWeb: prefs.journalFontSizeWeb, fontSizeMobile: prefs.journalFontSizeMobile,
         layout: prefs.journalLayout, viewMode: prefs.mode, mobileView: prefs.journalMobileView,
         listSortOrder: prefs.journalListSortOrder, calendarSortOrder: prefs.journalCalendarSortOrder,
         currentMonthSummaryOpen: prefs.journalCurrentMonthSummaryOpen,
         showMonthFlowWeekSeparator: prefs.showMonthFlowWeekSeparator,
         weekStartsOn: prefs.weekStartsOn, expandMonthsWithData: prefs.expandMonthsWithData,
         showMonths: prefs.journalShowMonths, statusColoringMode: prefs.journalCardStatusColoringMode,
+        mobileStatusColoringMode: prefs.mobileJournalCardStatusColoringMode,
         tintStatusGroupId: prefs.journalCardTintStatusSeriesId
       },
       habits: {
@@ -119,7 +107,8 @@ function settingsFromPreferences(prefs: ReturnType<typeof userPreferencesSchema.
       },
       story: {
         timezone: prefs.storyTimeZone, showStats: prefs.storyShowStats,
-        descriptionDisplayMode: prefs.storyDescriptionDisplayMode
+        descriptionDisplayMode: prefs.storyDescriptionDisplayMode,
+        cardAccentMode: prefs.storyCardAccentMode, mobileProgressMode: prefs.mobileStoryProgressMode
       }
     },
     metadata: {
@@ -150,7 +139,7 @@ async function reminderExport(userId: string) {
   return {
     account: account ? {
       deliveryOptIn: Boolean(account.deliveryOptIn), timezone: account.timezone,
-      reactivationEnabled: Boolean(account.reactivationEnabled), contextualOfferState: account.contextualOfferState,
+      reactivationEnabled: Boolean(account.reactivationEnabled),
       createdAt: account.createdAt, updatedAt: account.updatedAt
     } : null,
     schedules: schedules.map(row => ({
@@ -416,32 +405,6 @@ async function* eventRows(
   }
 }
 
-async function* planRows(
-  userId: string,
-  initialCursor: string | null = null,
-  maxRows = Number.POSITIVE_INFINITY
-) {
-  let cursor = initialCursor;
-  let emitted = 0;
-  while (true) {
-    const limit = Math.min(PAGE_SIZE, maxRows - emitted);
-    if (limit <= 0) return;
-    const rows = await getDb().select().from(storyPlans).where(and(
-      eq(storyPlans.userId, userId), cursor ? gt(storyPlans.id, cursor) : undefined
-    )).orderBy(asc(storyPlans.id)).limit(limit).all();
-    for (const row of rows) {
-      yield exportStoryPlanSchema.parse({
-        id: row.id, title: row.title, description: row.description, targetDate: row.targetDate,
-        status: row.status, color: row.colorKey, createdAt: row.createdAt, updatedAt: row.updatedAt
-      });
-      emitted += 1;
-      if (emitted >= maxRows) return;
-    }
-    if (rows.length < limit) return;
-    cursor = rows.at(-1)!.id;
-  }
-}
-
 async function mediaLinks(userId: string, first: string, last: string) {
   const db = getDb();
   const [journal, events, phases] = await Promise.all([
@@ -520,7 +483,7 @@ export async function* accountExportDataChunks(userId: string, snapshotAt: strin
   yield ',"habits":'; yield* habitJsonChunks(userId);
   yield ',"story":{"phases":'; yield* jsonArray(phaseRows(userId, knownCategoryIds));
   yield ',"events":'; yield* jsonArray(eventRows(userId, knownCategoryIds));
-  yield ',"plans":'; yield* jsonArray(planRows(userId)); yield '}';
+  yield '}';
   yield ',"media":'; yield* jsonArray(mediaRows(userId));
   yield '}';
 }
@@ -532,7 +495,7 @@ export type AccountExportDataCursor =
   | { section: 'habits'; cursor: string | null; first: boolean }
   | { section: 'habit-configurations'; habitId: string; habitCursor: string; cursor: PairCursor | null; first: boolean }
   | { section: 'habit-entries'; habitId: string; habitCursor: string; cursor: PairCursor | null; first: boolean }
-  | { section: 'phases' | 'events' | 'plans' | 'media'; cursor: string | null; first: boolean };
+  | { section: 'phases' | 'events' | 'media'; cursor: string | null; first: boolean };
 
 async function collectPage<T>(items: AsyncIterable<T>) {
   const rows: T[] = [];
@@ -665,18 +628,14 @@ export async function nextAccountExportDataFragment(
     ? await collectPage(phaseRows(userId, knownCategoryIds, cursor.cursor, SNAPSHOT_PAGE_ROWS))
     : cursor.section === 'events'
       ? await collectPage(eventRows(userId, knownCategoryIds, cursor.cursor, SNAPSHOT_PAGE_ROWS))
-      : cursor.section === 'plans'
-        ? await collectPage(planRows(userId, cursor.cursor, SNAPSHOT_PAGE_ROWS))
-        : await collectPage(mediaRows(userId, cursor.cursor, SNAPSHOT_PAGE_ROWS));
+      : await collectPage(mediaRows(userId, cursor.cursor, SNAPSHOT_PAGE_ROWS));
   const suffix = cursor.section === 'phases' ? '],"events":['
-    : cursor.section === 'events' ? '],"plans":['
-      : cursor.section === 'plans' ? ']},"media":[' : ']}';
+    : cursor.section === 'events' ? ']},"media":[' : ']}';
   const page = boundedJsonValues(pageRows, cursor.first, suffix);
   const included = pageRows.slice(0, page.consumed) as Array<{ id: string }>;
   const final = page.consumed === pageRows.length && pageRows.length < SNAPSHOT_PAGE_ROWS;
   const nextSection = cursor.section === 'phases' ? 'events'
-    : cursor.section === 'events' ? 'plans'
-      : cursor.section === 'plans' ? 'media' : null;
+    : cursor.section === 'events' ? 'media' : null;
   return {
     fragment: `${arrayFragment(page.values, cursor.first)}${final ? suffix : ''}`,
     next: final
@@ -784,17 +743,23 @@ export async function accountExportCounts(userId: string) {
   const db = getDb();
   const count = async (table: any, userColumn: any) => Number((await db.select({ n: sql<number>`count(*)` })
     .from(table).where(eq(userColumn, userId)).get())?.n ?? 0);
-  const [journalEntries, habitCount, habitEntryCount, phases, events, plans, mediaCount, mediaTotals] = await Promise.all([
-    count(days, days.userId), count(habits, habits.userId), count(habitEntries, habitEntries.userId),
+  const [journalEntries, habitCount, habitConfigurations, habitEntryCount, phases, events, reminderScheduleCount, prefs, mediaCount, mediaTotals] = await Promise.all([
+    count(days, days.userId), count(habits, habits.userId), count(habitConfigVersions, habitConfigVersions.userId),
+    count(habitEntries, habitEntries.userId),
     count(storyPhases, storyPhases.userId), count(storyEvents, storyEvents.userId),
-    count(storyPlans, storyPlans.userId),
+    count(reminderSchedules, reminderSchedules.userId), rawPreferences(userId),
     Number((await db.select({ n: sql<number>`count(*)` }).from(media)
       .where(and(eq(media.userId, userId), savedMediaPredicate())).get())?.n ?? 0),
     db.select({ bytes: sql<number>`coalesce(sum(${media.originalBytes}),0)` }).from(media)
       .where(and(eq(media.userId, userId), savedMediaPredicate())).get()
   ]);
   return {
-    counts: { journalEntries, habits: habitCount, habitEntries: habitEntryCount, phases, events, plans },
+    counts: {
+      journalEntries, habits: habitCount, habitConfigurations, habitEntries: habitEntryCount, phases, events,
+      media: mediaCount, journalStatusGroups: prefs.journalStatusSeries.length,
+      journalTags: prefs.journalTags.length, storyCategories: prefs.storyCategories.length,
+      reminderSchedules: reminderScheduleCount
+    },
     mediaFiles: mediaCount,
     mediaBytes: Number(mediaTotals?.bytes ?? 0)
   };

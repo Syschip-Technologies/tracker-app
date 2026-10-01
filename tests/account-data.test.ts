@@ -15,7 +15,7 @@ import { getDb, setDbClientForTesting, setD1BatchExecutorForTesting } from '../s
 import { userPreferencesSchema } from '../lib/domain/userPreferences';
 import { accountExportDataSchema, safeExportMediaPath } from '../lib/domain/accountExport';
 import {
-  accountExportDataChunks, acquireExportPins, nextAccountExportDataFragment, nextAccountJournalMarkdownFragment, releaseExportPins, renewExportPins,
+  accountExportDataChunks, createManifest, acquireExportPins, nextAccountExportDataFragment, nextAccountJournalMarkdownFragment, releaseExportPins, renewExportPins,
   type AccountExportDataCursor
 } from '../server/db/repositories/accountExports';
 import { markOrphanMediaForDeletion } from '../server/db/repositories/usage';
@@ -269,14 +269,69 @@ test('account-data migrations match reset columns and install lifecycle invarian
   }
 });
 
+test('v5 migration resets only in-flight exports and preserves historical archives and recovery identities', async () => {
+  const state = await setup();
+  try {
+    const now = '2026-09-08T01:02:03.000Z';
+    const cases = [
+      ['snapshot', 'preparing', 'snapshot'], ['archive', 'preparing', 'archive'],
+      ['ready', 'ready', 'finalize'], ['queued', 'queued', 'snapshot'],
+      ['failed', 'failed', 'cleanup'], ['expired', 'expired', 'cleanup']
+    ];
+    for (const [id, status, phase] of cases) {
+      await state.client.execute({
+        sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generation,capture_attempts,
+          snapshot_cursor_json,archive_pathname,multipart_upload_id,lease_token,lease_expires_at,generated_at,created_at,updated_at)
+          VALUES (?,?,?, ?,?,2,2,'{"document":"data","state":{"section":"plans"}}',?,?,'old-lease',?,?,?,?)`,
+        args: [id!, id!, id!, status!, phase!, `archives/${id}.zip`, `upload-${id}`, now, now, now, now]
+      });
+    }
+    const before = (await state.client.execute('SELECT * FROM account_export_jobs ORDER BY id')).rows;
+    const migration = readFileSync(resolve(process.cwd(), 'server/db/migrations/0044_account_export_v5_reset.sql'), 'utf8');
+    await state.client.executeMultiple(migration);
+    const after = (await state.client.execute('SELECT * FROM account_export_jobs ORDER BY id')).rows;
+    for (let i = 0; i < before.length; i++) {
+      const original = before[i]!, current = after[i]!;
+      if (original.state !== 'preparing') {
+        assert.deepEqual(current, original);
+        continue;
+      }
+      assert.equal(current.phase, 'snapshot');
+      assert.equal(current.snapshot_cursor_json, '{"document":"reset"}');
+      assert.equal(current.capture_attempts, 0);
+      assert.equal(current.lease_token, null);
+      assert.equal(current.lease_expires_at, null);
+      for (const key of ['generation', 'archive_pathname', 'multipart_upload_id', 'generated_at']) {
+        assert.equal(current[key], original[key], `${key} is needed for exact cleanup`);
+      }
+    }
+    await state.client.executeMultiple(migration);
+    assert.equal((await state.client.execute({
+      sql: 'SELECT count(*) AS n FROM account_export_jobs WHERE snapshot_cursor_json=?',
+      args: ['{"document":"reset"}']
+    })).rows[0]!.n, 2);
+  } finally { state.close(); }
+});
+
 test('canonical export maps explicit DTOs, originals, unresolved references, pins and revisions', async () => {
   const state = await setup();
   try {
     const { client } = state;
     const now = '2026-09-08T01:02:03.000Z';
-    const prefs = userPreferencesSchema.parse({ displayName: 'A <User>' });
+    const prefs = userPreferencesSchema.parse({
+      displayName: 'A <User>', journalFont: 'georgia', journalFontSizeWeb: 20, journalFontSizeMobile: 18,
+      mobileJournalCardStatusColoringMode: 'dots', storyCardAccentMode: 'none', mobileStoryProgressMode: 'year'
+    });
     await client.execute({ sql: 'INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,\'active\',0,?,?)', args: ['u1', now, now] });
     await client.execute({ sql: 'INSERT INTO user_preferences(user_id,prefs,updated_at) VALUES (?,?,?)', args: ['u1', JSON.stringify(prefs), now] });
+    await client.execute({
+      sql: `INSERT INTO analytics_consent(user_id,state,revision,decided_at,source,created_at,updated_at)
+        VALUES ('u1','denied',2,?,'account',?,?)`, args: [now, now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO account_analytics_measurement(user_id,consent_revision,observed_from_at,acquisition_source,created_at,updated_at)
+        VALUES ('u1',2,?,'private-acquisition-code',?,?)`, args: [now, now, now]
+    });
     await client.execute({
       sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,status_selections_json,tag_ids_json,created_at,updated_at)
         VALUES ('u1','2026-09-07','Résumé','<script>never</script>','green','{"missing":"option"}','["missing-tag"]',?,?)`,
@@ -383,7 +438,35 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(data.story.phases[0]?.endDate, null);
     assert.equal(data.story.phases[0]?.categoryUnresolved, true);
     assert.equal(data.story.events[0]?.datePrecision, 'month');
-    assert.equal(data.story.plans[0]?.targetDate, null);
+    assert.equal('plans' in data.story, false);
+    assert.equal(data.settings.journal.font, 'georgia');
+    assert.equal(data.settings.journal.fontSizeWeb, 20);
+    assert.equal(data.settings.journal.fontSizeMobile, 18);
+    assert.equal(data.settings.journal.mobileStatusColoringMode, 'dots');
+    assert.equal(data.settings.story.cardAccentMode, 'none');
+    assert.equal(data.settings.story.mobileProgressMode, 'year');
+    assert.equal('activationMeasurement' in data.privacy!, false);
+    assert.equal(text.includes('private-acquisition-code'), false);
+    assert.equal(data.privacy!.optionalUsageAnalytics.state, 'denied');
+    assert.equal('contextualOfferState' in data.settings.reminders.account!, false);
+    let cursor: AccountExportDataCursor | null = { section: 'header' };
+    let resumedText = '';
+    while (cursor) {
+      const result = await nextAccountExportDataFragment('u1', now, cursor);
+      resumedText += result.fragment;
+      cursor = result.next;
+    }
+    assert.deepEqual(accountExportDataSchema.parse(JSON.parse(resumedText)), data);
+    const manifest = await createManifest('u1', { exportId: 'example', generatedAt: now, snapshotAt: now });
+    assert.deepEqual(manifest.counts, {
+      journalEntries: data.journalEntries.length, habits: data.habits.length,
+      habitConfigurations: data.habits.reduce((n, habit) => n + habit.configurations.length, 0),
+      habitEntries: data.habits.reduce((n, habit) => n + habit.entries.length, 0),
+      phases: data.story.phases.length, events: data.story.events.length, media: data.media.length,
+      journalStatusGroups: data.metadata.journalStatusGroups.length, journalTags: data.metadata.journalTags.length,
+      storyCategories: data.metadata.storyCategories.length, reminderSchedules: data.settings.reminders.schedules.length
+    });
+    assert.equal(manifest.mediaFiles, data.media.length);
     assert.equal(data.settings.reminders.schedules[0]?.pausedDueToDowngrade, true);
     assert.equal('prefs' in data.settings, false);
     const configPage = await nextAccountExportDataFragment('u1', now, {
@@ -451,14 +534,14 @@ test('snapshot fragments cap every page at 25 rows and preserve cursor order', a
         VALUES ('u1','active',0,?,?)`, args: [now, now]
     });
     await state.client.batch(Array.from({ length: 101 }, (_, index) => ({
-      sql: `INSERT INTO story_plans(id,user_id,title,target_date,status,color_key,description,created_at,updated_at)
-        VALUES (?,'u1',?,NULL,'planned',NULL,NULL,?,?)`,
-      args: [`plan-${String(index).padStart(3, '0')}`, `Plan ${index}`, now, now]
+      sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,category,created_at,updated_at)
+        VALUES (?,'u1',?,'2026-09-08','day','none',?,?)`,
+      args: [`event-${String(index).padStart(3, '0')}`, `Event ${index}`, now, now]
     })) as any, 'write');
 
-    let cursor: AccountExportDataCursor | null = { section: 'plans', cursor: null, first: true };
+    let cursor: AccountExportDataCursor | null = { section: 'events', cursor: null, first: true };
     const ids: string[] = [];
-    while (cursor?.section === 'plans') {
+    while (cursor?.section === 'events') {
       const result = await nextAccountExportDataFragment('u1', now, cursor);
       assert.ok(new TextEncoder().encode(result.fragment).byteLength <= 2 * 1024 * 1024);
       const suffix = result.next?.section === 'media' ? ']},"media":[' : '';
@@ -468,16 +551,16 @@ test('snapshot fragments cap every page at 25 rows and preserve cursor order', a
       ids.push(...page.map(item => item.id));
       cursor = result.next;
     }
-    assert.deepEqual(ids, Array.from({ length: 101 }, (_, index) => `plan-${String(index).padStart(3, '0')}`));
+    assert.deepEqual(ids, Array.from({ length: 101 }, (_, index) => `event-${String(index).padStart(3, '0')}`));
 
     await state.client.execute({
-      sql: `INSERT INTO story_plans(id,user_id,title,target_date,status,color_key,description,created_at,updated_at)
-        VALUES ('plan-oversized','u1','Oversized',NULL,'planned',NULL,?, ?,?)`,
+      sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,category,description,created_at,updated_at)
+        VALUES ('event-oversized','u1','Oversized','2026-09-08','day','none',?, ?,?)`,
       args: ['x'.repeat(2 * 1024 * 1024), now, now]
     });
     await assert.rejects(
       nextAccountExportDataFragment('u1', now, {
-        section: 'plans', cursor: 'plan-100', first: false
+        section: 'events', cursor: 'event-100', first: false
       }),
       /export_row_too_large/
     );
@@ -1745,7 +1828,7 @@ test('scheduled export run completes a small account through all phases without 
       ));
       assert.deepEqual(data.journalEntries, []);
       assert.deepEqual(data.habits, []);
-      assert.deepEqual(data.story, { phases: [], events: [], plans: [] });
+    assert.deepEqual(data.story, { phases: [], events: [] });
       assert.deepEqual(data.media, []);
       assert.equal(execFileSync('unzip', ['-p', path, 'journal.md'], { encoding: 'utf8' }), '# All My Days journal\n\n');
     } finally {
