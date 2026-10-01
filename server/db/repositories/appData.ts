@@ -91,6 +91,18 @@ function cacheKeyForRange(userId: string, range: AppDataRange) {
 const APP_DATA_CACHE_TTL_MS = 20_000;
 const APP_DATA_THUMB_PREVIEW_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
+function previewDimensions(row: {
+  thumbWidth: number | null;
+  thumbHeight: number | null;
+  originalWidth: number | null;
+  originalHeight: number | null;
+}) {
+  const valid = (value: number | null): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0;
+  if (valid(row.thumbWidth) && valid(row.thumbHeight)) return { width: row.thumbWidth, height: row.thumbHeight };
+  if (valid(row.originalWidth) && valid(row.originalHeight)) return { width: row.originalWidth, height: row.originalHeight };
+  return { width: null, height: null };
+}
+
 function appDataThumbPreviewCacheKey(pathname: string, contentType: string, byteSize: number | null) {
   return `app-data-thumb-preview:v1:${pathname}:${contentType}:${byteSize ?? 'unknown'}`;
 }
@@ -126,6 +138,8 @@ async function resolveDayMediaSummary(
   mediaThumbUrl: string | null;
   mediaThumbPreviewUrl: string | null;
   mediaThumbKind: MediaKind | null;
+  mediaThumbWidth: number | null;
+  mediaThumbHeight: number | null;
   mediaThumbDurationMs: number | null;
 }> {
   const db = getDb();
@@ -145,6 +159,10 @@ async function resolveDayMediaSummary(
         thumbPathname: media.thumbPathname,
         thumbContentType: media.thumbContentType,
         thumbBytes: media.thumbBytes,
+        thumbWidth: media.thumbWidth,
+        thumbHeight: media.thumbHeight,
+        originalWidth: media.originalWidth,
+        originalHeight: media.originalHeight,
         durationMs: media.durationMs
       })
       .from(dayMedia)
@@ -162,17 +180,20 @@ async function resolveDayMediaSummary(
       mediaThumbUrl: null,
       mediaThumbPreviewUrl: null,
       mediaThumbKind: null,
+      mediaThumbWidth: null,
+      mediaThumbHeight: null,
       mediaThumbDurationMs: null
     };
   }
 
   const mediaThumbUrl = `/api/media/${firstMediaRow.mediaId}/thumb`;
+  const dimensions = previewDimensions(firstMediaRow);
   const mediaThumbPreviewUrl = await buildInlineThumbPreview(
     firstMediaRow.thumbPathname,
     firstMediaRow.thumbContentType,
     typeof firstMediaRow.thumbBytes === 'number' ? firstMediaRow.thumbBytes : null
-  ).catch((error) => {
-    console.warn('[appData] Failed to build inline media preview', dayDate, error);
+  ).catch(() => {
+    console.warn('[appData] inline_preview_failed', { code: 'preview_failed' });
     return null;
   });
 
@@ -181,6 +202,8 @@ async function resolveDayMediaSummary(
     mediaThumbUrl,
     mediaThumbPreviewUrl,
     mediaThumbKind: (firstMediaRow.mediaKind as MediaKind | null) ?? null,
+    mediaThumbWidth: dimensions.width,
+    mediaThumbHeight: dimensions.height,
     mediaThumbDurationMs: typeof firstMediaRow.durationMs === 'number' && Number.isFinite(firstMediaRow.durationMs)
       ? Math.max(0, Math.round(firstMediaRow.durationMs))
       : null
@@ -223,6 +246,10 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
           thumbPathname: media.thumbPathname,
           thumbContentType: media.thumbContentType,
           thumbBytes: media.thumbBytes,
+          thumbWidth: media.thumbWidth,
+          thumbHeight: media.thumbHeight,
+          originalWidth: media.originalWidth,
+          originalHeight: media.originalHeight,
           durationMs: media.durationMs
         })
         .from(dayMedia)
@@ -241,6 +268,10 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         thumbPathname: string;
         thumbContentType: string;
         thumbBytes: number | null;
+        thumbWidth: number | null;
+        thumbHeight: number | null;
+        originalWidth: number | null;
+        originalHeight: number | null;
         durationMs: number | null;
       }>
     ];
@@ -265,16 +296,21 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       thumbPathname: string;
       thumbContentType: string;
       thumbBytes: number | null;
+      width: number | null;
+      height: number | null;
       durationMs: number | null;
     }>();
     for (const row of dayMediaPreviewRows ?? []) {
       if (firstMediaByDate.has(row.dayDate)) continue;
+      const dimensions = previewDimensions(row);
       firstMediaByDate.set(row.dayDate, {
         thumbUrl: `/api/media/${row.mediaId}/thumb`,
         mediaKind: row.mediaKind,
         thumbPathname: row.thumbPathname,
         thumbContentType: row.thumbContentType,
         thumbBytes: typeof row.thumbBytes === 'number' ? row.thumbBytes : null,
+        width: dimensions.width,
+        height: dimensions.height,
         durationMs: typeof row.durationMs === 'number' && Number.isFinite(row.durationMs)
           ? Math.max(0, Math.round(row.durationMs))
           : null
@@ -285,6 +321,8 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       thumbUrl: string;
       thumbPreviewUrl: string | null;
       mediaKind: MediaKind;
+      width: number | null;
+      height: number | null;
       durationMs: number | null;
     }>();
     await Promise.all(
@@ -293,8 +331,8 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
           row.thumbPathname,
           row.thumbContentType,
           row.thumbBytes
-        ).catch((error) => {
-          console.warn('[appData] Failed to build inline media preview', dayDate, error);
+        ).catch(() => {
+          console.warn('[appData] inline_preview_failed', { code: 'preview_failed' });
           return null;
         });
 
@@ -302,6 +340,8 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
           thumbUrl: row.thumbUrl,
           thumbPreviewUrl,
           mediaKind: row.mediaKind,
+          width: row.width,
+          height: row.height,
           durationMs: row.durationMs
         });
       })
@@ -327,6 +367,8 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         mediaThumbUrl: mediaPreview?.thumbUrl ?? null,
         mediaThumbPreviewUrl: mediaPreview?.thumbPreviewUrl ?? null,
         mediaThumbKind: mediaPreview?.mediaKind ?? null,
+        mediaThumbWidth: mediaPreview?.width ?? null,
+        mediaThumbHeight: mediaPreview?.height ?? null,
         mediaThumbDurationMs: mediaPreview?.durationMs ?? null,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt
@@ -334,7 +376,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       if (result.success) {
         dayEntries.push(result.data);
       } else {
-        console.warn('[appData] Skipping invalid day row', row.date, result.error.message);
+        console.warn('[appData] invalid_day_row', { code: 'schema_invalid' });
       }
     }
 
@@ -352,7 +394,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       if (result.success) {
         habitEntries.push(result.data);
       } else {
-        console.warn('[appData] Skipping invalid habit row', row.id, result.error.message);
+        console.warn('[appData] invalid_habit_row', { code: 'schema_invalid' });
       }
     }
 
@@ -361,7 +403,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
     return payload;
   }
   catch (error) {
-    console.error('[appData] fetchAppData failed', error);
+    console.error('[appData] fetch_failed', { code: 'query_failed' });
     throw error;
   }
 }
@@ -451,9 +493,9 @@ export async function saveAppData(userId: string, payload: unknown) {
     });
     statements.push({
       sql: `INSERT INTO days
-        (date, text, journal_entry, color, status_selections_json, tag_ids_json, created_at, updated_at, user_id)
+        (date, summary, journal_entry, color, status_selections_json, tag_ids_json, created_at, updated_at, user_id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(user_id, date) DO UPDATE SET text=excluded.text, journal_entry=excluded.journal_entry,
+        ON CONFLICT(user_id, date) DO UPDATE SET summary=excluded.summary, journal_entry=excluded.journal_entry,
           color=excluded.color, status_selections_json=excluded.status_selections_json,
           tag_ids_json=excluded.tag_ids_json, updated_at=excluded.updated_at`,
       params: [day.date, day.text ?? '', day.journalEntry ?? null, metadata.color,
@@ -620,6 +662,8 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
     mediaThumbUrl: mediaSummary.mediaThumbUrl,
     mediaThumbPreviewUrl: mediaSummary.mediaThumbPreviewUrl,
     mediaThumbKind: mediaSummary.mediaThumbKind,
+    mediaThumbWidth: mediaSummary.mediaThumbWidth,
+    mediaThumbHeight: mediaSummary.mediaThumbHeight,
     mediaThumbDurationMs: mediaSummary.mediaThumbDurationMs,
     createdAt: createdAtValue,
     updatedAt: updatedAtValue

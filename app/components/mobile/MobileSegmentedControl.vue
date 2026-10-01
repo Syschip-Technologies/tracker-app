@@ -71,36 +71,35 @@ function itemRole() {
         class="relative flex min-w-0 items-stretch"
         :class="props.block ? 'min-h-9 w-full' : 'min-h-8'"
       >
-        <UButton
-          type="button"
-          :color="isSelected(item.value) ? 'primary' : 'neutral'"
-          :variant="isSelected(item.value) ? 'solid' : 'ghost'"
-          :size="segmentButtonSize()"
-          :aria-checked="props.kind === 'choice' ? isSelected(item.value) : undefined"
-          :aria-selected="props.kind === 'tabs' ? isSelected(item.value) : undefined"
-          :role="itemRole()"
-          :class="[segmentButtonClass(item.value), 'w-full !px-9']"
-          @click="emit('update:modelValue', item.value)"
+        <div
+          :class="[segmentButtonClass(item.value), 'flex w-full cursor-pointer items-center justify-center gap-1 !px-2']"
+          @click.self="emit('update:modelValue', item.value)"
         >
-          <span class="flex min-w-0 items-center justify-center gap-1.5 leading-none">
-            <slot name="leading" :item="item" :selected="isSelected(item.value)">
-              <UIcon v-if="item.icon" :name="item.icon" class="size-4 shrink-0" aria-hidden="true" />
-            </slot>
-            <span class="min-w-0 leading-none"><slot name="label" :item="item" :selected="isSelected(item.value)">{{ item.label }}</slot></span>
-          </span>
-        </UButton>
-        <span
-          class="absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center"
-          @pointerdown.stop
-          @click.stop
-        >
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            :size="segmentButtonSize()"
+            :aria-checked="props.kind === 'choice' ? isSelected(item.value) : undefined"
+            :aria-selected="props.kind === 'tabs' ? isSelected(item.value) : undefined"
+            :role="itemRole()"
+            class="min-h-9 min-w-0 !bg-transparent !px-0 !text-[inherit] hover:!bg-transparent active:!bg-transparent"
+            @click="emit('update:modelValue', item.value)"
+          >
+            <span class="flex min-w-0 items-center justify-center gap-1.5 leading-none">
+              <slot name="leading" :item="item" :selected="isSelected(item.value)">
+                <UIcon v-if="item.icon" :name="item.icon" class="size-4 shrink-0" aria-hidden="true" />
+              </slot>
+              <span class="min-w-0 leading-none"><slot name="label" :item="item" :selected="isSelected(item.value)">{{ item.label }}</slot></span>
+            </span>
+          </UButton>
           <MobileSettingsInfoButton
             :text="item.info"
             :label="`About ${item.label.toLowerCase()}`"
             :selected="isSelected(item.value)"
             plain
           />
-        </span>
+        </div>
       </div>
       <UButton
         v-else

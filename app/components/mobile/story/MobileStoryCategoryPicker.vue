@@ -3,11 +3,11 @@ import type { StoryCategory } from '~~/lib/domain/story'
 import { STORY_CATEGORY_SWATCH_OPTIONS, cloneStoryCategories, pickAutoStoryCategorySwatch, resolveStoryCategory } from '~~/lib/domain/story'
 
 const model = defineModel<string | null>({ default: null })
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   categories: StoryCategory[]
-  usedCategoryIds: string[]
-  clearCategoryReferences: (categoryIds: string[]) => Promise<void>
-}>()
+  usedCategoryIds?: string[]
+  clearCategoryReferences?: (categoryIds: string[]) => Promise<void>
+}>(), { usedCategoryIds: () => [] })
 
 const { setStoryCategories, persistNow } = useUserPreferences()
 const open = ref(false)
@@ -37,6 +37,7 @@ function choose(id: string | null) {
 }
 
 function beginEdit() {
+  if (!props.clearCategoryReferences) return
   draft.value = cloneStoryCategories(props.categories)
   deletedIds.value = []
   error.value = ''
@@ -68,6 +69,7 @@ function removeCategory(id: string) {
 }
 
 async function save() {
+  if (!props.clearCategoryReferences) return
   const normalized = draft.value.map((category, index) => ({ ...category, label: category.label.trim(), sortOrder: index }))
   if (normalized.some(category => !category.label)) {
     error.value = 'Give every category a name.'
@@ -111,6 +113,7 @@ async function save() {
   <MobileBottomSheet v-model:open="open" title="Category" header-tone="ledger" :avoid-tab-bar="false" roomy-bottom>
     <template #actions>
       <UButton
+        v-if="clearCategoryReferences"
         type="button"
         label="Edit"
         size="xs"
@@ -122,7 +125,7 @@ async function save() {
       />
     </template>
 
-    <div v-if="enabledCategories.length" class="grid min-w-0 grid-cols-2 gap-2 pt-2">
+    <div class="grid min-w-0 grid-cols-2 gap-2 pt-2">
       <MobileStoryMetadataOption
         v-for="category in enabledCategories"
         :key="category.id"
@@ -140,7 +143,7 @@ async function save() {
       />
     </div>
     <button
-      v-else
+      v-if="!enabledCategories.length && clearCategoryReferences"
       type="button"
       class="mt-2 flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-sm font-bold text-[color:var(--mobile-ledger-text)]"
       @click="beginEdit"
@@ -148,6 +151,7 @@ async function save() {
       <UIcon name="i-lucide-folder-open" class="size-5 text-primary" />
       Create your first category
     </button>
+    <p v-else-if="!enabledCategories.length" class="py-4 text-sm text-[color:var(--mobile-ledger-muted)]">No categories available. You can leave this item uncategorized.</p>
   </MobileBottomSheet>
 
   <MobileBottomSheet v-model:open="editing" title="Edit categories" description="Rename, recolor, or reorder your categories." header-tone="ledger" :avoid-tab-bar="false" roomy-bottom :dismissible="!saving">

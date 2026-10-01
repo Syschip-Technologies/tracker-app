@@ -1,9 +1,9 @@
 .mobile-journal-editor .is-editor-empty:first-child::before {
   color: var(--mobile-ledger-placeholder);
-  font-family: var(--font-sans);
-  font-size: 16px;
+  font-family: inherit;
+  font-size: inherit;
   font-weight: 400;
-  line-height: 1.75rem;
+  line-height: inherit;
   opacity: 1;
 }
 

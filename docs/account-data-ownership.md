@@ -1,12 +1,12 @@
 # Account data ownership
 
-The machine-checked inventory is [`account-data-ownership.json`](./account-data-ownership.json). The stable public archive format is documented in [`account-export-v1.md`](./account-export-v1.md). This document explains the ownership contract and deletion order.
+The machine-checked inventory is [`account-data-ownership.json`](./account-data-ownership.json). The current stable public archive format is documented in [`account-export-v3.md`](./account-export-v3.md); v1 and v2 remain frozen for existing readers. This document explains the ownership contract and deletion order.
 
 ## Ownership boundary
 
 Saved journal days, habit definitions/configurations/history, My Story phases/events/plans, selected preferences and reminder configuration are represented by the product-level `all-my-days-export` schema v1. Join rows become stable relationships; they are not exposed as tables. Original media bytes are stored once under a generated `media/` path and referenced by ID. `journal.md` is a readable projection of the same revision-verified snapshot.
 
-Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. Global policy/runtime tables are neither exported nor deleted.
+Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. The account's optional-analytics decision and bounded activation measurement state are account-owned and included under v2's optional `privacy` field; they contain no journal or Story content. Global policy/runtime tables are neither exported nor deleted.
 
 Current-device cleanup uses account-scoped cache/state owners. Offline captures are persisted with an explicit account ID; legacy ownerless or malformed queue entries are quarantined and never replayed into a later account. New temporary Guided Life Setup recordings and generated share files are likewise account-tagged/scoped. Account deletion removes only the selected account's files; legacy ownerless recordings remain subject to the existing bounded stale-file cleanup, and files deliberately saved to Documents/Files are never removed.
 
@@ -15,6 +15,8 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 `retention_activity_state`, `retention_activity_intents`, `retention_source_exposures`, `home_resurfacing_suppressions`, and notification outbox observations are operational, temporary, or derived state. They contain no journal text, labels, media URLs, or notes, are fenced by account lifecycle triggers, excluded from content export, bounded by hourly cleanup where applicable, and deleted with the account.
 
 `account_storage_producers` is an export-excluded storage recovery ledger. It records exact write targets before provider submission, independently of export jobs and upload reservations. Successful writes settle their records; successful multipart creation retains its upload identity until completion/abort. Uncertain operations survive all account DB purges and prevent verified deletion completion until reconciled. These records must never be deleted through generic account cleanup or retention expiry.
+
+`analytics_erasure_handoffs` is a restricted post-deletion provider-erasure queue, not product history or a telemetry event. Before local account rows are purged, deletion preserves only the opaque account identifier, provider task status, requested/due/completed times, and update time needed for manual PostHog/Sentry follow-up. It contains no email, content, URL, vendor payload, acquisition values, or provider error text. The operational target is completion within 30 days; successful handoffs are then eligible for bounded cleanup. App deletion must not claim that historical vendor copies disappeared synchronously.
 
 `days_fts` is a derived SQLite FTS index maintained by the existing day triggers; deleting `days` removes the matching index rows, and final verification checks the same index-to-day ownership join used by search. `storyBucketItems` remains a code alias of `story_plans`, not another store.
 
@@ -29,11 +31,11 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 
 ## Delete order
 
-1. Atomically consume the verified OTP proof, mark lifecycle `deleting`, cancel exports, disable reminders/tokens and discard pending app analytics.
+1. Atomically consume the verified OTP proof, mark lifecycle `deleting`, cancel exports, disable reminders/tokens, discard pending app analytics and preserve the restricted provider-erasure handoff.
 2. Hard-delete Supabase identity/session access.
 3. Abort uploads and delete export/media objects, preserving retry records until each object operation succeeds; reconcile the exact media prefix twice.
-4. Delete dependent D1 rows before their owners, including FTS through the day triggers.
+4. Delete dependent D1 rows before their owners, including consent/activation state and FTS through the day triggers.
 5. Delete the captured, non-shared RevenueCat customer.
 6. Verify no owned rows, object keys, active work or unresolved provider task remains; only then mark complete.
 
-Canonical export v1 is frozen. Additive optional fields may be ignored by future readers; shape or semantic changes require a new schema version and mapper. The legacy `/api/account/export` endpoint and `/api/app-data` are separate contracts.
+Canonical export v1 is frozen. Export v2 includes the optional privacy block and remains the current stable contract. Additive optional fields may be ignored by future readers; shape or semantic changes require a new schema version and mapper. The legacy `/api/account/export` endpoint and `/api/app-data` are separate contracts.

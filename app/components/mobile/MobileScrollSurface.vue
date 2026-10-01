@@ -10,9 +10,8 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="relative h-full min-h-0">
+  <div v-bind="$attrs" class="relative h-full min-h-0">
     <div
-      v-bind="$attrs"
       class="mobile-scroll-surface h-full overflow-y-auto overscroll-contain"
       :class="padded ? 'mobile-page' : ''"
     >

@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
             class="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-default/60 bg-default/45 px-3 text-xs font-semibold leading-none text-muted"
             aria-label="Long journal entry saved"
           >
-            <UIcon :name="appIcons.journal" class="size-3.5" />
+            <UIcon :name="appIcons.journalEntry" class="size-3.5" />
           </span>
         </div>
 
@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
               aria-hidden="true"
             >
               <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
-              <UIcon v-else name="i-lucide-check" class="size-3" />
+              <UIcon v-else name="i-lucide-check" class="size-[70%]" />
             </span>
           </button>
 

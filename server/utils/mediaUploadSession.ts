@@ -1,10 +1,30 @@
-import { createError } from 'h3';
+import { createError, type H3Event } from 'h3';
 import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
+import { enforceBurstRateLimit } from './burstRateLimit';
 
 const MEDIA_UPLOAD_TTL_MS = 15 * 60 * 1000;
 const MEDIA_UPLOAD_VERSION = 1;
+const MEDIA_UPLOAD_METADATA_FREE_VERSION = 2;
 const MEDIA_UPLOAD_SIGNATURE_BYTES = 16;
 const textEncoder = new TextEncoder();
+
+type DevelopmentSecretState = typeof globalThis & {
+  __allMyDaysMediaUploadSessionSecret?: string;
+};
+
+function mediaUploadSessionSecret() {
+  const configured = process.env.MEDIA_UPLOAD_SESSION_SECRET || '';
+  if (configured || process.env.NODE_ENV !== 'development') return configured;
+
+  // Local QR links still need unguessable capabilities. Keep one ephemeral key
+  // across Nuxt HMR reloads; deployed builds must always supply the real secret.
+  const state = globalThis as DevelopmentSecretState;
+  if (!state.__allMyDaysMediaUploadSessionSecret) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    state.__allMyDaysMediaUploadSessionSecret = Buffer.from(bytes).toString('base64url');
+  }
+  return state.__allMyDaysMediaUploadSessionSecret;
+}
 
 export type JournalMediaUploadSession = {
   userId: string;
@@ -52,16 +72,12 @@ type CompactMediaUploadSession = CompactJournalMediaUploadSession | CompactStory
 
 const PACKED_TOKEN_DELIMITER = '~';
 
-function encodeBase64UrlUtf8(value: string) {
-  return Buffer.from(value, 'utf8').toString('base64url');
-}
-
 function decodeBase64UrlUtf8(value: string) {
   return Buffer.from(value, 'base64url').toString('utf8');
 }
 
 async function signPayload(payload: string, bytes?: number) {
-  const secret = process.env.MEDIA_UPLOAD_SESSION_SECRET || '';
+  const secret = mediaUploadSessionSecret();
   if (secret.length < 32) {
     throw createError({ statusCode: 503, statusMessage: 'Phone media upload is not configured' });
   }
@@ -105,9 +121,10 @@ function encodePackedTokenPayload(parts: string[]) {
 
 function decodePackedSession(payload: string, now: number): MediaUploadSession | null {
   const parts = payload.split(PACKED_TOKEN_DELIMITER);
-  if (parts[0] !== String(MEDIA_UPLOAD_VERSION)) return null;
+  const packedVersion = Number(parts[0]);
+  if (packedVersion !== MEDIA_UPLOAD_VERSION && packedVersion !== MEDIA_UPLOAD_METADATA_FREE_VERSION) return null;
 
-  if (parts[1] === 'j') {
+  if (parts[1] === 'j' && packedVersion === MEDIA_UPLOAD_VERSION) {
     const [, , userId, dayDate, maxDayDate, expiresAtRaw] = parts;
     if (parts.length !== 6) return null;
     if (!userId || !dayDate || !maxDayDate || !expiresAtRaw) return null;
@@ -126,6 +143,23 @@ function decodePackedSession(payload: string, now: number): MediaUploadSession |
   }
 
   if (parts[1] === 'd') {
+    if (packedVersion === MEDIA_UPLOAD_METADATA_FREE_VERSION) {
+      if (parts.length !== 7) return null;
+      const [, , userId, draftId, targetKindRaw, targetIdRaw, expiresAtRaw] = parts;
+      if (!userId || !draftId || !expiresAtRaw || !/^[A-Za-z0-9_-]{8,96}$/.test(draftId)) return null;
+      if (targetKindRaw !== 'm' && targetKindRaw !== 'p' && targetKindRaw !== '-') return null;
+      const expiresAt = parseCompactExpirySeconds(expiresAtRaw);
+      if (!expiresAt || expiresAt <= now) return null;
+      return {
+        userId,
+        scope: 'story-event-draft',
+        draftId,
+        targetKind: targetKindRaw === 'p' ? 'phase' : targetKindRaw === 'm' ? 'memory' : undefined,
+        targetId: targetIdRaw && targetIdRaw !== '-' ? targetIdRaw : undefined,
+        expiresAt,
+        version: MEDIA_UPLOAD_METADATA_FREE_VERSION
+      };
+    }
     if (parts.length !== 6 && parts.length !== 7 && parts.length !== 8) return null;
     const [, , userId, draftId, targetKindRaw] = parts;
     const targetTitleRaw = parts.length >= 7 ? parts[5] : undefined;
@@ -175,15 +209,13 @@ export async function createStoryEventDraftMediaUploadSession(
 ) {
   const expiresAt = now + MEDIA_UPLOAD_TTL_MS;
   const targetKind = opts.targetKind === 'phase' ? 'p' : opts.targetKind === 'memory' ? 'm' : undefined;
-  const targetTitle = opts.targetTitle?.trim() ? encodeBase64UrlUtf8(opts.targetTitle.trim()) : undefined;
   const targetId = opts.targetId?.trim() || undefined;
   const payload = encodePackedTokenPayload([
-    String(MEDIA_UPLOAD_VERSION),
+    String(MEDIA_UPLOAD_METADATA_FREE_VERSION),
     'd',
     userId,
     draftId,
     targetKind ?? '-',
-    targetTitle ?? '-',
     targetId ?? '-',
     compactExpirySeconds(expiresAt)
   ]);
@@ -273,14 +305,26 @@ export async function verifyMediaUploadToken(token: string | null | undefined, n
   }
 }
 
-export async function requireValidMediaUploadToken(token: string | null | undefined, now = Date.now()): Promise<MediaUploadSession> {
+export async function requireValidMediaUploadToken(
+  token: string | null | undefined,
+  event?: H3Event,
+  now = Date.now()
+): Promise<MediaUploadSession> {
   const session = await verifyMediaUploadToken(token, now);
   if (!session) {
+    if (event) await enforceBurstRateLimit(event, 'qr-invalid');
     throw createError({ statusCode: 410, statusMessage: 'Upload link expired or invalid' });
   }
   const lifecycle = await getAccountLifecycle(session.userId);
   if (!lifecycle || lifecycle.state !== 'active') {
+    if (event) await enforceBurstRateLimit(event, 'qr-invalid');
     throw createError({ statusCode: 410, statusMessage: 'Upload link expired or invalid' });
+  }
+  const method = String(event?.node.req.method || 'GET').toUpperCase();
+  if (event && !['GET', 'HEAD', 'DELETE'].includes(method)) {
+    await enforceBurstRateLimit(event, 'upload', session.userId);
+    await enforceBurstRateLimit(event, 'upload', `capability:${token || ''}`);
+    (event.context as any).__uploadBurstAccount = session.userId;
   }
   return session;
 }

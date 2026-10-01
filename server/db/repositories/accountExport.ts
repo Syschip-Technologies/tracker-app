@@ -65,7 +65,7 @@ async function* exportRows(userId: string, section: ExportSection) {
  */
 export async function* accountExportChunks(userId: string, exportedAt = new Date().toISOString()) {
   const preferences = await fetchUserPreferences(userId);
-  yield JSON.stringify({ version: 3, exportedAt, consistency: 'live-paginated',
+  yield JSON.stringify({ version: 4, exportedAt, consistency: 'live-paginated',
     mediaDownload: 'Authenticated GET downloadPath on the app API origin; cookie or Bearer session required. Originals are not embedded.',
     preferences: preferences?.prefs ?? {} }).slice(0, -1);
   for (const section of SECTIONS) {

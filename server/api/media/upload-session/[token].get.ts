@@ -1,12 +1,12 @@
 import { disableCache } from '~~/server/utils/auth';
 import { listMediaForDay } from '~~/server/db/repositories/media';
-import { listMediaForEvent, listMediaForEventDraft, listMediaForPhase } from '~~/server/db/repositories/story';
+import { getStoryMediaTargetTitle, listMediaForEvent, listMediaForEventDraft, listMediaForPhase } from '~~/server/db/repositories/story';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media';
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
 
   disableCache(event);
   if (session.scope === 'journal') {
@@ -31,23 +31,26 @@ export default defineEventHandler(async (event) => {
 
   const targetKind = session.targetKind ?? 'memory';
   const targetId = session.targetId ?? null;
-  const [draftItems, targetItems] = await Promise.all([
+  const [draftItems, targetItems, targetTitle] = await Promise.all([
     listMediaForEventDraft(session.userId, session.draftId),
     targetId
       ? targetKind === 'phase'
         ? listMediaForPhase(session.userId, targetId)
         : listMediaForEvent(session.userId, targetId)
-      : Promise.resolve(null)
+      : Promise.resolve(null),
+    targetId ? getStoryMediaTargetTitle(session.userId, targetKind, targetId) : Promise.resolve(null)
   ]);
 
   return {
     scope: session.scope,
     draftId: session.draftId,
     targetKind,
-    targetTitle: session.targetTitle ?? null,
+    targetTitle,
     targetId,
     draftItems,
     targetItems,
+    maxItems: MAX_DAY_MEDIA_ITEMS,
+    remainingItems: Math.max(0, MAX_DAY_MEDIA_ITEMS - draftItems.length - (targetItems?.length ?? 0)),
     expiresAt: session.expiresAt,
     uploadPrefix: `users/${session.userId}/media`
   };

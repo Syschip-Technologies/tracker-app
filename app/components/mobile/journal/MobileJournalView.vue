@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
+import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
 import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
-import { startOfWeekKeyUTC } from '~~/lib/domain/weekStart'
+import { startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart'
 import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalMonth } from '~/types/mobileJournal'
 import type { JournalSearchResult } from '~/composables/useJournalSearch'
+import { journalCalendarDayTintStyle, journalSwatchColorValue } from '~/utils/journalUi'
 
 const props = defineProps<{
   ready: boolean
@@ -19,6 +22,7 @@ const props = defineProps<{
   calendarMonths: MobileJournalMonth[]
   listDays: MobileJournalDay[]
   entries: Record<string, DayEntry>
+  exampleEntry?: DayEntry | null
   statusSeries: JournalStatusSeries[]
   tags: JournalTag[]
   today: string
@@ -37,7 +41,32 @@ const emit = defineEmits<{
   'update:view': [value: JournalMobileView]
   'update:sortOrder': [value: JournalSortOrder]
   dismissEntry: []
+  openExample: []
+  createEntry: []
+  dismissExample: []
 }>()
+
+const { mobileJournalCardStatusColoringMode: journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
+const showExampleStatusDots = computed(() => journalCardStatusColoringMode.value === 'dots')
+const exampleStatusDots = computed(() => getJournalMetadataItems({
+  color: props.exampleEntry?.color,
+  statusSeries: props.statusSeries,
+  tags: [],
+  statusSelections: props.exampleEntry?.statusSelections,
+  tagIds: []
+}).filter(item => item.kind === 'status'))
+const exampleCalendarCellStyle = computed(() => {
+  if (!props.exampleEntry || journalCardStatusColoringMode.value !== 'tint') return undefined
+  const status = resolveJournalStatusTint({
+    color: props.exampleEntry.color,
+    statusSeries: props.statusSeries,
+    statusSelections: props.exampleEntry.statusSelections,
+    preferredSeriesId: journalCardTintStatusSeriesId.value
+  })
+  return status?.swatch
+    ? journalCalendarDayTintStyle(status.swatch, props.exampleEntry.date === props.today)
+    : undefined
+})
 
 const goToDayInitialDate = computed(() => {
   if (props.view === 'list' && props.currentMonth) return `${props.currentMonth.key}-01`
@@ -47,6 +76,11 @@ const goToDayInitialDate = computed(() => {
     ? props.today
     : `${visibleYear}-01-01`
 })
+
+const exampleDateLabel = computed(() => props.exampleEntry
+  ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(`${props.exampleEntry.date}T12:00:00Z`))
+  : '')
 
 const {
   ready: monthDisclosureReady,
@@ -62,7 +96,13 @@ const handlePageClick = (event: MouseEvent) => {
   emit('dismissEntry')
 }
 
-const weekGroups = computed(() => {
+type WeekGroup = {
+  key: string
+  days: MobileJournalDay[]
+  slots: Array<MobileJournalDay | null>
+}
+
+const weekGroups = computed<WeekGroup[]>(() => {
   const groups: MobileJournalDay[][] = []
   let activeWeek = ''
   for (const day of props.listDays) {
@@ -73,7 +113,21 @@ const weekGroups = computed(() => {
     }
     groups.at(-1)?.push(day)
   }
-  return groups
+
+  return groups.map((days) => {
+    const slots: Array<MobileJournalDay | null> = [null, null, null, null, null, null, null]
+    for (const day of days) {
+      const colIndex = weekdayIndexUTC(day.dateKey, props.weekStartsOn)
+      if (colIndex >= 0 && colIndex < 7) {
+        slots[colIndex] = day
+      }
+    }
+    return {
+      key: days[0]?.dateKey || activeWeek,
+      days,
+      slots
+    }
+  })
 })
 
 const hasExpandedDayContent = (entry: DayEntry | null) => {
@@ -88,9 +142,22 @@ const hasExpandedDayContent = (entry: DayEntry | null) => {
     || (entry.mediaCount ?? 0) > 0
 }
 
-const isCompactWeek = (week: MobileJournalDay[]) => (
-  week.length > 0 && week.every(day => !hasExpandedDayContent(day.entry))
+const isCompactWeek = (days: MobileJournalDay[]) => (
+  days.length > 0 && days.every(day => !hasExpandedDayContent(day.entry))
 )
+
+const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: number) => {
+  const populatedIndexes = slots.reduce<number[]>((result, day, slotIndex) => {
+    if (day) result.push(slotIndex)
+    return result
+  }, [])
+  const firstIndex = populatedIndexes[0]
+  const lastIndex = populatedIndexes.at(-1)
+  return typeof firstIndex === 'number'
+    && typeof lastIndex === 'number'
+    && index >= firstIndex
+    && index < lastIndex
+}
 </script>
 
 <template>
@@ -117,6 +184,52 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
     </div>
 
     <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading || !monthDisclosureReady">
+      <div v-if="props.exampleEntry && props.view === 'list' && props.currentMonth?.key === props.exampleEntry.date.slice(0, 7)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" placement="internal-header" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
+        <MobileJournalDayRow
+          :date-key="props.exampleEntry.date"
+          :entry="props.exampleEntry"
+          :status-series="props.statusSeries"
+          :tags="props.tags"
+          :today="props.today"
+          label="Explore the example journal entry"
+          @open="emit('openExample')"
+        />
+      </div>
+      <div v-if="props.exampleEntry && props.view === 'calendar' && props.calendarMonths.some(month => month.isCurrent)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" placement="internal-header" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
+        <button
+          type="button"
+          data-journal-day
+          class="flex min-h-16 w-full items-center justify-center py-2 active:bg-[color:var(--mobile-ledger-field)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          :aria-label="`Explore example journal entry for ${exampleDateLabel}`"
+          @click="emit('openExample')"
+        >
+          <span
+            class="relative flex size-11 flex-col items-center justify-center gap-0.5 rounded-md font-display text-xs font-bold text-[color:var(--mobile-ledger-heading)]"
+            :class="props.exampleEntry.date === props.today ? 'border-2 border-primary' : 'border border-[color:var(--mobile-ledger-border)]'"
+            :style="exampleCalendarCellStyle"
+            aria-hidden="true"
+          >
+            <span
+              v-if="showExampleStatusDots && exampleStatusDots.length"
+              class="pointer-events-none absolute right-1 top-1 flex items-center gap-px"
+            >
+              <span
+                v-for="item in exampleStatusDots.slice(0, 3)"
+                :key="item.id"
+                class="size-1 rounded-full"
+                :style="{ backgroundColor: journalSwatchColorValue(item.swatch) }"
+              />
+            </span>
+            <span class="leading-none">{{ Number(props.exampleEntry.date.slice(-2)) }}</span>
+            <span class="flex items-center gap-0.5 text-[color:var(--mobile-ledger-muted)]">
+              <UIcon :name="appIcons.media" class="size-2.5" />
+              <UIcon :name="appIcons.journalEntry" class="size-2.5" />
+            </span>
+          </span>
+        </button>
+      </div>
       <div v-if="props.periodLoading || (props.view === 'calendar' && !monthDisclosureReady)" class="space-y-4" role="status" aria-live="polite">
         <span class="sr-only">Loading {{ props.periodLabel }}</span>
         <template v-if="props.view === 'calendar'">
@@ -134,30 +247,33 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
       <template v-else-if="props.view === 'list'">
         <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
         <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
-          <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
-            <div v-if="isCompactWeek(week)" class="flex items-stretch">
-              <MobileJournalDayRow
-                v-for="day in week"
-                :key="day.dateKey"
-                compact
-                :date-key="day.dateKey"
-                :entry="day.entry"
-                :status-series="props.statusSeries"
-                :tags="props.tags"
-                :today="props.today"
-                @open="emit('open', $event)"
-              />
+          <div v-for="week in weekGroups" :key="week.key" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+            <div v-if="isCompactWeek(week.days)" class="grid grid-cols-7 items-stretch">
+              <template v-for="(day, slotIndex) in week.slots" :key="day?.dateKey || `slot-${slotIndex}`">
+                <MobileJournalDayRow
+                  v-if="day"
+                  compact
+                  :date-key="day.dateKey"
+                  :entry="day.entry"
+                  :status-series="props.statusSeries"
+                  :tags="props.tags"
+                  :today="props.today"
+                  :compact-divider="hasCompactWeekDivider(week.slots, slotIndex)"
+                  @open="emit('open', $event)"
+                />
+                <div v-else class="min-h-14" aria-hidden="true" />
+              </template>
             </div>
             <template v-else>
               <MobileJournalDayRow
-                v-for="(day, index) in week"
+                v-for="(day, index) in week.days"
                 :key="day.dateKey"
                 :date-key="day.dateKey"
                 :entry="day.entry"
                 :status-series="props.statusSeries"
                 :tags="props.tags"
                 :today="props.today"
-                :class="index < week.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
+                :class="index < week.days.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
                 @open="emit('open', $event)"
               />
             </template>

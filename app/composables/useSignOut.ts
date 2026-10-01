@@ -41,8 +41,8 @@ const clearClientAuthState = () => {
     for (const key of keysToRemove) {
       localStorage.removeItem(key)
     }
-  } catch (error) {
-    console.warn('Failed to clear local auth cache', error)
+  } catch {
+    console.warn('[signout] auth_cache_clear_failed')
   }
 }
 
@@ -72,8 +72,8 @@ const cleanupNativeSignOutState = async (
 
   try {
     await withTimeout(native.revokeDeviceToken(authorizationToken), NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS)
-  } catch (error) {
-    console.warn('[native] sign-out cleanup did not finish before redirect', error)
+  } catch {
+    console.warn('[signout] native_cleanup_timeout')
   }
 }
 
@@ -83,7 +83,9 @@ export const useSignOut = () => {
   const router = useRouter()
   const native = useNativeCapabilities()
 
-  const signingOut = ref(false)
+  // App-wide so the protected shell can remain mounted between local session
+  // clearing and the final route transition.
+  const signingOut = useState<boolean>('auth.signing-out', () => false)
 
   const redirectToLogin = async () => {
     const target = isCapacitorNativeRuntime() ? '/native-launch' : '/login'
@@ -153,27 +155,20 @@ export const useSignOut = () => {
         await Promise.race([revoke, timeout])
       } catch (err: any) {
         if (!handleExpectedError(err) && !isAbortAuthError(err)) {
-          console.warn('Global sign-out error (ignored):', err?.message || err)
+          console.warn('[signout] global_signout_failed')
         }
       }
 
       clearClientAuthState()
       void nativeCleanup
 
-      toast.add({
-        title: 'Signed out successfully',
-        description: 'You have been signed out of your account',
-        color: 'success',
-        icon: 'i-lucide-check-circle',
-      })
-
       await redirectToLogin()
       return 'success'
-    } catch (error: any) {
-      console.error('Sign out failed', error)
+    } catch {
+      console.error('[signout] request_failed')
       toast.add({
         title: 'Sign out failed',
-        description: error?.message ?? 'Failed to sign out. Please try again.',
+        description: 'Failed to sign out. Please try again.',
         color: 'error',
         icon: 'i-lucide-x-circle',
       })

@@ -2,6 +2,7 @@
 import type { DayEntry } from '~~/lib/domain/appData';
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal';
 import { journalSwatchColorValue } from '~~/app/utils/journalUi';
+import { appIcons } from '~/utils/appIcons';
 
 const props = defineProps<{
   dateKey: string;
@@ -19,6 +20,7 @@ const props = defineProps<{
   maxLines?: number;
   calculatedWidth?: number;
   example?: boolean;
+  exampleGuideAlign?: 'start' | 'center' | 'end';
 }>();
 
 const emit = defineEmits<{
@@ -96,7 +98,7 @@ const measureHeaderText = (() => {
   return (value: string) => {
     const ctx = ensureContext();
     if (!ctx) {
-      return value.length * 7; // fallback approximation for SSR
+      return value.length * 7; // fallback estimate for SSR
     }
     ctx.font = '12px Outfit, sans-serif';
     return ctx.measureText(value).width;
@@ -155,7 +157,7 @@ const defaultFontSize = 14; // px (matches useTextWidth fontSize)
 const defaultLineHeight = 1.5;
 const contentLinesDefault = 2;
 const contentHeightDefault = contentLinesDefault * defaultFontSize * defaultLineHeight; // px
-const headerArea = 28; // approximate header height (day number + weekday)
+const headerArea = 28; // estimated header height (day number + weekday)
 const verticalPadding = 24; // padding inside card
 
 const fillMinHeight = Math.round(contentHeightDefault + headerArea + verticalPadding);
@@ -255,23 +257,26 @@ const handleClick = () => {
   >
     <div
       v-if="hasMediaPreview"
-      class="pointer-events-none absolute -inset-px overflow-hidden bg-neutral-100 dark:bg-neutral-900"
-      :class="props.example ? 'rounded-md group-hover:rounded-b-none group-focus-within:rounded-b-none' : 'rounded-md'"
+      class="pointer-events-none absolute -inset-px overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900"
     >
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
+        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out dark:opacity-[0.4]"
+        :class="props.example ? '' : 'group-hover:opacity-100'"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
-      <div class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out group-hover:opacity-0 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
+      <div
+        class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out dark:from-black/46 dark:via-black/38 dark:to-black/56"
+        :class="props.example ? '' : 'group-hover:opacity-0'"
+      />
     </div>
 
     <div
       :class="[
         'relative z-[1] transition-opacity duration-200 ease-out',
-        hasMediaPreview ? 'group-hover:opacity-0' : ''
+        hasMediaPreview && !props.example ? 'group-hover:opacity-0' : ''
       ]"
     >
     <!-- Card header -->
@@ -280,7 +285,7 @@ const handleClick = () => {
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots v-if="visibleMetadataItems.length > 0" :items="visibleMetadataItems" />
           <span v-if="hasJournalEntry" class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">
-            <UIcon name="hugeicons:content-writing" class="flex h-full" />
+            <UIcon :name="appIcons.journalEntry" class="flex h-full" />
           </span>
         </div>
       </div>
@@ -298,36 +303,19 @@ const handleClick = () => {
 
     <div
       v-if="props.example"
-      class="pointer-events-none absolute -left-px -right-px top-full z-40 box-border opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      class="pointer-events-none absolute top-full z-40 mt-2 box-border w-[min(16rem,calc(100vw-2rem))] opacity-0 transition-opacity duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      :class="props.exampleGuideAlign === 'end' ? 'right-0' : props.exampleGuideAlign === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'"
       @click.stop
     >
-      <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-3 shadow-lg">
-        <p class="text-left text-sm leading-relaxed text-toned">
-          Example journal entry. Click to explore media and long-form writing.
-        </p>
-        <div class="my-2.5 h-px bg-[color:var(--ui-border)]" />
-        <div class="flex flex-wrap justify-center gap-2">
-          <AppButton
-            label="Add Today's Entry"
-            size="xs"
-            @click.stop="emit('addTodayEntry')"
-          />
-          <AppButton
-            tone="example"
-            label="Hide Example"
-            size="xs"
-            @click.stop="emit('clearExample')"
-          />
-        </div>
-      </div>
+      <ExampleGuide
+        label="Example journal entry"
+        description="Explore media and long-form writing."
+        action-label="Write today"
+        placement="standalone"
+        dismissible
+        @create="emit('addTodayEntry')"
+        @dismiss="emit('clearExample')"
+      />
     </div>
   </div>
 </template>
-
-<style scoped>
-.journal-card--example:hover,
-.journal-card--example:focus-within {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-</style>

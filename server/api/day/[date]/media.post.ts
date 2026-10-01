@@ -13,6 +13,7 @@ import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 import { inspectOwnedMediaObjects } from '~~/server/utils/mediaFormatValidation';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 import { recordRetentionActivityAfterCommit } from '~~/server/db/repositories/retentionActivity';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 const BodySchema = z.object({
   mediaId: z.string().min(1),
@@ -33,6 +34,7 @@ const BodySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
+  await enforceBurstRateLimit(event, 'upload', userId);
   const date = getRouterParam(event, 'date');
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid date' });
@@ -101,7 +103,7 @@ export default defineEventHandler(async (event) => {
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
-  invalidateHomeResurfacingCache(userId);
+  await invalidateHomeResurfacingCache(userId);
   disableCache(event);
   event.node.res.statusCode = 201;
 

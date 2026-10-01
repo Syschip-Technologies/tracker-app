@@ -131,7 +131,7 @@ const handleDelete = () => {
         <template #header>
           <div class="flex items-center justify-between">
             <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Plan' : 'New Plan' }}</h3>
-            <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
+            <UButton icon="i-lucide-x" variant="ghost" color="error" size="sm" class="web-close-x" aria-label="Close plan editor" @click="open = false" />
           </div>
         </template>
 

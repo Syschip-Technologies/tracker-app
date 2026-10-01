@@ -1,17 +1,14 @@
 export type StoryExtractionModelProfile = {
   model: string;
-  thinkingConfig?: { thinkingBudget?: number; thinkingLevel?: 'low' | 'medium' | 'high' };
+  thinkingConfig?: { thinkingLevel?: 'low' | 'medium' | 'high' };
   maxOutputTokens: number;
 };
 
+export const STORY_EXTRACTION_DEFAULT_MODEL = 'gemini-3.8-flash';
+
 export const STORY_EXTRACTION_MODEL_PROFILES: Record<string, StoryExtractionModelProfile> = {
-  'gemini-2.5-flash': {
-    model: 'gemini-2.5-flash',
-    thinkingConfig: { thinkingBudget: 0 },
-    maxOutputTokens: 8192
-  },
-  'gemini-3.8-flash': {
-    model: 'gemini-3.8-flash',
+  [STORY_EXTRACTION_DEFAULT_MODEL]: {
+    model: STORY_EXTRACTION_DEFAULT_MODEL,
     thinkingConfig: { thinkingLevel: 'low' },
     maxOutputTokens: 8192
   }
@@ -28,9 +25,9 @@ export function parseConfigBoolean(value: unknown): boolean {
 
 export function resolveStoryIngestionConfig(raw?: Record<string, unknown>) {
   const timeout = 90_000;
-  const requestedModel = String(raw?.model ?? 'gemini-2.5-flash').trim();
+  const requestedModel = String(raw?.model ?? STORY_EXTRACTION_DEFAULT_MODEL).trim();
   const matchedProfile = STORY_EXTRACTION_MODEL_PROFILES[requestedModel];
-  const profile = matchedProfile ?? STORY_EXTRACTION_MODEL_PROFILES['gemini-2.5-flash'];
+  const profile = matchedProfile ?? STORY_EXTRACTION_MODEL_PROFILES[STORY_EXTRACTION_DEFAULT_MODEL];
   const apiKey = String(raw?.geminiApiKey ?? '').trim();
   const boundedInteger = (value: unknown, fallback: number, minimum: number, maximum: number) => {
     const parsed = Number(value);
@@ -39,6 +36,7 @@ export function resolveStoryIngestionConfig(raw?: Record<string, unknown>) {
   const userDailyAttempts = boundedInteger(raw?.userDailyAttempts, 3, 1, 20);
   const globalDailyAttempts = boundedInteger(raw?.globalDailyAttempts, 100, userDailyAttempts, 10_000);
   const enabled = parseConfigBoolean(raw?.enabled)
+    && (!parseConfigBoolean(raw?.requireProviderPolicyAttestation) || parseConfigBoolean(raw?.providerPolicyAttested))
     && apiKey.length > 0
     && matchedProfile !== undefined
     && profile.model.length > 0

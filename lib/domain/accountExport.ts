@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const ACCOUNT_EXPORT_FORMAT = 'all-my-days-export' as const;
-export const ACCOUNT_EXPORT_SCHEMA_VERSION = 3 as const;
+export const ACCOUNT_EXPORT_SCHEMA_VERSION = 4 as const;
 export const ACCOUNT_EXPORT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const nullableString = z.string().nullable();
@@ -75,6 +75,9 @@ export const exportHabitEntrySchema = z.object({
 export const exportHabitBaseSchema = z.object({
   id: z.string(), title: z.string(), description: nullableString, startDate: date,
   endDate: date.nullable(), completedAt: nullableString, archivedAt: nullableString,
+  archivePeriods: z.array(z.object({
+    startedAt: timestamp, startDate: date, endedAt: timestamp.nullable(), endDate: date.nullable()
+  }).strict()).optional(),
   missedEntryMode: z.enum(['neutral', 'not-done']), order: z.number().int(), currentConfigId: nullableString,
   createdAt: timestamp, updatedAt: timestamp
 }).strict();
@@ -84,21 +87,17 @@ export const exportHabitSchema = exportHabitBaseSchema.extend({
   entries: z.array(exportHabitEntrySchema)
 }).strict();
 
-const storyDateFields = {
-  precision: z.enum(['day', 'month', 'year']),
-  approximate: z.boolean()
-};
+const storyDatePrecision = z.enum(['day', 'month']);
 export const exportStoryPhaseSchema = z.object({
   id: z.string(), title: z.string(), description: nullableString, startDate: date,
-  startDatePrecision: storyDateFields.precision, startDateApproximate: storyDateFields.approximate,
-  endDate: date.nullable(), endDatePrecision: storyDateFields.precision.nullable(),
-  endDateApproximate: storyDateFields.approximate, categoryId: nullableString,
+  startDatePrecision: storyDatePrecision,
+  endDate: date.nullable(), endDatePrecision: storyDatePrecision.nullable(), categoryId: nullableString,
   categoryUnresolved: z.boolean(), color: z.string(), order: z.number().int(), mediaIds: z.array(z.string()),
   createdAt: timestamp, updatedAt: timestamp
 }).strict();
 export const exportStoryEventSchema = z.object({
   id: z.string(), title: z.string(), description: nullableString, date,
-  datePrecision: storyDateFields.precision, dateApproximate: storyDateFields.approximate,
+  datePrecision: storyDatePrecision,
   categoryId: nullableString, categoryUnresolved: z.boolean(), legacyCategory: nullableString, color: nullableString,
   phaseId: nullableString, mediaIds: z.array(z.string()), createdAt: timestamp, updatedAt: timestamp
 }).strict();
@@ -177,6 +176,22 @@ export const accountExportDataSchema = z.object({
     storyBirthDate: date.nullable(),
     storyLifeExpectancyYears: z.number().int()
   }).strict(),
+  privacy: z.object({
+    optionalUsageAnalytics: z.object({
+      state: z.enum(['unknown', 'allowed', 'denied']),
+      revision: z.number().int().nonnegative(),
+      decidedAt: timestamp.nullable(),
+      source: z.enum(['account', 'anonymous']).nullable()
+    }).strict(),
+    activationMeasurement: z.object({
+      version: z.literal(1), observedFromAt: timestamp, verifiedSignupAt: timestamp.nullable(),
+      cohortEligible: z.boolean(), signupEmittedAt: timestamp.nullable(), storyThresholdAt: timestamp.nullable(),
+      qualifyingActionAt: timestamp.nullable(), storyViewedAt: timestamp.nullable(), activatedAt: timestamp.nullable(),
+      acquisition: z.object({
+        source: nullableString, medium: nullableString, campaign: nullableString
+      }).strict()
+    }).strict().nullable()
+  }).strict().optional(),
   settings: exportSettingsSchema,
   metadata: z.object({
     journalStatusGroups: z.array(journalStatusMetadataSchema),

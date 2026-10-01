@@ -1,6 +1,6 @@
 # All My Days export format v2 (historical)
 
-Current exports use [version 3](account-export-v3.md). This document describes previously generated archives.
+Current exports use [version 4](account-export-v4.md). This document describes previously generated archives.
 
 An All My Days export is a private ZIP archive named `AllMyDays-Export-YYYY-MM-DD.zip`. Version 2 is a stable product contract, not a database dump:
 
@@ -31,6 +31,7 @@ The manifest names `data.json`, `journal.md` and `media/`, records saved-domain 
 The root contains:
 
 - `profile`: user-created display name and My Story life-span inputs.
+- `privacy` (optional for forward compatibility): the account's optional-usage-analytics decision and revision plus bounded `activation_v1` observation timestamps, eligibility and allowlisted acquisition codes when present. It contains no journal/Story content, URLs, email, device identifiers or vendor payloads. The preference is exported for portability but is not imported through the generic settings/snapshot contract, so an older archive cannot grant consent or overwrite a newer refusal.
 - `settings`: portable appearance, journal, habit, My Story and reminder settings. Device registrations, billing state and analytics preferences are not included.
 - `weeklyReflections`: user-saved Weekly Review note, selected source reference, completed-week range, timezone, revision and timestamps. Review views and computed review content are excluded.
 - `metadata`: journal status groups/options, journal tags and My Story categories, including disabled user-created definitions.
@@ -39,7 +40,7 @@ The root contains:
 - `story`: phases, events and plans, including date precision/approximation, open-ended dates, categories and media relationships.
 - `media`: one record per saved media object referenced by journal or My Story content, with its archive path, original filename when known, MIME type, byte length, dimensions/duration when known, creation time, relationship links and fidelity marker.
 
-The v2 producer schema is preserved in Git history. The current executable schema describes v3 and must not be used to validate historical v2 archives. Unknown persistence fields, internal table names, auth/provider identifiers, billing projections, drafts, queues, caches and telemetry are never part of v2.
+The v2 producer schema is preserved in Git history. The current executable schema describes v4 and must not be used to validate historical v2 archives. Unknown persistence fields, internal table names, auth/provider identifiers, billing projections, drafts, queues, caches and telemetry are never part of v2.
 
 ## Media and fidelity
 

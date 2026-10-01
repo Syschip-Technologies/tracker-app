@@ -34,7 +34,7 @@ const BodySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
   const parsed = BodySchema.parse(await readBoundedJsonBody(event, 32 * 1024, 'Media attachment request is too large'));
   const requestedDayDate = parsed.dayDate || (session.scope === 'journal' ? session.dayDate : '');
 
@@ -109,7 +109,7 @@ export default defineEventHandler(async (event) => {
       await attachMediaToDay(session.userId, requestedDayDate, mediaInput);
       invalidateAppDataCache(session.userId);
       invalidateJournalMetaCache(session.userId);
-      invalidateHomeResurfacingCache(session.userId);
+      await invalidateHomeResurfacingCache(session.userId);
     }
   } catch (error) {
     await cleanupUploads();

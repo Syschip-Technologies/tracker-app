@@ -4,7 +4,7 @@ Status: Implementation reviewed and corrected; focused checks passed; external r
 Owner: One worker, implemented in the ordered stages below
 Baseline: Root repository inspected 2026-09-12; extends the existing T0029 reminder foundation and T0030 account-data lifecycle.
 
-Scope update (2026-09-30): Weekly Review is excluded from T0031. Its requirements and acceptance criteria below (and in Part 2) are superseded. Its UI, APIs, notification category/routing, persistence, export fields, and analytics have been removed. Migration `0041_remove_weekly_review.sql` cleans existing installations; exports now use v3. The remaining notifications, resurfacing, and reactivation scope is unchanged.
+Scope update (2026-09-30; migration numbering reconciled 2026-10-01): Weekly Review is excluded from T0031. Its requirements and acceptance criteria below (and in Part 2) are superseded. Its UI, APIs, notification category/routing, persistence, export fields, and analytics have been removed. Migration `0043_remove_weekly_review.sql` cleans existing installations after `0041_habit_archive_periods.sql` and `0042_scheduled_work_indexes.sql`; exports now use v4. Staging already has 0041/0042 effects; do not replay 0042. The removal migration remains unapplied pending a coordinated deployment pause. The remaining notifications, resurfacing, and reactivation scope is unchanged.
 
 ## Review continuation
 

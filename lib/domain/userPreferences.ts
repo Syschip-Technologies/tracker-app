@@ -31,9 +31,27 @@ export const titleFontSchema = z.preprocess(
   coerceFont,
   z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree', 'inter', 'geist'])
 );
+export const journalFontSchema = z.enum([
+  'source-sans-3',
+  'ibm-plex-sans',
+  'inter',
+  'outfit',
+  'figtree',
+  'geist',
+  'calibri',
+  'arial',
+  'georgia',
+  'times-new-roman'
+]);
+export const JOURNAL_FONT_SIZE_MIN = 10;
+export const JOURNAL_FONT_SIZE_MAX = 24;
+export const JOURNAL_FONT_SIZE_WEB_DEFAULT = 16;
+export const JOURNAL_FONT_SIZE_MOBILE_DEFAULT = 16;
+export const journalFontSizeSchema = z.number().int().min(JOURNAL_FONT_SIZE_MIN).max(JOURNAL_FONT_SIZE_MAX);
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
 export const journalCardStatusColoringModeSchema = z.enum(JOURNAL_CARD_STATUS_COLORING_MODES);
+export const mobileJournalCardStatusColoringModeSchema = z.enum(['dots', 'tint', 'none']);
 export const storyDescriptionDisplayModeSchema = z.enum(['both', 'events', 'phases', 'neither']);
 export const storyCardAccentModeSchema = z.enum(['dots', 'tint', 'none']);
 export const mobileStoryProgressModeSchema = z.enum(['life', 'year', 'none']);
@@ -161,10 +179,10 @@ const userPreferencesShape = z.object({
   displayName: displayNameSchema,
   journalLayout: journalLayoutSchema.default('calendar'),
   journalMobileView: journalMobileViewSchema.default('list'),
-  journalListSortOrder: journalSortOrderSchema.default('desc'),
-  journalCalendarSortOrder: journalSortOrderSchema.default('desc'),
+  journalListSortOrder: journalSortOrderSchema.default('asc'),
+  journalCalendarSortOrder: journalSortOrderSchema.default('asc'),
   // Kept for older clients; current mobile clients store an order per view.
-  journalSortOrder: journalSortOrderSchema.default('desc'),
+  journalSortOrder: journalSortOrderSchema.default('asc'),
   journalCurrentMonthSummaryOpen: z.boolean().default(true),
   mode: viewModeSchema.default('recent'),
   showMonthFlowWeekSeparator: z.boolean().default(false),
@@ -179,7 +197,7 @@ const userPreferencesShape = z.object({
   storyBirthDate: dateKeySchema.nullable().default(null),
   storyTimeZone: z.string().min(1).max(64).nullable().default(null),
   storyShowStats: z.boolean().default(true),
-  mobileStoryProgressMode: mobileStoryProgressModeSchema.default('life'),
+  mobileStoryProgressMode: mobileStoryProgressModeSchema.default('none'),
   storyLifeExpectancyYears: z.number().int().min(40).max(130).default(80),
   storyDescriptionDisplayMode: storyDescriptionDisplayModeSchema.default('both'),
   storyCardAccentMode: storyCardAccentModeSchema.default('tint'),
@@ -187,9 +205,12 @@ const userPreferencesShape = z.object({
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
+  journalFont: journalFontSchema.default('source-sans-3'),
+  journalFontSizeWeb: journalFontSizeSchema.default(JOURNAL_FONT_SIZE_WEB_DEFAULT),
+  journalFontSizeMobile: journalFontSizeSchema.default(JOURNAL_FONT_SIZE_MOBILE_DEFAULT),
   neutralPalette: neutralPaletteSchema.default('neutral'),
   journalCardStatusColoringMode: journalCardStatusColoringModeSchema.default('dots'),
-  mobileJournalCardStatusColoringMode: z.enum(['dots', 'tint', 'none']).default('tint'),
+  mobileJournalCardStatusColoringMode: mobileJournalCardStatusColoringModeSchema.default('tint'),
   journalCardTintStatusSeriesId: z.string().min(1).max(48).nullable().default(JOURNAL_MOOD_SERIES_ID),
   journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
   journalTags: z.array(journalTagSchema).default(createDefaultJournalTags()),
@@ -241,6 +262,8 @@ export type JournalMobileView = z.infer<typeof journalMobileViewSchema>;
 export type JournalSortOrder = z.infer<typeof journalSortOrderSchema>;
 export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
+export type JournalFont = z.infer<typeof journalFontSchema>;
+export type JournalFontSize = z.infer<typeof journalFontSizeSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
 export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
 export type JournalCardStatusColoringMode = z.infer<typeof journalCardStatusColoringModeSchema>;

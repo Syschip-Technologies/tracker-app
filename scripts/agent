@@ -48,11 +48,15 @@ codex_model_from_global_config() {
   awk -F'"' '/^[[:space:]]*model[[:space:]]*=/{print $2; exit}' "$cfg" 2>/dev/null || true
 }
 
-codex_reasoning_effort_from_global_config() {
-  local cfg="$GLOBAL_CODEX_HOME/config.toml"
+codex_reasoning_effort_from_config() {
+  local cfg="$1"
   [[ -f "$cfg" ]] || return 0
   # Expect: model_reasoning_effort = "high"
   awk -F'"' '/^[[:space:]]*model_reasoning_effort[[:space:]]*=/{print $2; exit}' "$cfg" 2>/dev/null || true
+}
+
+codex_reasoning_effort_from_global_config() {
+  codex_reasoning_effort_from_config "$GLOBAL_CODEX_HOME/config.toml"
 }
 
 is_valid_reasoning_effort() {
@@ -441,6 +445,10 @@ Env:
   BASE_BRANCH=$(base_branch)
   ANDROID_ADB_EXE=/path/to/adb.exe
   ANDROID_DEV_HOME=$HOME/.local/android-dev
+  ANDROID_ADB_TIMEOUT=8s
+  ANDROID_ADB_RETRIES=3
+  ANDROID_DEVICE_WAIT_SECONDS=30
+  ANDROID_INSTALL_TIMEOUT=3m
   ANDROID_BUILD_TIMEOUT=15m
   MOBILE_GATE_API_ORIGIN=https://preview.allmydays.co
 EOF
@@ -1060,13 +1068,90 @@ android_adb_has_authorized_device() {
   local adb="$1"
   local devices
 
-  if command -v timeout >/dev/null 2>&1; then
-    devices="$(timeout "${ANDROID_ADB_TIMEOUT:-8s}" "$adb" devices 2>/dev/null)" || return 1
-  else
-    devices="$("$adb" devices 2>/dev/null)" || return 1
-  fi
+  devices="$(android_adb_quick "$adb" devices 2>/dev/null)" || return 1
 
   printf '%s\n' "$devices" | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit !found }'
+}
+
+android_adb_is_windows_exe() {
+  [[ "${1,,}" == *.exe ]]
+}
+
+android_adb_is_retryable_failure() {
+  local status="$1"
+  local error_file="$2"
+  local output_file="$3"
+
+  [[ "$status" -eq 124 ]] && return 0
+  grep -Eqi \
+    'UtilAcceptVsock|Wsl/Service/E_UNEXPECTED|Catastrophic failure|device .* not found|device offline|no devices/emulators found|cannot connect to daemon|protocol fault|connection reset' \
+    "$error_file" "$output_file" 2>/dev/null
+}
+
+android_adb_run() {
+  local adb="$1"
+  shift
+
+  local call_timeout="${ANDROID_ADB_CALL_TIMEOUT:-${ANDROID_ADB_TIMEOUT:-8s}}"
+  local max_attempts="${ANDROID_ADB_RETRIES:-3}"
+  [[ "$max_attempts" =~ ^[1-9][0-9]*$ ]] || max_attempts=3
+
+  local output_file error_file
+  output_file="$(mktemp -t allmydays-adb-out.XXXXXX)"
+  error_file="$(mktemp -t allmydays-adb-err.XXXXXX)"
+
+  local attempt status=1
+  local saw_wsl_interop_failure=false
+  for ((attempt = 1; attempt <= max_attempts; attempt += 1)); do
+    : >"$output_file"
+    : >"$error_file"
+    if command -v timeout >/dev/null 2>&1; then
+      if timeout --foreground --kill-after=2s "$call_timeout" "$adb" "$@" >"$output_file" 2>"$error_file"; then
+        cat "$output_file"
+        rm -f "$output_file" "$error_file"
+        return 0
+      else
+        status=$?
+      fi
+    elif "$adb" "$@" >"$output_file" 2>"$error_file"; then
+      cat "$output_file"
+      rm -f "$output_file" "$error_file"
+      return 0
+    else
+      status=$?
+    fi
+
+    if android_adb_is_windows_exe "$adb" \
+      && { [[ "$status" -eq 124 ]] || grep -Eqi \
+        'UtilAcceptVsock|Wsl/Service/E_UNEXPECTED|Catastrophic failure' \
+        "$error_file" "$output_file" 2>/dev/null; }; then
+      saw_wsl_interop_failure=true
+    fi
+
+    if ! android_adb_is_retryable_failure "$status" "$error_file" "$output_file"; then
+      cat "$output_file"
+      cat "$error_file" >&2
+      rm -f "$output_file" "$error_file"
+      return "$status"
+    fi
+
+    if [[ "$attempt" -lt "$max_attempts" ]]; then
+      sleep $((attempt * 2))
+    fi
+  done
+
+  cat "$output_file"
+  if [[ "$saw_wsl_interop_failure" == true ]]; then
+    echo "Windows ADB could not be launched because WSL interop timed out." >&2
+    echo "This is a WSL transport failure, not an Android authorization result." >&2
+    echo "Close running WSL work, run 'wsl --shutdown' in Windows PowerShell, reopen WSL, then retry." >&2
+    rm -f "$output_file" "$error_file"
+    return 125
+  fi
+
+  cat "$error_file" >&2
+  rm -f "$output_file" "$error_file"
+  return "$status"
 }
 
 android_adb_path() {
@@ -1108,16 +1193,42 @@ android_adb_path() {
 android_device_serial() {
   local adb="$1"
   local serial="${ANDROID_SERIAL:-}"
-  local devices
+  local listing=""
+  local devices=()
+  local unauthorized=()
+  local offline=()
 
   local waited=0
+  local wait_seconds="${ANDROID_DEVICE_WAIT_SECONDS:-30}"
+  [[ "$wait_seconds" =~ ^[0-9]+$ ]] || wait_seconds=30
   while true; do
-    mapfile -t devices < <("$adb" devices | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "device" { print $1 }')
-    if [[ "${#devices[@]}" -gt 0 || "$waited" -ge 30 ]]; then
+    if listing="$(android_adb_quick "$adb" devices -l)"; then
+      :
+    else
+      local status=$?
+      if [[ "$status" -eq 125 ]]; then
+        die "Unable to query Windows ADB because WSL interop is unavailable."
+      fi
+      die "ADB device query failed (exit $status)."
+    fi
+
+    mapfile -t devices < <(printf '%s\n' "$listing" | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "device" { print $1 }')
+    mapfile -t unauthorized < <(printf '%s\n' "$listing" | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "unauthorized" { print $1 }')
+    mapfile -t offline < <(printf '%s\n' "$listing" | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "offline" { print $1 }')
+    local requested_device_ready=false
+    if [[ -n "$serial" ]]; then
+      local listed_device
+      for listed_device in "${devices[@]}"; do
+        [[ "$listed_device" == "$serial" ]] && requested_device_ready=true
+      done
+    fi
+    if [[ "$requested_device_ready" == true \
+      || (-z "$serial" && "${#devices[@]}" -gt 0) \
+      || "$waited" -ge "$wait_seconds" ]]; then
       break
     fi
-    sleep 2
-    waited=$((waited + 2))
+    sleep 5
+    waited=$((waited + 5))
   done
 
   if [[ -n "$serial" ]]; then
@@ -1133,27 +1244,69 @@ android_device_serial() {
 
   case "${#devices[@]}" in
     0)
-      "$adb" devices -l || true
-      die "No authorized Android device found. Connect the phone with USB debugging enabled and accept the RSA prompt."
+      printf '%s\n' "$listing" >&2
+      if [[ "${#unauthorized[@]}" -gt 0 ]]; then
+        die "Android device ${unauthorized[*]} is connected but unauthorized. Unlock it and accept the USB debugging RSA prompt."
+      fi
+      if [[ "${#offline[@]}" -gt 0 ]]; then
+        die "Android device ${offline[*]} is offline. Reconnect USB or restart ADB, then retry."
+      fi
+      die "ADB responded successfully, but no Android device became available within ${wait_seconds}s."
       ;;
     1)
       echo "${devices[0]}"
       ;;
     *)
-      "$adb" devices -l || true
+      printf '%s\n' "$listing" >&2
       die "Multiple Android devices found. Set ANDROID_SERIAL=<serial> and rerun."
       ;;
   esac
 }
 
 android_adb_quick() {
+  android_adb_run "$@"
+}
+
+android_device_metadata() {
   local adb="$1"
-  shift
-  if command -v timeout >/dev/null 2>&1; then
-    timeout "${ANDROID_ADB_TIMEOUT:-8s}" "$adb" "$@"
-    return $?
+  local serial="$2"
+  local model_var="$3"
+  local release_var="$4"
+  local metadata=""
+
+  metadata="$(android_adb_quick "$adb" -s "$serial" shell \
+    'getprop ro.product.model; getprop ro.build.version.release')"
+  local values=()
+  mapfile -t values < <(printf '%s\n' "$metadata" | tr -d '\r')
+  printf -v "$model_var" '%s' "${values[0]:-}"
+  printf -v "$release_var" '%s' "${values[1]:-}"
+}
+
+android_install_debug_apk() {
+  local adb="$1"
+  local serial="$2"
+  local apk="$3"
+  [[ -s "$apk" ]] || die "Android build did not produce the expected APK: $apk"
+
+  local confirmed_serial
+  confirmed_serial="$(ANDROID_SERIAL="$serial" android_device_serial "$adb")"
+  [[ "$confirmed_serial" == "$serial" ]] || die "Android device $serial changed before installation."
+
+  local install_path="$apk"
+  if android_adb_is_windows_exe "$adb" && command -v wslpath >/dev/null 2>&1; then
+    install_path="$(wslpath -w "$apk")"
   fi
-  "$adb" "$@"
+
+  echo "Installing the debug APK through the selected ADB..."
+  local install_output
+  if ! install_output="$(ANDROID_ADB_CALL_TIMEOUT="${ANDROID_INSTALL_TIMEOUT:-3m}" \
+    android_adb_quick "$adb" -s "$serial" install -r -t "$install_path")"; then
+    die "ADB failed to install the debug APK on $serial."
+  fi
+  install_output="$(printf '%s\n' "$install_output" | tr -d '\r')"
+  printf '%s\n' "$install_output"
+  printf '%s\n' "$install_output" | grep -Eq '^Success$' \
+    || die "ADB did not confirm a successful APK installation on $serial."
 }
 
 android_launch_package() {
@@ -1178,15 +1331,12 @@ android_launch_package() {
   [[ "$component" == "$package_name/"* ]] || die "Could not resolve the launcher activity for $package_name after installation."
 
   local launch_output
-  if command -v timeout >/dev/null 2>&1; then
-    launch_output="$(timeout "${ANDROID_LAUNCH_TIMEOUT:-30s}" "$adb" -s "$serial" shell am start -W -n "$component" 2>&1 | tr -d '\r')" || {
-      printf '%s\n' "$launch_output" >&2
-      die "Android failed to start $component within ${ANDROID_LAUNCH_TIMEOUT:-30s}."
-    }
-  elif ! launch_output="$("$adb" -s "$serial" shell am start -W -n "$component" 2>&1 | tr -d '\r')"; then
+  if ! launch_output="$(ANDROID_ADB_CALL_TIMEOUT="${ANDROID_LAUNCH_TIMEOUT:-30s}" \
+    android_adb_quick "$adb" -s "$serial" shell am start -W -n "$component")"; then
     printf '%s\n' "$launch_output" >&2
-    die "Android failed to start $component."
+    die "Android failed to start $component within ${ANDROID_LAUNCH_TIMEOUT:-30s}."
   fi
+  launch_output="$(printf '%s\n' "$launch_output" | tr -d '\r')"
   printf '%s\n' "$launch_output"
   printf '%s\n' "$launch_output" | grep -Eq '^Status: (ok|timeout)$' || die "Android rejected the launch request for $component."
 
@@ -1219,9 +1369,15 @@ android_launch_package() {
 android_device_serial_quick() {
   local adb="$1"
   local serial="${ANDROID_SERIAL:-}"
+  local listing
   local devices
 
-  mapfile -t devices < <(android_adb_quick "$adb" devices 2>/dev/null | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "device" { print $1 }')
+  if listing="$(android_adb_quick "$adb" devices -l)"; then
+    :
+  else
+    return $?
+  fi
+  mapfile -t devices < <(printf '%s\n' "$listing" | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "device" { print $1 }')
 
   if [[ -n "$serial" ]]; then
     local device
@@ -1272,7 +1428,15 @@ mobile_android_status() {
   echo "  ADB: $adb"
 
   local serial
-  if ! serial="$(android_device_serial_quick "$adb")"; then
+  if serial="$(android_device_serial_quick "$adb")"; then
+    :
+  else
+    local device_status=$?
+    if [[ "$device_status" -eq 125 ]]; then
+      echo "  State: unavailable"
+      echo "  Reason: WSL could not launch Windows ADB; device authorization was not checked."
+      return 1
+    fi
     echo "  State: off/inactive"
     echo "  Reason: no single authorized Android device was reachable quickly."
     echo "  Hint: connect one USB-debugging device, then run: $adb devices -l"
@@ -1280,8 +1444,7 @@ mobile_android_status() {
   fi
 
   local model android_release
-  model="$(android_adb_quick "$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
-  android_release="$(android_adb_quick "$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+  android_device_metadata "$adb" "$serial" model android_release
   echo "  Device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
 
   local package_path
@@ -1384,8 +1547,7 @@ mobile_android_connect() {
   local adb serial model android_release
   adb="$(android_adb_path)"
   serial="$(android_device_serial "$adb")"
-  model="$("$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
-  android_release="$("$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+  android_device_metadata "$adb" "$serial" model android_release
 
   local package_path
   package_path="$(android_adb_quick "$adb" -s "$serial" shell pm path "$package_name" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n 1 || true)"
@@ -1407,7 +1569,7 @@ mobile_android_connect() {
 
   echo "Using Android device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
   echo "Restoring adb reverse: device tcp:$port -> host tcp:$port"
-  "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
+  android_adb_quick "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
 
   echo "Launching $package_name..."
   android_launch_package "$adb" "$serial" "$package_name"
@@ -1584,15 +1746,14 @@ cmd_mobile() {
   local adb serial model android_release
   adb="$(android_adb_path)"
 
+  echo "Using adb: $adb"
+  serial="$(android_device_serial "$adb")"
+  android_device_metadata "$adb" "$serial" model android_release
+  echo "Using Android device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
+
   if [[ "$mode" == "android-live" ]]; then
     mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
   fi
-
-  echo "Using adb: $adb"
-  serial="$(android_device_serial "$adb")"
-  model="$("$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
-  android_release="$("$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
-  echo "Using Android device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
 
   local android_dev_home java_home android_home
   android_dev_home="${ANDROID_DEV_HOME:-"$HOME/.local/android-dev"}"
@@ -1608,7 +1769,7 @@ cmd_mobile() {
   case "$mode" in
     android-live)
       echo "Setting adb reverse: device tcp:$port -> host tcp:$port"
-      "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
+      android_adb_quick "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
 
       echo "Syncing Capacitor Android config for live reload..."
       (
@@ -1633,7 +1794,7 @@ cmd_mobile() {
       local bundled_app_env="${NUXT_PUBLIC_APP_ENV:-production}"
 
       echo "Removing adb reverse for tcp:$port if present..."
-      "$adb" -s "$serial" reverse --remove "tcp:$port" >/dev/null 2>&1 || true
+      android_adb_quick "$adb" -s "$serial" reverse --remove "tcp:$port" >/dev/null 2>&1 || true
 
       echo "Generating and syncing bundled Capacitor Android app..."
       echo "  API origin: $bundled_api_origin"
@@ -1658,7 +1819,7 @@ cmd_mobile() {
     find "$wt_path/android/app/src/main/assets/public" -type f \( -name '*.gz' -o -name '*.br' \) -delete
   fi
 
-  echo "Building and installing Android debug app..."
+  echo "Building Android debug app..."
   (
     cd "$wt_path/android"
     export JAVA_HOME="$java_home"
@@ -1666,11 +1827,12 @@ cmd_mobile() {
     export ANDROID_SDK_ROOT="$android_home"
     export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
     if command -v timeout >/dev/null 2>&1; then
-      timeout --foreground "${ANDROID_BUILD_TIMEOUT:-15m}" ./gradlew installDebug
+      timeout --foreground "${ANDROID_BUILD_TIMEOUT:-15m}" ./gradlew assembleDebug
     else
-      ./gradlew installDebug
+      ./gradlew assembleDebug
     fi
   )
+  android_install_debug_apk "$adb" "$serial" "$wt_path/android/app/build/outputs/apk/debug/app-debug.apk"
 
   echo "Launching co.allmydays.app on device..."
   android_launch_package "$adb" "$serial" "co.allmydays.app"
@@ -1719,8 +1881,7 @@ cmd_mobile_gate_android() {
   local adb serial model android_release
   adb="$(android_adb_path)"
   serial="$(android_device_serial "$adb")"
-  model="$("$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
-  android_release="$("$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+  android_device_metadata "$adb" "$serial" model android_release
 
   local android_dev_home java_home android_home
   android_dev_home="${ANDROID_DEV_HOME:-"$HOME/.local/android-dev"}"
@@ -1805,7 +1966,7 @@ NODE
     find "$wt_path/android/app/src/main/assets/public" -type f \( -name '*.gz' -o -name '*.br' \) -delete
   fi
 
-  echo "Running Android Lint, building, and installing the debug shell..."
+  echo "Running Android Lint and building the debug shell..."
   (
     cd "$wt_path/android"
     export JAVA_HOME="$java_home"
@@ -1813,11 +1974,12 @@ NODE
     export ANDROID_SDK_ROOT="$android_home"
     export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
     if command -v timeout >/dev/null 2>&1; then
-      timeout --foreground "${ANDROID_BUILD_TIMEOUT:-15m}" ./gradlew :app:lintDebug :app:installDebug
+      timeout --foreground "${ANDROID_BUILD_TIMEOUT:-15m}" ./gradlew :app:lintDebug :app:assembleDebug
     else
-      ./gradlew :app:lintDebug :app:installDebug
+      ./gradlew :app:lintDebug :app:assembleDebug
     fi
   )
+  android_install_debug_apk "$adb" "$serial" "$wt_path/android/app/build/outputs/apk/debug/app-debug.apk"
 
   local artifact_dir="$OPS_DIR/artifacts/$target/mobile-gate"
   local logcat_file="$artifact_dir/android-startup-logcat.txt"
@@ -1907,7 +2069,8 @@ cmd_resume() {
   local model effort
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
-  effort="${CODEX_RESUME_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
+  effort="${CODEX_RESUME_REASONING_EFFORT:-$(codex_reasoning_effort_from_config "$CODEX_HOME_ROOT/$slot/config.toml")}"
+  [[ -n "$effort" ]] || effort="high"
   local port base_url artifacts_dir dev_log_file
   port="$(slot_port "$slot")"
   base_url="http://127.0.0.1:$port"

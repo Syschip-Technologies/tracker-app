@@ -11,7 +11,15 @@ export type BillingMutationProblem = {
   code: 'quota_exceeded' | 'billing_unavailable';
   resource: QuotaResource | null;
   message: string;
+  used: number | null;
+  limit: number | null;
+  requestedDelta: number | null;
+  remainingCapacity: number | null;
 };
+
+function nonnegativeInteger(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
 
 export function billingMutationProblem(error: unknown): BillingMutationProblem | null {
   const queue: unknown[] = [error];
@@ -34,6 +42,10 @@ export function billingMutationProblem(error: unknown): BillingMutationProblem |
       return {
         code,
         resource,
+        used: nonnegativeInteger(record.used),
+        limit: nonnegativeInteger(record.limit),
+        requestedDelta: nonnegativeInteger(record.requestedDelta),
+        remainingCapacity: nonnegativeInteger(record.remainingCapacity),
         message: message || fallbackMessage || (code === 'quota_exceeded'
           ? 'This plan allowance has been reached.'
           : 'Billing verification is temporarily unavailable. Retry shortly.')

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
+import { formatStoryDate } from '~~/lib/domain/storyDates'
 import { storyExportExcerpt, type StoryExportCoverMode, type StoryExportNoteSize } from '~~/lib/domain/storyExport'
 import { downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
-import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
+import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel, hasExactStoryPhaseDuration } from '~/utils/storyPhaseDateDisplay'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
@@ -23,13 +24,21 @@ const exportCard = ref<HTMLElement | null>(null)
 const downloading = ref(false)
 const media = computed(() => props.item.media ?? [])
 const selectedCover = computed(() => media.value[coverIndex.value] ?? media.value[0] ?? null)
-const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-const dateLabel = computed(() => props.kind === 'memory'
-  ? dateFormatter.format(new Date(`${(props.item as StoryEvent).eventDate}T00:00:00.000Z`))
-  : formatStoryPhaseRangeLabel((props.item as StoryPhase).startDate, (props.item as StoryPhase).endDate))
-const durationLabel = computed(() => props.kind === 'phase'
-  ? formatStoryPhaseDurationLongLabel((props.item as StoryPhase).startDate, (props.item as StoryPhase).endDate ?? todayKey())
-  : '')
+const dateLabel = computed(() => {
+  if (props.kind === 'memory') {
+    const memory = props.item as StoryEvent
+    return formatStoryDate({ date: memory.eventDate, precision: memory.eventDatePrecision })
+  }
+  const phase = props.item as StoryPhase
+  return formatStoryPhaseRangeLabel(phase.startDate, phase.endDate, phase)
+})
+const durationLabel = computed(() => {
+  if (props.kind !== 'phase') return ''
+  const phase = props.item as StoryPhase
+  return hasExactStoryPhaseDuration(phase)
+    ? formatStoryPhaseDurationLongLabel(phase.startDate, phase.endDate ?? todayKey())
+    : ''
+})
 const excerpt = computed(() => includeExcerpt.value ? excerptDraft.value.trim() : '')
 const fileName = computed(() => `${safeDownloadFileName(props.item.title, 'my-story')}.png`)
 const fingerprint = computed(() => JSON.stringify([
@@ -73,11 +82,13 @@ async function download() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Download story card" description="Choose how the saved image will look." :ui="{ content: 'max-h-[min(90dvh,52rem)] sm:max-w-xl', body: 'min-h-0 space-y-5 overflow-y-auto' }">
+  <UModal v-model:open="open" title="Download story card" :ui="{ content: 'max-h-[min(90dvh,52rem)] sm:max-w-xl', body: 'min-h-0 space-y-5 overflow-y-auto' }">
     <template #body>
-      <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
-        <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
-      </StoryShareCardPreview>
+      <div class="border-b border-default/40 pb-5">
+        <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
+          <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
+        </StoryShareCardPreview>
+      </div>
 
       <div v-if="media.length" class="space-y-3">
         <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto p-1">
