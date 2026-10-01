@@ -31,16 +31,6 @@ const results = computed(() => normalizedQuery.value
   ? allResults.value.filter(result => result.item.title.toLocaleLowerCase().includes(normalizedQuery.value))
   : allResults.value);
 
-const summary = computed(() => {
-  if (normalizedQuery.value) {
-    const count = results.value.length;
-    return `${numberFormatter.format(count)} ${count === 1 ? 'match' : 'matches'}`;
-  }
-  const memories = props.events.length;
-  const phases = props.phases.length;
-  return `${numberFormatter.format(memories)} ${memories === 1 ? 'memory' : 'memories'} · ${numberFormatter.format(phases)} ${phases === 1 ? 'phase' : 'phases'}`;
-});
-
 const resultDate = (result: SearchResult) => result.kind === 'memory'
   ? formatStoryDate({ date: result.item.eventDate, precision: result.item.eventDatePrecision })
   : formatStoryPhaseRange(result.item);

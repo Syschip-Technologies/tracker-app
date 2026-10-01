@@ -773,8 +773,9 @@ async function prepareOne(item: UploadItem) {
     item.status = 'ready';
   } catch (err: any) {
     item.status = 'failed';
-    item.error = err?.message ?? 'Prepare failed';
-    item.failureKind = classifyUploadFailure(item.error);
+    const message = String(err?.message || 'Prepare failed');
+    item.error = message;
+    item.failureKind = classifyUploadFailure(message);
   }
 }
 

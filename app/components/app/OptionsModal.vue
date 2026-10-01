@@ -556,7 +556,7 @@ const handleSignOut = async () => {
 };
 
 const openAccountData = (view: AccountDataView) => {
-  void persistNow();
+  void persistSetting();
   emit('account-data', view);
 };
 </script>

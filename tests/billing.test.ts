@@ -263,7 +263,7 @@ test('explicit deployment environment switches override build-time runtime defau
       NUXT_BILLING_PADDLE_ENABLED: previous.paddle,
       NUXT_REMINDERS_ENABLED: previous.reminders
     })) {
-      if (value === undefined) delete process.env[name];
+      if (value === undefined) Reflect.deleteProperty(process.env, name);
       else process.env[name] = value;
     }
     setRuntimeConfigForTesting(null);

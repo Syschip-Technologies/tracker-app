@@ -60,6 +60,7 @@ export default defineNuxtPlugin(() => {
       createdAt: now,
       updatedAt: now,
       archivedAt: null,
+      archivePeriods: [],
       hasEntries: false,
       currentConfig: {
         id: `${habitId}-config`,
