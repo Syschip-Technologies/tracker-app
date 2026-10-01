@@ -207,6 +207,14 @@ test('standalone tcodex keeps literal prompt and places route before -- separato
   assert.ok(args.indexOf('model_provider="teamclaude"') < args.indexOf('--'));
 });
 
+test('standalone resume resolves current-project history across provider changes', async () => {
+  const r = await run(['resume', '--last', '--cd', join(repo, '_slots/w1')],
+    { CODEX_HOME: join(ops, 'codex-home/w1') }, join(repo, 'scripts/tcodex'));
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.launches[0].args.slice(0, 2), ['resume', sessionId]);
+  assert.ok(r.launches[0].args.includes('model_provider="teamclaude"'));
+});
+
 test('simultaneous tabs wait for a single automatically started proxy', async () => {
   const reservation = createServer();
   await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));

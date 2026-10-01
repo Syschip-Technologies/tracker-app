@@ -61,8 +61,14 @@ documented `/backend-api/codex` Responses route. Claude uses base-URL routing
 and the local gateway credential, so the proxy owns upstream OAuth refreshes.
 Credentials are never copied into repository files or command arguments.
 
-The executable `scripts/tcodex` can also be linked into `~/.local/bin/tcodex`.
-It resolves its own location, so that symlink works outside this repository.
+The standalone `~/.local/bin/tcodex` points to an installed copy under
+`~/.local/share/codex-router/` containing `tcodex`, `teamclaude-client.mjs`, and
+`codex-resume-session.py`. It does not depend on this checkout.
+`tcodex resume` and `tcodex resume --last` resolve this directory's existing
+session across providers. Explicit IDs and picker/search options remain supported.
+Plain `codex` still uses native configuration/authentication; use `tcodex` for
+TeamClaude routing outside slot commands. Refresh the three installed files when
+updating the wrapper implementation.
 Remove any older `tcodex` shell function with `unset -f tcodex` in existing
 shells; shell functions take precedence over executables.
 
