@@ -19,18 +19,23 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $tabs = @(
-    @{ Title = 'TeamClaude'; Command = './scripts/agent router'; Directory = $repo },
     @{ Title = 'planner'; Command = './scripts/agent r planner'; Directory = $repo },
     @{ Title = 'w4'; Command = './scripts/agent r w4'; Directory = $repo },
     @{ Title = 'w5'; Command = './scripts/agent r w5'; Directory = $repo },
     @{ Title = 'w6'; Command = './scripts/agent r w6'; Directory = $repo },
     @{ Title = 'pmp'; Command = '$HOME/.local/bin/tcodex resume'; Directory = '$HOME/projects/pickmyphone' },
-    @{ Title = 'shell'; Command = ':'; Directory = $repo }
+    @{ Title = 'TeamClaude'; Command = './scripts/agent router'; Directory = $repo },
+    @{ Title = 'WSL'; PlainWsl = $true }
 )
 
 $terminalArgs = @('-w', 'new')
 foreach ($tab in $tabs) {
     if ($terminalArgs.Count -gt 2) { $terminalArgs += ';' }
+    if ($tab.PlainWsl) {
+        $terminalArgs += @('new-tab', '--title', $tab.Title, '--suppressApplicationTitle',
+            'wsl.exe', '--cd', '~')
+        continue
+    }
     $script = @'
 set +e
 if cd "__DIRECTORY__"; then
