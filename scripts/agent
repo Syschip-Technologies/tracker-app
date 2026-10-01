@@ -29,6 +29,10 @@ CODEX_HOME_ROOT="${CODEX_HOME_ROOT:-"$OPS_DIR/codex-home"}"
 PLANNER_CODEX_HOME="${PLANNER_CODEX_HOME:-"$CODEX_HOME_ROOT/planner"}"
 GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 
+# One selector for plan/start-worker/new/resume. Environment overrides this default.
+AGENT_CLI="${AGENT_CLI:-codex}" # codex | claude
+export AGENT_CLI
+
 # Optional repo-local defaults (leave empty to use the per-slot config.toml defaults).
 # These are NOT exported; they only affect this script.
 # Example model values: "gpt-5.3-codex", "gpt-5.2"
@@ -40,6 +44,8 @@ AGENT_WORKER_REASONING_EFFORT_DEFAULT="xhigh"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
+
+source "$REPO_ROOT/scripts/lib/agent-cli.sh"
 
 codex_model_from_global_config() {
   local cfg="$GLOBAL_CODEX_HOME/config.toml"
@@ -421,6 +427,7 @@ Usage:
   ./scripts/agent resume <planner|w1..w6>
   ./scripts/agent r <planner|w1..w6>
   ./scripts/agent resume-planner
+  ./scripts/agent router
   ./scripts/agent sync-config
   ./scripts/agent sync <w1..w6>
   ./scripts/agent pr <w1..w6>
@@ -438,6 +445,12 @@ Usage:
 Worker modes:
   Standard is the default. Add --goal for a long-running ticket with clear,
   verifiable completion criteria that may require autonomous work across turns.
+  Claude uses the same acceptance-driven prompt; persistent /goal is Codex-only.
+
+CLI:
+  AGENT_CLI=$AGENT_CLI (codex | claude; set the default near the top of scripts/agent)
+  Both use TeamClaude when available. 'router' opens its shared dashboard.
+  Resume continues the chosen CLI's own session in the selected slot.
 
 Env:
   SLOT_BASE=$SLOT_BASE
@@ -556,7 +569,7 @@ EOF
     chmod +x "$tmp" || true
     # Preserve the current command PATH but skip interactive startup files; a
     # blocking .bashrc makes the tab sit idle until Ctrl+C.
-    try_spawn wt.exe new-tab --title "$title" wsl.exe -e env \
+    try_spawn wt.exe new-tab --title "$title" --suppressApplicationTitle wsl.exe -e env \
       "PATH=$PATH" \
       "HOME=$HOME" \
       "USER=${USER:-}" \
@@ -597,6 +610,7 @@ EOF
 
 cmd_start_worker() {
   need git
+  agent_cli_require
   local tid=""
   local slot=""
   local execution_mode="standard"
@@ -656,16 +670,16 @@ cmd_start_worker() {
   cache_xdg="$cache_root/xdg"
 
   # Keep caches slot-local and disable jiti FS cache to avoid cross-clone contention.
-  local start_mode_arg=""
+  local start_args=(start "$slot" "$tid")
   if [[ "$execution_mode" == "goal" ]]; then
-    start_mode_arg=" --goal"
+    start_args+=(--goal)
     title="${title}-goal"
   fi
-  run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; echo \"== slot: sanity ==\"; echo \"slot=$slot ticket=$tid mode=$execution_mode\"; echo \"path=$wt_path\"; git -C \"$wt_path\" --no-pager log -1 --oneline 2>/dev/null || true; echo \"tsconfig: vueCompilerOptions\"; grep -nE \"vueCompilerOptions|globalTypesPath\" \"$wt_path/tsconfig.json\" 2>/dev/null || true; echo; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\"$start_mode_arg"
+  run_cmd="$(agent_command_string "${start_args[@]}")"
 
   # Keep the window open even if the worker process exits immediately (so failures are visible).
   local window_cmd
-  window_cmd="$run_cmd; rc=\$?; echo; echo \"Worker exited (code=\$rc).\"; read -r -p \"Press Enter to close...\" _"
+  window_cmd="set +e; $run_cmd; rc=\$?; echo; echo \"Worker exited (code=\$rc).\"; read -r -p \"Press Enter to close...\" _"
 
   echo "Launching worker in new terminal: $slot ($tid, $execution_mode mode)"
   if ! open_in_new_terminal "$title" "$window_cmd"; then
@@ -777,23 +791,11 @@ cmd_init() {
 }
 
 cmd_plan() {
-  need codex
+  agent_cli_require
   local kind="${1:-}"; shift || true
   local title="${*:-}"
   [[ "$kind" == "ui" || "$kind" == "api" || "$kind" == "ui+api" ]] || die "Usage: ./scripts/agent plan <ui|api|ui+api> \"Title...\""
   [[ -n "$title" ]] || die "Missing title."
-
-  local model
-  model="${CODEX_PLANNER_MODEL:-${AGENT_PLANNER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
-  [[ -n "$model" ]] || model="gpt-5.2"
-
-  local effort effort_cfg effort_cmd_part
-  effort="${CODEX_PLANNER_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
-  effort_cmd_part=""
-  if is_valid_reasoning_effort "$effort"; then
-    effort_cfg="model_reasoning_effort=\"$effort\""
-    effort_cmd_part="-c $(printf '%q' "$effort_cfg")"
-  fi
 
   local tid slug tf now
   tid="$(alloc_ticket)"
@@ -845,28 +847,22 @@ EOF
   )
 
   echo "Planned ticket path (will be created by Planner on confirmation): $tf"
-  echo "Launching Codex Planner..."
+  echo "Launching $AGENT_CLI Planner..."
 
   if [[ -t 0 ]]; then
-    if is_valid_reasoning_effort "$effort"; then
-      CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$REPO_ROOT" "$prompt"
-    else
-      CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" --cd "$REPO_ROOT" "$prompt"
-    fi
+    launch_agent planner new "$prompt"
     return
   fi
 
   local title="planner-$tid"
-  local model_q
-  model_q="$(printf '%q' "$model")"
-  local prompt_q
-  prompt_q="$(printf '%q' "$prompt")"
-  open_in_new_terminal "$title" "cd \"$REPO_ROOT\"; CODEX_HOME=\"$PLANNER_CODEX_HOME\" codex -m $model_q $effort_cmd_part --cd \"$REPO_ROOT\" $prompt_q"
+  local launch_command
+  launch_command="$(agent_command_string __launch planner new "$prompt")"
+  open_in_new_terminal "$title" "set +e; $launch_command; rc=\$?; echo \"Planner exited (code=\$rc).\"; read -r -p \"Press Enter to close...\" _"
 }
 
 cmd_start() {
   need git
-  need codex
+  agent_cli_require
   local slot="${1:-}"; local tid="${2:-}"
   [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w6> <T0001> [--goal]"
   shift 2
@@ -883,13 +879,6 @@ cmd_start() {
   done
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   [[ "$tid" =~ ^T[0-9]{4}$ ]] || die "Invalid ticket id: $tid"
-
-  local model
-  model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
-  [[ -n "$model" ]] || model="gpt-5.2"
-
-  local effort
-  effort="${CODEX_WORKER_REASONING_EFFORT:-${AGENT_WORKER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
 
   local ticket_file wt_path base branch
   ticket_file="$(resolve_ticket_file "$tid")"
@@ -955,7 +944,7 @@ cmd_start() {
   echo "  ./scripts/agent dev $slot    # uses repo-root .env for Cloudflare creds; logs to $dev_log_file"
   echo "  ./scripts/agent pw-open $slot"
   echo ""
-  echo "Launching Codex Worker..."
+  echo "Launching $AGENT_CLI Worker..."
 
   # Ensure Codex (and any commands it runs) inherit slot-local cache settings.
   # Keep Jiti cache writes local to the slot so worker processes stay isolated.
@@ -980,17 +969,7 @@ Execute the ticket now. Inspect before editing, make the smallest coherent produ
 EOF
     )
   fi
-  local codex_mode_args=()
-  if [[ "$execution_mode" == "goal" ]]; then
-    codex_mode_args=(--enable goals)
-  fi
-  if is_valid_reasoning_effort "$effort"; then
-    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex "${codex_mode_args[@]}" -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path" "$worker_prompt"
-  else
-    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex "${codex_mode_args[@]}" -m "$model" --cd "$wt_path" "$worker_prompt"
-  fi
+  launch_agent "$slot" "$execution_mode" "$worker_prompt"
 }
 
 cmd_dev() {
@@ -2013,22 +1992,14 @@ NODE
 }
 
 cmd_new_session() {
-  need codex
+  agent_cli_require
   local target="${1:-}"
   [[ -n "$target" ]] || die "Usage: ./scripts/agent new-session <planner|w1..w6>"
 
   if [[ "$target" == "planner" ]]; then
     write_planner_override
     bootstrap_codex_home "$PLANNER_CODEX_HOME"
-    local model effort
-    model="${CODEX_PLANNER_MODEL:-${AGENT_PLANNER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
-    [[ -n "$model" ]] || model="gpt-5.2"
-    effort="${CODEX_PLANNER_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
-    if is_valid_reasoning_effort "$effort"; then
-      CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$REPO_ROOT"
-    else
-      CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" --cd "$REPO_ROOT"
-    fi
+    launch_agent planner new
     return
   fi
 
@@ -2039,24 +2010,11 @@ cmd_new_session() {
   bootstrap_codex_home "$CODEX_HOME_ROOT/$target"
   strip_playwright_mcp_config "$CODEX_HOME_ROOT/$target/config.toml"
 
-  local model effort cache_xdg
-  model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
-  [[ -n "$model" ]] || model="gpt-5.2"
-  effort="${CODEX_START_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
-  cache_xdg="$wt_path/.cache/xdg"
-  mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
-
-  if is_valid_reasoning_effort "$effort"; then
-    CODEX_HOME="$CODEX_HOME_ROOT/$target" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path"
-  else
-    CODEX_HOME="$CODEX_HOME_ROOT/$target" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex -m "$model" --cd "$wt_path"
-  fi
+  launch_agent "$target" new
 }
 
 cmd_resume() {
-  need codex
+  agent_cli_require
   local slot="${1:-}"
   [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <planner|w1..w6>"
   if [[ "$slot" == "planner" ]]; then
@@ -2066,43 +2024,14 @@ cmd_resume() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
-  local model effort
-  model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
-  [[ -n "$model" ]] || model="gpt-5.2"
-  effort="${CODEX_RESUME_REASONING_EFFORT:-$(codex_reasoning_effort_from_config "$CODEX_HOME_ROOT/$slot/config.toml")}"
-  [[ -n "$effort" ]] || effort="high"
-  local port base_url artifacts_dir dev_log_file
-  port="$(slot_port "$slot")"
-  base_url="http://127.0.0.1:$port"
-  artifacts_dir="$OPS_DIR/artifacts/$slot"
-  dev_log_file="$OPS_DIR/dev_logs/$slot.log"
-  local cache_xdg
-  cache_xdg="$wt_path/.cache/xdg"
-  mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
-  # Resume the most recent interactive session for this slot to preserve context.
-  if is_valid_reasoning_effort "$effort"; then
-    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex resume --last -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path"
-  else
-    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex resume --last -m "$model" --cd "$wt_path"
-  fi
+  launch_agent "$slot" resume
 }
 
 cmd_resume_planner() {
-  need codex
+  agent_cli_require
   write_planner_override
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
-  local model effort
-  model="${CODEX_PLANNER_MODEL:-${AGENT_PLANNER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
-  [[ -n "$model" ]] || model="gpt-5.2"
-  effort="${CODEX_PLANNER_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
-  # Resume the most recent Planner interactive session (keeps planning context).
-  if is_valid_reasoning_effort "$effort"; then
-    CODEX_HOME="$PLANNER_CODEX_HOME" codex resume --last -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$REPO_ROOT"
-  else
-    CODEX_HOME="$PLANNER_CODEX_HOME" codex resume --last -m "$model" --cd "$REPO_ROOT"
-  fi
+  launch_agent planner resume
 }
 
 cmd_sync() {
@@ -2267,6 +2196,8 @@ case "$cmd" in
   resume) cmd_resume "$@" ;;
   r) cmd_resume "$@" ;;
   resume-planner) cmd_resume_planner "$@" ;;
+  router) exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" dashboard ;;
+  __launch) launch_agent "$@" ;;
   sync-config) cmd_sync_config "$@" ;;
   sync) cmd_sync "$@" ;;
   pr) cmd_pr "$@" ;;
