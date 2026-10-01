@@ -45,7 +45,7 @@ if cd "__DIRECTORY__"; then
         printf '\nCommand exited with code %s. This tab is staying open.\n' "$result"
     fi
 fi
-exec bash --noprofile --norc -i
+exec bash -i
 '@
     $script = $script.Replace('__DIRECTORY__', $tab.Directory).Replace('__COMMAND__', $tab.Command)
     $terminalArgs += @('new-tab', '--title', $tab.Title, '--suppressApplicationTitle',
