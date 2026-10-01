@@ -58,7 +58,7 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 const mcp = args.indexOf('--mcp-config');
 const payload = {cli: require('node:path').basename(process.argv[1]), args, cwd:process.cwd(),
-  codexHome:process.env.CODEX_HOME, cache:process.env.XDG_CACHE_HOME,
+  codexHome:process.env.CODEX_HOME, claudeHome:process.env.CLAUDE_CONFIG_DIR, cache:process.env.XDG_CACHE_HOME,
   gateway: process.env.ANTHROPIC_BASE_URL, hasGatewayToken: !!process.env.ANTHROPIC_AUTH_TOKEN,
   mcp: mcp < 0 ? undefined : JSON.parse(fs.readFileSync(args[mcp+1],'utf8'))};
 fs.appendFileSync(process.env.TEST_CAPTURE, JSON.stringify(payload)+'\\n');
@@ -251,4 +251,48 @@ test('resume aliases and fresh launch modes retain their distinct semantics', as
     assert.ok(!r.launches[0].args.includes('resume'));
     assert.ok(r.launches[0].args.includes('Work package'));
   }
+});
+
+test('Claude public resume and fresh-session aliases preserve command semantics', async () => {
+  for (const argv of [['r','w1'], ['resume','w1'], ['r','planner'], ['resume-planner'],
+    ['new','planner'], ['new-session','planner'], ['new','w1'], ['new-session','w1']]) {
+    const r = await run(argv, { AGENT_CLI:'claude' });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.launches.length, 1);
+    const launch = r.launches[0];
+    assert.equal(launch.cli, 'claude');
+    assert.equal(launch.args.includes('--continue'), !argv[0].startsWith('new'));
+    assert.equal(launch.cwd, argv.includes('w1') ? join(repo,'_slots/w1') : repo);
+    assert.ok(!launch.args.includes('--fork-session'));
+  }
+});
+
+test('Claude terminal handoff preserves selector, history home, model and literal prompt', async () => {
+  const r = await run(['-c', `
+    source "$1/scripts/lib/agent-cli.sh"
+    REPO_ROOT="$1"
+    AGENT_CLI=claude
+    CLAUDE_MODEL=sonnet
+    CLAUDE_REASONING_EFFORT=high
+    CLAUDE_CONFIG_DIR="$1/claude home"
+    command="$(agent_command_string __launch w1 standard 'literal $text; "quotes"')"
+    unset AGENT_CLI CLAUDE_MODEL CLAUDE_REASONING_EFFORT CLAUDE_CONFIG_DIR
+    eval "$command"
+  `, 'handoff', repo], {}, 'bash');
+  assert.equal(r.code, 0, r.stderr);
+  const [launch] = r.launches;
+  assert.equal(launch.cli, 'claude');
+  assert.equal(launch.claudeHome, join(repo, 'claude home'));
+  assert.equal(launch.args[launch.args.indexOf('--model')+1], 'sonnet');
+  assert.ok(launch.args.includes('literal $text; "quotes"'));
+  assert.ok(!launch.args.includes('--continue'));
+});
+
+test('Claude unavailable router falls back once and retains resume', async () => {
+  const r = await run(['r','w1'], { AGENT_CLI:'claude', TEAMROUTER_CONFIG:join(root,'missing.json') });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.launches.length, 1);
+  assert.equal(r.launches[0].cli, 'claude');
+  assert.ok(r.launches[0].args.includes('--continue'));
+  assert.match(r.stderr, /Launching claude directly/);
 });

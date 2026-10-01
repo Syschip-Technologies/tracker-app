@@ -364,7 +364,9 @@ write_slot_override() {
   tid="$(basename "$ticket_file" | grep -Eo '^T[0-9]{4}' || true)"
   local pw_out_dir="$OPS_DIR/artifacts/$slot/pw-cli/${tid:-unknown}"
   local execution_guidance
-  if [[ "$execution_mode" == "goal" ]]; then
+  if [[ "$execution_mode" == "goal" && "$AGENT_CLI" == claude ]]; then
+    execution_guidance="- Goal-style mode: work autonomously toward all ticket acceptance criteria in this session. Claude has no Codex persistent /goal engine; do not assume automatic continuation across turns. Complete the work where feasible and report genuine blockers clearly."
+  elif [[ "$execution_mode" == "goal" ]]; then
     execution_guidance="$(cat <<'EOF'
 - Goal mode: continue autonomously across turns until the ticket implementation is complete.
 - Complete the goal only when every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Do not guess when a product decision or external prerequisite is required.
