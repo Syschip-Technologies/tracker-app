@@ -26,7 +26,7 @@ const update = (value: boolean) => { void consent.setAccountConsent(value ? 'all
   <div v-else class="space-y-2">
     <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
       <div class="flex items-center gap-1.5">
-        <label class="text-sm font-medium text-highlighted">Usage analytics</label>
+        <label class="text-sm font-medium text-highlighted">Optional usage analytics</label>
         <UTooltip text="Anonymous usage data to help improve features. Your personal entries, habits, and media are never collected." :content="{ side: 'top' }">
           <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
         </UTooltip>

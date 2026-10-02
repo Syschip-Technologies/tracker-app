@@ -17,6 +17,12 @@ import {
 import { createDefaultJournalStatusSeries } from '../lib/domain/journal.ts'
 import { getResurfacingExclusionIdentity } from '../lib/domain/home.ts'
 import {
+  OPTIONS_NAV_GROUPS,
+  mobileSettingsSectionPath,
+  normalizeOptionsSectionId,
+  settingsSectionLabel
+} from '../app/utils/optionsModal.ts'
+import {
   APP_FONT_OPTIONS,
   MOBILE_JOURNAL_STATUS_COLORING_OPTIONS,
   MOBILE_STORY_PROGRESS_OPTIONS,
@@ -30,6 +36,41 @@ import {
   neutralPaletteSelectionForTheme,
   resolveJournalTintSeriesId
 } from '../app/utils/settingsOptions.ts'
+
+test('web and mobile settings share ordered sections and stable route aliases', () => {
+  assert.deepEqual(OPTIONS_NAV_GROUPS.map(group => ({
+    label: group.label,
+    ids: group.items.map(item => item.id)
+  })), [
+    { label: 'Customise', ids: ['appearance', 'journal', 'habits', 'story'] },
+    { label: 'Account', ids: ['account', 'reminders', 'billing', 'privacy'] }
+  ])
+  const sections = OPTIONS_NAV_GROUPS.flatMap(group => group.items)
+  assert.equal(new Set(sections.map(item => item.id)).size, sections.length)
+  for (const item of sections) {
+    const routeSection = mobileSettingsSectionPath(item.id).split('/').at(-1)!
+    assert.equal(normalizeOptionsSectionId(routeSection), item.id)
+    assert.equal(settingsSectionLabel(item.id), item.label)
+    assert.ok(item.icon.startsWith('i-'))
+  }
+  assert.equal(mobileSettingsSectionPath('account'), '/app/settings/profile')
+  assert.equal(mobileSettingsSectionPath('reminders'), '/app/settings/notifications')
+  assert.equal(settingsSectionLabel('account'), 'Account')
+  assert.equal(settingsSectionLabel('reminders'), 'Notifications')
+  assert.equal(settingsSectionLabel('billing'), 'Plan and usage')
+  assert.equal(settingsSectionLabel('privacy'), 'Privacy')
+})
+
+test('settings normalize existing saved section identifiers without losing valid selections', () => {
+  for (const id of ['journal', 'habits', 'story'] as const) {
+    assert.equal(normalizeOptionsSectionId(`views:${id}`), id)
+  }
+  assert.equal(normalizeOptionsSectionId('profile'), 'account')
+  assert.equal(normalizeOptionsSectionId('notifications'), 'reminders')
+  assert.equal(normalizeOptionsSectionId('privacy'), 'privacy')
+  assert.equal(normalizeOptionsSectionId('unknown'), 'appearance')
+  assert.equal(normalizeOptionsSectionId(''), 'appearance')
+})
 
 test('preference patches preserve omission instead of materializing defaults', () => {
   assert.deepEqual(

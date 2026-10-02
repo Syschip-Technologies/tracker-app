@@ -409,10 +409,11 @@ const saveDisplayName = async () => {
     displayNameSavedTimer = null;
   }
   displayNameSaveState.value = 'saving';
+  const submittedDraft = displayNameDraft.value;
   setDisplayName(savedName);
   const saved = await persistSetting({ displayName: savedName });
-  displayNameDraft.value = savedName;
-  if (!saved) {
+  if (displayNameDraft.value === submittedDraft) displayNameDraft.value = savedName;
+  if (!saved || normalizedDisplayNameDraft.value !== savedName) {
     displayNameSaveState.value = 'idle';
     return;
   }
@@ -435,11 +436,11 @@ watch(
 );
 
 watch(
-  () => [props.open, activeSection.value, currentDisplayName.value] as const,
-  ([isOpen, section]) => {
+  () => [props.open, currentDisplayName.value] as const,
+  ([isOpen], previous) => {
     if (!isOpen) return;
     if (displayNameSaveState.value !== 'idle') return;
-    if (section === 'account' || !displayNameHasChanges.value) {
+    if (!previous?.[0] || normalizedDisplayNameDraft.value === previous[1].trim()) {
       resetDisplayNameDraft();
     }
   },
@@ -659,7 +660,7 @@ const openAccountData = (view: AccountDataView) => {
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <div class="flex items-center gap-1.5">
                   <label class="text-sm font-medium text-highlighted">Base palette</label>
-                  <UTooltip text="Neutral shade used across dark mode surfaces." :content="{ side: 'top' }">
+                  <UTooltip text="Neutral shade used across light and dark surfaces." :content="{ side: 'top' }">
                     <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
                   </UTooltip>
                 </div>
@@ -1076,83 +1077,10 @@ const openAccountData = (view: AccountDataView) => {
             <div v-else-if="activeSection === 'story'" class="max-w-2xl">
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <div class="space-y-1">
-                  <label class="text-sm font-medium text-highlighted">Birth date</label>
-                  <div class="text-xs text-muted">
-                    Current: {{ storyBirthDate || 'Not set' }}
-                  </div>
-                </div>
-                <div class="flex flex-col gap-2">
-                  <div v-if="!isEditingStoryDob" class="flex items-center justify-start">
-                    <AppButton size="sm" tone="secondary" @click="openStoryDobEditor">
-                      Change birth date
-                    </AppButton>
-                  </div>
-
-                  <div v-else class="space-y-3">
-                    <UInput
-                      v-model="storyDobDraft"
-                      type="date"
-                      class="max-w-xs"
-                      :ui="storyDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
-                    />
-                    <div v-if="storyDobError" class="text-xs text-error">
-                      {{ storyDobError }}
-                    </div>
-
-                    <div v-if="isConfirmingStoryDob" class="space-y-2">
-                      <div class="rounded-lg bg-muted/40 p-3 text-xs text-muted border border-default/60">
-                        This will re-anchor the life-weeks grid and age calculations. Existing story events and phases are not deleted.
-                      </div>
-                      <div class="flex items-center gap-2">
-                        <AppButton size="sm" @click="confirmStoryDobEditor">
-                          Confirm change
-                        </AppButton>
-                        <AppButton tone="secondary" size="sm" @click="backStoryDobEditor">
-                          Back
-                        </AppButton>
-                      </div>
-                    </div>
-
-                    <div v-else class="flex items-center gap-2">
-                      <AppButton size="sm" @click="startConfirmStoryDobEditor">
-                        Continue
-                      </AppButton>
-                      <AppButton tone="secondary" size="sm" @click="cancelStoryDobEditor">
-                        Cancel
-                      </AppButton>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-                <div class="space-y-1">
                   <label class="text-sm font-medium text-highlighted">Time zone</label>
                   <p class="text-xs text-muted">Used for My Story dates.</p>
                 </div>
                 <StoryTimeZoneControl />
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-                <div class="flex items-center gap-1.5">
-                  <label class="text-sm font-medium text-highlighted">Life span estimate</label>
-                  <UTooltip text="Used only for the optional life progress bar in My Story." :content="{ side: 'top' }">
-                    <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
-                  </UTooltip>
-                </div>
-                <div class="flex items-center gap-2">
-                  <UInput
-                    v-model.number="storyLifeExpectancyDraft"
-                    type="number"
-                    min="40"
-                    max="130"
-                    step="1"
-                    class="w-24"
-                    @blur="commitStoryLifeExpectancyYears(storyLifeExpectancyDraft)"
-                    @keydown.enter.prevent="commitStoryLifeExpectancyYears(storyLifeExpectancyDraft)"
-                  />
-                  <span class="text-sm text-muted">years</span>
-                </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
@@ -1191,7 +1119,7 @@ const openAccountData = (view: AccountDataView) => {
 
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <div class="flex items-center gap-1.5">
-                  <label class="text-sm font-medium text-highlighted">Descriptions</label>
+                  <label class="text-sm font-medium text-highlighted">Show descriptions</label>
                   <UTooltip text="Choose which My Story cards show description snippets." :content="{ side: 'top' }">
                     <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
                   </UTooltip>
@@ -1243,6 +1171,79 @@ const openAccountData = (view: AccountDataView) => {
                 </div>
               </div>
 
+              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+                <div class="space-y-1">
+                  <label class="text-sm font-medium text-highlighted">Birth date</label>
+                  <div class="text-xs text-muted">
+                    Current: {{ storyBirthDate || 'Not set' }}
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2">
+                  <div v-if="!isEditingStoryDob" class="flex items-center justify-start">
+                    <AppButton size="sm" tone="secondary" @click="openStoryDobEditor">
+                      Change birth date
+                    </AppButton>
+                  </div>
+
+                  <div v-else class="space-y-3">
+                    <UInput
+                      v-model="storyDobDraft"
+                      type="date"
+                      class="max-w-xs"
+                      :ui="storyDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
+                    />
+                    <div v-if="storyDobError" class="text-xs text-error">
+                      {{ storyDobError }}
+                    </div>
+
+                    <div v-if="isConfirmingStoryDob" class="space-y-2">
+                      <div class="rounded-lg bg-muted/40 p-3 text-xs text-muted border border-default/60">
+                        This will re-anchor the life-weeks grid and age calculations. Existing story events and phases are not deleted.
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <AppButton size="sm" @click="confirmStoryDobEditor">
+                          Confirm change
+                        </AppButton>
+                        <AppButton tone="secondary" size="sm" @click="backStoryDobEditor">
+                          Back
+                        </AppButton>
+                      </div>
+                    </div>
+
+                    <div v-else class="flex items-center gap-2">
+                      <AppButton size="sm" @click="startConfirmStoryDobEditor">
+                        Continue
+                      </AppButton>
+                      <AppButton tone="secondary" size="sm" @click="cancelStoryDobEditor">
+                        Cancel
+                      </AppButton>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+                <div class="flex items-center gap-1.5">
+                  <label class="text-sm font-medium text-highlighted">Life span estimate</label>
+                  <UTooltip text="Used only for the optional life progress bar in My Story." :content="{ side: 'top' }">
+                    <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
+                  </UTooltip>
+                </div>
+                <div class="flex items-center gap-2">
+                  <UInput
+                    v-model.number="storyLifeExpectancyDraft"
+                    type="number"
+                    min="40"
+                    max="130"
+                    step="1"
+                    class="w-24"
+                    @blur="commitStoryLifeExpectancyYears(storyLifeExpectancyDraft)"
+                    @keydown.enter.prevent="commitStoryLifeExpectancyYears(storyLifeExpectancyDraft)"
+                  />
+                  <span class="text-sm text-muted">years</span>
+                </div>
+              </div>
+
               <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Email</label>
                 <div class="text-sm font-medium text-highlighted">{{ user.email }}</div>
@@ -1253,15 +1254,13 @@ const openAccountData = (view: AccountDataView) => {
                 <ReminderTimeZoneControl />
               </div>
 
-              <AnalyticsConsentControl v-if="!isDemoMode" />
-
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Your data</label>
                 <div class="flex flex-wrap justify-start gap-2">
                   <AppButton tone="secondary" size="sm" icon="i-lucide-download" @click="openAccountData('export')">
-                    Export
+                    Export data
                   </AppButton>
-                  <AppButton tone="danger" size="sm" icon="i-lucide-trash-2" @click="openAccountData('delete')">Delete</AppButton>
+                  <AppButton tone="danger" size="sm" icon="i-lucide-trash-2" @click="openAccountData('delete')">Delete account</AppButton>
                 </div>
               </div>
 
@@ -1290,6 +1289,10 @@ const openAccountData = (view: AccountDataView) => {
             <!-- Plan & Usage Section -->
             <div v-else-if="activeSection === 'billing'" class="max-w-2xl">
               <PlanUsageCard />
+            </div>
+            <div v-else-if="activeSection === 'privacy'" class="max-w-2xl">
+              <AnalyticsConsentControl v-if="!isDemoMode" />
+              <p v-else class="text-sm text-muted">Privacy preferences are available when you sign in to your account.</p>
             </div>
           </div>
         </div>
