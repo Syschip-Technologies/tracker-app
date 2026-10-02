@@ -619,6 +619,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
         createdAt: nowIso,
         updatedAt: nowIso,
         archivedAt: null,
+        archivePeriods: [],
         hasEntries: false,
         currentConfig: {
           id: `temp-config-${tempSuffix}`,
@@ -755,7 +756,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
     try {
       const updated = await appApi.fetchApi<Habit>(`/api/habits/${habitId}`, {
         method: 'PUT',
-        body: { archivedAt }
+        body: { archivedAt, lifecycleDate: localTodayKey() }
       });
       items.value = items.value.map(habit => habit.id === habitId ? { ...habit, ...updated } : habit);
       lastFetchedAt.value = Date.now();

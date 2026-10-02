@@ -6,13 +6,17 @@ import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { projectStoryDate, storyDateInputSchema, storyDateValueFromProjection, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
-import type { MediaKind } from '~~/lib/domain/media';
+import { MAX_DAY_MEDIA_ITEMS, type MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
+import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 import { storySwatchColorValue } from '~~/app/utils/storyUi';
 import { todayKey } from '~/utils/dates';
+import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload';
 
 const appApi = useAppApi();
+const billingPaywall = useBillingPaywall();
+const { status: billingStatus } = useBilling();
 const runtimeConfig = useRuntimeConfig();
 
 type DraftMediaFile = {
@@ -48,15 +52,21 @@ const props = defineProps<{
     description?: string | null;
   } | null;
   usedCategoryIds?: string[];
+  saving?: boolean;
+  mediaProgress?: MediaUploadProgressState | null;
   allowKindChange?: boolean;
   embedded?: boolean;
+  readonlyExample?: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:open': [value: boolean];
+  'create-from-example': [];
+  'dismiss-example': [];
   save: [payload: {
     id?: string;
     create?: {
+      id?: string;
       title: string;
       eventDate: string;
       eventDatePrecision: StoryDatePrecision;
@@ -73,15 +83,16 @@ const emit = defineEmits<{
       description?: string | null;
     };
     draft?: EventDraftFormPayload;
-    addMediaFiles?: File[];
+    addMediaFiles?: Array<{ id: string; file: File }>;
     phoneDraftId?: string | null;
     close?: boolean;
   }];
-  'attach-media': [eventId: string, files: File[]];
+  'attach-media': [eventId: string, files: Array<{ id: string; file: File }>, completed: (success: boolean) => void];
   delete: [id: string];
   'phone-media-attached': [eventId: string, items: StoryEventMediaItem[]];
   'category-deleted': [categoryId: string];
   'change-kind': [kind: 'phase', draft: EventDraftFormPayload];
+  'clear-media-progress': [];
 }>();
 
 const open = computed({
@@ -89,6 +100,7 @@ const open = computed({
   set: (value) => emit('update:open', value)
 });
 const { storyCategories } = useUserPreferences();
+const isReadonlyExample = computed(() => props.readonlyExample === true);
 
 const title = ref('');
 const eventDate = ref('');
@@ -119,22 +131,24 @@ const phoneDraftMedia = ref<StoryEventMediaItem[]>([]);
 const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
 const phoneDialogOpen = ref(false);
+const addMediaPopoverOpen = ref(false);
 const phoneSessionCreating = ref(false);
 const phoneSessionError = ref<string | null>(null);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
-let phonePollTimer: ReturnType<typeof setInterval> | null = null;
+const attachingMedia = ref(false);
+const createAttemptId = ref(crypto.randomUUID());
 let phoneLocalhostHintShown = false;
 let phoneRefreshInFlight = false;
 let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let isApplyingEventState = false;
 const EDIT_AUTOSAVE_DELAY_MS = 650;
-const PHONE_POLL_INTERVAL_MS = 1000;
 let phoneRefreshRequestId = 0;
 let appliedFormKey: string | null = null;
 let lastEmittedEventSignature: string | null = null;
 
 const existingMedia = computed(() => liveMedia.value ?? props.event?.media ?? []);
+const mediaCount = computed(() => existingMedia.value.length + draftFiles.value.length + phoneDraftMedia.value.length);
 const hasMediaRail = computed(() => props.mode !== 'draft'
   && (existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0));
 const formKey = computed(() => (
@@ -264,6 +278,7 @@ watch(
     didAttemptSubmit.value = false;
     error.value = null;
     completedSave.value = false;
+    createAttemptId.value = crypto.randomUUID();
     lastEmittedEventSignature = null;
     clearDraftFiles();
     liveMedia.value = null;
@@ -320,15 +335,46 @@ const showRequiredErrors = computed(() => didAttemptSubmit.value);
 const titleInvalid = computed(() => showRequiredErrors.value && title.value.trim().length === 0);
 const eventDateInvalid = computed(() => showRequiredErrors.value && !storyDateInputSchema.safeParse(eventDateInput.value).success);
 
+function openComputerUpload() {
+  if (isReadonlyExample.value) return;
+  if (attachingMedia.value) return;
+  if (mediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('memory'), color: 'warning' });
+    return;
+  }
+  const status = billingStatus.value;
+  if (status?.quotaEnforcementEnabled
+    && status.usage.storageBytes.totalChargedBytes >= status.usage.storageBytes.limitBytes) {
+    void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' });
+    return;
+  }
+  uploadInputEl.value?.click();
+}
+
+function chooseComputerUpload() {
+  addMediaPopoverOpen.value = false;
+  queueMicrotask(openComputerUpload);
+}
+
 const onFilesPicked = (event: Event) => {
-  if (props.mode === 'draft') return;
+  if (props.mode === 'draft' || isReadonlyExample.value) return;
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
   input.value = '';
   if (!files.length) return;
 
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaCount.value);
+  const supportedFiles = files.filter(file => draftMediaKind(file));
+  if (supportedFiles.length > remaining) {
+    toast.add({
+      title: remaining > 0 ? 'Some media was not added' : 'Media limit reached',
+      description: mediaSelectionLimitMessage(remaining, 'memory'),
+      color: 'warning'
+    });
+  }
+
   const next: DraftMediaFile[] = [];
-  for (const file of files) {
+  for (const file of supportedFiles.slice(0, remaining)) {
     const mediaKind = draftMediaKind(file);
     if (!mediaKind) continue;
     const previewUrl = URL.createObjectURL(file);
@@ -344,10 +390,13 @@ const onFilesPicked = (event: Event) => {
       }
       return;
     }
-    emit('attach-media', props.event.id, next.map((item) => item.file));
-    for (const item of next) {
-      try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
-    }
+    draftFiles.value = [...draftFiles.value, ...next];
+    attachingMedia.value = true;
+    emit('attach-media', props.event.id, next.map(({ id, file }) => ({ id, file })), (success) => {
+      attachingMedia.value = false;
+      if (!success) return;
+      for (const item of next) removeDraftFile(item.id);
+    });
     return;
   }
   draftFiles.value = [...draftFiles.value, ...next];
@@ -456,27 +505,19 @@ const refreshPhoneDraftMedia = async () => {
   }
 };
 
-function startPhonePolling() {
-  if (phonePollTimer) clearInterval(phonePollTimer);
-  void refreshPhoneDraftMedia();
-  phonePollTimer = setInterval(() => {
+const phonePolling = useForegroundPolling({
+  isActive: () => {
     phoneNowTick.value = Date.now();
-    const s = phoneSession.value;
-    if (!s || !open.value) return;
-    if (Date.now() >= s.expiresAt) {
-      stopPhonePolling();
-      return;
-    }
-    void refreshPhoneDraftMedia();
-  }, PHONE_POLL_INTERVAL_MS);
-}
-
-function stopPhonePolling() {
-  if (phonePollTimer) {
-    clearInterval(phonePollTimer);
-    phonePollTimer = null;
+    return Boolean(open.value && phoneSession.value && phoneNowTick.value < phoneSession.value.expiresAt);
+  },
+  poll: async () => {
+    await refreshPhoneDraftMedia();
+    return mediaSignature(existingMedia.value) + mediaSignature(phoneDraftMedia.value);
   }
-}
+});
+
+function startPhonePolling() { phonePolling.start(); }
+function stopPhonePolling() { phonePolling.stop(); }
 
 async function startPhoneUpload(opts: { force?: boolean } = {}) {
   const draftId = phoneDraftId.value;
@@ -537,10 +578,24 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   }
 }
 
-function openPhoneUploadDialog() {
+async function openPhoneUploadDialog() {
+  if (isReadonlyExample.value) return;
+  if (attachingMedia.value) return;
+  if (mediaCount.value >= MAX_DAY_MEDIA_ITEMS) {
+    toast.add({ title: 'Media limit reached', description: mediaItemLimitMessage('memory'), color: 'warning' });
+    return;
+  }
+  if (!await billingPaywall.admit({
+    resource: 'storage_bytes', action: 'media', onUnlocked: openPhoneUploadDialog
+  })) return;
   phoneSessionError.value = null;
   phoneDialogOpen.value = true;
   void startPhoneUpload();
+}
+
+function choosePhoneUpload() {
+  addMediaPopoverOpen.value = false;
+  queueMicrotask(() => void openPhoneUploadDialog());
 }
 
 async function regeneratePhoneUploadLink() {
@@ -713,7 +768,8 @@ const exportBlockedReason = computed(() => exportHasUnsavedChanges.value ? 'Save
 const exportCategory = computed(() => resolveStoryCategory(storyCategories.value, props.event?.categoryId));
 const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.event?.categoryId, props.event?.colorKey)));
 
-function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
+function emitEventSave(options: { close: boolean; includeMedia: boolean }) {
+  if (isReadonlyExample.value) return false;
   if (props.mode === 'draft') {
     emit('save', { draft: buildEventDraftPayload(), close: true });
     return true;
@@ -723,19 +779,22 @@ function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFi
 
   if (props.mode === 'edit' && props.event) {
     const signature = eventPayloadSignature(payload);
-    if (signature === lastEmittedEventSignature) return true;
+    if (!options.includeMedia && signature === lastEmittedEventSignature) return true;
     lastEmittedEventSignature = signature;
     emit('save', {
       id: props.event.id,
       patch: payload,
+      addMediaFiles: options.includeMedia
+        ? draftFiles.value.map((item) => ({ id: item.id, file: item.file }))
+        : undefined,
       close: options.close
     });
   } else {
-    const addMediaFiles = options.mediaFiles ?? draftFiles.value.map((item) => item.file);
+    const addMediaFiles = draftFiles.value.map((item) => ({ id: item.id, file: item.file }));
     const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
     if (options.includeMedia && draftId) completedSave.value = true;
     emit('save', {
-      create: payload,
+      create: { ...payload, id: createAttemptId.value },
       addMediaFiles,
       phoneDraftId: draftId,
       close: true
@@ -750,7 +809,7 @@ function emitEventAutosave() {
 }
 
 function queueEventAutosave() {
-  if (props.mode !== 'edit' || isApplyingEventState) return;
+  if (props.mode !== 'edit' || isApplyingEventState || isReadonlyExample.value) return;
   clearEditAutosaveTimer();
   editAutosaveTimer = setTimeout(() => {
     editAutosaveTimer = null;
@@ -759,16 +818,23 @@ function queueEventAutosave() {
 }
 
 const handleClose = () => {
+  if (props.saving || attachingMedia.value) return;
   clearEditAutosaveTimer();
-  if (props.mode === 'edit') {
+  if (props.mode === 'edit' && !isReadonlyExample.value) {
     void emitEventSave({ close: false, includeMedia: false });
   }
   open.value = false;
 };
 
 const handleSave = () => {
+  if (isReadonlyExample.value) return;
   didAttemptSubmit.value = true;
   error.value = null;
+
+  if (attachingMedia.value) {
+    error.value = 'Wait for the current media upload to finish.';
+    return;
+  }
 
   if (titleInvalid.value || eventDateInvalid.value) {
     void focusStoryInvalidField(formRoot.value);
@@ -786,15 +852,13 @@ const handleSave = () => {
     return;
   }
 
-  const didEmit = emitEventSave({ close: props.mode !== 'edit', includeMedia: true });
+  const didEmit = emitEventSave({ close: true, includeMedia: true });
   if (!didEmit) return;
 
-  if (props.mode !== 'create') {
-    emit('update:open', false);
-  }
 };
 
 const handleDelete = () => {
+  if (isReadonlyExample.value) return;
   if (!props.event) return;
   emit('delete', props.event.id);
 };
@@ -838,8 +902,8 @@ watch(
   <StoryModalHost
     v-model:open="open"
     :embedded="embedded"
-    :title="mode === 'create' ? 'New Memory' : 'Edit Memory'"
-    :description="mode === 'draft' ? 'Update this Life Setup proposal.' : mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
+    :title="isReadonlyExample ? 'Example Memory' : mode === 'create' ? 'New Memory' : 'Edit Memory'"
+    :description="isReadonlyExample ? 'View this example memory.' : mode === 'draft' ? 'Update this Life Setup proposal.' : mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
     :close="false"
     :content="modalContentOptions"
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
@@ -847,7 +911,7 @@ watch(
     <template #body>
       <div ref="formRoot" class="w-full overflow-visible">
         <input
-          v-if="mode !== 'draft'"
+          v-if="mode !== 'draft' && !isReadonlyExample"
           ref="uploadInputEl"
           type="file"
           class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
@@ -868,19 +932,28 @@ watch(
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
                   <div class="flex shrink-0 items-center gap-1">
-                    <UTooltip v-if="mode === 'edit' && event" :text="exportBlockedReason">
+                    <UTooltip v-if="mode === 'edit' && event && !isReadonlyExample" :text="exportBlockedReason">
                       <span class="inline-flex">
                         <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download memory card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
                       </span>
                     </UTooltip>
-                    <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="handleClose" />
+                    <UButton icon="i-lucide-x" variant="ghost" color="error" class="web-close-x" aria-label="Close memory composer" @click="handleClose" />
                   </div>
                 </div>
               </div>
 
+              <ExampleReadonlyNotice
+                v-if="isReadonlyExample"
+                action-label="Add memory"
+                dismissible
+                dismiss-label="Hide example memory and phase"
+                @action="emit('create-from-example')"
+                @dismiss="emit('dismiss-example')"
+              />
+
               <div class="flex flex-col gap-4 px-4 py-4 sm:px-5" :class="mode === 'draft' ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
                 <StoryKindSwitch
-                  v-if="allowKindChange"
+                  v-if="allowKindChange && !isReadonlyExample"
                   :model-value="'memory'"
                   @update:model-value="$event === 'phase' && emit('change-kind', 'phase', buildEventDraftPayload())"
                 />
@@ -892,6 +965,7 @@ watch(
                       :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
                       :aria-invalid="titleInvalid"
                       aria-required="true"
+                      :disabled="isReadonlyExample"
                       variant="ghost"
                       class="w-full"
                       :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95', titleInvalid ? '!ring-2 !ring-error' : '!ring-0 focus-visible:!ring-0'].join(' ') }"
@@ -904,13 +978,14 @@ watch(
                       v-model="categoryId"
                       :used-category-ids="usedCategoryIds"
                       :allow-edit="mode !== 'draft'"
+                      :disabled="isReadonlyExample"
                       @category-deleted="emit('category-deleted', $event)"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :invalid="eventDateInvalid" :max-date="todayKey()" />
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :disabled="isReadonlyExample" :invalid="eventDateInvalid" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">
@@ -919,6 +994,7 @@ watch(
                     v-model="description"
                     :rows="4"
                     :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
+                    :disabled="isReadonlyExample"
                     autoresize
                     variant="ghost"
                     class="w-full"
@@ -930,8 +1006,8 @@ watch(
                   You can add photos and videos after adding this item to My Story.
                 </p>
 
-                <div v-if="mode !== 'draft'" class="flex justify-center">
-                  <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
+                <div v-if="mode !== 'draft' && !isReadonlyExample" class="flex justify-center">
+                  <UPopover v-model:open="addMediaPopoverOpen" :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
                     <AppButton
                       trailing-icon="i-lucide-chevron-down"
                     >
@@ -942,7 +1018,7 @@ watch(
                         <button
                           type="button"
                           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                          @click="openPhoneUploadDialog"
+                          @click="choosePhoneUpload"
                         >
                           <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
                           <span>From phone</span>
@@ -950,7 +1026,7 @@ watch(
                         <button
                           type="button"
                           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
-                          @click="uploadInputEl?.click()"
+                          @click="chooseComputerUpload"
                         >
                           <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
                           <span>From computer</span>
@@ -963,12 +1039,12 @@ watch(
                 <UAlert v-if="error" color="error" variant="soft" :title="error" />
               </div>
 
-              <div class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
+              <div v-if="!isReadonlyExample" class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
-                  <AppButton @click="handleSave">
+                  <AppButton :loading="Boolean(saving)" :disabled="attachingMedia || Boolean(saving)" @click="handleSave">
                     {{ mode === 'create' ? 'Create' : 'Done' }}
                   </AppButton>
                 </div>
@@ -982,7 +1058,9 @@ watch(
             :existing-media="existingMedia"
             :draft-files="draftFiles"
             :phone-draft-media="phoneDraftMedia"
-            @add-computer="uploadInputEl?.click()"
+            :progress="mediaProgress"
+            :readonly="isReadonlyExample"
+            @add-computer="openComputerUpload"
             @add-phone="openPhoneUploadDialog"
             @remove-existing="removeExistingMedia"
             @remove-draft="removeDraftFile"
@@ -990,6 +1068,7 @@ watch(
             @reorder-existing="reorderExistingMedia"
             @reorder-draft="reorderDraftFiles"
             @reorder-phone="reorderPhoneDraftMedia"
+            @dismiss-progress="emit('clear-media-progress')"
           />
         </div>
       </div>
@@ -997,7 +1076,7 @@ watch(
   </StoryModalHost>
 
   <StoryExportModal
-    v-if="mode === 'edit' && event"
+    v-if="mode === 'edit' && event && !isReadonlyExample"
     v-model:open="exportPreviewOpen"
     kind="memory"
     :item="event"
@@ -1006,7 +1085,7 @@ watch(
   />
 
   <UModal
-    v-if="mode !== 'draft'"
+    v-if="mode !== 'draft' && !isReadonlyExample"
     v-model:open="phoneDialogOpen"
     :close="false"
     :ui="{ content: 'sm:max-w-lg' }"
@@ -1016,9 +1095,9 @@ watch(
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-base font-semibold text-highlighted">Upload from phone</h2>
           <UButton
-            class="mobile-icon-button mobile-icon-button--close -mr-1.5 shrink-0"
+            class="web-close-x -mr-1.5 shrink-0"
             color="error"
-            variant="soft"
+            variant="ghost"
             square
             icon="i-lucide-x"
             aria-label="Close"
@@ -1031,7 +1110,7 @@ watch(
     <template #body>
       <div class="space-y-4">
         <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
-          <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin" />
+          <UIcon name="i-lucide-loader-circle" class="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
           Creating secure upload link…
         </div>
 

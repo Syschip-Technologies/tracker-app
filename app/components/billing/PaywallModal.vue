@@ -2,9 +2,10 @@
 import { createReusableTemplate } from '@vueuse/core';
 import { useBilling } from '~~/app/composables/useBilling';
 import type { BillingCadence } from '~~/lib/domain/billing';
+import type { LimitContext } from '~/composables/useBillingPaywall';
 
-const props = defineProps<{ open: boolean; reason?: string | null }>();
-const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; success: [] }>();
+const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
+const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
   canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription } = useBilling();
@@ -12,34 +13,86 @@ const cadence = ref<BillingCadence>('annual');
 const selected = computed(() => offers.value.find((offer) => offer.cadence === cadence.value));
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
 const busy = computed(() => isPurchasing.value || isRestoring.value);
+const purchaseEnabled = computed(() => status.value?.purchaseChannels[channel].enabled ?? false);
 const [DefineContent, Content] = createReusableTemplate();
 const [DefineActions, Actions] = createReusableTemplate();
 const analytics = useAnalytics();
+const trigger = computed(() => props.trigger ?? (props.reason ? 'contextual' : 'acquisition'));
 let viewed = false;
-const reasonMessage = computed(() => {
+const usageLimits = computed(() => {
   const usage = status.value?.usage;
-  if (!usage) return null;
-  if (props.reason === 'active_habits') return `${usage.activeHabits.used} of ${usage.activeHabits.limit} active habits. Pro gives you room for more.`;
-  if (props.reason === 'story_items') return `${usage.storyItems.used} of ${usage.storyItems.limit} Story items. Pro gives you room for more memories and phases.`;
-  if (props.reason === 'storage_bytes') return 'Your media allowance is full. Pro includes 10 GB, with previews included.';
-  if (props.reason === 'reminder_schedules') return 'Pro adds flexible account and per-habit reminders. Free keeps one daily check-in and optional resurfacing.';
-  return null;
+  if (!usage) return [];
+
+  const formatStorageValue = (bytes: number) => {
+    if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)}`;
+    return `${Math.ceil(bytes / 1_000_000)}`;
+  };
+  const formatStorageLimit = (bytes: number) => {
+    if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)} GB`;
+    return `${Math.ceil(bytes / 1_000_000)} MB`;
+  };
+
+  const habitsAtLimit = usage.activeHabits.used >= usage.activeHabits.limit;
+  const guidedStoryDelta = props.context?.action === 'guided_story' ? props.context.requestedDelta : 0;
+  const storyIfAdded = usage.storyItems.used + guidedStoryDelta;
+  const storyAtLimit = storyIfAdded >= usage.storyItems.limit;
+  const storageAtLimit = usage.storageBytes.totalChargedBytes >= usage.storageBytes.limitBytes;
+  const remindersAtLimit = usage.reminderSchedules.accountSchedulesUsed >= usage.reminderSchedules.accountSchedulesLimit;
+
+  return [
+    {
+      label: 'Active habits',
+      icon: 'i-lucide-circle-check-big',
+      used: `${usage.activeHabits.used} / ${usage.activeHabits.limit}`,
+      isAtOrNear: habitsAtLimit || usage.activeHabits.isApproachingQuota || props.reason === 'active_habits',
+    },
+    {
+      label: guidedStoryDelta ? 'Story items if added' : 'Story items',
+      icon: 'i-lucide-milestone',
+      used: `${storyIfAdded} / ${usage.storyItems.limit}`,
+      isAtOrNear: storyAtLimit || usage.storyItems.isApproachingQuota || props.reason === 'story_items',
+    },
+    {
+      label: 'Media storage',
+      icon: 'i-lucide-image',
+      used: `${formatStorageValue(usage.storageBytes.totalChargedBytes)} / ${formatStorageLimit(usage.storageBytes.limitBytes)}`,
+      isAtOrNear: storageAtLimit || usage.storageBytes.isApproachingQuota || props.reason === 'storage_bytes',
+    },
+    {
+      label: 'Reminders',
+      icon: 'i-lucide-bell',
+      used: `${usage.reminderSchedules.accountSchedulesUsed} / ${usage.reminderSchedules.accountSchedulesLimit}`,
+      isAtOrNear: remindersAtLimit || props.reason === 'reminder_schedules',
+    },
+  ];
 });
 function dismiss() {
-  analytics.capture('paywall_dismissed', { trigger: props.reason ? 'contextual' : 'acquisition',
+  analytics.capture('paywall_dismissed', { trigger: trigger.value,
     resource: props.reason ?? null, platform: channel });
   emit('update:open', false);
   emit('close');
+}
+function handleFooterDismiss() {
+  if (trigger.value === 'contextual') {
+    emit('update:open', false);
+    emit('back');
+    return;
+  }
+  dismiss();
 }
 watch(() => props.open, (open) => {
   if (!open) { viewed = false; return; }
   cadence.value = 'annual';
   if (!viewed) {
     viewed = true;
-    analytics.capture('paywall_viewed', { trigger: props.reason ? 'contextual' : 'acquisition',
+    analytics.capture('paywall_viewed', { trigger: trigger.value,
       resource: props.reason ?? null, platform: channel });
   }
-  void loadOffers();
+  if (status.value) {
+    if (purchaseEnabled.value) void loadOffers();
+  } else {
+    void fetchStatus().then(() => { if (purchaseEnabled.value) void loadOffers(); }).catch(() => undefined);
+  }
 }, { immediate: true });
 watch(cadence, (value) => {
   const offer = offers.value.find((item) => item.cadence === value);
@@ -61,73 +114,172 @@ async function complete(action: () => Promise<unknown>) {
 
 <template>
   <DefineContent>
-    <div class="space-y-5">
-      <p class="text-base text-muted">Keep a fuller personal history, with room to grow.</p>
-      <p v-if="reasonMessage" class="text-sm text-muted">{{ reasonMessage }}</p>
-      <div v-if="isCatalogLoading || !status" class="space-y-3" role="status" aria-label="Loading your plan and subscription prices">
-        <USkeleton class="h-24 w-full" /><USkeleton class="h-24 w-full" />
+    <div class="space-y-4">
+      <!-- Subsection: Free Plan Limits -->
+      <div v-if="usageLimits.length" class="space-y-2">
+        <div class="flex items-center justify-center text-sm font-semibold text-highlighted">
+          <span class="flex items-center gap-1.5">
+            <UIcon name="i-solar-speedometer-max-linear" class="size-4.5 text-warning" />
+            <span>Free plan limits</span>
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5">
+          <div
+            v-for="item in usageLimits"
+            :key="item.label"
+            class="rounded-lg border px-2.5 py-2 text-sm flex"
+            :class="[
+              useMobileShell
+                ? 'flex-col items-center justify-center gap-1.5 p-3 text-center'
+                : 'sm:flex-row sm:items-center sm:justify-between sm:gap-x-1 sm:gap-y-1',
+              item.isAtOrNear ? 'border-warning/40 bg-warning/10' : 'border-default/60 bg-default/50'
+            ]"
+          >
+            <!-- Mobile: centered compact card -->
+            <template v-if="useMobileShell">
+              <div class="flex items-center justify-center gap-1.5 min-w-0 max-w-full">
+                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
+                <span class="truncate text-xs font-medium" :class="item.isAtOrNear ? 'text-highlighted' : 'text-muted'">{{ item.label }}</span>
+              </div>
+              <div
+                class="font-display text-xs font-bold tabular-nums"
+                :class="item.isAtOrNear ? 'text-warning' : 'text-muted'"
+              >
+                {{ item.used }}
+              </div>
+            </template>
+            <!-- Web / Desktop: row layout -->
+            <template v-else>
+              <div class="flex min-w-0 flex-1 items-center gap-1.5 break-words">
+                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
+                <span :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
+              </div>
+              <span
+                class="max-w-full shrink-0 font-display text-xs font-semibold tabular-nums"
+                :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
+              >
+                {{ item.used }}
+              </span>
+            </template>
+          </div>
+        </div>
       </div>
-      <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-3" :disabled="busy">
-        <legend class="mb-2 text-sm font-semibold">Choose a subscription</legend>
+
+      <!-- Subsection: Subscription Plans -->
+      <div v-if="isCatalogLoading || (!status && isLoading)" class="space-y-3" role="status" aria-label="Loading subscription prices">
+        <USkeleton class="h-20 w-full rounded-xl" /><USkeleton class="h-20 w-full rounded-xl" />
+      </div>
+      <p v-else-if="!status" class="text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
+      <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
+        <legend class="sr-only">Choose a subscription</legend>
         <label
           v-for="offer in offers" :key="offer.cadence"
-          class="flex min-h-16 cursor-pointer items-start gap-3 rounded-xl border border-default p-4"
-          :class="cadence === offer.cadence ? 'bg-elevated' : 'bg-default'">
-          <input v-model="cadence" type="radio" name="billing-cadence" :value="offer.cadence" class="mt-1 shrink-0 accent-[var(--ui-primary)]">
-          <span class="min-w-0 space-y-1">
-            <span class="block font-semibold">{{ offer.cadence === 'annual' ? 'Annual' : 'Monthly' }}</span>
-            <span class="block text-lg font-semibold break-words">{{ offer.price }} / {{ offer.cadence === 'annual' ? 'year' : 'month' }}</span>
-            <span v-if="offer.trial" class="block text-sm text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
+          class="flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border border-default p-3.5 transition-colors"
+          :class="cadence === offer.cadence ? 'border-primary/50 bg-elevated shadow-xs' : 'bg-default/50 hover:bg-default'">
+          <input v-model="cadence" type="radio" name="billing-cadence" :value="offer.cadence" class="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--ui-primary)]">
+          <span class="min-w-0 flex-1 space-y-0.5">
+            <span class="flex items-center justify-between">
+              <span class="font-semibold text-highlighted text-sm">{{ offer.cadence === 'annual' ? 'Annual plan' : 'Monthly plan' }}</span>
+              <UBadge v-if="offer.cadence === 'annual'" color="primary" variant="subtle" size="xs">Best value</UBadge>
+            </span>
+            <span class="block text-base font-bold text-highlighted font-display break-words">{{ offer.price }} / {{ offer.cadence === 'annual' ? 'year' : 'month' }}</span>
+            <span v-if="offer.trial" class="block text-xs text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
           </span>
         </label>
       </fieldset>
-      <ul class="list-disc space-y-1 pl-5 text-base">
-        <li>More habits, memories and phases</li><li>10 GB for photos, videos and previews</li><li>Flexible account and per-habit reminders</li>
-      </ul>
-      <details class="text-sm text-muted">
-        <summary class="min-h-11 cursor-pointer py-3 font-semibold">What stays Free?</summary>
-        <p>Unlimited text journaling, reading and exporting your history, basic resurfacing, 3 active habits, 8 memories and phases combined, 250 MB media, and one daily check-in reminder. Downgrading never deletes existing history or stops habit logging.</p>
-      </details>
-      <p v-if="selected && !isPro" class="text-sm text-muted">
-        {{ selected.trial ? 'A payment method or store confirmation is required for the trial. ' : '' }}Automatically renews at {{ selected.price }} per {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled through the purchasing provider. Cancelling keeps access until the paid or trial period ends.
-      </p>
-      <p v-if="error" role="status" class="text-sm text-muted">{{ error }}</p>
-      <div class="flex flex-wrap gap-4 text-sm">
-        <NuxtLink to="/terms" class="underline">Terms</NuxtLink><NuxtLink to="/privacy" class="underline">Privacy</NuxtLink>
+
+      <!-- Subsection: What's included with Pro -->
+      <div class="space-y-2 border-t border-default/40 pt-4">
+        <div class="flex items-center justify-center gap-1.5 text-sm font-semibold text-highlighted">
+          <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
+          <span>Included with Pro</span>
+        </div>
+        <div class="space-y-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5 text-sm text-muted">
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">Unlimited active habits, memories, and phases</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">10 GB cloud storage for photos, videos and previews</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">Custom, per-habit, and Weekly Review reminders</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subsection: Details & Disclosures -->
+      <div class="space-y-2">
+        <p v-if="selected && !isPro" class="text-[11px] text-muted">
+          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.
+        </p>
+        <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
+
+        <!-- Terms and Privacy moved to the right -->
+        <div class="flex flex-wrap justify-end gap-3.5 border-t border-default/40 pt-2 text-xs text-muted">
+          <NuxtLink to="/terms" class="underline underline-offset-2 hover:text-default transition-colors">Terms of Service</NuxtLink>
+          <NuxtLink to="/privacy" class="underline underline-offset-2 hover:text-default transition-colors">Privacy Policy</NuxtLink>
+        </div>
       </div>
     </div>
   </DefineContent>
   <DefineActions>
-    <div class="w-full space-y-2">
+    <div class="w-full space-y-3">
       <UButton
-        v-if="!isPro && !pendingPurchase" block size="lg" :loading="isPurchasing"
+        v-if="!isPro && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
         :disabled="!canPurchase || !selected" @click="complete(() => purchase(cadence))">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
-      <UButton v-for="source in sources" :key="source" block color="neutral" variant="outline" @click="manageSubscription(source)">
-        Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'Paddle' }} subscription
-      </UButton>
-      <UButton
-        v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" block variant="outline"
-        :loading="isLoading" @click="complete(() => fetchStatus(true))">Refresh purchases</UButton>
-      <UButton v-if="!offers.length && !isPro && !isCatalogLoading" block color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <UButton color="neutral" variant="ghost" class="min-h-11" @click="dismiss">{{ reason ? 'Not now' : 'Continue with Free' }}</UButton>
+      <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center gap-2">
+        <UButton v-for="source in sources" :key="source" color="neutral" variant="outline" @click="manageSubscription(source)">
+          Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'Paddle' }}
+        </UButton>
         <UButton
-          color="neutral" variant="ghost" class="min-h-11" :loading="isRestoring" :disabled="busy"
+          v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" variant="outline"
+          :loading="isLoading" @click="complete(() => fetchStatus(true))">Refresh purchases</UButton>
+        <UButton v-if="!status" variant="outline" :loading="isLoading" @click="() => { void fetchStatus(); }">Try again</UButton>
+        <UButton v-if="purchaseEnabled && !offers.length && !isPro && !isCatalogLoading" color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" @click="handleFooterDismiss">
+          {{ trigger === 'acquisition' ? 'Continue with Free' : trigger === 'contextual' ? 'Back to options' : 'Close' }}
+        </UButton>
+        <UButton
+          v-if="purchaseEnabled || pendingPurchase || sources.length"
+          color="neutral" variant="ghost" :loading="isRestoring" :disabled="busy"
           @click="complete(restorePurchases)">{{ channel === 'paddle' ? 'Refresh purchases' : 'Restore purchases' }}</UButton>
       </div>
     </div>
   </DefineActions>
   <MobileFullscreenSurface
-    v-if="useMobileShell" :open="open" title="All My Days Pro" layer="raised"
-    content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }">
-    <template #done><span /></template>
+    v-if="useMobileShell" :open="open" title="All My Days Pro" layer="billing"
+    content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
+    <template #close><span class="size-7" aria-hidden="true" /></template>
+    <template #done>
+      <UButton
+        color="error"
+        variant="soft"
+        square
+        icon="i-lucide-x"
+        class="mobile-icon-button mobile-icon-button--close"
+        aria-label="Close"
+        @click="dismiss"
+      />
+    </template>
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
   <UModal
-    v-else :open="open" title="All My Days Pro" :ui="{ content: 'max-w-lg', body: 'p-5', footer: 'p-4' }"
-    @update:open="(value) => { if (!value) dismiss(); }">
+    v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-[36rem]', body: 'p-5', footer: 'p-4' }"
+    @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
+    <template #header>
+      <div class="relative flex w-full items-center justify-center gap-2 px-10 text-highlighted">
+        <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
+        <span class="font-display text-base font-semibold">All My Days Pro</span>
+        <UButton color="error" variant="ghost" square icon="i-lucide-x" class="web-close-x absolute right-0" aria-label="Close Pro details" @click="dismiss" />
+      </div>
+    </template>
     <template #body><Content /></template><template #footer><Actions /></template>
   </UModal>
 </template>

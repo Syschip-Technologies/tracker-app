@@ -4,7 +4,7 @@ import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
 import type { MobileJournalMonth } from '~/types/mobileJournal'
-import { journalSwatchColorValue } from '~/utils/journalUi'
+import { journalCalendarDayTintStyle, journalSwatchColorValue } from '~/utils/journalUi'
 import { orderWeekdayLabels, weekdayIndexUTC } from '~~/lib/domain/weekStart'
 
 const props = defineProps<{
@@ -56,14 +56,7 @@ const cellStyle = (dateKey: string) => {
   const entry = props.entries[dateKey]
   const swatch = useStatusTint.value ? statusFor(entry)?.swatch : null
   if (!swatch) return undefined
-  const color = journalSwatchColorValue(swatch)
-  return {
-    backgroundColor: `color-mix(in srgb, ${color} 14%, var(--mobile-ledger-card))`,
-    borderColor: dateKey === props.today
-      ? 'var(--ui-primary)'
-      : `color-mix(in srgb, ${color} 48%, var(--mobile-ledger-border))`,
-    color: `color-mix(in srgb, ${color} 68%, var(--mobile-ledger-heading))`
-  }
+  return journalCalendarDayTintStyle(swatch, dateKey === props.today)
 }
 
 const hasLongJournal = (entry: DayEntry | undefined) => Boolean(entry?.journalEntry?.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim())

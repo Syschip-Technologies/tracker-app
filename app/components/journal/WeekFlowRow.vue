@@ -14,7 +14,7 @@ const props = defineProps<{
   week: WeekMeta;
   getDay: (dateKey: string) => DayEntry | undefined;
   today: string;
-  isExampleDay?: (dateKey: string) => boolean;
+  exampleDateKey?: string | null;
 }>();
 const { weekStartsOn } = useUserPreferences();
 
@@ -552,7 +552,7 @@ const scheduleMeasurement = (reset: boolean) => {
 };
 
 const contentSignature = () =>
-  props.week.days.map((dateKey) => {
+  `${props.exampleDateKey ?? ''}::${props.week.days.map((dateKey) => {
     const entry = props.getDay(dateKey);
     if (!entry) return dateKey;
     return [
@@ -562,7 +562,7 @@ const contentSignature = () =>
       entry.color ?? 'neutral',
       entry.completedHabits?.join(',') ?? ''
     ].join('|');
-  }).join('||');
+  }).join('||')}`;
 
 watch(
   () => props.week.days.slice(),
@@ -668,7 +668,7 @@ const handleClick = (dateKey: string) => {
       ref="rowRef"
       class="flex w-full min-w-0 flex-nowrap items-stretch space-x-2"
     >
-      <template v-for="key in slotKeys" :key="key">
+      <template v-for="(key, index) in slotKeys" :key="key">
         <JournalCard
           v-if="!String(key).startsWith('__ghost_')"
           class="flex-shrink-0"
@@ -681,7 +681,8 @@ const handleClick = (dateKey: string) => {
           :max-width="maxWidth"
           :calculated-width="calculatedWidths[key]"
           :max-lines="lineCount"
-          :example="props.isExampleDay?.(key) ?? false"
+          :example="key === props.exampleDateKey"
+          :example-guide-align="index >= 5 ? 'end' : 'center'"
           @click="handleClick(key)"
           @add-today-entry="emit('add-today-entry')"
           @clear-example="emit('clear-example')"

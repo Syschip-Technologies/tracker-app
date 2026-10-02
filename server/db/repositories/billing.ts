@@ -35,6 +35,8 @@ function configuredEnvironment(environmentOverride?: string) {
 }
 
 export async function syncBillingRuntimeProjection() {
+  // Deployment-owned operation. User request paths must only read this
+  // projection so local processes sharing preview D1 cannot change its policy.
   const config = getBillingConfig();
   const now = nowIso();
   const values = (plan: 'free' | 'pro') => {
@@ -60,7 +62,13 @@ export async function syncBillingRuntimeProjection() {
         ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
           max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
           max_storage_bytes=excluded.max_storage_bytes, max_account_schedules=excluded.max_account_schedules,
-          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at`,
+          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at
+        WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
+          OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
+          OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
+          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes
+          OR billing_plan_limits.max_account_schedules IS NOT excluded.max_account_schedules
+          OR billing_plan_limits.max_habit_schedules IS NOT excluded.max_habit_schedules`,
       params: values('free')
     },
     {
@@ -70,7 +78,13 @@ export async function syncBillingRuntimeProjection() {
         ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
           max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
           max_storage_bytes=excluded.max_storage_bytes, max_account_schedules=excluded.max_account_schedules,
-          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at`,
+          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at
+        WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
+          OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
+          OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
+          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes
+          OR billing_plan_limits.max_account_schedules IS NOT excluded.max_account_schedules
+          OR billing_plan_limits.max_habit_schedules IS NOT excluded.max_habit_schedules`,
       params: values('pro')
     },
     {
@@ -79,7 +93,11 @@ export async function syncBillingRuntimeProjection() {
         VALUES (1, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET environment=excluded.environment, policy_version=excluded.policy_version,
           quota_enforcement_enabled=excluded.quota_enforcement_enabled,
-          reminder_dispatch_enabled=excluded.reminder_dispatch_enabled, updated_at=excluded.updated_at`,
+          reminder_dispatch_enabled=excluded.reminder_dispatch_enabled, updated_at=excluded.updated_at
+        WHERE billing_runtime_state.environment IS NOT excluded.environment
+          OR billing_runtime_state.policy_version IS NOT excluded.policy_version
+          OR billing_runtime_state.quota_enforcement_enabled IS NOT excluded.quota_enforcement_enabled
+          OR billing_runtime_state.reminder_dispatch_enabled IS NOT excluded.reminder_dispatch_enabled`,
       params: [
         config.environment,
         BILLING_POLICY_VERSION,
@@ -264,7 +282,6 @@ export async function claimEntitlementRefresh(
   options: { leaseMs?: number; environment?: string } = {}
 ): Promise<EntitlementRefreshLease | null> {
   const environment = configuredEnvironment(options.environment);
-  await syncBillingRuntimeProjection();
   await ensureEntitlementRow(userId, environment);
   const token = crypto.randomUUID();
   const now = nowIso();
@@ -629,9 +646,12 @@ export async function requeueWebhookInboxEvent(id: string) {
 
 export async function listDueWebhookInboxEvents(limit = 20) {
   const now = nowIso();
+  const config = getBillingConfig();
   return await getDb().select({ id: billingWebhookInbox.id })
     .from(billingWebhookInbox)
     .where(and(
+      eq(billingWebhookInbox.environment, config.environment),
+      eq(billingWebhookInbox.projectId, config.revenueCat.projectId),
       or(
         eq(billingWebhookInbox.status, 'pending'),
         eq(billingWebhookInbox.status, 'failed'),
@@ -770,8 +790,17 @@ export async function setMediaAccountingState(userId: string, state: 'pending' |
 }
 
 export async function getProjectedPlan(userId: string, now = nowIso()) {
-  const row = await getDb().select().from(billingAccessProjection).where(eq(billingAccessProjection.userId, userId)).get();
-  return row?.environment === configuredEnvironment() && row.plan === 'pro' && row.validUntil && row.validUntil > now ? 'pro' : 'free';
+  const row = await getDb().select({
+    plan: billingAccessProjection.plan,
+    validUntil: billingAccessProjection.validUntil
+  }).from(billingAccessProjection).innerJoin(billingRuntimeState, and(
+    eq(billingRuntimeState.id, 1),
+    eq(billingAccessProjection.environment, billingRuntimeState.environment),
+    eq(billingAccessProjection.policyVersion, billingRuntimeState.policyVersion)
+  )).where(eq(billingAccessProjection.userId, userId)).get();
+  return row?.plan === 'pro' && row.validUntil && row.validUntil > now
+    ? 'pro'
+    : 'free';
 }
 
 export async function readPersistedPlanLimits(plan: 'free' | 'pro') {

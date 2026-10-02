@@ -301,6 +301,7 @@ const openAddHabitFromSidebar = () => {
 // Sign out functionality
 const { signOut, signingOut } = useSignOut();
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
+const { pending: optionsLaunchPending } = useOptionsModalLaunch();
 
 // Open options modal
 const openOptionsModal = () => {
@@ -641,7 +642,7 @@ watch(sidebarWidth, () => {
             size="md"
             @click="openOptionsModal"
           >
-            <UIcon :name="appIcons.settings" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" class="h-4.5 w-4.5 shrink-0" :class="{ 'animate-[spin_0.8s_linear_infinite]': optionsLaunchPending }" />
             <span class="text-sm font-medium">Settings</span>
           </UButton>
           <UButton

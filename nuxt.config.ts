@@ -17,6 +17,7 @@ const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
 const isCapacitorTarget = appTarget === 'capacitor'
 const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
 const webOrigin = (process.env.NUXT_PUBLIC_WEB_ORIGIN || (isLocalDev ? 'http://localhost:3000' : '')).replace(/\/+$/, '')
+const phoneUploadBaseUrl = (process.env.NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL || '').replace(/\/+$/, '')
 const capacitorHubBlobStub = fileURLToPath(new URL('./stubs/capacitorHubBlobStub.ts', import.meta.url))
 const apiErrorHandler = fileURLToPath(new URL('./server/error.ts', import.meta.url))
 const vidstackProdPlayer = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player.js', import.meta.url))
@@ -418,6 +419,11 @@ export default defineNuxtConfig({
     },
     public: {
       appEnv,
+      // Restore local/preview exports; production remains an explicit rollout.
+      // Keep the presentation kill switch independent of backend admission gates.
+      accountExportUiEnabled: process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === undefined
+        ? !isProductionApp
+        : process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true',
       billing: {
         enabled: process.env.NUXT_BILLING_ENABLED === 'true',
         paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
@@ -439,6 +445,7 @@ export default defineNuxtConfig({
       appTarget,
       mobileApiOrigin,
       webOrigin,
+      phoneUploadBaseUrl,
       posthog: {
         publicKey: posthogPublicKey,
         host: posthogHost,
@@ -609,7 +616,7 @@ export default defineNuxtConfig({
           throwError: true
         },
         allowedMethodsRestricter: {
-          methods: ['GET', 'POST'],
+          methods: ['GET', 'POST', 'PUT'],
           throwError: true
         }
       }

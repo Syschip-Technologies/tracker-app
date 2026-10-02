@@ -7,7 +7,7 @@ type TimeParts = { hh?: number; mm?: number; ss?: number }
 type StepSwipe = { pointerId: number; startX: number; startY: number; startedAt: number }
 type QuantityPreset = keyof typeof habitCountPresetCatalog | 'custom'
 
-const { isOpen, mode, targetHabit, hasEntries, requestRevision, close } = useAddHabit()
+const { isOpen, mode, targetHabit, hasEntries, requestRevision, close, resuming, suspendForManagement } = useAddHabit()
 const habitsApi = useHabitsApi()
 const habitsManager = useHabitsManager()
 const mobileHabitDetailRequest = useMobileHabitDetailRequest()
@@ -263,6 +263,7 @@ function hydrate(habit: Habit) {
 
 watch([flowOpen, requestRevision], ([open]) => {
   if (!open) return
+  if (resuming.value) return
   const habit = targetHabit.value as Habit | null
   if (mode.value === 'edit' && habit) hydrate(habit)
   else reset()
@@ -518,7 +519,9 @@ async function saveHabit() {
     reset()
     close()
   } catch (cause) {
-    const billingProblem = billingPaywall.handleMutationError(cause)
+    const billingProblem = billingPaywall.handleMutationError(cause, {
+      action: 'create_habit', onFree: suspendForManagement, onUnlocked: saveHabit
+    })
     if (billingProblem) {
       error.value = billingProblem.message
       return
@@ -802,7 +805,13 @@ async function saveHabit() {
     </template>
   </MobileFullscreenSurface>
 
-  <UModal v-model:open="discardOpen" :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'" :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'" :ui="{ overlay: 'z-[80]', content: 'z-[81] max-w-[20rem] rounded-xl' }">
+  <UModal
+    v-model:open="discardOpen"
+    :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'"
+    :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'"
+    :close="{ color: 'error', variant: 'soft' }"
+    :ui="{ overlay: 'z-[80]', content: 'z-[81] max-w-[20rem] rounded-xl' }"
+  >
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton color="neutral" variant="ghost" label="Keep editing" @click="discardOpen = false" />

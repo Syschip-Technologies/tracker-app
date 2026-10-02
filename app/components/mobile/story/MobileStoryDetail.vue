@@ -14,9 +14,10 @@ const props = defineProps<{
   categoryLabel?: string | null
   categoryColor?: string
   readonly?: boolean
+  example?: boolean
   dismissingDetailPrompt?: boolean
 }>()
-const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: [] }>()
+const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: []; create: []; dismissExample: []; 'after:leave': [] }>()
 
 const toast = useToast()
 const authUser = useSupabaseUser()
@@ -214,7 +215,7 @@ async function shareCard() {
 </script>
 
 <template>
-  <MobileFullscreenSurface v-model:open="open" :title="surfaceTitle" header-tone="ledger" header-layout="centered-actions" :header-style="detailHeaderStyle" :footer-visible="false">
+  <MobileFullscreenSurface v-model:open="open" :title="surfaceTitle" header-tone="ledger" header-layout="centered-actions" :header-style="detailHeaderStyle" :footer-visible="false" @after:leave="emit('after:leave')">
     <template #close>
       <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to My Story" @click="open = false" />
     </template>
@@ -225,6 +226,16 @@ async function shareCard() {
     </template>
 
     <div v-if="item" class="mobile-page space-y-4 py-4">
+      <MobileExampleGuide
+        v-if="example"
+        :label="kind === 'memory' ? 'Example memory' : 'Example phase'"
+        :description="kind === 'memory' ? 'A dated moment with photos and notes.' : 'A chapter spanning part of your life.'"
+        :action-label="kind === 'memory' ? 'Add memory' : 'Add phase'"
+        placement="standalone"
+        dismissible
+        @create="emit('create')"
+        @dismiss="emit('dismissExample')"
+      />
       <!-- Story Title & Metadata Banner in Body -->
       <section class="space-y-3">
         <h1 class="font-display px-1 text-center text-lg font-bold tracking-tight text-[color:var(--mobile-ledger-heading)] text-balance [overflow-wrap:anywhere]">

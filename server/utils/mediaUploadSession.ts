@@ -8,6 +8,24 @@ const MEDIA_UPLOAD_METADATA_FREE_VERSION = 2;
 const MEDIA_UPLOAD_SIGNATURE_BYTES = 16;
 const textEncoder = new TextEncoder();
 
+type DevelopmentSecretState = typeof globalThis & {
+  __allMyDaysMediaUploadSessionSecret?: string;
+};
+
+function mediaUploadSessionSecret() {
+  const configured = process.env.MEDIA_UPLOAD_SESSION_SECRET || '';
+  if (configured || process.env.NODE_ENV !== 'development') return configured;
+
+  // Local QR links still need unguessable capabilities. Keep one ephemeral key
+  // across Nuxt HMR reloads; deployed builds must always supply the real secret.
+  const state = globalThis as DevelopmentSecretState;
+  if (!state.__allMyDaysMediaUploadSessionSecret) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    state.__allMyDaysMediaUploadSessionSecret = Buffer.from(bytes).toString('base64url');
+  }
+  return state.__allMyDaysMediaUploadSessionSecret;
+}
+
 export type JournalMediaUploadSession = {
   userId: string;
   scope: 'journal';
@@ -59,7 +77,7 @@ function decodeBase64UrlUtf8(value: string) {
 }
 
 async function signPayload(payload: string, bytes?: number) {
-  const secret = process.env.MEDIA_UPLOAD_SESSION_SECRET || '';
+  const secret = mediaUploadSessionSecret();
   if (secret.length < 32) {
     throw createError({ statusCode: 503, statusMessage: 'Phone media upload is not configured' });
   }

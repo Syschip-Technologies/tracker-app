@@ -27,6 +27,7 @@ export type HabitProgressRing = {
 
 export type HabitHistoryItem = {
   key: string;
+  config?: Habit['currentConfig'];
   startDate: string;
   endDate: string;
   label: string;

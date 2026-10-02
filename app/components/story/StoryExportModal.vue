@@ -82,11 +82,13 @@ async function download() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Download story card" description="Choose how the saved image will look." :ui="{ content: 'max-h-[min(90dvh,52rem)] sm:max-w-xl', body: 'min-h-0 space-y-5 overflow-y-auto' }">
+  <UModal v-model:open="open" title="Download story card" :ui="{ content: 'max-h-[min(90dvh,52rem)] sm:max-w-xl', body: 'min-h-0 space-y-5 overflow-y-auto' }">
     <template #body>
-      <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
-        <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
-      </StoryShareCardPreview>
+      <div class="border-b border-default/40 pb-5">
+        <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
+          <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
+        </StoryShareCardPreview>
+      </div>
 
       <div v-if="media.length" class="space-y-3">
         <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto p-1">

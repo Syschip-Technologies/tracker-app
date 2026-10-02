@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
+import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
 import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
 import { startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart'
 import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalMonth } from '~/types/mobileJournal'
 import type { JournalSearchResult } from '~/composables/useJournalSearch'
+import { journalCalendarDayTintStyle, journalSwatchColorValue } from '~/utils/journalUi'
 
 const props = defineProps<{
   ready: boolean
@@ -19,6 +22,7 @@ const props = defineProps<{
   calendarMonths: MobileJournalMonth[]
   listDays: MobileJournalDay[]
   entries: Record<string, DayEntry>
+  exampleEntry?: DayEntry | null
   statusSeries: JournalStatusSeries[]
   tags: JournalTag[]
   today: string
@@ -37,7 +41,32 @@ const emit = defineEmits<{
   'update:view': [value: JournalMobileView]
   'update:sortOrder': [value: JournalSortOrder]
   dismissEntry: []
+  openExample: []
+  createEntry: []
+  dismissExample: []
 }>()
+
+const { mobileJournalCardStatusColoringMode: journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
+const showExampleStatusDots = computed(() => journalCardStatusColoringMode.value === 'dots')
+const exampleStatusDots = computed(() => getJournalMetadataItems({
+  color: props.exampleEntry?.color,
+  statusSeries: props.statusSeries,
+  tags: [],
+  statusSelections: props.exampleEntry?.statusSelections,
+  tagIds: []
+}).filter(item => item.kind === 'status'))
+const exampleCalendarCellStyle = computed(() => {
+  if (!props.exampleEntry || journalCardStatusColoringMode.value !== 'tint') return undefined
+  const status = resolveJournalStatusTint({
+    color: props.exampleEntry.color,
+    statusSeries: props.statusSeries,
+    statusSelections: props.exampleEntry.statusSelections,
+    preferredSeriesId: journalCardTintStatusSeriesId.value
+  })
+  return status?.swatch
+    ? journalCalendarDayTintStyle(status.swatch, props.exampleEntry.date === props.today)
+    : undefined
+})
 
 const goToDayInitialDate = computed(() => {
   if (props.view === 'list' && props.currentMonth) return `${props.currentMonth.key}-01`
@@ -47,6 +76,11 @@ const goToDayInitialDate = computed(() => {
     ? props.today
     : `${visibleYear}-01-01`
 })
+
+const exampleDateLabel = computed(() => props.exampleEntry
+  ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(`${props.exampleEntry.date}T12:00:00Z`))
+  : '')
 
 const {
   ready: monthDisclosureReady,
@@ -111,6 +145,19 @@ const hasExpandedDayContent = (entry: DayEntry | null) => {
 const isCompactWeek = (days: MobileJournalDay[]) => (
   days.length > 0 && days.every(day => !hasExpandedDayContent(day.entry))
 )
+
+const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: number) => {
+  const populatedIndexes = slots.reduce<number[]>((result, day, slotIndex) => {
+    if (day) result.push(slotIndex)
+    return result
+  }, [])
+  const firstIndex = populatedIndexes[0]
+  const lastIndex = populatedIndexes.at(-1)
+  return typeof firstIndex === 'number'
+    && typeof lastIndex === 'number'
+    && index >= firstIndex
+    && index < lastIndex
+}
 </script>
 
 <template>
@@ -137,6 +184,52 @@ const isCompactWeek = (days: MobileJournalDay[]) => (
     </div>
 
     <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading || !monthDisclosureReady">
+      <div v-if="props.exampleEntry && props.view === 'list' && props.currentMonth?.key === props.exampleEntry.date.slice(0, 7)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" placement="internal-header" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
+        <MobileJournalDayRow
+          :date-key="props.exampleEntry.date"
+          :entry="props.exampleEntry"
+          :status-series="props.statusSeries"
+          :tags="props.tags"
+          :today="props.today"
+          label="Explore the example journal entry"
+          @open="emit('openExample')"
+        />
+      </div>
+      <div v-if="props.exampleEntry && props.view === 'calendar' && props.calendarMonths.some(month => month.isCurrent)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" placement="internal-header" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
+        <button
+          type="button"
+          data-journal-day
+          class="flex min-h-16 w-full items-center justify-center py-2 active:bg-[color:var(--mobile-ledger-field)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          :aria-label="`Explore example journal entry for ${exampleDateLabel}`"
+          @click="emit('openExample')"
+        >
+          <span
+            class="relative flex size-11 flex-col items-center justify-center gap-0.5 rounded-md font-display text-xs font-bold text-[color:var(--mobile-ledger-heading)]"
+            :class="props.exampleEntry.date === props.today ? 'border-2 border-primary' : 'border border-[color:var(--mobile-ledger-border)]'"
+            :style="exampleCalendarCellStyle"
+            aria-hidden="true"
+          >
+            <span
+              v-if="showExampleStatusDots && exampleStatusDots.length"
+              class="pointer-events-none absolute right-1 top-1 flex items-center gap-px"
+            >
+              <span
+                v-for="item in exampleStatusDots.slice(0, 3)"
+                :key="item.id"
+                class="size-1 rounded-full"
+                :style="{ backgroundColor: journalSwatchColorValue(item.swatch) }"
+              />
+            </span>
+            <span class="leading-none">{{ Number(props.exampleEntry.date.slice(-2)) }}</span>
+            <span class="flex items-center gap-0.5 text-[color:var(--mobile-ledger-muted)]">
+              <UIcon :name="appIcons.media" class="size-2.5" />
+              <UIcon :name="appIcons.journalEntry" class="size-2.5" />
+            </span>
+          </span>
+        </button>
+      </div>
       <div v-if="props.periodLoading || (props.view === 'calendar' && !monthDisclosureReady)" class="space-y-4" role="status" aria-live="polite">
         <span class="sr-only">Loading {{ props.periodLabel }}</span>
         <template v-if="props.view === 'calendar'">
@@ -165,6 +258,7 @@ const isCompactWeek = (days: MobileJournalDay[]) => (
                   :status-series="props.statusSeries"
                   :tags="props.tags"
                   :today="props.today"
+                  :compact-divider="hasCompactWeekDivider(week.slots, slotIndex)"
                   @open="emit('open', $event)"
                 />
                 <div v-else class="min-h-14" aria-hidden="true" />

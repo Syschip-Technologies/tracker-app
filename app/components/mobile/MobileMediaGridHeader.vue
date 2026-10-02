@@ -31,7 +31,7 @@ const atLimit = computed(() => props.count >= props.limit)
       size="sm"
       class="min-h-10 shrink-0 justify-center rounded-full px-3.5 font-bold"
       :loading="props.loading"
-      :disabled="props.disabled || atLimit"
+      :disabled="props.disabled"
       :aria-label="atLimit ? `Media limit reached (${props.limit})` : 'Add media'"
       @click="emit('add')"
     />
