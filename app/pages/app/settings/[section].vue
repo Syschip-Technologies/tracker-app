@@ -18,6 +18,7 @@ import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
+import { normalizeOptionsSectionId, settingsSectionLabel } from '~/utils/optionsModal'
 import {
   APP_FONT_OPTIONS,
   MOBILE_JOURNAL_STATUS_COLORING_OPTIONS,
@@ -31,26 +32,17 @@ import {
   resolveJournalTintSeriesId
 } from '~/utils/settingsOptions'
 
-type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
+type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications' | 'privacy'
 
 definePageMeta({
   appView: 'settings',
   middleware: ['mobile-only', 'unified-notifications'],
-  validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'billing', 'reminders', 'notifications'].includes(String(route.params.section))
+  validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'billing', 'reminders', 'notifications', 'privacy'].includes(String(route.params.section))
 })
 
 const route = useRoute()
 const section = computed(() => String(route.params.section) as SettingsSection)
-const title = computed(() => ({
-  appearance: 'Appearance',
-  journal: 'Journal',
-  habits: 'Habits',
-  story: 'My Story',
-  profile: 'Profile',
-  billing: 'Plan & Usage',
-  reminders: 'Reminders',
-  notifications: 'Notifications'
-})[section.value])
+const title = computed(() => settingsSectionLabel(normalizeOptionsSectionId(section.value)))
 
 const preferences = useUserPreferences()
 const colorMode = import.meta.client ? useColorMode() : ({ value: 'light' } as { value: string })
@@ -63,7 +55,11 @@ const { commit } = useSettingsPersistence()
 const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
 const user = useSupabaseUser()
-const { isDemoMode } = useDemoMode()
+const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
+const { signOut, signingOut } = useSignOut()
+const accountData = useAccountDataModal()
+const signOutConfirmOpen = ref(false)
+useMobileOverlayBack(signOutConfirmOpen, () => { signOutConfirmOpen.value = false })
 const { isNative, isPreview, useMobileShell } = useMobileShellRuntime()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
 const todayKey = useTodayKeyState()
@@ -156,12 +152,17 @@ onMounted(async () => {
   if (section.value === 'profile' && profileSnapshot.value === profileSnapshotBeforeRefresh) resetProfileDraft()
 })
 
-onBeforeRouteLeave(() => {
+const allowProfileNavigation = () => {
+  if (profileSaving.value) return false
+  if (signingOut.value || exitingDemo.value) return true
   if (!profileDirty.value || !import.meta.client) return true
-  return window.confirm('Discard your unsaved profile changes?')
-})
+  return window.confirm('Discard your unsaved account changes?')
+}
+onBeforeRouteLeave(allowProfileNavigation)
+onBeforeRouteUpdate((to, from) => to.params.section === from.params.section || allowProfileNavigation())
 
 const saveProfile = async (birthDateChangeConfirmed = false) => {
+  if (profileSaving.value) return
   const name = profileDraft.displayName.replace(/\s+/g, ' ').trim()
   const lifespan = Math.round(Number(profileDraft.lifespan))
   if (!name || name.length > 80) {
@@ -183,6 +184,9 @@ const saveProfile = async (birthDateChangeConfirmed = false) => {
   birthDateConfirmOpen.value = false
   profileSaving.value = true
   profileError.value = null
+  profileDraft.displayName = name
+  profileDraft.lifespan = lifespan
+  const submittedSnapshot = profileSnapshot.value
   preferences.setDisplayName(name)
   preferences.setStoryBirthDate(profileDraft.birthDate || null)
   preferences.setStoryLifeExpectancyYears(lifespan)
@@ -196,8 +200,15 @@ const saveProfile = async (birthDateChangeConfirmed = false) => {
     storyTimeZone: preferences.storyTimeZone.value
   })
   profileSaving.value = false
-  if (saved) profileBaseline.value = profileSnapshot.value
+  if (saved) profileBaseline.value = submittedSnapshot
   else profileError.value = 'Could not save your profile. Try again.'
+}
+
+const confirmSignOut = async () => {
+  if (profileSaving.value) return
+  if (isDemoMode.value) await exitDemo()
+  else await signOut()
+  signOutConfirmOpen.value = false
 }
 
 const resetConfirmOpen = ref(false)
@@ -294,19 +305,19 @@ onMounted(() => {
 
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
-          <MobileSettingsControlRow title="Mode">
+          <MobileSettingsControlRow title="Theme">
             <MobileSegmentedControl :model-value="preferences.theme.value" :items="themeItems" aria-label="Theme mode" @update:model-value="updateTheme" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Base palette">
+          <MobileSettingsControlRow title="Base palette" description="Neutral shade used across light and dark surfaces.">
             <USelect :model-value="neutralPaletteModel" :items="paletteItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Base palette" @update:model-value="updatePalette" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Typography">
-          <MobileSettingsControlRow title="Body font">
-            <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Body font" @update:model-value="updateBodyFont" />
-          </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Title font">
             <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Title font" @update:model-value="updateTitleFont" />
+          </MobileSettingsControlRow>
+          <MobileSettingsControlRow title="Body font">
+            <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Body font" @update:model-value="updateBodyFont" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
       </template>
@@ -389,17 +400,20 @@ onMounted(() => {
 
       <template v-else-if="section === 'habits'">
         <MobileRowGroup label="Habit rows">
-          <MobileSettingsControlRow title="Divide into sections" description="Group the Habits list into Due today, In progress, Done, and Behind sections.">
-            <USwitch :model-value="preferences.mobileHabitsDivideIntoSections.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setMobileHabitsDivideIntoSections(Boolean($event)))" />
-          </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Streak pill" description="Show continuous streaks for habits.">
             <USwitch :model-value="preferences.habitsShowStreakPill.value" aria-label="Show streak pill" @update:model-value="commit(() => preferences.setHabitsShowStreakPill(Boolean($event)))" />
+          </MobileSettingsControlRow>
+          <MobileSettingsControlRow title="Divide into sections" description="Group the Habits list into Due today, In progress, Done, and Behind sections.">
+            <USwitch :model-value="preferences.mobileHabitsDivideIntoSections.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setMobileHabitsDivideIntoSections(Boolean($event)))" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
       </template>
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
+          <MobileSettingsControlRow title="Time zone" description="Used to interpret and display dates in My Story.">
+            <StoryTimeZoneControl />
+          </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
             <USelect :model-value="preferences.storyCardAccentMode.value" :items="STORY_ACCENT_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
           </MobileSettingsControlRow>
@@ -409,16 +423,12 @@ onMounted(() => {
           <MobileSettingsControlRow title="Show descriptions" description="Choose which event and phase cards show description previews in My Story.">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Time zone" description="Used to interpret and display dates in My Story.">
-            <StoryTimeZoneControl />
-          </MobileSettingsControlRow>
         </MobileRowGroup>
       </template>
 
       <template v-else-if="section === 'profile'">
         <div class="grid place-items-center gap-[9px] px-0 pb-0.5 pt-1 text-center">
           <span class="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-[var(--ui-primary)] font-display text-[23px] font-extrabold text-[var(--ui-primary-foreground)] shadow-[0_8px_18px_-12px_color-mix(in_srgb,var(--ui-primary)_70%,transparent)]">{{ profileInitial }}</span>
-          <p class="max-w-full truncate text-xs text-[var(--mobile-ledger-muted)]">{{ email }}</p>
         </div>
         <MobileRowGroup label="Identity">
           <MobileSettingsField label="Display name" for-id="settings-display-name">
@@ -436,14 +446,15 @@ onMounted(() => {
               aria-label="Select birth date"
             />
           </MobileSettingsField>
-        </MobileRowGroup>
-        <MobileRowGroup label="My Story">
           <MobileSettingsField label="Life span estimate" for-id="settings-lifespan" description="Used only to estimate the optional life progress bar in My Story.">
             <div class="flex items-center gap-2">
               <UInput id="settings-lifespan" v-model.number="profileDraft.lifespan" type="number" min="40" max="130" inputmode="numeric" class="w-28" size="lg" />
               <span class="text-sm text-muted">years</span>
             </div>
           </MobileSettingsField>
+          <MobileSettingsControlRow v-if="user && !isDemoMode" title="Email">
+            <span class="min-w-0 break-all text-sm text-highlighted">{{ email }}</span>
+          </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup v-if="!isDemoMode" label="Local time">
           <MobileSettingsControlRow title="Time zone">
@@ -451,10 +462,24 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <UAlert v-if="profileError" color="error" variant="soft" :title="profileError" />
+        <MobileRowGroup label="Your data">
+          <MobileListRow title="Export data" icon="i-lucide-download" icon-style="plain" :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'export')" />
+          <MobileListRow title="Delete account" icon="i-lucide-trash-2" icon-style="plain" destructive :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'delete')" />
+        </MobileRowGroup>
+        <MobileRowGroup label="Session">
+          <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :disabled="profileSaving || signingOut || exitingDemo" :trailing-icon="false" @click="signOutConfirmOpen = true" />
+        </MobileRowGroup>
       </template>
 
       <template v-else-if="section === 'billing'">
         <PlanUsageCard />
+      </template>
+
+      <template v-else-if="section === 'privacy'">
+        <MobileRowGroup v-if="!isDemoMode" label="Privacy">
+          <AnalyticsConsentControl mobile />
+        </MobileRowGroup>
+        <p v-else class="text-sm text-muted">Privacy preferences are available when you sign in to your account.</p>
       </template>
 
       <template v-else-if="section === 'notifications'">
@@ -485,6 +510,16 @@ onMounted(() => {
       </template>
       </div>
     </MobileScrollSurface>
+    <MobileConfirmDialog
+      v-model:open="signOutConfirmOpen"
+      :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"
+      :description="profileDirty ? 'Your unsaved account changes will be discarded.' : isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access All My Days.'"
+      :confirm-label="isDemoMode ? 'Exit demo' : 'Sign out'"
+      confirm-icon="i-lucide-log-out"
+      :confirm-color="isDemoMode ? 'primary' : 'error'"
+      :loading="isDemoMode ? exitingDemo : signingOut"
+      @confirm="confirmSignOut"
+    />
     <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />
     <MobileConfirmDialog v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" :description="statusDeleteDescription" @confirm="statusSettings.confirmDelete()" />
     <MobileConfirmDialog v-model:open="birthDateConfirmOpen" title="Change birth date?" description="This re-anchors your My Story timeline without deleting existing memories." confirm-label="Save changes" confirm-icon="i-lucide-check" confirm-color="primary" :loading="profileSaving" @confirm="saveProfile(true)" />

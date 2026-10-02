@@ -59,6 +59,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Mobile-only settings routes: `app/pages/app/settings/index.vue`, `app/pages/app/settings/[section].vue`, and `app/pages/app/settings/journal/status/[id].vue`; `app/middleware/mobile-only.ts` keeps them out of the web runtime while allowing the development mobile-shell preview.
 - Web settings surface: `app/components/app/OptionsModal.vue`
+- Shared section navigation/order, labels, icons, and mobile route aliases: `app/utils/optionsModal.ts`; shared option sets: `app/utils/settingsOptions.ts`. Mobile Account retains `/app/settings/profile`; Notifications uses `/app/settings/notifications`. Both platforms place account-data actions in Account and analytics consent in Privacy.
 - Preference state and synchronization: `app/composables/useUserPreferences.ts`, `useSettingsPersistence.ts`
 - Shared preference schema: `lib/domain/userPreferences.ts`
 - API: `server/api/preferences/`; persistence: `server/db/repositories/userPreferences.ts`
