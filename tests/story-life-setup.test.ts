@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import { PLAN_LIMITS } from '../lib/domain/billing';
 import { evaluateNormalized } from '../tools/life-setup-eval-scoring';
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
@@ -114,7 +115,7 @@ async function productionRepositoryDatabase() {
   await client.execute(`INSERT OR IGNORE INTO billing_plan_limits (plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
     VALUES
       ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
-      ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
+      ('pro', 200, 5000, ${PLAN_LIMITS.pro.maxStorageBytes}, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
   await client.execute(`INSERT INTO billing_runtime_state
     (id, environment, policy_version, quota_enforcement_enabled, reminder_dispatch_enabled, updated_at)
     VALUES (1, 'test', 1, 0, 0, '2026-09-07T00:00:00.000Z')`);
@@ -1463,7 +1464,7 @@ test('database schema triggers and partial unique index enforce invariants in SQ
   await client.execute(`INSERT OR IGNORE INTO billing_plan_limits (plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
     VALUES
       ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
-      ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
+      ('pro', 200, 5000, ${PLAN_LIMITS.pro.maxStorageBytes}, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
 
   // 1. Test partial unique index: only 1 active draft per user
   await client.execute(`INSERT INTO story_ingestion_drafts (id, user_id, request_id, state, revision, source_kind, created_at, updated_at, expires_at)
