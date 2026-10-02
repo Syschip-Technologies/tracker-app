@@ -4,7 +4,7 @@ Status: Implementation reviewed and corrected; focused checks passed; external r
 Owner: One worker, implemented in the ordered stages below
 Baseline: Root repository inspected 2026-09-12; extends the existing T0029 reminder foundation and T0030 account-data lifecycle.
 
-Scope update (2026-09-30): Weekly Review is excluded from T0031. Its requirements and acceptance criteria below (and in Part 2) are superseded. Its UI, APIs, notification category/routing, persistence, export fields, and analytics have been removed. Migration `0041_remove_weekly_review.sql` cleans existing installations; exports now use v3. The remaining notifications, resurfacing, and reactivation scope is unchanged.
+Scope update (2026-09-30; staging deployment completed 2026-10-01): Weekly Review is excluded from T0031. Its requirements and acceptance criteria below (and in Part 2) are superseded. Its UI, APIs, notification category/routing, persistence, export fields, and analytics have been removed. Staging migrations `0043_remove_weekly_review.sql` and `0044_account_export_v5_reset.sql` were applied after the already-present 0041/0042 effects under a coordinated deployment pause; do not replay 0042 or 0043. Canonical exports now use v5 with complete collection counts and portable display settings, without retired plans or operational acquisition/offer state. Saved data and both existing READY archives were preserved; the legacy recovery export remains a separate contract. The v5 preview deployment, restored minute/hour cron and a live disposable v5 archive were verified. Production was not migrated or deployed. The remaining notifications, resurfacing, and reactivation scope is unchanged.
 
 ## Review continuation
 
