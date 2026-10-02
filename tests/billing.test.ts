@@ -56,6 +56,7 @@ import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload'
 import { computed, ref } from 'vue';
 import { resolvePaddleOfferCatalog, visibleTrialPeriod } from '../app/utils/billingSdk';
 import { setRuntimeConfigForTesting } from './support/nuxt-imports';
+import { formatBytes, PLAN_LIMITS } from '../lib/domain/billing';
 
 async function setup() {
   setRuntimeConfigForTesting({
@@ -262,6 +263,68 @@ async function grant(userId: string, pro: boolean) {
   assert.ok(lease);
   assert.equal(await saveBillingEntitlement(userId, snapshot(pro), lease), true);
 }
+
+test('storage quota is 20 decimal GB for Pro and 250 MB for Free', async () => {
+  assert.equal(PLAN_LIMITS.pro.maxStorageBytes, 20_000_000_000);
+  assert.equal(PLAN_LIMITS.free.maxStorageBytes, 250_000_000);
+  assert.equal(formatBytes(PLAN_LIMITS.pro.maxStorageBytes), '20 GB');
+  const db = await setup();
+  try {
+    await grant('pro-user', true);
+    await grant('free-user', false);
+    assert.equal((await getAccountBillingStatus('pro-user')).usage.storageBytes.limitBytes, 20_000_000_000);
+    assert.equal((await getAccountBillingStatus('free-user')).usage.storageBytes.limitBytes, 250_000_000);
+    const projection = (await db.client.execute('SELECT * FROM billing_access_projection')).rows;
+    await db.client.execute("UPDATE billing_plan_limits SET max_storage_bytes=10000000000 WHERE plan='pro'");
+    await syncBillingRuntimeProjection();
+    assert.equal((await db.client.execute("SELECT max_storage_bytes FROM billing_plan_limits WHERE plan='pro'"))
+      .rows[0]!.max_storage_bytes, 20_000_000_000);
+    assert.deepEqual((await db.client.execute('SELECT * FROM billing_access_projection')).rows, projection,
+      'raising storage capacity must not invalidate existing entitlement projections');
+  } finally { db.close(); }
+});
+
+test('Pro storage includes in-flight bytes and enforces the 20 GB boundary atomically', async () => {
+  const db = await setup();
+  try {
+    await grant('u', true);
+    // Seed aggregate existing usage without allocating any actual media objects.
+    const now = new Date().toISOString();
+    await db.client.execute({
+      sql: `INSERT INTO media_storage_objects
+        (id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+        VALUES ('existing','u','users/u/media/existing/original.mp4','existing','original',?,'stored',?,?)`,
+      args: [19_900_000_000, now, now]
+    });
+    const reserve = (mediaId: string) => createMediaUploadReservation({
+      userId: 'u', mediaId, expectedBytes: 100_000_000,
+      contentType: 'video/mp4', allowedPathnames: [`users/u/media/${mediaId}/original.mp4`]
+    });
+    const results = await Promise.allSettled([reserve('first'), reserve('second')]);
+    assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+    const failure = results.find(result => result.status === 'rejected') as PromiseRejectedResult;
+    assert.equal(failure.reason.data?.code, 'quota_exceeded');
+    const usage = (await getAccountBillingStatus('u')).usage.storageBytes;
+    assert.equal(usage.reservedBytes, 100_000_000);
+    assert.equal(usage.totalChargedBytes, 20_000_000_000);
+    assert.equal(usage.isAtOrOverQuota, true);
+    await assert.rejects(createMediaUploadReservation({
+      userId: 'u', mediaId: 'over-limit', expectedBytes: 1,
+      contentType: 'image/jpeg', allowedPathnames: ['users/u/media/over-limit/original.jpg']
+    }), (error: any) => error.data?.code === 'quota_exceeded' && error.data?.limit === 20_000_000_000);
+    // Bypass application preflight to prove the database guard rejects one byte over.
+    await assert.rejects(db.client.execute(`INSERT INTO media_upload_reservations
+      (id,user_id,media_id,pathname,expected_bytes,allowed_pathnames,status,
+        lease_expires_at,absolute_expires_at,last_activity_at,created_at,updated_at)
+      SELECT 'bypass',user_id,'bypass','users/u/media/bypass/original.jpg',1,'[]','active',
+        lease_expires_at,absolute_expires_at,last_activity_at,created_at,updated_at
+      FROM media_upload_reservations WHERE status='active'`), /quota_exceeded:storage_bytes/);
+    const success = results.find(result => result.status === 'fulfilled') as PromiseFulfilledResult<Awaited<ReturnType<typeof reserve>>>;
+    await cancelMediaUploadReservation('u', success.value.id);
+    await reserve('after-cancel');
+    assert.equal(await db.count('media_storage_objects'), 1, 'existing storage must remain intact');
+  } finally { db.close(); }
+});
 
 async function allowAnalytics(db: Awaited<ReturnType<typeof setup>>, ...userIds: string[]) {
   const now = '2026-01-01T00:00:00.000Z';

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core';
 import { useBilling } from '~~/app/composables/useBilling';
-import type { BillingCadence } from '~~/lib/domain/billing';
+import { formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
@@ -201,7 +201,7 @@ async function complete(action: () => Promise<unknown>) {
           </div>
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-            <span class="min-w-0 break-words">10 GB cloud storage for photos, videos and previews</span>
+            <span class="min-w-0 break-words">{{ formatBytes(PLAN_LIMITS.pro.maxStorageBytes) }} cloud storage for photos, videos and previews</span>
           </div>
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />

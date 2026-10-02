@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core';
+import { formatBytes, PLAN_LIMITS } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
 
 const props = defineProps<{
@@ -138,7 +139,7 @@ const description = computed(() => {
   }
 
   if (resource === 'storage_bytes') {
-    return 'Free includes 250 MB of media storage. Upgrade to Pro for 10 GB, or delete existing media to free space.';
+    return `Free includes ${formatBytes(PLAN_LIMITS.free.maxStorageBytes)} of media storage. Upgrade to Pro for ${formatBytes(PLAN_LIMITS.pro.maxStorageBytes)}, or delete existing media to free space.`;
   }
 
   if (action === 'advanced_reminder') {
