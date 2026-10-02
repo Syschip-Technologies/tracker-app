@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home'
-import type { HabitResolutionMotion } from '~/types/habitMotion'
+import { getHabitResolutionTiming, MOBILE_HABIT_PROGRESS_FILL_MS, MOBILE_HABIT_RESOLUTION_MOVE_MS, type HabitResolutionMotion } from '~/types/habitMotion'
 
 const props = defineProps<{
   summary: HomeHabitsSummary
@@ -49,8 +49,6 @@ type ResolutionTransition = {
   animationToken: number
 }
 
-const RESOLUTION_HANDOFF_MS = 880
-const INLINE_FILL_MS = 420
 const prefersReducedMotion = () => import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 const filters: Filter[] = [
@@ -125,7 +123,13 @@ const resolutionFor = (item: DisplayHabitItem) => {
   const targetBucket = item.transientResolution?.targetBucket
   return targetBucket === 'completed' || targetBucket === 'behind' ? targetBucket : undefined
 }
-const previousProgressFor = (item: DisplayHabitItem) => item.transientResolution?.fromProgress ?? item.transientFill?.fromProgress
+const previousProgressFor = (item: DisplayHabitItem) => {
+  const from = item.transientResolution?.fromProgress ?? item.transientFill?.fromProgress
+  if (from === undefined) return undefined
+  // Terminal indicators are visually full even for a zero-count avoidance goal.
+  const before = props.resolutionMotions[item.habitId]?.before.section
+  return before === 'completed' || before === 'behind' ? 100 : from
+}
 const animationTokenFor = (item: DisplayHabitItem) => item.transientResolution?.animationToken ?? item.transientFill?.animationToken
 
 const clearResolutionTransition = (habitId: string) => {
@@ -229,7 +233,7 @@ watch(
         if (motion?.outcome === 'completed') void haptics.success()
         resolutionTimers.set(item.habitId, setTimeout(() => {
           clearResolutionTransition(item.habitId)
-        }, prefersReducedMotion() ? 0 : RESOLUTION_HANDOFF_MS))
+        }, prefersReducedMotion() ? 0 : getHabitResolutionTiming(true).timeoutMs))
       }
     }
 
@@ -245,7 +249,7 @@ watch(
         [habitId]: { fromProgress: motion?.fromProgress ?? previous.item.progressFill * 100, animationToken }
       }
       usedCompletionTokens.set(habitId, animationToken)
-      inlineFillTimers.set(habitId, setTimeout(() => clearInlineFillTransition(habitId), prefersReducedMotion() ? 0 : INLINE_FILL_MS))
+      inlineFillTimers.set(habitId, setTimeout(() => clearInlineFillTransition(habitId), prefersReducedMotion() ? 0 : MOBILE_HABIT_PROGRESS_FILL_MS + 250))
     }
 
     for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
@@ -268,6 +272,11 @@ onBeforeUnmount(() => {
   for (const timer of inlineFillTimers.values()) clearTimeout(timer)
   inlineFillTimers.clear()
 })
+
+function finishResolution(habitId: string, token: number) {
+  if (resolutionTransitions.value[habitId]?.animationToken === token) clearResolutionTransition(habitId)
+  if (inlineFillTransitions.value[habitId]?.animationToken === token) clearInlineFillTransition(habitId)
+}
 
 const openHabit = (habitId: string) => {
   void haptics.selection()
@@ -320,11 +329,11 @@ const openHabit = (habitId: string) => {
         :aria-labelledby="props.showStatusFilters ? `mobile-today-habit-filter-${activeFilter}` : undefined"
       >
         <TransitionGroup
-          v-if="visibleItems.length"
           name="mobile-habit-list"
           :css="!isSwitchingFilter"
           tag="div"
           class="mobile-today-habits-grid grid grid-cols-2 gap-1.5 px-2 pb-2 pt-2.5"
+          :style="{ '--habit-resolution-move-duration': `${MOBILE_HABIT_RESOLUTION_MOVE_MS}ms` }"
           :data-direct="!props.showStatusFilters"
         >
           <MobileHabitProgress
@@ -336,14 +345,16 @@ const openHabit = (habitId: string) => {
             :state="stateFor(item)"
             :tone="item.progressTone"
             :resolution="resolutionFor(item)"
+            :motion="props.resolutionMotions[item.habitId]"
             :previous-progress="previousProgressFor(item)"
             :animation-token="animationTokenFor(item)"
             density="today"
             @click="openHabit(item.habitId)"
+            @resolution-finished="finishResolution(item.habitId, $event)"
           />
         </TransitionGroup>
 
-        <div v-else class="flex min-h-[70px] items-center justify-center gap-2 text-[13px] text-[var(--mobile-ledger-muted)]">
+        <div v-if="!visibleItems.length" class="flex min-h-[70px] items-center justify-center gap-2 text-[13px] text-[var(--mobile-ledger-muted)]">
           <UIcon name="i-lucide-circle-dashed" class="size-5" aria-hidden="true" />
           <span>No habits in {{ activeConfig.label.toLowerCase() }}.</span>
         </div>
@@ -353,7 +364,7 @@ const openHabit = (habitId: string) => {
     <div v-else-if="!props.emptyDismissed" class="flex min-h-[58px] items-center justify-between gap-3 px-3.5 py-3 text-[var(--mobile-ledger-muted)]">
       <div class="min-w-0 flex-1 space-y-0.5">
         <strong class="block text-sm font-semibold leading-snug text-[var(--mobile-ledger-heading)]">No habits added yet</strong>
-        <p class="text-xs leading-relaxed text-[var(--mobile-ledger-muted)]">Add one habit to start tracking today.</p>
+        <p class="text-xs leading-relaxed text-[var(--mobile-ledger-muted)]">Add a habit to start tracking today.</p>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <AppButton
@@ -428,7 +439,7 @@ const openHabit = (habitId: string) => {
 }
 .mobile-habit-list-enter-active,
 .mobile-habit-list-leave-active { transition: opacity 150ms ease, transform 150ms ease; }
-.mobile-habit-list-move { transition: transform 260ms cubic-bezier(.2,.8,.2,1); }
+.mobile-habit-list-move { transition: transform var(--habit-resolution-move-duration) cubic-bezier(.2,.8,.2,1); }
 .mobile-habit-list-enter-from,
 .mobile-habit-list-leave-to { opacity: 0; transform: translateY(4px); }
 @media (prefers-reduced-motion: reduce) {

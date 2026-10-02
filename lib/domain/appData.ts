@@ -33,6 +33,8 @@ export const dayEntrySchema = z.object({
   mediaThumbUrl: z.string().min(1).optional().nullable(),
   mediaThumbPreviewUrl: z.string().min(1).optional().nullable(),
   mediaThumbKind: z.enum(MEDIA_KIND_VALUES).optional().nullable(),
+  mediaThumbWidth: z.number().int().positive().optional().nullable(),
+  mediaThumbHeight: z.number().int().positive().optional().nullable(),
   mediaThumbDurationMs: z.number().int().nonnegative().optional().nullable(),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema

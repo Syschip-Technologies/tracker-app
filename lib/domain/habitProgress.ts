@@ -1,4 +1,5 @@
 import { isSingleDayBinaryHabit, type HabitEntry, type HabitGoalDirection, type Habit } from './habits';
+import { habitPausedOnDate, habitPeriodCrossesPause } from './habitArchive';
 import { normalizeWeekStartsOn, startOfWeekDateUTC } from './weekStart';
 
 export type HabitTileColor = 'success' | 'warning' | 'error' | 'neutral';
@@ -175,7 +176,8 @@ export function getHabitDayTileState(
   if (!config) return { color: 'neutral' };
 
   // Outside habit active window → neutral
-  if (dateKey < habit.startDate || (habit.endDate && dateKey > habit.endDate)) {
+  if (dateKey < habit.startDate || (habit.endDate && dateKey > habit.endDate)
+    || (habitPausedOnDate(habit, dateKey) && !hasHabitEntryReport(entry))) {
     return { color: 'neutral' };
   }
 
@@ -422,6 +424,8 @@ export function getHabitPeriodStatus(
   const inPeriod = entries.filter((e) => e.entryDate >= start && e.entryDate <= end);
   const reportedInPeriod = inPeriod.filter((e) => hasHabitEntryReport(e));
   const hasReports = reportedInPeriod.length > 0;
+  const paused = habitPeriodCrossesPause(habit, start, end)
+    && !(start === end && reportedInPeriod.length > 0);
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
 
   // Boolean: sum valueCount across period
@@ -441,7 +445,7 @@ export function getHabitPeriodStatus(
     } else {
       satisfied = actual <= goal;
     }
-    return { start, end, actual, required: goal, satisfied, hasReports };
+    return { start, end, actual, required: paused ? null : goal, satisfied: paused ? null : satisfied, hasReports };
   }
 
   // Measured: aggregate numeric based on category + time format
@@ -461,7 +465,7 @@ export function getHabitPeriodStatus(
       satisfied = actual <= goalNum;
     }
 
-    return { start, end, actual, required: goalNum, satisfied, hasReports };
+    return { start, end, actual, required: paused ? null : goalNum, satisfied: paused ? null : satisfied, hasReports };
   }
 
   return { start, end, actual: 0, required: null, satisfied: null, hasReports };

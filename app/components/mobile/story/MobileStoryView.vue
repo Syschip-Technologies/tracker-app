@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
+import { billingMutationProblem } from '~~/lib/domain/billingErrors'
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import type { MobileStoryProgressMode, StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story'
 import { buildMobileStoryTimeline, type StoryTimelineDensity } from '~~/lib/domain/storyMobileTimeline'
 import { buildStoryLifeArc, storyYearProgressPercent } from '~~/lib/domain/storyLifeArc'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory'
+import type { MediaUploadProgress } from '~/types/mediaUpload'
 
 const props = withDefaults(defineProps<{
   phases: StoryPhase[]
@@ -29,7 +31,7 @@ const props = withDefaults(defineProps<{
   initialId?: string | null
   initialCompose?: MobileStoryEditorKind | null
   composeDraft?: { title?: string; eventDate?: string | null; description?: string | null } | null
-  saveItem: (payload: MobileStoryEditorSave, onProgress: (current: number, total: number, failedMediaIds?: string[]) => void) => Promise<StoryEvent | StoryPhase>
+  saveItem: (payload: MobileStoryEditorSave, onProgress: (progress: MediaUploadProgress, failedMediaIds?: string[]) => void) => Promise<StoryEvent | StoryPhase>
   deleteItem: (selection: Exclude<MobileStorySelection, null>) => Promise<void>
   dismissDetailPrompt: (selection: Exclude<MobileStorySelection, null>) => Promise<StoryEvent | StoryPhase>
   openLifeSetup: () => Promise<void>
@@ -73,7 +75,7 @@ const editorDefaultDescription = ref<string | null>(null)
 const editorFocusTarget = ref<MobileStoryEditorFocusTarget | null>(null)
 const editorSaving = ref(false)
 const editorError = ref<string | null>(null)
-const editorProgress = ref<{ current: number; total: number; failedMediaIds: string[] } | null>(null)
+const editorProgress = ref<(MediaUploadProgress & { failedMediaIds: string[] }) | null>(null)
 const editorReturnsExternal = ref(false)
 const detailOpen = ref(false)
 const selection = ref<MobileStorySelection>(null)
@@ -86,6 +88,7 @@ const visibleRows = ref(100)
 const density = ref<StoryTimelineDensity>('expanded')
 const openingLifeSetup = ref(false)
 const toast = useToast()
+const billingPaywall = useBillingPaywall()
 const loadSentinel = ref<HTMLElement | null>(null)
 let loadObserver: IntersectionObserver | null = null
 let yearScrollRevision = 0
@@ -164,7 +167,11 @@ function selectItem(next: Exclude<MobileStorySelection, null>, readonly = false,
   searchOpen.value = false
 }
 
-function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryPhase | null = null, date = today.value, draft?: { title?: string; description?: string | null }, returnExternal = false, focusTarget: MobileStoryEditorFocusTarget | null = null) {
+async function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryPhase | null = null, date = today.value, draft?: { title?: string; description?: string | null }, returnExternal = false, focusTarget: MobileStoryEditorFocusTarget | null = null, admitted = false) {
+  if (!item && !admitted && !await billingPaywall.admit({
+    resource: 'story_items', action: 'story_item',
+    onUnlocked: () => openEditor(kind, item, date, draft, returnExternal, focusTarget, true)
+  })) return
   editorKind.value = kind
   editorItem.value = item
   editorDefaultDate.value = date
@@ -205,11 +212,28 @@ function editSelection(focusTarget?: MobileStoryEditorFocusTarget) {
   openEditor(selection.value.kind, selection.value.item, today.value, undefined, false, focusTarget ?? null)
 }
 
+function createFromExample() {
+  if (!selection.value) return
+  void openEditor(selection.value.kind)
+}
+
+function dismissOpenExample() {
+  detailOpen.value = false
+  emit('dismissExample')
+}
+
+watch(() => props.example, (example, wasExample) => {
+  if (!example && wasExample && selection.value?.item.id.startsWith('example-')) detailOpen.value = false
+})
+
 async function saveEditor(payload: MobileStoryEditorSave) {
   editorSaving.value = true
   editorError.value = null
+  editorProgress.value = null
   try {
-    const saved = await props.saveItem(payload, (current, total, failedMediaIds = []) => { editorProgress.value = { current, total, failedMediaIds } })
+    const saved = await props.saveItem(payload, (progress, failedMediaIds = []) => {
+      editorProgress.value = { ...progress, failedMediaIds }
+    })
     const next: Exclude<MobileStorySelection, null> = payload.kind === 'memory'
       ? { kind: 'memory', item: saved as StoryEvent }
       : { kind: 'phase', item: saved as StoryPhase }
@@ -221,6 +245,11 @@ async function saveEditor(payload: MobileStoryEditorSave) {
     editorFocusTarget.value = null
     editorOpen.value = false
   } catch (error: any) {
+    const problem = billingMutationProblem(error)
+    billingPaywall.handleMutationError(error, {
+      action: problem?.resource === 'storage_bytes' ? 'media' : 'story_item',
+      onUnlocked: () => saveEditor(payload)
+    })
     editorError.value = error?.statusMessage ?? error?.message ?? 'Please try again.'
   } finally {
     editorSaving.value = false
@@ -421,7 +450,7 @@ onBeforeUnmount(() => {
           class="mx-[var(--mobile-page-x)] my-6 h-px bg-[color:var(--story-right-panel-divider,var(--ui-border))]"
           aria-hidden="true"
         />
-        <MobileStoryTimeline v-if="hasStoryItems && rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="timelineBirthDate" :today-date="today" :show-birth-marker="!!birthDate" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" />
+        <MobileStoryTimeline v-if="hasStoryItems && rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="timelineBirthDate" :today-date="today" :show-birth-marker="!!birthDate" :example="example" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" @create="openEditor($event)" @dismiss-example="emit('dismissExample')" />
         <div v-else-if="!showLifeSetupInvitation" class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center py-10 text-center">
           <span class="grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-waypoints" class="size-6" /></span>
           <h2 class="mt-4 text-balance font-display text-xl font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
@@ -506,7 +535,7 @@ onBeforeUnmount(() => {
 
     <MobileStorySearch v-model:open="searchOpen" :events="events" :phases="phases" :categories="categories" @select="selectItem" />
 
-    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" />
+    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :example="selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" @create="createFromExample" @dismiss-example="dismissOpenExample" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :focus-target="editorFocusTarget" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>

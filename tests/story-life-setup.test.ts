@@ -115,6 +115,9 @@ async function productionRepositoryDatabase() {
     VALUES
       ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
       ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
+  await client.execute(`INSERT INTO billing_runtime_state
+    (id, environment, policy_version, quota_enforcement_enabled, reminder_dispatch_enabled, updated_at)
+    VALUES (1, 'test', 1, 0, 0, '2026-09-07T00:00:00.000Z')`);
   setDbClientForTesting(drizzle(client, { schema: databaseSchema }) as any);
   const binding = {
     prepare(sql: string) {

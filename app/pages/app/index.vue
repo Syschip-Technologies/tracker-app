@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
+import { exampleResurfacingSourceDate } from '~~/lib/domain/firstLoadExamples';
 import type { Habit } from '~~/lib/domain/habits';
 import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
 import type { JournalStatusSelections } from '~~/lib/domain/journal';
@@ -16,6 +17,7 @@ import { reviewWeekLastDay } from '~~/lib/domain/weeklyReview';
 definePageMeta({ appView: 'home' });
 
 const todayKeyState = useTodayKeyState();
+const exampleTodayKey = useExampleTodayKey();
 const todayKey = todayKeyState.value;
 const { isPreview, useMobileShell } = useMobileShellRuntime();
 const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
@@ -331,7 +333,13 @@ const currentResurfacingLocallySuppressed = computed(() => {
 const visibleResurfacingExample = computed(() => {
   if (homePayload.value?.resurfacingSuppressed || currentResurfacingLocallySuppressed.value) return null;
   const examples = homePayload.value?.examples;
-  return examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
+  const card = examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
+  if (!card) return null;
+  const sourceDate = exampleResurfacingSourceDate(exampleTodayKey.value);
+  const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${sourceDate}T12:00:00Z`));
+  const key = `example-resurfacing:${exampleTodayKey.value}`;
+  return { ...card, candidateKey: key, resurfacingKey: key, sourceDate, dateLabel, headline: dateLabel };
 });
 const visibleRealResurfacingCard = computed(() => {
   if (canToggleResurfacing && hideResurfacing.value) return null;
@@ -783,6 +791,11 @@ onBeforeUnmount(() => {
 });
 
 const openStoryPhaseComposer = async () => {
+  if (!await billingPaywall.admit({
+    resource: 'story_items', action: 'story_item',
+    onUnlocked: openStoryPhaseComposer,
+    onFree: async () => { await navigateTo({ path: '/app/story', query: mobilePreviewQuery() }); }
+  })) return;
   await navigateTo({
     path: '/app/story',
     query: {
@@ -794,6 +807,11 @@ const openStoryPhaseComposer = async () => {
 };
 
 const openStoryEventComposer = async () => {
+  if (!await billingPaywall.admit({
+    resource: 'story_items', action: 'story_item',
+    onUnlocked: openStoryEventComposer,
+    onFree: async () => { await navigateTo({ path: '/app/story', query: mobilePreviewQuery() }); }
+  })) return;
   await navigateTo({
     path: '/app/story',
     query: {
@@ -804,11 +822,21 @@ const openStoryEventComposer = async () => {
   });
 };
 
-const openHabitComposer = async () => {
+const billingPaywall = useBillingPaywall();
+const upgradeHabitsManager = useHabitsManager();
+const openHabitComposer = async (admitted = false) => {
+  if (!admitted && !await billingPaywall.admit({
+    resource: 'active_habits', action: 'create_habit',
+    onUnlocked: () => openHabitComposer(true),
+    onFree: async () => {
+      await navigateTo({ path: '/app/habits', query: mobilePreviewQuery() });
+      await upgradeHabitsManager.open();
+    }
+  })) return;
   await navigateTo({ path: '/app/habits', query: mobilePreviewQuery() });
   if (!import.meta.client) return;
   requestAnimationFrame(() => {
-    window.dispatchEvent(new CustomEvent('habits:add-habit'));
+    window.dispatchEvent(new CustomEvent('habits:add-habit', { detail: { admitted: true } }));
   });
 };
 
@@ -1067,6 +1095,7 @@ const handleHabitDayClosed = () => {
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
           :example="!homePayload.resurfacing"
+          :example-date="exampleTodayKey"
           :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
@@ -1127,6 +1156,7 @@ const handleHabitDayClosed = () => {
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
           :example="!homePayload.resurfacing"
+          :example-date="exampleTodayKey"
           :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
@@ -1232,6 +1262,7 @@ const handleHabitDayClosed = () => {
               class="home-dashboard-order-resurfacing"
               :card="visibleResurfacingCard"
               :example="!homePayload.resurfacing"
+              :example-date="exampleTodayKey"
               :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
               @open-source="openResurfacingSource"
               @seen="handleResurfacingSeen"

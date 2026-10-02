@@ -20,17 +20,6 @@
 .mobile-habit-progress[data-tone="error"] { --mobile-habit-fill-color: var(--home-habit-accent-behind); }
 .mobile-habit-progress[data-resolution="completed"] { --mobile-habit-fill-color: var(--home-habit-accent-done); }
 .mobile-habit-progress[data-resolution="behind"] { --mobile-habit-fill-color: var(--home-habit-accent-behind); }
-.mobile-habit-progress[data-resolution]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  border: 1px solid var(--mobile-habit-fill-color);
-  border-radius: inherit;
-  opacity: 0;
-  animation: mobile-habit-resolution-seal 760ms cubic-bezier(.2,.8,.2,1) both;
-}
 
 .mobile-habit-check {
   position: relative;
@@ -63,13 +52,6 @@
 .mobile-habit-pie-slice { fill: currentColor; }
 .mobile-habit-pie-outline { fill: none; stroke: color-mix(in srgb, currentColor 58%, var(--mobile-ledger-border)); stroke-width: 1.5; }
 .mobile-habit-pie[data-resolution] { opacity: 1; }
-@keyframes mobile-habit-resolution-seal {
-  0%, 100% { opacity: 0; box-shadow: inset 0 0 0 0 transparent; }
-  18%, 72% { opacity: 1; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mobile-habit-fill-color) 24%, transparent); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mobile-habit-progress[data-resolution]::after { animation: none; opacity: 1; }
-}
 .mobile-habit-progress[data-tone="success"] .mobile-habit-meta { color: var(--journal-green-text); font-weight: 600; }
 .mobile-habit-progress[data-tone="warning"] .mobile-habit-meta { color: var(--journal-amber-text); font-weight: 600; }
 .mobile-habit-progress[data-tone="error"] .mobile-habit-meta { color: var(--journal-red-text); font-weight: 600; }

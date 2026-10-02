@@ -25,13 +25,13 @@ const emit = defineEmits<{
     </template>
 
     <div class="mobile-today-story-actions grid grid-cols-2 gap-[7px] px-2 py-2">
-      <button type="button" class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[var(--mobile-ledger-text)]" @click="emit('createPhase')">
-        <UIcon :name="appIcons.phase" class="size-4 text-[var(--mobile-today-accent)]" aria-hidden="true" />
-        <strong class="font-sans text-xs font-bold leading-tight">New phase</strong>
-      </button>
       <button type="button" class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[var(--mobile-ledger-text)]" @click="emit('createEvent')">
         <UIcon :name="appIcons.memory" class="size-4 text-[var(--mobile-today-accent)]" aria-hidden="true" />
-        <strong class="font-sans text-xs font-bold leading-tight">Add event</strong>
+        <strong class="font-sans text-xs font-bold leading-tight">New Memory</strong>
+      </button>
+      <button type="button" class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[var(--mobile-ledger-text)]" @click="emit('createPhase')">
+        <UIcon :name="appIcons.phase" class="size-4 text-[var(--mobile-today-accent)]" aria-hidden="true" />
+        <strong class="font-sans text-xs font-bold leading-tight">New Phase</strong>
       </button>
     </div>
   </MobileLedgerCard>

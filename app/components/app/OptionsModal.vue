@@ -3,6 +3,7 @@ import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue';
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue';
 import AnalyticsConsentControl from '~/components/analytics/AnalyticsConsentControl.vue';
+import type { AccountDataView } from '~/composables/useAccountDataModal';
 import {
   OPTIONS_MODAL_SIZE_CLASS,
   OPTIONS_NAV_GROUPS,
@@ -32,12 +33,13 @@ import {
 const props = defineProps<{
   open: boolean;
   pageMode?: boolean;
-  transitionEnabled?: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:open': [value: boolean];
   close: [];
+  'account-data': [view: AccountDataView];
+  'after:leave': [];
 }>();
 
 // Auth-related
@@ -552,6 +554,11 @@ const handleSignOut = async () => {
     await signOut();
   }
 };
+
+const openAccountData = (view: AccountDataView) => {
+  void persistSetting();
+  emit('account-data', view);
+};
 </script>
 
 <template>
@@ -560,7 +567,7 @@ const handleSignOut = async () => {
     title="Settings"
     description="Update your All My Days preferences."
     :overlay="!props.pageMode"
-    :transition="!props.pageMode && props.transitionEnabled !== false"
+    :transition="!props.pageMode"
     :modal="!props.pageMode"
     :dismissible="!props.pageMode"
     :ui="{
@@ -569,6 +576,7 @@ const handleSignOut = async () => {
         ? 'options-page-modal ring-0 shadow-none'
         : `top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${OPTIONS_MODAL_SIZE_CLASS} rounded-xl border-0 ring-0 shadow-2xl overflow-hidden`
     }"
+    @after:leave="emit('after:leave')"
   >
     <template #content>
       <UCard
@@ -580,9 +588,9 @@ const handleSignOut = async () => {
             <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Settings</h2>
             <div v-if="!props.pageMode" class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
               <UButton
-                class="mobile-icon-button mobile-icon-button--close"
+                class="web-close-x shrink-0"
                 color="error"
-                variant="soft"
+                variant="ghost"
                 square
                 icon="i-lucide-x"
                 aria-label="Close Settings"
@@ -1249,10 +1257,11 @@ const handleSignOut = async () => {
 
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Your data</label>
-                <div class="flex justify-start">
-                  <UButton to="/app/settings/data" color="neutral" variant="outline" icon="i-lucide-database">
-                    Export or delete account
-                  </UButton>
+                <div class="flex flex-wrap justify-start gap-2">
+                  <AppButton tone="secondary" size="sm" icon="i-lucide-download" @click="openAccountData('export')">
+                    Export
+                  </AppButton>
+                  <AppButton tone="danger" size="sm" icon="i-lucide-trash-2" @click="openAccountData('delete')">Delete</AppButton>
                 </div>
               </div>
 

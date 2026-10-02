@@ -5,15 +5,24 @@ import { createBillingSdk, type PurchaseChannel } from '~~/app/utils/billingSdk'
 import { createBillingSession, billingPurchaseFailure, type BillingOffer } from '~~/lib/domain/billingClient';
 import type { BillingStatusResponse, BillingCadence } from '~~/lib/domain/billing';
 
-type BillingRuntime = { session: ReturnType<typeof createBillingSession>; sdk: ReturnType<typeof createBillingSdk>; watching: boolean };
+type BillingStatusRequest = { forceRefresh: boolean; pending: boolean; promise: Promise<BillingStatusResponse> };
+type BillingRuntime = {
+  session: ReturnType<typeof createBillingSession>;
+  sdk: ReturnType<typeof createBillingSdk>;
+  watching: boolean;
+  statusRequest?: BillingStatusRequest;
+};
 
 export function useBilling() {
   const api = useAppApi();
   const config = useRuntimeConfig();
   const user = useSupabaseUser();
   const analytics = useAnalytics();
-  const app = useNuxtApp() as ReturnType<typeof useNuxtApp> & { billingRuntime?: BillingRuntime };
-  const runtime = app.billingRuntime ??= { session: createBillingSession(), sdk: createBillingSdk(), watching: false };
+  const app = useNuxtApp() as ReturnType<typeof useNuxtApp> & {
+    billingRuntime?: BillingRuntime;
+    limitRuntime?: { onFree?: unknown; onUnlocked?: unknown; request?: unknown; handoff?: unknown };
+  };
+  const runtime: BillingRuntime = app.billingRuntime ??= { session: createBillingSession(), sdk: createBillingSdk(), watching: false };
   const status = useState<BillingStatusResponse | null>('billing_status', () => null);
   const isLoading = useState('billing_loading', () => false);
   const isPurchasing = useState('billing_purchasing', () => false);
@@ -35,6 +44,7 @@ export function useBilling() {
   };
 
   function resetBillingState() {
+    runtime.statusRequest = undefined;
     status.value = null;
     offers.value = [];
     isLoading.value = false;
@@ -43,8 +53,14 @@ export function useBilling() {
     isCatalogLoading.value = false;
     pendingPurchase.value = false;
     error.value = null;
-    useState<boolean>('billing_contextual_paywall_open', () => false).value = false;
-    useState<unknown>('billing_contextual_paywall_reason', () => null).value = null;
+    useState<null>('billing_limit_stage', () => null).value = null;
+    useState<null>('billing_limit_context', () => null).value = null;
+    if (app.limitRuntime) {
+      app.limitRuntime.onFree = undefined;
+      app.limitRuntime.onUnlocked = undefined;
+      app.limitRuntime.request = undefined;
+      app.limitRuntime.handoff = undefined;
+    }
   }
 
   function syncOwner() {
@@ -63,22 +79,45 @@ export function useBilling() {
 
   async function fetchStatus(forceRefresh = false, timeoutMs = 10_000) {
     const current = guard();
+    const pending = runtime.statusRequest;
+    if (pending?.pending && (!forceRefresh || pending.forceRefresh)) return pending.promise;
     isLoading.value = true;
-    try {
-      const result = await api.fetchApi<BillingStatusResponse>(forceRefresh ? '/api/billing/refresh' : '/api/billing/status', {
-        method: forceRefresh ? 'POST' : 'GET', signal: AbortSignal.timeout(timeoutMs)
-      });
-      current();
-      status.value = result;
-      if (result.isPro) pendingPurchase.value = false;
-      return result;
-    } catch (cause) {
-      current();
-      error.value = 'Purchases could not be verified. Check your connection and retry.';
-      throw cause;
-    } finally {
-      try { current(); isLoading.value = false; } catch { /* old account */ }
-    }
+    const promise: Promise<BillingStatusResponse> = Promise.resolve().then(async () => {
+      try {
+        current();
+        const result = await api.fetchApi<BillingStatusResponse>(forceRefresh ? '/api/billing/refresh' : '/api/billing/status', {
+          method: forceRefresh ? 'POST' : 'GET', signal: AbortSignal.timeout(timeoutMs)
+        });
+        current();
+        // A purchase refresh supersedes an older status read, including its
+        // callers: neither stale Free data nor a stale error may reopen a gate.
+        if (runtime.statusRequest !== request) {
+          if (!runtime.statusRequest) throw new Error('Billing status was reset. Retry for the current account.');
+          return runtime.statusRequest.promise;
+        }
+        status.value = result;
+        error.value = null;
+        if (result.isPro) pendingPurchase.value = false;
+        return result;
+      } catch (cause) {
+        current();
+        if (runtime.statusRequest !== request) {
+          if (runtime.statusRequest) return runtime.statusRequest.promise;
+          throw cause;
+        }
+        error.value = 'Purchases could not be verified. Check your connection and retry.';
+        throw cause;
+      } finally {
+        request.pending = false;
+        try {
+          current();
+          if (runtime.statusRequest === request) isLoading.value = false;
+        } catch { /* old account */ }
+      }
+    });
+    const request: BillingStatusRequest = { forceRefresh, pending: true, promise };
+    runtime.statusRequest = request;
+    return promise;
   }
 
   async function configureSdk(current: () => void) {

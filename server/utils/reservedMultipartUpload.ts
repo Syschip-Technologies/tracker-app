@@ -5,6 +5,7 @@ import {
   cancelMediaUploadReservation,
   completeMediaUploadReservation,
   getActiveReservationForPath,
+  getActiveReservationForUpload,
   getMediaUploadReservation,
   markOrphanMediaForDeletion,
   markMediaStorageDeleteFailed,
@@ -71,7 +72,7 @@ export async function handleReservedMultipartUpload(
   }
 
   const reservationId = reservationIdFromEvent(event);
-  const reservation = await getMediaUploadReservation(userId, reservationId);
+  let reservation = await getMediaUploadReservation(userId, reservationId);
   if (!reservation || reservation.pathname !== pathname) {
     throw createError({ statusCode: 409, statusMessage: 'Upload reservation does not match this pathname' });
   }
@@ -85,11 +86,34 @@ export async function handleReservedMultipartUpload(
   }
 
   const query = getQuery(event);
+  if (action === 'abort') {
+    if (reservation.status !== 'active') return { ok: true };
+    const uploadId = typeof query.uploadId === 'string' ? query.uploadId : '';
+    if (!uploadId) {
+      throw createError({ statusCode: 409, statusMessage: 'Upload ID does not match its reservation' });
+    }
+    if (uploadId !== reservation.uploadId) {
+      reservation = await getActiveReservationForUpload({ userId, reservationId, pathname, uploadId });
+    }
+    try {
+      await (await blob.resumeMultipartUpload(pathname, uploadId)).abort();
+      await forgetSettledMultipart(pathname, uploadId);
+      await cancelMediaUploadReservation(userId, reservationId, true);
+      return { ok: true };
+    } catch (error) {
+      await cancelMediaUploadReservation(userId, reservationId, false).catch(() => undefined);
+      throw createError({ statusCode: 502, statusMessage: 'Storage could not cancel this upload', cause: error });
+    }
+  }
+
   if (action === 'upload') {
     const uploadId = typeof query.uploadId === 'string' ? query.uploadId : '';
     const partNumber = Number(query.partNumber);
-    if (!uploadId || uploadId !== reservation.uploadId) {
+    if (!uploadId) {
       throw createError({ statusCode: 409, statusMessage: 'Upload ID does not match its reservation' });
+    }
+    if (uploadId !== reservation.uploadId) {
+      reservation = await getActiveReservationForUpload({ userId, reservationId, pathname, uploadId });
     }
     // NuxtHub's generic handler uses Content-Length as an allocation hint. Read
     // the bounded stream ourselves so accounting is based on bytes received,
@@ -130,11 +154,10 @@ export async function handleReservedMultipartUpload(
       contentType,
       customMetadata: { userId, source, mediaId: reservation.mediaId, reservationId }
     });
-    result = action === 'abort' ? await perform() : await runOwnedStorageProducer(
+    result = await runOwnedStorageProducer(
       pathname, action === 'create' ? 'create' : 'complete', perform,
       { uploadId: reservation.uploadId ?? undefined, createdUploadId: value => responseData(value)?.uploadId }
     );
-    if (action === 'abort' && reservation.uploadId) await forgetSettledMultipart(pathname, reservation.uploadId);
   } catch (error) {
     if (action === 'complete' && (await getAccountLifecycle(userId))?.state !== 'active') {
       await removeReservedMediaBlob(userId, reservationId, pathname).catch(() => undefined);
@@ -184,8 +207,6 @@ export async function handleReservedMultipartUpload(
         .catch(() => undefined);
       throw error;
     }
-  } else if (action === 'abort') {
-    await cancelMediaUploadReservation(userId, reservationId, true);
   }
 
   return result;

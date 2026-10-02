@@ -1,5 +1,6 @@
 import { isSingleDayBinaryHabit, type Habit, type HabitEntry } from './habits';
 import { formatSingleDayBinaryProgressLabel, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from './habitProgress';
+import { habitPausedOnDate, latestHabitResumeDate } from './habitArchive';
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeTone } from './home';
 import { formatNumberTrim, formatTimeProgressDuration } from './timeDisplay';
 
@@ -175,6 +176,7 @@ function isBoundedAtMostBinaryGoal(habit: Habit): boolean {
 export function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
   if (dateKey < habit.startDate) return false;
   if (habit.endDate && dateKey > habit.endDate) return false;
+  if (habitPausedOnDate(habit, dateKey)) return false;
   return true;
 }
 
@@ -279,10 +281,12 @@ function cadenceGoalStreakForHabit(
   let cursor = todayKey;
   let streak = 0;
   let skippingUnresolvedTail = true;
+  const resumeDate = latestHabitResumeDate(habit);
 
   for (let guard = 0; guard < 365; guard += 1) {
     if (cursor < habit.startDate) break;
     const bounds = getHabitPeriodBounds(habit, cursor, options);
+    if (resumeDate && bounds.start < resumeDate) break;
     const key = `${bounds.start}:${bounds.end}`;
     if (seen.has(key)) break;
     seen.add(key);
@@ -311,9 +315,11 @@ function windowStreakForHabit(
   let cursor = todayKey;
   let streak = 0;
   const direction = normalizeHabitDirection(habit.currentConfig?.direction);
+  const resumeDate = latestHabitResumeDate(habit);
 
   for (let guard = 0; guard < 3650; guard += 1) {
     if (cursor < habit.startDate) break;
+    if ((resumeDate && cursor < resumeDate) || habitPausedOnDate(habit, cursor)) break;
     const entry = byDate[cursor];
     const hasReport = hasEntryReport(entry);
     const status = getHabitPeriodStatus(habit, entries, cursor, options);

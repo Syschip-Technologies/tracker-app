@@ -21,6 +21,7 @@
     "test:account-data": "bash scripts/test-account-data",
     "test:notification-retention": "bash scripts/test-notification-retention",
     "test:security-privacy": "bash scripts/test-security-privacy",
+    "test:cloudflare-resources": "bash scripts/test-cloudflare-resources",
     "gate": "bash scripts/gate",
     "gate:ui": "bash scripts/gate-ui"
   },

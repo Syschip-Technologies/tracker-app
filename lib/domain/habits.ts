@@ -192,7 +192,15 @@ export const habitUpdateSchema = z.object({
   startDate: dateKeySchema.optional(),
   endDate: dateKeySchema.optional().nullable(),
   missedEntryMode: habitMissedEntryModeSchema.optional(),
-  archivedAt: isoDateTimeSchema.optional().nullable()
+  archivedAt: isoDateTimeSchema.optional().nullable(),
+  lifecycleDate: dateKeySchema.optional()
+});
+
+export const habitArchivePeriodSchema = z.object({
+  startedAt: isoDateTimeSchema,
+  startDate: dateKeySchema,
+  endedAt: isoDateTimeSchema.nullable(),
+  endDate: dateKeySchema.nullable()
 });
 
 export const habitConfigVersionSchema = z.object({
@@ -218,6 +226,7 @@ export const habitSchema = z.object({
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
   archivedAt: isoDateTimeSchema.nullable().optional(),
+  archivePeriods: z.array(habitArchivePeriodSchema).default([]),
   hasEntries: z.boolean().default(false),
   currentConfig: habitConfigVersionSchema.nullable()
 });

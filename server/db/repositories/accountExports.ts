@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
@@ -193,18 +193,14 @@ async function* weeklyReflectionRows(userId: string, cursor: string | null = nul
   }
 }
 
-async function mediaIdsForDay(userId: string, date: string) {
-  const rows = await getDb().select({ id: dayMedia.mediaId }).from(dayMedia)
-    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, date)))
-    .orderBy(asc(dayMedia.sortOrder), asc(dayMedia.createdAt), asc(dayMedia.mediaId)).all();
-  return rows.map(row => row.id);
-}
-
-async function legacyHabitIdsForDay(userId: string, date: string) {
-  const rows = await getDb().select({ id: dayHabits.habitId }).from(dayHabits)
-    .where(and(eq(dayHabits.userId, userId), eq(dayHabits.dayDate, date)))
-    .orderBy(asc(dayHabits.habitId)).all();
-  return rows.map(row => row.id);
+function idsByParent(rows: Array<{ parent: string; id: string }>) {
+  const grouped = new Map<string, string[]>();
+  for (const row of rows) {
+    const ids = grouped.get(row.parent) ?? [];
+    ids.push(row.id);
+    grouped.set(row.parent, ids);
+  }
+  return grouped;
 }
 
 async function* journalRows(
@@ -226,6 +222,21 @@ async function* journalRows(
     const rows = await getDb().select().from(days).where(and(
       eq(days.userId, userId), cursor ? gt(days.date, cursor) : undefined
     )).orderBy(asc(days.date)).limit(limit).all();
+    if (!rows.length) return;
+    // Read relationships once per contiguous keyset page. Range predicates keep
+    // the D1 bind count constant even for the legacy 100-row streaming reader.
+    const first = rows[0]!.date;
+    const last = rows.at(-1)!.date;
+    const [linkedMedia, linkedHabits] = await Promise.all([
+      getDb().select({ parent: dayMedia.dayDate, id: dayMedia.mediaId }).from(dayMedia)
+        .where(and(eq(dayMedia.userId, userId), gte(dayMedia.dayDate, first), lte(dayMedia.dayDate, last)))
+        .orderBy(asc(dayMedia.sortOrder), asc(dayMedia.createdAt), asc(dayMedia.mediaId)).all(),
+      getDb().select({ parent: dayHabits.dayDate, id: dayHabits.habitId }).from(dayHabits)
+        .where(and(eq(dayHabits.userId, userId), gte(dayHabits.dayDate, first), lte(dayHabits.dayDate, last)))
+        .orderBy(asc(dayHabits.habitId)).all()
+    ]);
+    const mediaByDate = idsByParent(linkedMedia);
+    const habitsByDate = idsByParent(linkedHabits);
     for (const row of rows) {
       const statusSelections = parsedObject(row.statusSelectionsJson, `day:${row.date}:statuses`);
       const selectedTagIds = parsedArray(row.tagIdsJson, `day:${row.date}:tags`);
@@ -238,8 +249,8 @@ async function* journalRows(
           typeof optionId === 'string' && statusGroups.get(groupId)?.has(optionId) ? [] : [`${groupId}:${String(optionId)}`]
         )),
         unresolvedTagIds: selectedTagIds.filter((id): id is string => typeof id === 'string' && !tagIds.has(id)),
-        legacyCompletedHabitIds: await legacyHabitIdsForDay(userId, row.date),
-        mediaIds: await mediaIdsForDay(userId, row.date),
+        legacyCompletedHabitIds: habitsByDate.get(row.date) ?? [],
+        mediaIds: mediaByDate.get(row.date) ?? [],
         createdAt: row.createdAt, updatedAt: row.updatedAt
       });
       emitted += 1;
@@ -352,18 +363,19 @@ function mapHabitBase(row: typeof habits.$inferSelect) {
   return exportHabitBaseSchema.parse({
     id: row.id, title: row.title, description: row.description, startDate: row.startDate,
     endDate: row.endDate, completedAt: row.completedAt, archivedAt: row.archivedAt,
+    archivePeriods: parseStoredJson(row.archivePeriodsJson, `habit:${row.id}:archive-periods`),
     missedEntryMode: row.missedEntryMode, order: row.sortOrder, currentConfigId: row.currentConfigId,
     createdAt: row.createdAt, updatedAt: row.updatedAt
   });
 }
 
-async function storyMediaIds(userId: string, kind: 'event' | 'phase', id: string) {
+async function storyMediaIds(userId: string, kind: 'event' | 'phase', first: string, last: string) {
   const table = kind === 'event' ? storyEventMedia : storyPhaseMedia;
   const parent = kind === 'event' ? storyEventMedia.eventId : storyPhaseMedia.phaseId;
-  const rows = await getDb().select({ id: table.mediaId, order: table.sortOrder, createdAt: table.createdAt })
-    .from(table).where(and(eq(table.userId, userId), eq(parent, id)))
+  const rows = await getDb().select({ parent, id: table.mediaId })
+    .from(table).where(and(eq(table.userId, userId), gte(parent, first), lte(parent, last)))
     .orderBy(asc(table.sortOrder), asc(table.createdAt), asc(table.mediaId)).all();
-  return rows.map(row => row.id);
+  return idsByParent(rows);
 }
 
 async function* phaseRows(
@@ -380,13 +392,15 @@ async function* phaseRows(
     const rows = await getDb().select().from(storyPhases).where(and(
       eq(storyPhases.userId, userId), cursor ? gt(storyPhases.id, cursor) : undefined
     )).orderBy(asc(storyPhases.id)).limit(limit).all();
+    if (!rows.length) return;
+    const linkedMedia = await storyMediaIds(userId, 'phase', rows[0]!.id, rows.at(-1)!.id);
     for (const row of rows) {
       yield exportStoryPhaseSchema.parse({
         id: row.id, title: row.title, description: row.description, startDate: row.startDate,
         startDatePrecision: row.startDatePrecision,
         endDate: row.endDate, endDatePrecision: row.endDatePrecision, categoryId: row.categoryId,
         categoryUnresolved: Boolean(row.categoryId && !knownCategoryIds.has(row.categoryId)),
-        color: row.colorKey, order: row.sortOrder, mediaIds: await storyMediaIds(userId, 'phase', row.id),
+        color: row.colorKey, order: row.sortOrder, mediaIds: linkedMedia.get(row.id) ?? [],
         createdAt: row.createdAt, updatedAt: row.updatedAt
       });
       emitted += 1;
@@ -411,6 +425,8 @@ async function* eventRows(
     const rows = await getDb().select().from(storyEvents).where(and(
       eq(storyEvents.userId, userId), cursor ? gt(storyEvents.id, cursor) : undefined
     )).orderBy(asc(storyEvents.id)).limit(limit).all();
+    if (!rows.length) return;
+    const linkedMedia = await storyMediaIds(userId, 'event', rows[0]!.id, rows.at(-1)!.id);
     for (const row of rows) {
       yield exportStoryEventSchema.parse({
         id: row.id, title: row.title, description: row.description, date: row.eventDate,
@@ -418,7 +434,7 @@ async function* eventRows(
         categoryId: row.categoryId,
         categoryUnresolved: Boolean(row.categoryId && !knownCategoryIds.has(row.categoryId)),
         legacyCategory: row.category, color: row.colorKey,
-        phaseId: row.phaseId, mediaIds: await storyMediaIds(userId, 'event', row.id),
+        phaseId: row.phaseId, mediaIds: linkedMedia.get(row.id) ?? [],
         createdAt: row.createdAt, updatedAt: row.updatedAt
       });
       emitted += 1;
@@ -455,21 +471,28 @@ async function* planRows(
   }
 }
 
-async function mediaLinks(userId: string, mediaId: string) {
+async function mediaLinks(userId: string, first: string, last: string) {
   const db = getDb();
   const [journal, events, phases] = await Promise.all([
-    db.select({ id: dayMedia.dayDate, order: dayMedia.sortOrder }).from(dayMedia)
-      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.mediaId, mediaId))).all(),
-    db.select({ id: storyEventMedia.eventId, order: storyEventMedia.sortOrder }).from(storyEventMedia)
-      .where(and(eq(storyEventMedia.userId, userId), eq(storyEventMedia.mediaId, mediaId))).all(),
-    db.select({ id: storyPhaseMedia.phaseId, order: storyPhaseMedia.sortOrder }).from(storyPhaseMedia)
-      .where(and(eq(storyPhaseMedia.userId, userId), eq(storyPhaseMedia.mediaId, mediaId))).all()
+    db.select({ mediaId: dayMedia.mediaId, id: dayMedia.dayDate, order: dayMedia.sortOrder }).from(dayMedia)
+      .where(and(eq(dayMedia.userId, userId), gte(dayMedia.mediaId, first), lte(dayMedia.mediaId, last))).all(),
+    db.select({ mediaId: storyEventMedia.mediaId, id: storyEventMedia.eventId, order: storyEventMedia.sortOrder }).from(storyEventMedia)
+      .where(and(eq(storyEventMedia.userId, userId), gte(storyEventMedia.mediaId, first), lte(storyEventMedia.mediaId, last))).all(),
+    db.select({ mediaId: storyPhaseMedia.mediaId, id: storyPhaseMedia.phaseId, order: storyPhaseMedia.sortOrder }).from(storyPhaseMedia)
+      .where(and(eq(storyPhaseMedia.userId, userId), gte(storyPhaseMedia.mediaId, first), lte(storyPhaseMedia.mediaId, last))).all()
   ]);
-  return [
-    ...journal.map(row => ({ kind: 'journal' as const, id: `day:${row.id}`, order: row.order })),
-    ...events.map(row => ({ kind: 'event' as const, id: row.id, order: row.order })),
-    ...phases.map(row => ({ kind: 'phase' as const, id: row.id, order: row.order }))
-  ].sort((a, b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id) || a.order - b.order);
+  const grouped = new Map<string, ReturnType<typeof exportMediaSchema.parse>['links']>();
+  for (const row of [
+    ...journal.map(row => ({ ...row, kind: 'journal' as const, id: `day:${row.id}` })),
+    ...events.map(row => ({ ...row, kind: 'event' as const })),
+    ...phases.map(row => ({ ...row, kind: 'phase' as const }))
+  ]) {
+    const links = grouped.get(row.mediaId) ?? [];
+    links.push({ kind: row.kind, id: row.id, order: row.order });
+    grouped.set(row.mediaId, links);
+  }
+  for (const links of grouped.values()) links.sort((a, b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id) || a.order - b.order);
+  return grouped;
 }
 
 export async function* mediaRows(
@@ -485,6 +508,8 @@ export async function* mediaRows(
     const rows = await getDb().select().from(media).where(and(
       eq(media.userId, userId), savedMediaPredicate(), cursor ? gt(media.id, cursor) : undefined
     )).orderBy(asc(media.id)).limit(limit).all();
+    if (!rows.length) return;
+    const linksByMedia = await mediaLinks(userId, rows[0]!.id, rows.at(-1)!.id);
     for (const row of rows) {
       if (!Number.isSafeInteger(row.originalBytes) || (row.originalBytes ?? -1) < 0) {
         throw new Error('media_unavailable');
@@ -495,7 +520,7 @@ export async function* mediaRows(
         bytes: row.originalBytes, kind: row.mediaKind, width: row.originalWidth,
         height: row.originalHeight, durationMs: row.durationMs, createdAt: row.createdAt,
         originalFidelity: row.originalFidelity,
-        links: await mediaLinks(userId, row.id)
+        links: linksByMedia.get(row.id) ?? []
       });
       emitted += 1;
       if (emitted >= maxRows) return;
@@ -734,7 +759,8 @@ export async function* accountJournalMarkdownChunks(userId: string) {
 async function markdownEntry(
   userId: string,
   entry: Awaited<ReturnType<typeof exportJournalEntrySchema.parse>>,
-  labels: ReturnType<typeof labelMaps>
+  labels: ReturnType<typeof labelMaps>,
+  pageMedia?: Array<{ id: string; type: string }>
 ) {
   let result = `## ${entry.date}\n\n`;
   if (entry.summary) result += `**Summary:** ${markdownSafe(entry.summary)}\n\n`;
@@ -746,14 +772,14 @@ async function markdownEntry(
   if (statuses.length) result += `**Status:** ${statuses.map(markdownLabel).join('; ')}\n\n`;
   const tags = entry.tagIds.map(id => labels.tags.get(id) ?? id);
   if (tags.length) result += `**Tags:** ${tags.map(markdownLabel).join(', ')}\n\n`;
-  const linkedMedia = entry.mediaIds.length
+  const linkedMedia = pageMedia ?? (entry.mediaIds.length
     ? await getDb().select({ id: media.id, type: media.originalContentType }).from(dayMedia)
         .innerJoin(media, and(
           eq(media.userId, dayMedia.userId), eq(media.id, dayMedia.mediaId)
         ))
         .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, entry.date)))
         .orderBy(asc(dayMedia.sortOrder), asc(dayMedia.createdAt), asc(dayMedia.mediaId)).all()
-    : [];
+    : []);
   for (const linked of linkedMedia) {
     result += `- [Media ${markdownLabel(linked.id)}](${safeExportMediaPath(linked.id, linked.type)})\n`;
   }
@@ -769,10 +795,22 @@ export async function nextAccountJournalMarkdownFragment(
   const prefs = await rawPreferences(userId);
   const labels = labelMaps(prefs);
   const rows = await collectPage(journalRows(userId, prefs, cursor, SNAPSHOT_PAGE_ROWS));
+  const linkedMedia = rows.some(row => row.mediaIds.length)
+    ? await getDb().select({ date: dayMedia.dayDate, id: media.id, type: media.originalContentType }).from(dayMedia)
+        .innerJoin(media, and(eq(media.userId, dayMedia.userId), eq(media.id, dayMedia.mediaId)))
+        .where(and(eq(dayMedia.userId, userId), gte(dayMedia.dayDate, rows[0]!.date), lte(dayMedia.dayDate, rows.at(-1)!.date)))
+        .orderBy(asc(dayMedia.sortOrder), asc(dayMedia.createdAt), asc(dayMedia.mediaId)).all()
+    : [];
+  const mediaByDate = new Map<string, Array<{ id: string; type: string }>>();
+  for (const linked of linkedMedia) {
+    const entries = mediaByDate.get(linked.date) ?? [];
+    entries.push({ id: linked.id, type: linked.type });
+    mediaByDate.set(linked.date, entries);
+  }
   const values: string[] = [];
   let bytes = includeHeader ? textEncoder.encode('# All My Days journal\n\n').byteLength : 0;
   for (const row of rows) {
-    const value = await markdownEntry(userId, row, labels);
+    const value = await markdownEntry(userId, row, labels, mediaByDate.get(row.date) ?? []);
     const valueBytes = textEncoder.encode(value).byteLength;
     if (values.length && bytes + valueBytes > SNAPSHOT_PAGE_BYTES) break;
     values.push(value);

@@ -34,6 +34,8 @@ const SCRATCH_MAX_MS = 7 * 24 * 60 * 60 * 1000;
 const SNAPSHOT_STEPS_PER_TICK = 6;
 const SNAPSHOT_TICK_MS = 15_000;
 const PLAN_PAGE_ROWS = 25;
+const EXPORT_RUN_BUDGET_MS = 20_000;
+const EXPORT_SLICES_PER_RUN = 8;
 
 type ExportJob = typeof accountExportJobs.$inferSelect;
 type ExportGeneration = typeof accountExportGenerations.$inferSelect;
@@ -519,11 +521,11 @@ async function processPlan(job: ExportJob, generation: ExportGeneration) {
   else await processMediaPlanPage(job, generation, cursor);
 }
 
-async function processSnapshot(jobInput: ExportJob) {
+async function processSnapshot(jobInput: ExportJob, deadline = Number.POSITIVE_INFINITY) {
   const job = await ensureSnapshotIdentity(jobInput);
   let generation = await ensureGeneration(job);
-  const startedAt = Date.now();
-  for (let step = 0; step < SNAPSHOT_STEPS_PER_TICK && Date.now() - startedAt < SNAPSHOT_TICK_MS; step += 1) {
+  const stopAt = Math.min(deadline, Date.now() + SNAPSHOT_TICK_MS);
+  for (let step = 0; step < SNAPSHOT_STEPS_PER_TICK && Date.now() < stopAt; step += 1) {
     const cursor = parseSnapshotCursor(job.snapshotCursorJson);
     if (cursor.document === 'reset') {
       if (!await cleanupScratchBatch(job)) return;
@@ -574,7 +576,7 @@ async function processSnapshot(jobInput: ExportJob) {
   let checksumBudget = 32 * 1024 * 1024;
   let checksumSteps = 0;
   let checksumsComplete = false;
-  while (checksumBudget > 0 && checksumSteps < 8 && Date.now() - startedAt < SNAPSHOT_TICK_MS) {
+  while (checksumBudget > 0 && checksumSteps < 8 && Date.now() < stopAt) {
     await renewExportLease(job);
     if (generation.scratchExpiresAt <= nowIso()) throw new Error('export_generation_expired');
     const processed = await checksumNextPinnedMedia(job);
@@ -583,7 +585,7 @@ async function processSnapshot(jobInput: ExportJob) {
     checksumSteps += 1;
   }
   if (!checksumsComplete) return;
-  for (let step = 0; step < SNAPSHOT_STEPS_PER_TICK && Date.now() - startedAt < SNAPSHOT_TICK_MS; step += 1) {
+  for (let step = 0; step < SNAPSHOT_STEPS_PER_TICK && Date.now() < stopAt; step += 1) {
     generation = await ensureGeneration(job);
     if (generation.entryCount != null) return;
     await processPlan(job, generation);
@@ -773,7 +775,7 @@ async function* materializeArchiveRangeChunks(
   }
 }
 
-async function processArchive(job: ExportJob) {
+async function processArchive(job: ExportJob, deadline = Number.POSITIVE_INFINITY) {
   const generation = await ensureGeneration(job);
   const plan = generationPlan(generation);
   if (!generation.snapshotSealedAt || generation.scratchExpiresAt <= nowIso()) throw new Error('export_generation_expired');
@@ -808,6 +810,7 @@ async function processArchive(job: ExportJob) {
   if (totalParts > R2_MAX_MULTIPART_PARTS) throw new Error('archive_platform_limit');
   let uploaded = 0;
   for (let partNumber = 1; partNumber <= totalParts && uploaded < PARTS_PER_TICK; partNumber += 1) {
+    if (Date.now() >= deadline) break;
     if (completedNumbers.has(partNumber)) continue;
     const start = (partNumber - 1) * partSize;
     const length = Math.min(partSize, expected - start);
@@ -1100,7 +1103,7 @@ async function scheduleLegacyAttemptReset(job: ExportJob) {
   return true;
 }
 
-export async function processOneAccountExportJob() {
+export async function processOneAccountExportJob(options: { deadline?: number } = {}) {
   const job = await claimOneExportJob();
   if (!job) return { processed: false };
   try {
@@ -1113,13 +1116,16 @@ export async function processOneAccountExportJob() {
     } else if (job.state === 'failed' && job.phase === 'cleanup') {
       await processFailedScratchCleanup(job);
     } else if (job.phase === 'snapshot') {
-      await processSnapshot(job);
+      await processSnapshot(job, options.deadline);
     } else if (job.phase === 'archive') {
-      await processArchive(job);
+      await processArchive(job, options.deadline);
     } else if (job.phase === 'finalize') {
       await processFinalize(job);
     }
-    await getDb().update(accountExportJobs).set({ leaseToken: null, leaseExpiresAt: null, updatedAt: nowIso() })
+    const releasedAt = nowIso();
+    await getDb().update(accountExportJobs).set({
+      leaseToken: null, leaseExpiresAt: null, nextAttemptAt: releasedAt, updatedAt: releasedAt
+    })
       .where(and(eq(accountExportJobs.id, job.id), eq(accountExportJobs.leaseToken, job.leaseToken!))).run();
     return { processed: true, jobId: job.id };
   } catch (error) {
@@ -1134,4 +1140,21 @@ export async function processOneAccountExportJob() {
     await handleFailure(job, error);
     return { processed: true, jobId: job.id, failed: true };
   }
+}
+
+/** Drain several durable slices per cron invocation instead of sleeping a minute
+ * between every phase. Reclaim through the normal due-order/CAS each time so
+ * other accounts and retry backoff retain priority; memory stays slice-bounded.
+ * The deadline stops new work, not an in-flight storage operation/commit.
+ */
+export async function processAccountExportJobs() {
+  const deadline = Date.now() + EXPORT_RUN_BUDGET_MS;
+  let processed = 0;
+  while (processed < EXPORT_SLICES_PER_RUN && Date.now() < deadline) {
+    const result = await processOneAccountExportJob({ deadline });
+    if (!result.processed) break;
+    processed += 1;
+    if (result.failed) break;
+  }
+  return { processed };
 }
