@@ -3,7 +3,9 @@ import {
   isVideoMediaContentType,
   maxOriginalBytesForMediaKind,
   mediaContentTypeForFilename,
+  MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_PREVIEW_MAX_BYTES,
+  MediaSizeLimitError,
   type MediaKind
 } from '~~/lib/domain/media';
 
@@ -425,7 +427,7 @@ type JpegThumbnailDetails = {
   previewDimensions: ImageDimensions;
 };
 
-async function makeJpegThumbnailDetails(file: Blob, opts: { maxDim?: number; quality?: number } = {}): Promise<JpegThumbnailDetails> {
+async function makeJpegThumbnailDetails(file: Blob, opts: { maxDim?: number; quality?: number; maxBytes?: number } = {}): Promise<JpegThumbnailDetails> {
   const { maxDim = 512, quality = 0.82 } = opts;
   let bitmap: ImageBitmap | null = null;
   let objectUrl: string | null = null;
@@ -449,8 +451,8 @@ async function makeJpegThumbnailDetails(file: Blob, opts: { maxDim?: number; qua
     const sourceWidth = Math.max(1, Math.round(decodedSourceWidth));
     const sourceHeight = Math.max(1, Math.round(decodedSourceHeight));
     const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
-    const width = Math.max(1, Math.round(sourceWidth * scale));
-    const height = Math.max(1, Math.round(sourceHeight * scale));
+    let width = Math.max(1, Math.round(sourceWidth * scale));
+    let height = Math.max(1, Math.round(sourceHeight * scale));
 
     canvas = document.createElement('canvas');
     const thumbnailCanvas = canvas;
@@ -463,7 +465,16 @@ async function makeJpegThumbnailDetails(file: Blob, opts: { maxDim?: number; qua
     else if (imageEl) ctx.drawImage(imageEl, 0, 0, width, height);
     else throw new Error('Image decode failed');
 
-    const thumbBlob = await blobFromCanvas(thumbnailCanvas, quality);
+    let thumbBlob = await blobFromCanvas(thumbnailCanvas, quality);
+    for (let attempt = 0; opts.maxBytes && thumbBlob.size > opts.maxBytes && attempt < 4; attempt += 1) {
+      width = Math.max(1, Math.floor(width * 0.75));
+      height = Math.max(1, Math.floor(height * 0.75));
+      thumbnailCanvas.width = width;
+      thumbnailCanvas.height = height;
+      if (bitmap) ctx.drawImage(bitmap, 0, 0, width, height);
+      else if (imageEl) ctx.drawImage(imageEl, 0, 0, width, height);
+      thumbBlob = await blobFromCanvas(thumbnailCanvas, quality);
+    }
     return {
       file: new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' }),
       sourceDimensions: { width: sourceWidth, height: sourceHeight },
@@ -486,7 +497,12 @@ export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; qua
 
 async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile> {
   const heic = isLikelyHeic(file);
-  const displayFile = heic ? await normalizeOriginalImageInternal(file) : null;
+  const decodedDisplay = heic ? await normalizeOriginalImageInternal(file) : null;
+  // The original remains byte-for-byte intact; only the browser-readable copy is resized.
+  const display = decodedDisplay
+    ? await makeJpegThumbnailDetails(decodedDisplay, { maxDim: 4096, quality: 0.85, maxBytes: MEDIA_DISPLAY_MAX_BYTES })
+    : null;
+  const displayFile = display?.file ?? null;
   const originalFile = heic
     ? new File([file], file.name || 'original.heic', {
         type: /heif/i.test(file.type || file.name) ? 'image/heif' : 'image/heic',
@@ -494,15 +510,15 @@ async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile>
       })
     : await normalizeOriginalImageInternal(file);
   if (originalFile.size > maxOriginalBytesForMediaKind('image')) {
-    throw new Error('Original image is larger than 8MB');
+    throw new MediaSizeLimitError('image');
   }
-  if (displayFile && displayFile.size > maxOriginalBytesForMediaKind('image')) {
-    throw new Error('Display image is larger than 8MB');
+  if (displayFile && displayFile.size > MEDIA_DISPLAY_MAX_BYTES) {
+    throw new MediaSizeLimitError('image', 'display');
   }
 
   const thumbnail = await makeJpegThumbnailDetails(displayFile ?? originalFile);
   if (thumbnail.file.size > MEDIA_PREVIEW_MAX_BYTES) {
-    throw new Error('Preview image is larger than 2MB');
+    throw new MediaSizeLimitError('image', 'preview');
   }
 
   return {
@@ -513,10 +529,10 @@ async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile>
     }),
     displayFile,
     previewFile: thumbnail.file,
-    originalWidth: thumbnail.sourceDimensions.width,
-    originalHeight: thumbnail.sourceDimensions.height,
-    displayWidth: displayFile ? thumbnail.sourceDimensions.width : null,
-    displayHeight: displayFile ? thumbnail.sourceDimensions.height : null,
+    originalWidth: display?.sourceDimensions.width ?? thumbnail.sourceDimensions.width,
+    originalHeight: display?.sourceDimensions.height ?? thumbnail.sourceDimensions.height,
+    displayWidth: display?.previewDimensions.width ?? null,
+    displayHeight: display?.previewDimensions.height ?? null,
     previewWidth: thumbnail.previewDimensions.width,
     previewHeight: thumbnail.previewDimensions.height,
     durationMs: null,
@@ -533,6 +549,7 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
   }
 
   if (isLikelyImageFile(file)) {
+    if (file.size > maxOriginalBytesForMediaKind('image')) throw new MediaSizeLimitError('image');
     return await withImageDecoderGate(async () => {
       try {
         return await normalizeImageMediaFile(file);
@@ -554,12 +571,12 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
     throw new Error('Unsupported file type');
   }
   if (normalizedVideo.size > maxOriginalBytesForMediaKind('video')) {
-    throw new Error('Original video is larger than 150MB');
+    throw new MediaSizeLimitError('video');
   }
 
   const poster = await makeVideoPoster(normalizedVideo);
   if (poster.file.size > MEDIA_PREVIEW_MAX_BYTES) {
-    throw new Error('Video preview is larger than 2MB');
+    throw new MediaSizeLimitError('video', 'preview');
   }
 
   return {

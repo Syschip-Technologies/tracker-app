@@ -18,6 +18,7 @@
     "typecheck": "node ./node_modules/nuxt/bin/nuxt.mjs typecheck",
     "test:life-setup": "bash scripts/test-life-setup",
     "test:billing": "bash scripts/test-billing",
+    "test:media-upload": "bash scripts/test-media-upload",
     "test:account-data": "bash scripts/test-account-data",
     "test:notification-retention": "bash scripts/test-notification-retention",
     "test:security-privacy": "bash scripts/test-security-privacy",

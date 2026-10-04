@@ -29,10 +29,27 @@ export const VIDEO_MEDIA_EXTENSION_TYPES = {
   '.mov': 'video/quicktime'
 } as const;
 
-export const MEDIA_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
-export const MEDIA_VIDEO_MAX_BYTES = 150 * 1024 * 1024;
+export const MEDIA_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
+export const MEDIA_VIDEO_MAX_BYTES = 500 * 1024 * 1024;
+export const MEDIA_DISPLAY_MAX_BYTES = 8 * 1024 * 1024;
 export const MEDIA_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
+export const MEDIA_UPLOAD_PART_MAX_BYTES = 10 * 1024 * 1024;
 export const MEDIA_MAX_DIMENSION_PX = 100_000;
+
+export function mediaSizeLimitMessage(mediaKind: MediaKind, role: 'original' | 'display' | 'preview' = 'original') {
+  const limit = role === 'preview' ? MEDIA_PREVIEW_MAX_BYTES : role === 'display' ? MEDIA_DISPLAY_MAX_BYTES
+    : maxOriginalBytesForMediaKind(mediaKind);
+  const label = role === 'preview' ? 'Preview image' : role === 'display' ? 'Display image'
+    : mediaKind === 'video' ? 'Original video' : 'Original image';
+  return `${label} is too large. The maximum size is ${limit / (1024 * 1024)} MB.`;
+}
+
+export class MediaSizeLimitError extends Error {
+  constructor(mediaKind: MediaKind, role: 'original' | 'display' | 'preview' = 'original') {
+    super(mediaSizeLimitMessage(mediaKind, role));
+    this.name = 'MediaSizeLimitError';
+  }
+}
 
 export function isImageMediaContentType(type: string): type is typeof IMAGE_MEDIA_CONTENT_TYPES[number] {
   return (IMAGE_MEDIA_CONTENT_TYPES as readonly string[]).includes(type);

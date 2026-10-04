@@ -6,9 +6,12 @@ type StoryMediaAttachment = {
   mediaId: string
   mediaKind: 'image' | 'video'
   originalPathname: string
+  displayPathname: string | null
   thumbPathname: string
   originalWidth: number | null
   originalHeight: number | null
+  displayWidth: number | null
+  displayHeight: number | null
   thumbWidth: number | null
   thumbHeight: number | null
   durationMs: number | null
@@ -59,8 +62,12 @@ export function useStoryMediaUpload(args: {
       type: normalized.previewFile.type || 'image/jpeg',
       lastModified: normalized.previewFile.lastModified || Date.now()
     })
+    const displayFile = normalized.displayFile
+      ? new File([normalized.displayFile], 'display.jpg', { type: 'image/jpeg' })
+      : null
     const uploader = createMultipartUploader('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix: `users/${userId.value}/media/${mediaId}` })
     let originalPathname: string | null = null
+    let displayPathname: string | null = null
     let thumbPathname: string | null = null
     let attachmentStarted = false
     let latestProgress = 2
@@ -71,7 +78,9 @@ export function useStoryMediaUpload(args: {
 
     try {
       const originalUpload = uploader(originalFile)
+      const displayUpload = displayFile ? uploader(displayFile) : null
       const thumbUpload = uploader(thumbFile)
+      const operations = [originalUpload, ...(displayUpload ? [displayUpload] : []), thumbUpload]
       const stopProgress = watch(
         [originalUpload.progress, thumbUpload.progress],
         ([original, thumb]) => reportProgress(
@@ -80,20 +89,29 @@ export function useStoryMediaUpload(args: {
         ),
         { immediate: true }
       )
-      const results = await Promise.allSettled([originalUpload.completed, thumbUpload.completed])
+      const results = await Promise.allSettled([
+        originalUpload.completed, displayUpload?.completed ?? Promise.resolve(null), thumbUpload.completed
+      ].map(completed => completed.catch(error => {
+        for (const operation of operations) void operation.abort().catch(() => undefined)
+        throw error
+      })))
       stopProgress()
       originalPathname = results[0].status === 'fulfilled' ? results[0].value?.pathname ?? null : null
-      thumbPathname = results[1].status === 'fulfilled' ? results[1].value?.pathname ?? null : null
+      displayPathname = results[1].status === 'fulfilled' ? results[1].value?.pathname ?? null : null
+      thumbPathname = results[2].status === 'fulfilled' ? results[2].value?.pathname ?? null : null
       const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
       if (failed) throw failed.reason
-      if (!originalPathname || !thumbPathname) throw new Error('Media upload failed')
+      if (!originalPathname || (displayFile && !displayPathname) || !thumbPathname) throw new Error('Media upload failed')
       const payload: StoryMediaAttachment = {
         mediaId,
         mediaKind: normalized.mediaKind,
         originalPathname,
+        displayPathname,
         thumbPathname,
         originalWidth: normalized.originalWidth,
         originalHeight: normalized.originalHeight,
+        displayWidth: normalized.displayWidth,
+        displayHeight: normalized.displayHeight,
         thumbWidth: normalized.previewWidth,
         thumbHeight: normalized.previewHeight,
         durationMs: normalized.durationMs,
@@ -109,7 +127,7 @@ export function useStoryMediaUpload(args: {
       reportProgress(99, 'attaching')
       return items
     } catch (error) {
-      if (!attachmentStarted) await cleanupUploadedPaths([originalPathname, thumbPathname])
+      if (!attachmentStarted) await cleanupUploadedPaths([originalPathname, displayPathname, thumbPathname])
       reportProgress(latestProgress, 'failed')
       throw error
     }
