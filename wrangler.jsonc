@@ -8,8 +8,8 @@
   "main": ".output/server/index.mjs",
   "assets": { "directory": ".output/public" },
   "observability": {
-    "enabled": false,
-    "logs": { "enabled": false, "invocation_logs": false },
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false },
     "traces": { "enabled": false }
   },
   "vars": {
