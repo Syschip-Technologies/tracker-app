@@ -4,9 +4,6 @@ import { resolve } from 'node:path'
 import test from 'node:test'
 import ts from 'typescript'
 import { computed, effectScope, nextTick, ref, watch } from 'vue'
-import { parse } from 'vue/compiler-sfc'
-import * as weeklyDomain from '../lib/domain/weeklyReview'
-import * as storyDates from '../lib/domain/storyDates'
 import * as reminderDomain from '../lib/domain/reminders'
 
 function deferred() {
@@ -21,85 +18,6 @@ function transpile(source: string) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText
 }
-const fixtureReview = (note = '', revision = 1, weekStart = '2026-09-06') => ({
-  weekStart, chronology: [], history: null, earliestWeekStart: '2026-01-04', latestWeekStart: '2026-09-06',
-  reflection: { note, revision, selectedSource: null, selectedSourceAvailable: false }
-})
-
-async function reviewHarness() {
-  const source = parse(readFileSync(resolve(process.cwd(), 'app/pages/app/review.vue'), 'utf8')).descriptor.scriptSetup!.content
-  const user = ref<any>({ id: 'a' }), data = ref<any>({ review: fixtureReview() })
-  const requests: Array<ReturnType<typeof deferred> & { body?: any }> = []
-  const guards: Array<() => boolean> = []
-  const scope = effectScope()
-  const globals = {
-    exports: {}, require: (name: string) => name.includes('storyDates') ? storyDates : weeklyDomain,
-    definePageMeta() {}, useRoute: () => ({ query: {} }), useRouter: () => ({ push() {}, back() {} }),
-    useAppApi: () => ({ fetchApi: (_path: string, options: any) => {
-      const request = { ...deferred(), body: options?.body }; requests.push(request); return request.promise
-    } }),
-    useMobileShellRuntime: () => ({ useMobileShell: ref(false), isPreview: ref(false) }),
-    useToast: () => ({ add() {} }), useSupabaseUser: () => user, computed, ref, nextTick,
-    watch: (...args: any[]) => scope.run(() => (watch as any)(...args)),
-    useAsyncData: async () => ({ data, pending: ref(false), error: ref(null), refresh() {} }),
-    onBeforeRouteUpdate: (guard: () => boolean) => guards.push(guard),
-    onBeforeRouteLeave: (guard: () => boolean) => guards.push(guard),
-    onMounted() {}, onBeforeUnmount() {}, navigateTo() {}, window: { confirm: () => false }
-  }
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
-  const runtime = await new AsyncFunction(...Object.keys(globals), transpile(source)
-    + '\nreturn { note, saving, conflict, dirty, saveReflection, keepConflictingDraft, reloadConflictingReflection, saveError };')(...Object.values(globals))
-  return { runtime, requests, data, user, guards, close: () => scope.stop() }
-}
-
-test('review conflict preserves typing during save and reload and requires explicit recovery', async () => {
-  const h = await reviewHarness()
-  try {
-    h.runtime.note.value = 'submitted'
-    const save = h.runtime.saveReflection()
-    h.runtime.note.value = 'typed during save'
-    assert.ok(h.guards.every(guard => guard() === false))
-    h.requests[0]!.reject({ statusCode: 409 })
-    await nextTick()
-    assert.equal(h.requests.length, 2)
-    h.runtime.note.value = 'typed while fetching conflict'
-    h.requests[1]!.resolve({ review: fixtureReview('other device', 2) })
-    await save
-    assert.equal(h.runtime.note.value, 'typed while fetching conflict')
-    assert.equal(h.runtime.conflict.value, true)
-    await h.runtime.saveReflection()
-    assert.equal(h.requests.length, 2)
-    h.runtime.keepConflictingDraft()
-    const retry = h.runtime.saveReflection()
-    assert.equal(h.requests[2]!.body.expectedRevision, 2)
-    h.requests[2]!.resolve({ review: fixtureReview('typed while fetching conflict', 3) })
-    await retry
-    assert.equal(h.runtime.dirty.value, false)
-  } finally { h.close() }
-})
-
-test('review delayed saves preserve new typing and cannot replace another week or account', async () => {
-  const h = await reviewHarness()
-  try {
-    h.runtime.note.value = 'submitted'
-    const save = h.runtime.saveReflection()
-    h.runtime.note.value = 'new typing'
-    h.requests[0]!.resolve({ review: fixtureReview('submitted', 2) })
-    await save
-    assert.equal(h.runtime.note.value, 'new typing')
-    assert.equal(h.runtime.dirty.value, true)
-    assert.ok(h.guards.every(guard => guard() === false))
-    const stale = h.runtime.saveReflection()
-    h.user.value = { id: 'b' }
-    h.data.value = { review: fixtureReview('B note', 1, '2026-08-30') }
-    await nextTick()
-    h.requests[1]!.reject({ statusCode: 409 })
-    await stale
-    assert.equal(h.runtime.note.value, 'B note')
-    assert.equal(h.runtime.saveError.value, null)
-    assert.equal(h.requests.length, 2)
-  } finally { h.close() }
-})
 
 async function nativeHarness() {
   const source = readFileSync(resolve(process.cwd(), 'app/plugins/capacitor-native.client.ts'), 'utf8')

@@ -12,7 +12,7 @@ This is the T0032 launch-baseline review, not a certification. It records source
 
 ## Complete route-family matrix
 
-The inventory command `find server/api -type f` discovers 145 handlers and no `server/routes` handlers. The 26 mutually exclusive rows below account for all 145; the focused test command fails if a route becomes unclassified or any removed scaffold reappears.
+The inventory command `rg --files server/api` discovers 143 handlers and no `server/routes` handlers after Weekly Review removal and the additional development diagnostics. The 25 mutually exclusive rows below account for all 143; the focused test command fails if a route becomes unclassified or any removed scaffold reappears.
 
 | Route family (files) | Methods | Identity and authorization owner | Input/size bound | Expensive-operation protection | Cache/evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ The inventory command `find server/api -type f` discovers 145 handlers and no `s
 | `bridge/**` (1) | POST | Intentionally public Sentry ingress; fixed configured DSN/project only | 256 KiB envelope, one sanitized error item | `sentry` burst per trusted IP; 3 s upstream timeout; best-effort drop | No content/provider response; envelope canary tests |
 | `day/**` (5) | GET, PUT, POST, DELETE | Active account; date + media predicates bind user | Journal 64 KiB; attachment 32 KiB; order/delete bounded schemas | D1 storage quota/reservation and `upload` burst on attach | No-store and account cache invalidation; journal/media A/B tests |
 | `demo/**` (3) | GET, POST | Intentionally public signed demo cookie; read-only synthetic identity; exact public-origin mutation policy | No body or strict bounded defaults | `public` burst; bounded cookie lifetime | Private/no-store where state is returned; demo mutation tests |
-| `dev/**` (11) | GET, POST | `assertDevApiRoute` returns 404 outside local development | Per-route schemas; SQL/import owners retain explicit bounds | Local-only plus dev limiter | No-store/noindex; static gating test |
+| `dev/**` (13) | GET, POST | `assertDevApiRoute` returns 404 outside local development | Per-route schemas; SQL/import owners retain explicit bounds | Local-only plus dev limiter | No-store/noindex; static gating test |
 | `habits/**` (17) | GET, POST, PUT, DELETE | Active account; parent + config/entry predicates bind user and child | Strict schemas; entry writes 16 KiB; 2 MB fallback elsewhere | Atomic config/history/order checks and plan quotas | No-store; two-user parent/child, duplicate/order and zero-report tests |
 | `home/**` (3) | GET, POST | Active account; resurfacing source/revision belongs to user | Strict small action/seen bodies | Idempotent exposure/suppression owners | User-keyed cache and no-store; focused retention/home tests |
 | `internal/account-data/**` (6) | GET, POST | Separate 32+ character account-data operator bearer; operation IDs only | UUIDs and strict 1 KiB action bodies | Existing bounded worker ticks, leases and exact retry states | No-store, closed diagnostics; invalid-credential tests |
@@ -38,7 +38,6 @@ The inventory command `find server/api -type f` discovers 145 handlers and no `s
 | `preferences/**` (2) | GET, PUT | Active account | Strict bounded preference schema under 2 MB fallback | Revisioned repository; generic import cannot write analytics consent | No-store; preference/account-switch tests |
 | `reminders/**` (7) | GET, POST, PUT, DELETE | Active account; schedule and settings owners bind user | Strict schedule/settings/action schemas | Plan quota, uniqueness and delivery-state owners | No-store; reminder focused suite |
 | `retention/**` (1) | POST | Active account | Closed bounded foreground/action body | Durable intent/idempotent activity owner; telemetry failure isolated | No-store; retention intent tests |
-| `reviews/**` (4) | GET, POST, PUT | Active account; review/reflection owner | Strict note/source schemas | Revisioned save and durable action attribution | No-store; weekly review tests |
 | `search/**` (1) | GET | Active account; FTS joins authoritative owned day | Query length/limit schema | Bounded result count and user-keyed query | No-store; canary log and A/B search tests |
 | `story/ingestions/**` (7) | GET, POST, PATCH, DELETE | Active account; draft/attempt/commit guards bind user and revision | 7 MiB process ceiling plus source/token/output schemas | `ai` burst; D1 per-user/global attempts, leases, provider timeout and atomic commit | No-store; Life Setup focused suite and policy-attestation tests |
 | Other `story/**` (27) | GET, POST, PUT, DELETE | Active account; event/phase/plan/bucket/draft/category parent-child predicates | Strict bodies; attachment 32 KiB; draft attach 8 KiB | Story quota/revision/atomic order checks; `upload` burst on attachment | No-store and owned cache invalidation; Story/media A/B tests |
