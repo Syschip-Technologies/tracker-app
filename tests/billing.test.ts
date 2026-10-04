@@ -1034,7 +1034,7 @@ test('downgrade keeps one daily check-in, pauses Pro reminders, and requires exp
       [
         [checkin.id, true, false],
         [custom.id, false, true],
-        [habitSchedule.id, false, true]
+        [habitSchedule.id, true, false]
       ]
     );
 
@@ -1914,7 +1914,7 @@ test('concurrent schedule edits cannot silently overwrite each other; confirmed 
   } finally { db.close(); }
 });
 
-test('per-habit quota counts enabled schedules, and final enable slot is atomic', async () => {
+test('every retained habit can have one enabled reminder, with no independent paid quota', async () => {
   const db = await setup();
   try {
     await grant('u', true);
@@ -1924,10 +1924,14 @@ test('per-habit quota counts enabled schedules, and final enable slot is atomic'
       schedules.push(await createReminderSchedule('u', { kind: 'habit', habitId: created.id,
         time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: index < 19 }));
     }
+    await grant('u', false);
     const enabled = await Promise.allSettled(schedules.slice(19).map((schedule) =>
       updateReminderSchedule('u', schedule.id, { enabled: true })));
-    assert.equal(enabled.filter((result) => result.status === 'fulfilled').length, 1);
-    assert.equal((await listReminderSchedules('u')).filter((schedule) => schedule.enabled).length, 20);
+    assert.equal(enabled.filter((result) => result.status === 'fulfilled').length, 2);
+    assert.equal((await listReminderSchedules('u')).filter((schedule) => schedule.enabled).length, 21);
+    const status = await getAccountBillingStatus('u');
+    assert.equal(status.usage.reminderSchedules.habitSchedulesLimit, 21);
+    assert.equal(status.usage.reminderSchedules.habitSchedulesUsed, 21);
   } finally { db.close(); }
 });
 

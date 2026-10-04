@@ -107,7 +107,9 @@ export async function getAccountUsage(userId: string, planOverride?: 'free' | 'p
     )).get(),
     db.select({ count: sql<number>`count(*)` }).from(reminderSchedules).where(and(
       eq(reminderSchedules.userId, userId),
-      eq(reminderSchedules.kind, 'habit'), eq(reminderSchedules.enabled, 1)
+      eq(reminderSchedules.kind, 'habit'), eq(reminderSchedules.enabled, 1),
+      sql`EXISTS (SELECT 1 FROM habits WHERE habits.id=${reminderSchedules.habitId}
+        AND habits.user_id=${reminderSchedules.userId} AND habits.archived_at IS NULL)`
     )).get()
   ]);
 
@@ -128,7 +130,7 @@ export async function getAccountUsage(userId: string, planOverride?: 'free' | 'p
       accountSchedulesUsed: accountSchedulesRow?.count ?? 0,
       accountSchedulesLimit: limits.maxAccountSchedules,
       habitSchedulesUsed: habitSchedulesRow?.count ?? 0,
-      habitSchedulesLimit: limits.maxHabitSchedules
+      habitSchedulesLimit: activeHabits // compatibility field: one eligible reminder per active habit
     }
   };
 }
@@ -201,7 +203,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
       canCreateHabit: !runtime.quotaEnforcementEnabled || usage.activeHabits.used < limits.maxActiveHabits,
       canCreateStoryItem: !runtime.quotaEnforcementEnabled || usage.storyItems.used < limits.maxStoryItems,
       canCreateAccountSchedule: usage.reminderSchedules.accountSchedulesUsed < limits.maxAccountSchedules,
-      canCreateHabitSchedule: confirmedPro && usage.reminderSchedules.habitSchedulesUsed < limits.maxHabitSchedules
+      canCreateHabitSchedule: usage.reminderSchedules.habitSchedulesUsed < usage.reminderSchedules.habitSchedulesLimit
     }
   };
 }

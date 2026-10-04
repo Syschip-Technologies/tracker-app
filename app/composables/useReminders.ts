@@ -15,6 +15,7 @@ export function useReminders() {
   const isLoading = useState<boolean>('reminders_loading', () => false);
   const error = useState<string | null>('reminders_error', () => null);
   const ownerUserId = useState<string | null>('reminders_owner_user_id', () => null);
+  const ownerGeneration = useState<number>('reminders_owner_generation', () => 0);
 
   const currentUserId = () => {
     const current = user.value as { id?: string; sub?: string } | null;
@@ -22,10 +23,22 @@ export function useReminders() {
   };
 
   function resetReminderState() {
+    ownerGeneration.value += 1;
     schedules.value = [];
     settings.value = null;
     isLoading.value = false;
     error.value = null;
+  }
+
+  // A response from a previous login must never populate the next account's cache.
+  function responseGuard() {
+    const owner = currentUserId();
+    const generation = ownerGeneration.value;
+    return () => owner === currentUserId() && generation === ownerGeneration.value;
+  }
+
+  function assertCurrent(isCurrent: () => boolean) {
+    if (!isCurrent()) throw new Error('Reminder account changed. Reopen this editor.');
   }
 
   const initialUserId = currentUserId();
@@ -39,10 +52,11 @@ export function useReminders() {
       if (ownerUserId.value === userId) return;
       resetReminderState();
       ownerUserId.value = userId;
-    });
+    }, { flush: 'sync' });
   }
 
   async function fetchSchedules() {
+    const isCurrent = responseGuard();
     isLoading.value = true;
     error.value = null;
     try {
@@ -52,31 +66,34 @@ export function useReminders() {
       }>('/api/reminders/schedules', {
         query: { timezone: detectBrowserTimeZone() ?? undefined }
       });
+      assertCurrent(isCurrent);
       settings.value = res.settings;
       schedules.value = res.schedules;
       return res.schedules;
     } catch (err: any) {
-      error.value = err?.data?.message || err?.message || 'Failed to fetch schedules';
+      if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to fetch schedules';
       throw err;
     } finally {
-      isLoading.value = false;
+      if (isCurrent()) isLoading.value = false;
     }
   }
 
   async function fetchSettings() {
+    const isCurrent = responseGuard();
     isLoading.value = true;
     error.value = null;
     try {
       const res = await api.fetchApi<{ settings: ReminderAccountSettings }>('/api/reminders/settings', {
         query: { timezone: detectBrowserTimeZone() ?? undefined }
       });
+      assertCurrent(isCurrent);
       settings.value = res.settings;
       return res.settings;
     } catch (err: any) {
-      error.value = err?.data?.message || err?.message || 'Failed to fetch reminder settings';
+      if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to fetch reminder settings';
       throw err;
     } finally {
-      isLoading.value = false;
+      if (isCurrent()) isLoading.value = false;
     }
   }
 
@@ -90,6 +107,7 @@ export function useReminders() {
     timezone: string;
     enabled?: boolean;
   }) {
+    const isCurrent = responseGuard();
     isLoading.value = true;
     error.value = null;
     try {
@@ -97,13 +115,14 @@ export function useReminders() {
         method: 'POST',
         body: input
       });
-      schedules.value.push(res.schedule);
+      assertCurrent(isCurrent);
+      schedules.value = [...schedules.value.filter(s => s.id !== res.schedule.id), res.schedule];
       return res.schedule;
     } catch (err: any) {
-      error.value = err?.data?.message || err?.message || 'Failed to create schedule';
+      if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to create schedule';
       throw err;
     } finally {
-      isLoading.value = false;
+      if (isCurrent()) isLoading.value = false;
     }
   }
 
@@ -115,7 +134,8 @@ export function useReminders() {
     daysOfWeek?: number[];
     timezone?: string;
     enabled?: boolean;
-  }) {
+  }, expectedRevision?: number) {
+    const isCurrent = responseGuard();
     isLoading.value = true;
     error.value = null;
     try {
@@ -123,38 +143,42 @@ export function useReminders() {
       if (!current) throw new Error('Reload reminders before editing this schedule');
       const res = await api.fetchApi<{ schedule: ReminderSchedule }>(`/api/reminders/schedules/${id}`, {
         method: 'PUT',
-        body: { ...patch, expectedRevision: current.revision }
+        body: { ...patch, expectedRevision: expectedRevision ?? current.revision }
       });
+      assertCurrent(isCurrent);
       const idx = schedules.value.findIndex((s) => s.id === id);
       if (idx !== -1) {
         schedules.value[idx] = res.schedule;
       }
       return res.schedule;
     } catch (err: any) {
-      error.value = err?.data?.message || err?.message || 'Failed to update schedule';
+      if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to update schedule';
       throw err;
     } finally {
-      isLoading.value = false;
+      if (isCurrent()) isLoading.value = false;
     }
   }
 
   async function deleteSchedule(id: string) {
+    const isCurrent = responseGuard();
     isLoading.value = true;
     error.value = null;
     try {
       await api.fetchApi(`/api/reminders/schedules/${id}`, {
         method: 'DELETE'
       });
+      assertCurrent(isCurrent);
       schedules.value = schedules.value.filter((s) => s.id !== id);
     } catch (err: any) {
-      error.value = err?.data?.message || err?.message || 'Failed to delete schedule';
+      if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to delete schedule';
       throw err;
     } finally {
-      isLoading.value = false;
+      if (isCurrent()) isLoading.value = false;
     }
   }
 
   async function updateSettings(patch: Partial<Pick<ReminderAccountSettings, 'deliveryOptIn' | 'timezone' | 'reactivationEnabled' | 'contextualOfferState'>>) {
+    const isCurrent = responseGuard();
     isLoading.value = true;
     error.value = null;
     try {
@@ -162,13 +186,14 @@ export function useReminders() {
         method: 'PUT',
         body: patch
       });
+      assertCurrent(isCurrent);
       settings.value = res.settings;
       return res.settings;
     } catch (err: any) {
-      error.value = err?.data?.message || err?.message || 'Failed to update reminder settings';
+      if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to update reminder settings';
       throw err;
     } finally {
-      isLoading.value = false;
+      if (isCurrent()) isLoading.value = false;
     }
   }
 

@@ -20,6 +20,22 @@ Staging migration (2026-10-01): `0043` and `0044` were applied under a maintenan
 
 Sync verification: isolated notification/retention (47), account-data (45), billing (57), scheduled-resource (8), and security-core (18) tests passed. The full historical migration chain through `0043` retains surviving records, reminder quota/lifecycle guards and the four cleanup indexes; it rejects recent review submissions and resets an in-progress archive export to the v4 snapshot cleanup protocol while preserving ready exports. These checks do not qualify live deployment or physical-device delivery.
 
+## Per-habit wizard rollout — migration 0045 (pending)
+
+Apply `0045_habit_reminders_all_plans.sql` only after the actual target has all effects through `0044`. Pause dispatch and every old application/cron instance that can reconcile billing/reminders, drain active requests, apply the migration, and deploy the matching application before resuming them. Old reconciliation still pauses habits on Free; do not run mixed versions. This additive migration replaces the reminder plan guards and adds owned-active-habit guards; it does not enable schedules, alter consent, rewrite history, restart exports, or delete data. The unique per-account/habit index, custom/account quotas, lifecycle fences and four cleanup indexes remain.
+
+Staging command, when deployment is explicitly authorized:
+
+`pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0045_habit_reminders_all_plans.sql`
+
+For production, use `tracker-app`/`wrangler.jsonc` only after staging/device qualification and explicit authorization. Check trigger/index parity and unchanged schedule counts, enabled/paused flags, revisions and consent. Enable/re-enable one owned Free habit reminder and confirm that custom schedules still require Pro. The matching runtime projection updates compatibility habit limits to 3/200, but there is no independent reminder allocation quota: all retained owned active habits are eligible after downgrade. Previously paused habits are never auto-enabled.
+
+Wizard reminders default Off with 20:30/all weekdays suggested; use the account timezone. Allow notifications is an explicit, account-wide delivery action; OS denial leaves the habit save usable. A reminder save failure keeps the successful habit ID and draft for retry. Reminder-create timeouts reconcile the unique allocation before retry or disabling it. Conflict reload is explicit. Notification settings and wizards edit the same record, not habit configuration history. Up to 200 same-minute habits coalesce once, with fresh pre-provider completion/archive/consent checks and the unchanged shared daily budget. Excessive report history is suppressed rather than guessed from a truncated query.
+
+No live migration or deployment was performed for this change.
+
+Focused qualification (2026-10-04): notification-retention 60/60, billing 59/59 and Cloudflare resources 8/8 passed, including migration-chain/reset parity through 0045, both real wizard save/edit paths and the 200-habit-plus-check-in request budget. Physical-device/provider and live staging migration qualification remain separate rollout requirements.
+
 ## Safe diagnostics
 
 Run read-only statements with `node tools/sql_helper.mjs "<SQL>" --json` against the intentionally configured environment. Use opaque IDs only; do not select `payload`, tokens, notes, or content.

@@ -1351,14 +1351,6 @@ export const expectedTriggersAndIndexes: string[] = [
     (NEW.kind = 'resurfacing' AND EXISTS (
       SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'resurfacing'
     ))
-    OR (NEW.kind = 'habit' AND COALESCE((
-      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 0)
-    OR (NEW.kind = 'habit' AND NEW.enabled = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'habit' AND enabled = 1) >=
-      COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
     OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
       SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
@@ -1378,7 +1370,7 @@ export const expectedTriggersAndIndexes: string[] = [
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
   WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND (
-    (NEW.kind != 'resurfacing' AND COALESCE((
+    (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
       SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
         AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
@@ -1387,11 +1379,21 @@ export const expectedTriggersAndIndexes: string[] = [
       SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
         AND kind NOT IN ('habit', 'resurfacing') AND enabled=1
     )))
-    OR (NEW.kind='habit' AND (SELECT count(*) FROM reminder_schedules
-      WHERE user_id=NEW.user_id AND kind='habit' AND enabled=1) >=
-      COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan='pro'), 0))
   )
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS reminder_habit_active_insert BEFORE INSERT ON reminder_schedules
+   WHEN NEW.kind='habit' AND NOT EXISTS (SELECT 1 FROM habits
+     WHERE user_id=NEW.user_id AND id=NEW.habit_id AND archived_at IS NULL)
+   BEGIN SELECT RAISE(ABORT, 'habit_reminder_unavailable'); END`,
+
+  // Account-wide timezone/consent recalculation must retain archived schedules.
+  // Individual reminder mutations also write enabled, so remain fenced here.
+  `CREATE TRIGGER IF NOT EXISTS reminder_habit_active_update
+   BEFORE UPDATE OF enabled,time,days_of_week ON reminder_schedules
+   WHEN NEW.kind='habit' AND NEW.enabled=1 AND NOT EXISTS (SELECT 1 FROM habits
+     WHERE user_id=NEW.user_id AND id=NEW.habit_id AND archived_at IS NULL)
+   BEGIN SELECT RAISE(ABORT, 'habit_reminder_unavailable'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS habits_active_quota_insert
   BEFORE INSERT ON habits

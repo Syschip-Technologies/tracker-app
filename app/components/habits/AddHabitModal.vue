@@ -10,6 +10,7 @@ const { isOpen, close, mode, targetHabit, hasEntries, suspended, resuming, suspe
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 const { weekStartsOn } = useUserPreferences();
 const billingPaywall = useBillingPaywall();
+const reminderEditor = useHabitReminderEditor(computed(() => isOpen.value || suspended.value));
 
 const modalOpen = computed({
   get: () => isOpen.value,
@@ -113,6 +114,7 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
     snapshotEditBaseline();
     currentStep.value = 5;
     furthestStep.value = 5;
+    void reminderEditor.load(habit.id);
     try {
       await refreshEntryStats();
     } catch {
@@ -132,6 +134,7 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
     await nextTick();
     hydratingForm.value = false;
     snapshotFormBaseline();
+    void reminderEditor.load(null);
     entryStatsLoaded.value = false;
   }
 };
@@ -532,13 +535,14 @@ const snapshotFormBaseline = () => {
 };
 
 const isDirty = computed(() => (
-  isOpen.value && !!initialFormSignature.value && currentFormSignature.value !== initialFormSignature.value
+  isOpen.value && (reminderEditor.dirty.value || !!reminderEditor.savedHabit.value
+    || (!!initialFormSignature.value && currentFormSignature.value !== initialFormSignature.value))
 ));
 
 const configChangeRequiresScope = computed(() => (
   isEditMode.value && currentConfigSignature.value !== initialConfigSignature.value
 ));
-const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Habit');
+const primaryButtonLabel = computed(() => reminderEditor.savedHabit.value ? 'Retry save' : isEditMode.value ? 'Save Changes' : 'Create Habit');
 
 const scopeSelectorVisible = computed(() => isEditMode.value && hasEntries.value && configChangeRequiresScope.value);
 
@@ -875,7 +879,7 @@ const normalizeHabitTitle = (value: string) => value.trim().toLocaleLowerCase();
 const hasLocalDuplicateTitle = (candidateTitle: string) => {
   const normalizedCandidate = normalizeHabitTitle(candidateTitle);
   if (!normalizedCandidate) return false;
-  const currentHabitId = isEditMode.value ? initialHabit.value?.id ?? null : null;
+  const currentHabitId = reminderEditor.savedHabit.value?.id ?? (isEditMode.value ? initialHabit.value?.id ?? null : null);
 
   return (habitsApi.items.value || []).some((habit) => {
     if (currentHabitId && habit.id === currentHabitId) return false;
@@ -903,7 +907,7 @@ const goalStepInvalid = computed(() => {
 const firstInvalidStep = computed(() => {
   if (titleInvalid.value || descriptionInvalid.value || hasLocalDuplicateTitle(title.value)) return 1;
   if (goalStepInvalid.value) return 3;
-  if (startDateInvalid.value || endDateInvalid.value) return 4;
+  if (startDateInvalid.value || endDateInvalid.value || reminderEditor.validationError.value) return 4;
   return null;
 });
 
@@ -925,6 +929,7 @@ const validateStep = (step: number) => {
   }
   if (step === 3 && goalStepInvalid.value) return false;
   if (step === 4 && (startDateInvalid.value || endDateInvalid.value)) return false;
+  if (step === 4 && reminderEditor.validationError.value) return false;
   return true;
 };
 
@@ -986,6 +991,7 @@ function discardChanges() {
 
 		const handleSave = async () => {
 		  if (saving.value) return;
+      if (reminderEditor.validationError.value) { currentStep.value = 4; return; }
       duplicateTitleError.value = null;
 		  showValidation.value = true;
 		  if (!canSave.value) {
@@ -1090,7 +1096,6 @@ function discardChanges() {
 
   const isEditing = isEditMode.value && !!initialHabit.value;
 	  const original = initialHabit.value;
-	  const habitId = original?.id;
 	  const applyScopeValue = configChangeRequiresScope.value ? applyScope.value : 'future';
 
     if (hasLocalDuplicateTitle(parsed.data.title)) {
@@ -1102,14 +1107,19 @@ function discardChanges() {
     }
 
     try {
-      if (isEditing && habitId) {
-        await updateHabit(habitId, parsed.data, { applyScope: applyScopeValue, original });
-        close();
-      } else {
-        await persistHabit(parsed.data);
-        close();
-      }
+      await reminderEditor.save(currentFormSignature.value, async (previous) => {
+        const existing = previous ?? (isEditing ? original : null);
+        return existing
+          ? await updateHabit(existing.id, parsed.data, { applyScope: applyScopeValue, original: existing })
+          : await persistHabit(parsed.data);
+      });
+      close();
     } catch (e: any) {
+      if (reminderEditor.savedHabit.value) {
+        currentStep.value = 4;
+        toast?.add({ title: 'Habit saved', description: reminderEditor.error.value || 'Your remaining changes could not be saved. Retry without creating another habit.', color: 'warning' });
+        return;
+      }
       console.error('[AddHabit] save_failed');
       const billingProblem = billingPaywall.handleMutationError(e, {
         action: 'create_habit', onFree: suspendForManagement, onUnlocked: handleSave
@@ -1137,6 +1147,7 @@ function discardChanges() {
 	};
 
 		function resetForm() {
+          reminderEditor.reset();
 		  title.value = '';
 		  description.value = '';
 		  frequencyCount.value = 1;
@@ -1766,6 +1777,10 @@ onMounted(() => {
                   </UFormField>
                 </div>
 
+                <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
+                  <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
+                </div>
+
                 <div v-if="scopeSelectorVisible" class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
                   <UFormField label="Which entries should use the new setup?">
                     <URadioGroup v-model="applyScope" :items="applyScopeOptions" />
@@ -1827,6 +1842,12 @@ onMounted(() => {
                     </button>
 
                     <!-- Apply changes (when applicable) -->
+                    <button type="button" class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset" @click="goToStep(4)">
+                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Reminder</span>
+                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted break-words">{{ reminderEditor.summary.value }}</span>
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed" />
+                    </button>
+
                     <button
                       v-if="scopeSelectorVisible"
                       type="button"
@@ -1885,7 +1906,7 @@ onMounted(() => {
   <UModal
     v-model:open="discardOpen"
     :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'"
-    :description="isEditMode ? 'Your unsaved changes will be lost.' : 'Your unfinished habit will not be saved.'"
+    :description="reminderEditor.savedHabit.value ? 'The habit is already saved. Only your remaining unsaved changes will be discarded.' : isEditMode ? 'Your unsaved changes will be lost.' : 'Your unfinished habit will not be saved.'"
     :ui="{ overlay: 'z-[100]', content: 'z-[110] max-w-sm rounded-xl' }"
   >
     <template #footer>
