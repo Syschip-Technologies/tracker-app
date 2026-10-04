@@ -1,5 +1,5 @@
 import type { ResurfacingCardPayload, ResurfacingLookbackKind, ResurfacingSourceKind } from './home'
-import { semanticPlainText } from './weeklyReview'
+import { semanticJournalPlainText } from './journal'
 
 export const analyticsEventNames = [
   'public_entry_viewed', 'signup_completed', 'activation_completed', 'story_viewed',
@@ -15,7 +15,7 @@ export const analyticsEventNames = [
   'billing_subscription_extended', 'quota_approaching', 'quota_hit', 'quota_upgrade_converted',
   'billing_usage_snapshot', 'notification_eligibility', 'notification_queued', 'notification_accepted',
   'notification_failed', 'notification_unknown', 'notification_received', 'notification_opened',
-  'notification_preference_changed', 'weekly_review_viewed', 'weekly_reflection_saved',
+  'notification_preference_changed',
   'retention_action_completed', 'notification_attributed_action'
 ] as const
 
@@ -70,7 +70,7 @@ const propertyContracts: Record<AnalyticsEventName, readonly string[]> = {
   quota_hit: ['resource', 'usage', 'limit', 'requested_delta', 'platform'],
   quota_upgrade_converted: ['resource', 'platform'],
   billing_usage_snapshot: ['active_habits', 'story_items', 'storage_used_bytes', 'storage_reserved_bytes'],
-  notification_eligibility: ['category', 'platform', 'reason', 'source_kind', 'plan', 'review_activity_band', 'review_count_band', 'occurrence_id', 'stage'],
+  notification_eligibility: ['category', 'platform', 'reason', 'source_kind', 'plan', 'occurrence_id', 'stage'],
   notification_queued: ['category', 'platform', 'reason', 'source_kind', 'plan', 'occurrence_id', 'stage'],
   notification_accepted: ['category', 'platform', 'reason', 'source_kind', 'occurrence_id', 'timing_ms', 'delay_ms', 'stage'],
   notification_failed: ['category', 'platform', 'reason', 'source_kind', 'occurrence_id', 'timing_ms', 'delay_ms', 'stage'],
@@ -78,8 +78,6 @@ const propertyContracts: Record<AnalyticsEventName, readonly string[]> = {
   notification_received: ['category', 'platform', 'reason', 'source_kind', 'occurrence_id', 'delay_ms', 'stage'],
   notification_opened: ['category', 'platform', 'reason', 'source_kind', 'occurrence_id', 'delay_ms', 'stage'],
   notification_preference_changed: ['category', 'platform', 'reason', 'plan'],
-  weekly_review_viewed: ['review_activity_band', 'review_count_band'],
-  weekly_reflection_saved: ['review_activity_band', 'review_count_band', 'action_kind'],
   retention_action_completed: ['action_kind'],
   notification_attributed_action: ['category', 'source_kind', 'occurrence_id', 'action_kind', 'delay_ms']
 }
@@ -100,11 +98,24 @@ const enums: Record<string, ReadonlySet<string>> = {
   trigger: new Set(['contextual', 'acquisition', 'settings']),
   resource: new Set(['active_habits', 'story_items', 'storage_bytes', 'reminder_schedules']),
   cadence: new Set(['monthly', 'annual']), provider: new Set(['paddle', 'apple', 'google', 'multiple']),
-  reason: new Set(['cancelled', 'pending', 'account_mismatch', 'failed', 'enabled', 'disabled', 'eligible', 'not_eligible', 'opened', 'received', 'provider_accepted', 'suppressed', 'account_opt_out', 'schedule_obsolete', 'quiet_hours', 'quiet_after_break', 'pro_required', 'today_recently_active', 'checkin_already_complete', 'habit_missing', 'habit_not_active_or_due', 'habit_period_satisfied', 'habit_has_no_goal', 'resurfacing_empty', 'resurfacing_low_confidence', 'resurfacing_changed', 'resurfacing_seen', 'resurfacing_weekly_budget', 'resurfacing_source_cooldown', 'weekly_insufficient_activity', 'weekly_activity_unknown', 'weekly_already_viewed', 'weekly_empty_review', 'evaluation_unavailable', 'concurrent_priority', 'user_schedule_priority', 'daily_budget', 'delivery_spacing', 'invalid_outbox_payload', 'reactivation_cycle_changed', 'content_or_entitlement_changed', 'target_unavailable', 'submission_budget_or_lease', 'opt_out_or_device_changed', 'transient_expired', 'all_tokens_invalid', 'occurrence_expired', 'missing_credentials', 'unsupported_runtime', 'fcm_oauth_rejected', 'fcm_rejected', 'fcm_oauth_timeout', 'fcm_oauth_failed', 'fcm_response_unknown', 'fcm_send_timeout', 'fcm_transport_unknown', 'submission_worker_lost', 'dispatch_exception']),
   plan: new Set(['free', 'pro']),
-  review_activity_band: new Set(['unknown', '0-1', '2-3', '4-7']), review_count_band: new Set(['0', '1-3', '4-10']),
-  action_kind: new Set(['journal', 'habit', 'story', 'media', 'review_view', 'reflection_save']), stage: new Set(['3', '7']),
-  category: new Set(['master', 'checkin', 'habit', 'weekly_reflection', 'custom', 'resurfacing', 'reactivation']),
+  action_kind: new Set(['journal', 'habit', 'story', 'media']), stage: new Set(['3', '7']),
+  category: new Set(['master', 'checkin', 'habit', 'custom', 'resurfacing', 'reactivation']),
+  reason: new Set([
+    'cancelled', 'pending', 'account_mismatch', 'failed',
+    'enabled', 'disabled', 'eligible', 'not_eligible', 'opened', 'received', 'provider_accepted', 'suppressed',
+    'account_opt_out', 'schedule_obsolete', 'quiet_hours', 'quiet_after_break', 'pro_required',
+    'today_recently_active', 'checkin_already_complete', 'habit_missing', 'habit_not_active_or_due',
+    'habit_period_satisfied', 'habit_has_no_goal', 'resurfacing_empty', 'resurfacing_low_confidence',
+    'resurfacing_changed', 'resurfacing_seen', 'resurfacing_weekly_budget', 'resurfacing_source_cooldown',
+    'evaluation_unavailable', 'concurrent_priority', 'user_schedule_priority', 'daily_budget',
+    'delivery_spacing', 'invalid_outbox_payload', 'reactivation_cycle_changed',
+    'content_or_entitlement_changed', 'target_unavailable', 'submission_budget_or_lease',
+    'opt_out_or_device_changed', 'transient_expired', 'all_tokens_invalid', 'occurrence_expired',
+    'missing_credentials', 'unsupported_runtime', 'fcm_oauth_rejected', 'fcm_rejected',
+    'fcm_oauth_timeout', 'fcm_oauth_failed', 'fcm_response_unknown', 'fcm_send_timeout',
+    'fcm_transport_unknown', 'submission_worker_lost', 'dispatch_exception'
+  ]),
   attributed_resource: new Set(['active_habits', 'story_items', 'storage_bytes', 'reminder_schedules'])
 }
 
@@ -192,7 +203,7 @@ export function compactAnalyticsUserProperties(properties?: AnalyticsUserPropert
   return {} as AnalyticsUserProperties
 }
 export function hasJournalLikeContent(value: { journalEntry?: string | null; text?: string | null }) {
-  return Boolean(semanticPlainText(value.text) || semanticPlainText(value.journalEntry))
+  return Boolean(semanticJournalPlainText(value.text) || semanticJournalPlainText(value.journalEntry))
 }
 export function toOnThisDayAnalyticsProperties(card: ResurfacingCardPayload): OnThisDayAnalyticsProperties {
   return { source: 'home', layout: card.layout, lookbackKind: card.lookbackKind, sourceKind: card.sourceKind }

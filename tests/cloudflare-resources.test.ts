@@ -45,6 +45,12 @@ test('idle admission and unchanged runtime policy perform no writes', async () =
     assert.equal((await getScheduledWork(getBillingConfig())).policy, 1);
     await syncBillingRuntimeProjection();
     assert.equal((await getScheduledWork(getBillingConfig())).policy, 0);
+    await db.client.execute("UPDATE billing_plan_limits SET max_storage_bytes=10000000000 WHERE plan='pro'");
+    assert.equal((await getScheduledWork(getBillingConfig())).policy, 1, 'old Pro storage policy must trigger reconciliation');
+    await syncBillingRuntimeProjection();
+    assert.equal((await db.client.execute("SELECT max_storage_bytes FROM billing_plan_limits WHERE plan='pro'"))
+      .rows[0]!.max_storage_bytes, 20_000_000_000);
+    assert.equal((await getScheduledWork(getBillingConfig())).policy, 0);
   } finally { db.close(); }
 });
 
@@ -127,6 +133,11 @@ test('0042 upgrades existing ledgers and matches reset columns and triggers', as
       await client.execute(name === 'media_storage_objects'
         ? table.createSql.replace(',\n      unattached_expires_at TEXT', '') : table.createSql);
     }
+    // 0042 predates Weekly Review removal; the legacy activity table existed then.
+    await client.execute(`CREATE TABLE retention_activity_days (
+      user_id TEXT NOT NULL, local_date TEXT NOT NULL, action_kind TEXT NOT NULL,
+      occurred_at TEXT NOT NULL, PRIMARY KEY (user_id,local_date,action_kind)
+    )`);
     await client.execute(`INSERT INTO media_storage_objects
       (id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
       VALUES ('legacy','user','private/legacy','media','original',1,'stored','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')`);

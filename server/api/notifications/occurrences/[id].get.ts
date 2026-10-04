@@ -1,7 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { createError, defineEventHandler, getRouterParam } from 'h3'
 import { reminderDestinationForSource, reminderOutboxPayloadSchema } from '~~/lib/domain/reminders'
-import { isSundayWeekStart } from '~~/lib/domain/weeklyReview'
 import { getDb } from '~~/server/db/client'
 import { days, habits, reminderDeliveryOutbox, storyEvents, storyPhases } from '~~/server/db/schema'
 import { disableCache, requireUserId } from '~~/server/utils/auth'
@@ -23,9 +22,7 @@ export default defineEventHandler(async (event) => {
     : reminderDestinationForSource(payload.sourceKind, payload.destination)
   let unavailable = false
   let target: { path: string; query?: Record<string, string> }
-  if (destination === 'review' && payload.weekStart && isSundayWeekStart(payload.weekStart)) {
-    target = { path: '/app/review', query: { weekStart: payload.weekStart } }
-  } else if (destination === 'journal') {
+  if (destination === 'journal') {
     const date = payload.targetDate ?? payload.localDate
     const exists = await getDb().select({ date: days.date }).from(days).where(and(eq(days.userId, userId), eq(days.date, date))).get()
     unavailable = !exists
