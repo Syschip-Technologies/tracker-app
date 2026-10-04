@@ -2,6 +2,7 @@
 set -euo pipefail
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+AGENT_CALLER_CWD="$(pwd -P)"
 
 # If this script is run from within a slot checkout (e.g. tracker-app/_slots/w1),
 # treat the integration checkout as the repo root.
@@ -429,7 +430,8 @@ Usage:
   ./scripts/agent resume <planner|w1..w6>
   ./scripts/agent r <planner|w1..w6>
   ./scripts/agent resume-planner
-  ./scripts/agent router
+  ./scripts/agent project <directory> [--new] [--codex|--claude]
+  ./scripts/agent router [--manage]
   ./scripts/agent sync-config
   ./scripts/agent sync <w1..w6>
   ./scripts/agent pr <w1..w6>
@@ -456,8 +458,11 @@ CLI:
   Flags override AGENT_CLI for this invocation and its new worker terminal.
   Use -- before literal arguments that look like CLI-selection flags.
   AGENT_CLI=$AGENT_CLI (codex | claude; set the default near the top of scripts/agent)
-  Both use TeamClaude when available. 'router' opens its shared dashboard.
+  Both use TeamClaude when available. 'router' opens its shared quota monitor;
+  'router --manage' opens the full browser controls.
   Resume continues the chosen CLI's own session in the selected slot.
+  'project' resumes in an arbitrary directory using global CLI configuration;
+  add --new for a fresh conversation. It does not allocate a slot or ticket.
 
 Env:
   SLOT_BASE=$SLOT_BASE
@@ -2041,6 +2046,29 @@ cmd_resume_planner() {
   launch_agent planner resume
 }
 
+cmd_project() {
+  local directory="${1:-}" mode=resume
+  [[ -n "$directory" ]] || die "Usage: ./scripts/agent project <directory> [--new]"
+  shift
+  if [[ "${1:-}" == --new ]]; then
+    mode=new
+    shift
+  fi
+  [[ $# -eq 0 ]] || die "Usage: ./scripts/agent project <directory> [--new]"
+  [[ "$directory" == /* ]] || directory="$AGENT_CALLER_CWD/$directory"
+  [[ -d "$directory" ]] || die "Missing project directory: $directory"
+  directory="$(cd "$directory" && pwd -P)"
+  launch_agent project "$mode" '' "$directory"
+}
+
+cmd_router() {
+  case "$*" in
+    '') exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" dashboard ;;
+    --manage) exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" manage ;;
+    *) die "Usage: ./scripts/agent router [--manage]" ;;
+  esac
+}
+
 cmd_sync() {
   need git
   local slot="${1:-}"
@@ -2203,7 +2231,7 @@ while [[ "${1:-}" == --codex || "${1:-}" == --claude ]]; do
 done
 cmd="${1:-}"; shift || true
 case "$cmd" in
-  plan|start-worker|start|new-session|new|resume|r|resume-planner)
+  plan|start-worker|start|new-session|new|resume|r|resume-planner|project)
     launch_args=()
     while [[ $# -gt 0 ]]; do
       case "$1" in
@@ -2216,7 +2244,7 @@ case "$cmd" in
     set -- "${launch_args[@]}"
     ;;
   ""|-h|--help) ;;
-  *) [[ -z "$cli_flag" ]] || die "CLI-selection flags apply to plan, start-worker, start, new, or resume commands." ;;
+  *) [[ -z "$cli_flag" ]] || die "CLI-selection flags apply to plan, start-worker, start, new, resume, or project commands." ;;
 esac
 case "$cmd" in
   ""|-h|--help) usage ;;
@@ -2231,7 +2259,8 @@ case "$cmd" in
   resume) cmd_resume "$@" ;;
   r) cmd_resume "$@" ;;
   resume-planner) cmd_resume_planner "$@" ;;
-  router) exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" dashboard ;;
+  project) cmd_project "$@" ;;
+  router) cmd_router "$@" ;;
   __launch) launch_agent "$@" ;;
   sync-config) cmd_sync_config "$@" ;;
   sync) cmd_sync "$@" ;;
