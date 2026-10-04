@@ -68,6 +68,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Shared policy/contracts: `lib/domain/reminders.ts`, `lib/domain/retention.ts`
 - Unified notification settings: `app/components/reminders/RemindersSettingsCard.vue`, `app/composables/useReminders.ts`; schedule/account persistence: `server/db/repositories/reminders.ts`
+- Web/mobile habit wizard reminder drafts and partial-save recovery: `app/composables/useHabitReminderEditor.ts`, `app/components/reminders/HabitReminderControl.vue`; use the same schedule records, outside historical habit configurations.
 - Cloudflare evaluation, atomic dispatch, and FCM boundary: `server/utils/reminderScheduler.ts`, `server/db/repositories/reminderDelivery.ts`, `server/utils/fcm.ts`
 - Native registration, validated tap/receipt routing, and auth continuation: `app/composables/useNativeCapabilities.ts`, `app/plugins/capacitor-native.client.ts`, `server/api/native/push-token.post.ts`, `server/api/notifications/`
 - Operational activity/attribution/exposure state and the durable post-commit activity-intent queue: `server/db/repositories/retentionActivity.ts`, `server/api/retention/`; lifecycle processing/cleanup runs from `server/plugins/scheduled-work.ts`

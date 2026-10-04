@@ -19,6 +19,7 @@ export const QUIET_HOURS_START_HOUR = 22; // 10:00 PM
 export const QUIET_HOURS_END_HOUR = 8;    // 8:00 AM
 export const MAX_DAILY_DELIVERIES_BUDGET = 3;
 export const MIN_DELIVERY_SPACING_MS = 60 * 60 * 1000; // 60 minutes
+export const MAX_GROUPED_HABIT_REMINDERS = 200;
 
 export const reminderScheduleSchema = z.object({
   id: z.string().min(1),
@@ -62,8 +63,8 @@ export const reminderOutboxPayloadSchema = z.object({
   scheduleRefs: z.array(z.object({
     id: z.string().min(1),
     revision: z.number().int().positive()
-  })).max(20),
-  memberIdentities: z.array(z.string().min(1).max(220)).max(20).default([]),
+  })).max(MAX_GROUPED_HABIT_REMINDERS),
+  memberIdentities: z.array(z.string().min(1).max(220)).max(MAX_GROUPED_HABIT_REMINDERS).default([]),
   resurfacingKey: z.string().min(1).max(500).nullable(),
   sourceIdentity: z.string().min(1).max(300).nullable().default(null),
   categoryRef: z.enum(['reactivation']).nullable().default(null),

@@ -8,6 +8,8 @@ Scope update (2026-09-30; staging deployment completed 2026-10-01): Weekly Revie
 
 ## Review continuation
 
+Scope update (2026-10-04): Per-habit reminders are now included in web/mobile creation and editing, in Schedule with an editable Review summary. Off by default, one reminder time per habit, suggested 20:30 and all weekdays; account timezone and existing quiet hours/actionability rules apply. Every owned active habit is eligible on Free or Pro, including retained habits after downgrade; there is no separate reminder quota. Custom schedules remain Pro-only. Existing downgrade-paused habits stay disabled until explicitly re-enabled. Explicit Allow notifications is separate from saving and explains its account-wide effect; denial does not prevent saving. Save the habit before the reminder; preserve drafts/revisions and the successful habit ID for reminder-only retries, reconcile lost reminder-create responses, and require explicit conflict reloads. Support one coalesced push for 200 simultaneous habits with bounded D1 queries/parameters. Migration `0045_habit_reminders_all_plans.sql` is additive and pending deployment; see the runbook. This supersedes the older paid-only/twenty-reminder rules below and in Part 2. Weekly Review remains excluded.
+
 Review of implementation `dbdf52718` identified required correctness and coverage corrections. Prior completion claims are superseded until [Part 2 — Notification retention corrections](T0031_part2__notification-retention-corrections.md) is complete. Keep the original scope and resolved decisions; follow Part 2 for the remaining work and regression checks.
 
 ## Objective
@@ -35,7 +37,7 @@ Out of scope:
 
 1. **One server pipeline.** Extend Cloudflare scheduled work -> D1 schedules/outbox -> FCM -> installed Android/iOS app. Keep the existing Firebase Messaging plugin and native capability boundary. No new queue vendor, service, or notification SDK.
 2. **Web parity in value, not transport.** Web has Weekly Review, in-app resurfacing, and account preferences. Push remains native-only at launch, as already promised by T0029. Web must say an installed app is needed to receive reminders; never request browser permission.
-3. **Preserve commercial boundaries.** Basic review, history navigation, and reflection are Free and Pro. Scheduled Weekly Review pushes remain Pro, as do per-habit/custom schedules. Free retains one daily check-in and optional automatic memories. Reactivation is optional on both tiers and consumes the same delivery budget, not a paid schedule allowance. Do not add provider-specific access checks. On downgrade, pause advanced schedules without deleting them or auto-resuming them later.
+3. **Preserve commercial boundaries (updated 2026-10-04).** Per-habit reminders, one daily check-in and optional automatic memories are Free and Pro. Custom schedules remain Pro. Reactivation is optional on both tiers and consumes the same delivery budget, not a paid schedule allowance. Do not add provider-specific access checks. On downgrade, pause paid account/custom schedules without deleting them or auto-resuming them later; retained habit reminders remain eligible. Weekly Review is retired.
 4. **Do not silently subscribe anyone.** Preserve existing opt-ins and disabled states. New categories default off. Permission grants alone never enable categories or delivery. Examples/demo data never qualify as activity or notification content.
 5. **Weekly window:** Sunday 00:00 through the following Sunday 00:00, end-exclusive, in the account schedule timezone: a completed Sunday-Saturday week. Make it available Sunday morning; default Pro notification suggestion is Sunday 20:30. This gives a complete, deterministic week before an evening notification, rather than reporting a still-open Sunday as final. Explicitly display its date range. This review window does not change journal dates or habit cadence/week definitions.
 6. **Same review for different notification days.** A customized weekly reminder opens the latest completed review, not a new rolling window. Deduplicate by account + review week, regardless of schedule count, revisions, timezone edits, and notification time changes.
@@ -79,7 +81,7 @@ Use `reminderAccountSettings` and `reminderSchedules`; do not create a parallel 
 
 - One Notifications settings entry on each platform: account delivery master toggle, installed-device permission/status where applicable, then Daily check-in, Habit reminders, Memories and anniversaries, Weekly Review, and Occasional reminders (reactivation).
 - Existing custom Pro schedules remain editable in an advanced section; do not remove user configuration.
-- Preserve paid limits from the centralized plan policy, including five Pro account schedules and twenty enabled per-habit schedules. Reactivation is a system category outside those allocation counts, not a user-creatable custom kind that bypasses quotas.
+- Preserve five Pro account schedules. Habit reminders have no independent quota: one per owned active habit on either plan. Reactivation is a system category outside those allocation counts, not a user-creatable custom kind that bypasses quotas.
 - The category's effective state combines master consent, its own enabled state, entitlement, device availability, and runtime gate. Clearly distinguish `Off`, `Permission needed`, `Paused on Free`, and `Unavailable in this build`; never display a successful enable when permission/registration failed.
 - Keep one canonical write path with validation and revision/conflict handling. Disabling suppresses unsubmitted queued occurrences. Enabling or re-enabling only schedules future occurrences, not missed backlog.
 - Redirect the old mobile Reminders route to the unified settings section while retaining incoming links. Web stays in OptionsModal rather than entering mobile-only routes.
@@ -102,7 +104,7 @@ Use `reminderAccountSettings` and `reminderSchedules`; do not create a parallel 
 
 ### Habit reminders
 
-- Require an explicitly enabled per-habit schedule and Pro access. Do not infer times from titles or automatically create reminders for unscheduled habits.
+- Require an explicitly enabled per-habit schedule on either plan. Do not infer times from titles or automatically create reminders for unscheduled habits.
 - Evaluate the habit's actual active date range/cadence and current period using historical configuration-aware domain helpers. Deleted/archived/not-due/resolved periods suppress delivery.
 - Never urge an at-most habit toward its maximum. A missing report is not evidence of failure; only offer logging where existing period rules consider a report/action outstanding. Test binary/count/measure and at-least/at-most separately.
 - Combine simultaneous eligible habit schedules into one neutral notification; one target opens its logging flow, several open the relevant date's Habits view. Re-evaluate the grouped members before sending; if only one remains, route to that one.
@@ -286,6 +288,15 @@ Retention/behavior-design guidance applied: make the reward actual personal hist
 - Provider reporting distinction: [Firebase message delivery](https://firebase.google.com/docs/cloud-messaging/understand-delivery). Acceptance, observed receipt and opened are distinct signals; background visibility differs by platform.
 
 ## Worker Completion Report
+
+### Per-habit wizard follow-up — 2026-10-04
+
+- Implemented the revised reminder scope in both creation/edit wizards with shared drafts, Schedule controls, editable Review summary, explicit account/native permission action and the existing account-timezone control. Reminder saves do not create habit configuration-history fields.
+- Preserved successful habit IDs across reminder failures and unchanged retries; reconciled lost reminder-create responses; guarded stale owner/closed-editor results and draft revisions. Own account consent/timezone changes safely rebase only unchanged schedule revisions.
+- Removed habit Pro/quota gates from CRUD, database admission, scheduler, capability reporting and both downgrade paths. Retained one-per-owned-habit uniqueness, archived/lifecycle fences, existing disabled states, custom quotas, shared atomic budgets and generic push copy.
+- Complete same-minute groups of 200 are evaluated/coalesced without global-page splitting. Habit/check-in readers use bounded configuration/entry queries and fresh per-phase revalidation; all bound-parameter lists remain below D1's limit.
+- Verification: notification-retention **60/60**, billing **59/59**, Cloudflare resource **8/8**. Includes real web/mobile creation/edit save scripts, failure/retry/conflict/account-change cases, migration-chain/reset parity through 0045, historical configuration tie rules, 200 reminders plus check-in under the request query budget, and completion/archive changes after reservation. Deterministic SFC/design checks passed; inspected slot-log tail had no new relevant errors/warnings.
+- `0045_habit_reminders_all_plans.sql` is prepared, not applied live. Coordinated rollout instructions are in `docs/notification-retention-runbook.md`. No build, lint, typecheck, browser/Playwright, native-device checks, landing gate, sync, PR or deployment was performed in this phase.
 
 ### Final review report
 

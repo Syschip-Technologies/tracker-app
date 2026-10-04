@@ -205,7 +205,7 @@ async function complete(action: () => Promise<unknown>) {
           </div>
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-            <span class="min-w-0 break-words">Custom and per-habit reminders</span>
+            <span class="min-w-0 break-words">Custom reminder schedules</span>
           </div>
         </div>
       </div>

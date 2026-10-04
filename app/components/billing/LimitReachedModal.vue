@@ -143,7 +143,7 @@ const description = computed(() => {
   }
 
   if (action === 'advanced_reminder') {
-    return 'Custom and per-habit reminders require Pro. Free includes one daily check-in.';
+    return 'Custom reminders require Pro. Free includes one daily check-in and a reminder for every active habit.';
   }
 
   return 'Free includes one reminder schedule. Upgrade to Pro for more, or manage existing ones in Settings.';

@@ -181,7 +181,7 @@ function assertScheduleShape(input: {
 }
 
 function isAdvanced(kind: ReminderKind) {
-  return kind === 'custom' || kind === 'habit';
+  return kind === 'custom';
 }
 
 function quotaError(plan: PlanId, kind: ReminderKind, used: number): never {
@@ -226,6 +226,13 @@ async function countSchedules(userId: string, kind: ReminderKind) {
 }
 
 async function mapCreateError(error: unknown, userId: string, plan: PlanId, kind: ReminderKind): Promise<never> {
+  if (kind === 'habit' && databaseMessage(error).includes('UNIQUE constraint failed')) {
+    throw createError({ statusCode: 409, statusMessage: 'This habit already has a reminder. Reload it before editing.',
+      data: { code: 'reminder_already_exists' } });
+  }
+  if (databaseMessage(error).includes('habit_reminder_unavailable')) {
+    throw createError({ statusCode: 400, statusMessage: 'This habit is archived or no longer exists.' });
+  }
   if (!databaseMessage(error).includes('quota_exceeded:reminder_schedules')) throw error;
   quotaError(plan, kind, await countSchedules(userId, kind));
 }
@@ -390,7 +397,7 @@ export async function getReminderSchedule(userId: string, id: string): Promise<R
 export async function createReminderSchedule(userId: string, input: CreateScheduleInput): Promise<ReminderSchedule> {
   await ensureReminderAccountSettings(userId);
   const db = getDb();
-  const plan = await expansionPlan(userId, isAdvanced(input.kind));
+  const plan = input.kind === 'habit' ? 'free' : await expansionPlan(userId, isAdvanced(input.kind));
   const days = normalizedDays(input.daysOfWeek);
   const destination = input.destination ?? defaultDestination(input.kind);
   assertScheduleShape({ ...input, destination, daysOfWeek: days });
@@ -404,7 +411,7 @@ export async function createReminderSchedule(userId: string, input: CreateSchedu
 
   const used = await countSchedules(userId, input.kind);
   const limit = input.kind === 'habit' ? PLAN_LIMITS[plan].maxHabitSchedules : PLAN_LIMITS[plan].maxAccountSchedules;
-  if (input.kind !== 'resurfacing' && (input.kind !== 'habit' || input.enabled === true) && used >= limit) quotaError(plan, input.kind, used);
+  if (input.kind !== 'resurfacing' && input.kind !== 'habit' && used >= limit) quotaError(plan, input.kind, used);
 
   const id = crypto.randomUUID();
   const now = nowIso();
@@ -457,7 +464,7 @@ export async function updateReminderSchedule(
   };
   assertScheduleShape(next);
 
-  const plan = await expansionPlan(userId, next.enabled && !existing.enabled && isAdvanced(existing.kind));
+  const plan = existing.kind === 'habit' ? 'free' : await expansionPlan(userId, next.enabled && !existing.enabled && isAdvanced(existing.kind));
   if (next.enabled && !existing.enabled && isAdvanced(existing.kind) && plan !== 'pro') {
     quotaError(plan, existing.kind, await countSchedules(userId, existing.kind));
   }
@@ -534,7 +541,7 @@ export async function reconcileScheduleEntitlement(userId: string, isPro: boolea
     && schedule.daysOfWeek.join(',') === EVERY_DAY.join(','));
   const now = nowIso();
   for (const schedule of schedules) {
-    if (schedule.kind === 'resurfacing' || schedule.id === keep?.id || !schedule.enabled) continue;
+    if (schedule.kind === 'habit' || schedule.kind === 'resurfacing' || schedule.id === keep?.id || !schedule.enabled) continue;
     await getDb().update(reminderSchedules).set({
       enabled: 0,
       pausedDueToDowngrade: 1,

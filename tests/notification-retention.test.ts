@@ -41,7 +41,8 @@ import {
   updateReminderSchedule
 } from '../server/db/repositories/reminders'
 import { claimEntitlementRefresh, saveBillingEntitlement, syncBillingRuntimeProjection } from '../server/db/repositories/billing'
-import { createHabit, createHabitEntry, deleteHabit } from '../server/db/repositories/habits'
+import { createHabit, createHabitEntry, deleteHabit, listHabitsForReminderDate, listHabitConfigVersions, listHabitEntriesBulkPage } from '../server/db/repositories/habits'
+import { resolveHabitConfigForDate } from '../lib/domain/habitConfigHistory'
 import { createEvent, createPhase, updateEvent, updatePhase } from '../server/db/repositories/story'
 import { habitEntryMutationChangesReport, habitEntryMutationIncludesReport } from '../lib/domain/habits'
 import { upsertPushDeviceToken } from '../server/db/repositories/pushDeviceTokens'
@@ -86,6 +87,7 @@ async function setup() {
   await syncBillingRuntimeProjection()
   return {
     client,
+    binding,
     close() {
       if (previousQuota === undefined) delete process.env.NUXT_BILLING_QUOTA_ENFORCEMENT
       else process.env.NUXT_BILLING_QUOTA_ENFORCEMENT = previousQuota
@@ -541,6 +543,151 @@ test('independent custom schedules recur by local date without replay after a sa
     else process.env.NUXT_REMINDERS_ENABLED = previous
     db.close()
   }
+})
+
+test('200 retained habits coalesce once on Free, with bounded queries and D1 parameters', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'large-group', now = new Date('2026-09-08T20:30:00.000Z')
+    await enableAccount(db, userId)
+    await grantProjectedPro(db, userId)
+    for (let index = 0; index < 200; index++) {
+      const habit = await createHabit(userId, dailyHabit(`Habit ${index}`))
+      await dueSchedule(db, userId, { kind: 'habit', habitId: habit!.id, destination: 'habits', time: '20:30',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' }, now)
+    }
+    await downgradeProjectedFree(userId)
+    assert.equal((await listReminderSchedules(userId)).filter(row => row.enabled).length, 200)
+    await dueSchedule(db, userId, { kind: 'checkin', destination: 'home', time: '20:30',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' }, now)
+    const originalExecute = db.client.execute.bind(db.client), originalBatch = db.client.batch.bind(db.client)
+    let statements = 0
+    const inspect = (query: any) => { statements++; assert.ok((query.args?.length ?? 0) <= 100, 'D1 bind parameter limit') }
+    db.client.execute = (async (query: any) => { inspect(query); return originalExecute(query) }) as any
+    db.client.batch = (async (queries: any[], mode: any) => { queries.forEach(inspect); return originalBatch(queries, mode) }) as any
+    const messages: any[] = []
+    setReminderSenderForTesting((async (_event: unknown, message: any) => {
+      messages.push(message); return { ok: true, messageId: 'accepted' }
+    }) as any)
+    const result = await evaluateAndDispatchReminders(undefined, now)
+    assert.equal(result.accepted, 1)
+    assert.equal(messages.length, 1)
+    assert.equal(messages[0].data.recordId, '')
+    assert.ok(statements < 1000, `bounded request: ${statements} statements`)
+    const stored = await db.client.execute("SELECT payload FROM reminder_delivery_outbox WHERE user_id='large-group'")
+    assert.equal(stored.rows.length, 1)
+    const payload = JSON.parse(String(stored.rows[0]!.payload))
+    assert.equal(payload.scheduleRefs.length, 200)
+    assert.equal(payload.memberIdentities.length, 200)
+    await evaluateAndDispatchReminders(undefined, now)
+    assert.equal(messages.length, 1, 'no second half on a subsequent global due page')
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('grouped habit readers match historical date/tie rules, ownership and raw-row truncation', async () => {
+  const db = await setup()
+  try {
+    const habit = await createHabit('reader', dailyHabit('History'))
+    assert.ok(habit)
+    for (const [id, date, created] of [
+      ['version-a', '2026-02-01', '2026-02-01T00:00:00Z'],
+      ['version-b', '2026-02-01', '2026-02-01T00:00:00Z'],
+      ['version-c', '2026-02-01', '2026-02-02T00:00:00Z'],
+      ['version-future', '2026-12-01', '2026-12-01T00:00:00Z']
+    ]) {
+      await db.client.execute({ sql: `INSERT INTO habit_config_versions
+        (id,user_id,habit_id,effective_from,tracking_mode,direction,boolean_count,boolean_interval,boolean_unit,boolean_once_per_day,created_at,updated_at)
+        VALUES (?,'reader',?,?,'boolean','at-least',1,1,'day',1,?,?)`, args: [id, habit.id, date, created, created] })
+    }
+    const versions = await listHabitConfigVersions('reader', habit.id)
+    for (const date of ['2025-12-01', '2026-01-01', '2026-02-01', '2026-03-01', '2026-12-01']) {
+      const rows = await listHabitsForReminderDate('reader', [habit.id], date)
+      assert.equal(rows[0]!.currentConfig!.id, resolveHabitConfigForDate(versions, date, habit.currentConfig)!.id)
+    }
+    assert.deepEqual(await listHabitsForReminderDate('other', [habit.id], '2026-02-01'), [])
+    await createHabitEntry('reader', habit.id, { entryDate: '2026-02-01', valueCount: 1 })
+    await createHabitEntry('reader', habit.id, { entryDate: '2026-02-02', valueCount: 0 })
+    assert.equal((await listHabitEntriesBulkPage('reader', [habit.id], { limit: 1 })).truncated, true)
+    assert.equal((await listHabitEntriesBulkPage('reader', [habit.id], { limit: 3 })).truncated, false)
+  } finally { db.close() }
+})
+
+test('grouped habits are freshly revalidated after reservation and route to the sole remaining habit', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'fresh-group', now = new Date('2026-09-08T20:30:00.000Z')
+    await enableAccount(db, userId)
+    const habits = []
+    for (const title of ['Completed', 'Archived', 'Outstanding']) {
+      const habit = await createHabit(userId, dailyHabit(title))
+      assert.ok(habit); habits.push(habit)
+      await dueSchedule(db, userId, { kind: 'habit', habitId: habit.id, destination: 'habits', time: '20:30',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' }, now)
+    }
+    let changed = false
+    setD1BatchExecutorForTesting(async statements => {
+      const result = await runNativeD1Batch(db.binding, statements)
+      if (!changed && statements.some(statement => /SET submitted_at=/.test(statement.sql))) {
+        changed = true
+        await createHabitEntry(userId, habits[0]!.id, { entryDate: '2026-09-08', valueCount: 1 })
+        await db.client.execute({ sql: 'UPDATE habits SET archived_at=? WHERE user_id=? AND id=?', args: [now.toISOString(), userId, habits[1]!.id] })
+      }
+      return result
+    })
+    const messages: any[] = []
+    setReminderSenderForTesting((async (_event: unknown, message: any) => {
+      messages.push(message); return { ok: true, messageId: 'accepted' }
+    }) as any)
+    await evaluateAndDispatchReminders(undefined, now)
+    assert.equal(changed, true)
+    assert.equal(messages.length, 1)
+    assert.equal(messages[0].data.recordId, habits[2]!.id)
+    const delivered = (await db.client.execute({ sql: 'SELECT habit_id FROM reminder_schedules WHERE user_id=? AND last_delivered_at IS NOT NULL', args: [userId] })).rows
+    assert.deepEqual(delivered, [{ habit_id: habits[2]!.id }])
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('Free habit reminders enforce one owned active habit and preserve explicit disabled state', async () => {
+  const db = await setup()
+  try {
+    const habit = await createHabit('free', dailyHabit('Free habit'))
+    assert.ok(habit)
+    const input = { kind: 'habit' as const, habitId: habit.id, time: '20:30', daysOfWeek: [1], timezone: 'UTC', enabled: true }
+    const results = await Promise.allSettled([createReminderSchedule('free', input), createReminderSchedule('free', input)])
+    assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
+    const rejected = results.find(result => result.status === 'rejected') as PromiseRejectedResult
+    assert.equal(rejected.reason.statusCode, 409)
+    await assert.rejects(createReminderSchedule('other', input), (cause: any) => cause.statusCode === 400)
+    const schedule = (await listReminderSchedules('free'))[0]!
+    await db.client.execute({ sql: 'UPDATE reminder_schedules SET enabled=0,paused_due_to_downgrade=1 WHERE id=?', args: [schedule.id] })
+    assert.equal((await listReminderSchedules('free'))[0]!.enabled, false)
+    const reenabled = await updateReminderSchedule('free', schedule.id, { enabled: true, expectedRevision: schedule.revision })
+    assert.equal(reenabled.enabled, true)
+    assert.equal(reenabled.pausedDueToDowngrade, false)
+    await db.client.execute({ sql: 'UPDATE habits SET archived_at=? WHERE id=?', args: ['2026-09-13T00:00:00Z', habit.id] })
+    await assert.rejects(updateReminderSchedule('free', schedule.id, { time: '19:00' }), (cause: any) => cause.statusCode === 400)
+    await assert.rejects(db.client.execute({ sql: 'UPDATE reminder_schedules SET time=? WHERE id=?', args: ['19:00', schedule.id] }), /habit_reminder_unavailable/)
+    // Account-wide timezone/consent changes preserve archived schedules without
+    // attempting to activate or edit their individual reminder configuration.
+    await updateReminderAccountSettings('free', { timezone: 'Asia/Kolkata', deliveryOptIn: true })
+    assert.equal((await listReminderSchedules('free'))[0]!.timezone, 'Asia/Kolkata')
+    assert.equal((await updateReminderSchedule('free', schedule.id, { enabled: false })).enabled, false)
+    await assert.rejects(createReminderSchedule('free', { ...input, kind: 'custom', habitId: null, title: 'Paid custom' }), (cause: any) => cause.statusCode === 409)
+  } finally { db.close() }
 })
 
 test('habit delivery respects explicit zero, archive state, grouping, and logging routes', async () => {
@@ -1649,6 +1796,12 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     assert.equal((await client.execute("SELECT snapshot_cursor_json FROM account_export_jobs WHERE id='inflight'")).rows[0]!.snapshot_cursor_json, '{"document":"reset"}')
     assert.equal((await client.execute("SELECT state FROM account_export_jobs WHERE id='ready'")).rows[0]!.state, 'ready')
 
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0045_habit_reminders_all_plans.sql'), 'utf8'))
+    assert.equal((await client.execute("SELECT delivery_opt_in FROM reminder_account_settings WHERE user_id='u'")).rows[0]!.delivery_opt_in, 1)
+    assert.deepEqual((await client.execute("SELECT id,revision,enabled FROM reminder_schedules ORDER BY id")).rows, [
+      { id: 'custom', revision: 3, enabled: 0 }, { id: 's', revision: 2, enabled: 1 }
+    ])
+
     // Rebuilt tables must retain the same indexes and lifecycle/quota fences as a clean install.
     const clean = await setup()
     try {
@@ -1725,6 +1878,10 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     'app/components/app/OptionsModal.vue',
     'app/components/mobile/MobileAppShell.vue',
     'app/components/reminders/RemindersSettingsCard.vue',
+    'app/components/reminders/HabitReminderControl.vue',
+    'app/components/reminders/ReminderTimeZoneControl.vue',
+    'app/components/habits/AddHabitModal.vue',
+    'app/components/mobile/habits/MobileHabitCreateFlow.vue',
     'app/pages/app/index.vue',
     'app/pages/app/journal.vue',
     'app/pages/app/settings/data.vue',

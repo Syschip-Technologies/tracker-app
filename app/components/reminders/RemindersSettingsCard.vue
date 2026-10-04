@@ -62,10 +62,10 @@ onMounted(async () => {
 
 watch(formKind, async (kind, previousKind) => {
   if (!editorOpen.value || editingSchedule.value || kind === previousKind) return
-  if (['habit', 'custom'].includes(kind)) {
+  if (kind === 'custom') {
     const allowed = await billingPaywall.admit({
       resource: 'reminder_schedules',
-      action: kind === 'habit' ? 'reminder_habit' : 'advanced_reminder',
+      action: 'advanced_reminder',
       requiresPro: true,
       onUnlocked: () => { formKind.value = kind },
       onFree: () => { formKind.value = 'checkin' }
@@ -91,10 +91,10 @@ watch(formKind, async (kind, previousKind) => {
 })
 
 async function openCreate(kind: ReminderKind = 'checkin') {
-  if (kind !== 'resurfacing' && !await billingPaywall.admit({
+  if (kind !== 'resurfacing' && kind !== 'habit' && !await billingPaywall.admit({
     resource: 'reminder_schedules',
-    action: kind === 'habit' ? 'reminder_habit' : ['custom'].includes(kind) ? 'advanced_reminder' : 'reminder_account',
-    requiresPro: ['custom', 'habit'].includes(kind),
+    action: kind === 'custom' ? 'advanced_reminder' : 'reminder_account',
+    requiresPro: kind === 'custom',
     onUnlocked: () => openCreate(kind),
     onFree: kind === 'checkin' ? undefined : () => openCreate('checkin')
   })) return
@@ -147,7 +147,7 @@ async function saveSchedule() {
         time: formTime.value,
         daysOfWeek: formDays.value,
         timezone: reminders.settings.value?.timezone || detectedTimezone.value
-      })
+      }, editingSchedule.value.revision)
     } else {
       await reminders.createSchedule({
         kind: formKind.value,
@@ -178,11 +178,11 @@ async function saveSchedule() {
 }
 
 async function toggleSchedule(schedule: ReminderSchedule) {
-  if (!schedule.enabled && ['habit', 'custom'].includes(schedule.kind)
+  if (!schedule.enabled && schedule.kind === 'custom'
     && !await billingPaywall.admit({
       resource: 'reminder_schedules',
-      action: schedule.kind === 'habit' ? 'reminder_habit' : 'advanced_reminder',
-      requestedDelta: schedule.kind === 'habit' ? 1 : 0,
+      action: 'advanced_reminder',
+      requestedDelta: 0,
       requiresPro: true
     })) return
   try {
@@ -400,13 +400,13 @@ async function setReactivationEnabled(enabled: boolean) {
                 class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
               >
                 <option value="checkin">Daily check-in</option>
-                <option value="resurfacing">Meaningful memory</option>
-                <optgroup label="Pro only">
+                  <option value="resurfacing">Meaningful memory</option>
                   <option value="habit">Habit</option>
+                <optgroup label="Pro only">
                   <option value="custom">Custom</option>
                 </optgroup>
               </select>
-              <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs text-muted">Habit and Custom reminders require Pro.</p>
+              <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs text-muted">Custom reminders require Pro. Every active habit can have one reminder.</p>
             </div>
 
             <div v-if="formKind === 'habit'" class="space-y-1.5">

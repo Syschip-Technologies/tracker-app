@@ -5,6 +5,10 @@ import test from 'node:test'
 import ts from 'typescript'
 import { computed, effectScope, nextTick, ref, watch } from 'vue'
 import * as reminderDomain from '../lib/domain/reminders'
+import * as vue from 'vue'
+import * as habitDomain from '../lib/domain/habits'
+import { z } from 'zod'
+import { parse as parseSfc } from 'vue/compiler-sfc'
 
 function deferred() {
   let resolve!: (value: any) => void
@@ -18,6 +22,290 @@ function transpile(source: string) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText
 }
+
+function habitReminderHarness() {
+  const scope = effectScope(), user = ref<any>({ id: 'a' }), open = ref(true)
+  const settings = ref<any>({ deliveryOptIn: false, timezone: 'Asia/Kolkata' })
+  const rows = ref<any[]>([]), calls: any[] = []
+  const exports: any = {}
+  let failSave: any = null, failLoad = false, denied = false, commitBeforeFailure = false
+  let pendingLoad: ReturnType<typeof deferred> | null = null
+  const reminders = {
+    settings,
+    fetchSchedules: async () => {
+      if (pendingLoad) return pendingLoad.promise
+      if (failLoad) throw new Error('offline')
+      return rows.value
+    },
+    createSchedule: async (input: any) => {
+      calls.push(['create', input])
+      if (failSave && !commitBeforeFailure) throw failSave
+      const row = { ...input, id: 'schedule', revision: 1 }
+      rows.value.push(row)
+      if (failSave) throw failSave
+      return row
+    },
+    updateSchedule: async (id: string, patch: any, revision: number) => {
+      calls.push(['update', id, patch, revision])
+      if (failSave) throw failSave
+      return { ...rows.value[0], ...patch, revision: revision + 1 }
+    },
+    updateSettings: async (patch: any) => {
+      calls.push(['consent', patch])
+      if (patch.deliveryOptIn && !settings.value.deliveryOptIn) rows.value = rows.value.map(row => ({ ...row, revision: row.revision + 1 }))
+      settings.value = { ...settings.value, ...patch }
+    }
+  }
+  const globals = {
+    exports, require: (name: string) => name === 'vue' ? vue : reminderDomain,
+    useReminders: () => reminders, useSupabaseUser: () => user,
+    useNativeCapabilities: () => ({ isNative: () => true, requestAndRegisterPushDevice: async () => {
+      calls.push(['permission']); return denied ? { ok: false, reason: 'permission-denied' } : { ok: true }
+    } })
+  }
+  new Function(...Object.keys(globals), transpile(readFileSync(resolve(process.cwd(), 'app/composables/useHabitReminderEditor.ts'), 'utf8')))(...Object.values(globals))
+  const editor = scope.run(() => exports.useHabitReminderEditor(open))
+  return { editor, user, open, settings, rows, calls, reminders,
+    failSave: (value: any) => { failSave = value }, commitBeforeFailure: () => { commitBeforeFailure = true }, failLoad: () => { failLoad = true }, deny: () => { denied = true },
+    deferLoad: () => { pendingLoad = deferred(); return pendingLoad }, close: () => scope.stop() }
+}
+
+test('habit reminder drafts default off, validate time/days, and request permission only explicitly', async () => {
+  const h = habitReminderHarness()
+  try {
+    await h.editor.load(null)
+    assert.equal(h.editor.enabled.value, false)
+    assert.equal(h.editor.time.value, '20:30')
+    assert.equal(h.editor.timezone.value, 'Asia/Kolkata')
+    assert.equal(h.editor.dirty.value, false)
+    h.editor.enabled.value = true
+    assert.deepEqual(h.calls, [])
+    h.editor.time.value = '22:00'
+    assert.match(h.editor.validationError.value, /08:00/)
+    h.editor.time.value = '08:00'
+    h.editor.daysOfWeek.value = []
+    assert.match(h.editor.validationError.value, /at least one/)
+    h.editor.daysOfWeek.value = [1, 3]
+    h.deny()
+    await h.editor.allowNotifications()
+    assert.equal(h.settings.value.deliveryOptIn, false)
+    assert.match(h.editor.permissionMessage.value, /still save/)
+    await h.editor.save('habit', async () => ({ id: 'habit' }))
+    assert.equal(h.calls.filter(call => call[0] === 'create').length, 1)
+    assert.equal(h.calls.filter(call => call[0] === 'consent').length, 0)
+  } finally { h.close() }
+})
+
+test('habit saved before a failed reminder is not recreated or updated on an unchanged retry', async () => {
+  const h = habitReminderHarness()
+  try {
+    await h.editor.load(null)
+    h.editor.enabled.value = true
+    h.failSave(new Error('offline'))
+    let writes = 0
+    const persist = async () => { writes++; return { id: 'habit' } }
+    await assert.rejects(h.editor.save('habit', persist))
+    assert.equal(h.editor.savedHabit.value.id, 'habit')
+    assert.equal(h.editor.dirty.value, true)
+    assert.match(h.editor.error.value, /habit is saved/)
+    h.failSave(null)
+    await h.editor.save('habit', persist)
+    assert.equal(writes, 1)
+    assert.equal(h.editor.dirty.value, false)
+    await h.editor.save('edited habit', async (previous: any) => {
+      assert.equal(previous.id, 'habit'); writes++; return previous
+    })
+    assert.equal(writes, 2)
+  } finally { h.close() }
+})
+
+test('a lost create response is reconciled before retry, including switching the draft off', async () => {
+  for (const turnOff of [false, true]) {
+    const h = habitReminderHarness()
+    try {
+      await h.editor.load(null)
+      h.editor.enabled.value = true
+      h.commitBeforeFailure()
+      h.failSave(new Error('connection lost after commit'))
+      let habitWrites = 0
+      const persist = async () => { habitWrites++; return { id: 'habit' } }
+      await assert.rejects(h.editor.save('habit', persist))
+      if (turnOff) h.editor.enabled.value = false
+      h.failSave(null)
+      await h.editor.save('habit', persist)
+      assert.equal(habitWrites, 1)
+      assert.equal(h.calls.filter(call => call[0] === 'create').length, 1)
+      assert.equal(h.calls.filter(call => call[0] === 'update').length, turnOff ? 1 : 0)
+      assert.equal(h.editor.dirty.value, false)
+    } finally { h.close() }
+  }
+})
+
+test('reminder conflicts preserve the editor revision and draft until an explicit reload', async () => {
+  const h = habitReminderHarness()
+  try {
+    h.rows.value = [{ id: 'schedule', kind: 'habit', habitId: 'habit', enabled: true, time: '20:30', daysOfWeek: [1], revision: 3 }]
+    await h.editor.load('habit')
+    h.editor.time.value = '19:00'
+    h.rows.value[0].revision = 4
+    h.failSave({ statusCode: 409 })
+    await assert.rejects(h.editor.save('habit', async () => ({ id: 'habit' })))
+    assert.equal(h.calls[0][3], 3)
+    assert.equal(h.editor.time.value, '19:00')
+    assert.equal(h.editor.conflict.value, true)
+    h.failSave(null)
+    await assert.rejects(h.editor.save('habit', async () => { throw new Error('must not persist') }))
+    await h.editor.reload()
+    assert.equal(h.editor.time.value, '20:30')
+    assert.equal(h.editor.conflict.value, false)
+  } finally { h.close() }
+})
+
+test('explicit account consent safely rebases its own revision without discarding the reminder draft', async () => {
+  const h = habitReminderHarness()
+  try {
+    h.rows.value = [{ id: 'schedule', kind: 'habit', habitId: 'habit', enabled: true, time: '20:30', daysOfWeek: [1], revision: 3 }]
+    await h.editor.load('habit')
+    h.editor.time.value = '19:00'
+    await h.editor.allowNotifications()
+    assert.equal(h.editor.time.value, '19:00')
+    assert.equal(h.editor.conflict.value, false)
+    await h.editor.save('habit', async () => ({ id: 'habit' }))
+    const update = h.calls.find(call => call[0] === 'update')
+    assert.equal(update[3], 4)
+    assert.equal(update[2].time, '19:00')
+    assert.equal(h.settings.value.deliveryOptIn, true)
+  } finally { h.close() }
+})
+
+test('failed or stale reminder loading never becomes Off or overwrites another editor/account', async () => {
+  const h = habitReminderHarness()
+  try {
+    await h.editor.load(null)
+    h.editor.enabled.value = true
+    h.failLoad()
+    await h.editor.reload()
+    assert.equal(h.editor.ready.value, false)
+    assert.equal(h.editor.enabled.value, true)
+    assert.equal(h.editor.dirty.value, true)
+    assert.match(h.editor.summary.value, /Unavailable/)
+    const pending = h.deferLoad()
+    const loading = h.editor.load('old')
+    h.user.value = { id: 'b' }
+    pending.resolve([{ kind: 'habit', habitId: 'old', enabled: true }])
+    await loading
+    assert.equal(h.editor.ready.value, false)
+    assert.equal(h.editor.savedHabit.value, null)
+    const closing = h.editor.load('old')
+    h.open.value = false
+    await closing
+    assert.equal(h.editor.ready.value, false)
+  } finally { h.close() }
+})
+
+test('closing or switching account during habit persistence cannot create a reminder', async () => {
+  for (const closeEditor of [false, true]) {
+    const h = habitReminderHarness()
+    try {
+      await h.editor.load(null)
+      h.editor.enabled.value = true
+      const pending = deferred()
+      const saving = h.editor.save('habit', () => pending.promise)
+      if (closeEditor) h.open.value = false
+      else h.user.value = { id: 'b' }
+      pending.resolve({ id: 'habit' })
+      await assert.rejects(saving, /changed/)
+      assert.equal(h.calls.length, 0)
+      assert.equal(h.editor.savedHabit.value, null)
+    } finally { h.close() }
+  }
+})
+
+test('shared reminder cache fences late account responses and sends an explicit draft revision', async () => {
+  const scope = effectScope(), user = ref<any>({ id: 'a' }), state = new Map(), requests: any[] = [], exports: any = {}
+  const globals = {
+    exports, require: () => ({ useAppApi: () => ({ fetchApi: (path: string, options: any) => {
+      const pending = deferred(); requests.push({ path, options, pending }); return pending.promise
+    } }), detectBrowserTimeZone: () => 'UTC' }),
+    useSupabaseUser: () => user, useState: (key: string, initialize: any) => {
+      if (!state.has(key)) state.set(key, ref(initialize())); return state.get(key)
+    }, watch: (...args: any[]) => scope.run(() => (watch as any)(...args))
+  }
+  new Function(...Object.keys(globals), transpile(readFileSync(resolve(process.cwd(), 'app/composables/useReminders.ts'), 'utf8')))(...Object.values(globals))
+  const reminders = scope.run(() => exports.useReminders())
+  try {
+    const fetch = reminders.fetchSchedules()
+    user.value = { id: 'b' }
+    requests[0].pending.resolve({ settings: { timezone: 'UTC' }, schedules: [{ id: 'a-private' }] })
+    await assert.rejects(fetch, /account changed/)
+    assert.deepEqual(reminders.schedules.value, [])
+    reminders.schedules.value = [{ id: 'b', revision: 7 }]
+    const update = reminders.updateSchedule('b', { time: '19:00' }, 4)
+    assert.equal(requests[1].options.body.expectedRevision, 4)
+    requests[1].pending.resolve({ schedule: { id: 'b', revision: 5 } })
+    await update
+    assert.equal(reminders.schedules.value[0].revision, 5)
+  } finally { scope.stop() }
+})
+
+test('web/mobile creation and edit save paths retain a successful habit across reminder failure and retry', async () => {
+  for (const [mobile, editing] of [[false, false], [false, true], [true, false], [true, true]]) {
+    const h = habitReminderHarness(), scope = effectScope()
+    try {
+      const original = { id: 'saved', title: 'Existing habit', startDate: '2026-01-01', missedEntryMode: 'not-done',
+        currentConfig: { trackingMode: 'boolean', direction: 'at-least', boolean: { count: 1, oncePerDay: true, interval: 1, unit: 'day' } } }
+      if (editing) h.rows.value = [{ id: 'schedule', habitId: 'saved', kind: 'habit', enabled: false, time: '19:00', daysOfWeek: [1, 3], revision: 7 }]
+      const addHabit = { isOpen: h.open, mode: ref(editing ? 'edit' : 'create'), targetHabit: ref(editing ? original : null), hasEntries: ref(false),
+        requestRevision: ref(1), suspended: ref(false), resuming: ref(false), close: () => { h.open.value = false }, suspendForManagement: async () => {} }
+      const records = ref<any[]>(editing ? [original] : [])
+      let writes = 0, runtime: any, mounted!: () => void
+      const api = { items: records, createFromModal: async (input: any) => {
+        writes++; const saved = { ...input, id: 'saved', currentConfig: null }; records.value.push(saved); return saved
+      }, updateHabitFromModal: async (_id: string, _input: any, options: any) => { writes++; return options.original } }
+      const globals = {
+        exports: {}, require: (name: string) => {
+          if (name === 'vue') return { ...vue, onMounted: (fn: any) => { mounted = fn } }
+          if (name === 'zod') return { z }
+          if (name.includes('/habits')) return habitDomain
+          return { useToast: () => ({ add() {} }), useTodayKeyState: () => ref('2026-09-13') }
+        }, ref, computed, watch, nextTick, onMounted: (fn: any) => { mounted = fn }, defineEmits: () => () => {},
+        testExpose: (value: any) => { runtime = value },
+        useAddHabit: () => addHabit, useHabitReminderEditor: () => h.editor,
+        useHabitEntries: () => ({ map: ref({}), fetchEntries: async () => {} }),
+        useUserPreferences: () => ({ weekStartsOn: ref(0) }),
+        useBillingPaywall: () => ({ handleMutationError: () => null }),
+        useHabitsApi: () => api, useHabitsManager: () => ({ addHabit: api.createFromModal, updateHabit: api.updateHabitFromModal, close() {} }),
+        useTodayKeyState: () => ref('2026-09-13'), useToast: () => ({ add() {} }),
+        useMobileHabitDetailRequest: () => ({ open() {} }), useRoute: () => ({ path: '/app/habits' }),
+        useMobileShellRuntime: () => ({ useMobileShell: ref(mobile) }),
+        useMobileFloatingContent: () => ({ content: ref({}) }), useMobileOverlayBack: () => {},
+        requestAnimationFrame: (fn: any) => fn()
+      }
+      const file = mobile ? 'app/components/mobile/habits/MobileHabitCreateFlow.vue' : 'app/components/habits/AddHabitModal.vue'
+      const source = parseSfc(readFileSync(resolve(process.cwd(), file), 'utf8')).descriptor.scriptSetup!.content
+        + `\ntestExpose({ save: ${mobile ? 'saveHabit' : 'handleSave'}, title, reminderEditor });`
+      scope.run(() => new Function(...Object.keys(globals), transpile(source))(...Object.values(globals)))
+      if (mounted) mounted()
+      await flushRequests()
+      if (editing) {
+        assert.equal(runtime.reminderEditor.time.value, '19:00')
+        assert.deepEqual(runtime.reminderEditor.daysOfWeek.value, [1, 3])
+      }
+      runtime.title.value = 'Test habit'
+      runtime.reminderEditor.enabled.value = true
+      h.failSave(new Error('offline'))
+      await runtime.save()
+      assert.equal(writes, 1, `${file}: first habit saved`)
+      assert.equal(h.open.value, true, `${file}: draft remains open`)
+      assert.equal(h.editor.savedHabit.value.id, 'saved')
+      h.failSave(null)
+      await runtime.save()
+      assert.equal(writes, 1, `${file}: retry reminder only`)
+      assert.equal(h.open.value, false, `${file}: closes after complete save`)
+      assert.equal(records.value.length, 1)
+    } finally { scope.stop(); h.close() }
+  }
+})
 
 async function nativeHarness() {
   const source = readFileSync(resolve(process.cwd(), 'app/plugins/capacitor-native.client.ts'), 'utf8')

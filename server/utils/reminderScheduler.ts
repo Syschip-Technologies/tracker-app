@@ -13,17 +13,17 @@ import {
   retentionActivityState
 } from '~~/server/db/schema';
 import { getBillingRuntimeState, getProjectedPlan } from '~~/server/db/repositories/billing';
-import { getHabit, listHabitConfigVersions, listHabitEntries, listHabits } from '~~/server/db/repositories/habits';
+import { listHabits, listHabitsForReminderDate, listHabitEntriesBulkPage } from '~~/server/db/repositories/habits';
 import { fetchResurfacingCard } from '~~/server/db/repositories/home';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { listEnabledPushDeviceTokens, revokePushDeviceToken } from '~~/server/db/repositories/pushDeviceTokens';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary, isHabitScheduledOnDate } from '~~/lib/domain/homeHabits';
-import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
 import { isPushEligibleResurfacingCard } from '~~/lib/domain/home';
 import { semanticJournalPlainText } from '~~/lib/domain/journal';
 import {
   MAX_DAILY_DELIVERIES_BUDGET,
+  MAX_GROUPED_HABIT_REMINDERS,
   MIN_DELIVERY_SPACING_MS,
   calculateNextDueUtc,
   isTimeInQuietHours,
@@ -89,7 +89,7 @@ function hasPersistedStatus(value: string | null) {
 }
 
 function isAdvancedKind(kind: string) {
-  return kind === 'custom' || kind === 'habit';
+  return kind === 'custom';
 }
 
 async function accountDeliveryEnabled(userId: string) {
@@ -126,53 +126,80 @@ async function checkinEligible(userId: string, date: string, now: Date): Promise
   if (recent?.lastTodayForegroundAt && now.getTime() - Date.parse(recent.lastTodayForegroundAt) < 10 * 60_000) {
     return { eligible: false, code: 'today_recently_active' };
   }
-  const activeHabits = (await Promise.all((await listHabits(userId)).filter(item => !item.archivedAt).map(async (storedHabit) => {
-      const configs = await listHabitConfigVersions(userId, storedHabit.id);
-      const habit = habitWithConfig(storedHabit, resolveHabitConfigForDate(configs, date, storedHabit.currentConfig));
-      if (!isHabitScheduledOnDate(habit, date)) return false;
-      const bounds = getHabitPeriodBounds(habit, date, periodOptions);
-      const entries = await listHabitEntries(userId, habit.id, { from: bounds.start, to: bounds.end });
-      const status = getHabitPeriodStatus(habit, entries, date, periodOptions);
-      if (status.required == null) return false;
-      const atMost = String(habit.currentConfig?.direction ?? '').replace('_', '-').includes('most');
-      const todayStatus = getHomeHabitStatusSummary(habit, entries, date, periodOptions);
-      return atMost ? !status.hasReports && todayStatus.needsAttention : todayStatus.needsAttention;
-    }))).some(Boolean);
+  const habitIds = (await listHabits(userId)).filter(item => !item.archivedAt).map(habit => habit.id);
+  const actionability = await habitActionability(userId, habitIds, date, periodOptions);
+  const activeHabits = [...actionability.values()].some(result => result.eligible);
   return hasContent && !activeHabits
     ? { eligible: false, code: 'checkin_already_complete' }
     : { eligible: true };
 }
 
-async function habitEligible(schedule: ScheduleRow, date: string): Promise<Evaluation> {
-  if (!schedule.habitId) return { eligible: false, code: 'habit_missing' };
-  const storedHabit = await getHabit(schedule.userId, schedule.habitId);
-  if (!storedHabit || storedHabit.archivedAt) {
-    return { eligible: false, code: 'habit_not_active_or_due' };
+async function habitActionability(userId: string, ids: string[], date: string, options: Parameters<typeof getHabitPeriodBounds>[2]) {
+  const results = new Map<string, Evaluation>();
+  for (let offset = 0; offset < ids.length; offset += 80) {
+    const chunk = ids.slice(offset, offset + 80);
+    const habits = await listHabitsForReminderDate(userId, chunk, date);
+    const bounds = habits.map(habit => getHabitPeriodBounds(habit, date, options));
+    const page = await listHabitEntriesBulkPage(userId, habits.map(habit => habit.id), {
+      from: bounds.map(bound => bound.start).sort()[0] ?? date,
+      to: bounds.map(bound => bound.end).sort().at(-1) ?? date,
+      limit: 8001
+    });
+    for (const id of chunk) {
+      const habit = habits.find(habit => habit.id === id);
+      let result: Evaluation = { eligible: false, code: 'habit_not_active_or_due' };
+      if (page.truncated) result.code = 'evaluation_unavailable';
+      else if (habit && !habit.archivedAt && isHabitScheduledOnDate(habit, date)) {
+        const entries = page.entries.filter(entry => entry.habitId === id);
+        const status = getHabitPeriodStatus(habit, entries, date, options);
+        const atMost = String(habit.currentConfig?.direction ?? '').replace('_', '-').includes('most');
+        const todayStatus = getHomeHabitStatusSummary(habit, entries, date, options);
+        const actionable = status.required != null && (atMost ? !status.hasReports && todayStatus.needsAttention : todayStatus.needsAttention);
+        result = actionable ? { eligible: true, opaqueRecordId: id, targetDate: date,
+          sourceKind: 'habit-reminder', sourceIdentity: `habit:${id}` }
+          : { eligible: false, code: status.satisfied ? 'habit_period_satisfied' : 'habit_has_no_goal' };
+      }
+      results.set(id, result);
+    }
   }
-  const configs = await listHabitConfigVersions(schedule.userId, storedHabit.id);
-  const habit = habitWithConfig(storedHabit, resolveHabitConfigForDate(configs, date, storedHabit.currentConfig));
-  if (!isHabitScheduledOnDate(habit, date)) return { eligible: false, code: 'habit_not_active_or_due' };
-  const periodOptions = { weekStartsOn: (await fetchUserPreferences(schedule.userId)).prefs.weekStartsOn };
-  const bounds = getHabitPeriodBounds(habit, date, periodOptions);
-  const entries = await listHabitEntries(schedule.userId, schedule.habitId, {
-    from: bounds.start,
-    to: bounds.end
-  });
-  const status = getHabitPeriodStatus(habit, entries, date, periodOptions);
-  const atMost = String(habit.currentConfig?.direction ?? '').replace('_', '-').includes('most');
-  const todayStatus = getHomeHabitStatusSummary(habit, entries, date, periodOptions);
-  const actionable = status.required != null
-    && (atMost ? !status.hasReports && todayStatus.needsAttention : todayStatus.needsAttention);
-  if (!actionable) {
-    return { eligible: false, code: status.satisfied ? 'habit_period_satisfied' : 'habit_has_no_goal' };
+  return results;
+}
+
+// Fresh per-phase snapshots keep a 200-member group bounded, without caching
+// eligibility across reservation/provider calls. Never exceed D1's bind limit.
+async function evaluateHabitGroup(schedules: ScheduleRow[], now: Date): Promise<Evaluation[]> {
+  const results = new Map<string, Evaluation>();
+  const groups = new Map<string, ScheduleRow[]>();
+  for (const schedule of schedules) {
+    const date = localDateKey(now, schedule.timezone);
+    const key = `${schedule.userId}:${date}`;
+    const group = groups.get(key) ?? [];
+    group.push(schedule);
+    groups.set(key, group);
   }
-  return {
-    eligible: true,
-    opaqueRecordId: schedule.habitId,
-    targetDate: date,
-    sourceKind: 'habit-reminder',
-    sourceIdentity: `habit:${schedule.habitId}`
-  };
+  for (const group of groups.values()) {
+    const primary = group[0]!;
+    const date = localDateKey(now, primary.timezone);
+    const allowed = await accountDeliveryEnabled(primary.userId);
+    const options = { weekStartsOn: (await fetchUserPreferences(primary.userId)).prefs.weekStartsOn };
+    const actionability = await habitActionability(primary.userId, group.flatMap(row => row.habitId ? [row.habitId] : []), date, options);
+    for (let offset = 0; offset < group.length; offset += 80) {
+      const chunk = group.slice(offset, offset + 80);
+      const current = await getDb().select().from(reminderSchedules).where(and(
+        eq(reminderSchedules.userId, primary.userId), inArray(reminderSchedules.id, chunk.map(row => row.id))
+      )).all();
+      for (const schedule of chunk) {
+        const latest = current.find(row => row.id === schedule.id);
+        const localNow = fromDate(now, schedule.timezone);
+        let result: Evaluation = actionability.get(schedule.habitId ?? '') ?? { eligible: false, code: 'habit_missing' };
+        if (!allowed) result = { eligible: false, code: 'account_opt_out' };
+        else if (!latest?.enabled || latest.revision !== schedule.revision || latest.kind !== 'habit') result = { eligible: false, code: 'schedule_obsolete' };
+        else if (isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) result = { eligible: false, code: 'quiet_hours' };
+        results.set(schedule.id, result);
+      }
+    }
+  }
+  return schedules.map(schedule => results.get(schedule.id)!);
 }
 
 async function resurfacingEligible(schedule: ScheduleRow, date: string, expectedKey?: string | null): Promise<Evaluation> {
@@ -256,7 +283,7 @@ async function evaluateSchedule(schedule: ScheduleRow, now: Date, expectedResurf
     }
   }
   if (current.kind === 'checkin') return await checkinEligible(current.userId, date, now);
-  if (current.kind === 'habit') return await habitEligible(current, date);
+  if (current.kind === 'habit') return (await evaluateHabitGroup([current], now))[0]!;
   if (current.kind === 'resurfacing') return await resurfacingEligible(current, date, expectedResurfacingKey);
   return { eligible: true };
 }
@@ -391,24 +418,6 @@ function groupDueSchedules(rows: ScheduleRow[]) {
   });
 }
 
-async function habitMemberConsumed(schedule: ScheduleRow, occurrenceDate: string) {
-  if (schedule.kind !== 'habit' || !schedule.habitId) return false;
-  const identity = `habit:${schedule.habitId}`;
-  const consumed = await getDb().select({ id: reminderDeliveryOutbox.id }).from(reminderDeliveryOutbox)
-    .where(and(
-      eq(reminderDeliveryOutbox.userId, schedule.userId),
-      eq(reminderDeliveryOutbox.kind, 'habit'),
-      eq(reminderDeliveryOutbox.localDay, occurrenceDate),
-      sql`(
-        EXISTS (SELECT 1 FROM json_each(${reminderDeliveryOutbox.payload}, '$.memberIdentities') member
-          WHERE member.value=${identity})
-        OR EXISTS (SELECT 1 FROM json_each(${reminderDeliveryOutbox.payload}, '$.scheduleRefs') ref
-          WHERE json_extract(ref.value, '$.id')=${schedule.id})
-      )`
-    )).limit(1).get();
-  return Boolean(consumed);
-}
-
 async function enqueueDueReminders(now: Date) {
   const rows = await getDb().select().from(reminderSchedules)
     .where(and(eq(reminderSchedules.enabled, 1), lte(reminderSchedules.nextDueUtc, now.toISOString())))
@@ -418,10 +427,25 @@ async function enqueueDueReminders(now: Date) {
       WHEN ${reminderSchedules.kind}='resurfacing' THEN 2
       ELSE 3 END`, asc(reminderSchedules.nextDueUtc))
     .limit(DUE_BATCH_LIMIT).all();
-  const result = { evaluated: rows.length, enqueued: 0, suppressed: 0, skipped: 0 };
+  const result = { evaluated: 0, enqueued: 0, suppressed: 0, skipped: 0 };
   const analyticsTasks: Promise<unknown>[] = [];
 
-  for (const unit of groupDueSchedules(rows)) {
+  for (let unit of groupDueSchedules(rows)) {
+    if (unit[0]!.kind === 'habit') {
+      const primary = unit[0]!;
+      // The global page may cut through an account's due minute. Load its whole
+      // group before enqueueing so the next tick cannot send a second half.
+      const minuteStart = `${primary.nextDueUtc.slice(0, 16)}:00.000Z`;
+      const minuteEnd = new Date(Date.parse(minuteStart) + 60_000).toISOString();
+      unit = await getDb().select().from(reminderSchedules).where(and(
+        eq(reminderSchedules.userId, primary.userId), eq(reminderSchedules.kind, 'habit'),
+        eq(reminderSchedules.enabled, 1), sql`${reminderSchedules.nextDueUtc} >= ${minuteStart}`,
+        sql`${reminderSchedules.nextDueUtc} < ${minuteEnd}`, lte(reminderSchedules.nextDueUtc, now.toISOString())
+      )).orderBy(asc(reminderSchedules.id)).limit(MAX_GROUPED_HABIT_REMINDERS).all();
+    }
+    if (!unit.length) continue;
+    if (result.evaluated + unit.length > DUE_BATCH_LIMIT + MAX_GROUPED_HABIT_REMINDERS) break;
+    result.evaluated += unit.length;
     const dueMs = Math.min(...unit.map((schedule) => Date.parse(schedule.nextDueUtc)));
     if (!Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS) {
       for (const schedule of unit) await advanceSchedule(schedule, now);
@@ -430,14 +454,30 @@ async function enqueueDueReminders(now: Date) {
     }
     const eligibleSchedules: ScheduleRow[] = [];
     let evaluation: Evaluation = { eligible: false, code: 'not_eligible' };
-    for (const schedule of unit) {
-      const occurrenceDate = localDateKey(now, schedule.timezone);
-      if (await habitMemberConsumed(schedule, occurrenceDate)) continue;
-      const current = await evaluateSchedule(schedule, now).catch((): Evaluation => ({
-        eligible: false,
-        code: 'evaluation_unavailable'
-      }));
-      analyticsTasks.push(enqueueBillingAnalytics(schedule.userId, 'notification_eligibility',
+    const consumedMembers = new Set<string>();
+    if (unit[0]!.kind === 'habit') {
+      const prior = await getDb().select({ payload: reminderDeliveryOutbox.payload, localDay: reminderDeliveryOutbox.localDay }).from(reminderDeliveryOutbox).where(and(
+        eq(reminderDeliveryOutbox.userId, unit[0]!.userId), eq(reminderDeliveryOutbox.kind, 'habit'),
+        inArray(reminderDeliveryOutbox.localDay, [...new Set(unit.map(row => localDateKey(now, row.timezone)))])
+      )).limit(1000).all();
+      for (const row of prior) {
+        try {
+          const payload = JSON.parse(row.payload) as ReminderOutboxPayload;
+          for (const member of payload.memberIdentities ?? []) consumedMembers.add(`${row.localDay}:${member}`);
+          for (const ref of payload.scheduleRefs ?? []) consumedMembers.add(`${row.localDay}:${ref.id}`);
+        } catch { /* Invalid prior payloads cannot invent member identities. */ }
+      }
+      if (prior.length === 1000) for (const row of unit) consumedMembers.add(`${localDateKey(now, row.timezone)}:${row.id}`);
+    }
+    const checks = unit[0]!.kind === 'habit'
+      ? await evaluateHabitGroup(unit, now).catch(() => unit.map((): Evaluation => ({ eligible: false, code: 'evaluation_unavailable' })))
+      : await Promise.all(unit.map(row => evaluateSchedule(row, now).catch((): Evaluation => ({ eligible: false, code: 'evaluation_unavailable' }))));
+    for (const [index, schedule] of unit.entries()) {
+      const date = localDateKey(now, schedule.timezone);
+      if (consumedMembers.has(`${date}:${schedule.id}`) || consumedMembers.has(`${date}:habit:${schedule.habitId}`)) continue;
+      const current = checks[index]!;
+      // Grouped reminders are one category occurrence, not 200 analytics jobs.
+      if (unit.length === 1) analyticsTasks.push(enqueueBillingAnalytics(schedule.userId, 'notification_eligibility',
         `notification-eligibility:${schedule.id}:${schedule.revision}:${schedule.nextDueUtc}`, {
           category: schedule.kind,
           reason: current.eligible ? 'eligible' : current.code ?? 'not_eligible',
@@ -448,6 +488,11 @@ async function enqueueDueReminders(now: Date) {
         evaluation = current;
       }
     }
+    if (unit.length > 1) analyticsTasks.push(enqueueBillingAnalytics(unit[0]!.userId, 'notification_eligibility',
+      `notification-eligibility-group:${unit[0]!.id}:${unit[0]!.revision}:${unit[0]!.nextDueUtc}`, {
+        category: unit[0]!.kind, reason: eligibleSchedules.length ? 'eligible' : 'not_eligible',
+        source_kind: evaluation.sourceKind ?? undefined
+      }).catch(() => undefined));
     if (!eligibleSchedules.length) {
       for (const schedule of unit) await advanceSchedule(schedule, now);
       result.suppressed += unit.length;
@@ -655,8 +700,11 @@ async function retryOutbox(row: OutboxRow, code: string, now: Date) {
 }
 
 async function currentScheduleRefs(payload: ReminderOutboxPayload) {
-  const rows = await getDb().select().from(reminderSchedules)
-    .where(inArray(reminderSchedules.id, payload.scheduleRefs.map((ref) => ref.id))).all();
+  const rows: ScheduleRow[] = [];
+  for (let offset = 0; offset < payload.scheduleRefs.length; offset += 80) {
+    rows.push(...await getDb().select().from(reminderSchedules)
+      .where(inArray(reminderSchedules.id, payload.scheduleRefs.slice(offset, offset + 80).map(ref => ref.id))).all());
+  }
   return payload.scheduleRefs.map((ref) => rows.find((row) => row.id === ref.id && row.revision === ref.revision))
     .filter((row): row is ScheduleRow => Boolean(row));
 }
@@ -796,6 +844,9 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       await finishOutbox(row, 'suppressed', 'reactivation_cycle_changed', now);
       return 'suppressed';
     }
+  } else if (row.kind === 'habit') {
+    const checks = await evaluateHabitGroup(schedules, now);
+    eligible.push(...schedules.filter((_, index) => checks[index]!.eligible));
   } else for (const schedule of schedules) {
     const check = await evaluateSchedule(schedule, now, payload.resurfacingKey);
     if (check.eligible) eligible.push(schedule);
@@ -846,7 +897,9 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now, { releaseUnsentReservation: true });
       return 'suppressed';
     }
-    const stillEligible = await Promise.allSettled(latestSchedules.map((schedule) => (
+    const stillEligible = row.kind === 'habit'
+      ? (await evaluateHabitGroup(latestSchedules, now)).map(value => ({ status: 'fulfilled' as const, value }))
+      : await Promise.allSettled(latestSchedules.map((schedule) => (
       evaluateSchedule(schedule, now, payload.resurfacingKey)
     )));
     if (row.kind !== 'reactivation' && !stillEligible.some((evaluation) => (
