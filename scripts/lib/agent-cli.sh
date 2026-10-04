@@ -24,16 +24,19 @@ agent_command_string() {
 launch_agent() (
   local target="$1" mode="$2" prompt="${3:-}"
   agent_cli_require
-  [[ "$target" == planner || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid slot: $target"
+  [[ "$target" == planner || "$target" == project || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid slot: $target"
   case "$mode" in new|resume|standard|goal) ;; *) die "Invalid launch mode: $mode" ;; esac
   local path="$SLOT_BASE/$target" slot_home="$CODEX_HOME_ROOT/$target"
   if [[ "$target" == planner ]]; then
     path="$REPO_ROOT"
     slot_home="$PLANNER_CODEX_HOME"
+  elif [[ "$target" == project ]]; then
+    path="${4:?Missing project directory}"
+    slot_home="$GLOBAL_CODEX_HOME"
   fi
   [[ -d "$path" ]] || die "Missing slot clone: $path"
   cd "$path"
-  if [[ "$target" != planner ]]; then
+  if [[ "$target" != planner && "$target" != project ]]; then
     export XDG_CACHE_HOME="$path/.cache/xdg" JITI_FS_CACHE=0 JITI_CACHE=0
     mkdir -p "$XDG_CACHE_HOME"
   fi
@@ -42,7 +45,7 @@ launch_agent() (
   local cli_args=()
   if [[ "$AGENT_CLI" == codex ]]; then
     export CODEX_HOME="$slot_home"
-    if [[ "$target" == planner ]]; then
+    if [[ "$target" == planner || "$target" == project ]]; then
       model="${CODEX_PLANNER_MODEL:-$AGENT_PLANNER_MODEL_DEFAULT}"
       effort="${CODEX_PLANNER_REASONING_EFFORT:-$AGENT_PLANNER_REASONING_EFFORT_DEFAULT}"
     else
@@ -76,7 +79,7 @@ launch_agent() (
   if [[ -f "$path/AGENTS.override.md" ]]; then
     instructions="$(<"$path/AGENTS.override.md")"
   fi
-  if [[ -f "$slot_home/AGENTS.override.md" ]]; then
+  if [[ "$target" != project && -f "$slot_home/AGENTS.override.md" ]]; then
     instructions+=$'\n\n'"$(<"$slot_home/AGENTS.override.md")"
   fi
   instructions+=$'\n\nUse the relevant skills in ~/.agents/skills when they help; read the selected SKILL.md before applying it.'
