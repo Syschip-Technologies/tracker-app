@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   HABIT_RESOLUTION_FILL_MS,
@@ -12,6 +13,18 @@ import {
   MOBILE_HABIT_PROGRESS_FILL_MS,
   MOBILE_HABIT_DETAIL_FILL_MS
 } from '../app/types/habitMotion.ts'
+
+test('card feedback inherits rounded corners through the UI body and isolates decorative icons from the fill', () => {
+  const card = readFileSync(new URL('../app/components/habits/HabitSummaryCard.vue', import.meta.url), 'utf8')
+  const outline = readFileSync(new URL('../app/components/habits/HabitResolutionOutline.vue', import.meta.url), 'utf8')
+  assert.match(card, /body: '[^']*rounded-\[inherit\][^']*'/)
+  assert.equal((outline.match(/border-radius: inherit;/g) ?? []).length, 2)
+  assert.match(outline, /box-sizing: border-box;/)
+  const iconShell = card.slice(card.indexOf('const habitIconShellClass'), card.indexOf('const titleTooltip'))
+  assert.match(iconShell, /bg-\[color:var\(--habit-topline-attention-accent\)\]/)
+  assert.match(iconShell, /bg-\[color:var\(--home-panel-bg\)\]/)
+  assert.doesNotMatch(iconShell, /activeResolutionMotion|animation|animate-/)
+})
 
 test('fill, outline and handoff are sequential; fallback cannot preempt the normal ending', () => {
   assert.ok(HABIT_RESOLUTION_FILL_MS > 0)

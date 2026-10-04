@@ -60,6 +60,7 @@ function finish(event: AnimationEvent) {
   content: "";
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
   border: 1px solid var(--habit-resolution-color);
   border-radius: inherit;
   opacity: 0;
