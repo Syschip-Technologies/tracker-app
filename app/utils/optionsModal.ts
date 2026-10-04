@@ -1,6 +1,6 @@
 import { appIcons } from './appIcons';
 
-export type OptionsSectionId = 'appearance' | 'journal' | 'habits' | 'story' | 'account' | 'reminders' | 'billing';
+export type OptionsSectionId = 'appearance' | 'journal' | 'habits' | 'story' | 'account' | 'reminders' | 'billing' | 'privacy';
 
 export const OPTIONS_MODAL_SIZE_CLASS = 'w-[calc(100vw-2rem)] max-w-4xl h-[78dvh] max-h-[85dvh]';
 
@@ -11,7 +11,7 @@ export const OPTIONS_NAV_GROUPS: Array<{
   {
     label: 'Customise',
     items: [
-      { id: 'appearance', label: 'Appearance', icon: 'i-lucide-palette' },
+      { id: 'appearance', label: 'Appearance', icon: 'i-lucide-paintbrush-vertical' },
       { id: 'journal', label: 'Journal', icon: appIcons.journal },
       { id: 'habits', label: 'Habits', icon: appIcons.habits },
       { id: 'story', label: 'My Story', icon: appIcons.story }
@@ -22,10 +22,19 @@ export const OPTIONS_NAV_GROUPS: Array<{
     items: [
       { id: 'account', label: 'Account', icon: 'i-lucide-user' },
       { id: 'reminders', label: 'Notifications', icon: 'i-lucide-bell' },
-      { id: 'billing', label: 'Plan & Usage', icon: 'i-lucide-credit-card' }
+      { id: 'billing', label: 'Plan and usage', icon: 'i-lucide-credit-card' },
+      { id: 'privacy', label: 'Privacy', icon: 'i-lucide-shield-check' }
     ]
   }
 ];
+
+export const mobileSettingsSectionPath = (id: OptionsSectionId): string => (
+  `/app/settings/${id === 'account' ? 'profile' : id === 'reminders' ? 'notifications' : id}`
+);
+
+export const settingsSectionLabel = (id: OptionsSectionId): string => (
+  OPTIONS_NAV_GROUPS.flatMap(group => group.items).find(item => item.id === id)!.label
+);
 
 const OPTIONS_SECTION_IDS = new Set<OptionsSectionId>(OPTIONS_NAV_GROUPS.flatMap(group => group.items.map(item => item.id)));
 

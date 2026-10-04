@@ -1,6 +1,6 @@
 # T0029 - Billing, entitlements, and usage limits
 
-Status: Local implementation complete through [Part 2](T0029_part2__billing-completion-corrections.md). Production activation still requires external provider setup, migration/backfill authorization, and sandbox/signed-device qualification.
+Status: Open — local implementation complete through [Part 2](T0029_part2__billing-completion-corrections.md); real-provider integration and release qualification remain outstanding. [T0034](T0034__billing-provider-activation-and-release-qualification.md) owns the remaining activation work and closure evidence. Recheck migration/backfill state before executing the historical runbook below.
 Type: ui+api
 Planning baseline: root after merge 3337b4efb; inspected 2026-09-07.
 
