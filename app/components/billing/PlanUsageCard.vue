@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
-import type { BillingStatusResponse, PlanId } from '~~/lib/domain/billing';
+import { PLAN_LIMITS, type BillingStatusResponse, type PlanId } from '~~/lib/domain/billing';
 import { useBilling } from '~~/app/composables/useBilling';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription } = useBilling();
@@ -200,7 +200,7 @@ async function applyDevelopmentPlan() {
             <UProgress
               :model-value="usage?.storageBytes ? Math.min(100, Math.round((usage.storageBytes.totalChargedBytes / usage.storageBytes.limitBytes) * 100)) : 0"
               size="xs"
-              :color="(usage?.storageBytes?.usedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? 262144000) ? 'warning' : 'primary'"
+              :color="(usage?.storageBytes?.totalChargedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? PLAN_LIMITS.free.maxStorageBytes) ? 'warning' : 'primary'"
             />
           </div>
 

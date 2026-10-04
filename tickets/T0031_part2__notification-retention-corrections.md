@@ -1,5 +1,7 @@
 # T0031 Part 2 — Correct recurrence, review facts, and retention flow gaps
 
+Scope update (2026-09-30): Weekly Review has been removed from T0031; review-specific requirements below are superseded. See the parent ticket and notification retention runbook for the removal migration.
+
 Status: Implemented
 Parent: [T0031](T0031__notifications-weekly-review-and-retention.md)
 Review baseline: implementation commit `dbdf52718`, reviewed 2026-09-13 in slot w5.

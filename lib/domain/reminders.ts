@@ -8,11 +8,11 @@ import {
   toZoned
 } from '@internationalized/date';
 
-export const REMINDER_KINDS = ['checkin', 'weekly_reflection', 'custom', 'habit', 'resurfacing'] as const;
+export const REMINDER_KINDS = ['checkin', 'custom', 'habit', 'resurfacing'] as const;
 export type ReminderKind = typeof REMINDER_KINDS[number];
 export const NOTIFICATION_KINDS = [...REMINDER_KINDS, 'reactivation'] as const;
 export type NotificationKind = typeof NOTIFICATION_KINDS[number];
-export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story', 'review'] as const;
+export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story'] as const;
 export type ReminderDestination = typeof REMINDER_DESTINATIONS[number];
 
 export const QUIET_HOURS_START_HOUR = 22; // 10:00 PM
@@ -67,8 +67,7 @@ export const reminderOutboxPayloadSchema = z.object({
   resurfacingKey: z.string().min(1).max(500).nullable(),
   sourceIdentity: z.string().min(1).max(300).nullable().default(null),
   categoryRef: z.enum(['reactivation']).nullable().default(null),
-  activityGeneration: z.number().int().positive().nullable().default(null),
-  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null)
+  activityGeneration: z.number().int().positive().nullable().default(null)
 });
 export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
 
@@ -79,8 +78,7 @@ export const reminderNotificationDataSchema = z.object({
   occurrenceId: z.string().uuid(),
   kind: z.enum(NOTIFICATION_KINDS),
   sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone', 'habit-reminder']).or(z.literal('')),
-  routeVersion: z.coerce.number().int().min(1).max(10).default(1),
-  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).default('')
+  routeVersion: z.coerce.number().int().min(1).max(10).default(1)
 });
 export type ReminderNotificationData = z.infer<typeof reminderNotificationDataSchema>;
 
@@ -174,7 +172,7 @@ export function localDateKey(now: Date, timezone: string): string {
 /** Stable identity for one logical occurrence of an ordinary schedule.
  * Schedule revisions and wall-clock instants intentionally do not participate. */
 export function reminderOccurrenceKey(
-  kind: Exclude<ReminderKind, 'weekly_reflection'>,
+  kind: ReminderKind,
   userId: string,
   occurrenceDate: string,
   scheduleIds: readonly string[]

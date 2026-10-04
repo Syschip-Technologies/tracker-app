@@ -13,11 +13,11 @@ import {
   mergeJournalDayMetadata,
   normalizeJournalDayMetadata,
   normalizeJournalStatusSelections,
-  normalizeJournalTagIds
+  normalizeJournalTagIds,
+  semanticJournalPlainText
 } from '~~/lib/domain/journal';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
-import { semanticPlainText } from '~~/lib/domain/weeklyReview';
 
 const nowIso = () => new Date().toISOString();
 const isDateKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -568,11 +568,11 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
     : (existingDay?.journalEntry ?? '').trim();
   const meaningfulJournalChanged = (
     patch.text !== undefined
-    && semanticPlainText(textValue) !== ''
+    && semanticJournalPlainText(textValue) !== ''
     && textValue !== (existingDay?.text ?? '').trim()
   ) || (
     patch.journalEntry !== undefined
-    && semanticPlainText(journalValue) !== ''
+    && semanticJournalPlainText(journalValue) !== ''
     && journalValue !== (existingDay?.journalEntry ?? '').trim()
   );
   const metadata = mergeJournalDayMetadata(baseMetadata, {

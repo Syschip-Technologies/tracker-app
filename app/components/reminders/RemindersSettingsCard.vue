@@ -41,7 +41,6 @@ const canSave = computed(() => !isFormTimeQuiet.value
 const scheduleName = (schedule: ReminderSchedule) => {
   if (schedule.title) return schedule.title
   if (schedule.kind === 'checkin') return 'Daily check-in'
-  if (schedule.kind === 'weekly_reflection') return 'Weekly Review'
   if (schedule.kind === 'resurfacing') return 'Memories and anniversaries'
   if (schedule.kind === 'habit') {
     return activeHabits.value.find(habit => habit.id === schedule.habitId)?.title || 'Habit reminder'
@@ -63,7 +62,7 @@ onMounted(async () => {
 
 watch(formKind, async (kind, previousKind) => {
   if (!editorOpen.value || editingSchedule.value || kind === previousKind) return
-  if (['weekly_reflection', 'habit', 'custom'].includes(kind)) {
+  if (['habit', 'custom'].includes(kind)) {
     const allowed = await billingPaywall.admit({
       resource: 'reminder_schedules',
       action: kind === 'habit' ? 'reminder_habit' : 'advanced_reminder',
@@ -76,11 +75,7 @@ watch(formKind, async (kind, previousKind) => {
   }
   formHabitId.value = null
   formTitle.value = ''
-  if (kind === 'weekly_reflection') {
-    formTime.value = '20:30'
-    formDays.value = [0]
-    formDestination.value = 'review'
-  } else if (kind === 'resurfacing') {
+  if (kind === 'resurfacing') {
     formTime.value = '20:30'
     formDays.value = [...everyDay]
     formDestination.value = 'home'
@@ -98,17 +93,17 @@ watch(formKind, async (kind, previousKind) => {
 async function openCreate(kind: ReminderKind = 'checkin') {
   if (kind !== 'resurfacing' && !await billingPaywall.admit({
     resource: 'reminder_schedules',
-    action: kind === 'habit' ? 'reminder_habit' : ['custom', 'weekly_reflection'].includes(kind) ? 'advanced_reminder' : 'reminder_account',
-    requiresPro: ['custom', 'weekly_reflection', 'habit'].includes(kind),
+    action: kind === 'habit' ? 'reminder_habit' : ['custom'].includes(kind) ? 'advanced_reminder' : 'reminder_account',
+    requiresPro: ['custom', 'habit'].includes(kind),
     onUnlocked: () => openCreate(kind),
     onFree: kind === 'checkin' ? undefined : () => openCreate('checkin')
   })) return
   editingSchedule.value = null
   formKind.value = kind
   formHabitId.value = null
-  formDestination.value = kind === 'weekly_reflection' ? 'review' : kind === 'habit' ? 'habits' : 'home'
+  formDestination.value = kind === 'habit' ? 'habits' : 'home'
   formTime.value = '20:30'
-  formDays.value = kind === 'weekly_reflection' ? [0] : [...everyDay]
+  formDays.value = [...everyDay]
   formTitle.value = ''
   formError.value = null
   editorOpen.value = true
@@ -128,10 +123,6 @@ function openEdit(schedule: ReminderSchedule) {
 
 function toggleDay(day: number) {
   if (immutableDays.value) return
-  if (formKind.value === 'weekly_reflection') {
-    formDays.value = [day]
-    return
-  }
   if (formDays.value.includes(day)) {
     if (formDays.value.length > 1) formDays.value = formDays.value.filter(value => value !== day)
   } else {
@@ -173,7 +164,7 @@ async function saveSchedule() {
   } catch (error: any) {
     const problem = billingPaywall.handleMutationError(error, {
       action: formKind.value === 'habit' ? 'reminder_habit'
-        : ['custom', 'weekly_reflection'].includes(formKind.value) ? 'advanced_reminder' : 'reminder_account',
+        : ['custom'].includes(formKind.value) ? 'advanced_reminder' : 'reminder_account',
       onUnlocked: saveSchedule
     })
     formError.value = problem?.message
@@ -187,7 +178,7 @@ async function saveSchedule() {
 }
 
 async function toggleSchedule(schedule: ReminderSchedule) {
-  if (!schedule.enabled && ['habit', 'custom', 'weekly_reflection'].includes(schedule.kind)
+  if (!schedule.enabled && ['habit', 'custom'].includes(schedule.kind)
     && !await billingPaywall.admit({
       resource: 'reminder_schedules',
       action: schedule.kind === 'habit' ? 'reminder_habit' : 'advanced_reminder',
@@ -199,7 +190,7 @@ async function toggleSchedule(schedule: ReminderSchedule) {
   } catch (error: any) {
     const problem = billingPaywall.handleMutationError(error, {
       action: schedule.kind === 'habit' ? 'reminder_habit'
-        : ['custom', 'weekly_reflection'].includes(schedule.kind) ? 'advanced_reminder' : 'reminder_account',
+        : ['custom'].includes(schedule.kind) ? 'advanced_reminder' : 'reminder_account',
       onUnlocked: () => toggleSchedule(schedule)
     })
     if (problem?.code !== 'quota_exceeded') toast.add({
@@ -300,7 +291,7 @@ async function setReactivationEnabled(enabled: boolean) {
     <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
       <div class="flex items-center gap-1.5 pt-2">
         <label class="text-sm font-medium text-highlighted">Schedules</label>
-        <UTooltip text="Daily check-in, habit reminders, memories, and Weekly Review can each be configured or paused." :content="{ side: 'top' }">
+        <UTooltip text="Daily check-in, habit reminders, and memories can each be configured or paused." :content="{ side: 'top' }">
           <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
         </UTooltip>
       </div>
@@ -351,16 +342,6 @@ async function setReactivationEnabled(enabled: boolean) {
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-          <UButton
-            to="/app/review"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            icon="i-lucide-calendar-days"
-            class="text-xs mr-auto"
-          >
-            Weekly Review history
-          </UButton>
           <AppButton
             tone="secondary"
             size="sm"
@@ -421,12 +402,11 @@ async function setReactivationEnabled(enabled: boolean) {
                 <option value="checkin">Daily check-in</option>
                 <option value="resurfacing">Meaningful memory</option>
                 <optgroup label="Pro only">
-                  <option value="weekly_reflection">Weekly Review</option>
                   <option value="habit">Habit</option>
                   <option value="custom">Custom</option>
                 </optgroup>
               </select>
-              <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs text-muted">Weekly Review, Habit, and Custom reminders require Pro.</p>
+              <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs text-muted">Habit and Custom reminders require Pro.</p>
             </div>
 
             <div v-if="formKind === 'habit'" class="space-y-1.5">
