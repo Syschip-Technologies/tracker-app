@@ -13,7 +13,7 @@ import {
   recordMediaUploadPart,
   authorizeMediaBlobDeletion
 } from '~~/server/db/repositories/usage';
-import { isImageMediaContentType, isOriginalImageMediaContentType, isVideoMediaContentType } from '~~/lib/domain/media';
+import { isImageMediaContentType, isOriginalImageMediaContentType, isVideoMediaContentType, MEDIA_UPLOAD_PART_MAX_BYTES } from '~~/lib/domain/media';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
 import { forgetSettledMultipart, runOwnedStorageProducer } from './accountStorageProducers';
@@ -120,8 +120,8 @@ export async function handleReservedMultipartUpload(
     // then pass that exact payload to the provider without consuming it twice.
     const body = await readBoundedRequestBytes(
       event,
-      reservation.expectedBytes,
-      'Upload part exceeds its reserved size'
+      Math.min(reservation.expectedBytes, MEDIA_UPLOAD_PART_MAX_BYTES),
+      'Upload part is too large. The maximum part size is 10 MB.'
     );
     await recordMediaUploadPart({
       userId,

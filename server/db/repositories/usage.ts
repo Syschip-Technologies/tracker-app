@@ -12,13 +12,15 @@ import {
 import { BILLING_POLICY_VERSION } from '~~/lib/domain/billing';
 import {
   MEDIA_IMAGE_MAX_BYTES,
+  MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_ID_PATTERN,
   MEDIA_PREVIEW_MAX_BYTES,
   MEDIA_VIDEO_MAX_BYTES,
   isImageMediaContentType,
   isOriginalImageMediaContentType,
   isVideoMediaContentType,
-  extForMediaContentType
+  extForMediaContentType,
+  mediaSizeLimitMessage
 } from '~~/lib/domain/media';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
@@ -165,12 +167,16 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
   }
   const maxBytes = isPreview
     ? MEDIA_PREVIEW_MAX_BYTES
+    : isDisplay ? MEDIA_DISPLAY_MAX_BYTES
     : isVideoMediaContentType(args.contentType) ? MEDIA_VIDEO_MAX_BYTES : MEDIA_IMAGE_MAX_BYTES;
   if (!isPreview && !isDisplay && !isOriginal) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported media reservation pathname' });
   }
   if (args.expectedBytes > maxBytes) {
-    throw createError({ statusCode: 413, statusMessage: 'Reserved media object exceeds the file safety limit' });
+    throw createError({ statusCode: 413, statusMessage: mediaSizeLimitMessage(
+      isVideoMediaContentType(args.contentType) ? 'video' : 'image',
+      isPreview ? 'preview' : isDisplay ? 'display' : 'original'
+    ) });
   }
   await ensureMediaAccountingReady(args.userId);
   await assertQuotaAvailable(args.userId, 'storage_bytes', args.expectedBytes);

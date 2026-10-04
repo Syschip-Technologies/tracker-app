@@ -15,6 +15,8 @@ import {
   MEDIA_KIND_VALUES,
   MEDIA_MAX_DIMENSION_PX,
   MEDIA_PREVIEW_MAX_BYTES,
+  MEDIA_DISPLAY_MAX_BYTES,
+  mediaSizeLimitMessage,
   type MediaKind
 } from '~~/lib/domain/media';
 import { disableCache } from '~~/server/utils/auth';
@@ -93,7 +95,7 @@ export default defineEventHandler(async (event) => {
   const reservedBytes = reservations.reduce((total, reservation) => total + reservation!.expectedBytes, 0);
   await readBoundedRequestBytes(
     event,
-    reservedBytes + MAX_MULTIPART_ENVELOPE_BYTES,
+    Math.min(30_000_000, reservedBytes + MAX_MULTIPART_ENVELOPE_BYTES),
     'Upload body exceeds its reserved size'
   );
 
@@ -143,9 +145,14 @@ export default defineEventHandler(async (event) => {
   if (originalBytes <= 0 || thumbBytes <= 0) {
     throw createError({ statusCode: 400, statusMessage: 'Empty upload' });
   }
-  if (originalBytes > maxOriginalBytesForMediaKind(mediaKind)
-    || displayBytes > maxOriginalBytesForMediaKind('image') || thumbBytes > MEDIA_PREVIEW_MAX_BYTES) {
-    throw createError({ statusCode: 413, statusMessage: 'File too large' });
+  if (originalBytes > maxOriginalBytesForMediaKind(mediaKind)) {
+    throw createError({ statusCode: 413, statusMessage: mediaSizeLimitMessage(mediaKind) });
+  }
+  if (displayBytes > MEDIA_DISPLAY_MAX_BYTES) {
+    throw createError({ statusCode: 413, statusMessage: mediaSizeLimitMessage('image', 'display') });
+  }
+  if (thumbBytes > MEDIA_PREVIEW_MAX_BYTES) {
+    throw createError({ statusCode: 413, statusMessage: mediaSizeLimitMessage('image', 'preview') });
   }
   for (const item of [original, ...(display ? [display] : []), thumb]) {
     if (!mediaHeaderMatchesContentType(new Uint8Array(item.data), item.type || '')) {

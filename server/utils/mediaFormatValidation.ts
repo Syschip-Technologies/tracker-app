@@ -4,6 +4,7 @@ import { createError } from 'h3';
 import {
   extForMediaContentType, isImageMediaContentType, isOriginalImageMediaContentType, MEDIA_ID_PATTERN,
   isVideoMediaContentType, MEDIA_IMAGE_MAX_BYTES, MEDIA_PREVIEW_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES,
+  MEDIA_DISPLAY_MAX_BYTES, mediaSizeLimitMessage,
   type MediaKind
 } from '~~/lib/domain/media';
 
@@ -114,9 +115,14 @@ export async function inspectOwnedMediaObjects(input: {
     throw createError({ statusCode: 400, statusMessage: 'Media roles do not match the original format' });
   }
   const originalLimit = input.mediaKind === 'video' ? MEDIA_VIDEO_MAX_BYTES : MEDIA_IMAGE_MAX_BYTES;
-  if (original.bytes > originalLimit || (display && display.bytes > MEDIA_IMAGE_MAX_BYTES)
-    || thumb.bytes > MEDIA_PREVIEW_MAX_BYTES) {
-    throw createError({ statusCode: 413, statusMessage: 'File too large' });
+  if (original.bytes > originalLimit) {
+    throw createError({ statusCode: 413, statusMessage: mediaSizeLimitMessage(input.mediaKind) });
+  }
+  if (display && display.bytes > MEDIA_DISPLAY_MAX_BYTES) {
+    throw createError({ statusCode: 413, statusMessage: mediaSizeLimitMessage('image', 'display') });
+  }
+  if (thumb.bytes > MEDIA_PREVIEW_MAX_BYTES) {
+    throw createError({ statusCode: 413, statusMessage: mediaSizeLimitMessage('image', 'preview') });
   }
   for (const item of objects) {
     if (!await storedMediaHeaderMatches(item.pathname, item.contentType)) {
