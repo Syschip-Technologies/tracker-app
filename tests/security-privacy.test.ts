@@ -22,6 +22,7 @@ import {
   recordAnalyticsStoryView
 } from '../server/db/repositories/analyticsMeasurement'
 import { claimBillingAnalytics, enqueueBillingAnalytics } from '../server/db/repositories/billingAnalytics'
+import { syncBillingRuntimeProjection } from '../server/db/repositories/billing'
 import { deliverDueBillingAnalytics, enqueueDailyBillingUsage } from '../server/utils/billingAnalyticsDelivery'
 import { recordRetentionActivity } from '../server/db/repositories/retentionActivity'
 import { enforceBurstRateLimit, setBurstRateLimitTestBindings } from '../server/utils/burstRateLimit'
@@ -118,10 +119,10 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     ['internal-account', /^internal\/account-data\//], ['internal-billing', /^internal\/billing\//], ['journal', /^journal\//],
     ['qr-media', /^media\/upload-session\/\[token\]\//], ['media', /^media\/(?!upload-session\/\[token\]\/)/], ['native', /^native\//],
     ['notifications', /^notifications\//], ['preferences', /^preferences\//], ['reminders', /^reminders\//],
-    ['retention', /^retention\//], ['reviews', /^reviews\//], ['search', /^search\//],
+    ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 145)
+  assert.equal(routes.length, 143)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
@@ -129,7 +130,9 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
   assert.deepEqual(existsSync(serverRoutes) ? filesBelow(serverRoutes) : [], [])
   for (const removed of [
     'cached.get.ts', 'messages/index.get.ts', 'messages/index.post.ts',
-    'redirects/index.get.ts', 'redirects/index.put.ts'
+    'redirects/index.get.ts', 'redirects/index.put.ts',
+    'reviews/weekly/index.get.ts', 'reviews/weekly/summary.get.ts',
+    'reviews/weekly/reflection.put.ts', 'reviews/weekly/history-seen.post.ts'
   ]) assert.equal(routes.includes(removed), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/middleware/redirects.ts')), false)
   for (const route of routes.filter(route => route.startsWith('dev/'))) {
@@ -209,6 +212,8 @@ test('two-owner content matrix prevents foreign reads, forged parent-child write
   const now = new Date().toISOString(), date = '2026-01-01'
   const denied = async (work: Promise<unknown>) => assert.rejects(work, (reason: any) => reason.statusCode === 404)
   try {
+    // Hosted requests only read the deployment-owned billing projection.
+    await syncBillingRuntimeProjection()
     for (const userId of ['a', 'b']) {
       await db.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,'active',0,?,?)`, args: [userId, now, now] })
       await upsertDayEntry(userId, date, { text: `${userId} PRIVATE JOURNAL`, journalEntry: `${userId} PRIVATE BODY` })
@@ -481,6 +486,13 @@ test('installed PostHog identify links the anonymous ID and late failures cannot
 
 test('runtime event contracts reject enriched private values and arbitrary identify properties', () => {
   const canary = 'PRIVATE-CONTENT-https://example.test/journal/2026-09-13'
+  for (const reason of ['cancelled', 'pending', 'account_mismatch', 'failed']) {
+    assert.equal(sanitizePostHogCapture({
+      event: 'purchase_failed', properties: {
+        distinct_id: '22222222-2222-4222-8222-222222222222', reason
+      }
+    })?.properties.reason, reason)
+  }
   const eventPayload = sanitizePostHogCapture({
     event: 'life_setup_extraction_result',
     properties: {

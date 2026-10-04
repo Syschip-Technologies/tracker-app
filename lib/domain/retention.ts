@@ -1,12 +1,16 @@
-import { CalendarDate, Time, fromDate, toCalendarDateTime, toZoned } from '@internationalized/date'
+import { CalendarDate, Time, fromDate, parseDate, toCalendarDateTime, toZoned } from '@internationalized/date'
 import { z } from 'zod'
-import { parseCalendarDateKey } from './weeklyReview'
 
 export const RETENTION_ACTION_KINDS = ['journal', 'habit', 'story', 'media'] as const
 export const RETENTION_REACTIVATION_STAGES = [3, 7] as const
 
 export const retentionActionKindSchema = z.enum(RETENTION_ACTION_KINDS)
 export type RetentionActionKind = z.infer<typeof retentionActionKindSchema>
+
+function parseCalendarDateKey(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  try { return parseDate(value) } catch { return null }
+}
 
 export function reactivationOccurrenceKey(userId: string, generation: number, stage: 3 | 7) {
   return `reactivation:${userId}:${generation}:day-${stage}`

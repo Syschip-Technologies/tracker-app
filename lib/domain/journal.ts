@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+export function semanticJournalPlainText(value: string | null | undefined) {
+  return String(value ?? '')
+    .replace(/<\s*br\s*\/?>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(?:nbsp|#160);/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
 
 export const JOURNAL_PRESET_SWATCH_VALUES = [

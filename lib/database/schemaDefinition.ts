@@ -703,10 +703,10 @@ export const expectedSchema = {
     createSql: `CREATE TABLE reminder_schedules (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL,
-      kind TEXT NOT NULL CHECK (kind IN ('checkin','weekly_reflection','custom','habit','resurfacing')),
+      kind TEXT NOT NULL CHECK (kind IN ('checkin','custom','habit','resurfacing')),
       habit_id TEXT,
       title TEXT,
-      destination TEXT NOT NULL DEFAULT 'home' CHECK (destination IN ('home','journal','habits','story','review')),
+      destination TEXT NOT NULL DEFAULT 'home' CHECK (destination IN ('home','journal','habits','story')),
       time TEXT NOT NULL,
       days_of_week TEXT NOT NULL,
       timezone TEXT NOT NULL,
@@ -732,7 +732,7 @@ export const expectedSchema = {
       schedule_id TEXT,
       schedule_revision INTEGER,
       user_id TEXT NOT NULL,
-      kind TEXT NOT NULL CHECK (kind IN ('checkin','weekly_reflection','custom','habit','resurfacing','reactivation')),
+      kind TEXT NOT NULL CHECK (kind IN ('checkin','custom','habit','resurfacing','reactivation')),
       local_day TEXT NOT NULL,
       resurfacing_key TEXT,
       category_ref TEXT,
@@ -780,30 +780,11 @@ export const expectedSchema = {
       CHECK (today_surface=0 OR foreground=1)
     )`
   },
-  retention_activity_days: {
-    columns: ['user_id','local_date','action_kind','occurred_at'],
-    createSql: `CREATE TABLE retention_activity_days (
-      user_id TEXT NOT NULL, local_date TEXT NOT NULL,
-      action_kind TEXT NOT NULL CHECK (action_kind IN ('journal','habit','story','media')),
-      occurred_at TEXT NOT NULL, PRIMARY KEY (user_id,local_date,action_kind)
-    )`
-  },
-  weekly_reviews: {
-    columns: ['user_id','week_start','week_end_exclusive','timezone','viewed_at','note','selected_source_kind','selected_source_id','reflection_revision','created_at','updated_at'],
-    createSql: `CREATE TABLE weekly_reviews (
-      user_id TEXT NOT NULL, week_start TEXT NOT NULL, week_end_exclusive TEXT NOT NULL, timezone TEXT NOT NULL,
-      viewed_at TEXT, note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 1000),
-      selected_source_kind TEXT CHECK (selected_source_kind IS NULL OR selected_source_kind IN ('journal-day','story-event','story-phase','habit-achievement')),
-      selected_source_id TEXT, reflection_revision INTEGER NOT NULL DEFAULT 1 CHECK (reflection_revision > 0),
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id,week_start),
-      CHECK ((selected_source_kind IS NULL) = (selected_source_id IS NULL))
-    )`
-  },
   retention_source_exposures: {
     columns: ['user_id','source_identity','surface','exposed_on','exposed_at'],
     createSql: `CREATE TABLE retention_source_exposures (
       user_id TEXT NOT NULL, source_identity TEXT NOT NULL,
-      surface TEXT NOT NULL CHECK (surface IN ('home','review','notification')),
+      surface TEXT NOT NULL CHECK (surface IN ('home','notification')),
       exposed_on TEXT NOT NULL, exposed_at TEXT NOT NULL, PRIMARY KEY (user_id,source_identity,surface)
     )`
   },
@@ -1015,8 +996,8 @@ const accountProducerInsertGuardTables = [
   'reminder_delivery_outbox', 'story_ingestion_drafts', 'story_ingestion_attempts',
   'story_event_media_drafts', 'story_mutation_versions', 'story_commit_guards',
   'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen', 'home_resurfacing_suppressions',
-  'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents', 'retention_activity_days',
-  'weekly_reviews', 'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
+  'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents',
+  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
 ] as const;
 
 const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
@@ -1030,7 +1011,7 @@ const accountProducerUpdateGuardTables = [
   'story_ingestion_drafts', 'story_event_media_drafts', 'story_mutation_versions',
   'home_resurfacing_daily_cache', 'home_resurfacing_seen', 'home_resurfacing_suppressions', 'retention_activity_state',
   'retention_activity_intents',
-  'retention_activity_days', 'weekly_reviews', 'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
+  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
 ] as const;
 
 const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table) => (
@@ -1282,9 +1263,6 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_occurrence_owner ON reminder_delivery_outbox(user_id, id)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_due ON retention_activity_state(next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_intents_due ON retention_activity_intents(next_attempt_at,lease_expires_at,created_at)`,
-  `CREATE INDEX IF NOT EXISTS idx_retention_activity_days_user_date ON retention_activity_days(user_id, local_date)`,
-  `CREATE INDEX IF NOT EXISTS idx_retention_activity_days_cleanup ON retention_activity_days(occurred_at)`,
-  `CREATE INDEX IF NOT EXISTS idx_weekly_reviews_user_date ON weekly_reviews(user_id, week_start)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_recent ON retention_source_exposures(user_id, exposed_on)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_cleanup ON retention_source_exposures(exposed_at)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_date ON home_resurfacing_suppressions(user_id,for_date)`,
@@ -1615,16 +1593,15 @@ export const expectedTriggersAndIndexes: string[] = [
    BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
   `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_revision_delete AFTER DELETE ON reminder_schedules
    BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=OLD.user_id; END`,
-  `CREATE TRIGGER IF NOT EXISTS weekly_reviews_account_revision_insert AFTER INSERT ON weekly_reviews
-   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
-  `CREATE TRIGGER IF NOT EXISTS weekly_reviews_account_revision_update AFTER UPDATE OF note,selected_source_kind,selected_source_id ON weekly_reviews
-   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
   ...accountRevisionTriggers,
   ...accountProducerInsertGuards,
   ...accountProducerUpdateGuards
 ];
 
 export const dropStatements = [
+  // Retired tables still need cleanup when resetting a pre-removal development database.
+  'DROP TABLE IF EXISTS weekly_reviews',
+  'DROP TABLE IF EXISTS retention_activity_days',
   'DROP TABLE IF EXISTS analytics_erasure_handoffs',
   'DROP TABLE IF EXISTS account_analytics_measurement',
   'DROP TABLE IF EXISTS analytics_consent',
@@ -1639,8 +1616,6 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS account_lifecycle',
   'DROP TABLE IF EXISTS account_runtime_state',
   'DROP TABLE IF EXISTS retention_source_exposures',
-  'DROP TABLE IF EXISTS weekly_reviews',
-  'DROP TABLE IF EXISTS retention_activity_days',
   'DROP TABLE IF EXISTS retention_activity_intents',
   'DROP TABLE IF EXISTS retention_activity_state',
   'DROP TABLE IF EXISTS reminder_delivery_outbox',

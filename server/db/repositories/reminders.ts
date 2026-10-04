@@ -114,7 +114,6 @@ function normalizedDays(days: number[]): number[] {
 function defaultDestination(kind: ReminderKind): ReminderDestination {
   if (kind === 'checkin') return 'home';
   if (kind === 'habit') return 'habits';
-  if (kind === 'weekly_reflection') return 'review';
   if (kind === 'resurfacing') return 'home';
   return 'home';
 }
@@ -160,9 +159,6 @@ function assertScheduleShape(input: {
     && days.join(',') !== EVERY_DAY.join(',')) {
     throw createError({ statusCode: 400, statusMessage: 'Check-in and resurfacing schedules run every day.' });
   }
-  if (input.kind === 'weekly_reflection' && days.length !== 1) {
-    throw createError({ statusCode: 400, statusMessage: 'Weekly reflection uses exactly one weekday.' });
-  }
   if (input.kind === 'habit' && !input.habitId) {
     throw createError({ statusCode: 400, statusMessage: 'Choose an active habit for this reminder.' });
   }
@@ -182,13 +178,10 @@ function assertScheduleShape(input: {
   if (input.kind === 'checkin' && input.destination !== 'home') {
     throw createError({ statusCode: 400, statusMessage: 'Daily check-ins open Today.' });
   }
-  if (input.kind === 'weekly_reflection' && input.destination !== 'review') {
-    throw createError({ statusCode: 400, statusMessage: 'Weekly Review reminders open Weekly Review.' });
-  }
 }
 
 function isAdvanced(kind: ReminderKind) {
-  return kind === 'weekly_reflection' || kind === 'custom' || kind === 'habit';
+  return kind === 'custom' || kind === 'habit';
 }
 
 function quotaError(plan: PlanId, kind: ReminderKind, used: number): never {

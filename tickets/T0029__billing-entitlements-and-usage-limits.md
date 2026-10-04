@@ -8,7 +8,9 @@ Planning baseline: root after merge 3337b4efb; inspected 2026-09-07.
 
 Deliver Free and Pro across web, iOS, and Android. Paddle handles web billing; Apple and Google handle native purchases; RevenueCat normalizes all purchases into the same `pro` entitlement for the same All My Days account. Annual is the default paid option. Viewing, editing, deleting, and exporting existing personal history never require an active subscription.
 
-Commercial decisions retained: Free $0; Pro $7.99/month or $49.99/year in the USD base market; Free limits of 3 active habits, 8 combined memories/phases, and 250 MB media; Pro includes 10 GB and removes ordinary personal-use habit/story limits. Text journaling and the existing resurfacing experience remain free. No additional paid tiers, storage add-ons, or lifetime plan.
+Commercial decisions retained: Free $0; Pro $7.99/month or $49.99/year in the USD base market; Free limits of 3 active habits, 8 combined memories/phases, and 250 MB media; Pro includes 20 GB and removes ordinary personal-use habit/story limits. Text journaling and the existing resurfacing experience remain free. No additional paid tiers, storage add-ons, or lifetime plan.
+
+2026-10-02 scope update: Pro storage increased from 10 GB to 20 GB by explicit user direction; Free and other allowances remain unchanged. See [storage policy and rollout](../docs/billing-storage-policy.md).
 
 Resolved details:
 
@@ -92,7 +94,7 @@ One versioned, validated configuration owns plan limits. Persist its enforcement
 | Text journal/summary, status/tag use | Unlimited under existing request safety limits | Same |
 | Active habits | 3 | 200 internal safety cap; market as unlimited for normal personal use |
 | Combined Life Story memories/events + phases | 8 persisted items | 5,000 internal safety cap; same marketing qualification |
-| Stored media | 250,000,000 bytes (250 MB) | 10,000,000,000 bytes (10 GB) |
+| Stored media | 250,000,000 bytes (250 MB) | 20,000,000,000 bytes (20 GB) |
 | Recurring check-in | One every-day schedule, user-selected time | Up to 5 account schedules total, including check-ins, weekly reflection and custom weekday schedules |
 | Per-habit reminder | None | One enabled schedule per unarchived habit; up to 20 enabled per-habit schedules total |
 | Automatic meaningful resurfacing notification | Included, opt-in, conservative volume | Same algorithm and volume |
@@ -272,7 +274,7 @@ Paywall content/order:
 
 1. Compact title `All My Days Pro`, followed by one sentence about keeping a fuller personal history.
 2. Annual and monthly options; annual preselected, monthly equally legible and clearly selectable. Show localized total price and renewal period; trial duration/eligibility and what happens afterward remain visible with the purchase action.
-3. Short benefit list: more habits and Story items, 10 GB media, flexible reminders. Don't advertise journaling, reading/exporting history or basic resurfacing as Pro exclusives. State Free's actual fallback allowances through an accessible secondary details section.
+3. Short benefit list: more habits and Story items, 20 GB media, flexible reminders. Don't advertise journaling, reading/exporting history or basic resurfacing as Pro exclusives. State Free's actual fallback allowances through an accessible secondary details section.
 4. Primary action names the actual offer (`Start free trial` only when eligible; otherwise `Subscribe`). Easy-to-find secondary `Continue with Free` on acquisition offers; contextual limit offers use `Not now`/close and return to the preserved editor. Include Restore on native, source-aware management for existing subscribers, Terms and Privacy links. No fake countdown, prechecked unrelated consent or obscured cancellation.
 
 Placement/activation:

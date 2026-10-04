@@ -58,16 +58,14 @@ export async function reserveReminderSubmission(id: string, leaseToken: string, 
             AND higher.next_attempt_at <= ? AND higher.due_utc <= ? AND higher.expires_at > ?
             AND CASE
               WHEN higher.kind IN ('habit','custom') THEN 0
-              WHEN higher.kind='weekly_reflection' THEN 1
-              WHEN higher.kind='checkin' THEN 2
-              WHEN higher.kind='resurfacing' THEN 3
-              ELSE 4 END
+              WHEN higher.kind='checkin' THEN 1
+              WHEN higher.kind='resurfacing' THEN 2
+              ELSE 3 END
               < CASE
                 WHEN reminder_delivery_outbox.kind IN ('habit','custom') THEN 0
-                WHEN reminder_delivery_outbox.kind='weekly_reflection' THEN 1
-                WHEN reminder_delivery_outbox.kind='checkin' THEN 2
-                WHEN reminder_delivery_outbox.kind='resurfacing' THEN 3
-                ELSE 4 END)
+                WHEN reminder_delivery_outbox.kind='checkin' THEN 1
+                WHEN reminder_delivery_outbox.kind='resurfacing' THEN 2
+                ELSE 3 END)
         AND (SELECT count(*) FROM reminder_delivery_outbox other
           WHERE other.user_id=reminder_delivery_outbox.user_id
             AND other.submitted_at >= ? AND other.submitted_at < ?) < 3
