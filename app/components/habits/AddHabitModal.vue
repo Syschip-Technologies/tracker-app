@@ -542,7 +542,7 @@ const isDirty = computed(() => (
 const configChangeRequiresScope = computed(() => (
   isEditMode.value && currentConfigSignature.value !== initialConfigSignature.value
 ));
-const primaryButtonLabel = computed(() => reminderEditor.savedHabit.value ? 'Retry save' : isEditMode.value ? 'Save Changes' : 'Create Habit');
+const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Habit');
 
 const scopeSelectorVisible = computed(() => isEditMode.value && hasEntries.value && configChangeRequiresScope.value);
 
@@ -1777,7 +1777,7 @@ onMounted(() => {
                   </UFormField>
                 </div>
 
-                <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
+                <div class="rounded-md bg-elevated p-5 ring-1 ring-default">
                   <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
                 </div>
 
@@ -1841,11 +1841,11 @@ onMounted(() => {
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
-                    <!-- Apply changes (when applicable) -->
+                    <!-- Reminder -->
                     <button type="button" class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset" @click="goToStep(4)">
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Reminder</span>
-                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted break-words">{{ reminderEditor.summary.value }}</span>
-                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed" />
+                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ reminderEditor.summary.value }}</span>
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
                     <button

@@ -29,6 +29,8 @@ import {
   resolveSharedDeletionProviderIdentity, retryAccountDeletionJob, setAccountDeletionRevenueCatDeleterForTesting
 } from '../server/utils/accountDeletionJobs';
 import { chooseMultipartPartSize, processAccountExportJobs, processOneAccountExportJob } from '../server/utils/accountExportJobs';
+import { runScheduledMinute } from '../server/utils/scheduledWork';
+import { scheduledWorkFailureDiagnostic } from '../server/utils/scheduledWorkFailure';
 import {
   getAccountArchiveStorage, setAccountArchiveStorageForTesting, type AccountArchiveStorage
 } from '../server/utils/accountArchiveStorage';
@@ -628,6 +630,114 @@ test('scheduled export run yields at its deadline and resumes committed progress
     await processAccountExportJobs();
     assert.equal((await state.client.execute("SELECT state FROM account_export_jobs WHERE id='budget'")).rows[0]?.state, 'ready');
   } finally { context.mock.restoreAll(); state.close(); }
+});
+
+test('export claim failures report a safe database cause and resume on the next cron', async (context) => {
+  const state = await setup();
+  const memory = memoryArchiveStorage();
+  setAccountArchiveStorageForTesting(memory.storage);
+  const logged: unknown[][] = [];
+  const db = getDb() as any;
+  const originalSelect = db.select;
+  try {
+    const now = new Date().toISOString();
+    await state.client.batch([
+      { sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+          VALUES ('u1','active',0,?,?)`, args: [now, now] },
+      { sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generated_at,created_at,updated_at)
+          VALUES ('claim-failure','u1','claim-failure','queued','snapshot',?,?,?)`, args: [now, now, now] }
+    ], 'write');
+    context.mock.method(console, 'error', (...args: unknown[]) => { logged.push(args); });
+    context.mock.method(db, 'select', (...args: unknown[]) => {
+      const builder = originalSelect.apply(db, args);
+      const originalFrom = builder.from.bind(builder);
+      builder.from = (table: unknown) => {
+        if (table === schema.accountExportJobs) {
+          throw new Error('Failed query SELECT private_content WHERE user=private-canary', {
+            cause: new Error('D1_ERROR: transient provider failure private-canary')
+          });
+        }
+        return originalFrom(table);
+      };
+      return builder;
+    });
+    await runScheduledMinute();
+    const exportLogs = logged.filter(args => (args[1] as any)?.task === 'exports');
+    assert.deepEqual(exportLogs, [[
+      '[scheduled-work] task_failed', { task: 'exports', stage: 'claim', reason: 'database_failure' }
+    ]]);
+    assert.doesNotMatch(JSON.stringify(logged), /private-canary|SELECT|private_content/);
+    const pending = (await state.client.execute(
+      "SELECT state,attempts,lease_token FROM account_export_jobs WHERE id='claim-failure'"
+    )).rows[0]!;
+    assert.deepEqual([pending.state, pending.attempts, pending.lease_token], ['queued', 0, null]);
+    context.mock.restoreAll();
+    await runScheduledMinute();
+    assert.equal((await state.client.execute(
+      "SELECT state FROM account_export_jobs WHERE id='claim-failure'"
+    )).rows[0]?.state, 'ready');
+  } finally { context.mock.restoreAll(); state.close(); }
+});
+
+test('a failed export failure-checkpoint preserves both safe causes and lease recovery', async (context) => {
+  const state = await setup();
+  const memory = memoryArchiveStorage();
+  const db = getDb() as any;
+  const originalUpdate = db.update;
+  setAccountArchiveStorageForTesting({
+    ...memory.storage,
+    async put() { throw new Error('archive_storage_timeout:put private-canary'); }
+  });
+  try {
+    const now = new Date().toISOString();
+    await state.client.batch([
+      { sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+          VALUES ('u1','active',0,?,?)`, args: [now, now] },
+      { sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generated_at,created_at,updated_at)
+          VALUES ('checkpoint-failure','u1','checkpoint-failure','queued','snapshot',?,?,?)`, args: [now, now, now] }
+    ], 'write');
+    context.mock.method(db, 'update', (...args: unknown[]) => {
+      const builder = originalUpdate.apply(db, args);
+      if (args[0] !== schema.accountExportJobs) return builder;
+      const originalSet = builder.set.bind(builder);
+      builder.set = (values: Record<string, unknown>) => {
+        const query = originalSet(values);
+        if ('attempts' in values) {
+          query.run = async () => { throw new Error('D1_ERROR: checkpoint failure private-canary'); };
+        }
+        return query;
+      };
+      return builder;
+    });
+    await assert.rejects(processOneAccountExportJob(), (error: unknown) => {
+      const diagnostic = scheduledWorkFailureDiagnostic(error);
+      assert.deepEqual(diagnostic, {
+        stage: 'failure_checkpoint', reason: 'database_failure', workStage: 'process', workReason: 'storage_timeout'
+      });
+      assert.doesNotMatch(JSON.stringify(diagnostic), /private-canary/);
+      return true;
+    });
+    const pending = (await state.client.execute(
+      "SELECT state,attempts,lease_token FROM account_export_jobs WHERE id='checkpoint-failure'"
+    )).rows[0]!;
+    assert.equal(pending.state, 'preparing');
+    assert.equal(pending.attempts, 0);
+    assert.ok(pending.lease_token, 'failed checkpoint must not pretend that its lease was released');
+    context.mock.restoreAll();
+    setAccountArchiveStorageForTesting(memory.storage);
+    await state.client.execute("UPDATE account_export_jobs SET lease_expires_at='2026-01-01' WHERE id='checkpoint-failure'");
+    await processAccountExportJobs();
+    assert.equal((await state.client.execute(
+      "SELECT state FROM account_export_jobs WHERE id='checkpoint-failure'"
+    )).rows[0]?.state, 'ready');
+  } finally { context.mock.restoreAll(); state.close(); }
+});
+
+test('scheduled failure diagnostics omit unknown private errors and bound cyclic causes', () => {
+  const privateError = new Error('private-canary: journal text and token');
+  (privateError as any).cause = privateError;
+  assert.deepEqual(scheduledWorkFailureDiagnostic(privateError), { reason: 'unexpected_failure' });
+  assert.deepEqual(scheduledWorkFailureDiagnostic('private-canary'), { reason: 'unexpected_failure' });
 });
 
 test('native R2 multipart upload uses a fixed-length stream without staging the part', async () => {

@@ -808,7 +808,7 @@ async function saveHabit() {
             <div class="mobile-habit-review__row"><dt>Goal</dt><dd>{{ trackingSummary }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Blank days</dt><dd>{{ reviewBlankDays }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Schedule</dt><dd>{{ reviewSchedule }}</dd></div>
-            <div class="mobile-habit-review__row"><dt>Reminder</dt><dd><UButton color="neutral" variant="link" class="min-h-11 whitespace-normal text-left" :label="reminderEditor.summary.value" aria-label="Edit habit reminder" @click="goToStep(4)" /></dd></div>
+            <div class="mobile-habit-review__row"><dt>Reminder</dt><dd>{{ reminderEditor.summary.value }}</dd></div>
           </dl>
         </div>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
@@ -819,7 +819,7 @@ async function saveHabit() {
       <div class="flex min-h-11 items-center gap-3">
         <UButton color="neutral" variant="soft" size="md" square icon="i-lucide-chevron-left" aria-label="Previous step" class="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center !gap-0 !p-0 rounded-full" :ui="{ leadingIcon: 'size-[18px] m-0' }" :disabled="step === 1 || saving" @click="back" />
         <UButton v-if="step < 5" color="primary" variant="solid" size="md" trailing-icon="i-lucide-chevron-right" label="Next" class="ml-auto h-11 min-h-11 min-w-[7.5rem] justify-center rounded-full px-5 font-bold" @click="next" />
-        <UButton v-else color="primary" variant="solid" size="md" icon="i-lucide-check" :label="reminderEditor.savedHabit.value ? 'Retry save' : isEditMode ? 'Save Changes' : 'Create Habit'" class="ml-auto min-h-11 min-w-[9rem] justify-center rounded-full px-5 font-bold" :loading="saving" @click="saveHabit" />
+        <UButton v-else color="primary" variant="solid" size="md" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="ml-auto h-11 min-h-11 min-w-[9rem] justify-center rounded-full px-5 font-bold" :loading="saving" @click="saveHabit" />
       </div>
     </template>
   </MobileFullscreenSurface>

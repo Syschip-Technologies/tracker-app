@@ -15,6 +15,7 @@ import {
   finalizedCrc32, zipCentralRecord, zipFooter, zipLocalHeader, zipPathBytes, type ZipStoreEntry
 } from '~~/lib/archive/zipStore';
 import { getAccountArchiveStorage, type ArchiveUploadedPart } from './accountArchiveStorage';
+import { ScheduledWorkFailure } from './scheduledWorkFailure';
 
 const encoder = new TextEncoder();
 const LEASE_MS = 10 * 60 * 1000;
@@ -1104,8 +1105,11 @@ async function scheduleLegacyAttemptReset(job: ExportJob) {
 }
 
 export async function processOneAccountExportJob(options: { deadline?: number } = {}) {
-  const job = await claimOneExportJob();
+  let job: ExportJob | null;
+  try { job = await claimOneExportJob(); }
+  catch (error) { throw new ScheduledWorkFailure('claim', error); }
   if (!job) return { processed: false };
+  let workStage: 'process' | 'release' = 'process';
   try {
     if (await scheduleLegacyAttemptReset(job)) {
       // A later lease performs exact cleanup before starting a compatible generation.
@@ -1122,6 +1126,7 @@ export async function processOneAccountExportJob(options: { deadline?: number } 
     } else if (job.phase === 'finalize') {
       await processFinalize(job);
     }
+    workStage = 'release';
     const releasedAt = nowIso();
     await getDb().update(accountExportJobs).set({
       leaseToken: null, leaseExpiresAt: null, nextAttemptAt: releasedAt, updatedAt: releasedAt
@@ -1129,16 +1134,20 @@ export async function processOneAccountExportJob(options: { deadline?: number } 
       .where(and(eq(accountExportJobs.id, job.id), eq(accountExportJobs.leaseToken, job.leaseToken!))).run();
     return { processed: true, jobId: job.id };
   } catch (error) {
-    if (job.state === 'ready') {
-      await getDb().update(accountExportJobs).set({
-        attempts: job.attempts + 1, errorCode: 'scratch_cleanup_pending',
-        nextAttemptAt: new Date(Date.now() + 60_000).toISOString(),
-        leaseToken: null, leaseExpiresAt: null, updatedAt: nowIso()
-      }).where(and(eq(accountExportJobs.id, job.id), eq(accountExportJobs.leaseToken, job.leaseToken!))).run();
+    try {
+      if (job.state === 'ready') {
+        await getDb().update(accountExportJobs).set({
+          attempts: job.attempts + 1, errorCode: 'scratch_cleanup_pending',
+          nextAttemptAt: new Date(Date.now() + 60_000).toISOString(),
+          leaseToken: null, leaseExpiresAt: null, updatedAt: nowIso()
+        }).where(and(eq(accountExportJobs.id, job.id), eq(accountExportJobs.leaseToken, job.leaseToken!))).run();
+        return { processed: true, jobId: job.id, failed: true };
+      }
+      await handleFailure(job, error);
       return { processed: true, jobId: job.id, failed: true };
+    } catch (checkpointError) {
+      throw new ScheduledWorkFailure('failure_checkpoint', checkpointError, { stage: workStage, error });
     }
-    await handleFailure(job, error);
-    return { processed: true, jobId: job.id, failed: true };
   }
 }
 
