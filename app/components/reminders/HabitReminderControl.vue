@@ -4,104 +4,146 @@ import type { useHabitReminderEditor } from '~/composables/useHabitReminderEdito
 const props = defineProps<{ editor: ReturnType<typeof useHabitReminderEditor>; disabled?: boolean }>()
 const { isNative, useMobileShell } = useMobileShellRuntime()
 const headingId = useId()
-const { content: settingsContent } = useMobileFloatingContent({ mobile: useMobileShell, align: 'start', sideOffset: 6 })
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const weekdayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 // Access the editor's refs directly to avoid false vue/no-mutating-props warnings on ref.value writes.
 const editor = computed(() => props.editor)
 function toggleDay(day: number) {
   const days = editor.value.daysOfWeek.value
-  editor.value.daysOfWeek.value = days.includes(day) ? days.filter(value => value !== day) : [...days, day].sort()
+  if (days.includes(day)) {
+    if (days.length > 1) {
+      editor.value.daysOfWeek.value = days.filter(value => value !== day)
+    }
+  } else {
+    editor.value.daysOfWeek.value = [...days, day].sort()
+  }
 }
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="min-w-0 space-y-3">
+  <section :aria-labelledby="headingId" class="min-w-0 space-y-4">
     <div class="flex items-center justify-between gap-3">
-      <h3 :id="headingId" class="font-display text-base font-semibold text-highlighted">Reminder</h3>
+      <div class="flex items-center gap-2.5">
+        <div class="grid size-8 place-items-center rounded-lg border border-default/70 bg-default/60 text-highlighted shadow-2xs">
+          <UIcon name="i-lucide-bell" class="size-4 text-primary" />
+        </div>
+        <div>
+          <h3 :id="headingId" class="font-display text-base font-semibold leading-tight text-highlighted">Reminder</h3>
+          <p class="text-xs text-muted">Daily or recurring push notifications</p>
+        </div>
+      </div>
       <USwitch
         v-model="editor.enabled.value"
         :disabled="disabled || editor.loading.value || !editor.ready.value"
+        :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
         aria-label="Enable habit reminder"
         class="shrink-0"
       />
     </div>
 
     <template v-if="editor.loading.value">
-      <USkeleton class="h-8 w-full rounded" />
+      <USkeleton class="h-24 w-full rounded-lg" />
     </template>
 
     <!-- Load error / not ready -->
     <template v-else-if="!editor.ready.value">
-      <p role="alert" class="text-sm text-error">{{ editor.error.value || 'Reminder unavailable.' }}</p>
-      <UButton label="Reload" color="neutral" variant="soft" :disabled="disabled" @click="editor.reload()" />
+      <div class="flex items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+        <p role="alert">{{ editor.error.value || 'Reminder unavailable.' }}</p>
+        <AppButton tone="secondary" size="xs" :disabled="disabled" @click="editor.reload()">Reload</AppButton>
+      </div>
     </template>
 
     <!-- Ready -->
     <template v-else>
-      <template v-if="editor.enabled.value">
-        <div class="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-3">
-          <UFormField label="Time" hint="08:00–21:59" :error="editor.timeError.value || undefined" class="min-w-0 max-w-full">
-            <UInput v-model="editor.time.value" type="time" min="08:00" max="21:59" aria-label="Habit reminder time" :disabled="disabled" :ui="{ base: useMobileShell ? 'min-h-11' : undefined }" />
-          </UFormField>
+      <div v-if="editor.enabled.value" class="space-y-4 pt-1">
+        <!-- Uses the account's selected time zone. -->
+        <div>
+          <div class="rounded-lg border border-default/70 bg-default/40 p-3 transition-colors focus-within:border-primary/50">
+            <div class="flex items-center justify-between gap-2 pb-1.5">
+              <label for="habit-reminder-time-input" class="text-xs font-semibold text-highlighted">Local time</label>
+              <span class="text-[11px] font-medium text-dimmed">08:00–21:59</span>
+            </div>
+            <UInput
+              id="habit-reminder-time-input"
+              v-model="editor.time.value"
+              type="time"
+              min="08:00"
+              max="21:59"
+              aria-label="Habit reminder time"
+              :disabled="disabled"
+              variant="none"
+              class="w-full bg-transparent p-0 font-medium text-highlighted"
+              :ui="{ base: useMobileShell ? 'min-h-10' : undefined }"
+            />
+            <p v-if="editor.timeError.value" class="mt-1.5 text-xs text-error">{{ editor.timeError.value }}</p>
+          </div>
 
-          <UFormField label="Time zone" class="min-w-0 max-w-full">
-            <UPopover :content="settingsContent">
-              <UButton
-                :label="editor.timezone.value"
-                trailing-icon="i-lucide-chevron-down"
-                aria-label="Change account time zone"
-                color="neutral" variant="link" size="sm"
-                class="max-w-full whitespace-normal px-0"
-                :class="useMobileShell ? 'min-h-11' : undefined"
-                :ui="{ label: 'min-w-0 text-left [overflow-wrap:anywhere]' }"
-                :disabled="disabled || editor.permissionPending.value"
-              />
-              <template #content>
-                <div class="max-w-[calc(100vw-2rem)] space-y-3 p-4">
-                  <p class="text-sm text-muted">Applies to all reminders.</p>
-                  <ReminderTimeZoneControl @changed="editor.refreshAfterAccountChange()" />
-                </div>
-              </template>
-            </UPopover>
-          </UFormField>
         </div>
 
+        <!-- Days of Week (Matching OptionsModal RemindersSettingsCard button style) -->
         <fieldset :disabled="disabled" class="space-y-2">
-          <legend class="text-sm font-medium text-highlighted">Days</legend>
-          <div class="flex flex-wrap gap-1.5">
-            <UButton
-              v-for="(day, index) in weekdays"
-              :key="day"
-              size="sm"
-              :label="day.slice(0, 3)"
-              :aria-label="day"
-              :aria-pressed="editor.daysOfWeek.value.includes(index)"
-              color="neutral"
-              :class="useMobileShell ? 'min-h-11 min-w-11 justify-center' : undefined"
-              :variant="editor.daysOfWeek.value.includes(index) ? 'soft' : 'outline'"
-              @click="toggleDay(index)"
-            />
+          <div class="flex items-center justify-between">
+            <legend class="text-xs font-semibold text-highlighted">Days</legend>
+            <span class="text-[11px] text-muted">
+              {{ editor.daysOfWeek.value.length === 7 ? 'Every day' : `${editor.daysOfWeek.value.length} days selected` }}
+            </span>
           </div>
-          <p v-if="editor.daysError.value" role="alert" class="text-sm text-error">{{ editor.daysError.value }}</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="(label, day) in weekdayLabels"
+              :key="day"
+              type="button"
+              class="size-9 rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              :class="editor.daysOfWeek.value.includes(day)
+                ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-xs font-bold'
+                : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
+              :aria-label="weekdays[day]"
+              :aria-pressed="editor.daysOfWeek.value.includes(day)"
+              @click="toggleDay(day)"
+            >
+              {{ label }}
+            </button>
+          </div>
+          <p v-if="editor.daysError.value" role="alert" class="text-xs text-error">{{ editor.daysError.value }}</p>
         </fieldset>
 
-        <p v-if="!isNative" class="text-sm text-muted">Notifications are mobile-only. Install the iOS or Android app to receive them.</p>
-
-        <!-- Notification permission — only shown when delivery is not yet fully enabled -->
-        <div v-if="!editor.deliveryOptIn.value || editor.permissionPending.value || editor.permissionMessage.value" class="space-y-2">
-          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <UButton label="Allow notifications" size="sm" color="neutral" variant="soft" :class="useMobileShell ? 'min-h-11' : undefined" :loading="editor.permissionPending.value" :disabled="disabled" @click="editor.allowNotifications()" />
-            <p v-if="!editor.deliveryOptIn.value" class="text-sm text-muted">Enables delivery for all reminders.</p>
-          </div>
-          <p v-if="editor.permissionMessage.value" role="status" class="text-xs text-muted">{{ editor.permissionMessage.value }}</p>
+        <!-- Platform notice & Delivery Permission Card -->
+        <div v-if="!isNative" class="flex items-center gap-2 rounded-lg border border-default/60 bg-default/30 px-3 py-2 text-xs text-muted">
+          <UIcon name="i-lucide-info" class="size-4 shrink-0 text-dimmed" />
+          <span>Notifications are mobile-only. Install the iOS or Android app to receive them.</span>
         </div>
-      </template>
+
+        <!-- Notification permission card -->
+        <div
+          v-if="!editor.deliveryOptIn.value || editor.permissionPending.value || editor.permissionMessage.value"
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-default/70 bg-default/40 p-3"
+        >
+          <div class="min-w-0 space-y-0.5">
+            <p class="text-xs font-semibold text-highlighted">Notification delivery</p>
+            <p class="text-xs text-muted">
+              {{ editor.permissionMessage.value || (!editor.deliveryOptIn.value ? 'Enables push delivery for all reminders across your account.' : 'Delivery active.') }}
+            </p>
+          </div>
+          <AppButton
+            tone="secondary"
+            size="xs"
+            :loading="editor.permissionPending.value"
+            :disabled="disabled"
+            class="shrink-0 self-start sm:self-center"
+            @click="editor.allowNotifications()"
+          >
+            Allow notifications
+          </AppButton>
+        </div>
+      </div>
 
       <!-- Save/conflict errors (post-load, not load errors) -->
-      <template v-if="editor.error.value">
-        <p role="alert" class="text-sm text-error">{{ editor.error.value }}</p>
-        <UButton v-if="editor.conflict.value" label="Reload reminder" color="neutral" variant="soft" :disabled="disabled" @click="editor.reload()" />
-      </template>
+      <div v-if="editor.error.value" class="flex items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 p-3 text-xs text-error">
+        <p role="alert">{{ editor.error.value }}</p>
+        <AppButton v-if="editor.conflict.value" tone="secondary" size="xs" :disabled="disabled" @click="editor.reload()">
+          Reload
+        </AppButton>
+      </div>
     </template>
   </section>
 </template>

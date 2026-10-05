@@ -1833,6 +1833,11 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   const scheduler = readFileSync(resolve(process.cwd(), 'server/utils/reminderScheduler.ts'), 'utf8')
   const analyticsIdentity = readFileSync(resolve(process.cwd(), 'app/plugins/observability-user.client.ts'), 'utf8')
   const analyticsPrompt = readFileSync(resolve(process.cwd(), 'app/components/analytics/AnalyticsConsentPrompt.vue'), 'utf8')
+  const habitReminderControl = readFileSync(resolve(process.cwd(), 'app/components/reminders/HabitReminderControl.vue'), 'utf8')
+  const habitReminderEditor = readFileSync(resolve(process.cwd(), 'app/composables/useHabitReminderEditor.ts'), 'utf8')
+
+  assert.doesNotMatch(habitReminderControl, /ReminderTimeZoneControl|Change account time zone|settingsContent/)
+  assert.match(habitReminderEditor, /const timezone = computed\(\(\) => reminders\.settings\.value\?\.timezone/)
 
   assert.match(settings, /Push notifications are received on mobile apps with notification permission/)
   assert.match(settings, /requestAndRegisterPushDevice\(\)/)
