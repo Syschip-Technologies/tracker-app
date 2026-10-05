@@ -38,7 +38,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     .filter(day => daysOfWeek.value.includes(day)))
   const timeError = computed(() => enabled.value && !validateScheduleTime(time.value, 'habit').valid
     ? 'Choose a valid reminder time.' : null)
-  const daysError = computed(() => enabled.value && habitReminderMode.value === 'selected_days' && !daysOfWeek.value.length ? 'Choose at least one reminder day.' : null)
+  const daysError = computed(() => enabled.value && !daysOfWeek.value.length ? 'Choose at least one reminder day.' : null)
   const validationError = computed(() => {
     if (permissionPending.value) return 'Finish allowing notifications before saving.'
     if (loading.value) return 'Loading this habit’s reminder…'
@@ -48,7 +48,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   })
   const summary = computed(() => !ready.value ? (loading.value ? 'Loading…' : 'Unavailable — reload')
     : !enabled.value ? 'Off'
-    : `${time.value} · ${habitReminderMode.value === 'when_due' ? 'Only when due' : daysOfWeek.value.length === 7 ? 'Every day' : orderedDays.value.map(day => weekdays[day]).join(', ')} · ${timezone.value}${deliveryOptIn.value ? '' : ' · Delivery off'}`)
+    : `${time.value} · ${daysOfWeek.value.length === 7 ? 'Every day' : orderedDays.value.map(day => weekdays[day]).join(', ')}${habitReminderMode.value === 'when_due' ? ' · Only when due' : ''} · ${timezone.value}${deliveryOptIn.value ? '' : ' · Delivery off'}`)
 
   function reset() {
     generation += 1

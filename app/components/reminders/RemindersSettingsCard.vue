@@ -8,7 +8,7 @@ const reminders = useReminders()
 const billing = useBilling()
 const habitsApi = useHabitsApi()
 const native = useNativeCapabilities()
-const { useMobileShell } = useMobileShellRuntime()
+const { isNative, useMobileShell } = useMobileShellRuntime()
 const { weekStartsOn } = useUserPreferences()
 const toast = useToast()
 const billingPaywall = useBillingPaywall()
@@ -37,14 +37,6 @@ const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   return !occupied || occupied.id === editingSchedule.value?.id
 }))
 const formTimeValidation = computed(() => validateScheduleTime(formTime.value, formKind.value))
-const reminderGoal = computed(() => {
-  const config = activeHabits.value.find(habit => habit.id === formHabitId.value)?.currentConfig
-  if (!config) return undefined
-  return { trackingMode: config.trackingMode, direction: config.direction,
-    oncePerDay: config.boolean?.oncePerDay,
-    unit: config.trackingMode === 'boolean' ? config.boolean?.unit : config.measured?.cadenceUnit,
-    interval: config.trackingMode === 'boolean' ? config.boolean?.interval : config.measured?.cadenceInterval }
-})
 const immutableDays = computed(() => formKind.value === 'checkin' || formKind.value === 'resurfacing')
 const canSave = computed(() => formTimeValidation.value.valid
   && formDays.value.length > 0
@@ -60,10 +52,11 @@ const scheduleName = (schedule: ReminderSchedule) => {
   return 'Custom reminder'
 }
 
-const daysLabel = (schedule: ReminderSchedule) => schedule.kind === 'habit' && schedule.habitReminderMode === 'when_due'
-  ? 'Only when due' : schedule.daysOfWeek.length === 7
-  ? 'Every day'
-  : weekdayOrder.value.filter(day => schedule.daysOfWeek.includes(day)).map(day => weekdays[day].slice(0, 3)).join(', ')
+const daysLabel = (schedule: ReminderSchedule) => {
+  const days = schedule.daysOfWeek.length === 7 ? 'Every day'
+    : weekdayOrder.value.filter(day => schedule.daysOfWeek.includes(day)).map(day => weekdays[day].slice(0, 3)).join(', ')
+  return `${days}${schedule.kind === 'habit' && schedule.habitReminderMode === 'when_due' ? ' · Only when due' : ''}`
+}
 
 onMounted(async () => {
   await Promise.allSettled([
@@ -260,6 +253,7 @@ async function setReactivationEnabled(enabled: boolean) {
 
 <template>
   <div>
+    <ReminderMobileDeliveryNotice v-if="!isNative" :delivery-opt-in="reminders.settings.value?.deliveryOptIn" />
     <!-- Allow Delivery -->
     <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
       <div class="flex items-center gap-1.5">
@@ -468,20 +462,12 @@ async function setReactivationEnabled(enabled: boolean) {
               </select>
             </div>
 
-            <HabitReminderModeControl v-if="formKind === 'habit'" v-model="formHabitReminderMode" :disabled="saving" :goal="reminderGoal" />
-
-            <div class="space-y-1.5">
-              <label for="reminder-time" class="text-xs font-semibold text-highlighted">Local time</label>
-              <UInput
-                id="reminder-time"
-                v-model="formTime"
-                type="time"
-              />
-              <p v-if="formTimeValidation.error" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
-            </div>
-
-            <fieldset v-if="formKind !== 'habit' || formHabitReminderMode === 'selected_days'" class="space-y-2">
-              <legend class="text-xs font-semibold text-highlighted">Days</legend>
+            <fieldset :disabled="saving" class="space-y-2">
+              <legend class="sr-only">Reminder days and time</legend>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <span class="text-xs font-semibold text-highlighted">Days</span>
+                <ReminderTimeInput v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" />
+              </div>
               <div class="flex flex-wrap gap-1.5">
                 <button
                   v-for="day in weekdayOrder"
@@ -501,6 +487,9 @@ async function setReactivationEnabled(enabled: boolean) {
               </div>
               <p v-if="immutableDays" class="text-xs text-muted">This reminder runs every day.</p>
             </fieldset>
+
+            <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
+            <HabitReminderModeControl v-if="formKind === 'habit'" v-model="formHabitReminderMode" :disabled="saving" />
 
             <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
           </div>

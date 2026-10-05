@@ -10,6 +10,7 @@ import * as vue from 'vue'
 import * as habitDomain from '../lib/domain/habits'
 import { z } from 'zod'
 import { parse as parseSfc } from 'vue/compiler-sfc'
+import { Time } from '@internationalized/date'
 
 function deferred() {
   let resolve!: (value: any) => void
@@ -72,6 +73,38 @@ function habitReminderHarness(options: { native?: boolean } = {}) {
     failSave: (value: any) => { failSave = value }, commitBeforeFailure: () => { commitBeforeFailure = true }, failLoad: () => { failLoad = true }, deny: () => { denied = true },
     deferLoad: () => { pendingLoad = deferred(); return pendingLoad }, close: () => scope.stop() }
 }
+
+test('reminder checkbox and segmented time input round-trip their canonical drafts', () => {
+  function control(relative: string, model: ReturnType<typeof ref>, exposed: string) {
+    const source = parseSfc(readFileSync(resolve(process.cwd(), relative), 'utf8')).descriptor.scriptSetup!.content
+    const globals = { exports: {}, require: () => ({ Time }), computed,
+      defineModel: () => model, defineProps: () => ({}), useMobileShellRuntime: () => ({ useMobileShell: ref(false) }) }
+    return new Function(...Object.keys(globals), `${transpile(source)}\nreturn ${exposed};`)(...Object.values(globals))
+  }
+  const mode = ref('selected_days')
+  const checkbox = control('app/components/reminders/HabitReminderModeControl.vue', mode, 'onlyWhenDue')
+  assert.equal(checkbox.value, false)
+  checkbox.value = true
+  assert.equal(mode.value, 'when_due')
+  checkbox.value = false
+  assert.equal(mode.value, 'selected_days')
+  mode.value = 'when_due'
+  assert.equal(checkbox.value, true)
+
+  const time = ref('20:30')
+  const input = control('app/components/reminders/ReminderTimeInput.vue', time, 'value')
+  assert.equal(input.value.hour, 20)
+  assert.equal(input.value.minute, 30)
+  for (const [hour, minute, expected] of [[0, 0, '00:00'], [9, 5, '09:05'], [23, 59, '23:59']] as const) {
+    input.value = new Time(hour, minute)
+    assert.equal(time.value, expected)
+  }
+  input.value = undefined
+  assert.equal(time.value, '')
+  assert.equal(input.value, undefined)
+  time.value = 'bad'
+  assert.equal(input.value, undefined)
+})
 
 test('habit reminder drafts default off, validate time/days, and request permission only explicitly', async () => {
   const h = habitReminderHarness()
@@ -204,7 +237,10 @@ test('habit reminder modes retain weekdays, round-trip edits and participate in 
     h.editor.daysOfWeek.value = [1, 3]
     h.editor.habitReminderMode.value = 'when_due'
     assert.match(h.editor.summary.value, /Only when due/)
-    assert.doesNotMatch(h.editor.summary.value, /Mon, Wed/)
+    assert.match(h.editor.summary.value, /Mon, Wed/)
+    h.editor.daysOfWeek.value = []
+    assert.equal(h.editor.daysError.value, 'Choose at least one reminder day.')
+    h.editor.daysOfWeek.value = [1, 3]
     h.editor.habitReminderMode.value = 'selected_days'
     assert.deepEqual(h.editor.daysOfWeek.value, [1, 3])
     assert.match(h.editor.summary.value, /Mon, Wed/)

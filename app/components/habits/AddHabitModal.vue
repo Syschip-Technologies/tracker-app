@@ -1782,11 +1782,7 @@ onMounted(() => {
                 </div>
 
                 <div class="rounded-md bg-elevated p-5 ring-1 ring-default">
-                  <HabitReminderControl :editor="reminderEditor" :disabled="saving" :goal="{
-                    trackingMode, direction: goalDirection, oncePerDay: booleanOncePerDay,
-                    unit: trackingMode === 'boolean' ? frequencyUnit : measurementEveryUnit,
-                    interval: trackingMode === 'boolean' ? frequencyInterval : measurementEveryInterval
-                  }" />
+                  <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
                 </div>
 
                 <div v-if="scopeSelectorVisible" class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">

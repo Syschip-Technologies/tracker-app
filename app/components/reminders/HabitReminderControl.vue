@@ -4,7 +4,6 @@ import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
 const props = defineProps<{
   editor: ReturnType<typeof useHabitReminderEditor>; disabled?: boolean
-  goal?: { trackingMode: string; direction?: string | null; oncePerDay?: boolean; unit?: string; interval?: number }
 }>()
 const { isNative, useMobileShell } = useMobileShellRuntime()
 const { weekStartsOn } = useUserPreferences()
@@ -26,12 +25,16 @@ function toggleDay(day: number) {
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="min-w-0 space-y-4">
-    <div class="flex items-center justify-between gap-3">
-      <div>
-        <h3 :id="headingId" class="font-display text-base font-semibold leading-tight text-highlighted">Reminder</h3>
-        <p class="text-xs text-muted">Daily or recurring push notifications</p>
-      </div>
+  <section :aria-labelledby="headingId" class="min-w-0 space-y-3">
+    <div class="flex flex-wrap items-center gap-3">
+      <h3 :id="headingId" class="min-w-0 flex-1 font-display text-base font-semibold leading-tight text-highlighted">Reminder</h3>
+      <ReminderTimeInput
+        v-if="editor.ready.value && editor.enabled.value"
+        v-model="editor.time.value"
+        :disabled="disabled || editor.loading.value"
+        :invalid="Boolean(editor.timeError.value)"
+        aria-label="Habit reminder time"
+      />
       <USwitch
         v-model="editor.enabled.value"
         :disabled="disabled || editor.loading.value || !editor.ready.value"
@@ -41,12 +44,7 @@ function toggleDay(day: number) {
       />
     </div>
 
-    <p v-if="!isNative && editor.ready.value && editor.enabled.value" class="inline-flex max-w-full items-start gap-2 rounded-lg border border-default/60 bg-default/30 px-3 py-2 text-xs text-muted">
-      <UIcon name="i-lucide-info" class="mt-0.5 size-3.5 shrink-0 text-dimmed" />
-      <span class="min-w-0 break-words">
-        {{ editor.deliveryOptIn.value ? 'Receive reminders in the iOS or Android app.' : 'Enable notifications in the iOS or Android app to receive reminders.' }}
-      </span>
-    </p>
+    <ReminderMobileDeliveryNotice v-if="!isNative && editor.ready.value && editor.enabled.value" :delivery-opt-in="editor.deliveryOptIn.value" />
 
     <template v-if="editor.loading.value">
       <USkeleton class="h-24 w-full rounded-lg" />
@@ -62,33 +60,14 @@ function toggleDay(day: number) {
 
     <!-- Ready -->
     <template v-else>
-      <div v-if="editor.enabled.value" class="space-y-4 pt-1">
-        <HabitReminderModeControl v-model="editor.habitReminderMode.value" :disabled="disabled" :goal="goal" />
-        <!-- Uses the account's selected time zone. -->
-        <div>
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 transition-colors focus-within:border-primary/50">
-            <div class="flex items-center justify-between gap-2 pb-1.5">
-              <label for="habit-reminder-time-input" class="text-xs font-semibold text-highlighted">Local time</label>
-            </div>
-            <UInput
-              id="habit-reminder-time-input"
-              v-model="editor.time.value"
-              type="time"
-              aria-label="Habit reminder time"
-              :disabled="disabled"
-              variant="none"
-              class="w-full bg-transparent p-0 font-medium text-highlighted"
-              :ui="{ base: useMobileShell ? 'min-h-10' : undefined }"
-            />
-            <p v-if="editor.timeError.value" class="mt-1.5 text-xs text-error">{{ editor.timeError.value }}</p>
-          </div>
-
-        </div>
+      <div v-if="editor.enabled.value" class="space-y-3">
+        <p v-if="editor.timeError.value" role="alert" class="text-xs text-error">{{ editor.timeError.value }}</p>
 
         <!-- Days of Week (Matching OptionsModal RemindersSettingsCard button style) -->
-        <fieldset v-if="editor.habitReminderMode.value === 'selected_days'" :disabled="disabled" class="space-y-2">
+        <fieldset :disabled="disabled" class="space-y-2">
+          <legend class="sr-only">Reminder days</legend>
           <div class="flex items-center justify-between">
-            <legend class="text-xs font-semibold text-highlighted">Days</legend>
+            <span class="text-xs font-semibold text-highlighted">Days</span>
             <span class="text-[11px] text-muted">
               {{ editor.daysOfWeek.value.length === 7 ? 'Every day' : `${editor.daysOfWeek.value.length} days selected` }}
             </span>
@@ -111,6 +90,8 @@ function toggleDay(day: number) {
           </div>
           <p v-if="editor.daysError.value" role="alert" class="text-xs text-error">{{ editor.daysError.value }}</p>
         </fieldset>
+
+        <HabitReminderModeControl v-model="editor.habitReminderMode.value" :disabled="disabled" />
 
         <!-- Notification permission card -->
         <div

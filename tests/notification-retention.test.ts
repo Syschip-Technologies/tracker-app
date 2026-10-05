@@ -190,7 +190,7 @@ test('habit reminder modes cover minimums, limits, checkbox reports and all meas
   ]) assert.deepEqual(eligible(inactive, [], '2026-09-07'), [false, false])
 })
 
-test('due-only schedules recur daily, preserve weekdays, fence edits and follow account time-zone changes', async () => {
+test('the due filter preserves selected weekdays, fences edits and follows account time-zone changes', async () => {
   const db = await setup()
   try {
     const userId = 'mode-editor', now = new Date('2026-09-08T20:31:00Z')
@@ -201,13 +201,13 @@ test('due-only schedules recur daily, preserve weekdays, fence edits and follow 
     assert.equal(schedule.habitReminderMode, 'selected_days')
     const dueOnly = await updateReminderSchedule(userId, schedule.id,
       { expectedRevision: schedule.revision, habitReminderMode: 'when_due' }, { now })
-    assert.equal(dueOnly.nextDueUtc, '2026-09-09T20:30:00.000Z')
+    assert.equal(dueOnly.nextDueUtc, '2026-09-14T20:30:00.000Z')
     assert.deepEqual(dueOnly.daysOfWeek, [1])
     await assert.rejects(updateReminderSchedule(userId, schedule.id,
       { expectedRevision: schedule.revision, habitReminderMode: 'selected_days' }), /changed elsewhere/)
     await updateReminderAccountSettings(userId, { timezone: 'Asia/Kolkata' }, { now })
     const changed = (await listReminderSchedules(userId))[0]!
-    assert.equal(changed.nextDueUtc, '2026-09-09T15:00:00.000Z')
+    assert.equal(changed.nextDueUtc, '2026-09-14T15:00:00.000Z')
     assert.equal(changed.habitReminderMode, 'when_due')
     const selected = await updateReminderSchedule(userId, schedule.id,
       { expectedRevision: changed.revision, habitReminderMode: 'selected_days' }, { now })
@@ -219,15 +219,16 @@ test('due-only schedules recur daily, preserve weekdays, fence edits and follow 
   } finally { db.close() }
 })
 
-test('selected-day practice and due-only dispatch use different eligibility and daily recurrence', async () => {
+test('the due filter narrows eligibility and never sends on unselected weekdays', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
   try {
     const now = new Date('2026-09-08T20:30:00Z')
     const schedules = []
-    for (const [userId, habitReminderMode, weekly] of [
-      ['planned-weekly', 'selected_days', true], ['due-weekly', 'when_due', true], ['due-daily', 'when_due', false]
+    for (const [userId, habitReminderMode, weekly, daysOfWeek] of [
+      ['planned-weekly', 'selected_days', true, [2]], ['due-weekly', 'when_due', true, [2]],
+      ['due-daily', 'when_due', false, [2]], ['due-off-day', 'when_due', false, [1]]
     ] as const) {
       await enableAccount(db, userId)
       const habit = await createHabit(userId, { ...dailyHabit(userId), config: {
@@ -235,7 +236,7 @@ test('selected-day practice and due-only dispatch use different eligibility and 
         boolean: { count: 1, oncePerDay: false, interval: 1, unit: weekly ? 'week' : 'day' }
       } })
       schedules.push(await dueSchedule(db, userId, { kind: 'habit', habitId: habit!.id,
-        time: '20:30', daysOfWeek: habitReminderMode === 'when_due' ? [1] : [2], habitReminderMode, timezone: 'UTC' }, now))
+        time: '20:30', daysOfWeek: [...daysOfWeek], habitReminderMode, timezone: 'UTC' }, now))
     }
     const tokens: string[] = []
     setReminderSenderForTesting((async (_event: unknown, message: any) => {
@@ -245,8 +246,9 @@ test('selected-day practice and due-only dispatch use different eligibility and 
     assert.deepEqual(tokens.sort(), ['due-daily-token', 'planned-weekly-token'])
     for (const schedule of schedules.filter(row => row.habitReminderMode === 'when_due')) {
       const current = (await listReminderSchedules(schedule.userId))[0]!
-      assert.equal(current.nextDueUtc, '2026-09-09T20:30:00.000Z')
-      assert.deepEqual(current.daysOfWeek, [1])
+      assert.equal(current.nextDueUtc, schedule.userId === 'due-off-day'
+        ? '2026-09-14T20:30:00.000Z' : '2026-09-15T20:30:00.000Z')
+      assert.deepEqual(current.daysOfWeek, schedule.daysOfWeek)
     }
     assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 0)
   } finally {
@@ -255,6 +257,51 @@ test('selected-day practice and due-only dispatch use different eligibility and 
     else process.env.NUXT_REMINDERS_ENABLED = previous
     db.close()
   }
+})
+
+test('due-filter migration preserves legacy daily behavior, consent, lifecycle guards and historical exports', async () => {
+  const db = await setup()
+  try {
+    for (const userId of ['due', 'paused', 'archived', 'inactive', 'all', 'selected']) {
+      await db.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+        VALUES (?,'active',0,'2026-10-05T00:00:00.000Z','2026-10-05T00:00:00.000Z')`, args: [userId] })
+      await enableAccount(db, userId)
+      const habit = await createHabit(userId, dailyHabit(userId))
+      const schedule = await createReminderSchedule(userId, { kind: 'habit', habitId: habit!.id,
+        habitReminderMode: userId === 'selected' ? 'selected_days' : 'when_due',
+        time: '20:30', daysOfWeek: userId === 'all' ? [0,1,2,3,4,5,6] : [1,3], timezone: 'UTC', enabled: true })
+      if (userId === 'paused') await db.client.execute({
+        sql: 'UPDATE reminder_schedules SET enabled=0,paused_due_to_downgrade=1 WHERE id=?', args: [schedule.id] })
+      if (userId === 'archived') await db.client.execute({
+        sql: 'UPDATE habits SET archived_at=? WHERE id=?', args: ['2026-10-05T00:00:00.000Z', habit!.id] })
+      if (userId === 'inactive') await db.client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='inactive'")
+    }
+    const stamp = '2026-10-05T00:00:00.000Z'
+    await db.client.executeMultiple(`INSERT INTO account_export_jobs
+      (id,user_id,request_key,state,phase,snapshot_cursor_json,generated_at,created_at,updated_at)
+      VALUES ('partial','due','partial','preparing','archive','{"document":"data"}','${stamp}','${stamp}','${stamp}'),
+      ('ready','due','ready','ready','archive',NULL,'${stamp}','${stamp}','${stamp}');`)
+    const before = (await db.client.execute('SELECT * FROM reminder_schedules ORDER BY user_id')).rows
+    const consent = (await db.client.execute('SELECT * FROM reminder_account_settings ORDER BY user_id')).rows
+    const ready = (await db.client.execute("SELECT * FROM account_export_jobs WHERE id='ready'")).rows
+    const objects = "SELECT name,type,sql FROM sqlite_master WHERE tbl_name='reminder_schedules' AND type IN ('index','trigger') ORDER BY name"
+    const guards = (await db.client.execute(objects)).rows.map(row => ({ ...row, sql: String(row.sql).replace(/\s+/g, '').toLowerCase() }))
+    await db.client.executeMultiple(readFileSync(resolve(process.cwd(), 'server/db/migrations/0047_habit_reminder_due_filter.sql'), 'utf8'))
+    const after = (await db.client.execute('SELECT * FROM reminder_schedules ORDER BY user_id')).rows
+    assert.deepEqual(after, before.map(row => row.user_id === 'all' || row.user_id === 'selected' ? row : {
+      ...row, days_of_week: '[0,1,2,3,4,5,6]', revision: Number(row.revision) + 1,
+      updated_at: after.find(updated => updated.id === row.id)!.updated_at
+    }))
+    assert.deepEqual((await db.client.execute('SELECT * FROM reminder_account_settings ORDER BY user_id')).rows, consent)
+    assert.deepEqual((await db.client.execute("SELECT * FROM account_export_jobs WHERE id='ready'")).rows, ready)
+    assert.deepEqual((await db.client.execute("SELECT state,phase,snapshot_cursor_json FROM account_export_jobs WHERE id='partial'")).rows[0], {
+      state: 'preparing', phase: 'snapshot', snapshot_cursor_json: '{"document":"reset"}'
+    })
+    assert.deepEqual((await db.client.execute(objects)).rows.map(row => ({ ...row, sql: String(row.sql).replace(/\s+/g, '').toLowerCase() })), guards)
+    await assert.rejects(db.client.execute("UPDATE reminder_schedules SET days_of_week='[1]' WHERE user_id='inactive'"), /account_inactive/)
+    await assert.rejects(db.client.execute("UPDATE reminder_schedules SET days_of_week='[1]' WHERE user_id='archived'"), /habit_reminder_unavailable/)
+    assert.deepEqual((await db.client.execute('PRAGMA foreign_key_check')).rows, [])
+  } finally { db.close() }
 })
 
 async function enableAccount(db: Awaited<ReturnType<typeof setup>>, userId: string, options: { reactivation?: boolean } = {}) {
@@ -2111,6 +2158,12 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     await client.execute("UPDATE reminder_schedules SET habit_reminder_mode='when_due' WHERE id='mode-schedule'")
     assert.equal((await client.execute("SELECT content_revision FROM account_lifecycle WHERE user_id='u'")).rows[0]!.content_revision, contentRevision + 1)
 
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0047_habit_reminder_due_filter.sql'), 'utf8'))
+    assert.deepEqual((await client.execute("SELECT days_of_week,revision FROM reminder_schedules WHERE id='mode-schedule'")).rows[0], {
+      days_of_week: '[0,1,2,3,4,5,6]', revision: 8
+    })
+    assert.deepEqual((await client.execute("SELECT * FROM account_export_jobs WHERE id='ready'")).rows[0], readyArchive)
+
     // Rebuilt tables must retain the same indexes and lifecycle/quota fences as a clean install.
     const clean = await setup()
     try {
@@ -2151,17 +2204,27 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.doesNotMatch(habitReminderControl, /08:00|21:59|min="|max="/)
   assert.match(habitReminderEditor, /validateScheduleTime\(time\.value, 'habit'\)/)
   const modeControl = readFileSync(resolve(process.cwd(), 'app/components/reminders/HabitReminderModeControl.vue'), 'utf8')
-  assert.match(modeControl, /MobileSegmentedControl/)
-  assert.match(modeControl, /<USelect v-else/)
-  assert.doesNotMatch(modeControl, /truncate|line-clamp|h-\d+/)
-  assert.match(habitReminderControl, /v-if="editor\.habitReminderMode\.value === 'selected_days'"/)
-  assert.match(settings, /formKind !== 'habit' \|\| formHabitReminderMode === 'selected_days'/)
+  assert.match(modeControl, /<UCheckbox/)
+  assert.match(modeControl, /label="Only remind when due"/)
+  assert.doesNotMatch(modeControl, /MobileSegmentedControl|<USelect|Follows Today’s due status and skips resolved days\.|truncate|line-clamp/)
+  assert.doesNotMatch(habitReminderControl, /v-if="editor\.habitReminderMode\.value === 'selected_days'"/)
+  assert.doesNotMatch(settings, /formKind !== 'habit' \|\| formHabitReminderMode === 'selected_days'/)
+  assert.doesNotMatch(habitReminderControl, /Daily or recurring push notifications|Local time|type="time"/)
+  assert.doesNotMatch(settings, /Local time|type="time"/)
+  const timeInput = readFileSync(resolve(process.cwd(), 'app/components/reminders/ReminderTimeInput.vue'), 'utf8')
+  const deliveryNotice = readFileSync(resolve(process.cwd(), 'app/components/reminders/ReminderMobileDeliveryNotice.vue'), 'utf8')
+  assert.match(timeInput, /<UInputTime/)
+  assert.match(timeInput, /:hour-cycle="24"/)
+  assert.doesNotMatch(timeInput, /icon=|i-lucide-clock/)
+  assert.match(deliveryNotice, /color="warning"/)
+  assert.match(deliveryNotice, /text-center/)
   assert.match(settings, /validateScheduleTime\(formTime\.value, formKind\.value\)/)
   assert.match(habitReminderControl, /v-if="isNative && \(!editor\.deliveryOptIn\.value \|\| editor\.permissionPending\.value\)"/)
-  assert.match(habitReminderControl, /Receive reminders in the iOS or Android app\./)
-  assert.match(habitReminderControl, /Enable notifications in the iOS or Android app to receive reminders\./)
-  assert.ok(habitReminderControl.indexOf('Receive reminders in the iOS or Android app.')
-    < habitReminderControl.indexOf('<!-- Uses the account'), 'web guidance belongs beneath the header, before schedule controls')
+  assert.match(deliveryNotice, /Receive reminders in the iOS or Android app\./)
+  assert.match(deliveryNotice, /Enable notifications in the iOS or Android app to receive reminders\./)
+  assert.ok(habitReminderControl.indexOf('<ReminderMobileDeliveryNotice')
+    < habitReminderControl.indexOf('<!-- Ready -->'), 'web guidance belongs beneath the header, before weekday controls')
+  assert.match(settings, /<ReminderMobileDeliveryNotice/)
   assert.match(habitReminderControl, /v-if="isNative && editor\.permissionMessage\.value && editor\.deliveryOptIn\.value && !editor\.permissionPending\.value" role="status"/)
   for (const control of [habitReminderControl, settings]) {
     assert.match(control, /const \{ weekStartsOn \} = useUserPreferences\(\)/)
@@ -2217,6 +2280,8 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     'app/components/reminders/RemindersSettingsCard.vue',
     'app/components/reminders/HabitReminderControl.vue',
     'app/components/reminders/HabitReminderModeControl.vue',
+    'app/components/reminders/ReminderTimeInput.vue',
+    'app/components/reminders/ReminderMobileDeliveryNotice.vue',
     'app/components/reminders/ReminderTimeZoneControl.vue',
     'app/components/habits/AddHabitModal.vue',
     'app/components/mobile/habits/MobileHabitCreateFlow.vue',

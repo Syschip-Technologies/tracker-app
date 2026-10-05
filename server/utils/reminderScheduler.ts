@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { fromDate } from '@internationalized/date';
+import { fromDate, getDayOfWeek } from '@internationalized/date';
 import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import type { H3Event } from 'h3';
 import { executeD1Batch, getDb } from '~~/server/db/client';
@@ -205,6 +205,9 @@ async function evaluateHabitGroup(schedules: ScheduleRow[], now: Date): Promise<
         let result: Evaluation = actionability.get(schedule.habitId ?? '') ?? { eligible: false, code: 'habit_missing' };
         if (!allowed) result = { eligible: false, code: 'account_opt_out' };
         else if (!latest?.enabled || latest.revision !== schedule.revision || latest.kind !== 'habit') result = { eligible: false, code: 'schedule_obsolete' };
+        else if (!parseDays(latest.daysOfWeek).includes(getDayOfWeek(fromDate(now, latest.timezone), 'en-US', 'sun'))) {
+          result = { eligible: false, code: 'habit_not_active_or_due' };
+        }
         results.set(schedule.id, result);
       }
     }
