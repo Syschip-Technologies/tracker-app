@@ -17,7 +17,11 @@ Feature switches stop accepting new work only. Scheduled processing and authenti
 
 ### Canonical export v6 deployment
 
-The current contract is [v6](account-export-v6.md), adding the saved habit reminder mode. Apply `0046_habit_reminder_modes.sql` after `0045` under a coordinated pause of HTTP/export and scheduled producers, draining existing executions first. Capture a backup/deployment identity. The migration preserves schedule settings and READY archive bytes; only preparing jobs enter the existing exact-identity reset/cleanup protocol. Deploy the matching generator before restoring admission/crons, then verify mode exports, counts, reset cleanup and historical downloads. This change has not been applied live.
+The current contract is [v6](account-export-v6.md), adding the saved habit reminder mode. Apply `0046_habit_reminder_modes.sql` after `0045` under a coordinated pause of HTTP/export and scheduled producers, draining existing executions first. Capture a backup/deployment identity. The migration preserves schedule settings and READY archive bytes; only preparing jobs enter the existing exact-identity reset/cleanup protocol. Deploy the matching generator before restoring admission/crons, then verify mode exports, counts, reset cleanup and historical downloads.
+
+Staging applied 0045/0046 on 2026-10-05 with the matching v6 Worker `a7188b41-d625-4bb4-b57b-a1692f87d9bb`, under an HTTP/cron/admission pause. There were no unfinished exports; all five existing job records, including three READY archives, were unchanged. Affected-table SQL backups and a Time Travel bookmark were captured; schema/integrity and saved-domain preservation checks passed. Original export/reminder gates, both crons, bindings, variables, observability and CPU limit were restored. Production remains unapplied. Restricted evidence: `/tmp/w5-reminder-release.Jjnprb/`; see the notification runbook for the full receipt. Do not replay 0046 against staging.
+
+The new Worker's minute scheduled execution completed `ok` with no exceptions or error logs after trigger propagation. The hourly registration was restored without waiting for its next hourly invocation. Existing READY archives remain historical packages; no disposable new export was created during this minimal migration verification.
 
 ### Historical canonical export v5 deployment
 
