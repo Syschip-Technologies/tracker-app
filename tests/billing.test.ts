@@ -1735,6 +1735,8 @@ test('timezone primitives choose one repeated occurrence and preserve quiet hour
   assert.equal(next, '2026-11-08T06:30:00.000Z');
   assert.equal(validateScheduleTime('07:59').valid, false);
   assert.equal(validateScheduleTime('08:00').valid, true);
+  assert.equal(validateScheduleTime('07:59', 'habit').valid, true);
+  assert.equal(validateScheduleTime('23:59', 'custom').valid, true);
 });
 
 test('concurrent reminder submissions reserve one account slot; lost sender becomes unknown', async () => {

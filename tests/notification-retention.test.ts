@@ -15,7 +15,8 @@ import {
   calculateNextDueUtc,
   localDateKey,
   reminderOccurrenceKey,
-  reminderNotificationDataSchema
+  reminderNotificationDataSchema,
+  validateScheduleTime
 } from '../lib/domain/reminders'
 import { semanticJournalPlainText } from '../lib/domain/journal'
 import { nextReactivationStage, reactivationDueUtc, reactivationOccurrenceKey } from '../lib/domain/retention'
@@ -235,6 +236,163 @@ test('reminder calendar policy uses timezone-aware DST instants', () => {
   assert.equal(calculateNextDueUtc('02:30', [0], 'America/New_York', new Date('2026-03-08T05:00:00Z')), '2026-03-08T07:30:00.000Z')
   assert.equal(calculateNextDueUtc('01:30', [0], 'America/New_York', new Date('2026-11-01T04:00:00Z')), '2026-11-01T05:30:00.000Z')
   assert.equal(localDateKey(new Date('2026-01-01T00:30:00Z'), 'America/Los_Angeles'), '2025-12-31')
+})
+
+test('only explicit habit/custom schedules accept overnight times, with strict time-format validation', () => {
+  for (const kind of ['habit', 'custom', 'checkin', 'resurfacing'] as const) {
+    for (const time of ['00:00', '06:00', '07:59', '22:00', '23:59']) {
+      assert.equal(validateScheduleTime(time, kind).valid, kind === 'habit' || kind === 'custom', `${kind} ${time}`)
+    }
+    for (const time of ['08:00', '21:59']) assert.equal(validateScheduleTime(time, kind).valid, true)
+    for (const time of ['', '6:00', '24:00', '12:60', 'not-a-time']) {
+      assert.equal(validateScheduleTime(time, kind).valid, false, `${kind} ${time}`)
+    }
+  }
+})
+
+test('overnight habit groups and custom reminders save, dispatch in the account zone, and never replay', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const messages: any[] = []
+    setReminderSenderForTesting((async (_event: unknown, message: unknown) => {
+      messages.push(message)
+      return { ok: true, messageId: 'overnight' }
+    }) as any)
+    for (const [time, instant, timezone] of [
+      ['02:30', '2026-03-08T07:30:00Z', 'America/New_York'],
+      ['00:00', '2026-09-08T18:30:00Z', 'Asia/Kolkata'],
+      ['06:00', '2026-09-09T00:30:00Z', 'Asia/Kolkata'],
+      ['23:59', '2026-09-09T18:29:00Z', 'Asia/Kolkata'],
+      ['01:30', '2026-11-01T05:30:00Z', 'America/New_York']
+    ] as const) {
+      const now = new Date(instant)
+      const before = messages.length
+      for (const kind of ['habit', 'custom'] as const) {
+        const userId = `overnight-${kind}-${time}`
+        await enableAccount(db, userId)
+        await updateReminderAccountSettings(userId, { timezone }, { now })
+        if (kind === 'custom') await grantProjectedPro(db, userId)
+        for (let member = 0; member < (kind === 'habit' ? 2 : 1); member++) {
+          const habit = kind === 'habit' ? await createHabit(userId, dailyHabit(`Night habit ${member}`)) : null
+          if (kind === 'habit') assert.ok(habit)
+          const created = await createReminderSchedule(userId, {
+            kind, habitId: habit?.id, title: kind === 'custom' ? 'Night reminder' : null,
+            time, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone, enabled: true
+          })
+          assert.equal(created.time, time)
+          const updated = await updateReminderSchedule(userId, created.id, {
+            time, expectedRevision: created.revision
+          }, { now: new Date(now.getTime() - 60_000) })
+          assert.equal(updated.nextDueUtc, now.toISOString())
+          assert.equal(updated.revision, created.revision + 1)
+        }
+      }
+      const result = await evaluateAndDispatchReminders(undefined, now)
+      const diagnosticRows = await db.client.execute('SELECT kind,status,diagnostic_code FROM reminder_delivery_outbox')
+      assert.equal(result.accepted, 2, JSON.stringify({ instant, result, rows: diagnosticRows.rows }))
+      assert.equal(messages.length - before, 2, 'same-minute habits coalesce into one push')
+      assert.deepEqual(messages.slice(before).map(message => message.data.kind).sort(), ['custom', 'habit'])
+      assert.ok(messages.slice(before).every(message => message.data.date === localDateKey(now, timezone)))
+      assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 0)
+      if (time === '01:30') {
+        assert.equal((await evaluateAndDispatchReminders(undefined, new Date('2026-11-01T06:30:00Z'))).accepted, 0,
+          'the repeated DST hour must not resend the same local-day occurrence')
+      }
+    }
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('app-initiated schedules reject overnight edits and pending retries stop at quiet hours', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-08T21:59:00Z')
+    const daysOfWeek = [0, 1, 2, 3, 4, 5, 6]
+    for (const kind of ['checkin', 'resurfacing', 'reactivation'] as const) {
+      const userId = `quiet-${kind}`
+      await enableAccount(db, userId, { reactivation: kind === 'reactivation' })
+      const scheduleKind = kind === 'reactivation' ? 'checkin' : kind
+      await assert.rejects(createReminderSchedule(userId, {
+        kind: scheduleKind, time: '06:00', daysOfWeek, timezone: 'UTC'
+      }), /Quiet hours/)
+      const schedule = await dueSchedule(db, userId, {
+        kind: scheduleKind, time: '21:59', daysOfWeek, timezone: 'UTC'
+      }, now)
+      await assert.rejects(updateReminderSchedule(userId, schedule.id, {
+        time: '23:59', expectedRevision: schedule.revision
+      }), /Quiet hours/)
+      if (kind === 'reactivation') {
+        await updateReminderSchedule(userId, schedule.id, { enabled: false, expectedRevision: schedule.revision }, { now })
+        await recordRetentionActivity(userId, { actionKind: 'journal', now: new Date('2026-09-05T12:00:00Z') })
+      } else if (kind === 'resurfacing') {
+        await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+          VALUES (?,'2025-09-08','A memory','A meaningful day with enough remembered detail to make this moment worth revisiting together one year later.','none',?,?)`,
+          args: [userId, now.toISOString(), now.toISOString()] })
+      }
+    }
+    const attempted: string[] = []
+    setReminderSenderForTesting((async (_event: unknown, message: any) => {
+      attempted.push(message.data.kind)
+      return { ok: false, kind: 'transient', code: 'provider_unavailable' }
+    }) as any)
+    await evaluateAndDispatchReminders(undefined, now)
+    assert.deepEqual(attempted.sort(), ['checkin', 'reactivation', 'resurfacing'])
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='pending'")).rows[0]!.n, 3)
+    await evaluateAndDispatchReminders(undefined, new Date('2026-09-08T22:00:00Z'))
+    assert.equal(attempted.length, 3, 'quiet-hour retries must not reach the provider')
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='suppressed'")).rows[0]!.n, 3)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('late-night habit retries and missed occurrences cannot become the following day’s reminder', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-08T23:59:00Z')
+    for (const userId of ['midnight-retry', 'midnight-missed']) {
+      await enableAccount(db, userId)
+      const habit = await createHabit(userId, dailyHabit('Late habit'))
+      assert.ok(habit)
+      await dueSchedule(db, userId, {
+        kind: 'habit', habitId: habit.id, time: '23:59', daysOfWeek: [0,1,2,3,4,5,6], timezone: 'UTC'
+      }, now)
+    }
+    await db.client.execute("UPDATE reminder_schedules SET enabled=0 WHERE user_id='midnight-missed'")
+    let attempts = 0
+    setReminderSenderForTesting((async () => {
+      attempts++
+      return { ok: false, kind: 'transient', code: 'provider_unavailable' }
+    }) as any)
+    await evaluateAndDispatchReminders(undefined, now)
+    assert.equal(attempts, 1)
+    await db.client.execute("UPDATE reminder_schedules SET enabled=1 WHERE user_id='midnight-missed'")
+    const afterMidnight = new Date('2026-09-09T00:00:00Z')
+    await evaluateAndDispatchReminders(undefined, afterMidnight)
+    assert.equal(attempts, 1)
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE user_id='midnight-missed'")).rows[0]!.n, 0)
+    assert.equal((await db.client.execute("SELECT status FROM reminder_delivery_outbox WHERE user_id='midnight-retry'")).rows[0]!.status, 'suppressed')
+    setReminderSenderForTesting((async () => ({ ok: true, messageId: 'next-day' })) as any)
+    assert.equal((await evaluateAndDispatchReminders(undefined, new Date('2026-09-09T23:59:00Z'))).accepted, 2)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
 })
 
 test('reactivation identities ignore schedule revisions and wall-clock changes', () => {
@@ -1838,6 +1996,9 @@ test('deterministic UI and native contracts preserve explicit consent and replay
 
   assert.doesNotMatch(habitReminderControl, /ReminderTimeZoneControl|Change account time zone|settingsContent/)
   assert.match(habitReminderEditor, /const timezone = computed\(\(\) => reminders\.settings\.value\?\.timezone/)
+  assert.doesNotMatch(habitReminderControl, /08:00|21:59|min="|max="/)
+  assert.match(habitReminderEditor, /validateScheduleTime\(time\.value, 'habit'\)/)
+  assert.match(settings, /validateScheduleTime\(formTime\.value, formKind\.value\)/)
 
   assert.match(settings, /Push notifications are received on mobile apps with notification permission/)
   assert.match(settings, /requestAndRegisterPushDevice\(\)/)

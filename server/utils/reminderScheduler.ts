@@ -27,6 +27,7 @@ import {
   MIN_DELIVERY_SPACING_MS,
   calculateNextDueUtc,
   isTimeInQuietHours,
+  usesReminderQuietHours,
   localDateKey,
   reminderDestinationForSource,
   reminderOccurrenceKey,
@@ -190,11 +191,9 @@ async function evaluateHabitGroup(schedules: ScheduleRow[], now: Date): Promise<
       )).all();
       for (const schedule of chunk) {
         const latest = current.find(row => row.id === schedule.id);
-        const localNow = fromDate(now, schedule.timezone);
         let result: Evaluation = actionability.get(schedule.habitId ?? '') ?? { eligible: false, code: 'habit_missing' };
         if (!allowed) result = { eligible: false, code: 'account_opt_out' };
         else if (!latest?.enabled || latest.revision !== schedule.revision || latest.kind !== 'habit') result = { eligible: false, code: 'schedule_obsolete' };
-        else if (isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) result = { eligible: false, code: 'quiet_hours' };
         results.set(schedule.id, result);
       }
     }
@@ -268,7 +267,8 @@ async function evaluateSchedule(schedule: ScheduleRow, now: Date, expectedResurf
     return { eligible: false, code: 'schedule_obsolete' };
   }
   const localNow = fromDate(now, current.timezone);
-  if (isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) {
+  if (usesReminderQuietHours(current.kind)
+    && isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) {
     return { eligible: false, code: 'quiet_hours' };
   }
   if (isAdvancedKind(current.kind) && await getProjectedPlan(current.userId, now.toISOString()) !== 'pro') {
@@ -447,7 +447,9 @@ async function enqueueDueReminders(now: Date) {
     if (result.evaluated + unit.length > DUE_BATCH_LIMIT + MAX_GROUPED_HABIT_REMINDERS) break;
     result.evaluated += unit.length;
     const dueMs = Math.min(...unit.map((schedule) => Date.parse(schedule.nextDueUtc)));
-    if (!Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS) {
+    if (!Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS
+      || (unit[0]!.kind === 'habit'
+        && localDateKey(new Date(dueMs), unit[0]!.timezone) !== localDateKey(now, unit[0]!.timezone))) {
       for (const schedule of unit) await advanceSchedule(schedule, now);
       result.skipped += unit.length;
       continue;
@@ -544,7 +546,9 @@ async function enqueueDueReactivations(now: Date) {
     )).toSQL();
     const stageDueUtc = stage ? reactivationDueUtc(new Date(row.baselineAt), timezone, time, stage) : row.nextDueUtc!;
     const dueMs = Date.parse(stageDueUtc);
+    const localNow = fromDate(now, timezone);
     if (!settings?.deliveryOptIn || !settings.reactivationEnabled || !row.lastActionAt
+      || isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)
       || !stage || !Number.isFinite(dueMs) || now.getTime() < dueMs || now.getTime() - dueMs > MAX_STALE_MS) {
       await executeD1Batch([advance]);
       suppressed += 1;
@@ -709,10 +713,12 @@ async function currentScheduleRefs(payload: ReminderOutboxPayload) {
     .filter((row): row is ScheduleRow => Boolean(row));
 }
 
-async function reactivationPayloadEligible(row: OutboxRow, payload: ReminderOutboxPayload) {
+async function reactivationPayloadEligible(row: OutboxRow, payload: ReminderOutboxPayload, now: Date) {
   const state = await getDb().select().from(retentionActivityState).where(eq(retentionActivityState.userId, row.userId)).get();
   const settings = await getDb().select().from(reminderAccountSettings).where(eq(reminderAccountSettings.userId, row.userId)).get();
   if (!state || state.cycleGeneration !== payload.activityGeneration || !settings?.reactivationEnabled) return false;
+  const localNow = fromDate(now, settings.timezone);
+  if (isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) return false;
   if (payload.resurfacingKey) {
     const schedule = await getDb().select().from(reminderSchedules).where(and(
       eq(reminderSchedules.userId, row.userId),
@@ -840,7 +846,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
   }
   const eligible: ScheduleRow[] = [];
   if (row.kind === 'reactivation') {
-    if (!await reactivationPayloadEligible(row, payload)) {
+    if (!await reactivationPayloadEligible(row, payload, now)) {
       await finishOutbox(row, 'suppressed', 'reactivation_cycle_changed', now);
       return 'suppressed';
     }
@@ -893,7 +899,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       await finishOutbox(row, 'suppressed', 'opt_out_or_device_changed', now, { releaseUnsentReservation: true });
       return 'suppressed';
     }
-    if (row.kind === 'reactivation' && !await reactivationPayloadEligible(row, payload)) {
+    if (row.kind === 'reactivation' && !await reactivationPayloadEligible(row, payload, now)) {
       await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now, { releaseUnsentReservation: true });
       return 'suppressed';
     }

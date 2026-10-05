@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ReminderDestination, ReminderKind, ReminderSchedule } from '~~/lib/domain/reminders'
-import { isTimeInQuietHours } from '~~/lib/domain/reminders'
+import { validateScheduleTime } from '~~/lib/domain/reminders'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
 
 const reminders = useReminders()
@@ -32,9 +32,9 @@ const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
   return !occupied || occupied.id === editingSchedule.value?.id
 }))
-const isFormTimeQuiet = computed(() => isTimeInQuietHours(formTime.value))
+const formTimeValidation = computed(() => validateScheduleTime(formTime.value, formKind.value))
 const immutableDays = computed(() => formKind.value === 'checkin' || formKind.value === 'resurfacing')
-const canSave = computed(() => !isFormTimeQuiet.value
+const canSave = computed(() => formTimeValidation.value.valid
   && formDays.value.length > 0
   && (formKind.value !== 'custom' || Boolean(formTitle.value.trim()))
   && (formKind.value !== 'habit' || Boolean(formHabitId.value)))
@@ -133,9 +133,7 @@ function toggleDay(day: number) {
 async function saveSchedule() {
   formError.value = null
   if (!canSave.value) {
-    formError.value = isFormTimeQuiet.value
-      ? 'Quiet hours are 22:00 to 08:00. Choose a time from 08:00 through 21:59.'
-      : 'Complete the required fields.'
+    formError.value = formTimeValidation.value.error || 'Complete the required fields.'
     return
   }
   saving.value = true
@@ -248,8 +246,13 @@ async function setReactivationEnabled(enabled: boolean) {
     <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
       <div class="flex items-center gap-1.5">
         <label class="text-sm font-medium text-highlighted">Delivery</label>
-        <UTooltip text="Schedules sync across devices. Push notifications are received on mobile apps with notification permission. Quiet hours: 22:00–08:00." :content="{ side: 'top' }">
+        <UTooltip :content="{ side: 'top' }" :ui="{ content: 'h-auto min-w-0 max-w-[calc(100vw-2rem)] sm:max-w-72' }">
           <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
+          <template #content>
+            <span class="block max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
+              Schedules sync across devices. Push notifications are received on mobile apps with notification permission. Quiet hours (22:00–08:00) apply to app-initiated notifications, not habit or custom reminders.
+            </span>
+          </template>
         </UTooltip>
       </div>
       <div>
@@ -454,7 +457,7 @@ async function setReactivationEnabled(enabled: boolean) {
                 v-model="formTime"
                 type="time"
               />
-              <p v-if="isFormTimeQuiet" class="text-xs text-warning">Quiet hours are 22:00–08:00. Choose a time from 08:00 through 21:59.</p>
+              <p v-if="formTimeValidation.error" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
             </div>
 
             <fieldset class="space-y-2">

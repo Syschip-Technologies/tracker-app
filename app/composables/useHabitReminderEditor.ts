@@ -1,6 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { Habit } from '~~/lib/domain/habits'
-import { isTimeInQuietHours, type ReminderSchedule } from '~~/lib/domain/reminders'
+import { validateScheduleTime, type ReminderSchedule } from '~~/lib/domain/reminders'
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -30,8 +30,8 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   const dirty = computed(() => baseline.value !== '' && signature() !== baseline.value)
   const timezone = computed(() => reminders.settings.value?.timezone ?? '')
   const deliveryOptIn = computed(() => reminders.settings.value?.deliveryOptIn === true)
-  const timeError = computed(() => enabled.value && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.value) || isTimeInQuietHours(time.value))
-    ? 'Choose a reminder time from 08:00 through 21:59.' : null)
+  const timeError = computed(() => enabled.value && !validateScheduleTime(time.value, 'habit').valid
+    ? 'Choose a valid reminder time.' : null)
   const daysError = computed(() => enabled.value && !daysOfWeek.value.length ? 'Choose at least one reminder day.' : null)
   const validationError = computed(() => {
     if (permissionPending.value) return 'Finish allowing notifications before saving.'

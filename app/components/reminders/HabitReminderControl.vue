@@ -61,14 +61,11 @@ function toggleDay(day: number) {
           <div class="rounded-lg border border-default/70 bg-default/40 p-3 transition-colors focus-within:border-primary/50">
             <div class="flex items-center justify-between gap-2 pb-1.5">
               <label for="habit-reminder-time-input" class="text-xs font-semibold text-highlighted">Local time</label>
-              <span class="text-[11px] font-medium text-dimmed">08:00–21:59</span>
             </div>
             <UInput
               id="habit-reminder-time-input"
               v-model="editor.time.value"
               type="time"
-              min="08:00"
-              max="21:59"
               aria-label="Habit reminder time"
               :disabled="disabled"
               variant="none"
