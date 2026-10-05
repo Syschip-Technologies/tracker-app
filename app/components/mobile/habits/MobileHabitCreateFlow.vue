@@ -369,6 +369,7 @@ function stepValidationError(stepNumber: number) {
 }
 
 function goToStep(targetStep: number) {
+  if (saving.value) return
   const nextStep = Math.min(5, Math.max(1, targetStep))
   error.value = null
   if (nextStep <= step.value) {
@@ -842,7 +843,10 @@ async function saveHabit() {
     <template #footer>
       <div class="flex min-h-11 items-center gap-3">
         <UButton color="neutral" variant="soft" size="md" square icon="i-lucide-chevron-left" aria-label="Previous step" class="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center !gap-0 !p-0 rounded-full" :ui="{ leadingIcon: 'size-[18px] m-0' }" :disabled="step === 1 || saving" @click="back" />
-        <UButton v-if="step < 5" color="primary" variant="solid" size="md" trailing-icon="i-lucide-chevron-right" label="Next" class="ml-auto h-11 min-h-11 min-w-[7.5rem] justify-center rounded-full px-5 font-bold" @click="next" />
+        <div v-if="step < 5" class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <UButton v-if="isEditMode" color="neutral" variant="soft" size="md" label="Review changes" class="min-h-11 justify-center rounded-full px-4" :disabled="saving" @click="goToStep(5)" />
+          <UButton color="primary" variant="solid" size="md" trailing-icon="i-lucide-chevron-right" label="Next" class="h-11 min-h-11 min-w-[7.5rem] justify-center rounded-full px-5 font-bold" :disabled="saving" @click="next" />
+        </div>
         <UButton v-else color="primary" variant="solid" size="md" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="ml-auto h-11 min-h-11 min-w-[9rem] justify-center rounded-full px-5 font-bold" :loading="saving" @click="saveHabit" />
       </div>
     </template>

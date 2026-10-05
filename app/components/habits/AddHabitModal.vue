@@ -957,12 +957,8 @@ const goToStep = (target: number) => {
 };
 
 const advanceStep = () => {
+  if (saving.value || currentStep.value === 5) return;
   if (!validateStep(currentStep.value)) return;
-  if (isEditMode.value) {
-    currentStep.value = 5;
-    showValidation.value = false;
-    return;
-  }
   const next = Math.min(5, currentStep.value + 1);
   currentStep.value = next;
   furthestStep.value = Math.max(furthestStep.value, next);
@@ -971,7 +967,7 @@ const advanceStep = () => {
 
 const retreatStep = () => {
   if (saving.value || currentStep.value === 1) return;
-  currentStep.value = isEditMode.value ? 5 : currentStep.value - 1;
+  currentStep.value -= 1;
   showValidation.value = false;
 };
 
@@ -1874,26 +1870,36 @@ onMounted(() => {
             <!-- Keep navigation stable while the active step owns any overflow. -->
             <footer class="mt-auto flex shrink-0 items-center justify-between border-t border-default bg-default px-5 py-4 sm:px-7 sm:py-5">
               <AppButton
-                v-if="currentStep > 1 && (!isEditMode || currentStep < 5)"
+                v-if="currentStep > 1"
                 type="button"
                 tone="secondary"
                 icon="i-lucide-chevron-left"
                 :disabled="saving"
                 @click="retreatStep"
               >
-                {{ isEditMode ? 'Back to review' : 'Back' }}
+                Back
               </AppButton>
               <div v-else />
 
-              <AppButton
-                v-if="currentStep < 5"
-                type="button"
-                trailing-icon="i-lucide-chevron-right"
-                :disabled="saving"
-                @click="advanceStep"
-              >
-                {{ isEditMode ? 'Review changes' : 'Next' }}
-              </AppButton>
+              <div v-if="currentStep < 5" class="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                <AppButton
+                  v-if="isEditMode"
+                  type="button"
+                  tone="secondary"
+                  :disabled="saving"
+                  @click="goToStep(5)"
+                >
+                  Review changes
+                </AppButton>
+                <AppButton
+                  type="button"
+                  trailing-icon="i-lucide-chevron-right"
+                  :disabled="saving"
+                  @click="advanceStep"
+                >
+                  Next
+                </AppButton>
+              </div>
 
               <AppButton
                 v-else
