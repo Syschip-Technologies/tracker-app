@@ -2223,6 +2223,16 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(webHabitFlow, /label: 'Dates & reminders'/)
   assert.match(webHabitFlow, /<!-- Blank days -->[\s\S]*?@click="goToStep\(3\)"/)
   assert.match(webHabitFlow, /v-if="scopeSelectorVisible"\s+type="button"[\s\S]*?@click="goToStep\(3\)"/)
+  assert.doesNotMatch(webHabitFlow, /Back to review|isEditMode\.value \? 5 : currentStep\.value - 1/)
+  const advanceStep = webHabitFlow.slice(webHabitFlow.indexOf('const advanceStep ='), webHabitFlow.indexOf('const retreatStep ='))
+  assert.doesNotMatch(advanceStep, /isEditMode|currentStep\.value = 5/)
+  assert.match(advanceStep, /validateStep\(currentStep\.value\)/)
+  assert.match(webHabitFlow, /v-if="currentStep > 1"/)
+  for (const flow of [webHabitFlow, mobileHabitFlow]) {
+    const footer = flow.slice(flow.indexOf(flow === webHabitFlow ? '<footer ' : '<template #footer>'))
+    assert.match(footer, /v-if="isEditMode"[\s\S]*?@click="goToStep\(5\)"/)
+    assert.ok(footer.indexOf('Review changes') < footer.indexOf('Next'), 'Review shortcut precedes Next')
+  }
   assert.match(mobileHabitFlow, /scopeSelectorVisible\.value \? applyScope\.value : 'future'/)
 
   assert.doesNotMatch(habitReminderControl, /ReminderTimeZoneControl|Change account time zone|settingsContent/)
@@ -2248,7 +2258,6 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(habitReminderControl, /v-if="isNative && \(!editor\.deliveryOptIn\.value \|\| editor\.permissionPending\.value\)"/)
   assert.match(deliveryNotice, /Receive reminders in the iOS or Android app\./)
   assert.match(deliveryNotice, /Enable notifications in the iOS or Android app to receive reminders\./)
-  assert.match(habitReminderControl, /<ReminderMobileDeliveryNotice/)
   assert.match(settings, /<ReminderMobileDeliveryNotice/)
   assert.match(habitReminderControl, /v-if="isNative && editor\.permissionMessage\.value && editor\.deliveryOptIn\.value && !editor\.permissionPending\.value" role="status"/)
   for (const control of [habitReminderControl, settings]) {

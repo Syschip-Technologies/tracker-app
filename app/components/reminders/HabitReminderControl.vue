@@ -127,8 +127,6 @@ function toggleDay(day: number) {
         <div class="pt-0.5">
           <HabitReminderModeControl v-model="editor.habitReminderMode.value" :disabled="disabled" />
         </div>
-
-        <ReminderMobileDeliveryNotice v-if="!isNative" :delivery-opt-in="editor.deliveryOptIn.value" />
       </div>
 
       <!-- Save/conflict errors (post-load, not load errors) -->
