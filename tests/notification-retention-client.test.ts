@@ -79,6 +79,7 @@ test('habit reminder drafts default off, validate time/days, and request permiss
     await h.editor.load(null)
     assert.equal(h.editor.enabled.value, false)
     assert.equal(h.editor.time.value, '20:30')
+    assert.equal(h.editor.habitReminderMode.value, 'selected_days')
     assert.equal(h.editor.timezone.value, 'Asia/Kolkata')
     assert.equal(h.editor.dirty.value, false)
     h.editor.enabled.value = true
@@ -193,6 +194,60 @@ test('a lost create response is reconciled before retry, including switching the
       assert.equal(h.editor.dirty.value, false)
     } finally { h.close() }
   }
+})
+
+test('habit reminder modes retain weekdays, round-trip edits and participate in lost-create recovery', async () => {
+  const h = habitReminderHarness()
+  try {
+    await h.editor.load(null)
+    h.editor.enabled.value = true
+    h.editor.daysOfWeek.value = [1, 3]
+    h.editor.habitReminderMode.value = 'when_due'
+    assert.match(h.editor.summary.value, /Only when due/)
+    assert.doesNotMatch(h.editor.summary.value, /Mon, Wed/)
+    h.editor.habitReminderMode.value = 'selected_days'
+    assert.deepEqual(h.editor.daysOfWeek.value, [1, 3])
+    assert.match(h.editor.summary.value, /Mon, Wed/)
+    h.editor.habitReminderMode.value = 'when_due'
+    h.commitBeforeFailure()
+    h.failSave(new Error('lost create response'))
+    let saves = 0
+    const persist = async () => { saves++; return { id: 'habit' } }
+    await assert.rejects(h.editor.save('habit', persist))
+    assert.equal(h.rows.value[0].habitReminderMode, 'when_due')
+    h.failSave(null)
+    await h.editor.save('habit', persist)
+    assert.equal(saves, 1)
+    assert.equal(h.calls.filter(call => call[0] === 'create').length, 1)
+    assert.equal(h.editor.dirty.value, false)
+    await h.editor.load('habit')
+    assert.equal(h.editor.habitReminderMode.value, 'when_due')
+    h.editor.habitReminderMode.value = 'selected_days'
+    assert.equal(h.editor.dirty.value, true)
+    await h.editor.save('habit', persist)
+    const update = h.calls.find(call => call[0] === 'update')
+    assert.equal(update[2].habitReminderMode, 'selected_days')
+    assert.deepEqual(update[2].daysOfWeek, [1, 3])
+  } finally { h.close() }
+})
+
+test('lost-create recovery rejects a reminder whose mode changed elsewhere', async () => {
+  const h = habitReminderHarness()
+  try {
+    await h.editor.load(null)
+    h.editor.enabled.value = true
+    h.editor.habitReminderMode.value = 'when_due'
+    h.commitBeforeFailure()
+    h.failSave(new Error('lost create response'))
+    const persist = async () => ({ id: 'habit' })
+    await assert.rejects(h.editor.save('habit', persist))
+    h.rows.value[0].habitReminderMode = 'selected_days'
+    h.failSave(null)
+    await assert.rejects(h.editor.save('habit', persist), /changed elsewhere/)
+    assert.equal(h.editor.conflict.value, true)
+    assert.equal(h.editor.habitReminderMode.value, 'when_due')
+    assert.equal(h.calls.filter(call => call[0] === 'update').length, 0)
+  } finally { h.close() }
 })
 
 test('reminder conflicts preserve the editor revision and draft until an explicit reload', async () => {

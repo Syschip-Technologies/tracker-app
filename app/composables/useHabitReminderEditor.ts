@@ -1,6 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { Habit } from '~~/lib/domain/habits'
-import { validateScheduleTime, type ReminderSchedule } from '~~/lib/domain/reminders'
+import { validateScheduleTime, type HabitReminderMode, type ReminderSchedule } from '~~/lib/domain/reminders'
 import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -14,6 +14,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   const enabled = ref(false)
   const time = ref('20:30')
   const daysOfWeek = ref([0, 1, 2, 3, 4, 5, 6])
+  const habitReminderMode = ref<HabitReminderMode>('selected_days')
   const loading = ref(false)
   const ready = ref(false)
   const error = ref<string | null>(null)
@@ -26,9 +27,10 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   const baseline = ref('')
   let habitId: string | null = null
   let generation = 0
-  let pendingCreate: { enabled: boolean; time: string; daysOfWeek: number[]; timezone: string } | null = null
-  const signature = () => JSON.stringify([enabled.value, time.value, [...daysOfWeek.value].sort()])
-  const scheduleSignature = (row: ReminderSchedule) => JSON.stringify([row.enabled, row.time, [...row.daysOfWeek].sort()])
+  let pendingCreate: { enabled: boolean; time: string; daysOfWeek: number[]; timezone: string; habitReminderMode: HabitReminderMode } | null = null
+  const signature = () => JSON.stringify([enabled.value, time.value, [...daysOfWeek.value].sort(), habitReminderMode.value])
+  const scheduleSignature = (row: Pick<ReminderSchedule, 'enabled' | 'time' | 'daysOfWeek' | 'habitReminderMode'>) =>
+    JSON.stringify([row.enabled, row.time, [...row.daysOfWeek].sort(), row.habitReminderMode ?? 'selected_days'])
   const dirty = computed(() => baseline.value !== '' && signature() !== baseline.value)
   const timezone = computed(() => reminders.settings.value?.timezone ?? '')
   const deliveryOptIn = computed(() => reminders.settings.value?.deliveryOptIn === true)
@@ -36,7 +38,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     .filter(day => daysOfWeek.value.includes(day)))
   const timeError = computed(() => enabled.value && !validateScheduleTime(time.value, 'habit').valid
     ? 'Choose a valid reminder time.' : null)
-  const daysError = computed(() => enabled.value && !daysOfWeek.value.length ? 'Choose at least one reminder day.' : null)
+  const daysError = computed(() => enabled.value && habitReminderMode.value === 'selected_days' && !daysOfWeek.value.length ? 'Choose at least one reminder day.' : null)
   const validationError = computed(() => {
     if (permissionPending.value) return 'Finish allowing notifications before saving.'
     if (loading.value) return 'Loading this habit’s reminder…'
@@ -46,7 +48,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   })
   const summary = computed(() => !ready.value ? (loading.value ? 'Loading…' : 'Unavailable — reload')
     : !enabled.value ? 'Off'
-    : `${time.value} · ${daysOfWeek.value.length === 7 ? 'Every day' : orderedDays.value.map(day => weekdays[day]).join(', ')} · ${timezone.value}${deliveryOptIn.value ? '' : ' · Delivery off'}`)
+    : `${time.value} · ${habitReminderMode.value === 'when_due' ? 'Only when due' : daysOfWeek.value.length === 7 ? 'Every day' : orderedDays.value.map(day => weekdays[day]).join(', ')} · ${timezone.value}${deliveryOptIn.value ? '' : ' · Delivery off'}`)
 
   function reset() {
     generation += 1
@@ -55,6 +57,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     enabled.value = false
     time.value = '20:30'
     daysOfWeek.value = [0, 1, 2, 3, 4, 5, 6]
+    habitReminderMode.value = 'selected_days'
     loading.value = ready.value = conflict.value = permissionPending.value = false
     error.value = permissionMessage.value = null
     schedule.value = savedHabit.value = null
@@ -76,6 +79,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
       enabled.value = current?.enabled ?? false
       time.value = current?.time ?? '20:30'
       daysOfWeek.value = [...(current?.daysOfWeek ?? [0, 1, 2, 3, 4, 5, 6])]
+      habitReminderMode.value = current?.habitReminderMode ?? 'selected_days'
       baseline.value = signature()
       conflict.value = false
       ready.value = true
@@ -126,6 +130,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
       const latest = rows.find(row => row.id === previous.id)
       const content = (row: ReminderSchedule) => JSON.stringify([
         row.kind, row.habitId, row.title, row.destination, row.time, row.daysOfWeek,
+        row.habitReminderMode ?? 'selected_days',
         row.enabled, row.pausedDueToDowngrade
       ])
       if (latest && latest.revision === previous.revision + 1 && content(latest) === content(previous)) {
@@ -147,7 +152,8 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   async function saveReminder(id: string) {
     if (validationError.value) throw new Error(validationError.value)
     const request = generation
-    const patch = { enabled: enabled.value, time: time.value, daysOfWeek: [...daysOfWeek.value], timezone: timezone.value }
+    const patch = { enabled: enabled.value, time: time.value, daysOfWeek: [...daysOfWeek.value], timezone: timezone.value,
+      habitReminderMode: habitReminderMode.value }
     try {
       if (pendingCreate) {
         // A timeout may have committed the create. Reconcile the unique habit
@@ -156,7 +162,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
         if (request !== generation || !open.value) throw new Error('Habit editor changed.')
         const existing = rows.find(row => row.kind === 'habit' && row.habitId === id)
         if (existing) {
-          if (scheduleSignature(existing) !== JSON.stringify([pendingCreate.enabled, pendingCreate.time, [...pendingCreate.daysOfWeek].sort()])
+          if (scheduleSignature(existing) !== scheduleSignature(pendingCreate)
             || existing.timezone !== pendingCreate.timezone) {
             throw Object.assign(new Error('Reminder changed elsewhere.'), { statusCode: 409 })
           }
@@ -209,7 +215,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     return owner?.id ?? owner?.sub
   }, reset, { flush: 'sync' })
 
-  return { enabled, time, daysOfWeek, loading, ready, error, conflict, dirty, summary, timezone,
+  return { enabled, time, daysOfWeek, habitReminderMode, loading, ready, error, conflict, dirty, summary, timezone,
     deliveryOptIn, permissionPending, permissionMessage, savedHabit, validationError, timeError, daysError,
     reset, load, reload: () => load(habitId), allowNotifications, refreshAfterAccountChange, save }
 }

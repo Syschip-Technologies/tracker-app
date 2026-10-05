@@ -420,6 +420,12 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
       args: [now, now, now]
     });
 
+    await client.execute({
+      sql: `INSERT INTO reminder_schedules(id,user_id,kind,habit_id,destination,time,days_of_week,habit_reminder_mode,timezone,enabled,
+        revision,next_due_utc,created_at,updated_at)
+        VALUES ('schedule-2','u1','habit','h1','habits','20:30','[1]','when_due','Asia/Kolkata',0,1,?,?,?)`,
+      args: [now, now, now]
+    });
     const text = await collectText(accountExportDataChunks('u1', now));
     const data = accountExportDataSchema.parse(JSON.parse(text));
     assert.equal(data.profile.displayName, 'A <User>');
@@ -470,6 +476,9 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     });
     assert.equal(manifest.mediaFiles, data.media.length);
     assert.equal(data.settings.reminders.schedules[0]?.pausedDueToDowngrade, true);
+    assert.equal(data.settings.reminders.schedules[0]?.habitReminderMode, 'selected_days');
+    assert.equal(data.settings.reminders.schedules[1]?.habitReminderMode, 'when_due');
+    assert.deepEqual(data.settings.reminders.schedules[1]?.daysOfWeek, [1]);
     assert.equal('prefs' in data.settings, false);
     const configPage = await nextAccountExportDataFragment('u1', now, {
       section: 'habit-configurations', habitId: 'h1', habitCursor: 'h1', cursor: null, first: true

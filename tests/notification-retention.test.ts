@@ -18,6 +18,8 @@ import {
   reminderNotificationDataSchema,
   validateScheduleTime
 } from '../lib/domain/reminders'
+import { isHabitReminderActionable } from '../lib/domain/habitReminders'
+import type { Habit, HabitEntry } from '../lib/domain/habits'
 import { semanticJournalPlainText } from '../lib/domain/journal'
 import { nextReactivationStage, reactivationDueUtc, reactivationOccurrenceKey } from '../lib/domain/retention'
 import { isPushEligibleResurfacingCard, type ResurfacingCardPayload } from '../lib/domain/home'
@@ -127,6 +129,131 @@ const dailyHabit = (title: string, direction: 'at-least' | 'at-most' = 'at-least
     trackingMode: 'boolean' as const,
     direction,
     boolean: { count: 1, oncePerDay: true, interval: 1, unit: 'day' as const }
+  }
+})
+
+test('habit reminder modes cover minimums, limits, checkbox reports and all measured categories', () => {
+  const stamp = '2026-09-07T00:00:00.000Z'
+  const config = (patch: Partial<NonNullable<Habit['currentConfig']>> = {}): Habit => ({
+    id: 'habit', title: 'Goal', startDate: '2026-09-07', endDate: null,
+    missedEntryMode: 'neutral', sortOrder: 0, createdAt: stamp, updatedAt: stamp,
+    archivedAt: null, archivePeriods: [], hasEntries: false,
+    currentConfig: { id: 'config', habitId: 'habit', effectiveFrom: '2026-09-07',
+      trackingMode: 'boolean', direction: 'at-least',
+      boolean: { count: 3, oncePerDay: true, interval: 1, unit: 'week' }, measured: null,
+      createdAt: stamp, updatedAt: stamp, ...patch }
+  })
+  const entry = (date: string, values: Partial<HabitEntry> = {}): HabitEntry => ({
+    id: date, habitId: 'habit', entryDate: date, valueCount: null, valueNumber: null,
+    valueParts: null, note: null, createdAt: stamp, updatedAt: stamp, ...values
+  })
+  const eligible = (habit: Habit, entries: HabitEntry[], date: string) =>
+    (['selected_days', 'when_due'] as const).map(mode => isHabitReminderActionable(habit, entries, date, mode, { weekStartsOn: 1 }))
+  const weeklyChecks = config()
+  assert.deepEqual(eligible(weeklyChecks, [], '2026-09-07'), [true, false])
+  assert.deepEqual(eligible(weeklyChecks, [], '2026-09-11'), [true, true])
+  assert.deepEqual(eligible(weeklyChecks, [entry('2026-09-11', { valueCount: 0 })], '2026-09-11'), [false, false])
+  assert.deepEqual(eligible(weeklyChecks, [entry('2026-09-07', { valueCount: 3 })], '2026-09-11'), [false, false])
+  const count = config({ boolean: { count: 3, oncePerDay: false, interval: 1, unit: 'day' } })
+  assert.deepEqual(eligible(count, [entry('2026-09-07', { valueCount: 2 })], '2026-09-07'), [true, true])
+  assert.deepEqual(eligible(count, [entry('2026-09-07', { valueCount: 3 })], '2026-09-07'), [false, false])
+  const everyThreeDays = config({ boolean: { count: 1, oncePerDay: false, interval: 3, unit: 'day' } })
+  assert.deepEqual(eligible(everyThreeDays, [], '2026-09-07'), [true, false])
+  assert.deepEqual(eligible(everyThreeDays, [], '2026-09-09'), [true, true])
+  for (const category of ['time', 'distance', 'volume', 'weight', 'energy', 'money', 'count'] as const) {
+    for (const unit of ['week', 'month'] as const) {
+      const measured = config({ trackingMode: 'measured', boolean: null,
+        measured: { category, goalValue: 3, everyCount: 3, timeFormat: 'minutes', cadenceInterval: 1, cadenceUnit: unit } })
+      const report = category === 'count' ? { valueCount: 2 } : { valueNumber: 2 }
+      const complete = category === 'count' ? { valueCount: 3 } : { valueNumber: 3 }
+      const end = unit === 'week' ? '2026-09-13' : '2026-09-30'
+      assert.deepEqual(eligible(measured, [], '2026-09-07'), [true, false], `${category}/${unit} early`)
+      assert.deepEqual(eligible(measured, [entry(end, report)], end), [true, true], `${category}/${unit} partial`)
+      assert.deepEqual(eligible(measured, [entry(end, complete)], end), [false, false], `${category}/${unit} complete`)
+      const limit = { ...measured, currentConfig: { ...measured.currentConfig!, direction: 'at-most' as const } }
+      assert.deepEqual(eligible(limit, [], '2026-09-07'), [true, false], `${category}/${unit} limit early`)
+      assert.deepEqual(eligible(limit, [entry('2026-09-07', report)], '2026-09-08')[0], true, `${category}/${unit} prior report`)
+      assert.deepEqual(eligible(limit, [entry(end, report)], end), [false, false], `${category}/${unit} limit logged`)
+      assert.deepEqual(eligible(limit, [], end), [true, true], `${category}/${unit} limit end`)
+    }
+  }
+  const avoidance = config({ direction: 'at-most', boolean: { count: 1, oncePerDay: true, interval: 1, unit: 'day' } })
+  assert.deepEqual(eligible(avoidance, [], '2026-09-07'), [true, true])
+  for (const valueCount of [0, 1]) assert.deepEqual(eligible(avoidance, [entry('2026-09-07', { valueCount })], '2026-09-07'), [false, false])
+  const missingGoal = config({ trackingMode: 'measured', boolean: null,
+    measured: { category: 'count', cadenceInterval: 1, cadenceUnit: 'day' } })
+  assert.deepEqual(eligible(missingGoal, [], '2026-09-07'), [false, false])
+  for (const inactive of [
+    { ...weeklyChecks, startDate: '2026-09-08' },
+    { ...weeklyChecks, endDate: '2026-09-06' },
+    { ...weeklyChecks, archivedAt: stamp }
+  ]) assert.deepEqual(eligible(inactive, [], '2026-09-07'), [false, false])
+})
+
+test('due-only schedules recur daily, preserve weekdays, fence edits and follow account time-zone changes', async () => {
+  const db = await setup()
+  try {
+    const userId = 'mode-editor', now = new Date('2026-09-08T20:31:00Z')
+    await enableAccount(db, userId)
+    const habit = await createHabit(userId, dailyHabit('Mode'))
+    const schedule = await createReminderSchedule(userId, { kind: 'habit', habitId: habit!.id,
+      time: '20:30', daysOfWeek: [1], timezone: 'UTC', enabled: true })
+    assert.equal(schedule.habitReminderMode, 'selected_days')
+    const dueOnly = await updateReminderSchedule(userId, schedule.id,
+      { expectedRevision: schedule.revision, habitReminderMode: 'when_due' }, { now })
+    assert.equal(dueOnly.nextDueUtc, '2026-09-09T20:30:00.000Z')
+    assert.deepEqual(dueOnly.daysOfWeek, [1])
+    await assert.rejects(updateReminderSchedule(userId, schedule.id,
+      { expectedRevision: schedule.revision, habitReminderMode: 'selected_days' }), /changed elsewhere/)
+    await updateReminderAccountSettings(userId, { timezone: 'Asia/Kolkata' }, { now })
+    const changed = (await listReminderSchedules(userId))[0]!
+    assert.equal(changed.nextDueUtc, '2026-09-09T15:00:00.000Z')
+    assert.equal(changed.habitReminderMode, 'when_due')
+    const selected = await updateReminderSchedule(userId, schedule.id,
+      { expectedRevision: changed.revision, habitReminderMode: 'selected_days' }, { now })
+    assert.equal(selected.nextDueUtc, '2026-09-14T15:00:00.000Z')
+    await assert.rejects(createReminderSchedule('other', { kind: 'checkin', time: '20:30',
+      daysOfWeek: [0,1,2,3,4,5,6], timezone: 'UTC', habitReminderMode: 'when_due' }), /only for habit/)
+    await db.client.execute({ sql: 'UPDATE habits SET archived_at=? WHERE id=?', args: [now.toISOString(), habit!.id] })
+    await assert.rejects(db.client.execute({ sql: "UPDATE reminder_schedules SET habit_reminder_mode='when_due' WHERE id=?", args: [schedule.id] }), /habit_reminder_unavailable/)
+  } finally { db.close() }
+})
+
+test('selected-day practice and due-only dispatch use different eligibility and daily recurrence', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-08T20:30:00Z')
+    const schedules = []
+    for (const [userId, habitReminderMode, weekly] of [
+      ['planned-weekly', 'selected_days', true], ['due-weekly', 'when_due', true], ['due-daily', 'when_due', false]
+    ] as const) {
+      await enableAccount(db, userId)
+      const habit = await createHabit(userId, { ...dailyHabit(userId), config: {
+        trackingMode: 'boolean', direction: 'at-least',
+        boolean: { count: 1, oncePerDay: false, interval: 1, unit: weekly ? 'week' : 'day' }
+      } })
+      schedules.push(await dueSchedule(db, userId, { kind: 'habit', habitId: habit!.id,
+        time: '20:30', daysOfWeek: habitReminderMode === 'when_due' ? [1] : [2], habitReminderMode, timezone: 'UTC' }, now))
+    }
+    const tokens: string[] = []
+    setReminderSenderForTesting((async (_event: unknown, message: any) => {
+      tokens.push(message.token); return { ok: true, messageId: 'mode' }
+    }) as any)
+    assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 2)
+    assert.deepEqual(tokens.sort(), ['due-daily-token', 'planned-weekly-token'])
+    for (const schedule of schedules.filter(row => row.habitReminderMode === 'when_due')) {
+      const current = (await listReminderSchedules(schedule.userId))[0]!
+      assert.equal(current.nextDueUtc, '2026-09-09T20:30:00.000Z')
+      assert.deepEqual(current.daysOfWeek, [1])
+    }
+    assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 0)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
   }
 })
 
@@ -1222,6 +1349,7 @@ test('habit reminders and daily check-ins use the account week-start preference'
       await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,color,created_at,updated_at)
         VALUES (?,'2026-09-13','Today captured','none',?,?)`, args: [userId, now.toISOString(), now.toISOString()] })
       await dueSchedule(db, userId, { kind, ...(kind === 'habit' ? { habitId: habit.id } : {}),
+        ...(kind === 'habit' ? { habitReminderMode: 'when_due' } : {}),
         destination: kind === 'habit' ? 'habits' : 'home', time: '20:30', daysOfWeek: [0,1,2,3,4,5,6], timezone: 'UTC' }, now)
     }
     let sends = 0
@@ -1813,11 +1941,16 @@ test('account export includes reminder preferences without retired or operationa
     const stamp = '2026-09-13T00:00:00.000Z'
     await ensureReminderAccountSettings(userId)
     await db.client.execute("UPDATE reminder_account_settings SET delivery_opt_in=1,reactivation_enabled=1,contextual_offer_state='dismissed' WHERE user_id='exporter'")
+    const habit = await createHabit(userId, dailyHabit('Exported reminder'))
+    await createReminderSchedule(userId, { kind: 'habit', habitId: habit!.id, time: '20:30', daysOfWeek: [1],
+      habitReminderMode: 'when_due', timezone: 'UTC', enabled: true })
     await recordRetentionActivity(userId, { actionKind: 'journal', now: new Date(stamp) })
     let json = ''
     for await (const chunk of accountExportDataChunks(userId, stamp)) json += chunk
     const parsed = accountExportDataSchema.parse(JSON.parse(json))
     assert.equal(parsed.schemaVersion, ACCOUNT_EXPORT_SCHEMA_VERSION)
+    assert.equal(parsed.settings.reminders.schedules[0]!.habitReminderMode, 'when_due')
+    assert.deepEqual(parsed.settings.reminders.schedules[0]!.daysOfWeek, [1])
     assert.deepEqual(parsed.settings.reminders.account && {
       deliveryOptIn: parsed.settings.reminders.account.deliveryOptIn,
       reactivationEnabled: parsed.settings.reminders.account.reactivationEnabled
@@ -1960,6 +2093,24 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
       { id: 'custom', revision: 3, enabled: 0 }, { id: 's', revision: 2, enabled: 1 }
     ])
 
+    await client.executeMultiple(`INSERT INTO habits(id,user_id,title,start_date,created_at,updated_at)
+      VALUES ('mode-habit','u','Saved habit','2026-01-01','2026-09-13T00:00:00.000Z','2026-09-13T00:00:00.000Z');
+      INSERT INTO reminder_schedules(id,user_id,kind,habit_id,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+      VALUES ('mode-schedule','u','habit','mode-habit','habits','20:30','[1,3]','UTC',1,7,
+        '2026-09-14T20:30:00.000Z','2026-09-13T00:00:00.000Z','2026-09-13T00:00:00.000Z');`)
+    const beforeModes = (await client.execute('SELECT * FROM reminder_schedules ORDER BY id')).rows
+    const readyArchive = (await client.execute("SELECT * FROM account_export_jobs WHERE id='ready'")).rows[0]
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0046_habit_reminder_modes.sql'), 'utf8'))
+    assert.deepEqual((await client.execute('SELECT * FROM reminder_schedules ORDER BY id')).rows,
+      beforeModes.map(row => ({ ...row, habit_reminder_mode: 'selected_days' })))
+    assert.deepEqual((await client.execute("SELECT * FROM account_export_jobs WHERE id='ready'")).rows[0], readyArchive)
+    assert.equal((await client.execute("SELECT snapshot_cursor_json FROM account_export_jobs WHERE id='inflight'")).rows[0]!.snapshot_cursor_json, '{"document":"reset"}')
+    await assert.rejects(client.execute("UPDATE reminder_schedules SET habit_reminder_mode='invalid' WHERE id='s'"), /CHECK constraint/)
+    await assert.rejects(client.execute("UPDATE reminder_schedules SET habit_reminder_mode='when_due' WHERE id='custom'"), /CHECK constraint/)
+    const contentRevision = (await client.execute("SELECT content_revision FROM account_lifecycle WHERE user_id='u'")).rows[0]!.content_revision as number
+    await client.execute("UPDATE reminder_schedules SET habit_reminder_mode='when_due' WHERE id='mode-schedule'")
+    assert.equal((await client.execute("SELECT content_revision FROM account_lifecycle WHERE user_id='u'")).rows[0]!.content_revision, contentRevision + 1)
+
     // Rebuilt tables must retain the same indexes and lifecycle/quota fences as a clean install.
     const clean = await setup()
     try {
@@ -1974,6 +2125,7 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     await client.execute("UPDATE billing_access_projection SET plan='free' WHERE user_id='u'")
     await assert.rejects(client.execute("UPDATE reminder_schedules SET enabled=1 WHERE id='custom'"), /quota_exceeded/)
     await client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='u'")
+    await assert.rejects(client.execute("UPDATE reminder_schedules SET enabled=0,habit_reminder_mode='selected_days' WHERE id='mode-schedule'"), /account_inactive/)
     await assert.rejects(client.execute("UPDATE reminder_schedules SET title='changed' WHERE id='custom'"), /account_inactive/)
     await client.execute("UPDATE reminder_schedules SET enabled=0 WHERE id='s'")
   } finally { client.close() }
@@ -1998,6 +2150,12 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(habitReminderEditor, /const timezone = computed\(\(\) => reminders\.settings\.value\?\.timezone/)
   assert.doesNotMatch(habitReminderControl, /08:00|21:59|min="|max="/)
   assert.match(habitReminderEditor, /validateScheduleTime\(time\.value, 'habit'\)/)
+  const modeControl = readFileSync(resolve(process.cwd(), 'app/components/reminders/HabitReminderModeControl.vue'), 'utf8')
+  assert.match(modeControl, /MobileSegmentedControl/)
+  assert.match(modeControl, /<USelect v-else/)
+  assert.doesNotMatch(modeControl, /truncate|line-clamp|h-\d+/)
+  assert.match(habitReminderControl, /v-if="editor\.habitReminderMode\.value === 'selected_days'"/)
+  assert.match(settings, /formKind !== 'habit' \|\| formHabitReminderMode === 'selected_days'/)
   assert.match(settings, /validateScheduleTime\(formTime\.value, formKind\.value\)/)
   assert.match(habitReminderControl, /v-if="isNative && \(!editor\.deliveryOptIn\.value \|\| editor\.permissionPending\.value\)"/)
   assert.match(habitReminderControl, /Receive reminders in the iOS or Android app\./)
@@ -2058,6 +2216,7 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     'app/components/mobile/MobileAppShell.vue',
     'app/components/reminders/RemindersSettingsCard.vue',
     'app/components/reminders/HabitReminderControl.vue',
+    'app/components/reminders/HabitReminderModeControl.vue',
     'app/components/reminders/ReminderTimeZoneControl.vue',
     'app/components/habits/AddHabitModal.vue',
     'app/components/mobile/habits/MobileHabitCreateFlow.vue',

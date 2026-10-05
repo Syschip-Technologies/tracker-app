@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ReminderDestination, ReminderKind, ReminderSchedule } from '~~/lib/domain/reminders'
+import type { HabitReminderMode, ReminderDestination, ReminderKind, ReminderSchedule } from '~~/lib/domain/reminders'
 import { validateScheduleTime } from '~~/lib/domain/reminders'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
 import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
@@ -19,6 +19,7 @@ const formHabitId = ref<string | null>(null)
 const formDestination = ref<ReminderDestination>('home')
 const formTime = ref('20:30')
 const formDays = ref<number[]>([0, 1, 2, 3, 4, 5, 6])
+const formHabitReminderMode = ref<HabitReminderMode>('selected_days')
 const formTitle = ref('')
 const formError = ref<string | null>(null)
 const saving = ref(false)
@@ -36,6 +37,14 @@ const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   return !occupied || occupied.id === editingSchedule.value?.id
 }))
 const formTimeValidation = computed(() => validateScheduleTime(formTime.value, formKind.value))
+const reminderGoal = computed(() => {
+  const config = activeHabits.value.find(habit => habit.id === formHabitId.value)?.currentConfig
+  if (!config) return undefined
+  return { trackingMode: config.trackingMode, direction: config.direction,
+    oncePerDay: config.boolean?.oncePerDay,
+    unit: config.trackingMode === 'boolean' ? config.boolean?.unit : config.measured?.cadenceUnit,
+    interval: config.trackingMode === 'boolean' ? config.boolean?.interval : config.measured?.cadenceInterval }
+})
 const immutableDays = computed(() => formKind.value === 'checkin' || formKind.value === 'resurfacing')
 const canSave = computed(() => formTimeValidation.value.valid
   && formDays.value.length > 0
@@ -51,7 +60,8 @@ const scheduleName = (schedule: ReminderSchedule) => {
   return 'Custom reminder'
 }
 
-const daysLabel = (schedule: ReminderSchedule) => schedule.daysOfWeek.length === 7
+const daysLabel = (schedule: ReminderSchedule) => schedule.kind === 'habit' && schedule.habitReminderMode === 'when_due'
+  ? 'Only when due' : schedule.daysOfWeek.length === 7
   ? 'Every day'
   : weekdayOrder.value.filter(day => schedule.daysOfWeek.includes(day)).map(day => weekdays[day].slice(0, 3)).join(', ')
 
@@ -78,6 +88,7 @@ watch(formKind, async (kind, previousKind) => {
   }
   formHabitId.value = null
   formTitle.value = ''
+  formHabitReminderMode.value = 'selected_days'
   if (kind === 'resurfacing') {
     formTime.value = '20:30'
     formDays.value = [...everyDay]
@@ -104,6 +115,7 @@ async function openCreate(kind: ReminderKind = 'checkin') {
   editingSchedule.value = null
   formKind.value = kind
   formHabitId.value = null
+  formHabitReminderMode.value = 'selected_days'
   formDestination.value = kind === 'habit' ? 'habits' : 'home'
   formTime.value = '20:30'
   formDays.value = [...everyDay]
@@ -119,6 +131,7 @@ function openEdit(schedule: ReminderSchedule) {
   formDestination.value = schedule.destination
   formTime.value = schedule.time
   formDays.value = [...schedule.daysOfWeek]
+  formHabitReminderMode.value = schedule.habitReminderMode ?? 'selected_days'
   formTitle.value = schedule.title ?? ''
   formError.value = null
   editorOpen.value = true
@@ -147,6 +160,7 @@ async function saveSchedule() {
         destination: formDestination.value,
         time: formTime.value,
         daysOfWeek: formDays.value,
+        ...(formKind.value === 'habit' ? { habitReminderMode: formHabitReminderMode.value } : {}),
         timezone: reminders.settings.value?.timezone || detectedTimezone.value
       }, editingSchedule.value.revision)
     } else {
@@ -157,6 +171,7 @@ async function saveSchedule() {
         destination: formDestination.value,
         time: formTime.value,
         daysOfWeek: formDays.value,
+        ...(formKind.value === 'habit' ? { habitReminderMode: formHabitReminderMode.value } : {}),
         timezone: reminders.settings.value?.timezone || detectedTimezone.value,
         enabled: true
       })
@@ -453,6 +468,8 @@ async function setReactivationEnabled(enabled: boolean) {
               </select>
             </div>
 
+            <HabitReminderModeControl v-if="formKind === 'habit'" v-model="formHabitReminderMode" :disabled="saving" :goal="reminderGoal" />
+
             <div class="space-y-1.5">
               <label for="reminder-time" class="text-xs font-semibold text-highlighted">Local time</label>
               <UInput
@@ -463,7 +480,7 @@ async function setReactivationEnabled(enabled: boolean) {
               <p v-if="formTimeValidation.error" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
             </div>
 
-            <fieldset class="space-y-2">
+            <fieldset v-if="formKind !== 'habit' || formHabitReminderMode === 'selected_days'" class="space-y-2">
               <legend class="text-xs font-semibold text-highlighted">Days</legend>
               <div class="flex flex-wrap gap-1.5">
                 <button

@@ -3,6 +3,7 @@ import type {
   ReminderAccountSettings,
   ReminderDestination,
   ReminderKind,
+  HabitReminderMode,
   ReminderSchedule
 } from '~~/lib/domain/reminders';
 import { detectBrowserTimeZone } from '~/utils/timeZone';
@@ -104,6 +105,7 @@ export function useReminders() {
     destination?: ReminderDestination;
     time: string;
     daysOfWeek: number[];
+    habitReminderMode?: HabitReminderMode;
     timezone: string;
     enabled?: boolean;
   }) {
@@ -132,6 +134,7 @@ export function useReminders() {
     destination?: ReminderDestination;
     time?: string;
     daysOfWeek?: number[];
+    habitReminderMode?: HabitReminderMode;
     timezone?: string;
     enabled?: boolean;
   }, expectedRevision?: number) {
