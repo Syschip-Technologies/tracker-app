@@ -394,19 +394,22 @@ test('shared reminder cache fences late account responses and sends an explicit 
 })
 
 test('web/mobile creation and edit save paths retain a successful habit across reminder failure and retry', async () => {
-  for (const [mobile, editing] of [[false, false], [false, true], [true, false], [true, true]]) {
+  for (const [mobile, editing, measured] of [[false, false, false], [false, true, false], [true, false, false], [true, true, false], [true, true, true]]) {
     const h = habitReminderHarness(), scope = effectScope()
     try {
       const original = { id: 'saved', title: 'Existing habit', startDate: '2026-01-01', missedEntryMode: 'not-done',
-        currentConfig: { trackingMode: 'boolean', direction: 'at-least', boolean: { count: 1, oncePerDay: true, interval: 1, unit: 'day' } } }
+        currentConfig: measured
+          ? { trackingMode: 'measured', direction: 'at-least', measured: { category: 'time', timeFormat: 'minutes',
+              goalValue: 30, goalUnit: 'min', unit: 'min', cadenceInterval: 1, cadenceUnit: 'day' } }
+          : { trackingMode: 'boolean', direction: 'at-least', boolean: { count: 1, oncePerDay: true, interval: 1, unit: 'day' } } }
       if (editing) h.rows.value = [{ id: 'schedule', habitId: 'saved', kind: 'habit', enabled: false, time: '19:00', daysOfWeek: [1, 3], revision: 7 }]
-      const addHabit = { isOpen: h.open, mode: ref(editing ? 'edit' : 'create'), targetHabit: ref(editing ? original : null), hasEntries: ref(false),
+      const addHabit = { isOpen: h.open, mode: ref(editing ? 'edit' : 'create'), targetHabit: ref(editing ? original : null), hasEntries: ref(mobile && editing),
         requestRevision: ref(1), suspended: ref(false), resuming: ref(false), close: () => { h.open.value = false }, suspendForManagement: async () => {} }
       const records = ref<any[]>(editing ? [original] : [])
-      let writes = 0, runtime: any, mounted!: () => void
+      let writes = 0, appliedScope: string | undefined, runtime: any, mounted!: () => void
       const api = { items: records, createFromModal: async (input: any) => {
         writes++; const saved = { ...input, id: 'saved', currentConfig: null }; records.value.push(saved); return saved
-      }, updateHabitFromModal: async (_id: string, _input: any, options: any) => { writes++; return options.original } }
+      }, updateHabitFromModal: async (_id: string, _input: any, options: any) => { writes++; appliedScope = options.applyScope; return options.original } }
       const globals = {
         exports: {}, require: (name: string) => {
           if (name === 'vue') return { ...vue, onMounted: (fn: any) => { mounted = fn } }
@@ -428,7 +431,8 @@ test('web/mobile creation and edit save paths retain a successful habit across r
       }
       const file = mobile ? 'app/components/mobile/habits/MobileHabitCreateFlow.vue' : 'app/components/habits/AddHabitModal.vue'
       const source = parseSfc(readFileSync(resolve(process.cwd(), file), 'utf8')).descriptor.scriptSetup!.content
-        + `\ntestExpose({ save: ${mobile ? 'saveHabit' : 'handleSave'}, title, reminderEditor });`
+        + `\ntestExpose({ save: ${mobile ? 'saveHabit' : 'handleSave'}, title, reminderEditor${mobile
+          ? ', scopeSelectorVisible, applyScope, booleanInterval, goalValue, cadenceInterval, trackingMode, missedEntryMode, startDate' : ''} });`
       scope.run(() => new Function(...Object.keys(globals), transpile(source))(...Object.values(globals)))
       if (mounted) mounted()
       await flushRequests()
@@ -437,10 +441,43 @@ test('web/mobile creation and edit save paths retain a successful habit across r
         assert.deepEqual(runtime.reminderEditor.daysOfWeek.value, [1, 3])
       }
       runtime.title.value = 'Test habit'
+      if (mobile) {
+        assert.equal(runtime.scopeSelectorVisible.value, false, 'opening or renaming a habit does not ask about goal scope')
+        runtime.missedEntryMode.value = 'neutral'
+        runtime.startDate.value = '2026-01-02'
+        assert.equal(runtime.scopeSelectorVisible.value, false, 'blank-day policy and dates are not goal changes')
+        if (editing) {
+          const cadence = measured ? runtime.cadenceInterval : runtime.booleanInterval
+          cadence.value = 2
+          assert.equal(runtime.scopeSelectorVisible.value, true, 'cadence changes require a scope choice with history')
+          runtime.applyScope.value = 'history'
+          cadence.value = 1
+          assert.equal(runtime.scopeSelectorVisible.value, false)
+          assert.equal(runtime.applyScope.value, 'future', 'reverting the goal clears a stale history choice')
+          runtime.trackingMode.value = measured ? 'boolean' : 'measured'
+          assert.equal(runtime.scopeSelectorVisible.value, true, 'tracking-mode changes also require scope')
+          runtime.trackingMode.value = measured ? 'measured' : 'boolean'
+          assert.equal(runtime.scopeSelectorVisible.value, false)
+          addHabit.hasEntries.value = false
+          cadence.value = 2
+          assert.equal(runtime.scopeSelectorVisible.value, false, 'without history there is no scope decision')
+          cadence.value = 1
+          addHabit.hasEntries.value = true
+          if (measured) {
+            runtime.goalValue.value = 31
+            assert.equal(runtime.scopeSelectorVisible.value, true)
+          }
+          // For the unchanged boolean goal, even a stale/programmatic history
+          // draft must be ignored by the save boundary.
+          runtime.applyScope.value = 'history'
+        }
+      }
       runtime.reminderEditor.enabled.value = true
+      if (mobile && !measured) assert.equal(runtime.scopeSelectorVisible.value, false, 'reminder edits do not change goal scope')
       h.failSave(new Error('offline'))
       await runtime.save()
       assert.equal(writes, 1, `${file}: first habit saved`)
+      if (mobile && editing) assert.equal(appliedScope, measured ? 'history' : 'future')
       assert.equal(h.open.value, true, `${file}: draft remains open`)
       assert.equal(h.editor.savedHabit.value.id, 'saved')
       h.failSave(null)
