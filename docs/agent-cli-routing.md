@@ -144,10 +144,10 @@ Security entry point. It routes to the 15 official workflows in
 `@openai/codex-security@0.1.31`. Keep that package outside skill discovery and
 preserve its full layout for relative references and terminal helpers.
 
-The planner disables `features.plugins`, `remote_plugin`, `apps`, and
-`plugin_sharing`; other slots retain their existing configuration. Disabling
-the remote catalog alone does not stop installed cloud-plugin synchronization
-in the inspected Codex implementation. No Security MCP server is configured.
+No Security-specific plugin/app feature overrides are set in the planner;
+Codex's effective defaults and other configuration layers apply. This setup
+does not enforce cloud-plugin synchronization isolation. No Security MCP
+server is configured.
 Use the current agent and the workflows' terminal/prompt-only paths; respect
 existing delegation settings. Managed deep scans require additional runtime
 support and are deferred. The standalone Security CLI is also deferred because
