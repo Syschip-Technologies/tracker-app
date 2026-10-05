@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { Habit } from '~~/lib/domain/habits'
 import { validateScheduleTime, type ReminderSchedule } from '~~/lib/domain/reminders'
+import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -9,6 +10,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   const reminders = useReminders()
   const native = useNativeCapabilities()
   const user = useSupabaseUser()
+  const { weekStartsOn } = useUserPreferences()
   const enabled = ref(false)
   const time = ref('20:30')
   const daysOfWeek = ref([0, 1, 2, 3, 4, 5, 6])
@@ -30,6 +32,8 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   const dirty = computed(() => baseline.value !== '' && signature() !== baseline.value)
   const timezone = computed(() => reminders.settings.value?.timezone ?? '')
   const deliveryOptIn = computed(() => reminders.settings.value?.deliveryOptIn === true)
+  const orderedDays = computed(() => orderWeekdayLabels([0, 1, 2, 3, 4, 5, 6] as const, weekStartsOn.value)
+    .filter(day => daysOfWeek.value.includes(day)))
   const timeError = computed(() => enabled.value && !validateScheduleTime(time.value, 'habit').valid
     ? 'Choose a valid reminder time.' : null)
   const daysError = computed(() => enabled.value && !daysOfWeek.value.length ? 'Choose at least one reminder day.' : null)
@@ -42,7 +46,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   })
   const summary = computed(() => !ready.value ? (loading.value ? 'Loading…' : 'Unavailable — reload')
     : !enabled.value ? 'Off'
-    : `${time.value} · ${daysOfWeek.value.length === 7 ? 'Every day' : daysOfWeek.value.map(day => weekdays[day]).join(', ')} · ${timezone.value}${deliveryOptIn.value ? '' : ' · Delivery off'}`)
+    : `${time.value} · ${daysOfWeek.value.length === 7 ? 'Every day' : orderedDays.value.map(day => weekdays[day]).join(', ')} · ${timezone.value}${deliveryOptIn.value ? '' : ' · Delivery off'}`)
 
   function reset() {
     generation += 1

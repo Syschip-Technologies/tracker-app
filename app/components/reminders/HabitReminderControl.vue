@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { useHabitReminderEditor } from '~/composables/useHabitReminderEditor'
+import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
 const props = defineProps<{ editor: ReturnType<typeof useHabitReminderEditor>; disabled?: boolean }>()
 const { isNative, useMobileShell } = useMobileShellRuntime()
+const { weekStartsOn } = useUserPreferences()
 const headingId = useId()
-const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const weekdayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
+const weekdayOrder = computed(() => orderWeekdayLabels([0, 1, 2, 3, 4, 5, 6] as const, weekStartsOn.value))
 // Access the editor's refs directly to avoid false vue/no-mutating-props warnings on ref.value writes.
 const editor = computed(() => props.editor)
 function toggleDay(day: number) {
@@ -23,14 +25,9 @@ function toggleDay(day: number) {
 <template>
   <section :aria-labelledby="headingId" class="min-w-0 space-y-4">
     <div class="flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="grid size-8 place-items-center rounded-lg border border-default/70 bg-default/60 text-highlighted shadow-2xs">
-          <UIcon name="i-lucide-bell" class="size-4 text-primary" />
-        </div>
-        <div>
-          <h3 :id="headingId" class="font-display text-base font-semibold leading-tight text-highlighted">Reminder</h3>
-          <p class="text-xs text-muted">Daily or recurring push notifications</p>
-        </div>
+      <div>
+        <h3 :id="headingId" class="font-display text-base font-semibold leading-tight text-highlighted">Reminder</h3>
+        <p class="text-xs text-muted">Daily or recurring push notifications</p>
       </div>
       <USwitch
         v-model="editor.enabled.value"
@@ -94,7 +91,7 @@ function toggleDay(day: number) {
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button
-              v-for="(label, day) in weekdayLabels"
+              v-for="day in weekdayOrder"
               :key="day"
               type="button"
               class="size-9 rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -105,7 +102,7 @@ function toggleDay(day: number) {
               :aria-pressed="editor.daysOfWeek.value.includes(day)"
               @click="toggleDay(day)"
             >
-              {{ label }}
+              {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
             </button>
           </div>
           <p v-if="editor.daysError.value" role="alert" class="text-xs text-error">{{ editor.daysError.value }}</p>
