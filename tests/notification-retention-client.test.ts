@@ -5,6 +5,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { computed, effectScope, nextTick, ref, watch } from 'vue'
 import * as reminderDomain from '../lib/domain/reminders'
+import * as weekStartDomain from '../lib/domain/weekStart'
 import * as vue from 'vue'
 import * as habitDomain from '../lib/domain/habits'
 import { z } from 'zod'
@@ -26,6 +27,7 @@ function transpile(source: string) {
 function habitReminderHarness(options: { native?: boolean } = {}) {
   const scope = effectScope(), user = ref<any>({ id: 'a' }), open = ref(true)
   const settings = ref<any>({ deliveryOptIn: false, timezone: 'Asia/Kolkata' })
+  const weekStartsOn = ref<0 | 1>(0)
   const rows = ref<any[]>([]), calls: any[] = []
   const exports: any = {}
   let failSave: any = null, failLoad = false, denied = false, commitBeforeFailure = false
@@ -57,15 +59,16 @@ function habitReminderHarness(options: { native?: boolean } = {}) {
     }
   }
   const globals = {
-    exports, require: (name: string) => name === 'vue' ? vue : reminderDomain,
+    exports, require: (name: string) => name === 'vue' ? vue : name.includes('weekStart') ? weekStartDomain : reminderDomain,
     useReminders: () => reminders, useSupabaseUser: () => user,
+    useUserPreferences: () => ({ weekStartsOn }),
     useNativeCapabilities: () => ({ isNative: () => options.native !== false, requestAndRegisterPushDevice: async () => {
       calls.push(['permission']); return denied ? { ok: false, reason: 'permission-denied' } : { ok: true }
     } })
   }
   new Function(...Object.keys(globals), transpile(readFileSync(resolve(process.cwd(), 'app/composables/useHabitReminderEditor.ts'), 'utf8')))(...Object.values(globals))
   const editor = scope.run(() => exports.useHabitReminderEditor(open))
-  return { editor, user, open, settings, rows, calls, reminders,
+  return { editor, user, open, settings, rows, calls, reminders, weekStartsOn,
     failSave: (value: any) => { failSave = value }, commitBeforeFailure: () => { commitBeforeFailure = true }, failLoad: () => { failLoad = true }, deny: () => { denied = true },
     deferLoad: () => { pendingLoad = deferred(); return pendingLoad }, close: () => scope.stop() }
 }
@@ -98,6 +101,21 @@ test('habit reminder drafts default off, validate time/days, and request permiss
     assert.equal(h.calls.filter(call => call[0] === 'create').length, 1)
     assert.equal(h.calls.find(call => call[0] === 'create')[1].time, '06:00')
     assert.equal(h.calls.filter(call => call[0] === 'consent').length, 0)
+  } finally { h.close() }
+})
+
+test('habit reminder summaries follow week-start settings without remapping saved weekday identities', async () => {
+  const h = habitReminderHarness()
+  try {
+    await h.editor.load(null)
+    h.editor.enabled.value = true
+    h.editor.daysOfWeek.value = [0, 1, 3]
+    assert.match(h.editor.summary.value, /Sun, Mon, Wed/)
+    h.weekStartsOn.value = 1
+    assert.match(h.editor.summary.value, /Mon, Wed, Sun/)
+    assert.deepEqual(h.editor.daysOfWeek.value, [0, 1, 3])
+    await h.editor.save('habit', async () => ({ id: 'habit' }))
+    assert.deepEqual(h.calls.find(call => call[0] === 'create')[1].daysOfWeek, [0, 1, 3])
   } finally { h.close() }
 })
 

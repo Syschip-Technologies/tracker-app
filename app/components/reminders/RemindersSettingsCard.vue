@@ -2,12 +2,14 @@
 import type { ReminderDestination, ReminderKind, ReminderSchedule } from '~~/lib/domain/reminders'
 import { validateScheduleTime } from '~~/lib/domain/reminders'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
+import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
 const reminders = useReminders()
 const billing = useBilling()
 const habitsApi = useHabitsApi()
 const native = useNativeCapabilities()
 const { useMobileShell } = useMobileShellRuntime()
+const { weekStartsOn } = useUserPreferences()
 const toast = useToast()
 const billingPaywall = useBillingPaywall()
 const editorOpen = ref(false)
@@ -23,7 +25,8 @@ const saving = ref(false)
 const settingsSaving = ref(false)
 
 const everyDay = [0, 1, 2, 3, 4, 5, 6]
-const weekdayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
+const weekdayOrder = computed(() => orderWeekdayLabels([0, 1, 2, 3, 4, 5, 6] as const, weekStartsOn.value))
 const detectedTimezone = computed(() => {
   return detectBrowserTimeZone() ?? 'UTC'
 })
@@ -50,7 +53,7 @@ const scheduleName = (schedule: ReminderSchedule) => {
 
 const daysLabel = (schedule: ReminderSchedule) => schedule.daysOfWeek.length === 7
   ? 'Every day'
-  : schedule.daysOfWeek.map(day => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]).join(', ')
+  : weekdayOrder.value.filter(day => schedule.daysOfWeek.includes(day)).map(day => weekdays[day].slice(0, 3)).join(', ')
 
 onMounted(async () => {
   await Promise.allSettled([
@@ -464,7 +467,7 @@ async function setReactivationEnabled(enabled: boolean) {
               <legend class="text-xs font-semibold text-highlighted">Days</legend>
               <div class="flex flex-wrap gap-1.5">
                 <button
-                  v-for="(label, day) in weekdayLabels"
+                  v-for="day in weekdayOrder"
                   :key="day"
                   type="button"
                   class="size-9 rounded-lg text-xs font-semibold transition-colors"
@@ -472,10 +475,11 @@ async function setReactivationEnabled(enabled: boolean) {
                     ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)]'
                     : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
                   :disabled="immutableDays"
+                  :aria-label="weekdays[day]"
                   :aria-pressed="formDays.includes(day)"
                   @click="toggleDay(day)"
                 >
-                  {{ label }}
+                  {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
                 </button>
               </div>
               <p v-if="immutableDays" class="text-xs text-muted">This reminder runs every day.</p>
