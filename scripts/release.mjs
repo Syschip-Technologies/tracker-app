@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { buildEnvironment, checkConfigs, checkMigrationHistory, evidenceFile, git, readConfig, reviewNames, sourceFingerprint, validateEvidence } from './lib/release.mjs';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+process.chdir(root);
+const [command, ...args] = process.argv.slice(2);
+function run(executable, argv, env = process.env) {
+  const result = spawnSync(executable, argv, { stdio: 'inherit', env });
+  if (result.error || result.status !== 0) throw new Error(`${executable} failed (${result.error?.code || result.status || result.signal}); release stopped.`);
+}
+function configs() {
+  const prod = readConfig('wrangler.jsonc'), preview = readConfig('wrangler.staging.jsonc');
+  checkConfigs(prod, preview);
+  return { production: prod, preview };
+}
+function requireClean() {
+  if (git(['status', '--porcelain', '--untracked-files=normal'])) throw new Error('Use a clean, committed release checkout. Preserve unrelated work in its current checkout.');
+}
+function baseSha(ref = process.env.RELEASE_BASE_SHA || 'origin/main') {
+  const sha = git(['rev-parse', '--verify', `${ref}^{commit}`]);
+  git(['merge-base', '--is-ancestor', sha, 'HEAD']);
+  return sha;
+}
+function verify(merged = false) {
+  requireClean();
+  configs();
+  if (!existsSync(evidenceFile)) throw new Error('Missing release/qualification.json. Follow docs/releasing.md; release:prepare creates a pending record.');
+  const record = JSON.parse(readFileSync(evidenceFile, 'utf8'));
+  const baseCommit = baseSha(merged ? record.baseCommit : undefined);
+  checkMigrationHistory(baseCommit);
+  git(['merge-base', '--is-ancestor', record.sourceCommit, 'HEAD']);
+  validateEvidence(record, { fingerprint: sourceFingerprint(), baseCommit });
+  if (sourceFingerprint(record.sourceCommit) !== record.sourceTree) throw new Error('Recorded source commit does not match the reviewed source tree.');
+  console.log('Release evidence matches the committed candidate. CI checks and the referenced evidence must also pass.');
+}
+function build(environment) {
+  if (!['production', 'preview'].includes(environment)) throw new Error('Choose production or preview.');
+  const config = configs()[environment];
+  const temporary = mkdtempSync(join(tmpdir(), 'amd-release-build-'));
+  const emptyEnv = join(temporary, 'empty.env');
+  writeFileSync(emptyEnv, '');
+  try {
+    const revision = git(['rev-parse', 'HEAD']);
+    run(process.execPath, ['--max-old-space-size=3072', 'node_modules/nuxt/bin/nuxt.mjs', 'build', '--dotenv', emptyEnv],
+      buildEnvironment(process.env, config, revision));
+  } finally { rmSync(temporary, { recursive: true, force: true }); }
+}
+
+try {
+  if (command === 'prepare') {
+    if (args.length > 1 || (args[0] && !['android', 'ios', 'android,ios'].includes(args[0]))) throw new Error('Usage: pnpm release:prepare [android|ios|android,ios]');
+    requireClean();
+    const baseCommit = baseSha();
+    const targets = ['web', ...(args[0]?.split(',') || [])];
+    const record = { schemaVersion: 1, sourceCommit: git(['rev-parse', 'HEAD']), sourceTree: sourceFingerprint(), baseCommit,
+      preparedAt: new Date().toISOString(), targets, previewVersion: '', rollbackVersion: '',
+      blockers: ['Complete the pending qualification reviews.'], reviews: Object.fromEntries(
+        [...reviewNames, ...targets.filter(target => target !== 'web')].map(name => [name, { status: 'pending', reviewer: '', evidence: '', summary: '' }])) };
+    mkdirSync('release', { recursive: true });
+    writeFileSync(evidenceFile, `${JSON.stringify(record, null, 2)}\n`);
+    console.log(`Created pending ${evidenceFile}. Complete actual checks, retain private evidence, then commit this record. It does not certify readiness.`);
+  } else if (command === 'verify') {
+    if (args.length) throw new Error('verify takes no arguments.');
+    verify();
+  } else if (command === 'config') {
+    if (args.length) throw new Error('config takes no arguments.');
+    configs();
+    console.log('Deployment configuration boundaries passed. Live secrets, bindings, plans and provider controls still need operational qualification.');
+  } else if (command === 'check') {
+    if (args.length) throw new Error('Release checks do not accept bypass flags.');
+    requireClean();
+    configs();
+    checkMigrationHistory(baseSha());
+    run('pnpm', ['-s', 'gate', '--release']);
+    // Security/privacy already includes account-data, billing, Life Setup and notifications.
+    for (const script of ['test:security-privacy', 'test:media-upload', 'test:cloudflare-resources']) run('pnpm', ['-s', script]);
+    run('pnpm', ['audit', '--prod', '--audit-level', 'high']);
+    console.log('Automated release checks passed. Complete release:verify and the CI secret scan before merging.');
+  } else if (command === 'build' || command === 'deploy') {
+    if (args.length !== 1) throw new Error('Choose production or preview.');
+    const environment = args[0];
+    if (!['production', 'preview'].includes(environment)) throw new Error('Choose production or preview.');
+    if (command === 'deploy' && environment === 'production') {
+      const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']);
+      if (branch !== 'main' && !(branch === 'HEAD' && process.env.WORKERS_CI_BRANCH === 'main')) throw new Error('Production deploys must run from main.');
+      verify(true);
+    }
+    build(environment);
+    if (command === 'deploy') run('pnpm', ['exec', 'wrangler', 'deploy', '--config', environment === 'production' ? 'wrangler.jsonc' : 'wrangler.staging.jsonc']);
+  } else {
+    console.log('Usage: node scripts/release.mjs prepare [android|ios|android,ios] | config | check | verify | build <production|preview> | deploy <production|preview>');
+    if (command && !['-h', '--help'].includes(command)) process.exitCode = 2;
+  }
+} catch (error) { console.error(`Release blocked: ${error.message}`); process.exitCode = 1; }
