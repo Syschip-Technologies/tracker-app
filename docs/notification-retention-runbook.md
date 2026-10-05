@@ -6,12 +6,12 @@ Current sequence: apply only missing migrations through `0046_habit_reminder_mod
 
 `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0046_habit_reminder_modes.sql`
 
-Deploy the matching application/export v6 generator before restoring the original producers. Verify unchanged weekdays, times, consent, revisions and disabled/paused states; legacy schedules become `selected_days`. Verify the mode CHECK, active-habit/lifecycle/revision guards, preparing-export exact-identity reset and unchanged READY archives. No live application of 0045/0046 or deployment is claimed here. Production still requires explicit authorization and the same staging/device qualification.
+Deploy the matching application/export v6 generator before restoring the original producers. Verify unchanged weekdays, times, consent, revisions and disabled/paused states; legacy schedules become `selected_days`. Verify the mode CHECK, active-habit/lifecycle/revision guards, preparing-export exact-identity reset and unchanged READY archives. Staging applied 0045/0046 on 2026-10-05 as recorded below. Production still requires explicit authorization and the same staging/device qualification.
 
 Habit reminder modes: Off remains the new-wizard default, with 20:30/all weekdays suggested. **On selected days** prompts while minimum goals remain unmet; partial count/measurement progress does not suppress it. Once-per-day checks skip any explicit report today, including zero. Limit/avoidance goals prompt for logging today, not doing more; earlier-period reports or being under the cap do not resolve today. **Only when due** evaluates every day using Today’s due status and the same completion/report safeguards, ignoring retained weekdays. Weekly/monthly measured totals may qualify only near the period end. Both editors preserve weekdays when changing mode, use the account time zone and retain shared grouping/budget/spacing/stale/uncertain-send safeguards. Daily check-in policy is unchanged. These are best-effort mobile pushes, not alarm-grade reminders.
 
-1. Keep `NUXT_REMINDERS_ENABLED=false` for an initial release. Confirm the target's actual schema and migration history before running only missing files in order. Previously qualified staging history ends with `0041_habit_archive_periods.sql`, `0042_scheduled_work_indexes.sql`, `0043_remove_weekly_review.sql`, then `0044_account_export_v5_reset.sql`; pending `0045`/`0046` follow. Earlier applied migrations are immutable.
-2. A fresh database must apply the complete checked-in sequence through `0046`. Staging already has effects through `0044`. Do **not** replay `0042`: its `ALTER TABLE ... ADD COLUMN unattached_expires_at` is not idempotent. Staging has no `d1_migrations` ledger; confirm effects with `sqlite_master`/`PRAGMA table_info`, rather than treating an empty migration list as proof that files are unapplied. For a target with only `0041`/`0042` effects and retired review tables still present, establish the deployment pause below and run:
+1. Keep `NUXT_REMINDERS_ENABLED=false` for an initial release. Confirm the target's actual schema and migration history before running only missing files in order. Staging has effects through `0046_habit_reminder_modes.sql`. Earlier applied migrations are immutable.
+2. A fresh database must apply the complete checked-in sequence through `0046`. Staging already has effects through `0046`. Do **not** replay `0042` or `0046`: their `ALTER TABLE ... ADD COLUMN` statements are not idempotent. Staging has no `d1_migrations` ledger; confirm effects with `sqlite_master`/`PRAGMA table_info`, rather than treating an empty migration list as proof that files are unapplied. For a target with only `0041`/`0042` effects and retired review tables still present, establish the deployment pause below and run:
 
    `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0043_remove_weekly_review.sql`
 
@@ -28,7 +28,7 @@ Staging migration (2026-10-01): `0043` and `0044` were applied under a maintenan
 
 Sync verification: isolated notification/retention (47), account-data (45), billing (57), scheduled-resource (8), and security-core (18) tests passed. The full historical migration chain through `0043` retains surviving records, reminder quota/lifecycle guards and the four cleanup indexes; it rejects recent review submissions and resets an in-progress archive export to the v4 snapshot cleanup protocol while preserving ready exports. These checks do not qualify live deployment or physical-device delivery.
 
-## Per-habit wizard rollout — migration 0045 (pending)
+## Per-habit wizard rollout — migration 0045 (staging applied; production pending)
 
 Apply `0045_habit_reminders_all_plans.sql` only after the actual target has all effects through `0044`. Pause dispatch and every old application/cron instance that can reconcile billing/reminders, drain active requests, apply the migration, and deploy the matching application before resuming them. Old reconciliation still pauses habits on Free; do not run mixed versions. This additive migration replaces the reminder plan guards and adds owned-active-habit guards; it does not enable schedules, alter consent, rewrite history, restart exports, or delete data. The unique per-account/habit index, custom/account quotas, lifecycle fences and four cleanup indexes remain.
 
@@ -42,11 +42,21 @@ Wizard reminders default Off with 20:30/all weekdays suggested; use the account 
 
 Habit and custom reminders accept any local time (00:00–23:59) in the account's selected time zone. Quiet hours (22:00–08:00) still apply to daily check-ins, automatic memories and reactivation, including pending retries. A missed or retrying habit occurrence cannot carry over into the next local day and prompt for the wrong day's log. All categories retain the shared three-per-local-day budget and 60-minute spacing; an explicit schedule is not an alarm-grade guarantee. This policy update requires matching client/server deployment, not a database migration.
 
-No live migration or deployment was performed for this change.
+Staging migration/deployment was performed on 2026-10-05 as recorded below; production remains untouched.
 
 Habit wizards on web configure schedules without changing account delivery consent or requesting device permission. Their mobile-delivery info pill directs users to the iOS/Android app only when account delivery is off; otherwise it simply explains where reminders arrive. Native enablement registers the device before opting the account into delivery, hides the action after success, and retains confirmation. Account-level delivery consent remains distinct from each device's OS permission; device permission is managed in native notification settings.
 
 Focused qualification (2026-10-04): notification-retention 60/60, billing 59/59 and Cloudflare resources 8/8 passed, including migration-chain/reset parity through 0045, both real wizard save/edit paths and the 200-habit-plus-check-in request budget. Physical-device/provider and live staging migration qualification remain separate rollout requirements.
+
+## Staging rollout — 2026-10-05
+
+Applied `0045_habit_reminders_all_plans.sql` then `0046_habit_reminder_modes.sql` to `tracker-app-preview` (`00000000-0000-4000-8000-000000000020`) under a temporary HTTP 503 maintenance Worker, removed crons and closed D1 export/reminder gates. No export, reminder or deletion execution had an active lease. Captured a Time Travel bookmark and verified loadable SQL backups of the affected schedule/export/lifecycle tables; full D1 export is unsupported because this database contains FTS virtual tables.
+
+Verified the mode default/non-null contract, final migration trigger definitions, lifecycle/quota/active-habit fences, all four cleanup indexes, foreign-key checks and SQLite integrity. Both existing schedules retained every prior field and gained `selected_days`; account consent/settings, all five export-job records (three READY, two expired), and saved-domain counts were unchanged. There were no unfinished exports to reset. No READY archive was rewritten or deleted.
+
+Built and deployed the matching application/export v6 generator as Worker version `a7188b41-d625-4bb4-b57b-a1692f87d9bb`. Restored both original crons (`* * * * *`, `0 * * * *`), export/reminder gates and all original live variables, secret/resource bindings, observability settings and the 30,000 ms CPU limit. Account deletion remains disabled exactly as before. Login returned 200; unauthenticated reminder/export APIs returned 401. Restricted backup and rollout evidence is in `/tmp/w5-reminder-release.Jjnprb/`; never publish its SQL, snapshots or temporary signed export links. Production, native qualification, sync, landing gate and PR are outside this rollout.
+
+Observed the new Worker's live minute cron complete `ok` with zero exceptions/error logs after Cloudflare trigger propagation. The hourly cron is registered/restored; an hourly execution was not awaited. Prior 72 reminder, 59 billing/schema and 49 account-data checks were not rerun; the only additional checks were the required deployment build, backup loading, live schema/data/runtime verification and HTTP smoke checks.
 
 ## Safe diagnostics
 
