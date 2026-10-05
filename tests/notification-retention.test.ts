@@ -2220,7 +2220,7 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(webGoalStep, />Repeat target<\/p>/)
   assert.doesNotMatch(webDatesStep, /missedEntryMode|scopeSelectorVisible/)
   assert.ok(webDatesStep.indexOf('label="Start date"') < webDatesStep.indexOf('<HabitReminderControl'))
-  assert.match(webHabitFlow, /label: 'Dates & reminders'/)
+  assert.match(webHabitFlow, /label: 'Schedule'/)
   assert.match(webHabitFlow, /<!-- Blank days -->[\s\S]*?@click="goToStep\(3\)"/)
   assert.match(webHabitFlow, /v-if="scopeSelectorVisible"\s+type="button"[\s\S]*?@click="goToStep\(3\)"/)
   assert.doesNotMatch(webHabitFlow, /Back to review|isEditMode\.value \? 5 : currentStep\.value - 1/)
