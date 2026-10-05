@@ -714,10 +714,6 @@ const trackingSummary = computed(() => {
   return `${goalDirection.value === 'at-most' ? 'Limit to' : 'At least'} ${goal} ${cadenceLabel(measurementEveryInterval.value, measurementEveryUnit.value)}`;
 });
 
-const blankDaySummary = computed(() => missedEntryMode.value === 'neutral'
-  ? 'Leave blank days neutral'
-  : 'Count blank days as not done');
-
 const reviewDateFormatter = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -1815,17 +1811,6 @@ onMounted(() => {
                     >
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Goal</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ trackingSummary }}</span>
-                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
-                    </button>
-
-                    <!-- Blank days -->
-                    <button
-                      type="button"
-                      class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
-                      @click="goToStep(3)"
-                    >
-                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Blank days</span>
-                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ blankDaySummary }}</span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
