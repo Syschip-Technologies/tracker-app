@@ -409,7 +409,7 @@ $execution_guidance
 
 ## End process (only when requested)
 1. Run \`./scripts/agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
-2. Run \`pnpm -s gate\`, diagnose failures, and rerun until green or genuinely blocked.
+2. Run \`pnpm -s gate --dev\` and retain the ticket's focused-test evidence. Add a full build for build/config/dependency/native changes. Fix failures before landing; production qualification is separate (\`docs/releasing.md\`).
 3. Run requested runtime or UI checks, then \`./scripts/agent pr $slot\`.
 4. Report the PR, files changed, verification results, decisions, and remaining risks concisely.
 EOF
@@ -950,7 +950,7 @@ cmd_start() {
   echo "  # login helper: ./scripts/agent pw-login $slot"
   echo ""
   echo "Run gates:"
-  echo "  pnpm -s gate"
+  echo "  pnpm -s gate --dev"
   echo "  pnpm -s gate $tid --ui-check --base-url $base_url    # optional automated UI quick-check"
   echo ""
   echo "Optional: run slot dev server and headed Playwright CLI session:"
@@ -2080,12 +2080,12 @@ cmd_sync() {
 
   local base
   base="$(base_branch)"
-  git fetch origin --prune >/dev/null 2>&1 || true
-  git -C "$wt_path" fetch origin --prune >/dev/null 2>&1 || true
+  [[ -z "$(git -C "$wt_path" status --porcelain)" ]] || die "Commit the slot's work before sync; existing changes will not be stashed or overwritten."
+  git -C "$wt_path" fetch origin --prune
 
   echo "Merging origin/$base into current branch in $slot..."
   set +e
-  git -C "$wt_path" merge --no-edit --autostash "origin/$base"
+  git -C "$wt_path" merge --no-edit "origin/$base"
   local rc=$?
   set -e
 
@@ -2095,7 +2095,7 @@ cmd_sync() {
     echo "Resolve markers (<<<<<<< ======= >>>>>>>), then:"
     echo "  git -C \"$wt_path\" add <files>"
     echo "  git -C \"$wt_path\" commit"
-    echo "Then rerun: pnpm -s gate (and optionally pnpm -s gate <ticket> --ui-check --base-url <slot url>)"
+    echo "Then rerun: pnpm -s gate --dev and checks affected by conflict resolution. Use the full gate for build/config/dependency/native changes."
     exit $rc
   fi
 

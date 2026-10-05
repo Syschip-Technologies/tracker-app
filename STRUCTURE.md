@@ -120,3 +120,10 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Migrations: `server/db/migrations/`
 - Repository methods own database access; API handlers own HTTP validation, authorization, and response contracts.
 - Cross-feature snapshot import/export: `server/api/app-data/`, `server/db/repositories/appData.ts`
+
+## Release operations
+
+- Reusable release policy: `docs/release-standard.md`; project execution and production setup: `docs/releasing.md`
+- Dev/static and full build gates: `scripts/gate`; release checks, candidate evidence, and environment-specific builds/deploys: `scripts/release.mjs`, `scripts/lib/release.mjs`
+- Main PR checks: `.github/workflows/release.yml`; remote protection policy: `release/main-protection.json`; each release's qualification record: `release/qualification.json` (generated during qualification)
+- Deployment configuration: `wrangler.jsonc` (production), `wrangler.staging.jsonc` (preview); domain migration/recovery runbooks remain authoritative

@@ -22,6 +22,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 * Keep testing to the minimal critical checks for the changed behavior; expand coverage only when specifically asked.
 * Treat pre-existing or concurrent worktree changes as valid work owned by others. Never revert, overwrite, stash, move, or temporarily edit them merely to isolate your own changes; inspect and preserve overlapping work when needed. Before `./agent-commit.sh`, inspect the current slot server log for new relevant errors or warnings. Finish every completed turn with `./agent-commit.sh "<concise descriptive summary>"`. It is acceptable for this atomic commit to include preserved concurrent changes; separate them only through a supported non-destructive workflow. Do not use `git add` or perform ritual final status/diff checks.
 * Never merge directly to `dev`. When explicitly asked to land work, follow the slot/PR workflow and required landing gates.
+* Dev landing uses `pnpm -s gate --dev` plus already-run focused tests; add a build for build/config/dependency/native changes. A requested production release follows `docs/release-standard.md` and `docs/releasing.md`; “release this” authorizes the verified PR/merge/deploy/observation sequence, never skipping blockers. Routine dev landing is not production qualification.
 
 For D1 inspection:
 `node tools/sql_helper.mjs "<SQL>" --json`

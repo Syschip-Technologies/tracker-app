@@ -1,0 +1,101 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import ts from 'typescript';
+
+export const evidenceFile = 'release/qualification.json';
+export const reviewNames = ['security', 'preview', 'operations', 'performance'];
+
+export function git(args, cwd = process.cwd()) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+export function sourceFingerprint(ref = 'HEAD', cwd = process.cwd()) {
+  // Exclude only the attestation itself, avoiding a self-referential commit hash.
+  const tree = git(['ls-tree', '-rz', '--full-tree', ref], cwd).split('\0')
+    .filter(entry => entry && entry.slice(entry.indexOf('\t') + 1) !== evidenceFile).join('\0');
+  return createHash('sha256').update(tree).digest('hex');
+}
+
+export function checkMigrationHistory(baseCommit, cwd = process.cwd()) {
+  const changed = git(['diff', '--name-only', '--diff-filter=DMRT', '--no-renames', baseCommit, 'HEAD', '--', 'server/db/migrations/'], cwd);
+  if (changed) throw new Error(`Previously committed migrations were changed or removed; add a new migration instead:\n${changed}`);
+}
+
+export function readConfig(file) {
+  const result = ts.parseConfigFileTextToJson(file, readFileSync(file, 'utf8'));
+  if (result.error) throw new Error(`Invalid JSONC: ${file}`);
+  return result.config;
+}
+
+export function checkConfigs(prod, preview) {
+  const fail = message => { throw new Error(`Deployment configuration: ${message}`); };
+  for (const [config, env, origin] of [[prod, 'production', 'https://allmydays.co'], [preview, 'preview', 'https://preview.allmydays.co']]) {
+    if (config.vars?.NUXT_PUBLIC_APP_ENV !== env || config.vars?.NUXT_PUBLIC_WEB_ORIGIN !== origin) fail(`${env} identity/origin mismatch`);
+    if (config.main !== '.output/server/index.mjs' || config.assets?.directory !== '.output/public') fail(`${env} build output mismatch`);
+    if (config.limits?.cpu_ms !== 30000) fail(`${env} must retain the reviewed 30-second CPU budget`);
+    if (config.observability?.logs?.invocation_logs !== false || config.observability?.traces?.enabled !== false) fail(`${env} must disable automatic request logs/traces`);
+    if (config.observability?.enabled !== true || config.observability?.logs?.enabled !== true) fail(`${env} error logs must be enabled`);
+    if (JSON.stringify([...(config.triggers?.crons || [])].sort()) !== JSON.stringify(['* * * * *', '0 * * * *'])) fail(`${env} cron configuration mismatch`);
+    for (const [key, value] of Object.entries(config.vars || {})) {
+      if (/TOKEN|PASSWORD|PRIVATE_KEY|SECRET|SERVICE_ROLE|GEMINI_API_KEY/.test(key)) fail(`${key} belongs in secret storage, not vars`);
+      if (/(?:ENABLED|ATTESTED|ENFORCEMENT)$/.test(key) && !['true', 'false'].includes(value)) fail(`${key} must be an explicit boolean string`);
+    }
+  }
+  if (prod.name === preview.name || prod.compatibility_date !== preview.compatibility_date
+      || JSON.stringify(prod.compatibility_flags) !== JSON.stringify(preview.compatibility_flags)) fail('Worker identities or compatibility settings are inconsistent');
+  for (const [section, expected, identity] of [
+    ['d1_databases', ['DB'], 'database_id'], ['kv_namespaces', ['CACHE', 'KV'], 'id'], ['r2_buckets', ['BLOB'], 'bucket_name'],
+    ['ratelimits', ['RATE_LIMIT_ACCOUNT', 'RATE_LIMIT_AI', 'RATE_LIMIT_PUBLIC', 'RATE_LIMIT_QR_INVALID', 'RATE_LIMIT_SENTRY', 'RATE_LIMIT_UPLOAD'], 'namespace_id'],
+  ]) {
+    const key = section === 'ratelimits' ? 'name' : 'binding';
+    const a = prod[section] || [], b = preview[section] || [];
+    for (const list of [a, b]) {
+      if (JSON.stringify(list.map(item => item[key]).sort()) !== JSON.stringify(expected)) fail(`${section} bindings missing or duplicated`);
+      if (list.some(item => typeof item[identity] !== 'string' || !item[identity])) fail(`${section} missing resource identity`);
+      if (new Set(list.map(item => item[identity])).size !== list.length) fail(`${section} reuses resource identities`);
+    }
+    if (a.some(item => b.some(other => other[identity] === item[identity]))) fail(`${section} shares preview/production resources`);
+    if (section === 'ratelimits' && a.some(item => JSON.stringify(item.simple) !== JSON.stringify(b.find(other => other.name === item.name).simple))) fail('rate limits differ between environments');
+  }
+  if (prod.vars.NUXT_BILLING_ENVIRONMENT !== 'production' || prod.vars.NUXT_BILLING_QUOTA_ENFORCEMENT !== 'true') fail('production billing identity/quota enforcement must be explicit');
+  for (const name of ['NUXT_BILLING_ENABLED', 'NUXT_BILLING_PADDLE_ENABLED', 'NUXT_BILLING_APPLE_ENABLED',
+    'NUXT_BILLING_GOOGLE_ENABLED', 'NUXT_REMINDERS_ENABLED', 'NUXT_STORY_LIFE_SETUP_ENABLED',
+    'NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED', 'NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED',
+    'NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED', 'NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED', 'NUXT_PUBLIC_ANALYTICS_ENABLED']) {
+    if (!['true', 'false'].includes(prod.vars[name])) fail(`production ${name} must be explicit`);
+  }
+  if (prod.vars.NUXT_STORY_LIFE_SETUP_ENABLED === 'true' && prod.vars.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED !== 'true') fail('Life Setup needs provider attestation');
+  if (prod.vars.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true' && prod.vars.NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED !== 'true') fail('export UI requires export admission');
+  if (['NUXT_BILLING_PADDLE_ENABLED', 'NUXT_BILLING_APPLE_ENABLED', 'NUXT_BILLING_GOOGLE_ENABLED']
+    .some(key => prod.vars[key] === 'true') && prod.vars.NUXT_BILLING_ENABLED !== 'true') fail('payment providers require billing enabled');
+}
+
+export function buildEnvironment(source, config, revision) {
+  const env = Object.fromEntries(Object.entries(source).filter(([key]) =>
+    ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'TZ', 'TMPDIR', 'TMP', 'TEMP', 'CI', 'XDG_CACHE_HOME',
+      'SUPABASE_URL', 'SUPABASE_KEY', 'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_DIST',
+      'NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS', 'NUXT_WORKSPACE_DIR', 'JITI_FS_CACHE', 'JITI_CACHE'].includes(key)
+      || key.startsWith('LC_') || key.startsWith('NUXT_PUBLIC_')));
+  // Source-controlled environment identity wins over the caller's dev shell.
+  return { ...env, ...config.vars, NODE_ENV: 'production', NUXT_PUBLIC_APP_TARGET: 'web',
+    NUXT_PUBLIC_MOBILE_API_ORIGIN: '', NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL: config.vars.NUXT_PUBLIC_WEB_ORIGIN,
+    SENTRY_RELEASE: revision, NUXT_PUBLIC_RELEASE: revision };
+}
+
+export function validateEvidence(record, { fingerprint, baseCommit, now = Date.now() }) {
+  if (!/^[0-9a-f]{40}$/.test(record.sourceCommit || '') || !/^[0-9a-f]{40}$/.test(record.baseCommit || '')) throw new Error('Release source/base must be full commit IDs.');
+  if (record.schemaVersion !== 1 || record.sourceTree !== fingerprint || record.baseCommit !== baseCommit) throw new Error('Release evidence is missing or stale for this source tree/base. Run release:prepare again after changes.');
+  const age = now - Date.parse(record.preparedAt);
+  if (!Number.isFinite(age) || age < -300000 || age > 7 * 86400000) throw new Error('Release evidence must be prepared within the last seven days.');
+  if (!Array.isArray(record.blockers) || record.blockers.length) throw new Error('Resolve every recorded release blocker.');
+  if (!Array.isArray(record.targets) || !record.targets.includes('web')
+      || record.targets.some(target => !['web', 'android', 'ios'].includes(target))) throw new Error('Release targets must include web and optionally android/ios.');
+  for (const name of [...reviewNames, ...record.targets.filter(target => target !== 'web')]) {
+    const review = record.reviews?.[name];
+    if (review?.status !== 'passed' || !review.reviewer?.trim() || !review.evidence?.trim() || !review.summary?.trim()) {
+      throw new Error(`Missing completed ${name} qualification with reviewer, evidence reference, and conclusion.`);
+    }
+  }
+  if (!record.previewVersion?.trim() || !record.rollbackVersion?.trim()) throw new Error('Record preview and rollback Worker version IDs (or a documented first-deploy recovery reference).');
+}
