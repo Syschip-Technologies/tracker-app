@@ -136,6 +136,27 @@ installation, `~/.bashrc` gives fnm an owned private cache directory when the
 inherited `XDG_RUNTIME_DIR` is missing, rather than assuming `/run/user/1001`
 survives WSL restarts. No app dev servers are launched.
 
+## Local Security Workflows
+
+The shared `~/.agents/skills/codex-security/SKILL.md` is the only discoverable
+Security entry point. It routes to the 15 official workflows in
+`~/.local/share/codex-security/0.1.95`, extracted unchanged from
+`@openai/codex-security@0.1.31`. Keep that package outside skill discovery and
+preserve its full layout for relative references and terminal helpers.
+
+The planner disables `features.plugins`, `remote_plugin`, `apps`, and
+`plugin_sharing`; other slots retain their existing configuration. Disabling
+the remote catalog alone does not stop installed cloud-plugin synchronization
+in the inspected Codex implementation. No Security MCP server is configured.
+Use the current agent and the workflows' terminal/prompt-only paths; respect
+existing delegation settings. Managed deep scans require additional runtime
+support and are deferred. The standalone Security CLI is also deferred because
+it requires an isolated runtime with plugins and multi-agent mode enabled.
+
+Restart Codex after changing skill discovery or feature configuration. Updates
+are explicit: replace the local package and update the entry point's version
+path together; no automatic download or cloud installation is configured.
+
 ## Checks
 
 ```bash
