@@ -261,7 +261,7 @@ const editorSteps = [
   { id: 1, label: 'Details', icon: 'i-lucide-pencil-line' },
   { id: 2, label: 'Tracking', icon: 'i-lucide-list-checks' },
   { id: 3, label: 'Goal', icon: 'i-lucide-target' },
-  { id: 4, label: 'Dates & reminders', icon: 'i-lucide-calendar-range' },
+  { id: 4, label: 'Schedule', icon: 'i-lucide-calendar-range' },
   { id: 5, label: 'Review', icon: 'i-lucide-check' }
 ] as const;
 
@@ -1756,7 +1756,7 @@ onMounted(() => {
 
               <section v-else-if="currentStep === 4" class="space-y-4">
                 <div class="grid gap-5 rounded-md bg-elevated p-5 ring-1 ring-default sm:grid-cols-2">
-                  <UFormField label="Start date" required>
+                  <UFormField label="Start date" required :ui="{ label: 'pb-1' }">
                     <DatePopoverPicker
                       v-model="startDate"
                       :week-starts-on="weekStartsOn"
@@ -1765,7 +1765,7 @@ onMounted(() => {
                       :invalid="showValidation && startDateInvalid"
                     />
                   </UFormField>
-                  <UFormField label="End date" hint="Optional" :ui="{ hint: 'text-dimmed' }">
+                  <UFormField label="End date" :ui="{ label: 'pb-1' }">
                     <DatePopoverPicker
                       v-model="endDateModel"
                       :week-starts-on="weekStartsOn"
