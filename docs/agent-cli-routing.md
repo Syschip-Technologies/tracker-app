@@ -128,6 +128,9 @@ launcher owns routing, session selection, models, instructions, and MCP config.
 PickMyPhone uses `project`; the plain WSL tab opens in `~/projects/tracker-app`.
 This intentionally depends on the root checkout and installs no embedded runtime.
 One Windows Terminal invocation opens the workspace; no tab-recreation loop runs.
+Codex tabs allow application-title updates so its working spinner remains visible;
+their assigned names are initial labels, then Codex supplies its configured title.
+Claude, TeamClaude, and plain WSL tabs retain fixed assigned titles.
 Shell initialization must work independently of this launcher. In this WSL
 installation, `~/.bashrc` gives fnm an owned private cache directory when the
 inherited `XDG_RUNTIME_DIR` is missing, rather than assuming `/run/user/1001`

@@ -12,11 +12,11 @@ function Get-WslCommand([string]$Script) {
 }
 
 $tabs = @(
-    @{ Title = 'planner'; Command = "./scripts/agent r planner --$AgentCli" },
-    @{ Title = 'w4'; Command = "./scripts/agent r w4 --$AgentCli" },
-    @{ Title = 'w5'; Command = "./scripts/agent r w5 --$AgentCli" },
-    @{ Title = 'w6'; Command = "./scripts/agent r w6 --$AgentCli" },
-    @{ Title = 'pmp'; Directory = '$HOME/projects/pickmyphone'; Command = "`"$repo/scripts/agent`" project `"`$PWD`" --$AgentCli" },
+    @{ Title = 'planner'; Agent = $true; Command = "./scripts/agent r planner --$AgentCli" },
+    @{ Title = 'w4'; Agent = $true; Command = "./scripts/agent r w4 --$AgentCli" },
+    @{ Title = 'w5'; Agent = $true; Command = "./scripts/agent r w5 --$AgentCli" },
+    @{ Title = 'w6'; Agent = $true; Command = "./scripts/agent r w6 --$AgentCli" },
+    @{ Title = 'pmp'; Agent = $true; Directory = '$HOME/projects/pickmyphone'; Command = "`"$repo/scripts/agent`" project `"`$PWD`" --$AgentCli" },
     @{ Title = 'TeamClaude'; Command = './scripts/agent router' },
     @{ Title = 'WSL'; Command = '' }
 )
@@ -37,7 +37,10 @@ exec bash -i
 '@
     $directory = if ($tab.Directory) { $tab.Directory } else { $repo }
     $script = $script.Replace('__DIRECTORY__', $directory).Replace('__COMMAND__', $tab.Command)
-    $terminalArgs += @('new-tab', '--title', $tab.Title, '--suppressApplicationTitle',
+    # Codex owns its live title (including the working spinner); the assigned
+    # title is only the initial label. Other tabs keep their fixed names.
+    $titleMode = if ($tab.Agent -and $AgentCli -eq 'codex') { '--useApplicationTitle' } else { '--suppressApplicationTitle' }
+    $terminalArgs += @('new-tab', '--title', $tab.Title, $titleMode,
         'wsl.exe', '--exec', 'bash', '-ic', (Get-WslCommand $script))
 }
 
