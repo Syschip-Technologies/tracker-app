@@ -17,6 +17,8 @@ export function useReminders() {
   const error = useState<string | null>('reminders_error', () => null);
   const ownerUserId = useState<string | null>('reminders_owner_user_id', () => null);
   const ownerGeneration = useState<number>('reminders_owner_generation', () => 0);
+  const schedulesLoaded = useState<boolean>('reminders_schedules_loaded', () => false);
+  const mutationGeneration = useState<number>('reminders_mutation_generation', () => 0);
 
   const currentUserId = () => {
     const current = user.value as { id?: string; sub?: string } | null;
@@ -27,6 +29,8 @@ export function useReminders() {
     ownerGeneration.value += 1;
     schedules.value = [];
     settings.value = null;
+    schedulesLoaded.value = false;
+    mutationGeneration.value += 1;
     isLoading.value = false;
     error.value = null;
   }
@@ -58,6 +62,7 @@ export function useReminders() {
 
   async function fetchSchedules() {
     const isCurrent = responseGuard();
+    const mutation = mutationGeneration.value;
     isLoading.value = true;
     error.value = null;
     try {
@@ -68,8 +73,15 @@ export function useReminders() {
         query: { timezone: detectBrowserTimeZone() ?? undefined }
       });
       assertCurrent(isCurrent);
+      // An older read cannot undo a successful edit/delete/consent change.
+      if (mutation !== mutationGeneration.value) {
+        const cached = getCachedSchedules();
+        if (cached) return cached;
+        throw new Error('Reminder settings changed while loading. Reload reminders.');
+      }
       settings.value = res.settings;
       schedules.value = res.schedules;
+      schedulesLoaded.value = true;
       return res.schedules;
     } catch (err: any) {
       if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to fetch schedules';
@@ -79,8 +91,14 @@ export function useReminders() {
     }
   }
 
+  function getCachedSchedules(): ReminderSchedule[] | null {
+    return currentUserId() && ownerUserId.value === currentUserId()
+      && schedulesLoaded.value && settings.value ? schedules.value : null;
+  }
+
   async function fetchSettings() {
     const isCurrent = responseGuard();
+    const mutation = mutationGeneration.value;
     isLoading.value = true;
     error.value = null;
     try {
@@ -88,6 +106,7 @@ export function useReminders() {
         query: { timezone: detectBrowserTimeZone() ?? undefined }
       });
       assertCurrent(isCurrent);
+      if (mutation !== mutationGeneration.value && settings.value) return settings.value;
       settings.value = res.settings;
       return res.settings;
     } catch (err: any) {
@@ -118,6 +137,7 @@ export function useReminders() {
         body: input
       });
       assertCurrent(isCurrent);
+      mutationGeneration.value += 1;
       schedules.value = [...schedules.value.filter(s => s.id !== res.schedule.id), res.schedule];
       return res.schedule;
     } catch (err: any) {
@@ -149,6 +169,7 @@ export function useReminders() {
         body: { ...patch, expectedRevision: expectedRevision ?? current.revision }
       });
       assertCurrent(isCurrent);
+      mutationGeneration.value += 1;
       const idx = schedules.value.findIndex((s) => s.id === id);
       if (idx !== -1) {
         schedules.value[idx] = res.schedule;
@@ -171,6 +192,7 @@ export function useReminders() {
         method: 'DELETE'
       });
       assertCurrent(isCurrent);
+      mutationGeneration.value += 1;
       schedules.value = schedules.value.filter((s) => s.id !== id);
     } catch (err: any) {
       if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to delete schedule';
@@ -190,6 +212,7 @@ export function useReminders() {
         body: patch
       });
       assertCurrent(isCurrent);
+      mutationGeneration.value += 1;
       settings.value = res.settings;
       return res.settings;
     } catch (err: any) {
@@ -207,6 +230,7 @@ export function useReminders() {
     error,
     fetchSettings,
     fetchSchedules,
+    getCachedSchedules,
     createSchedule,
     updateSchedule,
     deleteSchedule,

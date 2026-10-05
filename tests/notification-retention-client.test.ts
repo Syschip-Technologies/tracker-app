@@ -33,12 +33,24 @@ function habitReminderHarness(options: { native?: boolean } = {}) {
   const exports: any = {}
   let failSave: any = null, failLoad = false, denied = false, commitBeforeFailure = false
   let pendingLoad: ReturnType<typeof deferred> | null = null
+  let cacheOwner: string | null = null
   const reminders = {
     settings,
+    getCachedSchedules: () => cacheOwner === user.value?.id ? rows.value : null,
     fetchSchedules: async () => {
-      if (pendingLoad) return pendingLoad.promise
-      if (failLoad) throw new Error('offline')
-      return rows.value
+      const owner = user.value?.id
+      const pending = pendingLoad
+      try {
+        if (failLoad) throw new Error('offline')
+        const result = pending ? await pending.promise : rows.value
+        if (user.value?.id === owner) {
+          cacheOwner = owner
+          rows.value = result
+        }
+        return result
+      } finally {
+        if (pendingLoad === pending) pendingLoad = null
+      }
     },
     createSchedule: async (input: any) => {
       calls.push(['create', input])
@@ -51,7 +63,9 @@ function habitReminderHarness(options: { native?: boolean } = {}) {
     updateSchedule: async (id: string, patch: any, revision: number) => {
       calls.push(['update', id, patch, revision])
       if (failSave) throw failSave
-      return { ...rows.value[0], ...patch, revision: revision + 1 }
+      const row = { ...rows.value[0], ...patch, revision: revision + 1 }
+      rows.value = rows.value.map(existing => existing.id === id ? row : existing)
+      return row
     },
     updateSettings: async (patch: any) => {
       calls.push(['consent', patch])
@@ -70,6 +84,7 @@ function habitReminderHarness(options: { native?: boolean } = {}) {
   new Function(...Object.keys(globals), transpile(readFileSync(resolve(process.cwd(), 'app/composables/useHabitReminderEditor.ts'), 'utf8')))(...Object.values(globals))
   const editor = scope.run(() => exports.useHabitReminderEditor(open))
   return { editor, user, open, settings, rows, calls, reminders, weekStartsOn,
+    primeCache: () => { cacheOwner = user.value?.id },
     failSave: (value: any) => { failSave = value }, commitBeforeFailure: () => { commitBeforeFailure = true }, failLoad: () => { failLoad = true }, deny: () => { denied = true },
     deferLoad: () => { pendingLoad = deferred(); return pendingLoad }, close: () => scope.stop() }
 }
@@ -286,6 +301,93 @@ test('lost-create recovery rejects a reminder whose mode changed elsewhere', asy
   } finally { h.close() }
 })
 
+test('habit reminder loading uses only confirmed cache and quietly refreshes untouched drafts', async () => {
+  const h = habitReminderHarness()
+  try {
+    const first = h.deferLoad()
+    const cold = h.editor.load('habit')
+    assert.equal(h.editor.loading.value, true)
+    assert.equal(h.editor.ready.value, false)
+    first.resolve([])
+    await cold
+    h.editor.reset()
+    const second = h.deferLoad()
+    const warm = h.editor.load('habit')
+    assert.equal(h.editor.ready.value, true, 'confirmed empty cache is not an unknown default')
+    assert.equal(h.editor.loading.value, false)
+    assert.equal(h.editor.enabled.value, false)
+    second.resolve([{ id: 'schedule', kind: 'habit', habitId: 'habit', enabled: true,
+      time: '19:00', daysOfWeek: [1], revision: 3 }])
+    await warm
+    assert.equal(h.editor.enabled.value, true)
+    assert.equal(h.editor.time.value, '19:00')
+    assert.equal(h.editor.dirty.value, false)
+  } finally { h.close() }
+})
+
+test('quiet reminder refresh preserves edits and requires explicit reload for a remote conflict', async () => {
+  for (const changedElsewhere of [false, true]) {
+    const h = habitReminderHarness()
+    try {
+      const original = { id: 'schedule', kind: 'habit', habitId: 'habit', enabled: true,
+        time: '20:30', daysOfWeek: [1], revision: 3 }
+      h.rows.value = [original]
+      h.primeCache()
+      const pending = h.deferLoad()
+      const loading = h.editor.load('habit')
+      assert.equal(h.editor.time.value, '20:30')
+      assert.equal(h.editor.loading.value, false)
+      h.editor.time.value = '18:00'
+      pending.resolve([{ ...original, revision: changedElsewhere ? 4 : 3, time: changedElsewhere ? '17:00' : '20:30' }])
+      await loading
+      assert.equal(h.editor.time.value, '18:00')
+      assert.equal(h.editor.dirty.value, true)
+      assert.equal(h.editor.conflict.value, changedElsewhere)
+      if (changedElsewhere) {
+        await assert.rejects(h.editor.save('habit', async () => { throw new Error('must not persist') }), /Reload/)
+        await h.editor.reload()
+        assert.equal(h.editor.time.value, '17:00')
+        assert.equal(h.editor.conflict.value, false)
+      } else {
+        await h.editor.save('habit', async () => ({ id: 'habit' }))
+        assert.equal(h.calls.find(call => call[0] === 'update')[3], 3)
+      }
+    } finally { h.close() }
+  }
+})
+
+test('cached reminder refresh failures and late results do not undo a save or account reset', async () => {
+  for (const outcome of ['failure', 'save', 'close', 'account'] as const) {
+    const h = habitReminderHarness()
+    try {
+      const original = { id: 'schedule', kind: 'habit', habitId: 'habit', enabled: true,
+        time: '20:30', daysOfWeek: [1], revision: 3 }
+      h.rows.value = [original]
+      h.primeCache()
+      const pending = h.deferLoad()
+      const loading = h.editor.load('habit')
+      h.editor.time.value = '18:00'
+      if (outcome === 'save') await h.editor.save('habit', async () => ({ id: 'habit' }))
+      if (outcome === 'close') h.open.value = false
+      if (outcome === 'account') h.user.value = { id: 'b' }
+      if (outcome === 'failure') pending.reject(new Error('offline'))
+      else pending.resolve([original])
+      await loading
+      assert.equal(h.editor.loading.value, false)
+      if (outcome === 'close' || outcome === 'account') {
+        assert.equal(h.editor.ready.value, false)
+        assert.equal(h.editor.enabled.value, false)
+      } else {
+        assert.equal(h.editor.ready.value, true)
+        assert.equal(h.editor.time.value, '18:00')
+        assert.equal(h.editor.conflict.value, false)
+        assert.equal(h.editor.error.value, null)
+        assert.equal(h.editor.dirty.value, outcome !== 'save')
+      }
+    } finally { h.close() }
+  }
+})
+
 test('reminder conflicts preserve the editor revision and draft until an explicit reload', async () => {
   const h = habitReminderHarness()
   try {
@@ -379,17 +481,47 @@ test('shared reminder cache fences late account responses and sends an explicit 
   new Function(...Object.keys(globals), transpile(readFileSync(resolve(process.cwd(), 'app/composables/useReminders.ts'), 'utf8')))(...Object.values(globals))
   const reminders = scope.run(() => exports.useReminders())
   try {
+    assert.equal(reminders.getCachedSchedules(), null)
+    const settingsOnly = reminders.fetchSettings()
+    requests.at(-1).pending.resolve({ settings: { timezone: 'UTC' } })
+    await settingsOnly
+    assert.equal(reminders.getCachedSchedules(), null, 'settings alone do not confirm empty schedules')
     const fetch = reminders.fetchSchedules()
     user.value = { id: 'b' }
-    requests[0].pending.resolve({ settings: { timezone: 'UTC' }, schedules: [{ id: 'a-private' }] })
+    requests.at(-1).pending.resolve({ settings: { timezone: 'UTC' }, schedules: [{ id: 'a-private' }] })
     await assert.rejects(fetch, /account changed/)
     assert.deepEqual(reminders.schedules.value, [])
     reminders.schedules.value = [{ id: 'b', revision: 7 }]
     const update = reminders.updateSchedule('b', { time: '19:00' }, 4)
-    assert.equal(requests[1].options.body.expectedRevision, 4)
-    requests[1].pending.resolve({ schedule: { id: 'b', revision: 5 } })
+    assert.equal(requests.at(-1).options.body.expectedRevision, 4)
+    requests.at(-1).pending.resolve({ schedule: { id: 'b', revision: 5 } })
     await update
     assert.equal(reminders.schedules.value[0].revision, 5)
+    assert.equal(reminders.getCachedSchedules(), null, 'one mutation does not establish a complete cache')
+    const confirmed = reminders.fetchSchedules()
+    requests.at(-1).pending.resolve({ settings: { timezone: 'UTC', deliveryOptIn: false }, schedules: [{ id: 'b', revision: 5 }] })
+    await confirmed
+    assert.deepEqual(reminders.getCachedSchedules(), [{ id: 'b', revision: 5 }])
+
+    for (const mutation of ['edit', 'delete', 'consent'] as const) {
+      const oldSchedules = reminders.schedules.value.map((row: any) => ({ ...row }))
+      const oldSettings = { ...reminders.settings.value }
+      const refresh = reminders.fetchSchedules()
+      const late = requests.at(-1)
+      const write = mutation === 'edit' ? reminders.updateSchedule('b', { time: '18:00' }, 5)
+        : mutation === 'delete' ? reminders.deleteSchedule('b') : reminders.updateSettings({ deliveryOptIn: true })
+      requests.at(-1).pending.resolve(mutation === 'edit' ? { schedule: { id: 'b', time: '18:00', revision: 6 } }
+        : mutation === 'consent' ? { settings: { timezone: 'UTC', deliveryOptIn: true } } : {})
+      await write
+      late.pending.resolve({ settings: oldSettings, schedules: oldSchedules })
+      const rows = await refresh
+      if (mutation === 'edit') assert.equal(rows[0].revision, 6)
+      else assert.deepEqual(rows, [])
+      if (mutation === 'consent') assert.equal(reminders.settings.value.deliveryOptIn, true)
+    }
+    assert.deepEqual(reminders.getCachedSchedules(), [], 'confirmed absence survives a delete')
+    user.value = { id: 'c' }
+    assert.equal(reminders.getCachedSchedules(), null, 'another account never sees the previous cache')
   } finally { scope.stop() }
 })
 

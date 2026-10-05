@@ -15,8 +15,11 @@ const onlyWhenDue = computed({
     v-model="onlyWhenDue"
     :disabled="disabled"
     label="Only remind when due"
-    :description="onlyWhenDue ? 'Uses Today’s due rules on your selected days.' : undefined"
     class="min-w-0"
-    :ui="{ root: useMobileShell ? 'min-h-11 items-center' : undefined, label: 'whitespace-normal', description: 'whitespace-normal' }"
+    :ui="{
+      root: ['inline-flex flex-row-reverse items-center gap-2.5', useMobileShell ? 'min-h-11' : undefined].filter(Boolean).join(' '),
+      wrapper: 'w-auto ms-0',
+      label: 'whitespace-nowrap text-sm font-medium text-default'
+    }"
   />
 </template>

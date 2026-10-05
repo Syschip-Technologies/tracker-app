@@ -25,16 +25,9 @@ function toggleDay(day: number) {
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="min-w-0 space-y-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <h3 :id="headingId" class="min-w-0 flex-1 font-display text-base font-semibold leading-tight text-highlighted">Reminder</h3>
-      <ReminderTimeInput
-        v-if="editor.ready.value && editor.enabled.value"
-        v-model="editor.time.value"
-        :disabled="disabled || editor.loading.value"
-        :invalid="Boolean(editor.timeError.value)"
-        aria-label="Habit reminder time"
-      />
+  <section :aria-labelledby="headingId" class="min-w-0 space-y-4">
+    <div class="flex items-center justify-between gap-3">
+      <h3 :id="headingId" class="min-w-0 flex-1 text-sm font-semibold text-highlighted">Reminder</h3>
       <USwitch
         v-model="editor.enabled.value"
         :disabled="disabled || editor.loading.value || !editor.ready.value"
@@ -44,9 +37,21 @@ function toggleDay(day: number) {
       />
     </div>
 
-    <ReminderMobileDeliveryNotice v-if="!isNative && editor.ready.value && editor.enabled.value" :delivery-opt-in="editor.deliveryOptIn.value" />
+    <!-- Time Row -->
+    <div
+      v-if="editor.ready.value && editor.enabled.value"
+      class="flex items-center gap-2"
+    >
+      <label class="text-sm font-medium text-default">Time</label>
+      <ReminderTimeInput
+        v-model="editor.time.value"
+        :disabled="disabled || editor.loading.value"
+        :invalid="Boolean(editor.timeError.value)"
+        aria-label="Habit reminder time"
+      />
+    </div>
 
-    <template v-if="editor.loading.value">
+    <template v-if="editor.loading.value && !editor.ready.value">
       <USkeleton class="h-24 w-full rounded-lg" />
     </template>
 
@@ -60,38 +65,36 @@ function toggleDay(day: number) {
 
     <!-- Ready -->
     <template v-else>
-      <div v-if="editor.enabled.value" class="space-y-3">
+      <div v-if="editor.enabled.value" class="space-y-4">
         <p v-if="editor.timeError.value" role="alert" class="text-xs text-error">{{ editor.timeError.value }}</p>
 
         <!-- Days of Week (Matching OptionsModal RemindersSettingsCard button style) -->
         <fieldset :disabled="disabled" class="space-y-2">
           <legend class="sr-only">Reminder days</legend>
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-highlighted">Days</span>
-            <span class="text-[11px] text-muted">
-              {{ editor.daysOfWeek.value.length === 7 ? 'Every day' : `${editor.daysOfWeek.value.length} days selected` }}
-            </span>
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            <button
-              v-for="day in weekdayOrder"
-              :key="day"
-              type="button"
-              class="size-9 rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              :class="editor.daysOfWeek.value.includes(day)
-                ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-xs font-bold'
-                : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
-              :aria-label="weekdays[day]"
-              :aria-pressed="editor.daysOfWeek.value.includes(day)"
-              @click="toggleDay(day)"
-            >
-              {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
-            </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="shrink-0 text-sm font-medium text-default">Days</span>
+            <div class="flex items-center gap-1 sm:gap-1.5 flex-nowrap">
+              <button
+                v-for="day in weekdayOrder"
+                :key="day"
+                type="button"
+                class="rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                :class="[
+                  useMobileShell ? 'size-8 shrink-0 text-[11px]' : 'size-9',
+                  editor.daysOfWeek.value.includes(day)
+                    ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-xs font-bold'
+                    : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'
+                ]"
+                :aria-label="weekdays[day]"
+                :aria-pressed="editor.daysOfWeek.value.includes(day)"
+                @click="toggleDay(day)"
+              >
+                {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
+              </button>
+            </div>
           </div>
           <p v-if="editor.daysError.value" role="alert" class="text-xs text-error">{{ editor.daysError.value }}</p>
         </fieldset>
-
-        <HabitReminderModeControl v-model="editor.habitReminderMode.value" :disabled="disabled" />
 
         <!-- Notification permission card -->
         <div
@@ -99,7 +102,7 @@ function toggleDay(day: number) {
           class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-default/70 bg-default/40 p-3"
         >
           <div class="min-w-0 space-y-0.5">
-            <p class="text-xs font-semibold text-highlighted">Notification delivery</p>
+            <p class="text-sm font-medium text-highlighted">Notification delivery</p>
             <p role="status" class="text-xs text-muted">
               {{ editor.permissionMessage.value || (!editor.deliveryOptIn.value ? 'Enables push delivery for all reminders across your account.' : 'Delivery active.') }}
             </p>
@@ -119,6 +122,13 @@ function toggleDay(day: number) {
         <p v-if="isNative && editor.permissionMessage.value && editor.deliveryOptIn.value && !editor.permissionPending.value" role="status" class="text-xs text-muted">
           {{ editor.permissionMessage.value }}
         </p>
+
+        <!-- Mode Row at the bottom -->
+        <div class="pt-0.5">
+          <HabitReminderModeControl v-model="editor.habitReminderMode.value" :disabled="disabled" />
+        </div>
+
+        <ReminderMobileDeliveryNotice v-if="!isNative" :delivery-opt-in="editor.deliveryOptIn.value" />
       </div>
 
       <!-- Save/conflict errors (post-load, not load errors) -->

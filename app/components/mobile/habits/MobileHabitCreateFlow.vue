@@ -824,7 +824,15 @@ async function saveHabit() {
             <div v-if="scopeSelectorVisible" class="mobile-habit-review__row"><dt>Goal applies</dt><dd>{{ applyScope === 'history' ? 'All entries' : 'From today' }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Blank days</dt><dd>{{ reviewBlankDays }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Schedule</dt><dd>{{ reviewSchedule }}</dd></div>
-            <div class="mobile-habit-review__row"><dt>Reminder</dt><dd>{{ reminderEditor.summary.value }}</dd></div>
+            <div class="mobile-habit-review__row">
+              <dt>Reminder</dt>
+              <dd>
+                <template v-for="(segment, index) in reminderEditor.summarySegments.value" :key="index">
+                  <span v-if="index" aria-hidden="true" class="px-2 text-muted select-none">·</span>
+                  <span>{{ segment }}</span>
+                </template>
+              </dd>
+            </div>
           </dl>
         </div>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
