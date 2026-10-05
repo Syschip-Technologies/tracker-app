@@ -80,9 +80,13 @@ test('habit reminder drafts default off, validate time/days, and request permiss
     assert.equal(h.editor.dirty.value, false)
     h.editor.enabled.value = true
     assert.deepEqual(h.calls, [])
-    h.editor.time.value = '22:00'
-    assert.match(h.editor.validationError.value, /08:00/)
-    h.editor.time.value = '08:00'
+    for (const time of ['00:00', '06:00', '22:00', '23:59']) {
+      h.editor.time.value = time
+      assert.equal(h.editor.validationError.value, null)
+    }
+    h.editor.time.value = '24:00'
+    assert.match(h.editor.validationError.value, /valid reminder time/)
+    h.editor.time.value = '06:00'
     h.editor.daysOfWeek.value = []
     assert.match(h.editor.validationError.value, /at least one/)
     h.editor.daysOfWeek.value = [1, 3]
@@ -92,6 +96,7 @@ test('habit reminder drafts default off, validate time/days, and request permiss
     assert.match(h.editor.permissionMessage.value, /still save/)
     await h.editor.save('habit', async () => ({ id: 'habit' }))
     assert.equal(h.calls.filter(call => call[0] === 'create').length, 1)
+    assert.equal(h.calls.find(call => call[0] === 'create')[1].time, '06:00')
     assert.equal(h.calls.filter(call => call[0] === 'consent').length, 0)
   } finally { h.close() }
 })

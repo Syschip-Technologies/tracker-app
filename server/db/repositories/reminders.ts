@@ -144,7 +144,7 @@ function assertScheduleShape(input: {
   daysOfWeek: number[];
   timezone: string;
 }) {
-  const timeResult = validateScheduleTime(input.time);
+  const timeResult = validateScheduleTime(input.time, input.kind);
   if (!timeResult.valid) {
     throw createError({ statusCode: 400, statusMessage: timeResult.error });
   }

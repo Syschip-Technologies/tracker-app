@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { fromDate, toCalendarDate } from '@internationalized/date';
 import { executeD1Batch, getDb } from '../client';
 import { reminderAccountSettings, reminderDeliveryOutbox } from '../schema';
+import { isTimeInQuietHours, localDateKey, usesReminderQuietHours } from '~~/lib/domain/reminders';
 
 /** Commit the submission boundary and account budget in one serialized D1 write.
  * A process lost beyond this boundary must never blindly resubmit to FCM.
@@ -9,12 +10,19 @@ import { reminderAccountSettings, reminderDeliveryOutbox } from '../schema';
 export async function reserveReminderSubmission(id: string, leaseToken: string, now = new Date()) {
   const timestamp = now.toISOString();
   const spacingCutoff = new Date(now.getTime() - 60 * 60_000).toISOString();
-  const account = await getDb().select({ timezone: reminderAccountSettings.timezone }).from(reminderAccountSettings)
+  const account = await getDb().select({
+    timezone: reminderAccountSettings.timezone,
+    kind: reminderDeliveryOutbox.kind,
+    localDay: reminderDeliveryOutbox.localDay
+  }).from(reminderAccountSettings)
     .innerJoin(reminderDeliveryOutbox, eq(reminderAccountSettings.userId, reminderDeliveryOutbox.userId))
     .where(eq(reminderDeliveryOutbox.id, id)).get();
   if (!account) return false;
   const localNow = fromDate(now, account.timezone);
-  if (localNow.hour < 8 || localNow.hour >= 22) return false;
+  // A habit occurrence must never be re-evaluated as the following day's log.
+  if (account.kind === 'habit' && localDateKey(now, account.timezone) !== account.localDay) return false;
+  if (usesReminderQuietHours(account.kind)
+    && isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) return false;
   const dayStart = toCalendarDate(localNow);
   const dayEnd = dayStart.add({ days: 1 });
   const rollingStart = dayStart.subtract({ days: 6 });

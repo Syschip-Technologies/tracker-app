@@ -32,6 +32,8 @@ For production, use `tracker-app`/`wrangler.jsonc` only after staging/device qua
 
 Wizard reminders default Off with 20:30/all weekdays suggested; use the account timezone. Allow notifications is an explicit, account-wide delivery action; OS denial leaves the habit save usable. A reminder save failure keeps the successful habit ID and draft for retry. Reminder-create timeouts reconcile the unique allocation before retry or disabling it. Conflict reload is explicit. Notification settings and wizards edit the same record, not habit configuration history. Up to 200 same-minute habits coalesce once, with fresh pre-provider completion/archive/consent checks and the unchanged shared daily budget. Excessive report history is suppressed rather than guessed from a truncated query.
 
+Habit and custom reminders accept any local time (00:00–23:59) in the account's selected time zone. Quiet hours (22:00–08:00) still apply to daily check-ins, automatic memories and reactivation, including pending retries. A missed or retrying habit occurrence cannot carry over into the next local day and prompt for the wrong day's log. All categories retain the shared three-per-local-day budget and 60-minute spacing; an explicit schedule is not an alarm-grade guarantee. This policy update requires matching client/server deployment, not a database migration.
+
 No live migration or deployment was performed for this change.
 
 Focused qualification (2026-10-04): notification-retention 60/60, billing 59/59 and Cloudflare resources 8/8 passed, including migration-chain/reset parity through 0045, both real wizard save/edit paths and the 200-habit-plus-check-in request budget. Physical-device/provider and live staging migration qualification remain separate rollout requirements.
