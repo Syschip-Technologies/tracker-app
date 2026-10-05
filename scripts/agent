@@ -432,6 +432,7 @@ Usage:
   ./scripts/agent resume-planner
   ./scripts/agent project <directory> [--new] [--codex|--claude]
   ./scripts/agent router [--manage]
+  ./scripts/agent security-deep <root|w1..w6> [--path PATH] [--dry-run]
   ./scripts/agent sync-config
   ./scripts/agent sync <w1..w6>
   ./scripts/agent pr <w1..w6>
@@ -2261,6 +2262,7 @@ case "$cmd" in
   resume-planner) cmd_resume_planner "$@" ;;
   project) cmd_project "$@" ;;
   router) cmd_router "$@" ;;
+  security-deep) AGENT_SECURITY_MODEL_DEFAULT="$AGENT_WORKER_MODEL_DEFAULT" node "$REPO_ROOT/scripts/security-deep.mjs" "$REPO_ROOT" "$SLOT_BASE" "$@" ;;
   __launch) launch_agent "$@" ;;
   sync-config) cmd_sync_config "$@" ;;
   sync) cmd_sync "$@" ;;
