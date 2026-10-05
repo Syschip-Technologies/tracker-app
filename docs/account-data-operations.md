@@ -15,9 +15,13 @@ Account deletion uses a typed email OTP. Configure the Supabase email template u
 
 Feature switches stop accepting new work only. Scheduled processing and authenticated status/download handling continue so disabling a switch cannot strand accepted jobs.
 
-### Canonical export v5 deployment
+### Canonical export v6 deployment
 
-The current archive contract is [v5](account-export-v5.md). Apply `0043_remove_weekly_review.sql` only where its retired tables still exist, then `0044_account_export_v5_reset.sql`, under a coordinated pause of HTTP and scheduled producers. Staging already has `0041`/`0042`; do not replay `0042`. Capture a D1 backup/Time Travel bookmark and deployment identity first. `0044` changes only preparing export jobs to the existing snapshot reset protocol, retaining exact multipart/archive identities for cleanup. Queued jobs use the new generator; ready historical archives keep their existing bytes, authorization and expiry. Never edit/repackage a completed archive or discard unresolved producer records to make a migration pass.
+The current contract is [v6](account-export-v6.md), adding the saved habit reminder mode. Apply `0046_habit_reminder_modes.sql` after `0045` under a coordinated pause of HTTP/export and scheduled producers, draining existing executions first. Capture a backup/deployment identity. The migration preserves schedule settings and READY archive bytes; only preparing jobs enter the existing exact-identity reset/cleanup protocol. Deploy the matching generator before restoring admission/crons, then verify mode exports, counts, reset cleanup and historical downloads. This change has not been applied live.
+
+### Historical canonical export v5 deployment
+
+The historical archive contract is [v5](account-export-v5.md). Apply `0043_remove_weekly_review.sql` only where its retired tables still exist, then `0044_account_export_v5_reset.sql`, under a coordinated pause of HTTP and scheduled producers. Staging already has `0041`/`0042`; do not replay `0042`. Capture a D1 backup/Time Travel bookmark and deployment identity first. `0044` changes only preparing export jobs to the existing snapshot reset protocol, retaining exact multipart/archive identities for cleanup. Queued jobs use the new generator; ready historical archives keep their existing bytes, authorization and expiry. Never edit/repackage a completed archive or discard unresolved producer records to make a migration pass.
 
 Deploy the matching v5 application before restoring the original minute/hourly crons and export admission. Confirm schema guards/indexes, retained domain counts and ready archive rows; then qualify streamed/resumable JSON, ZIP contents/counts and authenticated API behavior. No retired plan data is deleted by this export change; legacy plan persistence/API retirement is separate. Production remains subject to its release qualification and explicit migration authorization.
 

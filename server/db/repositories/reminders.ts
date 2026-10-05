@@ -14,12 +14,15 @@ import { fetchLegacyReminderPreference } from './userPreferences';
 import { PLAN_LIMITS, type PlanId } from '~~/lib/domain/billing';
 import {
   calculateNextDueUtc,
+  HABIT_REMINDER_MODES,
+  reminderRecurrenceDays,
   isValidReminderTimezone,
   reminderScheduleSchema,
   validateScheduleTime,
   type ReminderAccountSettings,
   type ReminderDestination,
   type ReminderKind,
+  type HabitReminderMode,
   type ReminderSchedule
 } from '~~/lib/domain/reminders';
 import { reactivationDueUtc } from '~~/lib/domain/retention';
@@ -56,6 +59,7 @@ export interface CreateScheduleInput {
   destination?: ReminderDestination;
   time: string;
   daysOfWeek: number[];
+  habitReminderMode?: HabitReminderMode;
   timezone: string;
   enabled?: boolean;
 }
@@ -66,6 +70,7 @@ export interface UpdateScheduleInput {
   destination?: ReminderDestination;
   time?: string;
   daysOfWeek?: number[];
+  habitReminderMode?: HabitReminderMode;
   timezone?: string;
   enabled?: boolean;
 }
@@ -96,6 +101,7 @@ function mapSchedule(row: ScheduleRow): ReminderSchedule {
     destination: row.destination,
     time: row.time,
     daysOfWeek: parseDays(row.daysOfWeek),
+    habitReminderMode: row.habitReminderMode,
     timezone: row.timezone,
     enabled: Boolean(row.enabled),
     pausedDueToDowngrade: Boolean(row.pausedDueToDowngrade),
@@ -142,8 +148,13 @@ function assertScheduleShape(input: {
   destination: ReminderDestination;
   time: string;
   daysOfWeek: number[];
+  habitReminderMode: HabitReminderMode;
   timezone: string;
 }) {
+  if (!HABIT_REMINDER_MODES.includes(input.habitReminderMode)
+    || (input.kind !== 'habit' && input.habitReminderMode !== 'selected_days')) {
+    throw createError({ statusCode: 400, statusMessage: 'Due-only mode is available only for habit reminders.' });
+  }
   const timeResult = validateScheduleTime(input.time, input.kind);
   if (!timeResult.valid) {
     throw createError({ statusCode: 400, statusMessage: timeResult.error });
@@ -324,7 +335,7 @@ export async function updateReminderAccountSettings(
     for (const schedule of schedules) {
       statements.push(db.update(reminderSchedules).set({
         timezone, revision: sql`${reminderSchedules.revision} + 1`, updatedAt: now,
-        nextDueUtc: calculateNextDueUtc(schedule.time, schedule.daysOfWeek, timezone, clock)
+        nextDueUtc: calculateNextDueUtc(schedule.time, reminderRecurrenceDays(schedule), timezone, clock)
       }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, schedule.id),
         eq(reminderSchedules.revision, schedule.revision))).toSQL());
     }
@@ -400,7 +411,9 @@ export async function createReminderSchedule(userId: string, input: CreateSchedu
   const plan = input.kind === 'habit' ? 'free' : await expansionPlan(userId, isAdvanced(input.kind));
   const days = normalizedDays(input.daysOfWeek);
   const destination = input.destination ?? defaultDestination(input.kind);
-  assertScheduleShape({ ...input, destination, daysOfWeek: days });
+  const habitReminderMode = input.habitReminderMode ?? 'selected_days';
+  const recurrence = { kind: input.kind, habitReminderMode, daysOfWeek: days };
+  assertScheduleShape({ ...input, destination, daysOfWeek: days, habitReminderMode });
   if (isAdvanced(input.kind) && plan !== 'pro') quotaError(plan, input.kind, await countSchedules(userId, input.kind));
 
   if (input.kind === 'habit') {
@@ -425,11 +438,12 @@ export async function createReminderSchedule(userId: string, input: CreateSchedu
       destination,
       time: input.time,
       daysOfWeek: JSON.stringify(days),
+      habitReminderMode,
       timezone: input.timezone,
       enabled: input.enabled === true ? 1 : 0,
       pausedDueToDowngrade: 0,
       revision: 1,
-      nextDueUtc: calculateNextDueUtc(input.time, days, input.timezone),
+      nextDueUtc: calculateNextDueUtc(input.time, reminderRecurrenceDays(recurrence), input.timezone),
       createdAt: now,
       updatedAt: now
     }).run();
@@ -459,6 +473,7 @@ export async function updateReminderSchedule(
     destination: patch.destination ?? existing.destination,
     time: patch.time ?? existing.time,
     daysOfWeek: normalizedDays(patch.daysOfWeek ?? existing.daysOfWeek),
+    habitReminderMode: patch.habitReminderMode ?? existing.habitReminderMode,
     timezone: patch.timezone ?? existing.timezone,
     enabled: patch.enabled ?? existing.enabled
   };
@@ -482,11 +497,12 @@ export async function updateReminderSchedule(
       destination: next.destination,
       time: next.time,
       daysOfWeek: JSON.stringify(next.daysOfWeek),
+      habitReminderMode: next.habitReminderMode,
       timezone: next.timezone,
       enabled: next.enabled ? 1 : 0,
       pausedDueToDowngrade: patch.enabled === undefined ? (existing.pausedDueToDowngrade ? 1 : 0) : 0,
       revision: (patch.expectedRevision ?? existing.revision) + 1,
-      nextDueUtc: calculateNextDueUtc(next.time, next.daysOfWeek, next.timezone, clock),
+      nextDueUtc: calculateNextDueUtc(next.time, reminderRecurrenceDays(next), next.timezone, clock),
       updatedAt: now
     }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id),
       eq(reminderSchedules.revision, patch.expectedRevision ?? existing.revision))).returning({ id: reminderSchedules.id }).get();

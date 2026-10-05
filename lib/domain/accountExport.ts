@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { HABIT_REMINDER_MODES } from './reminders';
 import { journalFontSchema, journalFontSizeSchema, mobileJournalCardStatusColoringModeSchema, storyCardAccentModeSchema, mobileStoryProgressModeSchema } from './userPreferences';
 
 export const ACCOUNT_EXPORT_FORMAT = 'all-my-days-export' as const;
-export const ACCOUNT_EXPORT_SCHEMA_VERSION = 5 as const;
+export const ACCOUNT_EXPORT_SCHEMA_VERSION = 6 as const;
 export const ACCOUNT_EXPORT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const nullableString = z.string().nullable();
@@ -164,6 +165,7 @@ const exportSettingsSchema = z.object({
       destination: z.enum(['home', 'journal', 'habits', 'story']),
       time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
       daysOfWeek: z.array(z.number().int().min(0).max(6)),
+      habitReminderMode: z.enum(HABIT_REMINDER_MODES),
       timezone: z.string().min(1), enabled: z.boolean(), pausedDueToDowngrade: z.boolean(),
       createdAt: timestamp, updatedAt: timestamp
     }).strict())

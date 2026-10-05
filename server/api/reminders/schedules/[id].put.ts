@@ -2,7 +2,7 @@ import { createError, readBody } from 'h3';
 import { z } from 'zod';
 import { requireUserId, disableCache } from '~~/server/utils/auth';
 import { updateReminderSchedule } from '~~/server/db/repositories/reminders';
-import { REMINDER_DESTINATIONS } from '~~/lib/domain/reminders';
+import { HABIT_REMINDER_MODES, REMINDER_DESTINATIONS } from '~~/lib/domain/reminders';
 
 const UpdateSchema = z.object({
   expectedRevision: z.number().int().positive(),
@@ -10,6 +10,7 @@ const UpdateSchema = z.object({
   destination: z.enum(REMINDER_DESTINATIONS).optional(),
   time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/).optional(),
   daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).optional(),
+  habitReminderMode: z.enum(HABIT_REMINDER_MODES).optional(),
   timezone: z.string().min(1).optional(),
   enabled: z.boolean().optional()
 });

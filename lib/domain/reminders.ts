@@ -10,6 +10,8 @@ import {
 
 export const REMINDER_KINDS = ['checkin', 'custom', 'habit', 'resurfacing'] as const;
 export type ReminderKind = typeof REMINDER_KINDS[number];
+export const HABIT_REMINDER_MODES = ['selected_days', 'when_due'] as const;
+export type HabitReminderMode = typeof HABIT_REMINDER_MODES[number];
 export const NOTIFICATION_KINDS = [...REMINDER_KINDS, 'reactivation'] as const;
 export type NotificationKind = typeof NOTIFICATION_KINDS[number];
 export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story'] as const;
@@ -30,6 +32,7 @@ export const reminderScheduleSchema = z.object({
   destination: z.enum(REMINDER_DESTINATIONS),
   time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
   daysOfWeek: z.array(z.number().int().min(0).max(6)),
+  habitReminderMode: z.enum(HABIT_REMINDER_MODES).default('selected_days'),
   timezone: z.string().min(1),
   enabled: z.boolean(),
   pausedDueToDowngrade: z.boolean(),
@@ -41,6 +44,14 @@ export const reminderScheduleSchema = z.object({
 });
 
 export type ReminderSchedule = z.infer<typeof reminderScheduleSchema>;
+
+/** Due-only reminders are evaluated daily, independently of the retained weekday draft. */
+export function reminderRecurrenceDays(schedule: {
+  kind: string; habitReminderMode?: string; daysOfWeek: readonly number[];
+}): number[] {
+  return schedule.kind === 'habit' && schedule.habitReminderMode === 'when_due'
+    ? [0, 1, 2, 3, 4, 5, 6] : [...schedule.daysOfWeek];
+}
 
 export const reminderAccountSettingsSchema = z.object({
   deliveryOptIn: z.boolean(),

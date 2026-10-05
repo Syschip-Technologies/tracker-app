@@ -709,6 +709,7 @@ export const reminderSchedules = sqliteTable('reminder_schedules', {
   destination: text('destination').notNull().default('home'),
   time: text('time').notNull(),
   daysOfWeek: text('days_of_week').notNull(),
+  habitReminderMode: text('habit_reminder_mode').notNull().default('selected_days'),
   timezone: text('timezone').notNull(),
   enabled: integer('enabled').notNull().default(0),
   pausedDueToDowngrade: integer('paused_due_to_downgrade').notNull().default(0),

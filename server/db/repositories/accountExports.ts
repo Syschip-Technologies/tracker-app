@@ -146,6 +146,7 @@ async function reminderExport(userId: string) {
       id: row.id, kind: row.kind, habitId: row.habitId, title: row.title,
       destination: row.destination, time: row.time,
       daysOfWeek: parsedArray(row.daysOfWeek, `reminder:${row.id}:days`),
+      habitReminderMode: row.habitReminderMode,
       timezone: row.timezone, enabled: Boolean(row.enabled),
       pausedDueToDowngrade: Boolean(row.pausedDueToDowngrade),
       createdAt: row.createdAt, updatedAt: row.updatedAt

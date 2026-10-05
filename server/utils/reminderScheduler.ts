@@ -19,6 +19,7 @@ import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences'
 import { listEnabledPushDeviceTokens, revokePushDeviceToken } from '~~/server/db/repositories/pushDeviceTokens';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary, isHabitScheduledOnDate } from '~~/lib/domain/homeHabits';
+import { isHabitReminderActionable } from '~~/lib/domain/habitReminders';
 import { isPushEligibleResurfacingCard } from '~~/lib/domain/home';
 import { semanticJournalPlainText } from '~~/lib/domain/journal';
 import {
@@ -26,6 +27,7 @@ import {
   MAX_GROUPED_HABIT_REMINDERS,
   MIN_DELIVERY_SPACING_MS,
   calculateNextDueUtc,
+  reminderRecurrenceDays,
   isTimeInQuietHours,
   usesReminderQuietHours,
   localDateKey,
@@ -135,7 +137,7 @@ async function checkinEligible(userId: string, date: string, now: Date): Promise
     : { eligible: true };
 }
 
-async function habitActionability(userId: string, ids: string[], date: string, options: Parameters<typeof getHabitPeriodBounds>[2]) {
+async function habitActionability(userId: string, ids: string[], date: string, options: Parameters<typeof getHabitPeriodBounds>[2], schedules?: ScheduleRow[]) {
   const results = new Map<string, Evaluation>();
   for (let offset = 0; offset < ids.length; offset += 80) {
     const chunk = ids.slice(offset, offset + 80);
@@ -152,13 +154,22 @@ async function habitActionability(userId: string, ids: string[], date: string, o
       if (page.truncated) result.code = 'evaluation_unavailable';
       else if (habit && !habit.archivedAt && isHabitScheduledOnDate(habit, date)) {
         const entries = page.entries.filter(entry => entry.habitId === id);
-        const status = getHabitPeriodStatus(habit, entries, date, options);
-        const atMost = String(habit.currentConfig?.direction ?? '').replace('_', '-').includes('most');
-        const todayStatus = getHomeHabitStatusSummary(habit, entries, date, options);
-        const actionable = status.required != null && (atMost ? !status.hasReports && todayStatus.needsAttention : todayStatus.needsAttention);
+        const schedule = schedules?.find(row => row.habitId === id);
+        // Daily check-ins retain their existing Today policy. Explicit schedules
+        // can instead support practice before the period becomes urgent.
+        let actionable: boolean;
+        if (schedule) {
+          actionable = isHabitReminderActionable(habit, entries, date,
+            schedule.habitReminderMode === 'when_due' ? 'when_due' : 'selected_days', options);
+        } else {
+          const status = getHabitPeriodStatus(habit, entries, date, options);
+          const atMost = String(habit.currentConfig?.direction ?? '').replace('_', '-').includes('most');
+          const todayStatus = getHomeHabitStatusSummary(habit, entries, date, options);
+          actionable = status.required != null && (atMost ? !status.hasReports && todayStatus.needsAttention : todayStatus.needsAttention);
+        }
         result = actionable ? { eligible: true, opaqueRecordId: id, targetDate: date,
           sourceKind: 'habit-reminder', sourceIdentity: `habit:${id}` }
-          : { eligible: false, code: status.satisfied ? 'habit_period_satisfied' : 'habit_has_no_goal' };
+          : { eligible: false, code: 'habit_not_active_or_due' };
       }
       results.set(id, result);
     }
@@ -183,7 +194,7 @@ async function evaluateHabitGroup(schedules: ScheduleRow[], now: Date): Promise<
     const date = localDateKey(now, primary.timezone);
     const allowed = await accountDeliveryEnabled(primary.userId);
     const options = { weekStartsOn: (await fetchUserPreferences(primary.userId)).prefs.weekStartsOn };
-    const actionability = await habitActionability(primary.userId, group.flatMap(row => row.habitId ? [row.habitId] : []), date, options);
+    const actionability = await habitActionability(primary.userId, group.flatMap(row => row.habitId ? [row.habitId] : []), date, options, group);
     for (let offset = 0; offset < group.length; offset += 80) {
       const chunk = group.slice(offset, offset + 80);
       const current = await getDb().select().from(reminderSchedules).where(and(
@@ -302,7 +313,7 @@ function compatibleDevices(devices: PushTokenRow[], kind: string) {
 
 async function advanceSchedule(schedule: ScheduleRow, now: Date) {
   const daysOfWeek = parseDays(schedule.daysOfWeek);
-  const nextDueUtc = calculateNextDueUtc(schedule.time, daysOfWeek, schedule.timezone, now);
+  const nextDueUtc = calculateNextDueUtc(schedule.time, reminderRecurrenceDays({ ...schedule, daysOfWeek }), schedule.timezone, now);
   await getDb().update(reminderSchedules).set({ nextDueUtc, updatedAt: now.toISOString() })
     .where(and(
       eq(reminderSchedules.id, schedule.id),
@@ -376,7 +387,7 @@ async function enqueueOccurrence(
     updatedAt: now.toISOString()
   }).onConflictDoNothing().toSQL();
   const advances = logicalSchedules.map((schedule) => getDb().update(reminderSchedules).set({
-    nextDueUtc: calculateNextDueUtc(schedule.time, parseDays(schedule.daysOfWeek), schedule.timezone, now),
+    nextDueUtc: calculateNextDueUtc(schedule.time, reminderRecurrenceDays({ ...schedule, daysOfWeek: parseDays(schedule.daysOfWeek) }), schedule.timezone, now),
     updatedAt: now.toISOString()
   }).where(and(
     eq(reminderSchedules.id, schedule.id),

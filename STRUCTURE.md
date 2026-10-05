@@ -66,7 +66,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 ## Notifications and retention
 
-- Shared policy/contracts: `lib/domain/reminders.ts`, `lib/domain/retention.ts`
+- Shared policy/contracts: `lib/domain/reminders.ts`, `lib/domain/habitReminders.ts` (explicit schedule eligibility), `lib/domain/retention.ts`
 - Unified notification settings: `app/components/reminders/RemindersSettingsCard.vue`, `app/composables/useReminders.ts`; schedule/account persistence: `server/db/repositories/reminders.ts`
 - Web/mobile habit wizard reminder drafts and partial-save recovery: `app/composables/useHabitReminderEditor.ts`, `app/components/reminders/HabitReminderControl.vue`; use the same schedule records, outside historical habit configurations.
 - Cloudflare evaluation, atomic dispatch, and FCM boundary: `server/utils/reminderScheduler.ts`, `server/db/repositories/reminderDelivery.ts`, `server/utils/fcm.ts`
@@ -90,7 +90,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Authenticated account-data APIs: `server/api/account/exports/`, `server/api/account/deletion/`; restricted recovery: `server/api/internal/account-data/`
 - Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings modal and launch state: `app/components/account/AccountDataModal.vue`, `app/composables/useAccountDataModal.ts`; account-data client lifecycle: `app/composables/useAccountData.ts`
 - Storage write admission and unresolved producer obligations: `server/utils/accountStorageProducers.ts`; shared by archive and media uploads, reconciled before account deletion completes.
-- Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-export-v3.md`, `docs/account-export-v4.md`, `docs/account-export-v5.md`, `docs/account-data-operations.md`
+- Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-export-v3.md`, `docs/account-export-v4.md`, `docs/account-export-v5.md`, `docs/account-export-v6.md`, `docs/account-data-operations.md`
 
 ## Billing and plan limits
 

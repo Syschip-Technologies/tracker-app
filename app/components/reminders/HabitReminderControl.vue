@@ -2,7 +2,10 @@
 import type { useHabitReminderEditor } from '~/composables/useHabitReminderEditor'
 import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
-const props = defineProps<{ editor: ReturnType<typeof useHabitReminderEditor>; disabled?: boolean }>()
+const props = defineProps<{
+  editor: ReturnType<typeof useHabitReminderEditor>; disabled?: boolean
+  goal?: { trackingMode: string; direction?: string | null; oncePerDay?: boolean; unit?: string; interval?: number }
+}>()
 const { isNative, useMobileShell } = useMobileShellRuntime()
 const { weekStartsOn } = useUserPreferences()
 const headingId = useId()
@@ -60,6 +63,7 @@ function toggleDay(day: number) {
     <!-- Ready -->
     <template v-else>
       <div v-if="editor.enabled.value" class="space-y-4 pt-1">
+        <HabitReminderModeControl v-model="editor.habitReminderMode.value" :disabled="disabled" :goal="goal" />
         <!-- Uses the account's selected time zone. -->
         <div>
           <div class="rounded-lg border border-default/70 bg-default/40 p-3 transition-colors focus-within:border-primary/50">
@@ -82,7 +86,7 @@ function toggleDay(day: number) {
         </div>
 
         <!-- Days of Week (Matching OptionsModal RemindersSettingsCard button style) -->
-        <fieldset :disabled="disabled" class="space-y-2">
+        <fieldset v-if="editor.habitReminderMode.value === 'selected_days'" :disabled="disabled" class="space-y-2">
           <div class="flex items-center justify-between">
             <legend class="text-xs font-semibold text-highlighted">Days</legend>
             <span class="text-[11px] text-muted">
