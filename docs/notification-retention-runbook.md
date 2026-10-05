@@ -36,6 +36,8 @@ Habit and custom reminders accept any local time (00:00–23:59) in the account'
 
 No live migration or deployment was performed for this change.
 
+Habit wizards on web configure schedules without changing account delivery consent or requesting device permission. Their mobile-delivery info pill directs users to the iOS/Android app only when account delivery is off; otherwise it simply explains where reminders arrive. Native enablement registers the device before opting the account into delivery, hides the action after success, and retains confirmation. Account-level delivery consent remains distinct from each device's OS permission; device permission is managed in native notification settings.
+
 Focused qualification (2026-10-04): notification-retention 60/60, billing 59/59 and Cloudflare resources 8/8 passed, including migration-chain/reset parity through 0045, both real wizard save/edit paths and the 200-habit-plus-check-in request budget. Physical-device/provider and live staging migration qualification remain separate rollout requirements.
 
 ## Safe diagnostics
