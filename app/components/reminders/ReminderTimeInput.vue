@@ -20,12 +20,14 @@ const value = computed<TimeValue | undefined>({
     :disabled="disabled"
     :aria-label="ariaLabel || 'Reminder time'"
     :aria-invalid="invalid || undefined"
-    :hour-cycle="24"
     granularity="minute"
     hide-time-zone
     :color="invalid ? 'error' : 'primary'"
     :highlight="invalid"
     class="shrink-0"
-    :ui="{ base: useMobileShell ? 'min-h-11' : undefined }"
+    :ui="{
+      base: useMobileShell ? '!px-2.5 !py-1.5 !text-[13px] leading-tight gap-0.5' : undefined,
+      segment: useMobileShell ? 'not-data-[segment=literal]:!w-6' : undefined
+    }"
   />
 </template>

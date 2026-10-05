@@ -27,6 +27,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   const baseline = ref('')
   let habitId: string | null = null
   let generation = 0
+  let draftOperation = 0
   let pendingCreate: { enabled: boolean; time: string; daysOfWeek: number[]; timezone: string; habitReminderMode: HabitReminderMode } | null = null
   const signature = () => JSON.stringify([enabled.value, time.value, [...daysOfWeek.value].sort(), habitReminderMode.value])
   const scheduleSignature = (row: Pick<ReminderSchedule, 'enabled' | 'time' | 'daysOfWeek' | 'habitReminderMode'>) =>
@@ -46,9 +47,19 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     if (conflict.value) return 'The reminder changed elsewhere. Reload it before saving; your draft is still here.'
     return timeError.value || daysError.value
   })
-  const summary = computed(() => !ready.value ? (loading.value ? 'Loading…' : 'Unavailable — reload')
-    : !enabled.value ? 'Off'
-    : `${time.value} · ${daysOfWeek.value.length === 7 ? 'Every day' : orderedDays.value.map(day => weekdays[day]).join(', ')}${habitReminderMode.value === 'when_due' ? ' · Only when due' : ''} · ${timezone.value}${deliveryOptIn.value ? '' : ' · Delivery off'}`)
+  const summarySegments = computed<string[]>(() => {
+    if (!ready.value) return [loading.value ? 'Loading…' : 'Unavailable — reload']
+    if (!enabled.value) return ['Off']
+    const segments = [
+      time.value,
+      daysOfWeek.value.length === 7 ? 'Every day' : orderedDays.value.map(day => weekdays[day]).join(', ')
+    ]
+    if (habitReminderMode.value === 'when_due') segments.push('Only when due')
+    segments.push(timezone.value)
+    if (!deliveryOptIn.value) segments.push('Delivery off')
+    return segments
+  })
+  const summary = computed(() => summarySegments.value.join(' · '))
 
   function reset() {
     generation += 1
@@ -64,34 +75,50 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     savedSignature.value = baseline.value = ''
   }
 
-  async function load(id: string | null) {
+  function applySchedule(current: ReminderSchedule | null) {
+    schedule.value = current ? { ...current, daysOfWeek: [...current.daysOfWeek] } : null
+    pendingCreate = null
+    enabled.value = current?.enabled ?? false
+    time.value = current?.time ?? '20:30'
+    daysOfWeek.value = [...(current?.daysOfWeek ?? [0, 1, 2, 3, 4, 5, 6])]
+    habitReminderMode.value = current?.habitReminderMode ?? 'selected_days'
+    baseline.value = signature()
+    conflict.value = false
+    ready.value = true
+  }
+
+  async function load(id: string | null, force = false) {
     const request = ++generation
+    const operation = draftOperation
     habitId = id
-    loading.value = true
+    const cached = force ? null : reminders.getCachedSchedules()
+    loading.value = cached === null
     ready.value = false
     error.value = null
+    if (cached) applySchedule(cached.find(row => row.kind === 'habit' && row.habitId === id) ?? null)
+    const previous = schedule.value
     try {
       const rows = await reminders.fetchSchedules()
-      if (request !== generation || !open.value) return
+      if (request !== generation || !open.value || operation !== draftOperation) return
       const current = rows.find(row => row.kind === 'habit' && row.habitId === id) ?? null
-      schedule.value = current ? { ...current, daysOfWeek: [...current.daysOfWeek] } : null
-      pendingCreate = null
-      enabled.value = current?.enabled ?? false
-      time.value = current?.time ?? '20:30'
-      daysOfWeek.value = [...(current?.daysOfWeek ?? [0, 1, 2, 3, 4, 5, 6])]
-      habitReminderMode.value = current?.habitReminderMode ?? 'selected_days'
-      baseline.value = signature()
-      conflict.value = false
-      ready.value = true
+      if (!cached || !dirty.value) applySchedule(current)
+      else if (current?.id !== previous?.id || current?.revision !== previous?.revision) {
+        conflict.value = true
+        error.value = 'The reminder changed elsewhere. Your draft is preserved. Reload to use the saved reminder.'
+      }
     } catch {
-      if (request === generation) error.value = 'Could not load this habit’s reminder. Your draft is unchanged.'
+      // A refresh failure does not turn confirmed cached data into an empty state.
+      if (request === generation && operation === draftOperation && !cached) {
+        error.value = 'Could not load this habit’s reminder. Your draft is unchanged.'
+      }
     } finally {
-      if (request === generation) loading.value = false
+      if (request === generation && operation === draftOperation) loading.value = false
     }
   }
 
   async function allowNotifications() {
     if (!native.isNative() || permissionPending.value || !ready.value) return
+    draftOperation += 1
     const request = generation
     permissionPending.value = true
     permissionMessage.value = null
@@ -121,6 +148,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   // intervening edit from another device or overwrite the wizard's draft.
   async function refreshAfterAccountChange() {
     if (!schedule.value) return
+    draftOperation += 1
     const previous = schedule.value
     const request = generation
     loading.value = true
@@ -196,6 +224,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   // never create another habit or another configuration version.
   async function save(habitSignature: string, persist: (previous: Habit | null) => Promise<Habit | null>) {
     if (validationError.value) throw new Error(validationError.value)
+    draftOperation += 1
     const request = generation
     if (!savedHabit.value || savedSignature.value !== habitSignature) {
       const persisted = await persist(savedHabit.value)
@@ -215,7 +244,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     return owner?.id ?? owner?.sub
   }, reset, { flush: 'sync' })
 
-  return { enabled, time, daysOfWeek, habitReminderMode, loading, ready, error, conflict, dirty, summary, timezone,
+  return { enabled, time, daysOfWeek, habitReminderMode, loading, ready, error, conflict, dirty, summary, summarySegments, timezone,
     deliveryOptIn, permissionPending, permissionMessage, savedHabit, validationError, timeError, daysError,
-    reset, load, reload: () => load(habitId), allowNotifications, refreshAfterAccountChange, save }
+    reset, load, reload: () => load(habitId, true), allowNotifications, refreshAfterAccountChange, save }
 }

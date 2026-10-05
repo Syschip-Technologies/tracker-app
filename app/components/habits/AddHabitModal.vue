@@ -1848,7 +1848,12 @@ onMounted(() => {
                     <!-- Reminder -->
                     <button type="button" class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset" @click="goToStep(4)">
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Reminder</span>
-                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ reminderEditor.summary.value }}</span>
+                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">
+                        <template v-for="(segment, index) in reminderEditor.summarySegments.value" :key="index">
+                          <span v-if="index" aria-hidden="true" class="px-2 text-muted select-none">·</span>
+                          <span>{{ segment }}</span>
+                        </template>
+                      </span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
