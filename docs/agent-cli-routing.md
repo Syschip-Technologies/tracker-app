@@ -149,9 +149,80 @@ Codex's effective defaults and other configuration layers apply. This setup
 does not enforce cloud-plugin synchronization isolation. No Security MCP
 server is configured.
 Use the current agent and the workflows' terminal/prompt-only paths; respect
-existing delegation settings. Managed deep scans require additional runtime
-support and are deferred. The standalone Security CLI is also deferred because
-it requires an isolated runtime with plugins and multi-agent mode enabled.
+existing delegation settings. Explicit deep scans use the isolated launcher below;
+do not try to perform managed Deep with the ordinary session's missing MCP tools.
+
+### On-Demand Deep Scans
+
+```bash
+./scripts/agent security-deep root --dry-run
+./scripts/agent security-deep w6 --path server/api --dry-run
+# Explicitly launch inference only when ready:
+./scripts/agent security-deep w6 --path server/api
+```
+
+`scripts/security-deep.mjs` runs the pinned official CLI
+`@openai/codex-security@0.1.31`, installed outside application dependencies:
+
+```bash
+npm install --prefix "$HOME/.local/share/codex-security/cli-0.1.31" \
+  --no-audit --no-fund --ignore-scripts @openai/codex-security@0.1.31
+```
+
+The launcher targets the selected current checkout, including uncommitted changes;
+it never changes branches, resumes ordinary conversations, patches code, or
+publishes findings. Avoid editing that checkout during a scan: the recorded
+branch/revision/dirty flag describe its starting state, not an immutable snapshot.
+`--path` is repeatable and accepts existing checkout-relative directories;
+absolute paths, files, and paths/symlinks escaping the checkout are rejected.
+This command always runs the Codex scanner regardless of `AGENT_CLI`.
+
+Defaults: the `scripts/agent` worker model, `high` effort, 2 discovery workers,
+0 nested subagents, 6 discovery runs, 1 discovery hour, stop after 2 runs without
+new findings or 2 consecutive errors. Options allow 1-4 workers, 1-20 runs,
+up to 4 discovery hours, a different model, and `high|xhigh` effort. Use
+`./scripts/agent security-deep root --help` for flags. These caps bound work,
+not exact token cost or quota consumption. Finalization gets 20 extra minutes,
+then the launcher interrupts the process group and allows 30 seconds for cleanup
+before killing it. Cancellation/deadline artifacts can have incomplete coverage.
+A shared nonblocking `flock` prevents concurrent launcher deep scans.
+
+TeamClaude readiness/startup uses the existing client helper; the scanner itself
+uses the equivalent loopback Responses provider, gateway token, and quota-aware
+idle timeout. No fallback to direct Codex credentials is permitted. Routing and
+quota exhaustion are owned by TeamClaude, including its existing hold behavior;
+the launcher never replays a failed scan. Trusted Access/model entitlement still
+depends on the routed upstream account and is not verified by a dry-run.
+
+Each invocation creates a private directory beneath
+`${XDG_STATE_HOME:-$HOME/.local/state}/all-my-days/security-deep/`, with
+`invocation.json`, credential-free `scan-config.json`, `results/`, and isolated
+runtime state. The state path must be outside Git checkouts. Keep these artifacts
+private; they can contain source excerpts, findings, and transcripts. Nothing is
+automatically uploaded as a report, but inference necessarily sends reviewed code
+to the accounts' upstream model service through local TeamClaude.
+
+The official CLI's pinned Codex runtime enables its local Security plugin and
+multi-agent mode **only inside that invocation**. Normal slot configurations are
+untouched. The scanner gets fresh homes, file-only credential storage, no copied
+ChatGPT auth, no inherited cloud secrets/telemetry/publication hooks, and only a
+local gateway API key. It cannot authenticate as the user's web account to sync
+web-installed plugins/apps. Scanner-only `remote_plugin`, `apps`, and
+`plugin_sharing` overrides are additional restrictions, not the isolation
+mechanism. No permanent MCP server or ordinary slot subagents are enabled.
+
+The launcher denies sandbox approval escalation and preserves the official scan
+permission profile; it is not a separate OS security principal. Scan only trusted,
+authorized code. Node 22.13+/24/26, Python 3.10+, Git, `flock`, and the official
+runtime's Linux Bubblewrap/user-namespace support are prerequisites. Do not
+disable sandboxing to bypass a failed preflight.
+
+`--dry-run` validates local scope, configuration, provider selection, and limits;
+it does not start the proxy, Codex, plugin server, or model calls and does not
+verify live auth, model access, Python, or sandbox support. Scan exit codes are
+propagated; lock contention is 75, launcher interruption is 130. A zero exit code
+is not a declaration that the app is secure: read `results/report.md` and the
+canonical findings/coverage/manifest, including coverage limitations.
 
 Restart Codex after changing skill discovery or feature configuration. Updates
 are explicit: replace the local package and update the entry point's version
