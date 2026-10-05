@@ -736,17 +736,31 @@ async function saveHabit() {
 
             <section class="mobile-habit-measure-section">
               <div class="mobile-habit-measure-heading">
-                <strong>Schedule</strong>
-                <p>Period in which to meet the target.</p>
+                <strong>Repeat target</strong>
+                <p>When the target starts again.</p>
               </div>
               <div class="mobile-habit-schedule-fields">
                 <span>Every</span>
-                <UInput v-model.number="cadenceInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Schedule interval" class="mobile-habit-compact-input" />
-                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Schedule period" />
+                <UInput v-model.number="cadenceInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Repeat target interval" class="mobile-habit-compact-input" />
+                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Repeat target period" />
               </div>
             </section>
           </div>
         </template>
+        <div class="mobile-habit-form-card">
+          <UFormField label="If you do not log">
+            <MobileSegmentedControl
+              v-model="missedEntryMode"
+              :items="[
+                { label: 'Leave it neutral/unmarked', value: 'neutral' },
+                { label: 'Count as not done', value: 'not-done' }
+              ]"
+              aria-label="Missed entry behavior"
+              block
+              compact
+            />
+          </UFormField>
+        </div>
         <div v-if="scopeSelectorVisible" class="mobile-habit-form-card">
           <UFormField label="Which entries should use the new goal?">
             <MobileSegmentedControl
@@ -764,21 +778,7 @@ async function saveHabit() {
       </section>
 
       <section v-else-if="step === 4" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>What happens when you miss a day?</h2><p>Choose what a blank day means.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
-        <div class="mobile-habit-form-card">
-          <UFormField label="If you do not log">
-            <MobileSegmentedControl
-              v-model="missedEntryMode"
-              :items="[
-                { label: 'Leave it neutral/unmarked', value: 'neutral' },
-                { label: 'Count as not done', value: 'not-done' }
-              ]"
-              aria-label="Missed entry behavior"
-              block
-              compact
-            />
-          </UFormField>
-        </div>
+        <div class="mobile-habit-wizard-copy"><h2>When does it start?</h2><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-form-card">
           <div class="mobile-habit-date-fields">
             <UFormField label="Start date">
@@ -823,7 +823,7 @@ async function saveHabit() {
             <div class="mobile-habit-review__row"><dt>Goal</dt><dd>{{ trackingSummary }}</dd></div>
             <div v-if="scopeSelectorVisible" class="mobile-habit-review__row"><dt>Goal applies</dt><dd>{{ applyScope === 'history' ? 'All entries' : 'From today' }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Blank days</dt><dd>{{ reviewBlankDays }}</dd></div>
-            <div class="mobile-habit-review__row"><dt>Schedule</dt><dd>{{ reviewSchedule }}</dd></div>
+            <div class="mobile-habit-review__row"><dt>Dates</dt><dd>{{ reviewSchedule }}</dd></div>
             <div class="mobile-habit-review__row">
               <dt>Reminder</dt>
               <dd>
