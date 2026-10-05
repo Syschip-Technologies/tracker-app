@@ -5,6 +5,15 @@ import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
+function formatTime12h(timeStr: string): string {
+  if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr)) return timeStr
+  const [hoursStr, minutesStr] = timeStr.split(':')
+  const hours = Number(hoursStr)
+  const period = hours >= 12 ? 'PM' : 'AM'
+  const displayHours = hours % 12 || 12
+  return `${displayHours}:${minutesStr} ${period}`
+}
+
 /** A wizard draft, not a historical habit configuration or a second schedule store. */
 export function useHabitReminderEditor(open: Ref<boolean>) {
   const reminders = useReminders()
@@ -51,11 +60,10 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     if (!ready.value) return [loading.value ? 'Loading…' : 'Unavailable — reload']
     if (!enabled.value) return ['Off']
     const segments = [
-      time.value,
+      formatTime12h(time.value),
       daysOfWeek.value.length === 7 ? 'Every day' : orderedDays.value.map(day => weekdays[day]).join(', ')
     ]
     if (habitReminderMode.value === 'when_due') segments.push('Only when due')
-    segments.push(timezone.value)
     if (!deliveryOptIn.value) segments.push('Delivery off')
     return segments
   })

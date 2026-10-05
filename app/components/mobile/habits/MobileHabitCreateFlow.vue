@@ -178,9 +178,6 @@ const trackingSummary = computed(() => {
     : `${goalValue.value} ${measuredGoalUnit.value || measurementCategory.value}`
   return `${direction.value === 'at-most' ? 'Limit to' : 'At least'} ${goal} ${cadenceLabel(cadenceInterval.value, cadenceUnit.value)}`
 })
-const reviewBlankDays = computed(() => missedEntryMode.value === 'neutral'
-  ? 'Stay neutral until you log them'
-  : 'Count as not done')
 const reviewDateFormatter = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -823,7 +820,6 @@ async function saveHabit() {
           <dl class="mobile-habit-review__details">
             <div class="mobile-habit-review__row"><dt>Goal</dt><dd>{{ trackingSummary }}</dd></div>
             <div v-if="scopeSelectorVisible" class="mobile-habit-review__row"><dt>Goal applies</dt><dd>{{ applyScope === 'history' ? 'All entries' : 'From today' }}</dd></div>
-            <div class="mobile-habit-review__row"><dt>Blank days</dt><dd>{{ reviewBlankDays }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Dates</dt><dd>{{ reviewSchedule }}</dd></div>
             <div class="mobile-habit-review__row">
               <dt>Reminder</dt>
