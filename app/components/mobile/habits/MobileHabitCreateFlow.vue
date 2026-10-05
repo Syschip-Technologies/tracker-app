@@ -54,6 +54,7 @@ const error = ref<string | null>(null)
 const discardOpen = ref(false)
 const applyScope = ref<'future' | 'history'>('future')
 const baseline = ref('')
+const initialConfigSignature = ref('')
 const hydrating = ref(false)
 const stepSwipeOffset = ref(0)
 const stepSwipeActive = ref(false)
@@ -124,6 +125,14 @@ const booleanDirectionOptions = computed(() => isDailyBinaryCheck.value
     ])
 
 const isEditMode = computed(() => mode.value === 'edit' && Boolean(targetHabit.value))
+const currentConfigSignature = computed(() => {
+  const draft = buildHabit()
+  return JSON.stringify([draft.frequency, draft.tracking])
+})
+const configChangeRequiresScope = computed(() => isEditMode.value
+  && initialConfigSignature.value !== '' && currentConfigSignature.value !== initialConfigSignature.value)
+const scopeSelectorVisible = computed(() => configChangeRequiresScope.value && hasEntries.value)
+watch(scopeSelectorVisible, visible => { if (!visible) applyScope.value = 'future' }, { flush: 'sync' })
 const isDirty = computed(() => {
   if (!flowOpen.value) return false
   if (reminderEditor.dirty.value || reminderEditor.savedHabit.value) return true
@@ -186,6 +195,7 @@ const reviewSchedule = computed(() => endDate.value
 function reset() {
   reminderEditor.reset()
   hydrating.value = true
+  initialConfigSignature.value = ''
   step.value = 1
   title.value = ''
   description.value = ''
@@ -262,6 +272,7 @@ function hydrate(habit: Habit) {
 
   hydrating.value = false
   baseline.value = JSON.stringify(buildHabit())
+  initialConfigSignature.value = currentConfigSignature.value
 }
 
 watch([flowOpen, requestRevision], ([open]) => {
@@ -497,10 +508,11 @@ async function saveHabit() {
   error.value = null
   try {
     const habit = targetHabit.value as Habit | null
-    const created = await reminderEditor.save(JSON.stringify([buildHabit(), applyScope.value]), async (previous) => {
+    const applyScopeValue = scopeSelectorVisible.value ? applyScope.value : 'future'
+    const created = await reminderEditor.save(JSON.stringify([buildHabit(), applyScopeValue]), async (previous) => {
       const existing = previous ?? (isEditMode.value ? habit : null)
       return existing
-        ? await habitsApi.updateHabitFromModal(existing.id, buildHabit(), { applyScope: applyScope.value, original: existing })
+        ? await habitsApi.updateHabitFromModal(existing.id, buildHabit(), { applyScope: applyScopeValue, original: existing })
         : await habitsApi.createFromModal(buildHabit())
     })
     if (isEditMode.value && habit) {
@@ -735,6 +747,19 @@ async function saveHabit() {
             </section>
           </div>
         </template>
+        <div v-if="scopeSelectorVisible" class="mobile-habit-form-card">
+          <UFormField label="Which entries should use the new goal?">
+            <MobileSegmentedControl
+              v-model="applyScope"
+              :items="[
+                { label: 'From today', value: 'future' },
+                { label: 'All entries', value: 'history' }
+              ]"
+              aria-label="Goal change scope"
+              block
+            />
+          </UFormField>
+        </div>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
       </section>
 
@@ -782,19 +807,6 @@ async function saveHabit() {
         <div class="mobile-habit-form-card">
           <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
         </div>
-        <div v-if="isEditMode && hasEntries" class="mobile-habit-form-card">
-          <UFormField label="Which entries should use the new goal?">
-            <MobileSegmentedControl
-              v-model="applyScope"
-              :items="[
-                { label: 'From today', value: 'future' },
-                { label: 'All entries', value: 'history' }
-              ]"
-              aria-label="Goal change scope"
-              block
-            />
-          </UFormField>
-        </div>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
       </section>
 
@@ -809,6 +821,7 @@ async function saveHabit() {
           </div>
           <dl class="mobile-habit-review__details">
             <div class="mobile-habit-review__row"><dt>Goal</dt><dd>{{ trackingSummary }}</dd></div>
+            <div v-if="scopeSelectorVisible" class="mobile-habit-review__row"><dt>Goal applies</dt><dd>{{ applyScope === 'history' ? 'All entries' : 'From today' }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Blank days</dt><dd>{{ reviewBlankDays }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Schedule</dt><dd>{{ reviewSchedule }}</dd></div>
             <div class="mobile-habit-review__row"><dt>Reminder</dt><dd>{{ reminderEditor.summary.value }}</dd></div>

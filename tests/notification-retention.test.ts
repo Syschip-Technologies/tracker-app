@@ -2198,6 +2198,14 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   const analyticsPrompt = readFileSync(resolve(process.cwd(), 'app/components/analytics/AnalyticsConsentPrompt.vue'), 'utf8')
   const habitReminderControl = readFileSync(resolve(process.cwd(), 'app/components/reminders/HabitReminderControl.vue'), 'utf8')
   const habitReminderEditor = readFileSync(resolve(process.cwd(), 'app/composables/useHabitReminderEditor.ts'), 'utf8')
+  const mobileHabitFlow = readFileSync(resolve(process.cwd(), 'app/components/mobile/habits/MobileHabitCreateFlow.vue'), 'utf8')
+  const goalStep = mobileHabitFlow.slice(mobileHabitFlow.indexOf('<section v-else-if="step === 3"'),
+    mobileHabitFlow.indexOf('<section v-else-if="step === 4"'))
+  const scheduleStep = mobileHabitFlow.slice(mobileHabitFlow.indexOf('<section v-else-if="step === 4"'),
+    mobileHabitFlow.indexOf('<section v-else class="mobile-habit-wizard-step">'))
+  assert.match(goalStep, /v-if="scopeSelectorVisible"[\s\S]*Which entries should use the new goal\?/)
+  assert.doesNotMatch(scheduleStep, /Goal change scope|Which entries should use the new goal\?/)
+  assert.match(mobileHabitFlow, /scopeSelectorVisible\.value \? applyScope\.value : 'future'/)
 
   assert.doesNotMatch(habitReminderControl, /ReminderTimeZoneControl|Change account time zone|settingsContent/)
   assert.match(habitReminderEditor, /const timezone = computed\(\(\) => reminders\.settings\.value\?\.timezone/)
