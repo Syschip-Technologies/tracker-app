@@ -261,7 +261,7 @@ const editorSteps = [
   { id: 1, label: 'Details', icon: 'i-lucide-pencil-line' },
   { id: 2, label: 'Tracking', icon: 'i-lucide-list-checks' },
   { id: 3, label: 'Goal', icon: 'i-lucide-target' },
-  { id: 4, label: 'Schedule', icon: 'i-lucide-calendar-range' },
+  { id: 4, label: 'Dates & reminders', icon: 'i-lucide-calendar-range' },
   { id: 5, label: 'Review', icon: 'i-lucide-check' }
 ] as const;
 
@@ -278,7 +278,7 @@ const stepCopy = computed(() => {
       : { title: 'What is the goal?', description: 'Choose what to measure, the target, and its schedule.' };
   }
   if (currentStep.value === 4) {
-    return { title: 'When is it active?', description: 'Set what blank days mean and when this habit should appear.' };
+    return { title: 'When does it start?', description: '' };
   }
   return {
     title: isEditMode.value ? 'Review your changes' : 'Everything look right?',
@@ -1261,7 +1261,7 @@ onMounted(() => {
               <h3 class="text-xl font-semibold text-highlighted text-balance">
                 {{ stepCopy.title }}
               </h3>
-              <p class="mt-1 max-w-prose text-sm leading-6 text-muted">
+              <p v-if="stepCopy.description" class="mt-1 max-w-prose text-sm leading-6 text-muted">
                 {{ stepCopy.description }}
               </p>
             </div>
@@ -1643,10 +1643,10 @@ onMounted(() => {
                     <hr class="border-t border-default" aria-hidden="true" />
                   </div>
 
-                  <!-- Schedule Card -->
+                  <!-- Repeat target -->
                   <div class="space-y-3 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
-                      <p class="font-semibold text-highlighted">Schedule</p>
+                      <p class="font-semibold text-highlighted">Repeat target</p>
                       <p class="mt-0.5 text-xs text-dimmed">When the target starts again.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-sm text-default">
@@ -1658,7 +1658,7 @@ onMounted(() => {
                         label-key="label"
                         :content="dropdownContent"
                         class="w-auto min-w-20"
-                        aria-label="Schedule interval"
+                        aria-label="Repeat target interval"
                       />
                       <USelect
                         v-model="measurementEveryUnit"
@@ -1667,7 +1667,7 @@ onMounted(() => {
                         label-key="label"
                         :content="dropdownContent"
                         class="w-auto min-w-24"
-                        aria-label="Schedule period"
+                        aria-label="Repeat target period"
                       />
                     </div>
                   </div>
@@ -1675,9 +1675,10 @@ onMounted(() => {
                     Complete the target details before continuing.
                   </p>
                 </template>
-              </section>
+                <div class="py-2">
+                  <hr class="border-t border-default" aria-hidden="true" />
+                </div>
 
-              <section v-else-if="currentStep === 4" class="space-y-4">
                 <div class="space-y-2">
                   <p class="text-sm font-semibold text-highlighted">If you do not log anything</p>
                   <div class="relative grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 md:gap-0" role="radiogroup" aria-label="If you do not log anything">
@@ -1750,10 +1751,14 @@ onMounted(() => {
                   </div>
                 </div>
 
-                <div class="py-2">
-                  <hr class="border-t border-default" aria-hidden="true" />
+                <div v-if="scopeSelectorVisible" class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
+                  <UFormField label="Which entries should use the new goal?">
+                    <URadioGroup v-model="applyScope" :items="applyScopeOptions" />
+                  </UFormField>
                 </div>
+              </section>
 
+              <section v-else-if="currentStep === 4" class="space-y-4">
                 <div class="grid gap-5 rounded-md bg-elevated p-5 ring-1 ring-default sm:grid-cols-2">
                   <UFormField label="Start date" required>
                     <DatePopoverPicker
@@ -1783,12 +1788,6 @@ onMounted(() => {
 
                 <div class="rounded-md bg-elevated p-5 ring-1 ring-default">
                   <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
-                </div>
-
-                <div v-if="scopeSelectorVisible" class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
-                  <UFormField label="Which entries should use the new setup?">
-                    <URadioGroup v-model="applyScope" :items="applyScopeOptions" />
-                  </UFormField>
                 </div>
               </section>
 
@@ -1827,20 +1826,20 @@ onMounted(() => {
                     <button
                       type="button"
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
-                      @click="goToStep(4)"
+                      @click="goToStep(3)"
                     >
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Blank days</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ blankDaySummary }}</span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
-                    <!-- Schedule -->
+                    <!-- Dates -->
                     <button
                       type="button"
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
                       @click="goToStep(4)"
                     >
-                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Schedule</span>
+                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Dates</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ scheduleSummary }}</span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
@@ -1861,7 +1860,7 @@ onMounted(() => {
                       v-if="scopeSelectorVisible"
                       type="button"
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
-                      @click="goToStep(4)"
+                      @click="goToStep(3)"
                     >
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Apply changes</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ applyScope === 'history' ? 'All existing entries' : 'From today onward' }}</span>
