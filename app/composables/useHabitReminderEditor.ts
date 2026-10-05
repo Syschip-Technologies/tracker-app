@@ -83,27 +83,24 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
   }
 
   async function allowNotifications() {
-    if (permissionPending.value || !ready.value) return
+    if (!native.isNative() || permissionPending.value || !ready.value) return
     const request = generation
     permissionPending.value = true
     permissionMessage.value = null
     try {
       const wasAllowed = deliveryOptIn.value
-      if (native.isNative()) {
-        const result = await native.requestAndRegisterPushDevice()
-        if (request !== generation || !open.value) return
-        if (!result.ok) {
-          permissionMessage.value = result.reason === 'permission-denied'
-            ? 'Allow notifications in system settings, then try again. You can still save this habit.'
-            : 'This device could not enable notifications. You can still save this habit.'
-          return
-        }
+      const result = await native.requestAndRegisterPushDevice()
+      if (request !== generation || !open.value) return
+      if (!result.ok) {
+        permissionMessage.value = result.reason === 'permission-denied'
+          ? 'Allow notifications in system settings, then try again. You can still save this habit.'
+          : 'This device could not enable notifications. You can still save this habit.'
+        return
       }
       if (request !== generation || !open.value) return
       await reminders.updateSettings({ deliveryOptIn: true })
       if (!wasAllowed && request === generation && open.value) await refreshAfterAccountChange()
-      if (request === generation) permissionMessage.value = native.isNative()
-        ? 'Notifications allowed for this account.' : 'Delivery allowed. Receive reminders in the installed app.'
+      if (request === generation) permissionMessage.value = 'Notifications allowed for this account.'
     } catch {
       if (request === generation) permissionMessage.value = 'Could not allow notifications. You can still save this habit.'
     } finally {

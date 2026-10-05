@@ -41,6 +41,13 @@ function toggleDay(day: number) {
       />
     </div>
 
+    <p v-if="!isNative && editor.ready.value && editor.enabled.value" class="inline-flex max-w-full items-start gap-2 rounded-lg border border-default/60 bg-default/30 px-3 py-2 text-xs text-muted">
+      <UIcon name="i-lucide-info" class="mt-0.5 size-3.5 shrink-0 text-dimmed" />
+      <span class="min-w-0 break-words">
+        {{ editor.deliveryOptIn.value ? 'Receive reminders in the iOS or Android app.' : 'Enable notifications in the iOS or Android app to receive reminders.' }}
+      </span>
+    </p>
+
     <template v-if="editor.loading.value">
       <USkeleton class="h-24 w-full rounded-lg" />
     </template>
@@ -104,20 +111,14 @@ function toggleDay(day: number) {
           <p v-if="editor.daysError.value" role="alert" class="text-xs text-error">{{ editor.daysError.value }}</p>
         </fieldset>
 
-        <!-- Platform notice & Delivery Permission Card -->
-        <div v-if="!isNative" class="flex items-center gap-2 rounded-lg border border-default/60 bg-default/30 px-3 py-2 text-xs text-muted">
-          <UIcon name="i-lucide-info" class="size-4 shrink-0 text-dimmed" />
-          <span>Notifications are mobile-only. Install the iOS or Android app to receive them.</span>
-        </div>
-
         <!-- Notification permission card -->
         <div
-          v-if="!editor.deliveryOptIn.value || editor.permissionPending.value || editor.permissionMessage.value"
+          v-if="isNative && (!editor.deliveryOptIn.value || editor.permissionPending.value)"
           class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-default/70 bg-default/40 p-3"
         >
           <div class="min-w-0 space-y-0.5">
             <p class="text-xs font-semibold text-highlighted">Notification delivery</p>
-            <p class="text-xs text-muted">
+            <p role="status" class="text-xs text-muted">
               {{ editor.permissionMessage.value || (!editor.deliveryOptIn.value ? 'Enables push delivery for all reminders across your account.' : 'Delivery active.') }}
             </p>
           </div>
@@ -127,11 +128,15 @@ function toggleDay(day: number) {
             :loading="editor.permissionPending.value"
             :disabled="disabled"
             class="shrink-0 self-start sm:self-center"
+            :class="useMobileShell ? 'min-h-11' : undefined"
             @click="editor.allowNotifications()"
           >
             Allow notifications
           </AppButton>
         </div>
+        <p v-if="isNative && editor.permissionMessage.value && editor.deliveryOptIn.value && !editor.permissionPending.value" role="status" class="text-xs text-muted">
+          {{ editor.permissionMessage.value }}
+        </p>
       </div>
 
       <!-- Save/conflict errors (post-load, not load errors) -->

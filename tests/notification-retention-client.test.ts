@@ -23,7 +23,7 @@ function transpile(source: string) {
   }).outputText
 }
 
-function habitReminderHarness() {
+function habitReminderHarness(options: { native?: boolean } = {}) {
   const scope = effectScope(), user = ref<any>({ id: 'a' }), open = ref(true)
   const settings = ref<any>({ deliveryOptIn: false, timezone: 'Asia/Kolkata' })
   const rows = ref<any[]>([]), calls: any[] = []
@@ -59,7 +59,7 @@ function habitReminderHarness() {
   const globals = {
     exports, require: (name: string) => name === 'vue' ? vue : reminderDomain,
     useReminders: () => reminders, useSupabaseUser: () => user,
-    useNativeCapabilities: () => ({ isNative: () => true, requestAndRegisterPushDevice: async () => {
+    useNativeCapabilities: () => ({ isNative: () => options.native !== false, requestAndRegisterPushDevice: async () => {
       calls.push(['permission']); return denied ? { ok: false, reason: 'permission-denied' } : { ok: true }
     } })
   }
@@ -98,6 +98,37 @@ test('habit reminder drafts default off, validate time/days, and request permiss
     assert.equal(h.calls.filter(call => call[0] === 'create').length, 1)
     assert.equal(h.calls.find(call => call[0] === 'create')[1].time, '06:00')
     assert.equal(h.calls.filter(call => call[0] === 'consent').length, 0)
+  } finally { h.close() }
+})
+
+test('web habit reminders configure schedules without requesting permission or changing delivery consent', async () => {
+  for (const deliveryOptIn of [false, true]) {
+    const h = habitReminderHarness({ native: false })
+    try {
+      h.settings.value.deliveryOptIn = deliveryOptIn
+      await h.editor.load(null)
+      h.editor.enabled.value = true
+      await h.editor.allowNotifications()
+      assert.deepEqual(h.calls, [])
+      assert.equal(h.settings.value.deliveryOptIn, deliveryOptIn)
+      assert.equal(h.editor.permissionPending.value, false)
+      assert.equal(h.editor.permissionMessage.value, null)
+      await h.editor.save('habit', async () => ({ id: 'habit' }))
+      assert.deepEqual(h.calls.map(call => call[0]), ['create'])
+      assert.equal(h.settings.value.deliveryOptIn, deliveryOptIn)
+    } finally { h.close() }
+  }
+})
+
+test('native notification enablement keeps confirmation separate from pending permission', async () => {
+  const h = habitReminderHarness()
+  try {
+    await h.editor.load(null)
+    await h.editor.allowNotifications()
+    assert.deepEqual(h.calls.map(call => call[0]), ['permission', 'consent'])
+    assert.equal(h.editor.deliveryOptIn.value, true)
+    assert.equal(h.editor.permissionPending.value, false)
+    assert.equal(h.editor.permissionMessage.value, 'Notifications allowed for this account.')
   } finally { h.close() }
 })
 

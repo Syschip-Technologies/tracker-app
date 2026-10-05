@@ -1999,6 +1999,12 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.doesNotMatch(habitReminderControl, /08:00|21:59|min="|max="/)
   assert.match(habitReminderEditor, /validateScheduleTime\(time\.value, 'habit'\)/)
   assert.match(settings, /validateScheduleTime\(formTime\.value, formKind\.value\)/)
+  assert.match(habitReminderControl, /v-if="isNative && \(!editor\.deliveryOptIn\.value \|\| editor\.permissionPending\.value\)"/)
+  assert.match(habitReminderControl, /Receive reminders in the iOS or Android app\./)
+  assert.match(habitReminderControl, /Enable notifications in the iOS or Android app to receive reminders\./)
+  assert.ok(habitReminderControl.indexOf('Receive reminders in the iOS or Android app.')
+    < habitReminderControl.indexOf('<!-- Uses the account'), 'web guidance belongs beneath the header, before schedule controls')
+  assert.match(habitReminderControl, /v-if="isNative && editor\.permissionMessage\.value && editor\.deliveryOptIn\.value && !editor\.permissionPending\.value" role="status"/)
 
   assert.match(settings, /Push notifications are received on mobile apps with notification permission/)
   assert.match(settings, /requestAndRegisterPushDevice\(\)/)
