@@ -776,6 +776,9 @@ async function saveHabit() {
             </UFormField>
           </div>
         </div>
+        <div class="py-2">
+          <hr class="border-t border-[var(--mobile-surface-boundary)]" aria-hidden="true" />
+        </div>
         <div class="mobile-habit-form-card">
           <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
         </div>

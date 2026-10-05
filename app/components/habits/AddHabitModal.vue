@@ -1777,6 +1777,10 @@ onMounted(() => {
                   </UFormField>
                 </div>
 
+                <div class="py-2">
+                  <hr class="border-t border-default" aria-hidden="true" />
+                </div>
+
                 <div class="rounded-md bg-elevated p-5 ring-1 ring-default">
                   <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
                 </div>
