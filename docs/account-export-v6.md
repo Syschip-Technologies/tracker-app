@@ -1,6 +1,7 @@
 # Account export v6
 
-The current canonical ZIP contract is `all-my-days-export`, schema version **6**.
+This historical canonical ZIP contract is `all-my-days-export`, schema version **6**.
+The current contract is [v7](account-export-v7.md). Existing v6 archives retain the semantics below.
 It retains [v5's package, content, counts and privacy rules](account-export-v5.md),
 with one additional required reminder-schedule field in `data.json`:
 

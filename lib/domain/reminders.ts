@@ -45,12 +45,11 @@ export const reminderScheduleSchema = z.object({
 
 export type ReminderSchedule = z.infer<typeof reminderScheduleSchema>;
 
-/** Due-only reminders are evaluated daily, independently of the retained weekday draft. */
+/** The due filter never expands the weekdays explicitly selected by the user. */
 export function reminderRecurrenceDays(schedule: {
   kind: string; habitReminderMode?: string; daysOfWeek: readonly number[];
 }): number[] {
-  return schedule.kind === 'habit' && schedule.habitReminderMode === 'when_due'
-    ? [0, 1, 2, 3, 4, 5, 6] : [...schedule.daysOfWeek];
+  return [...schedule.daysOfWeek];
 }
 
 export const reminderAccountSettingsSchema = z.object({

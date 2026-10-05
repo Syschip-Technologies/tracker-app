@@ -780,11 +780,7 @@ async function saveHabit() {
           <hr class="border-t border-[var(--mobile-surface-boundary)]" aria-hidden="true" />
         </div>
         <div class="mobile-habit-form-card">
-          <HabitReminderControl :editor="reminderEditor" :disabled="saving" :goal="{
-            trackingMode, direction, oncePerDay,
-            unit: trackingMode === 'boolean' ? booleanUnit : cadenceUnit,
-            interval: trackingMode === 'boolean' ? booleanInterval : cadenceInterval
-          }" />
+          <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
         </div>
         <div v-if="isEditMode && hasEntries" class="mobile-habit-form-card">
           <UFormField label="Which entries should use the new goal?">

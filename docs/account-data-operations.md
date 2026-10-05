@@ -15,9 +15,13 @@ Account deletion uses a typed email OTP. Configure the Supabase email template u
 
 Feature switches stop accepting new work only. Scheduled processing and authenticated status/download handling continue so disabling a switch cannot strand accepted jobs.
 
-### Canonical export v6 deployment
+### Canonical export v7 deployment (pending)
 
-The current contract is [v6](account-export-v6.md), adding the saved habit reminder mode. Apply `0046_habit_reminder_modes.sql` after `0045` under a coordinated pause of HTTP/export and scheduled producers, draining existing executions first. Capture a backup/deployment identity. The migration preserves schedule settings and READY archive bytes; only preparing jobs enter the existing exact-identity reset/cleanup protocol. Deploy the matching generator before restoring admission/crons, then verify mode exports, counts, reset cleanup and historical downloads.
+The current source contract is [v7](account-export-v7.md); preview still serves v6 until rollout. Apply `0047_habit_reminder_due_filter.sql` once after 0046 under an HTTP/export and scheduled-producer pause, with drained executions and a backup. It preserves legacy due-only behavior by mapping those hidden weekdays to all days, advances changed schedule revisions, and resets only preparing exports through exact-identity cleanup. READY archives retain their bytes. Deploy the matching application/v7 generator before restoring gates/crons. Verify weekday filtering, schema guards, unchanged saved data/consent/READY archives, and both generation paths. Do not replay 0047 after users configure new filters. No live rollout is included in this UI implementation pass.
+
+### Historical canonical export v6 deployment
+
+The historical contract is [v6](account-export-v6.md), adding the saved habit reminder mode. Apply `0046_habit_reminder_modes.sql` only to a target missing its effects, after `0045` under a coordinated pause of HTTP/export and scheduled producers. This migration preserves schedules and READY archive bytes; only preparing jobs enter exact-identity reset/cleanup. Staging already has these effects; do not replay it.
 
 Staging applied 0045/0046 on 2026-10-05 with the matching v6 Worker `a7188b41-d625-4bb4-b57b-a1692f87d9bb`, under an HTTP/cron/admission pause. There were no unfinished exports; all five existing job records, including three READY archives, were unchanged. Affected-table SQL backups and a Time Travel bookmark were captured; schema/integrity and saved-domain preservation checks passed. Original export/reminder gates, both crons, bindings, variables, observability and CPU limit were restored. Production remains unapplied. Restricted evidence: `/tmp/w5-reminder-release.Jjnprb/`; see the notification runbook for the full receipt. Do not replay 0046 against staging.
 
