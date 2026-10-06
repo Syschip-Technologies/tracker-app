@@ -31,8 +31,6 @@ const detectedTimezone = computed(() => {
 })
 const activeHabits = computed(() => habitsApi.items.value.filter(habit => !habit.archivedAt))
 const nonHabitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'checkin' || schedule.kind === 'resurfacing'))
-const canAddMemories = computed(() => reminders.getCachedSchedules() !== null
-  && !nonHabitSchedules.value.some(schedule => schedule.kind === 'resurfacing'))
 const habitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'habit'))
 const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
@@ -350,18 +348,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           No notification schedules configured yet.
         </div>
 
-        <div class="!mt-3 flex flex-col gap-2">
-          <UButton
-            v-if="!reminders.isLoading.value && canAddMemories"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            block
-            class="min-h-11 justify-center rounded-full text-xs font-semibold"
-            @click="openCreate('resurfacing')"
-          >
-            Add Memories
-          </UButton>
+        <div class="!mt-3">
           <UButton
             color="primary"
             variant="solid"
@@ -486,14 +473,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           </div>
 
           <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-            <AppButton
-              v-if="!reminders.isLoading.value && canAddMemories"
-              tone="secondary"
-              size="sm"
-              @click="openCreate('resurfacing')"
-            >
-              Add Memories
-            </AppButton>
             <AppButton
               size="sm"
               @click="openCreate()"

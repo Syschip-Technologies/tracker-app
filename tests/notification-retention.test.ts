@@ -38,6 +38,7 @@ import {
 } from '../server/db/repositories/retentionActivity'
 import { fetchResurfacingCard, invalidateHomeResurfacingCache } from '../server/db/repositories/home'
 import {
+  backfillMissingMemoriesSchedules,
   createReminderSchedule,
   deleteReminderSchedule,
   ensureReminderAccountSettings,
@@ -155,6 +156,38 @@ test('notification defaults are initialized once without delivery consent and pr
     const existing = await ensureReminderAccountSettings('existing-account')
     assert.equal(existing.reactivationEnabled, false)
     assert.deepEqual(await listReminderSchedules('existing-account'), [])
+  } finally { db.close() }
+})
+
+test('Memories backfill is concurrent-safe, timezone-aware and preserves consent and disabled schedules', async () => {
+  const db = await setup(), now = new Date('2026-03-07T15:00:00.000Z'), stamp = now.toISOString()
+  try {
+    for (const [userId, timezone, state] of [
+      ['missing-india', 'Asia/Kolkata', 'active'],
+      ['missing-us', 'America/New_York', 'active'],
+      ['opted-out', 'UTC', 'active'],
+      ['deleting', 'UTC', 'deleting']
+    ]) {
+      await enableAccount(db, userId!)
+      await db.client.execute({ sql: 'UPDATE reminder_account_settings SET timezone=?,delivery_opt_in=0 WHERE user_id=?', args: [timezone!,userId!] })
+      await db.client.execute({ sql: 'INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,?,0,?,?)', args: [userId!,state!,stamp,stamp] })
+    }
+    const disabled = await createReminderSchedule('opted-out', {
+      kind: 'resurfacing', destination: 'home', time: '10:30', daysOfWeek: [0,1,2,3,4,5,6], timezone: 'UTC', enabled: false
+    })
+    const beforeSettings = (await db.client.execute('SELECT * FROM reminder_account_settings ORDER BY user_id')).rows
+    await Promise.all([backfillMissingMemoriesSchedules(now), backfillMissingMemoriesSchedules(now)])
+    assert.deepEqual((await listReminderSchedules('missing-india')).map(row => [row.enabled,row.time,row.timezone,row.nextDueUtc]),
+      [[true,'09:00','Asia/Kolkata','2026-03-08T03:30:00.000Z']])
+    assert.deepEqual((await listReminderSchedules('missing-us')).map(row => [row.enabled,row.timezone,row.nextDueUtc]),
+      [[true,'America/New_York','2026-03-08T13:00:00.000Z']])
+    assert.deepEqual(await listReminderSchedules('opted-out'), [disabled])
+    assert.deepEqual(await listReminderSchedules('deleting'), [])
+    assert.deepEqual((await db.client.execute('SELECT * FROM reminder_account_settings ORDER BY user_id')).rows, beforeSettings)
+    assert.equal((await backfillMissingMemoriesSchedules(now)).processed, 0)
+    await deleteReminderSchedule('missing-india', (await listReminderSchedules('missing-india'))[0]!.id)
+    await ensureReminderAccountSettings('missing-india')
+    assert.deepEqual(await listReminderSchedules('missing-india'), [], 'later reads must not undo a deliberate deletion')
   } finally { db.close() }
 })
 

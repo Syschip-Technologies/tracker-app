@@ -75,6 +75,25 @@ temporary staging enablement is only for controlled device qualification.
 
 ## Earlier reminder rollout prerequisites and receipts
 
+### Memories schedule backfill — 2026-10-06
+
+Removed the web/mobile “Add Memories” action. First reminder initialization now
+includes enabled Memories at 09:00 account-local time, including legacy accounts,
+without changing legacy consent or onboarding eligibility. Existing-account reads
+do not recreate deleted schedules.
+
+Applied the operator-only `backfillMissingMemoriesSchedules` once to preview:
+13 active accounts received missing Memories schedules; zero remain missing.
+Verified daily recurrence, account timezones, future due times, no new duplicates,
+and byte-equivalent existing settings/schedules (including disabled Memories).
+Three previously uninitialized legacy accounts also received their expected
+disabled check-ins; delivery/photo/return consent remained Off and defaults version
+remained 0. Notification tests passed 92/92 and the settings component compiled.
+No schema migration or production write was performed. Do not invoke this backfill
+on reads or scheduled jobs: later user deletions must remain respected. Its default
+batch limit is 100; any separately authorized rollout must verify remaining counts
+and process further batches only as needed.
+
 ### T0036 preview migration receipt — 2026-10-06
 
 Applied 0047 then 0048 to `tracker-app-preview` under a temporary HTTP 503 Worker,
