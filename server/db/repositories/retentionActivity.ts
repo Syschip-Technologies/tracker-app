@@ -3,13 +3,12 @@ import { executeD1Batch, getDb } from '../client'
 import {
   reminderAccountSettings,
   reminderDeliveryOutbox,
-  reminderSchedules,
   retentionActivityIntents,
   retentionActivityState,
   retentionSourceExposures
 } from '../schema'
 import { localDateKey } from '~~/lib/domain/reminders'
-import { reactivationDueUtc, type RetentionActionKind } from '~~/lib/domain/retention'
+import { futureReturnReminderState, type RetentionActionKind } from '~~/lib/domain/retention'
 import { ensureReminderAccountSettings } from './reminders'
 import { enqueueBillingAnalytics } from './billingAnalytics'
 import { recordAnalyticsQualifyingAction } from './analyticsMeasurement'
@@ -39,36 +38,36 @@ export async function captureNotificationAttributedAction(userId: string, action
   return true
 }
 
-function defaultCheckinTime(value: string | null | undefined) {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value ?? '') ? value! : '20:30'
-}
-
 async function retentionClock(userId: string) {
-  const [settings, checkin] = await Promise.all([
-    getDb().select({ timezone: reminderAccountSettings.timezone }).from(reminderAccountSettings)
-      .where(eq(reminderAccountSettings.userId, userId)).get(),
-    getDb().select({ time: reminderSchedules.time }).from(reminderSchedules)
-      .where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.kind, 'checkin'))).limit(1).get()
-  ])
-  return { timezone: settings?.timezone ?? 'UTC', time: defaultCheckinTime(checkin?.time) }
+  const settings = await getDb().select({ timezone: reminderAccountSettings.timezone,
+    defaultsVersion: reminderAccountSettings.notificationDefaultsVersion }).from(reminderAccountSettings)
+    .where(eq(reminderAccountSettings.userId, userId)).get()
+  return { timezone: settings?.timezone ?? 'UTC', onboardingEligible: settings?.defaultsVersion === 1 }
 }
 
 export async function recordRetentionActivity(
   userId: string,
-  input: { actionKind?: RetentionActionKind; foreground?: boolean; todaySurface?: boolean; now?: Date }
-) {
+  input: { actionKind?: RetentionActionKind; foreground?: boolean; nativeForeground?: boolean; todaySurface?: boolean; now?: Date },
+  contentionAttempt = 0
+): Promise<{ recorded: true; localDate: string } | { recorded: false; coalesced?: boolean }> {
   if (!input.actionKind && !input.foreground) return { recorded: false }
   const now = input.now ?? new Date()
   const nowText = now.toISOString()
   await ensureReminderAccountSettings(userId)
-  const { timezone, time } = await retentionClock(userId)
+  const { timezone, onboardingEligible } = await retentionClock(userId)
   const day = localDateKey(now, timezone)
-  const nextDueUtc = reactivationDueUtc(now, timezone, time, 3)
-  const foregroundCutoff = new Date(now.getTime() - 5 * 60_000).toISOString()
-  const resetEligible = input.actionKind
-    ? sql`${retentionActivityState.baselineAt} < ${nowText}`
-    : sql`${retentionActivityState.baselineAt} < ${nowText}
-      AND (${retentionActivityState.lastForegroundAt} IS NULL OR ${retentionActivityState.lastForegroundAt} <= ${foregroundCutoff})`
+  const existing = await getDb().select().from(retentionActivityState).where(eq(retentionActivityState.userId, userId)).get()
+  const nativeForeground = Boolean(input.foreground && input.nativeForeground)
+  const firstNativeSeenAt = existing?.firstNativeSeenAt ?? (nativeForeground ? nowText : null)
+  const future = futureReturnReminderState({
+    baselineAt: nowText, completedStage: 0, firstNativeSeenAt,
+    dayZeroHandledAt: existing?.dayZeroHandledAt ?? (onboardingEligible ? null : nowText),
+    lastForegroundAt: input.foreground ? nowText : existing?.lastForegroundAt,
+    lastActionAt: input.actionKind ? nowText : existing?.lastActionAt
+  }, timezone, now)
+  const resetEligible = sql`${retentionActivityState.baselineAt} < ${nowText}
+    OR (${nativeForeground ? 1 : 0}=1 AND ${retentionActivityState.firstNativeSeenAt} IS NULL
+      AND ${retentionActivityState.baselineAt}=${nowText})`
   const statements = []
   statements.push(getDb().insert(retentionActivityState).values({
     userId,
@@ -77,12 +76,23 @@ export async function recordRetentionActivity(
     lastActionAt: input.actionKind ? nowText : null,
     baselineAt: nowText,
     cycleGeneration: 1,
-    completedStage: 0,
-    nextDueUtc,
+    ...future,
+    firstNativeSeenAt,
+    policyVersion: 1,
     createdAt: nowText,
     updatedAt: nowText
   }).onConflictDoUpdate({
     target: retentionActivityState.userId,
+    // Future timing was calculated from this snapshot. Retry if another visit,
+    // saved action, settings edit or cron advancement changed it meanwhile.
+    setWhere: and(sql`EXISTS (SELECT 1 FROM reminder_account_settings a
+      WHERE a.user_id=${userId} AND a.timezone=${timezone})`, existing ? and(
+      eq(retentionActivityState.cycleGeneration, existing.cycleGeneration),
+      eq(retentionActivityState.updatedAt, existing.updatedAt),
+      sql`${retentionActivityState.firstNativeSeenAt} IS ${existing.firstNativeSeenAt}`,
+      sql`${retentionActivityState.dayZeroHandledAt} IS ${existing.dayZeroHandledAt}`,
+      sql`${retentionActivityState.nextDueUtc} IS ${existing.nextDueUtc}`
+    ) : sql`0=1`),
     set: {
       ...(input.foreground ? { lastForegroundAt: sql`CASE
         WHEN ${retentionActivityState.lastForegroundAt} IS NULL OR ${retentionActivityState.lastForegroundAt} < ${nowText}
@@ -97,11 +107,23 @@ export async function recordRetentionActivity(
       cycleGeneration: sql`CASE WHEN ${resetEligible} THEN ${retentionActivityState.cycleGeneration} + 1
         ELSE ${retentionActivityState.cycleGeneration} END`,
       completedStage: sql`CASE WHEN ${resetEligible} THEN 0 ELSE ${retentionActivityState.completedStage} END`,
-      nextDueUtc: sql`CASE WHEN ${resetEligible} THEN ${nextDueUtc} ELSE ${retentionActivityState.nextDueUtc} END`,
+      nextDueUtc: sql`CASE WHEN ${resetEligible} THEN ${future.nextDueUtc} ELSE ${retentionActivityState.nextDueUtc} END`,
+      firstNativeSeenAt: nativeForeground
+        ? sql`coalesce(${retentionActivityState.firstNativeSeenAt},${nowText})` : retentionActivityState.firstNativeSeenAt,
+      dayZeroHandledAt: sql`CASE WHEN ${resetEligible} THEN coalesce(${retentionActivityState.dayZeroHandledAt},${future.dayZeroHandledAt})
+        ELSE ${retentionActivityState.dayZeroHandledAt} END`,
+      policyVersion: sql`CASE WHEN ${resetEligible} THEN 1 ELSE ${retentionActivityState.policyVersion} END`,
       updatedAt: sql`CASE WHEN ${retentionActivityState.updatedAt} < ${nowText}
         THEN ${nowText} ELSE ${retentionActivityState.updatedAt} END`
     }
-  }).toSQL())
+  }).returning({ userId: retentionActivityState.userId }).toSQL())
+  // Inserts have no conflict predicate. If a timezone edit won between the
+  // clock read and this batch, normalize timing without changing activity facts.
+  statements.push({
+    sql: `UPDATE retention_activity_state SET policy_version=0,next_due_utc=?,updated_at=?
+      WHERE user_id=? AND EXISTS (SELECT 1 FROM reminder_account_settings a WHERE a.user_id=? AND a.timezone!=?)`,
+    params: [nowText, nowText, userId, userId, timezone]
+  })
   statements.push(getDb().update(reminderDeliveryOutbox).set({
     status: 'suppressed', diagnosticCode: 'activity_cycle_reset', updatedAt: nowText
   }).where(and(
@@ -119,7 +141,11 @@ export async function recordRetentionActivity(
       params: [nowText, userId]
     })
   }
-  await executeD1Batch(statements)
+  const results = await executeD1Batch(statements)
+  if (!(results[0] as { results?: Array<{ userId: string }> })?.results?.length) {
+    if (contentionAttempt >= 4) throw new Error('retention_activity_contention')
+    return recordRetentionActivity(userId, { ...input, now }, contentionAttempt + 1)
+  }
   const current = await getDb().select({
     lastActionAt: retentionActivityState.lastActionAt,
     lastForegroundAt: retentionActivityState.lastForegroundAt

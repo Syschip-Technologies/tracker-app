@@ -121,7 +121,6 @@ const chooseOption = (optionId: string) => {
 <template>
   <MobileLedgerCard
     label="Journal"
-    :icon="appIcons.journal"
     context="today-journal"
     class="home-dashboard-card"
     :data-swatch="props.accent?.swatch ?? 'neutral'"

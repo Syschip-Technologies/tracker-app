@@ -412,7 +412,7 @@ function displayMeasurement(habit: any) {
 	                    <div class="flex items-center gap-2 shrink-0">
 		                      <UDropdownMenu
 		                        :items="[[
-		                          { label: 'Edit', icon: 'i-lucide-pencil', disabled: deletingId === row.habit.id, onSelect: () => handleEditHabit(row.habit) },
+		                          { label: 'Edit', icon: 'i-lucide-square-pen', disabled: deletingId === row.habit.id, onSelect: () => handleEditHabit(row.habit) },
 		                          { label: 'Archive', icon: 'i-lucide-archive', disabled: deletingId === row.habit.id || archiving.pending.value, onSelect: () => archiving.request(row.habit) },
 		                          { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === row.habit.id, onSelect: () => handleDeleteHabit(row.habit) }
 		                        ]]"

@@ -1,5 +1,7 @@
 # All My Days export format v5
 
+Historical contract: new archives use [v6](account-export-v6.md), adding the habit reminder mode. Existing v5 downloads remain valid and unchanged; the executable schema now represents v6.
+
 An All My Days export is a private ZIP archive named `AllMyDays-Export-YYYY-MM-DD.zip`. Version 5 is a stable product contract, not a database dump:
 
 ```text

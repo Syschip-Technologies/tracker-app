@@ -479,7 +479,8 @@ export const pushDeviceTokens = sqliteTable('push_device_tokens', {
   updatedAt: text('updated_at').notNull(),
   lastSeenAt: text('last_seen_at').notNull(),
   revokedAt: text('revoked_at'),
-  routingVersion: integer('routing_version').notNull().default(1)
+  routingVersion: integer('routing_version').notNull().default(1),
+  notificationMediaVersion: integer('notification_media_version').notNull().default(0)
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.deviceId] }),
   userEnabledIdx: index('idx_push_device_tokens_user_enabled').on(table.userId, table.enabled),
@@ -697,6 +698,8 @@ export const reminderAccountSettings = sqliteTable('reminder_account_settings', 
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
   reactivationEnabled: integer('reactivation_enabled').notNull().default(0),
+  photoPreviewsEnabled: integer('photo_previews_enabled').notNull().default(0),
+  notificationDefaultsVersion: integer('notification_defaults_version').notNull().default(0),
   contextualOfferState: text('contextual_offer_state').notNull().default('unseen')
 });
 
@@ -709,6 +712,7 @@ export const reminderSchedules = sqliteTable('reminder_schedules', {
   destination: text('destination').notNull().default('home'),
   time: text('time').notNull(),
   daysOfWeek: text('days_of_week').notNull(),
+  habitReminderMode: text('habit_reminder_mode').notNull().default('selected_days'),
   timezone: text('timezone').notNull(),
   enabled: integer('enabled').notNull().default(0),
   pausedDueToDowngrade: integer('paused_due_to_downgrade').notNull().default(0),
@@ -766,11 +770,15 @@ export const retentionActivityState = sqliteTable('retention_activity_state', {
   baselineAt: text('baseline_at').notNull(),
   cycleGeneration: integer('cycle_generation').notNull().default(1),
   completedStage: integer('completed_stage').notNull().default(0),
+  firstNativeSeenAt: text('first_native_seen_at'),
+  dayZeroHandledAt: text('day_zero_handled_at'),
+  policyVersion: integer('policy_version').notNull().default(1),
   nextDueUtc: text('next_due_utc'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
-  dueIdx: index('idx_retention_activity_due').on(table.nextDueUtc)
+  dueIdx: index('idx_retention_activity_due').on(table.nextDueUtc),
+  policyIdx: index('idx_retention_activity_policy').on(table.policyVersion, table.nextDueUtc)
 }));
 
 export const retentionActivityIntents = sqliteTable('retention_activity_intents', {

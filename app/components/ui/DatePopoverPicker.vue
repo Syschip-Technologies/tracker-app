@@ -160,7 +160,10 @@ const commitDraft = () => {
 
 const triggerSize = computed(() => props.triggerSize ?? props.size)
 const calendarButtonSize = computed(() => useMobileShell.value ? 'xs' : (triggerSize.value === 'sm' ? 'xs' : 'sm'))
-const inputVerticalPaddingClass = '!py-[3px]'
+const inputVerticalPaddingClass = computed(() => {
+  if (useMobileShell.value) return '!py-2'
+  return triggerSize.value === 'sm' ? '!py-1' : '!py-1.5'
+})
 const widthClass = computed(() => (props.fitContent ? 'inline-block w-fit max-w-full' : 'w-full min-w-0 max-w-full'))
 
 const focusInput = async () => {
@@ -214,7 +217,7 @@ const focusInput = async () => {
         :ui="{
           base: [
             props.inputUiBaseClass,
-            inputVerticalPaddingClass,
+            inputVerticalPaddingClass.value,
             effectiveInvalid ? 'ring-2 ring-error' : undefined,
             isEditing
               ? 'text-center placeholder:text-center'

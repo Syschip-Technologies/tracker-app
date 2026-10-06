@@ -166,7 +166,7 @@ async function dispatchHeaderAction(action: 'share' | 'edit' | 'delete') {
 const actionItems = computed(() => {
   const main = [{ label: 'Share card', icon: 'i-lucide-share-2', onSelect: () => { void dispatchHeaderAction('share') } }]
   if (props.readonly) return [main]
-  main.push({ label: `Edit ${props.kind}`, icon: 'i-lucide-pencil', onSelect: () => { void dispatchHeaderAction('edit') } })
+  main.push({ label: `Edit ${props.kind}`, icon: 'i-lucide-square-pen', onSelect: () => { void dispatchHeaderAction('edit') } })
   return [main, [{ label: `Delete ${props.kind}`, icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void dispatchHeaderAction('delete') } }]]
 })
 

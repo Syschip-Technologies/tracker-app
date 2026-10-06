@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
+  accountLifecycle,
   habits,
   reminderAccountSettings,
   reminderDeliveryOutbox,
@@ -14,19 +15,23 @@ import { fetchLegacyReminderPreference } from './userPreferences';
 import { PLAN_LIMITS, type PlanId } from '~~/lib/domain/billing';
 import {
   calculateNextDueUtc,
+  HABIT_REMINDER_MODES,
+  REMINDER_KINDS,
+  reminderRecurrenceDays,
   isValidReminderTimezone,
   reminderScheduleSchema,
   validateScheduleTime,
   type ReminderAccountSettings,
   type ReminderDestination,
   type ReminderKind,
+  type HabitReminderMode,
   type ReminderSchedule
 } from '~~/lib/domain/reminders';
-import { reactivationDueUtc } from '~~/lib/domain/retention';
+import { futureReturnReminderState } from '~~/lib/domain/retention';
 import { enqueueBillingAnalytics } from './billingAnalytics';
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6] as const;
-const MAX_CUSTOM_LABEL_LENGTH = 60;
+const MAX_REMINDER_LABEL_LENGTH = 60;
 const nowIso = () => new Date().toISOString();
 
 type ScheduleRow = typeof reminderSchedules.$inferSelect;
@@ -34,19 +39,9 @@ type ScheduleRow = typeof reminderSchedules.$inferSelect;
 function futureReactivationState(
   activity: typeof retentionActivityState.$inferSelect,
   timezone: string,
-  checkinTime: string,
   now: Date
 ) {
-  const due = (stage: 3 | 7) => reactivationDueUtc(new Date(activity.baselineAt), timezone, checkinTime, stage);
-  if (activity.completedStage < 3) {
-    const dayThree = due(3);
-    if (dayThree > now.toISOString()) return { completedStage: 0, nextDueUtc: dayThree };
-  }
-  if (activity.completedStage < 7) {
-    const daySeven = due(7);
-    if (daySeven > now.toISOString()) return { completedStage: 3, nextDueUtc: daySeven };
-  }
-  return { completedStage: 7, nextDueUtc: null };
+  return { ...futureReturnReminderState(activity, timezone, now), policyVersion: 1 };
 }
 
 export interface CreateScheduleInput {
@@ -56,6 +51,7 @@ export interface CreateScheduleInput {
   destination?: ReminderDestination;
   time: string;
   daysOfWeek: number[];
+  habitReminderMode?: HabitReminderMode;
   timezone: string;
   enabled?: boolean;
 }
@@ -66,6 +62,7 @@ export interface UpdateScheduleInput {
   destination?: ReminderDestination;
   time?: string;
   daysOfWeek?: number[];
+  habitReminderMode?: HabitReminderMode;
   timezone?: string;
   enabled?: boolean;
 }
@@ -74,6 +71,7 @@ export interface UpdateReminderAccountSettingsInput {
   deliveryOptIn?: boolean;
   timezone?: string;
   reactivationEnabled?: boolean;
+  photoPreviewsEnabled?: boolean;
   contextualOfferState?: 'shown' | 'dismissed';
 }
 
@@ -96,6 +94,7 @@ function mapSchedule(row: ScheduleRow): ReminderSchedule {
     destination: row.destination,
     time: row.time,
     daysOfWeek: parseDays(row.daysOfWeek),
+    habitReminderMode: row.habitReminderMode,
     timezone: row.timezone,
     enabled: Boolean(row.enabled),
     pausedDueToDowngrade: Boolean(row.pausedDueToDowngrade),
@@ -118,23 +117,6 @@ function defaultDestination(kind: ReminderKind): ReminderDestination {
   return 'home';
 }
 
-function billingUnavailable(): never {
-  throw createError({
-    statusCode: 503,
-    statusMessage: 'Billing verification is temporarily unavailable',
-    data: { code: 'billing_unavailable', message: 'Retry billing verification before enabling this reminder.' }
-  });
-}
-
-async function expansionPlan(userId: string, advanced: boolean): Promise<PlanId> {
-  const status = await getAccountBillingStatus(userId);
-  if (advanced && status.plan !== 'pro'
-    && (status.accessStatus === 'verification_unavailable' || status.accessStatus === 'purchase_pending')) {
-    billingUnavailable();
-  }
-  return status.plan;
-}
-
 function assertScheduleShape(input: {
   kind: ReminderKind;
   habitId?: string | null;
@@ -142,9 +124,17 @@ function assertScheduleShape(input: {
   destination: ReminderDestination;
   time: string;
   daysOfWeek: number[];
+  habitReminderMode: HabitReminderMode;
   timezone: string;
 }) {
-  const timeResult = validateScheduleTime(input.time);
+  if (!REMINDER_KINDS.includes(input.kind)) {
+    throw createError({ statusCode: 400, statusMessage: 'Unsupported reminder category.' });
+  }
+  if (!HABIT_REMINDER_MODES.includes(input.habitReminderMode)
+    || (input.kind !== 'habit' && input.habitReminderMode !== 'selected_days')) {
+    throw createError({ statusCode: 400, statusMessage: 'Due-only mode is available only for habit reminders.' });
+  }
+  const timeResult = validateScheduleTime(input.time, input.kind);
   if (!timeResult.valid) {
     throw createError({ statusCode: 400, statusMessage: timeResult.error });
   }
@@ -166,11 +156,8 @@ function assertScheduleShape(input: {
     throw createError({ statusCode: 400, statusMessage: 'Only habit reminders can reference a habit.' });
   }
   const title = input.title?.trim() || null;
-  if (input.kind === 'custom' && !title) {
-    throw createError({ statusCode: 400, statusMessage: 'Add a short label for this custom reminder.' });
-  }
-  if (title && title.length > MAX_CUSTOM_LABEL_LENGTH) {
-    throw createError({ statusCode: 400, statusMessage: `Reminder labels can be at most ${MAX_CUSTOM_LABEL_LENGTH} characters.` });
+  if (title && title.length > MAX_REMINDER_LABEL_LENGTH) {
+    throw createError({ statusCode: 400, statusMessage: `Reminder labels can be at most ${MAX_REMINDER_LABEL_LENGTH} characters.` });
   }
   if (input.kind === 'habit' && input.destination !== 'habits') {
     throw createError({ statusCode: 400, statusMessage: 'Habit reminders open Habits.' });
@@ -178,10 +165,6 @@ function assertScheduleShape(input: {
   if (input.kind === 'checkin' && input.destination !== 'home') {
     throw createError({ statusCode: 400, statusMessage: 'Daily check-ins open Today.' });
   }
-}
-
-function isAdvanced(kind: ReminderKind) {
-  return kind === 'custom' || kind === 'habit';
 }
 
 function quotaError(plan: PlanId, kind: ReminderKind, used: number): never {
@@ -217,7 +200,7 @@ function databaseMessage(error: unknown) {
 async function countSchedules(userId: string, kind: ReminderKind) {
   const condition = kind === 'habit'
     ? sql`${reminderSchedules.kind} = 'habit' AND ${reminderSchedules.enabled} = 1`
-    : sql`${reminderSchedules.kind} NOT IN ('habit', 'resurfacing')`;
+    : eq(reminderSchedules.kind, 'checkin');
   const row = await getDb().select({ count: sql<number>`count(*)` })
     .from(reminderSchedules)
     .where(and(eq(reminderSchedules.userId, userId), condition))
@@ -226,6 +209,13 @@ async function countSchedules(userId: string, kind: ReminderKind) {
 }
 
 async function mapCreateError(error: unknown, userId: string, plan: PlanId, kind: ReminderKind): Promise<never> {
+  if (kind === 'habit' && databaseMessage(error).includes('UNIQUE constraint failed')) {
+    throw createError({ statusCode: 409, statusMessage: 'This habit already has a reminder. Reload it before editing.',
+      data: { code: 'reminder_already_exists' } });
+  }
+  if (databaseMessage(error).includes('habit_reminder_unavailable')) {
+    throw createError({ statusCode: 400, statusMessage: 'This habit is archived or no longer exists.' });
+  }
   if (!databaseMessage(error).includes('quota_exceeded:reminder_schedules')) throw error;
   quotaError(plan, kind, await countSchedules(userId, kind));
 }
@@ -240,6 +230,7 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
       timezone: row.timezone,
       legacyMigratedAt: row.legacyMigratedAt ?? null,
       reactivationEnabled: Boolean(row.reactivationEnabled),
+      photoPreviewsEnabled: Boolean(row.photoPreviewsEnabled),
       contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
     };
   }
@@ -254,6 +245,8 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
   const settingsInsert = db.insert(reminderAccountSettings).values({
     userId,
     deliveryOptIn: 0,
+    reactivationEnabled: legacy.present ? 0 : 1,
+    notificationDefaultsVersion: legacy.present ? 0 : 1,
     timezone,
     legacyMigratedAt: now,
     createdAt: now,
@@ -262,17 +255,26 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
 
   const statements = [];
   if (legacy.present) {
-    const time = validateScheduleTime(legacy.time).valid ? legacy.time : '20:00';
+    const time = validateScheduleTime(legacy.time).valid ? legacy.time : '20:30';
     statements.push({
       sql: `INSERT INTO reminder_schedules
         (id, user_id, kind, destination, time, days_of_week, timezone, enabled, revision, next_due_utc, created_at, updated_at)
         SELECT ?, ?, 'checkin', 'home', ?, ?, ?, 0, 1, ?, ?, ?
         WHERE NOT EXISTS (SELECT 1 FROM reminder_account_settings WHERE user_id=?)
-          AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind NOT IN ('habit', 'resurfacing'))`,
+          AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind='checkin')`,
       params: [crypto.randomUUID(), userId, time, JSON.stringify(EVERY_DAY), timezone,
         calculateNextDueUtc(time, [...EVERY_DAY], timezone), now, now, userId, userId]
     });
   }
+  statements.push({
+    sql: `INSERT INTO reminder_schedules
+      (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+      SELECT ?,?,'resurfacing','home','09:00',?,?,1,1,?,?,?
+      WHERE NOT EXISTS (SELECT 1 FROM reminder_account_settings WHERE user_id=?)
+        AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind='resurfacing')`,
+    params: [crypto.randomUUID(), userId, JSON.stringify(EVERY_DAY), timezone,
+      calculateNextDueUtc('09:00', [...EVERY_DAY], timezone), now, now, userId, userId]
+  });
   await executeD1Batch([...statements, settingsInsert]);
 
   row = await db.select().from(reminderAccountSettings)
@@ -283,8 +285,33 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
     timezone: row.timezone,
     legacyMigratedAt: row.legacyMigratedAt ?? null,
     reactivationEnabled: Boolean(row.reactivationEnabled),
+    photoPreviewsEnabled: Boolean(row.photoPreviewsEnabled),
     contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
   };
+}
+
+/** Operator-only, one-time backfill. Never call on reads: later deletions stay deleted. */
+export async function backfillMissingMemoriesSchedules(now = new Date(), limit = 100) {
+  const candidates = await getDb().select({ userId: accountLifecycle.userId }).from(accountLifecycle)
+    .where(and(eq(accountLifecycle.state, 'active'), sql`NOT EXISTS (
+      SELECT 1 FROM reminder_schedules s WHERE s.user_id=${accountLifecycle.userId} AND s.kind='resurfacing'
+    )`)).orderBy(asc(accountLifecycle.userId)).limit(limit).all();
+  const stamp = now.toISOString();
+  for (const { userId } of candidates) {
+    const settings = await ensureReminderAccountSettings(userId);
+    // The final condition is atomic with insertion, so concurrent backfills or
+    // user-created schedules cannot duplicate a default or overwrite an opt-out.
+    await executeD1Batch([{
+      sql: `INSERT INTO reminder_schedules
+        (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+        SELECT ?,?,'resurfacing','home','09:00',?,?,1,1,?,?,?
+        WHERE EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=? AND state='active')
+          AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind='resurfacing')`,
+      params: [crypto.randomUUID(), userId, JSON.stringify(EVERY_DAY), settings.timezone,
+        calculateNextDueUtc('09:00', [...EVERY_DAY], settings.timezone, now), stamp, stamp, userId, userId]
+    }]);
+  }
+  return { processed: candidates.length };
 }
 
 export async function updateReminderAccountSettings(
@@ -304,6 +331,7 @@ export async function updateReminderAccountSettings(
     ...(input.deliveryOptIn === undefined ? {} : { deliveryOptIn: input.deliveryOptIn ? 1 : 0 }),
     ...(input.timezone === undefined ? {} : { timezone }),
     ...(input.reactivationEnabled === undefined ? {} : { reactivationEnabled: input.reactivationEnabled ? 1 : 0 }),
+    ...(input.photoPreviewsEnabled === undefined ? {} : { photoPreviewsEnabled: input.photoPreviewsEnabled ? 1 : 0 }),
     ...(input.contextualOfferState === undefined ? {} : { contextualOfferState: input.contextualOfferState }),
     updatedAt: now
   }).where(eq(reminderAccountSettings.userId, userId)).toSQL()];
@@ -317,7 +345,7 @@ export async function updateReminderAccountSettings(
     for (const schedule of schedules) {
       statements.push(db.update(reminderSchedules).set({
         timezone, revision: sql`${reminderSchedules.revision} + 1`, updatedAt: now,
-        nextDueUtc: calculateNextDueUtc(schedule.time, schedule.daysOfWeek, timezone, clock)
+        nextDueUtc: calculateNextDueUtc(schedule.time, reminderRecurrenceDays(schedule), timezone, clock)
       }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, schedule.id),
         eq(reminderSchedules.revision, schedule.revision))).toSQL());
     }
@@ -326,11 +354,20 @@ export async function updateReminderAccountSettings(
     const activity = await db.select().from(retentionActivityState)
       .where(eq(retentionActivityState.userId, userId)).get();
     if (activity) {
-      const checkinTime = schedules.find(schedule => schedule.kind === 'checkin')?.time ?? '20:30';
-      const future = futureReactivationState(activity, timezone, checkinTime, clock);
+      const future = futureReactivationState(activity, timezone, clock);
       statements.push(db.update(retentionActivityState).set({ ...future, updatedAt: now })
         .where(and(eq(retentionActivityState.userId, userId),
-          eq(retentionActivityState.cycleGeneration, activity.cycleGeneration))).toSQL());
+          eq(retentionActivityState.cycleGeneration, activity.cycleGeneration),
+          eq(retentionActivityState.completedStage, activity.completedStage),
+          sql`${retentionActivityState.nextDueUtc} IS ${activity.nextDueUtc}`)).toSQL());
+      // A concurrent activity/cron write may have invalidated the computed
+      // future. Wake the existing normalizer without overwriting its progress.
+      statements.push({
+        sql: `UPDATE retention_activity_state SET policy_version=0,next_due_utc=?,updated_at=?
+          WHERE user_id=? AND NOT (policy_version=1 AND updated_at=?
+            AND completed_stage=? AND next_due_utc IS ?)`,
+        params: [now, now, userId, now, future.completedStage, future.nextDueUtc]
+      });
     }
   }
   if (input.deliveryOptIn === false || input.reactivationEnabled === false || timezone !== current.timezone) {
@@ -348,8 +385,10 @@ export async function updateReminderAccountSettings(
     input.deliveryOptIn !== undefined && input.deliveryOptIn !== current.deliveryOptIn
       ? { category: 'master', enabled: input.deliveryOptIn } : null,
     input.reactivationEnabled !== undefined && input.reactivationEnabled !== current.reactivationEnabled
-      ? { category: 'reactivation', enabled: input.reactivationEnabled } : null
-  ].filter((item): item is { category: 'master' | 'reactivation'; enabled: boolean } => Boolean(item));
+      ? { category: 'reactivation', enabled: input.reactivationEnabled } : null,
+    input.photoPreviewsEnabled !== undefined && input.photoPreviewsEnabled !== current.photoPreviewsEnabled
+      ? { category: 'photo_previews', enabled: input.photoPreviewsEnabled } : null
+  ].filter((item): item is { category: 'master' | 'reactivation' | 'photo_previews'; enabled: boolean } => Boolean(item));
   await Promise.allSettled(preferenceEvents.map(({ category, enabled }) => (
     enqueueBillingAnalytics(userId, 'notification_preference_changed',
       `notification-preference:${userId}:${category}:${enabled}:${now}`, {
@@ -376,25 +415,26 @@ export async function claimContextualReminderOffer(userId: string) {
 export async function listReminderSchedules(userId: string): Promise<ReminderSchedule[]> {
   await ensureReminderAccountSettings(userId);
   const rows = await getDb().select().from(reminderSchedules)
-    .where(eq(reminderSchedules.userId, userId))
+    .where(and(eq(reminderSchedules.userId, userId), inArray(reminderSchedules.kind, [...REMINDER_KINDS])))
     .orderBy(asc(reminderSchedules.createdAt)).all();
   return rows.map(mapSchedule);
 }
 
 export async function getReminderSchedule(userId: string, id: string): Promise<ReminderSchedule | null> {
   const row = await getDb().select().from(reminderSchedules)
-    .where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id))).get();
+    .where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id), inArray(reminderSchedules.kind, [...REMINDER_KINDS]))).get();
   return row ? mapSchedule(row) : null;
 }
 
 export async function createReminderSchedule(userId: string, input: CreateScheduleInput): Promise<ReminderSchedule> {
   await ensureReminderAccountSettings(userId);
   const db = getDb();
-  const plan = await expansionPlan(userId, isAdvanced(input.kind));
+  const plan = input.kind === 'habit' ? 'free' : (await getAccountBillingStatus(userId)).plan;
   const days = normalizedDays(input.daysOfWeek);
   const destination = input.destination ?? defaultDestination(input.kind);
-  assertScheduleShape({ ...input, destination, daysOfWeek: days });
-  if (isAdvanced(input.kind) && plan !== 'pro') quotaError(plan, input.kind, await countSchedules(userId, input.kind));
+  const habitReminderMode = input.habitReminderMode ?? 'selected_days';
+  const recurrence = { kind: input.kind, habitReminderMode, daysOfWeek: days };
+  assertScheduleShape({ ...input, destination, daysOfWeek: days, habitReminderMode });
 
   if (input.kind === 'habit') {
     const habit = await db.select({ id: habits.id }).from(habits)
@@ -404,7 +444,7 @@ export async function createReminderSchedule(userId: string, input: CreateSchedu
 
   const used = await countSchedules(userId, input.kind);
   const limit = input.kind === 'habit' ? PLAN_LIMITS[plan].maxHabitSchedules : PLAN_LIMITS[plan].maxAccountSchedules;
-  if (input.kind !== 'resurfacing' && (input.kind !== 'habit' || input.enabled === true) && used >= limit) quotaError(plan, input.kind, used);
+  if (input.kind !== 'resurfacing' && input.kind !== 'habit' && used >= limit) quotaError(plan, input.kind, used);
 
   const id = crypto.randomUUID();
   const now = nowIso();
@@ -418,11 +458,12 @@ export async function createReminderSchedule(userId: string, input: CreateSchedu
       destination,
       time: input.time,
       daysOfWeek: JSON.stringify(days),
+      habitReminderMode,
       timezone: input.timezone,
       enabled: input.enabled === true ? 1 : 0,
       pausedDueToDowngrade: 0,
       revision: 1,
-      nextDueUtc: calculateNextDueUtc(input.time, days, input.timezone),
+      nextDueUtc: calculateNextDueUtc(input.time, reminderRecurrenceDays(recurrence), input.timezone),
       createdAt: now,
       updatedAt: now
     }).run();
@@ -452,15 +493,13 @@ export async function updateReminderSchedule(
     destination: patch.destination ?? existing.destination,
     time: patch.time ?? existing.time,
     daysOfWeek: normalizedDays(patch.daysOfWeek ?? existing.daysOfWeek),
+    habitReminderMode: patch.habitReminderMode ?? existing.habitReminderMode,
     timezone: patch.timezone ?? existing.timezone,
     enabled: patch.enabled ?? existing.enabled
   };
   assertScheduleShape(next);
 
-  const plan = await expansionPlan(userId, next.enabled && !existing.enabled && isAdvanced(existing.kind));
-  if (next.enabled && !existing.enabled && isAdvanced(existing.kind) && plan !== 'pro') {
-    quotaError(plan, existing.kind, await countSchedules(userId, existing.kind));
-  }
+  const plan = existing.kind === 'habit' ? 'free' : (await getAccountBillingStatus(userId)).plan;
   if (existing.kind === 'habit') {
     const habit = await getDb().select({ id: habits.id }).from(habits)
       .where(and(eq(habits.userId, userId), eq(habits.id, existing.habitId!), sql`${habits.archivedAt} IS NULL`)).get();
@@ -475,11 +514,12 @@ export async function updateReminderSchedule(
       destination: next.destination,
       time: next.time,
       daysOfWeek: JSON.stringify(next.daysOfWeek),
+      habitReminderMode: next.habitReminderMode,
       timezone: next.timezone,
       enabled: next.enabled ? 1 : 0,
       pausedDueToDowngrade: patch.enabled === undefined ? (existing.pausedDueToDowngrade ? 1 : 0) : 0,
       revision: (patch.expectedRevision ?? existing.revision) + 1,
-      nextDueUtc: calculateNextDueUtc(next.time, next.daysOfWeek, next.timezone, clock),
+      nextDueUtc: calculateNextDueUtc(next.time, reminderRecurrenceDays(next), next.timezone, clock),
       updatedAt: now
     }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id),
       eq(reminderSchedules.revision, patch.expectedRevision ?? existing.revision))).returning({ id: reminderSchedules.id }).get();
@@ -498,16 +538,6 @@ export async function updateReminderSchedule(
     sql`${reminderDeliveryOutbox.submittedAt} IS NULL`,
     sql`${reminderDeliveryOutbox.scheduleRevision} <= ${existing.revision}`
   )).run();
-  if (existing.kind === 'checkin' && next.time !== existing.time) {
-    const activity = await getDb().select().from(retentionActivityState)
-      .where(eq(retentionActivityState.userId, userId)).get();
-    if (activity) {
-      const future = futureReactivationState(activity, next.timezone, next.time, clock);
-      await getDb().update(retentionActivityState).set({ ...future, updatedAt: now })
-        .where(and(eq(retentionActivityState.userId, userId),
-          eq(retentionActivityState.cycleGeneration, activity.cycleGeneration))).run();
-    }
-  }
   return (await getReminderSchedule(userId, id))!;
 }
 
@@ -525,21 +555,4 @@ export async function deleteReminderSchedule(userId: string, id: string): Promis
     sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
     sql`${reminderDeliveryOutbox.submittedAt} IS NULL`
   )).run();
-}
-
-export async function reconcileScheduleEntitlement(userId: string, isPro: boolean) {
-  if (isPro) return;
-  const schedules = await listReminderSchedules(userId);
-  const keep = schedules.find((schedule) => schedule.kind === 'checkin'
-    && schedule.daysOfWeek.join(',') === EVERY_DAY.join(','));
-  const now = nowIso();
-  for (const schedule of schedules) {
-    if (schedule.kind === 'resurfacing' || schedule.id === keep?.id || !schedule.enabled) continue;
-    await getDb().update(reminderSchedules).set({
-      enabled: 0,
-      pausedDueToDowngrade: 1,
-      revision: schedule.revision + 1,
-      updatedAt: now
-    }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, schedule.id))).run();
-  }
 }
