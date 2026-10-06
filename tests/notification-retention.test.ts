@@ -223,16 +223,20 @@ test('day zero skips saved actions and late consent permanently without disablin
   }
 })
 
-test('thumbnail signatures are bounded, expiring, domain-separated and scrubbed from telemetry', () => {
+test('thumbnail signatures are bounded, expiring, domain-separated and scrubbed from telemetry', async () => {
   const now = new Date(), secret = 'test-notification-secret-32-characters-long'
   const claims = { v: 1 as const, occurrenceId: crypto.randomUUID(), mediaId: 'opaque-photo', expires: now.getTime() + 60_000 }
-  const token = signReminderPreview(claims, secret)
-  assert.deepEqual(verifyReminderPreview(token, secret, now), claims)
-  assert.equal(verifyReminderPreview(token, secret + 'different', now), null)
-  assert.equal(verifyReminderPreview(`x${token}`, secret, now), null)
-  assert.equal(verifyReminderPreview(token, secret, new Date(claims.expires)), null)
-  assert.equal(verifyReminderPreview(signReminderPreview({ ...claims, expires: now.getTime() + 3_600_001 }, secret), secret, now), null)
-  assert.equal(verifyReminderPreview('x'.repeat(1025), secret, now), null)
+  const token = await signReminderPreview(claims, secret)
+  const { createHmac } = await import('node:crypto')
+  const body = Buffer.from(JSON.stringify(claims)).toString('base64url')
+  const legacyToken = `${body}.${createHmac('sha256', secret).update('all-my-days:notification-thumbnail:v1:' + body).digest('base64url')}`
+  assert.equal(token, legacyToken, 'Web Crypto must preserve capabilities minted with Node crypto')
+  assert.deepEqual(await verifyReminderPreview(legacyToken, secret, now), claims)
+  assert.equal(await verifyReminderPreview(token, secret + 'different', now), null)
+  assert.equal(await verifyReminderPreview(`x${token}`, secret, now), null)
+  assert.equal(await verifyReminderPreview(token, secret, new Date(claims.expires)), null)
+  assert.equal(await verifyReminderPreview(await signReminderPreview({ ...claims, expires: now.getTime() + 3_600_001 }, secret), secret, now), null)
+  assert.equal(await verifyReminderPreview('x'.repeat(1025), secret, now), null)
   assert.equal(sentryRouteTemplate(`https://app.test/api/notifications/preview/${token}`), '/api/notifications/preview/[capability]')
 })
 
@@ -685,7 +689,7 @@ test('thumbnail endpoint streams only private bounded data and rechecks revocati
   const db = await setup(), priorBucket = (globalThis as any).BLOB
   try {
     const fixture = await previewFixture(db)
-    const token = signReminderPreview(fixture.claims, 'preview-test-secret-at-least-32-characters')
+    const token = await signReminderPreview(fixture.claims, 'preview-test-secret-at-least-32-characters')
     const event = createH3Event({ method: 'GET', url: `/api/notifications/preview/${token}`, headers: {} } as any,
       { setHeader() {}, getHeader() {}, removeHeader() {} } as any)
     event.context.params = { token }

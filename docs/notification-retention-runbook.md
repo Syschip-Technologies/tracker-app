@@ -105,8 +105,27 @@ wrapper. Rich media and the account's photo preference are Off again; the
 synthetic occurrence/schedule and local diagnostic endpoint were removed. Android
 authenticated APIs and background/terminated text delivery passed, but signed
 photo requests still returned 404 despite passing coarse signature, consent,
-device and lifecycle prerequisites. Further capability/route diagnosis and signed
-iOS qualification are required; no photo-release claim is made.
+device and lifecycle prerequisites. At that point photo delivery remained
+unqualified; the Android follow-up below resolves the download failure.
+
+### Android photo follow-up — 2026-10-06
+
+The Cloudflare bundle had replaced Node `createHmac` and `timingSafeEqual` with
+unsupported stubs. Preview signing/verification now uses Web Crypto HMAC SHA-256
+with the same token format; 91/91 notification tests include independent Node-token
+compatibility. The matching Worker build passed and code version
+`ab08a944-6823-47d2-b1eb-54f7caec75bb` was deployed to preview.
+
+Signed GET succeeded on both preview hosts, serving exactly 37,861 JPEG bytes
+with `private, no-store`; tampering and live photo opt-out returned 404. Test GET,
+not HEAD: this Nitro endpoint registers only GET. The user confirmed the photo
+appeared in the controlled Android notification on the installed capability-1
+binary. Prior phone fallback evidence and current automated fallback tests were
+reused. This does not qualify signed iOS delivery or all cold-start/account-switch
+cases. Restore the account's original photo preference, remove exact synthetic
+records and return the general rich-media flag Off after qualification. Those
+cleanup steps were performed; existing crons and application gates were retained.
+Production remains untouched, and general release qualification remains pending.
 
 Habit reminders: Off remains the wizard default, with 20:30/all weekdays suggested. Selected weekdays always constrain delivery. **Only remind when due** adds Today’s due filter; it never expands selected days. Completion/report, time-zone, stale and ambiguous-send safeguards remain; T0036 removes automatic caps/spacing from explicit schedules. These are best-effort mobile pushes, not alarm-grade reminders.
 

@@ -8,7 +8,7 @@ test('preview configuration uses live Cloudflare bindings, including fail-closed
   const scope = globalThis as typeof globalThis & { __env__?: Record<string, unknown> }
   const previous = scope.__env__
   const secret = 'test-only-live-signing-secret-32-characters'
-  const token = signReminderPreview({ v: 1, occurrenceId: '11111111-1111-4111-8111-111111111111', mediaId: 'photo', expires: Date.now() + 60000 }, secret)
+  const token = await signReminderPreview({ v: 1, occurrenceId: '11111111-1111-4111-8111-111111111111', mediaId: 'photo', expires: Date.now() + 60000 }, secret)
   let authorizations = 0
   setDbClientForTesting({ select: () => ({ from: () => ({ where: () => ({ get: async () => { authorizations++; return null } }) }) }) } as any)
   try {

@@ -12,7 +12,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <MobileLedgerCard label="My Story" :icon="appIcons.story" context="today" class="home-dashboard-card mobile-today-story-card">
+  <MobileLedgerCard label="My Story" context="today" class="home-dashboard-card mobile-today-story-card">
     <template #action>
       <NuxtLink
         :to="storyDestination"
