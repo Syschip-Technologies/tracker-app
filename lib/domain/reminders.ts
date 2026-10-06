@@ -8,7 +8,7 @@ import {
   toZoned
 } from '@internationalized/date';
 
-export const REMINDER_KINDS = ['checkin', 'custom', 'habit', 'resurfacing'] as const;
+export const REMINDER_KINDS = ['checkin', 'habit', 'resurfacing'] as const;
 export type ReminderKind = typeof REMINDER_KINDS[number];
 export const HABIT_REMINDER_MODES = ['selected_days', 'when_due'] as const;
 export type HabitReminderMode = typeof HABIT_REMINDER_MODES[number];
@@ -139,13 +139,6 @@ export function reminderNotificationBody(
         case 30: return 'Start again with one small moment. Your story is still here.';
         default: return 'Make room for a small moment today. Save a thought or memory.';
       }
-    case 'custom':
-      switch (payload.destination) {
-        case 'journal': return 'Your journal reminder. Take a moment to write about your day.';
-        case 'habits': return 'Your habit check-in reminder. Open your habits to log an update.';
-        case 'story': return 'Your story reminder. Save a moment you’d like to remember.';
-        default: return 'Your check-in reminder. Capture a moment from your day.';
-      }
   }
 }
 
@@ -179,13 +172,14 @@ export function isTimeInQuietHours(timeStr: string): boolean {
   return hour >= QUIET_HOURS_START_HOUR || hour < QUIET_HOURS_END_HOUR;
 }
 
-/** Explicit habit/custom schedules may use any time; other categories stay quiet overnight. */
+/** Explicit habit schedules may use any time; other categories stay quiet overnight. */
 export function usesReminderQuietHours(kind: string): boolean {
-  return kind !== 'habit' && kind !== 'custom';
+  return kind !== 'habit';
 }
 
 /** Validates both time format and the category's quiet-hours policy. */
 export function validateScheduleTime(timeStr: string, kind: ReminderKind = 'checkin'): { valid: boolean; error?: string } {
+  if (!REMINDER_KINDS.includes(kind)) return { valid: false, error: 'Unsupported reminder category.' };
   if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr)) {
     return { valid: false, error: 'Time must be in HH:mm 24-hour format.' };
   }

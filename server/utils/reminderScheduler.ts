@@ -13,7 +13,7 @@ import {
   reminderSchedules,
   retentionActivityState
 } from '~~/server/db/schema';
-import { getBillingRuntimeState, getProjectedPlan } from '~~/server/db/repositories/billing';
+import { getBillingRuntimeState } from '~~/server/db/repositories/billing';
 import { listHabits, listHabitsForReminderDate, listHabitEntriesBulkPage } from '~~/server/db/repositories/habits';
 import { fetchResurfacingCard } from '~~/server/db/repositories/home';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -25,6 +25,7 @@ import { isPushEligibleResurfacingCard } from '~~/lib/domain/home';
 import { semanticJournalPlainText } from '~~/lib/domain/journal';
 import {
   isAutomaticNotification,
+  REMINDER_KINDS,
   MAX_GROUPED_HABIT_REMINDERS,
   MIN_DELIVERY_SPACING_MS,
   calculateNextDueUtc,
@@ -96,10 +97,6 @@ function hasPersistedStatus(value: string | null) {
   } catch {
     return false;
   }
-}
-
-function isAdvancedKind(kind: string) {
-  return kind === 'custom';
 }
 
 async function accountDeliveryEnabled(userId: string) {
@@ -295,14 +292,11 @@ async function evaluateSchedule(schedule: ScheduleRow, now: Date, expectedResurf
     && isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) {
     return { eligible: false, code: 'quiet_hours' };
   }
-  if (isAdvancedKind(current.kind) && await getProjectedPlan(current.userId, now.toISOString()) !== 'pro') {
-    return { eligible: false, code: 'pro_required' };
-  }
   const date = localDateKey(now, current.timezone);
   if (current.kind === 'checkin') return await checkinEligible(current.userId, date, now);
   if (current.kind === 'habit') return (await evaluateHabitGroup([current], now))[0]!;
   if (current.kind === 'resurfacing') return await resurfacingEligible(current, date, expectedResurfacingKey);
-  return { eligible: true };
+  return { eligible: false, code: 'unsupported_category' };
 }
 
 function sortedDevices(devices: PushTokenRow[]) {
@@ -355,9 +349,7 @@ async function enqueueOccurrence(
   const payload: ReminderOutboxPayload = {
     version: 2,
     kind: primary.kind as ReminderOutboxPayload['kind'],
-    destination: primary.kind === 'custom'
-      ? primary.destination as ReminderOutboxPayload['destination']
-      : reminderDestinationForSource(evaluation.sourceKind ?? null, primary.destination as ReminderOutboxPayload['destination']),
+    destination: reminderDestinationForSource(evaluation.sourceKind ?? null, primary.destination as ReminderOutboxPayload['destination']),
     localDate,
     targetDate: evaluation.targetDate ?? localDate,
     sourceKind: evaluation.sourceKind ?? null,
@@ -429,7 +421,7 @@ function groupDueSchedules(rows: ScheduleRow[]) {
   }
   units.push(...habitGroups.values());
   return units.sort((left, right) => {
-    const priority = (kind: string) => kind === 'habit' || kind === 'custom' ? 0
+    const priority = (kind: string) => kind === 'habit' ? 0
       : kind === 'checkin' ? 1 : 2;
     return priority(left[0]!.kind) - priority(right[0]!.kind)
       || left[0]!.nextDueUtc.localeCompare(right[0]!.nextDueUtc);
@@ -438,9 +430,9 @@ function groupDueSchedules(rows: ScheduleRow[]) {
 
 async function enqueueDueReminders(now: Date) {
   const rows = await getDb().select().from(reminderSchedules)
-    .where(and(eq(reminderSchedules.enabled, 1), lte(reminderSchedules.nextDueUtc, now.toISOString())))
+    .where(and(eq(reminderSchedules.enabled, 1), inArray(reminderSchedules.kind, [...REMINDER_KINDS]), lte(reminderSchedules.nextDueUtc, now.toISOString())))
     .orderBy(sql`CASE
-      WHEN ${reminderSchedules.kind} IN ('habit','custom') THEN 0
+      WHEN ${reminderSchedules.kind}='habit' THEN 0
       WHEN ${reminderSchedules.kind}='checkin' THEN 1
       WHEN ${reminderSchedules.kind}='resurfacing' THEN 2
       ELSE 3 END`, asc(reminderSchedules.nextDueUtc))
@@ -719,7 +711,7 @@ async function budgetAllows(row: OutboxRow, now: Date): Promise<{ allowed: boole
   const windowEnd = new Date(now.getTime() + MIN_DELIVERY_SPACING_MS).toISOString();
   const explicit = await getDb().select().from(reminderSchedules).where(and(
     eq(reminderSchedules.userId, row.userId), eq(reminderSchedules.enabled, 1),
-    sql`${reminderSchedules.kind} IN ('habit','custom','checkin')`,
+    sql`${reminderSchedules.kind} IN ('habit','checkin')`,
     gte(reminderSchedules.nextDueUtc, windowStart), lte(reminderSchedules.nextDueUtc, windowEnd)
   )).all();
   for (const schedules of groupDueSchedules(explicit)) {
@@ -937,7 +929,7 @@ async function dispatchOutbox(now: Date) {
       gt(reminderDeliveryOutbox.expiresAt, now.toISOString())
     ))
     .orderBy(sql`CASE
-      WHEN ${reminderDeliveryOutbox.kind} IN ('habit','custom') THEN 0
+      WHEN ${reminderDeliveryOutbox.kind}='habit' THEN 0
       WHEN ${reminderDeliveryOutbox.kind}='checkin' THEN 1
       WHEN ${reminderDeliveryOutbox.kind}='resurfacing' THEN 2
       ELSE 3 END`, asc(reminderDeliveryOutbox.dueUtc))

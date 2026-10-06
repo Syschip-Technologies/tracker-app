@@ -32,6 +32,7 @@ export async function reserveReminderSubmission(id: string, leaseToken: string, 
   const results = await executeD1Batch([{
     sql: `UPDATE reminder_delivery_outbox SET submitted_at=?, updated_at=?
       WHERE id=? AND lease_token=? AND status='processing' AND submitted_at IS NULL
+        AND kind IN ('habit','checkin','resurfacing','reactivation')
         AND lease_expires_at > ? AND due_utc <= ? AND expires_at > ?
         AND EXISTS (SELECT 1 FROM reminder_account_settings a
           WHERE a.user_id=reminder_delivery_outbox.user_id AND a.delivery_opt_in=1 AND a.timezone=?)
@@ -70,10 +71,10 @@ export async function reserveReminderSubmission(id: string, leaseToken: string, 
           ))
           AND NOT EXISTS (SELECT 1 FROM reminder_delivery_outbox other
             WHERE other.user_id=reminder_delivery_outbox.user_id AND other.id!=reminder_delivery_outbox.id
-              AND other.kind IN ('habit','custom','checkin') AND other.submitted_at > ?)
+              AND other.kind IN ('habit','checkin') AND other.submitted_at > ?)
           AND NOT EXISTS (SELECT 1 FROM reminder_delivery_outbox higher
             WHERE higher.user_id=reminder_delivery_outbox.user_id AND higher.id!=reminder_delivery_outbox.id
-              AND higher.kind IN ('habit','custom','checkin') AND higher.submitted_at IS NULL
+              AND higher.kind IN ('habit','checkin') AND higher.submitted_at IS NULL
               AND higher.status IN ('pending','processing') AND higher.next_attempt_at<=? AND higher.due_utc<=? AND higher.expires_at>?)
           AND NOT EXISTS (SELECT 1 FROM reminder_delivery_outbox other
             WHERE other.user_id=reminder_delivery_outbox.user_id AND other.id!=reminder_delivery_outbox.id

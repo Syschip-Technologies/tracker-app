@@ -100,7 +100,7 @@ const enums: Record<string, ReadonlySet<string>> = {
   cadence: new Set(['monthly', 'annual']), provider: new Set(['paddle', 'apple', 'google', 'multiple']),
   plan: new Set(['free', 'pro']),
   action_kind: new Set(['journal', 'habit', 'story', 'media']), stage: new Set(['0', '1', '3', '5', '7', '14', '30']),
-  category: new Set(['master', 'checkin', 'habit', 'custom', 'resurfacing', 'reactivation', 'photo_previews']),
+  category: new Set(['master', 'checkin', 'habit', 'resurfacing', 'reactivation', 'photo_previews']),
   reason: new Set([
     'cancelled', 'pending', 'account_mismatch', 'failed',
     'enabled', 'disabled', 'eligible', 'not_eligible', 'opened', 'received', 'provider_accepted', 'suppressed',
