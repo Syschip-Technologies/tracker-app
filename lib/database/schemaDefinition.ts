@@ -816,12 +816,14 @@ export const expectedSchema = {
     )`
   },
   analytics_consent: {
-    columns: ['user_id','state','revision','decided_at','source','created_at','updated_at'],
+    columns: ['user_id','state','revision','decided_at','deferral_count','source','created_at','updated_at'],
     createSql: `CREATE TABLE analytics_consent (
       user_id TEXT PRIMARY KEY NOT NULL,
-      state TEXT NOT NULL CHECK (state IN ('allowed','denied')),
+      state TEXT NOT NULL CHECK (state IN ('unknown','allowed','denied')),
       revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
-      decided_at TEXT NOT NULL,
+      decided_at TEXT,
+      deferral_count INTEGER NOT NULL DEFAULT 0
+        CHECK (deferral_count BETWEEN 0 AND 3 AND (state != 'unknown' OR deferral_count < 3)),
       source TEXT NOT NULL CHECK (source IN ('account','anonymous')),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL

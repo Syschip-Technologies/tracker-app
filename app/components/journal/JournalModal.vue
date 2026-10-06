@@ -1585,7 +1585,7 @@ async function uploadPreparedOnce(item: UploadItem) {
   const prefix = `users/${userId}/media/${item.mediaId}`;
   const uploader = createMultipartUploader('/api/media/blob', {
     concurrent: item.mediaKind === 'video' ? 1 : 2,
-    maxRetry: 0,
+    maxRetry: 3,
     prefix
   });
 
@@ -1593,6 +1593,7 @@ async function uploadPreparedOnce(item: UploadItem) {
   const originalUpload = uploader(item.preparedOriginal);
   const displayUpload = item.preparedDisplay ? uploader(item.preparedDisplay) : null;
   const thumbUpload = uploader(item.preparedThumb);
+  const operations = [originalUpload, ...(displayUpload ? [displayUpload] : []), thumbUpload];
 
   const updateTransferProgress = () => {
     const transferPercent = Math.round(((item.progressOriginal + item.progressThumb) / 2) * 0.9);
@@ -1612,19 +1613,23 @@ async function uploadPreparedOnce(item: UploadItem) {
   let thumbPathname: string | null = null;
 
   try {
-    const [originalRes, displayRes, thumbRes] = await Promise.all([
+    const results = await Promise.allSettled([
       originalUpload.completed, displayUpload?.completed ?? Promise.resolve(null), thumbUpload.completed
-    ]);
-    if (!originalRes?.pathname || (item.preparedDisplay && !displayRes?.pathname) || !thumbRes?.pathname) {
-      throw new Error('Upload failed');
-    }
-
-    originalPathname = originalRes.pathname;
-    displayPathname = displayRes?.pathname ?? null;
-    thumbPathname = thumbRes.pathname;
+    ].map(completed => completed.catch(error => {
+      for (const operation of operations) void operation.abort().catch(() => undefined);
+      throw error;
+    })));
+    originalPathname = results[0]!.status === 'fulfilled' ? results[0]!.value?.pathname ?? null : null;
+    displayPathname = results[1]!.status === 'fulfilled' ? results[1]!.value?.pathname ?? null : null;
+    thumbPathname = results[2]!.status === 'fulfilled' ? results[2]!.value?.pathname ?? null : null;
     item.originalPathname = originalPathname;
     item.displayPathname = displayPathname;
     item.thumbPathname = thumbPathname;
+    const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+    if (failed) throw failed.reason;
+    if (!originalPathname || (item.preparedDisplay && !displayPathname) || !thumbPathname) {
+      throw new Error('Upload failed');
+    }
 
     item.status = 'attaching';
     item.progressOverall = Math.max(item.progressOverall, 95);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home'
+import { HABIT_STATUS_LABELS } from '~~/lib/domain/homeHabits'
 import { getHabitResolutionTiming, MOBILE_HABIT_PROGRESS_FILL_MS, MOBILE_HABIT_RESOLUTION_MOVE_MS, type HabitResolutionMotion } from '~/types/habitMotion'
 
 const props = defineProps<{
@@ -52,10 +53,10 @@ type ResolutionTransition = {
 const prefersReducedMotion = () => import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 const filters: Filter[] = [
-  { key: 'due-today', label: 'Due today', count: 'dueTodayCount', items: 'dueToday' },
-  { key: 'in-progress', label: 'In progress', count: 'inProgressCount', items: 'inProgress' },
-  { key: 'completed', label: 'Completed', count: 'completedCount', items: 'completed' },
-  { key: 'behind', label: 'Behind', count: 'behindCount', items: 'behind' }
+  { key: 'due-today', label: HABIT_STATUS_LABELS['due-today'], count: 'dueTodayCount', items: 'dueToday' },
+  { key: 'in-progress', label: HABIT_STATUS_LABELS['in-progress'], count: 'inProgressCount', items: 'inProgress' },
+  { key: 'completed', label: HABIT_STATUS_LABELS.completed, count: 'completedCount', items: 'completed' },
+  { key: 'behind', label: HABIT_STATUS_LABELS.behind, count: 'behindCount', items: 'behind' }
 ]
 
 const initialFilter = () => filters.find((filter) => props.summary[filter.count] > 0)?.key ?? 'due-today'

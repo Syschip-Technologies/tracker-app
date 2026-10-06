@@ -62,9 +62,6 @@ type UploadItem = {
   originalPathname: string | null;
   displayPathname: string | null;
   thumbPathname: string | null;
-  originalReservationId: string | null;
-  displayReservationId: string | null;
-  thumbReservationId: string | null;
   originalWidth: number | null;
   originalHeight: number | null;
   displayWidth: number | null;
@@ -429,9 +426,6 @@ function queueBatch(files: File[], targetDayDate: string) {
       originalPathname: null,
       displayPathname: null,
       thumbPathname: null,
-      originalReservationId: null,
-      displayReservationId: null,
-      thumbReservationId: null,
       originalWidth: null,
       originalHeight: null,
       displayWidth: null,
@@ -481,87 +475,6 @@ function onPicked(e: Event) {
   }
 }
 
-function postFormDataWithProgress<T>(
-  url: string,
-  formData: FormData,
-  onProgress: (pct: number) => void,
-  signal?: AbortSignal
-) {
-  return new Promise<T>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    let settled = false;
-    let onAbort: (() => void) | null = null;
-    const removeAbortListener = () => {
-      if (onAbort) {
-        signal?.removeEventListener('abort', onAbort);
-      }
-      onAbort = null;
-    };
-    const settleResolve = (value: T) => {
-      if (settled) return;
-      settled = true;
-      removeAbortListener();
-      resolve(value);
-    };
-    const settleReject = (reason: unknown) => {
-      if (settled) return;
-      settled = true;
-      removeAbortListener();
-      reject(reason);
-    };
-    onAbort = () => {
-      xhr.abort();
-      settleReject(new Error('Upload cancelled'));
-    };
-    if (signal?.aborted) {
-      reject(new Error('Upload cancelled'));
-      return;
-    }
-    signal?.addEventListener('abort', onAbort, { once: true });
-    xhr.open('POST', url);
-    // responseType=json is flaky across some older WebViews; parse manually.
-    xhr.responseType = 'text';
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.upload.onprogress = (e) => {
-      if (!e.lengthComputable) return;
-      onProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const text = xhr.responseText || '';
-          settleResolve((text ? JSON.parse(text) : null) as T);
-        } catch {
-          // Fall back to empty object so callers can produce a useful error.
-          settleResolve({} as T);
-        }
-        return;
-      }
-      const raw = xhr.responseText || '';
-      try {
-        const parsed = raw ? JSON.parse(raw) : null;
-        const msg =
-          (parsed && (parsed.statusMessage || parsed.message || parsed.error)) ||
-          xhr.statusText ||
-          'Upload failed';
-        const err = new Error(String(msg)) as Error & { status?: number; data?: unknown };
-        err.status = xhr.status;
-        err.data = parsed;
-        settleReject(err);
-      } catch {
-        const err = new Error(raw || xhr.statusText || 'Upload failed') as Error & { status?: number };
-        err.status = xhr.status;
-        settleReject(err);
-      }
-    };
-    xhr.onerror = () => settleReject(new Error('Network error'));
-    xhr.ontimeout = () => settleReject(new Error('Timed out'));
-    xhr.onabort = () => settleReject(new Error('Upload cancelled'));
-    xhr.timeout = 120_000;
-    xhr.send(formData);
-  });
-}
-
 function encodePathForApi(pathname: string) {
   return pathname
     .split('/')
@@ -577,23 +490,6 @@ async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>)
   const results = await Promise.all(unique.map(async (pathname) => {
     try {
       await $fetch(`/api/media/upload-session/${encodeURIComponent(token.value)}/blob/remove/${encodePathForApi(pathname)}`, {
-        method: 'DELETE'
-      });
-      return true;
-    } catch {
-      return false;
-    }
-  }));
-  return results.every(Boolean);
-}
-
-async function cancelUploadReservations(item: UploadItem) {
-  const ids = [item.originalReservationId, item.displayReservationId, item.thumbReservationId]
-    .filter((id): id is string => Boolean(id));
-  if (!ids.length) return true;
-  const results = await Promise.all(ids.map(async (id) => {
-    try {
-      await $fetch(`/api/media/upload-session/${encodeURIComponent(token.value)}/reservations/${encodeURIComponent(id)}`, {
         method: 'DELETE'
       });
       return true;
@@ -627,8 +523,7 @@ async function rollbackBatch(batchId: string) {
       const attachedRemoved = await deleteAttachedMedia(item);
       if (!attachedRemoved) return false;
       const pathsRemoved = await cleanupUploadedPaths([item.originalPathname, item.displayPathname, item.thumbPathname]);
-      const reservationsCanceled = await cancelUploadReservations(item);
-      return item.cleanupSucceeded && pathsRemoved && reservationsCanceled;
+      return item.cleanupSucceeded && pathsRemoved;
     }));
     uploads.value = uploads.value.filter((item) => item.batchId !== batchId);
     return results.every(Boolean);
@@ -654,7 +549,7 @@ function uploadFailureReason(kind: UploadFailureKind) {
   if (kind === 'storage_free') return 'This account has reached its media storage allowance.';
   if (kind === 'storage_full') return 'This account has reached its media storage allowance. Delete existing media in All My Days before trying again.';
   if (kind === 'link_expired') return EXPIRED_LINK_BANNER;
-  if (kind === 'file_too_large') return 'One selected file exceeds the upload limit. Choose a smaller file.';
+  if (kind === 'file_too_large') return `One selected file exceeds the upload limit. Images must be ${formatBytes(MEDIA_IMAGE_MAX_BYTES)} or smaller, and videos must be ${formatBytes(MEDIA_VIDEO_MAX_BYTES)} or smaller.`;
   if (kind === 'unsupported') return 'One selected file could not be processed. Choose a supported photo or video.';
   if (kind === 'network') return 'The connection was interrupted. Check your connection and try the batch again.';
   if (kind === 'rate_limited') return 'There were too many upload attempts. Wait a minute, then try the batch again.';
@@ -779,45 +674,62 @@ async function prepareOne(item: UploadItem) {
   }
 }
 
-async function uploadVideoDirectOnce(item: UploadItem) {
+async function uploadMediaDirectOnce(item: UploadItem) {
   const s = session.value;
   const original = item.preparedOriginal;
   const thumb = item.preparedThumb;
-  if (!s?.uploadPrefix || !original || !thumb || item.mediaKind !== 'video') {
-    throw new Error('Video upload is not ready');
+  if (!s?.uploadPrefix || !original || !thumb || !item.mediaKind) {
+    throw new Error('Media upload is not ready');
   }
 
   const uploadBase = `/api/media/upload-session/${encodeURIComponent(token.value)}/blob`;
   const uploader = createMultipartUploader(uploadBase, {
     concurrent: 1,
-    maxRetry: 0,
+    maxRetry: 3,
+    batchId: item.batchId,
     prefix: `${s.uploadPrefix}/${item.mediaId}`
   });
 
   const originalUpload = uploader(original);
+  const displayUpload = item.preparedDisplay ? uploader(item.preparedDisplay) : null;
   const thumbUpload = uploader(thumb);
+  const operations = [originalUpload, ...(displayUpload ? [displayUpload] : []), thumbUpload];
+  item.abortUpload = () => { void Promise.allSettled(operations.map(operation => operation.abort())); };
 
   const updateProgress = () => {
     const originalProgress = Math.round(originalUpload.progress.value);
     const thumbProgress = Math.round(thumbUpload.progress.value);
-    item.progress = Math.min(94, Math.round(originalProgress * 0.85 + thumbProgress * 0.1));
+    const displayProgress = displayUpload?.progress.value ?? 100;
+    item.progress = Math.min(94, Math.round(originalProgress * 0.8 + displayProgress * 0.1 + thumbProgress * 0.05));
   };
   const stopOriginal = watch(originalUpload.progress, updateProgress);
   const stopThumb = watch(thumbUpload.progress, updateProgress);
+  const stopDisplay = displayUpload ? watch(displayUpload.progress, updateProgress) : null;
 
   let originalPathname: string | null = null;
+  let displayPathname: string | null = null;
   let thumbPathname: string | null = null;
 
   try {
-    const [originalRes, thumbRes] = await Promise.all([originalUpload.completed, thumbUpload.completed]);
-    if (!originalRes?.pathname || !thumbRes?.pathname) {
+    const results = await Promise.allSettled([
+      originalUpload.completed, displayUpload?.completed ?? Promise.resolve(null), thumbUpload.completed
+    ].map(completed => completed.catch(error => {
+      for (const operation of operations) void operation.abort().catch(() => undefined);
+      throw error;
+    })));
+    originalPathname = results[0]!.status === 'fulfilled' ? results[0]!.value?.pathname ?? null : null;
+    displayPathname = results[1]!.status === 'fulfilled' ? results[1]!.value?.pathname ?? null : null;
+    thumbPathname = results[2]!.status === 'fulfilled' ? results[2]!.value?.pathname ?? null : null;
+    item.originalPathname = originalPathname;
+    item.displayPathname = displayPathname;
+    item.thumbPathname = thumbPathname;
+    const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+    if (failed) throw failed.reason;
+    if (cancelRequested.value) throw new Error('Upload cancelled');
+    if (!originalPathname || (item.preparedDisplay && !displayPathname) || !thumbPathname) {
       throw new Error('Upload failed');
     }
 
-    originalPathname = originalRes.pathname;
-    thumbPathname = thumbRes.pathname;
-    item.originalPathname = originalPathname;
-    item.thumbPathname = thumbPathname;
     item.progress = 96;
 
     return await $fetch<{ ok: boolean; error?: string; dayDate?: string }>(
@@ -829,9 +741,12 @@ async function uploadVideoDirectOnce(item: UploadItem) {
           ...(isJournalSession.value ? { dayDate: item.targetDayDate } : {}),
           mediaKind: item.mediaKind,
           originalPathname,
+          displayPathname,
           thumbPathname,
           originalWidth: item.originalWidth,
           originalHeight: item.originalHeight,
+          displayWidth: item.displayWidth,
+          displayHeight: item.displayHeight,
           thumbWidth: item.thumbWidth,
           thumbHeight: item.thumbHeight,
           durationMs: item.durationMs,
@@ -841,14 +756,17 @@ async function uploadVideoDirectOnce(item: UploadItem) {
       }
     );
   } catch (err) {
-    const cleanupSucceeded = await cleanupUploadedPaths([originalPathname, thumbPathname, item.originalPathname, item.thumbPathname]);
+    const cleanupSucceeded = await cleanupUploadedPaths([originalPathname, displayPathname, thumbPathname, item.originalPathname, item.displayPathname, item.thumbPathname]);
     item.cleanupSucceeded = item.cleanupSucceeded && cleanupSucceeded;
     item.originalPathname = null;
+    item.displayPathname = null;
     item.thumbPathname = null;
     throw err;
   } finally {
     stopOriginal();
     stopThumb();
+    stopDisplay?.();
+    item.abortUpload = null;
   }
 }
 
@@ -868,7 +786,6 @@ function isTransientUploadError(err: unknown) {
 async function uploadOne(item: UploadItem) {
   if (cancelRequested.value) return;
   const MAX_ATTEMPTS = 3;
-  const url = `/api/media/upload-session/${encodeURIComponent(token.value)}/upload`;
 
   const original = item.preparedOriginal;
   const thumb = item.preparedThumb;
@@ -892,111 +809,7 @@ async function uploadOne(item: UploadItem) {
     }
 
     try {
-      let res: { ok: boolean; error?: string; dayDate?: string };
-      if (item.mediaKind === 'video') {
-        res = await uploadVideoDirectOnce(item);
-      } else {
-        const s = session.value;
-        if (!s?.uploadPrefix) throw new Error('Upload session is not ready');
-        const reservationEndpoint = `/api/media/upload-session/${encodeURIComponent(token.value)}/reservations`;
-        const originalPathname = `${s.uploadPrefix}/${item.mediaId}/${original.name}`;
-        const displayPathname = item.preparedDisplay
-          ? `${s.uploadPrefix}/${item.mediaId}/${item.preparedDisplay.name}`
-          : null;
-        const thumbPathname = `${s.uploadPrefix}/${item.mediaId}/${thumb.name}`;
-        if (!item.originalReservationId) {
-          const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
-            method: 'POST',
-            body: {
-              mediaId: item.mediaId,
-              expectedBytes: original.size,
-              contentType: original.type,
-              allowedPathnames: [originalPathname],
-              batchId: item.batchId
-            }
-          });
-          item.originalReservationId = reservation.id;
-          item.originalPathname = originalPathname;
-        }
-        if (item.preparedDisplay && displayPathname && !item.displayReservationId) {
-          const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
-            method: 'POST',
-            body: {
-              mediaId: item.mediaId,
-              expectedBytes: item.preparedDisplay.size,
-              contentType: item.preparedDisplay.type,
-              allowedPathnames: [displayPathname],
-              batchId: item.batchId
-            }
-          });
-          item.displayReservationId = reservation.id;
-          item.displayPathname = displayPathname;
-        }
-        if (!item.thumbReservationId) {
-          const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
-            method: 'POST',
-            body: {
-              mediaId: item.mediaId,
-              expectedBytes: thumb.size,
-              contentType: thumb.type,
-              allowedPathnames: [thumbPathname],
-              batchId: item.batchId
-            }
-          });
-          item.thumbReservationId = reservation.id;
-          item.thumbPathname = thumbPathname;
-        }
-        const abortController = new AbortController();
-        item.abortUpload = () => abortController.abort();
-        const form = new FormData();
-        if (isJournalSession.value) {
-          form.append('dayDate', item.targetDayDate);
-        }
-        form.append('mediaKind', item.mediaKind);
-        form.append('mediaId', item.mediaId);
-        form.append('originalPathname', originalPathname);
-        if (displayPathname && item.displayReservationId && item.preparedDisplay) {
-          form.append('displayPathname', displayPathname);
-          form.append('displayReservationId', item.displayReservationId);
-          form.append('display', item.preparedDisplay, item.preparedDisplay.name);
-        }
-        form.append('thumbPathname', thumbPathname);
-        form.append('originalReservationId', item.originalReservationId);
-        form.append('thumbReservationId', item.thumbReservationId);
-        form.append('original', original, original.name);
-        form.append('thumb', thumb, thumb.name);
-        if (item.originalWidth && item.originalHeight) {
-          form.append('originalWidth', String(item.originalWidth));
-          form.append('originalHeight', String(item.originalHeight));
-        }
-        if (item.displayWidth && item.displayHeight) {
-          form.append('displayWidth', String(item.displayWidth));
-          form.append('displayHeight', String(item.displayHeight));
-        }
-        if (item.thumbWidth && item.thumbHeight) {
-          form.append('thumbWidth', String(item.thumbWidth));
-          form.append('thumbHeight', String(item.thumbHeight));
-        }
-        if (item.durationMs !== null) {
-          form.append('durationMs', String(item.durationMs));
-        }
-        if (item.posterTimeMs !== null) {
-          form.append('posterTimeMs', String(item.posterTimeMs));
-        }
-
-        const uploadQuery = new URLSearchParams({
-          mediaId: item.mediaId,
-          originalReservationId: item.originalReservationId,
-          ...(item.displayReservationId ? { displayReservationId: item.displayReservationId } : {}),
-          thumbReservationId: item.thumbReservationId
-        });
-        res = await postFormDataWithProgress<{ ok: boolean; error?: string; mediaId?: string; dayDate?: string }>(
-          `${url}?${uploadQuery.toString()}`,
-          form,
-          (p) => (item.progress = p),
-          abortController.signal
-        );
-      }
+      const res = await uploadMediaDirectOnce(item);
 
       if (!res?.ok) {
         throw new Error(res?.error || 'Upload failed');
@@ -1014,6 +827,7 @@ async function uploadOne(item: UploadItem) {
       return;
     } catch (err: any) {
       item.abortUpload = null;
+      if (cancelRequested.value) return;
       const status = uploadErrorStatus(err);
       const message = err?.message ?? 'Upload failed';
       const billingProblem = billingMutationProblem(err);

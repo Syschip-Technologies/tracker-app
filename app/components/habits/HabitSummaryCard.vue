@@ -457,7 +457,7 @@ const showDueTodayIconSignal = computed(() => (
 const habitIconShellClass = computed(() => (
   showDueTodayIconSignal.value
     ? 'bg-[color:var(--habit-topline-attention-accent)] text-toned shadow-sm'
-    : 'text-toned'
+    : 'bg-[color:var(--home-panel-bg)] text-toned'
 ));
 
 const titleTooltip = computed(() => {
@@ -638,7 +638,7 @@ const activeSingleDayChipClass = computed(() => {
     :style="cardStyle"
     :ui="{
       root: `relative overflow-hidden rounded-md border border-transparent ${cardClass} ring-0 shadow-none`,
-      body: 'p-0 -m-1',
+      body: 'p-0 -m-1 rounded-[inherit]',
     }"
   >
     <HabitResolutionOutline
