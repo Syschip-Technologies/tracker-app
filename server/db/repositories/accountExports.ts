@@ -71,8 +71,8 @@ async function privacyExport(userId: string) {
   const consent = await getDb().select().from(analyticsConsent).where(eq(analyticsConsent.userId, userId)).get();
   return {
     optionalUsageAnalytics: consent
-      ? { state: consent.state, revision: consent.revision, decidedAt: consent.decidedAt, source: consent.source }
-      : { state: 'unknown', revision: 0, decidedAt: null, source: null }
+      ? { state: consent.state, revision: consent.revision, decidedAt: consent.decidedAt, deferralCount: consent.deferralCount, source: consent.source }
+      : { state: 'unknown', revision: 0, decidedAt: null, deferralCount: 0, source: null }
   } as const;
 }
 

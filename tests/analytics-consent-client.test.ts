@@ -37,6 +37,11 @@ function harness() {
       setItem: (key: string, value: string) => { if (unavailable) throw Error('storage unavailable'); storage.set(key, value) },
       removeItem: (key: string) => { if (unavailable) throw Error('storage unavailable'); storage.delete(key) }
     },
+    sessionStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key)
+    },
     $fetch: (url: string, options: any) => {
       const request = { ...deferred(), url, options }; requests.push(request); return request.promise
     }
@@ -50,8 +55,64 @@ function harness() {
   const authenticate = (id: string) => { session.value = { user: { id }, access_token: `${id}-token` } }
   return { consent, requests, calls, storage, authenticate, unavailable: (value: boolean) => { unavailable = value } }
 }
-const response = (state = 'unknown', revision = 0, source: string | null = null) => ({ consent: { state, revision, source } })
+const response = (state = 'unknown', revision = 0, source: string | null = null, deferralCount = 0) => ({ consent: { state, revision, source, deferralCount } })
 const flush = () => new Promise<void>(resolve => setImmediate(resolve))
+
+test('Not now stays dismissed on foreground refresh and resets only after sign-out', async () => {
+  const h = harness(); h.authenticate('a')
+  const first = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await first
+  assert.equal(h.consent.accountReady.value, true)
+  const defer = h.consent.deferAccountConsent()
+  assert.deepEqual(h.requests[1]!.options.body, { state: 'deferred', source: 'account', expectedRevision: 0 })
+  assert.equal(await h.consent.deferAccountConsent(), false)
+  h.requests[1]!.resolve(response('unknown', 1, 'account', 1)); assert.equal(await defer, true)
+  assert.equal(h.consent.promptDismissed.value, true)
+  const refresh = h.consent.refreshAccount('a'); h.requests[2]!.resolve(response('unknown', 1, 'account', 1)); await refresh
+  assert.equal(h.consent.promptDismissed.value, true)
+  assert.equal(h.calls.some(([name]) => name === 'activate'), false)
+  await h.consent.clearIdentity()
+  const again = h.consent.refreshAccount('a'); h.requests[3]!.resolve(response('unknown', 1, 'account', 1)); await again
+  assert.equal(h.consent.promptDismissed.value, false)
+  assert.equal(h.consent.deferralCount.value, 1)
+})
+
+test('third Not now uses the server denial and cannot override a different account', async () => {
+  const h = harness(); h.authenticate('a')
+  const first = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response('unknown', 2, 'account', 2)); await first
+  const defer = h.consent.deferAccountConsent()
+  h.requests[1]!.resolve(response('denied', 3, 'account', 3)); assert.equal(await defer, true)
+  assert.equal(h.consent.state.value, 'denied')
+  assert.equal(await h.consent.deferAccountConsent(), false)
+  h.authenticate('b')
+  const other = h.consent.refreshAccount('b'); h.requests[2]!.resolve(response()); await other
+  assert.equal(h.consent.promptDismissed.value, false)
+  assert.equal(h.consent.deferralCount.value, 0)
+  const pending = h.consent.deferAccountConsent()
+  h.authenticate('c')
+  const switched = h.consent.refreshAccount('c'); h.requests[4]!.resolve(response()); await switched
+  h.requests[3]!.resolve(response('unknown', 1, 'account', 1)); assert.equal(await pending, false)
+  assert.equal(h.consent.promptDismissed.value, false)
+})
+
+test('lost deferral response is reconciled without another increment', async () => {
+  const h = harness(); h.authenticate('a')
+  const first = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await first
+  const defer = h.consent.deferAccountConsent()
+  h.requests[1]!.reject(Error('response lost')); await flush()
+  assert.equal(h.requests[2]!.options.method, undefined)
+  h.requests[2]!.resolve(response('unknown', 1, 'account', 1)); assert.equal(await defer, true)
+  assert.equal(h.consent.promptDismissed.value, true)
+})
+
+test('lookup failure is not a prompt opportunity and deferred accounts cannot adopt anonymous choices', async () => {
+  const h = harness(); h.authenticate('a')
+  const failed = h.consent.refreshAccount('a'); h.requests[0]!.reject(Error('offline')); await failed
+  assert.equal(h.consent.accountReady.value, false)
+  assert.equal(await h.consent.deferAccountConsent(), false)
+  h.storage.set('all-my-days:analytics-consent:v1', JSON.stringify({ state: 'allowed', decidedAt: '2026-10-06', consumed: false }))
+  const refreshed = h.consent.refreshAccount('a'); h.requests[1]!.resolve(response('unknown', 1, 'account', 1)); await refreshed
+  assert.equal(await h.consent.adoptAnonymousChoiceForSignup(), false)
+})
 
 test('same-device anonymous signup preserves identity and sends only acquisition codes', async () => {
   const h = harness()

@@ -5,10 +5,12 @@ import { updateAnalyticsConsent } from '~~/server/db/repositories/analyticsConse
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody'
 
 const BodySchema = z.object({
-  state: z.enum(['allowed', 'denied']),
+  state: z.enum(['allowed', 'denied', 'deferred']),
   expectedRevision: z.number().int().min(0).max(1_000_000),
   source: z.enum(['account', 'anonymous']).default('account')
-}).strict()
+}).strict().refine(body => body.state !== 'deferred' || body.source === 'account', {
+  message: 'Deferral requires an account preference'
+})
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event, { allowDemo: false })
