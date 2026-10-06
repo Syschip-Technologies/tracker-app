@@ -18,10 +18,16 @@ type PreviewClaims = z.infer<typeof claimsSchema>;
 
 function previewConfig() {
   const config = useRuntimeConfig();
-  const secret = String(config.reminders?.mediaSigningSecret || process.env.REMINDER_MEDIA_SIGNING_SECRET || '');
-  const enabled = config.reminders?.richMediaEnabled === true || process.env.NUXT_REMINDERS_RICH_MEDIA_ENABLED === 'true';
+  // Cloudflare bindings are provided after module initialization. In particular,
+  // a live Off must override an On baked into the build, including during cron.
+  const env = (globalThis as typeof globalThis & { __env__?: Record<string, unknown> }).__env__;
+  const secret = String(env?.REMINDER_MEDIA_SIGNING_SECRET
+    ?? (config.reminders?.mediaSigningSecret || process.env.REMINDER_MEDIA_SIGNING_SECRET || ''));
+  const enabled = env?.NUXT_REMINDERS_RICH_MEDIA_ENABLED !== undefined
+    ? env.NUXT_REMINDERS_RICH_MEDIA_ENABLED === 'true'
+    : config.reminders?.richMediaEnabled === true || process.env.NUXT_REMINDERS_RICH_MEDIA_ENABLED === 'true';
   try {
-    const origin = new URL(String(config.public.webOrigin));
+    const origin = new URL(String(env?.NUXT_PUBLIC_WEB_ORIGIN ?? config.public.webOrigin));
     if (!enabled || secret.length < 32 || origin.protocol !== 'https:' || origin.username || origin.password
       || origin.pathname !== '/' || origin.search || origin.hash) return null;
     return { secret, origin: origin.origin };

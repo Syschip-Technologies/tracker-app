@@ -2,7 +2,7 @@
 
 Type: ui+api+native
 Created: 2026-10-06
-Status: Code implemented and focused local checks passed; signed-device and deployment privacy qualification pending before rich-media release.
+Status: Preview migrations/deployment complete; Android text/API checks passed. Photo-capability 404 diagnosis and signed iOS qualification remain pending; rich media Off.
 
 ## User Summary
 
@@ -120,13 +120,15 @@ The checked criteria above are implementation/local-test evidence, not live depl
 - Policy/defaults/admission: account-local cadence and one-time native anchor; preserved legacy preferences; atomic automatic-only limits/priority, activity/revision fencing, and actual forward explicit-schedule eligibility. Real resume/visibility events reset inactivity without route-throttle loss.
 - Secure preview path: domain-separated expiring HMAC capabilities, exact live attachment/device/account/consent authorization, bounded private thumbnail streaming and revocation checks. Provider/config/storage failures retain a single text notification.
 - Native delivery: supported FCM image fields, embedded iOS extension/build wiring, bounded serial completion/timeout fallback, and installed-binary capabilities. Static native/plist contracts pass; both binary capability and server rich-media rollout default Off.
-- Integration: migration `0048_notification_cadence_and_photo_preferences.sql` follows pending 0047; full migration/reset guard/index parity and surviving records are verified locally. Both export paths use strict v8 and retain historical READY archives. Ownership, analytics and runbooks are updated.
+- Integration: migration `0048_notification_cadence_and_photo_preferences.sql` follows 0047; both were applied to preview on 2026-10-06. Full migration/reset guard/index parity and surviving records are verified locally and the live migration preservation checks passed. Both export paths use strict v8 and retain historical READY archives. Ownership, analytics and runbooks are updated.
 
 Verification: `pnpm -s test:notification-retention` **90/90 passed**; `pnpm -s test:account-data` **49/49 passed**. Tests include concurrent admission/activity, no-content/late-consent onboarding, timezones, completed vs actionable forward schedules, explicit reminders beyond the old cap, capability tampering/revocation and read-time opt-out, provider fallback, and real SQLite migrations/export paths. UI/native checks were deterministic; no browser formatting checks or broad build/lint/typecheck/landing gate were run.
 
-The three unchecked criteria require signed iOS/Android builds and physical-device evidence for background/terminated image display, completion/fallback, cold-start/signed-out taps, preview Off and opt-out/account switch. This Linux workspace has no Xcode/Swift build toolchain or attached qualified devices. App telemetry redacts preview capabilities, but deployment edge/access/invocation logging must also be verified to exclude full preview URLs before enabling media. These prerequisites are not satisfied by FCM acceptance or static checks.
+The three unchecked criteria require signed iOS/Android builds and physical-device evidence for background/terminated image display, completion/fallback, cold-start/signed-out taps, preview Off and opt-out/account switch. A connected Android live app is now available for controlled qualification with user authorization. This Linux workspace still has no Xcode/Swift build toolchain or attached iOS device. Preview full-URL invocation logging is verified Off; app telemetry also redacts capabilities. FCM acceptance and static checks alone do not satisfy OS-delivery qualification.
 
-No live migration, deployment, real-user push, sync or PR was performed. Under explicit release authorization, use the runbook's pause/drain/backup and migration-before-matching-Worker ordering, then controlled synthetic-account qualification. Keep rich media Off until evidence is recorded; text-only rollback uses the separate server flag without reversing the schema.
+The initial implementation did not perform live operations. On 2026-10-06 the user authorized preview rollout and connected-Android testing, including non-destructive testing on the current account. The rollout used the runbook's pause/drain/backup and migration-before-matching-Worker ordering. Production, sync, landing gate and PR remain outside this follow-up. Keep general rich media Off until required evidence is recorded; text-only rollback uses the separate server flag without reversing the schema.
+
+Follow-up interrupted by user for a status reset: the Cloudflare live-binding configuration fix and restored regression coverage pass **91/91 notification tests**; the preview build passed using the repository's 3 GB heap allowance after a default-heap OOM. Android capability 1, authenticated reminder/export/preferences/Home APIs and background/terminated text delivery were verified. Photo requests still returned opaque 404s despite a matching signature, live On flag, active account, current consent, enabled capability-1 device and submitted occurrence. This remains unresolved; do not claim photo/tap/privacy qualification. The temporary diagnostic Worker was replaced with the ordinary matching Worker `d2ab2bcf-8f0e-45a2-ab12-f88f4be9b3c1`; rich media and the original photo preference were restored Off, and the synthetic occurrence/schedule and local diagnostic endpoint were removed. Saved journal/habit/Story/media data was not modified.
 
 ## Proportionate verification and release
 

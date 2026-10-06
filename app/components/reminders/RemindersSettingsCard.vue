@@ -32,6 +32,8 @@ const detectedTimezone = computed(() => {
   return detectBrowserTimeZone() ?? 'UTC'
 })
 const activeHabits = computed(() => habitsApi.items.value.filter(habit => !habit.archivedAt))
+const nonHabitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind !== 'habit'))
+const habitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'habit'))
 const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
   return !occupied || occupied.id === editingSchedule.value?.id
@@ -264,140 +266,350 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
 <template>
   <div>
-    <ReminderMobileDeliveryNotice v-if="!isNative" :delivery-opt-in="reminders.settings.value?.deliveryOptIn" />
-    <!-- Allow Delivery -->
-    <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <div class="flex items-center gap-1.5">
-        <label class="text-sm font-medium text-highlighted">Delivery</label>
-        <UTooltip :content="{ side: 'top' }" :ui="{ content: 'h-auto min-w-0 max-w-[calc(100vw-2rem)] sm:max-w-72' }">
-          <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
-          <template #content>
-            <span class="block max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
-              Schedules sync across devices. Push notifications are received on mobile apps with notification permission. Quiet hours (22:00–08:00) apply to app-initiated notifications, not habit or custom reminders.
-            </span>
-          </template>
-        </UTooltip>
-      </div>
-      <div>
-        <USwitch
-          :model-value="reminders.settings.value?.deliveryOptIn ?? false"
-          :disabled="settingsSaving || !reminders.settings.value"
-          :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-          aria-label="Allow scheduled reminder delivery"
-          @update:model-value="setDeliveryOptIn"
-        />
-      </div>
-    </div>
+    <!-- Mobile Shell Layout -->
+    <div v-if="useMobileShell" class="flex flex-col gap-[22px]">
+      <MobileRowGroup label="Preferences">
+        <MobileSettingsControlRow
+          title="Delivery"
+          description="Schedules sync across devices. Push notifications are received on mobile apps with notification permission. Quiet hours (22:00–08:00) apply to app-initiated notifications, not habit or custom reminders."
+        >
+          <USwitch
+            :model-value="reminders.settings.value?.deliveryOptIn ?? false"
+            :disabled="settingsSaving || !reminders.settings.value"
+            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+            aria-label="Allow scheduled reminder delivery"
+            @update:model-value="setDeliveryOptIn"
+          />
+        </MobileSettingsControlRow>
 
-    <!-- Optional Device Slot (for native mobile push setup) -->
-    <div v-if="$slots.device" class="py-4.5 border-b border-default/40">
-      <slot name="device" />
-    </div>
+        <MobileSettingsControlRow
+          title="Return reminders"
+          description="Occasional invitations on days 1, 3, 5, 7, 14 and 30 after your last visit, then they stop. Daily check-ins replace these when enabled."
+        >
+          <USwitch
+            :model-value="reminders.settings.value?.reactivationEnabled ?? false"
+            :disabled="settingsSaving || !reminders.settings.value"
+            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+            aria-label="Allow return reminders"
+            @update:model-value="setReactivationEnabled"
+          />
+        </MobileSettingsControlRow>
 
-    <!-- Occasional Break Reminders -->
-    <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <div class="flex items-center gap-1.5">
-        <label class="text-sm font-medium text-highlighted">Return reminders</label>
-        <UTooltip :content="{ side: 'top' }" :ui="{ content: 'h-auto min-w-0 max-w-[calc(100vw-2rem)] sm:max-w-72' }">
-          <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
-          <template #content>
-            <span class="block whitespace-normal break-words">Occasional invitations on days 1, 3, 5, 7, 14 and 30 after your last visit, then they stop. Daily check-ins replace these when enabled.</span>
-          </template>
-        </UTooltip>
-      </div>
-      <div>
-        <USwitch
-          :model-value="reminders.settings.value?.reactivationEnabled ?? false"
-          :disabled="settingsSaving || !reminders.settings.value"
-          :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-          aria-label="Allow return reminders"
-          @update:model-value="setReactivationEnabled"
-        />
-      </div>
-    </div>
+        <MobileSettingsControlRow
+          title="Photo previews"
+          description="Memory notifications only. Photos may appear on your lock screen."
+        >
+          <USwitch
+            :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
+            :disabled="settingsSaving || !reminders.settings.value"
+            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+            aria-label="Show photo previews in memory notifications"
+            @update:model-value="setPhotoPreviewsEnabled"
+          />
+        </MobileSettingsControlRow>
+      </MobileRowGroup>
 
-    <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <div>
-        <label class="text-sm font-medium text-highlighted">Show photo previews</label>
-        <p class="mt-1 text-xs text-muted">Memory notifications only. Photos may appear on your lock screen.</p>
-      </div>
-      <USwitch
-        :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
-        :disabled="settingsSaving || !reminders.settings.value"
-        :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-        aria-label="Show photo previews in memory notifications"
-        @update:model-value="setPhotoPreviewsEnabled"
-      />
-    </div>
+      <!-- Optional Device Slot (for native mobile push setup) -->
+      <slot v-if="$slots.device" name="device" />
 
-    <!-- Schedules List -->
-    <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <div class="flex items-center gap-1.5 pt-2">
-        <label class="text-sm font-medium text-highlighted">Schedules</label>
-        <UTooltip text="Daily check-in, habit reminders, and memories can each be configured or paused." :content="{ side: 'top' }">
-          <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
-        </UTooltip>
-      </div>
+      <!-- Mobile Schedules List -->
+      <section class="space-y-1.5">
+        <p class="mobile-section-label">Schedules</p>
 
-      <div class="space-y-3">
-        <div v-if="reminders.schedules.value.length" class="space-y-2">
+        <!-- Non-habit schedules -->
+        <div v-if="nonHabitSchedules.length" class="mobile-group">
           <div
-            v-for="schedule in reminders.schedules.value"
+            v-for="schedule in nonHabitSchedules"
             :key="schedule.id"
-            class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
+            class="flex items-center gap-2.5 border-b border-[var(--mobile-ledger-divider)] px-3.5 py-3 last:border-b-0"
           >
-            <div class="flex min-h-12 items-center gap-2 px-3 py-2">
-              <USwitch
-                :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
-                size="sm"
-                :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
-                @update:model-value="toggleSchedule(schedule)"
-              />
-              <div class="min-w-0 flex-1 pl-2 text-left">
-                <div class="flex items-center gap-2">
-                  <span class="truncate text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
-                  <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
-                  <UBadge v-else-if="!reminders.settings.value?.deliveryOptIn || !schedule.enabled" color="neutral" variant="subtle" size="xs">Off</UBadge>
-                </div>
-                <p class="text-xs text-muted">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+            <USwitch
+              :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+              size="sm"
+              :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+              :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
+              class="shrink-0"
+              @update:model-value="toggleSchedule(schedule)"
+            />
+            <div class="min-w-0 flex-1 text-left">
+              <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
+                <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
-              <AppButton
-                tone="danger"
-                size="xs"
-                @click="removeSchedule(schedule)"
-              >
-                Delete
-              </AppButton>
-              <AppButton
-                tone="secondary"
-                size="xs"
+              <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+            </div>
+            <div class="flex shrink-0 items-center gap-0.5 self-center">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                square
+                icon="i-lucide-square-pen"
+                class="shrink-0"
+                :aria-label="`Edit ${scheduleName(schedule)}`"
                 @click="openEdit(schedule)"
-              >
-                Edit
-              </AppButton>
+              />
+              <UButton
+                color="error"
+                variant="ghost"
+                size="sm"
+                square
+                icon="i-lucide-trash-2"
+                class="shrink-0"
+                :aria-label="`Delete ${scheduleName(schedule)}`"
+                @click="removeSchedule(schedule)"
+              />
             </div>
           </div>
         </div>
 
-        <div v-else-if="!reminders.isLoading.value" class="text-sm text-muted py-1">
+        <!-- Divider between non-habit and habit reminders -->
+        <div
+          v-if="nonHabitSchedules.length && habitSchedules.length"
+          class="border-t border-[var(--mobile-ledger-divider)] !my-2.5"
+        />
+
+        <!-- Habit schedules -->
+        <div v-if="habitSchedules.length" class="mobile-group">
+          <div
+            v-for="schedule in habitSchedules"
+            :key="schedule.id"
+            class="flex items-center gap-2.5 border-b border-[var(--mobile-ledger-divider)] px-3.5 py-3 last:border-b-0"
+          >
+            <USwitch
+              :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+              size="sm"
+              :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+              :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
+              class="shrink-0"
+              @update:model-value="toggleSchedule(schedule)"
+            />
+            <div class="min-w-0 flex-1 text-left">
+              <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
+                <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
+              </div>
+              <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+            </div>
+            <div class="flex shrink-0 items-center gap-0.5 self-center">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                square
+                icon="i-lucide-square-pen"
+                class="shrink-0"
+                :aria-label="`Edit ${scheduleName(schedule)}`"
+                @click="openEdit(schedule)"
+              />
+              <UButton
+                color="error"
+                variant="ghost"
+                size="sm"
+                square
+                icon="i-lucide-trash-2"
+                class="shrink-0"
+                :aria-label="`Delete ${scheduleName(schedule)}`"
+                @click="removeSchedule(schedule)"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="!reminders.isLoading.value && !nonHabitSchedules.length" class="mobile-group p-4 text-center text-xs text-[var(--mobile-ledger-muted)]">
           No notification schedules configured yet.
         </div>
 
-        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-          <AppButton
-            tone="secondary"
+        <div class="!mt-3 grid grid-cols-2 gap-2">
+          <UButton
+            color="neutral"
+            variant="outline"
             size="sm"
+            block
+            class="min-h-11 justify-center rounded-full text-xs font-semibold"
             @click="openCreate('custom')"
           >
             Add custom
-          </AppButton>
-          <AppButton
+          </UButton>
+          <UButton
+            color="primary"
+            variant="solid"
             size="sm"
+            block
+            class="min-h-11 justify-center rounded-full text-xs font-semibold"
             @click="openCreate()"
           >
             Add reminder
-          </AppButton>
+          </UButton>
+        </div>
+      </section>
+    </div>
+
+    <!-- Web Desktop Layout -->
+    <div v-else>
+      <!-- Allow Delivery -->
+      <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+        <div class="flex items-center gap-1.5">
+          <label class="text-sm font-medium text-highlighted">Delivery</label>
+          <UTooltip :content="{ side: 'top' }" :ui="{ content: 'h-auto min-w-0 max-w-[calc(100vw-2rem)] sm:max-w-72' }">
+            <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
+            <template #content>
+              <span class="block max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
+                Schedules sync across devices. Push notifications are received on mobile apps with notification permission. Quiet hours (22:00–08:00) apply to app-initiated notifications, not habit or custom reminders.
+              </span>
+            </template>
+          </UTooltip>
+        </div>
+        <div>
+          <USwitch
+            :model-value="reminders.settings.value?.deliveryOptIn ?? false"
+            :disabled="settingsSaving || !reminders.settings.value"
+            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+            aria-label="Allow scheduled reminder delivery"
+            @update:model-value="setDeliveryOptIn"
+          />
+        </div>
+      </div>
+
+      <!-- Occasional Break Reminders -->
+      <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+        <div class="flex items-center gap-1.5">
+          <label class="text-sm font-medium text-highlighted">Return reminders</label>
+          <UTooltip :content="{ side: 'top' }" :ui="{ content: 'h-auto min-w-0 max-w-[calc(100vw-2rem)] sm:max-w-72' }">
+            <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
+            <template #content>
+              <span class="block whitespace-normal break-words">Occasional invitations on days 1, 3, 5, 7, 14 and 30 after your last visit, then they stop. Daily check-ins replace these when enabled.</span>
+            </template>
+          </UTooltip>
+        </div>
+        <div>
+          <USwitch
+            :model-value="reminders.settings.value?.reactivationEnabled ?? false"
+            :disabled="settingsSaving || !reminders.settings.value"
+            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+            aria-label="Allow return reminders"
+            @update:model-value="setReactivationEnabled"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+        <div class="flex items-center gap-1.5">
+          <label class="text-sm font-medium text-highlighted">Photo previews</label>
+          <UTooltip text="Memory notifications only. Photos may appear on your lock screen." :content="{ side: 'top' }">
+            <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
+          </UTooltip>
+        </div>
+        <div>
+          <USwitch
+            :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
+            :disabled="settingsSaving || !reminders.settings.value"
+            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+            aria-label="Show photo previews in memory notifications"
+            @update:model-value="setPhotoPreviewsEnabled"
+          />
+        </div>
+      </div>
+
+      <!-- Optional Device Slot (for native mobile push setup) -->
+      <div v-if="$slots.device" class="py-4.5 border-b border-default/40">
+        <slot name="device" />
+      </div>
+
+      <!-- Schedules List -->
+      <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+        <div class="flex items-center gap-1.5 pt-2">
+          <label class="text-sm font-medium text-highlighted">Schedules</label>
+        </div>
+
+        <div class="space-y-3">
+          <div v-if="reminders.schedules.value.length" class="space-y-2">
+            <!-- Non-habit schedules on top -->
+            <div
+              v-for="schedule in nonHabitSchedules"
+              :key="schedule.id"
+              class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
+            >
+              <div class="flex min-h-12 items-center gap-2 px-3 py-2">
+                <USwitch
+                  :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+                  size="sm"
+                  :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                  :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
+                  @update:model-value="toggleSchedule(schedule)"
+                />
+                <div class="min-w-0 flex-1 pl-2 text-left">
+                  <div class="flex items-center gap-2">
+                    <span class="truncate text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
+                    <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
+                  </div>
+                  <p class="text-xs text-muted">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+                </div>
+                <AppButton tone="secondary" size="xs" @click="openEdit(schedule)">
+                  Edit
+                </AppButton>
+                <AppButton tone="danger" size="xs" @click="removeSchedule(schedule)">
+                  Delete
+                </AppButton>
+              </div>
+            </div>
+
+            <!-- Divider between non-habit and habit reminders -->
+            <div
+              v-if="nonHabitSchedules.length && habitSchedules.length"
+              class="border-t border-default/60 !my-3"
+            />
+
+            <!-- Habit schedules -->
+            <div
+              v-for="schedule in habitSchedules"
+              :key="schedule.id"
+              class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
+            >
+              <div class="flex min-h-12 items-center gap-2 px-3 py-2">
+                <USwitch
+                  :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+                  size="sm"
+                  :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                  :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
+                  @update:model-value="toggleSchedule(schedule)"
+                />
+                <div class="min-w-0 flex-1 pl-2 text-left">
+                  <div class="flex items-center gap-2">
+                    <span class="truncate text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
+                    <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
+                  </div>
+                  <p class="text-xs text-muted">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+                </div>
+                <AppButton tone="secondary" size="xs" @click="openEdit(schedule)">
+                  Edit
+                </AppButton>
+                <AppButton tone="danger" size="xs" @click="removeSchedule(schedule)">
+                  Delete
+                </AppButton>
+              </div>
+            </div>
+          </div>
+
+          <div v-else-if="!reminders.isLoading.value" class="text-sm text-muted py-1">
+            No notification schedules configured yet.
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <AppButton
+              tone="secondary"
+              size="sm"
+              @click="openCreate('custom')"
+            >
+              Add custom
+            </AppButton>
+            <AppButton
+              size="sm"
+              @click="openCreate()"
+            >
+              Add reminder
+            </AppButton>
+          </div>
         </div>
       </div>
     </div>

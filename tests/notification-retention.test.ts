@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import './notification-retention-client.test'
+import './notification-media-runtime.test'
 import { createEvent as createH3Event } from 'h3'
 import { compileScript, compileTemplate, parse as parseVueSfc } from 'vue/compiler-sfc'
 import { createClient } from '@libsql/client'
@@ -2701,7 +2702,6 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(habitReminderControl, /v-if="isNative && \(!editor\.deliveryOptIn\.value \|\| editor\.permissionPending\.value\)"/)
   assert.match(deliveryNotice, /Receive reminders in the iOS or Android app\./)
   assert.match(deliveryNotice, /Enable notifications in the iOS or Android app to receive reminders\./)
-  assert.match(settings, /<ReminderMobileDeliveryNotice/)
   assert.match(habitReminderControl, /v-if="isNative && editor\.permissionMessage\.value && editor\.deliveryOptIn\.value && !editor\.permissionPending\.value" role="status"/)
   for (const control of [habitReminderControl, settings]) {
     assert.match(control, /const \{ weekStartsOn \} = useUserPreferences\(\)/)
@@ -2715,7 +2715,6 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(settings, /requestAndRegisterPushDevice\(\)/)
   assert.ok(settings.indexOf('requestAndRegisterPushDevice()') < settings.indexOf('updateSettings({ deliveryOptIn: enabled })'))
   assert.match(settings, />Paused on Free</)
-  assert.match(settings, />Off</)
   assert.match(mobileSettings, /Unavailable in this build/)
   assert.match(mobileSettings, /Permission needed/)
   assert.doesNotMatch(mobileSettings, /setNotificationsEnabled\(true\)/)

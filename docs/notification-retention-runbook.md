@@ -2,7 +2,7 @@
 
 ## Deployment order
 
-Current source sequence ends at `0048_notification_cadence_and_photo_preferences.sql`; staging has effects through 0046, so **0047 and 0048 are pending**. Historical receipts below are not authorization to replay applied files. Pause HTTP/export admission and all scheduled producers, drain executions and capture a backup/deployment identity before applying only missing files in order:
+Current source sequence ends at `0048_notification_cadence_and_photo_preferences.sql`; **staging applied 0047 and 0048 on 2026-10-06**. Do not replay them. Production remains pending; inspect its actual effects before applying only missing migrations under explicit authorization. The following commands document the staging sequence, not work still pending there. Pause HTTP/export admission and all scheduled producers, drain executions and capture a backup/deployment identity before any new migration:
 
 `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0047_habit_reminder_due_filter.sql`
 
@@ -61,18 +61,59 @@ expiry plus 15 minutes. Revocation blocks subsequent reads, but already download
 lock-screen photos cannot be recalled. Shared caches and redirects are forbidden.
 
 Qualification status: focused automated verification is recorded in T0036.
-Signed-device delivery/signing is pending; this Linux workspace has no Xcode or
-attached qualified devices. No live migration, deployment or real-user push has
-been performed for this ticket. Keep rich-media rollout Off.
+Preview migration/deployment and connected Android runtime testing were authorized
+and performed on 2026-10-06. Signed iOS qualification remains pending: this Linux
+workspace has no Xcode or attached iOS device. Keep general rich-media rollout Off;
+temporary staging enablement is only for controlled device qualification.
 
 ## Earlier reminder rollout prerequisites and receipts
+
+### T0036 preview migration receipt — 2026-10-06
+
+Applied 0047 then 0048 to `tracker-app-preview` under a temporary HTTP 503 Worker,
+removed crons, closed export/deletion/reminder admission gates and stopped the
+verified w5 development writer. No export/reminder/deletion/activity/storage
+execution held an active lease. Captured Time Travel bookmarks before each file;
+affected-table SQL backups were loaded into SQLite and their row counts checked.
+Migration verification passed: saved-domain counts unchanged, all three READY
+archives unchanged, existing consent/schedules/activity/device records preserved
+with the intended transformations, and foreign keys, integrity, guards/indexes
+and expanded cadence CHECK/index intact.
+
+Deployed matching cadence/export v8 Worker
+`c0cb08e0-ec82-42f1-974c-c46a71b800f6`, restored both original crons and D1 gates,
+and preserved live variables, secret/resource/rate-limit bindings, observability
+and 30,000 ms CPU limit. Exports and dispatch are On; deletion remains Off exactly
+as before. The minute cron completed `ok` with zero exceptions/error logs, and
+migrated policy projections advanced normally. Login returned 200; unauthenticated
+reminder/export reads returned 401; invalid photo capability returned 404.
+Authenticated reminder/export/preferences/Home reads returned 200 in the Android
+live app. No new export was created. Production remains untouched.
+
+Controlled Android photo qualification exposed a runtime-binding defect: the
+preview helper used build-time configuration and missed live Cloudflare flag/
+secret/origin bindings. Its configuration now reads the deployed bindings, with
+live Off/invalid values taking precedence over compiled defaults. A focused
+regression test covers both enablement and fail-closed overrides. Accidentally
+removed T0036 coverage was restored with user approval; all 91 notification/
+retention tests pass. Private operational artifacts are outside Git at
+`/tmp/w5-t36-rollout.jvib7G/`; never publish its data, tokens or capability URLs.
+
+The user stopped the qualification loop for a status reset. Ordinary matching
+Worker `d2ab2bcf-8f0e-45a2-ab12-f88f4be9b3c1` replaced the temporary diagnostic
+wrapper. Rich media and the account's photo preference are Off again; the
+synthetic occurrence/schedule and local diagnostic endpoint were removed. Android
+authenticated APIs and background/terminated text delivery passed, but signed
+photo requests still returned 404 despite passing coarse signature, consent,
+device and lifecycle prerequisites. Further capability/route diagnosis and signed
+iOS qualification are required; no photo-release claim is made.
 
 Habit reminders: Off remains the wizard default, with 20:30/all weekdays suggested. Selected weekdays always constrain delivery. **Only remind when due** adds Today’s due filter; it never expands selected days. Completion/report, time-zone, stale and ambiguous-send safeguards remain; T0036 removes automatic caps/spacing from explicit schedules. These are best-effort mobile pushes, not alarm-grade reminders.
 
 0047 follow-up qualification: notification-retention 74/74 and account-data 49/49 passed, including the complete migration chain, preserved legacy daily behavior/paused states, archived/deleting-account conversion, restored guards/indexes, READY archive preservation, and strict streamed/resumable v7 exports. This is local qualification, not a live rollout receipt.
 
-1. Keep `NUXT_REMINDERS_ENABLED=false` for an initial release. Confirm the target's actual schema and migration history before running only missing files in order. Staging has effects through `0046_habit_reminder_modes.sql`. Earlier applied migrations are immutable.
-2. A fresh database must apply the complete checked-in sequence through `0048`. Staging already has effects through `0046`. Do **not** replay `0042`, `0046` or `0048`: their additive statements are not idempotent. Do not replay the one-time 0047 conversion. Staging has no `d1_migrations` ledger; confirm effects and rollout receipts, not an empty migration list. For a target with only `0041`/`0042` effects and retired review tables still present, establish the deployment pause below and run:
+1. Keep `NUXT_REMINDERS_ENABLED=false` for an initial release. Confirm the target's actual schema and migration history before running only missing files in order. Staging has effects through `0048_notification_cadence_and_photo_preferences.sql`. Earlier applied migrations are immutable.
+2. A fresh database must apply the complete checked-in sequence through `0048`. Staging already has effects through `0048`. Do **not** replay `0042`, `0046` or `0048`: their additive statements are not idempotent. Do not replay the one-time 0047 conversion. Staging has no `d1_migrations` ledger; confirm effects and rollout receipts, not an empty migration list. For a target with only `0041`/`0042` effects and retired review tables still present, establish the deployment pause below and run:
 
    `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0043_remove_weekly_review.sql`
 
