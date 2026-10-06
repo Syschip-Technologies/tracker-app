@@ -275,7 +275,7 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
 
   const statements = [];
   if (legacy.present) {
-    const time = validateScheduleTime(legacy.time).valid ? legacy.time : '20:00';
+    const time = validateScheduleTime(legacy.time).valid ? legacy.time : '20:30';
     statements.push({
       sql: `INSERT INTO reminder_schedules
         (id, user_id, kind, destination, time, days_of_week, timezone, enabled, revision, next_due_utc, created_at, updated_at)

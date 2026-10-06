@@ -67,7 +67,7 @@ export const habitChartModalPreferenceSchema = z.object({
   showGoalLine: z.boolean().default(true),
   showBarColors: z.boolean().default(true)
 });
-export const dailyReminderTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('09:00');
+export const dailyReminderTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('20:30');
 export const displayNameSchema = z.preprocess((value) => {
   if (typeof value !== 'string') return value == null ? null : value;
   const trimmed = value.trim().replace(/\s+/g, ' ');
