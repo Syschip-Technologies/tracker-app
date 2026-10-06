@@ -35,6 +35,8 @@ import {
   reminderDestinationForSource,
   reminderOccurrenceKey,
   reminderOutboxPayloadSchema,
+  reminderNotificationBody,
+  type HabitNotificationPrompt,
   type ReminderOutboxPayload
 } from '~~/lib/domain/reminders';
 import { sendFcmMessage, type FcmMessage } from '~~/server/utils/fcm';
@@ -69,6 +71,7 @@ type Evaluation = {
   targetDate?: string | null;
   sourceKind?: ReminderOutboxPayload['sourceKind'];
   sourceIdentity?: string | null;
+  habitPrompt?: HabitNotificationPrompt;
 };
 
 function parseDays(value: string): number[] {
@@ -170,7 +173,10 @@ async function habitActionability(userId: string, ids: string[], date: string, o
           const todayStatus = getHomeHabitStatusSummary(habit, entries, date, options);
           actionable = status.required != null && (atMost ? !status.hasReports && todayStatus.needsAttention : todayStatus.needsAttention);
         }
-        result = actionable ? { eligible: true, opaqueRecordId: id, targetDate: date,
+        const habitPrompt: HabitNotificationPrompt = String(habit.currentConfig?.direction ?? '').replace('_', '-') === 'at-most'
+          ? 'report' : schedule?.habitReminderMode === 'when_due' ? 'due'
+          : habit.currentConfig?.trackingMode === 'measured' ? 'progress' : 'practice';
+        result = actionable ? { eligible: true, opaqueRecordId: id, targetDate: date, habitPrompt,
           sourceKind: 'habit-reminder', sourceIdentity: `habit:${id}` }
           : { eligible: false, code: 'habit_not_active_or_due' };
       }
@@ -727,22 +733,13 @@ async function budgetAllows(row: OutboxRow, now: Date): Promise<{ allowed: boole
   return { allowed: true, code: null, contentRevision };
 }
 
-function privacySafeMessage(row: OutboxRow, payload: ReminderOutboxPayload, token: string, now: Date): FcmMessage {
+function privacySafeMessage(row: OutboxRow, payload: ReminderOutboxPayload, token: string, now: Date,
+  context: Parameters<typeof reminderNotificationBody>[1] = {}): FcmMessage {
   const collapseId = `amd-${payload.occurrenceId}`;
-  const bodies: Record<ReminderOutboxPayload['kind'], string> = {
-    checkin: 'A moment to check in with your day.',
-    habit: 'A reminder you set is ready.',
-    resurfacing: payload.sourceKind === 'journal-day' ? 'A day worth revisiting.'
-      : payload.sourceKind === 'media-day' ? 'A photo memory to look back on.'
-      : payload.sourceKind === 'habit-milestone' ? 'A milestone from your habit journey.' : 'A moment from your story.',
-    reactivation: payload.reactivationStage === 0 ? 'Save a thought or memory.'
-      : 'Save a thought, add a memory, or check in on a habit.',
-    custom: 'A reminder you set is ready.'
-  };
   const remainingSeconds = Math.max(0, Math.floor((Date.parse(row.expiresAt) - now.getTime()) / 1000));
   return {
     token,
-    notification: { title: 'All My Days', body: bodies[payload.kind] },
+    notification: { title: 'All My Days', body: reminderNotificationBody(payload, context) },
     data: {
       destination: payload.destination,
       date: payload.targetDate ?? payload.localDate,
@@ -867,7 +864,12 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
     }
     await getDb().update(reminderDeliveryOutbox).set({ targetDeviceId: device.deviceId })
       .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();
-    const message = privacySafeMessage(row, payload, device.fcmToken, now);
+    const habitPrompts = stillEligible.flatMap(evaluation => evaluation.status === 'fulfilled'
+      && evaluation.value.eligible && evaluation.value.habitPrompt ? [evaluation.value.habitPrompt] : []);
+    const message = privacySafeMessage(row, payload, device.fcmToken, now, {
+      habitPrompts,
+      localHour: latestSchedules[0] ? fromDate(now, latestSchedules[0].timezone).hour : undefined
+    });
     const preview = await reminderPreviewUrl(row.id, device, now).catch(() => null);
     if (preview) {
       message.android!.notification = { image: preview };
