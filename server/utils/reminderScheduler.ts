@@ -72,6 +72,7 @@ type Evaluation = {
   sourceKind?: ReminderOutboxPayload['sourceKind'];
   sourceIdentity?: string | null;
   habitPrompt?: HabitNotificationPrompt;
+  habitName?: string;
 };
 
 function parseDays(value: string): number[] {
@@ -176,7 +177,7 @@ async function habitActionability(userId: string, ids: string[], date: string, o
         const habitPrompt: HabitNotificationPrompt = String(habit.currentConfig?.direction ?? '').replace('_', '-') === 'at-most'
           ? 'report' : schedule?.habitReminderMode === 'when_due' ? 'due'
           : habit.currentConfig?.trackingMode === 'measured' ? 'progress' : 'practice';
-        result = actionable ? { eligible: true, opaqueRecordId: id, targetDate: date, habitPrompt,
+        result = actionable ? { eligible: true, opaqueRecordId: id, targetDate: date, habitPrompt, habitName: habit.title,
           sourceKind: 'habit-reminder', sourceIdentity: `habit:${id}` }
           : { eligible: false, code: 'habit_not_active_or_due' };
       }
@@ -866,8 +867,11 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();
     const habitPrompts = stillEligible.flatMap(evaluation => evaluation.status === 'fulfilled'
       && evaluation.value.eligible && evaluation.value.habitPrompt ? [evaluation.value.habitPrompt] : []);
+    const habitNames = stillEligible.flatMap(evaluation => evaluation.status === 'fulfilled'
+      && evaluation.value.eligible && evaluation.value.habitName ? [evaluation.value.habitName] : []);
     const message = privacySafeMessage(row, payload, device.fcmToken, now, {
       habitPrompts,
+      habitNames,
       localHour: latestSchedules[0] ? fromDate(now, latestSchedules[0].timezone).hour : undefined
     });
     const preview = await reminderPreviewUrl(row.id, device, now).catch(() => null);
