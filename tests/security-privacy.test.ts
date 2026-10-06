@@ -14,7 +14,7 @@ import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/sche
 import { runNativeD1Batch } from '../lib/database/d1Batch'
 import * as schema from '../server/db/schema'
 import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client'
-import { updateAnalyticsConsent } from '../server/db/repositories/analyticsConsent'
+import { getAnalyticsConsent, isAnalyticsAllowed, updateAnalyticsConsent } from '../server/db/repositories/analyticsConsent'
 import {
   initializeAnalyticsMeasurement,
   recordAnalyticsQualifyingAction,
@@ -108,6 +108,54 @@ async function analyticsDb() {
     }
   }
 }
+
+test('analytics deferrals are capped, revision guarded, and never grant analytics permission', async () => {
+  const db = await analyticsDb()
+  const userId = 'deferred-user'
+  try {
+    await db.client.execute(`INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+      VALUES (?,'active',0,'2026-10-06','2026-10-06')`, [userId])
+    assert.equal((await getAnalyticsConsent(userId)).deferralCount, 0)
+    for (let expectedRevision = 0; expectedRevision < 3; expectedRevision++) {
+      const consent = await updateAnalyticsConsent({ userId, state: 'deferred', source: 'account', expectedRevision })
+      assert.equal(consent.deferralCount, expectedRevision + 1)
+      assert.equal(consent.state, expectedRevision === 2 ? 'denied' : 'unknown')
+      assert.equal(Boolean(consent.decidedAt), expectedRevision === 2)
+      assert.equal(await isAnalyticsAllowed(userId), false)
+      // Replaying the same revision is harmless, never a second increment.
+      await updateAnalyticsConsent({ userId, state: 'deferred', source: 'account', expectedRevision })
+      assert.equal((await getAnalyticsConsent(userId)).deferralCount, expectedRevision + 1)
+    }
+    await assert.rejects(updateAnalyticsConsent({ userId, state: 'deferred', source: 'account', expectedRevision: 3 }), (error: any) => error.statusCode === 409)
+    const allowed = await updateAnalyticsConsent({ userId, state: 'allowed', source: 'account', expectedRevision: 3 })
+    assert.equal(allowed.state, 'allowed')
+    assert.equal(await isAnalyticsAllowed(userId), true)
+    await assert.rejects(updateAnalyticsConsent({ userId, state: 'deferred', source: 'account', expectedRevision: 4 }), (error: any) => error.statusCode === 409)
+    assert.equal((await getAnalyticsConsent(userId)).state, 'allowed')
+  } finally { db.close() }
+})
+
+test('analytics deferral migration preserves existing decisions and active-account guards', async () => {
+  const client = createClient({ url: ':memory:' })
+  try {
+    await client.execute(expectedSchema.account_lifecycle!.createSql)
+    await client.execute(`CREATE TABLE analytics_consent (
+      user_id TEXT PRIMARY KEY NOT NULL,state TEXT NOT NULL CHECK(state IN ('allowed','denied')),
+      revision INTEGER NOT NULL,decided_at TEXT NOT NULL,source TEXT NOT NULL,
+      created_at TEXT NOT NULL,updated_at TEXT NOT NULL)`)
+    await client.execute(`INSERT INTO analytics_consent VALUES
+      ('a','allowed',5,'2026-10-01','account','2026-10-01','2026-10-01'),
+      ('b','denied',2,'2026-10-02','anonymous','2026-10-01','2026-10-02')`)
+    await client.executeMultiple(readFileSync('server/db/migrations/0045_analytics_consent_deferrals.sql', 'utf8'))
+    assert.deepEqual((await client.execute('SELECT user_id,state,revision,decided_at,source,deferral_count FROM analytics_consent ORDER BY user_id')).rows, [
+      { user_id: 'a', state: 'allowed', revision: 5, decided_at: '2026-10-01', source: 'account', deferral_count: 0 },
+      { user_id: 'b', state: 'denied', revision: 2, decided_at: '2026-10-02', source: 'anonymous', deferral_count: 0 }
+    ])
+    await client.execute(`INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+      VALUES ('a','deleting',0,'2026-10-06','2026-10-06')`)
+    await assert.rejects(client.execute(`UPDATE analytics_consent SET revision=6 WHERE user_id='a'`), /account_inactive/)
+  } finally { client.close() }
+})
 
 test('route inventory is exhaustive and removed/dev-only surfaces stay closed', () => {
   const apiRoot = resolve(projectRoot, 'server/api')
