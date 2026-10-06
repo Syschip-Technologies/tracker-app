@@ -71,9 +71,18 @@ const scheduleName = (schedule: ReminderSchedule) => {
   return 'Reminder'
 }
 
+const formatTime12h = (timeStr: string): string => {
+  if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr)) return timeStr
+  const [hoursStr, minutesStr] = timeStr.split(':')
+  const hours = Number(hoursStr)
+  const period = hours >= 12 ? 'PM' : 'AM'
+  const displayHours = hours % 12 || 12
+  return `${displayHours}:${minutesStr} ${period}`
+}
+
 const scheduleDetails = (schedule: ReminderSchedule): string[] => {
   const parts = [
-    schedule.time,
+    formatTime12h(schedule.time),
     schedule.daysOfWeek.length === 7
       ? 'Every day'
       : weekdayOrder.value.filter(day => schedule.daysOfWeek.includes(day)).map(day => weekdays[day].slice(0, 3)).join(', ')
