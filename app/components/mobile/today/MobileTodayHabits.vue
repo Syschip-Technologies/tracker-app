@@ -333,7 +333,8 @@ const openHabit = (habitId: string) => {
           name="mobile-habit-list"
           :css="!isSwitchingFilter"
           tag="div"
-          class="mobile-today-habits-grid grid grid-cols-2 gap-1.5 px-2 pb-2 pt-2.5"
+          class="mobile-today-habits-grid grid grid-cols-2 gap-1.5"
+          :class="visibleItems.length ? 'px-2 pb-2 pt-2.5' : undefined"
           :style="{ '--habit-resolution-move-duration': `${MOBILE_HABIT_RESOLUTION_MOVE_MS}ms` }"
           :data-direct="!props.showStatusFilters"
         >

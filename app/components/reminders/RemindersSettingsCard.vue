@@ -4,8 +4,10 @@ import { validateScheduleTime } from '~~/lib/domain/reminders'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
 import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
+const props = withDefaults(defineProps<{ deviceReady?: boolean }>(), { deviceReady: true })
 const reminders = useReminders()
 const habitsApi = useHabitsApi()
+const user = useSupabaseUser()
 const { useMobileShell } = useMobileShellRuntime()
 const { weekStartsOn } = useUserPreferences()
 const { content: dropdownContent } = useMobileFloatingContent({
@@ -87,12 +89,26 @@ const scheduleDetails = (schedule: ReminderSchedule): string[] => {
   return parts
 }
 
-onMounted(async () => {
-  await Promise.allSettled([
-    reminders.fetchSchedules(),
-    habitsApi.refresh()
-  ])
-})
+const { status: initialStatus, error: initialError, refresh: retryInitialLoad } = useAsyncData(
+  computed(() => {
+    const account = user.value as { id?: string; sub?: string } | null
+    return `settings:notifications:${account?.id ?? account?.sub ?? 'anonymous'}`
+  }),
+  async () => {
+    await Promise.all([reminders.fetchSchedules(), habitsApi.refresh()])
+    if (!habitsApi.hasLoaded.value) throw new Error('Could not load habits for notification settings.')
+    return true
+  },
+  {
+    dedupe: 'defer',
+    getCachedData(key, nuxtApp) {
+      if (nuxtApp.isHydrating) return nuxtApp.payload.data[key]
+      return undefined
+    }
+  }
+)
+const hasInitialData = computed(() => reminders.getCachedSchedules() !== null && habitsApi.hasLoaded.value)
+const initialLoading = computed(() => !props.deviceReady || (!hasInitialData.value && initialStatus.value !== 'error'))
 
 function openCreate() {
   editingSchedule.value = null
@@ -212,6 +228,19 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
 <template>
   <div>
+    <div v-if="initialLoading" class="space-y-5" role="status" aria-label="Loading notification settings">
+      <USkeleton class="app-skeleton h-12 w-full" :class="useMobileShell ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-lg'" />
+      <div class="space-y-2">
+        <USkeleton class="app-skeleton h-4 w-24" />
+        <USkeleton v-for="index in 2" :key="index" class="app-skeleton h-16 w-full" :class="useMobileShell ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-lg'" />
+      </div>
+    </div>
+    <UAlert v-else-if="!hasInitialData && initialError" color="error" variant="soft" title="Could not load notification settings">
+      <template #actions>
+        <UButton color="error" variant="outline" label="Retry" @click="retryInitialLoad()" />
+      </template>
+    </UAlert>
+    <template v-else>
     <!-- Mobile Shell Layout -->
     <div v-if="useMobileShell" class="flex flex-col gap-[22px]">
       <slot name="device" />
@@ -472,6 +501,8 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
         </div>
       </div>
     </div>
+
+    </template>
 
     <!-- Reminder Edit / Create Modal -->
     <UModal
