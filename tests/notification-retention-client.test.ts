@@ -621,16 +621,28 @@ test('web/mobile creation and edit save paths retain a successful habit across r
   }
 })
 
-async function nativeHarness() {
+async function nativeHarness(platform = 'android') {
   const source = readFileSync(resolve(process.cwd(), 'app/plugins/capacitor-native.client.ts'), 'utf8')
-    .replace('  native.attachSafeAreaClass()', '  testExpose({ openReminderDestination });\n  native.attachSafeAreaClass()')
+    .replace('  native.attachSafeAreaClass()', '  testExpose({ openReminderDestination, setupPushNotificationListeners });\n  native.attachSafeAreaClass()')
   const user = ref<any>({ id: 'a' }), scope = effectScope(), state = new Map<string, any>()
   const sessions: ReturnType<typeof deferred>[] = [], requests: Array<ReturnType<typeof deferred> & { path: string }> = [], routes: any[] = []
   const exports: any = {}
+  const pushListeners = new Map<string, (event: any) => void>()
+  const localListeners = new Map<string, (event: any) => void>()
+  const notifications: any[] = [], channels: any[] = [], toasts: any[] = []
   let runtime: any, epoch = 0
   const globals = {
     exports, require: (name: string) => {
       if (name === '@capacitor/app') return { App: { addListener: async () => ({ remove: async () => {} }) } }
+      if (name === '@capacitor/core') return { Capacitor: { getPlatform: () => platform } }
+      if (name.includes('nativeFirebaseMessaging')) return { FirebaseMessaging: {
+        addListener: async (name: string, fn: any) => { pushListeners.set(name, fn); return { remove: async () => {} } }
+      } }
+      if (name === '@capacitor/local-notifications') return { LocalNotifications: {
+        createChannel: async (channel: any) => { channels.push(channel) },
+        schedule: async (request: any) => { notifications.push(...request.notifications) },
+        addListener: async (name: string, fn: any) => { localListeners.set(name, fn); return { remove: async () => {} } }
+      } }
       if (name.includes('accountDeletionClient')) return {
         AccountClientOperationInvalidatedError: class extends Error {}, currentAccountClientEpoch: () => epoch
       }
@@ -646,7 +658,7 @@ async function nativeHarness() {
     useSupabaseClient: () => ({ auth: { getSession: () => {
       const pending = deferred(); sessions.push(pending); return pending.promise
     } } }),
-    useToast: () => ({ add() {} }), useAppApi: () => ({ fetchApi: (path: string) => {
+    useToast: () => ({ add(value: any) { toasts.push(value) } }), useAppApi: () => ({ fetchApi: (path: string) => {
       const pending = { ...deferred(), path }; requests.push(pending); return pending.promise
     } }),
     useHomeData: () => ({}), useUserPreferences: () => ({}), useTodayKeyState: () => ref('2026-09-13'),
@@ -661,8 +673,40 @@ async function nativeHarness() {
   await exports.default({ hook() {} })
   const payload = reminderDomain.reminderNotificationDataSchema.parse({ destination: 'home', date: '2026-09-13',
     recordId: '', occurrenceId: crypto.randomUUID(), kind: 'checkin', sourceKind: '', routeVersion: 2 })
-  return { runtime, payload, user, sessions, requests, routes, state, invalidate: () => { epoch += 1 }, close: () => scope.stop() }
+  return { runtime, payload, user, sessions, requests, routes, state, pushListeners, localListeners, notifications, channels, toasts, invalidate: () => { epoch += 1 }, close: () => scope.stop() }
 }
+
+test('foreground pushes use Android system notifications and iOS native presentation, never toasts', async () => {
+  for (const platform of ['android', 'ios']) {
+    const h = await nativeHarness(platform)
+    try {
+      await h.runtime.setupPushNotificationListeners()
+      const receive = h.pushListeners.get('notificationReceived')!
+      const event = { notification: { title: 'Habit reminder', body: 'A reminder you set is ready.', data: h.payload } }
+      receive(event)
+      receive(event)
+      await flushRequests()
+      assert.equal(h.toasts.length, 0)
+      assert.equal(h.notifications.length, platform === 'android' ? 1 : 0)
+      if (platform === 'android') {
+        assert.equal(h.channels[0].importance, 4)
+        assert.deepEqual(h.notifications[0].extra, h.payload)
+        assert.equal(h.notifications[0].title, event.notification.title)
+        assert.ok(h.notifications[0].id > 0 && h.notifications[0].id <= 0x7fffffff)
+        h.localListeners.get('localNotificationActionPerformed')!({notification:h.notifications[0]})
+        h.sessions[0]!.resolve({data:{session:{user:{id:'a'}}}})
+        await flushRequests()
+        h.requests.find(request => request.path.endsWith('/observe') && request !== h.requests[0])!.resolve({ok:true})
+        await flushRequests()
+        h.requests[2]!.resolve({target:{path:'/app'},unavailable:false})
+        await flushRequests()
+        assert.deepEqual(h.routes,[{path:'/app'}])
+      }
+      receive({ notification: { title: 'Invalid', data: {} } })
+      assert.equal(h.notifications.length, platform === 'android' ? 1 : 0)
+    } finally { h.close() }
+  }
+})
 
 test('native repeated taps await durable open observation before resolving and navigating', async () => {
   const h = await nativeHarness()
