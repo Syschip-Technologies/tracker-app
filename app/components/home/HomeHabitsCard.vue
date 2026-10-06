@@ -2,6 +2,7 @@
 import { appIcons } from '~/utils/appIcons'
 import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
+import { HABIT_STATUS_LABELS } from '~~/lib/domain/homeHabits';
 import { HABIT_RESOLUTION_FILL_MS, HABIT_RESOLUTION_TIMEOUT_MS, HABIT_RESOLUTION_MOVE_MS, type HabitResolutionMotion } from '~/types/habitMotion';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
@@ -61,16 +62,16 @@ const displaySections = computed<Array<{
     behind: props.summary.behind.length
   };
   const sectionMap: Record<SectionKey, { key: SectionKey; label: string; items: DisplayHabitItem[] }> = {
-    'due-today': { key: 'due-today', label: 'Due Today', items: props.summary.dueToday.filter(item => completionTransitions.value[item.habitId]?.targetBucket !== 'due-today').map(decorate) },
-    'in-progress': { key: 'in-progress', label: 'In Progress', items: props.summary.inProgress.filter(item => completionTransitions.value[item.habitId]?.targetBucket !== 'in-progress').map(decorate) },
+    'due-today': { key: 'due-today', label: HABIT_STATUS_LABELS['due-today'], items: props.summary.dueToday.filter(item => completionTransitions.value[item.habitId]?.targetBucket !== 'due-today').map(decorate) },
+    'in-progress': { key: 'in-progress', label: HABIT_STATUS_LABELS['in-progress'], items: props.summary.inProgress.filter(item => completionTransitions.value[item.habitId]?.targetBucket !== 'in-progress').map(decorate) },
     completed: {
       key: 'completed',
-      label: 'Completed',
+      label: HABIT_STATUS_LABELS.completed,
       items: props.summary.completed.filter((item) => completionTransitions.value[item.habitId]?.targetBucket !== 'completed').map(decorate)
     },
     behind: {
       key: 'behind',
-      label: 'Behind',
+      label: HABIT_STATUS_LABELS.behind,
       items: props.summary.behind.filter((item) => completionTransitions.value[item.habitId]?.targetBucket !== 'behind').map(decorate)
     }
   };
