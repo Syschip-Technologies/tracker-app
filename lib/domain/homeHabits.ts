@@ -8,6 +8,13 @@ type PeriodOptions = {
   weekStartsOn?: number;
 };
 
+export const HABIT_STATUS_LABELS: Record<HomeHabitBucket, string> = {
+  'due-today': 'Due today',
+  'in-progress': 'Ongoing',
+  completed: 'Completed',
+  behind: 'Goal missed'
+};
+
 type HabitStatusKey =
   | 'completed'
   | 'on-track'
@@ -20,6 +27,7 @@ type HabitStatusKey =
 type HabitDecisionState = {
   successDecided: boolean;
   failureDecided: boolean;
+  undecided: boolean;
 };
 
 type CompactValueToken = {
@@ -180,24 +188,25 @@ export function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
   return true;
 }
 
-function remainingSchedulableDaysInWindow(habit: Habit, todayKey: string, windowStart: string, windowEnd: string): number {
+function remainingSchedulableDaysInWindow(habit: Habit, todayKey: string, windowStart: string, windowEnd: string, entries: HabitEntry[]): number {
   const start = todayKey > windowStart ? todayKey : windowStart;
   if (start > windowEnd) return 0;
 
+  const reportedDays = new Set(entries.filter(hasEntryReport).map(entry => entry.entryDate));
+
   let count = 0;
   let cursor = start;
-  for (let guard = 0; guard < 400; guard += 1) {
-    if (cursor > windowEnd) break;
-    if (isHabitScheduledOnDate(habit, cursor)) count += 1;
+  for (let guard = 0; guard < 400 && cursor <= windowEnd; guard += 1) {
+    if (isHabitScheduledOnDate(habit, cursor) && !reportedDays.has(cursor)) count += 1;
     cursor = addDays(cursor, 1);
   }
   return count;
 }
 
 function lastSchedulableDayInWindow(habit: Habit, windowStart: string, windowEnd: string): string | null {
-  let cursor = windowEnd;
-  for (let guard = 0; guard < 400; guard += 1) {
-    if (cursor < windowStart) break;
+  let cursor = habit.endDate && habit.endDate < windowEnd ? habit.endDate : windowEnd;
+  const start = habit.startDate > windowStart ? habit.startDate : windowStart;
+  for (let guard = 0; guard < 400 && cursor >= start; guard += 1) {
     if (isHabitScheduledOnDate(habit, cursor)) return cursor;
     cursor = addDays(cursor, -1);
   }
@@ -219,15 +228,19 @@ function usesMultiDayCadence(habit: Habit): boolean {
   return false;
 }
 
-function decisionForStatus(habit: Habit, todayKey: string, status: ReturnType<typeof getHabitPeriodStatus>): HabitDecisionState {
+export function getHabitPeriodDecision(habit: Habit, entries: HabitEntry[], status: ReturnType<typeof getHabitPeriodStatus>, todayKey: string): HabitDecisionState {
   const direction = normalizeHabitDirection(habit.currentConfig?.direction);
-  const windowClosed = status.end < todayKey;
+  const windowEnd = habit.endDate && habit.endDate < status.end ? habit.endDate : status.end;
+  const windowClosed = windowEnd < todayKey;
 
-  if (status.required == null) {
-    return {
-      successDecided: false,
-      failureDecided: false
-    };
+  const decision = (successDecided: boolean, failureDecided: boolean): HabitDecisionState => ({
+    successDecided,
+    failureDecided,
+    undecided: !successDecided && !failureDecided
+  });
+
+  if (status.required == null || status.start > todayKey || habit.startDate > todayKey) {
+    return decision(false, false);
   }
 
   if (direction === 'at-most') {
@@ -235,15 +248,18 @@ function decisionForStatus(habit: Habit, todayKey: string, status: ReturnType<ty
     const successDecided = !failureDecided
       && windowClosed
       && (habit.missedEntryMode !== 'neutral' || status.hasReports);
-    return { successDecided, failureDecided };
+    return decision(successDecided, failureDecided);
   }
 
   const successDecided = status.actual >= status.required;
-  const failureDecided = !successDecided
-    && windowClosed
-    && (habit.missedEntryMode !== 'neutral' || status.hasReports);
+  // A reported once-daily outcome consumes that day's opportunity. Corrections
+  // remain possible, but partial progress cannot create more days in this window.
+  const unreachable = !successDecided && !windowClosed && isBoundedAtLeastBinaryGoal(habit)
+    && status.required - status.actual > remainingSchedulableDaysInWindow(habit, todayKey, status.start, status.end, entries);
+  const failureDecided = !successDecided && (unreachable
+    || (windowClosed && (habit.missedEntryMode !== 'neutral' || status.hasReports)));
 
-  return { successDecided, failureDecided };
+  return decision(successDecided, failureDecided);
 }
 
 function cadencePeriodOutcome(
@@ -337,7 +353,7 @@ function windowStreakForHabit(
       break;
     }
 
-    const decision = decisionForStatus(habit, todayKey, status);
+    const decision = getHabitPeriodDecision(habit, entries, status, todayKey);
     if (!decision.successDecided) break;
 
     streak += 1;
@@ -369,27 +385,20 @@ export function getHomeHabitStatusSummary(
 ): HomeHabitStatusSummary {
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey, options);
   const currentBounds = getHabitPeriodBounds(habit, todayKey, options);
-  const isDaily = currentBounds.start === currentBounds.end;
   const byDate = Object.fromEntries(entries.map((entry) => [entry.entryDate, entry]));
   const todayEntry = byDate[todayKey];
   const direction = normalizeHabitDirection(habit.currentConfig?.direction);
   const hasTodayReport = hasEntryReport(todayEntry);
-  const decision = decisionForStatus(habit, todayKey, currentStatus);
+  const decision = getHabitPeriodDecision(habit, entries, currentStatus, todayKey);
   const lastScheduledDay = lastSchedulableDayInWindow(habit, currentBounds.start, currentBounds.end);
   const isLastSchedulableDay = lastScheduledDay === todayKey;
   const remainingNeeded = currentStatus.required == null
     ? 0
     : Math.max(0, currentStatus.required - currentStatus.actual);
-  const remainingIncludingToday = remainingSchedulableDaysInWindow(habit, todayKey, currentBounds.start, currentBounds.end);
-  const remainingAfterToday = remainingSchedulableDaysInWindow(habit, addDays(todayKey, 1), currentBounds.start, currentBounds.end);
   const isBoundedBinaryAtLeast = isBoundedAtLeastBinaryGoal(habit);
-  const hasExplicitNegativeBinaryAtLeastReport = (
-    isBoundedBinaryAtLeast
-    && hasTodayReport
-    && currentStatus.actual <= 0
-    && !decision.successDecided
-    && !decision.failureDecided
-  );
+  const remainingAfterToday = isBoundedBinaryAtLeast
+    ? remainingSchedulableDaysInWindow(habit, addDays(todayKey, 1), currentBounds.start, currentBounds.end, entries)
+    : 0;
   const dueTodayAtLeastBoundedBinary = (
     isBoundedBinaryAtLeast
     && isHabitScheduledOnDate(habit, todayKey)
@@ -428,7 +437,6 @@ export function getHomeHabitStatusSummary(
 
   const makeSummary = (
     statusKey: HabitStatusKey,
-    statusLabel: string,
     statusTone: HomeTone,
     bucket: HomeHabitBucket
   ): HomeHabitStatusSummary => ({
@@ -437,15 +445,9 @@ export function getHomeHabitStatusSummary(
       : windowStreakForHabit(habit, entries, todayKey, byDate, options),
     bucket,
     statusKey,
-    statusLabel,
+    statusLabel: HABIT_STATUS_LABELS[bucket],
     statusTone,
-    sectionLabel: bucket === 'due-today'
-      ? 'Due Today'
-      : bucket === 'in-progress'
-        ? 'In Progress'
-        : bucket === 'completed'
-          ? 'Completed'
-          : 'Behind',
+    sectionLabel: HABIT_STATUS_LABELS[bucket],
     sectionTone: bucket === 'due-today' ? 'warning' : bucket === 'completed' ? 'success' : bucket === 'behind' ? 'error' : 'neutral',
     surfaceTone: bucket === 'completed' ? 'success' : bucket === 'behind' ? 'error' : bucket === 'due-today' ? 'warning' : 'neutral',
     sortRank: bucket === 'due-today' ? 0 : bucket === 'in-progress' ? 1 : bucket === 'completed' ? 2 : 3,
@@ -453,74 +455,47 @@ export function getHomeHabitStatusSummary(
     isBinaryGoal: isBinaryGoalHabit(habit)
   });
 
-  if (direction === 'at-most') {
-    const atMostWithinLimitWithReports = (
-      currentStatus.required != null
-      && currentStatus.hasReports
-      && currentStatus.actual <= currentStatus.required
-    );
-    const atMostWindowCanBeCompletedNow = atMostWithinLimitWithReports && isLastSchedulableDay;
+  if (currentStatus.required == null || currentBounds.start > todayKey || habit.startDate > todayKey) {
+    return makeSummary('open-period', 'neutral', 'in-progress');
+  }
 
+  if (direction === 'at-most') {
     if (currentStatus.required != null && currentStatus.actual > currentStatus.required) {
-      return makeSummary('behind-goal', 'Over limit', 'error', 'behind');
+      return makeSummary('behind-goal', 'error', 'behind');
     }
     if (dueToday) {
-      return makeSummary('not-logged-today', 'Due today', 'warning', 'due-today');
-    }
-    // At-most windows should only show completed on their last schedulable day.
-    // Earlier in the window, keep progress as in-progress even if currently under cap.
-    if (atMostWindowCanBeCompletedNow) {
-      return makeSummary('completed', 'Completed', 'success', 'completed');
+      return makeSummary('not-logged-today', 'warning', 'due-today');
     }
     if (decision.successDecided) {
-      return makeSummary('completed', 'Completed', 'success', 'completed');
+      return makeSummary('completed', 'success', 'completed');
     }
     if (currentStatus.hasReports) {
-      return makeSummary('under-cap', 'Within limit', 'neutral', 'in-progress');
+      return makeSummary('under-cap', 'neutral', 'in-progress');
     }
-    return makeSummary('open-period', 'No entries', 'neutral', 'in-progress');
+    return makeSummary('open-period', 'neutral', 'in-progress');
   }
 
   if (decision.failureDecided) {
-    return makeSummary('behind-goal', 'Goal missed', 'error', 'behind');
+    return makeSummary('behind-goal', 'error', 'behind');
   }
 
   if (decision.successDecided) {
-    return makeSummary('completed', 'Completed', 'success', 'completed');
-  }
-
-  const isIrreversiblyBehindBoundedBinary = (
-    isBoundedAtLeastBinaryGoal(habit)
-    && currentStatus.required != null
-    && remainingNeeded > 0
-    && remainingNeeded > remainingIncludingToday
-  );
-  if (isIrreversiblyBehindBoundedBinary) {
-    return makeSummary('behind-goal', 'Goal no longer reachable', 'error', 'behind');
+    return makeSummary('completed', 'success', 'completed');
   }
 
   if (dueToday) {
     return makeSummary(
       hasTodayReport ? 'at-risk' : 'not-logged-today',
-      'Due today',
       'warning',
       'due-today'
     );
   }
 
   if (currentStatus.actual > 0) {
-    return makeSummary('at-risk', 'In progress', 'neutral', 'in-progress');
+    return makeSummary('at-risk', 'neutral', 'in-progress');
   }
 
-  if (hasExplicitNegativeBinaryAtLeastReport) {
-    return makeSummary('behind-goal', 'Not done', 'error', 'behind');
-  }
-
-  if (isDaily && !hasTodayReport) {
-    return makeSummary('not-logged-today', 'No entries', 'neutral', 'in-progress');
-  }
-
-  return makeSummary('open-period', 'No entries', 'neutral', 'in-progress');
+  return makeSummary('open-period', 'neutral', 'in-progress');
 }
 
 export function toHomeHabitSummaryItem(
@@ -543,6 +518,6 @@ export function toHomeHabitSummaryItem(
     outlineTone: outlineToneForHabit(status),
     progressFill: progress.fill,
     progressLabel: formatHomeHabitProgressLabel(habit, progress.actual, progress.required, progress.hasReports),
-    progressTone: progressToneForHabit(habit, progress.actual, progress.color)
+    progressTone: status.bucket === 'behind' ? 'error' : progressToneForHabit(habit, progress.actual, progress.color)
   };
 }

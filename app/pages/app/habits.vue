@@ -14,7 +14,7 @@ import type {
 } from '~/components/habits/habitCardModels';
 import { isSingleDayBinaryHabit, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { formatSingleDayBinaryProgressLabel, getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
-import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
+import { getHabitPeriodDecision, getHomeHabitStatusSummary, HABIT_STATUS_LABELS } from '~~/lib/domain/homeHabits';
 import { habitPausedOnDate } from '~~/lib/domain/habitArchive';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
 import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
@@ -630,44 +630,14 @@ function isCountStyleHabit(habit: Habit): boolean {
 function getPeriodDecisionState(
   habit: Habit,
   status: ReturnType<typeof getHabitPeriodStatus>,
-  evaluationDate = todayKey.value
+  evaluationDate = todayKey.value,
+  entries = entriesForHabit(habit)
 ): {
   successDecided: boolean;
   failureDecided: boolean;
   undecided: boolean;
 } {
-  const direction = normalizeDirection(habit.currentConfig?.direction);
-  const windowClosed = status.end < evaluationDate;
-
-  if (status.required == null) {
-    return {
-      successDecided: false,
-      failureDecided: false,
-      undecided: true
-    };
-  }
-
-  if (direction === 'at-most') {
-    const failureDecided = status.actual > status.required;
-    const successDecided = !failureDecided
-      && windowClosed
-      && (habit.missedEntryMode !== 'neutral' || status.hasReports);
-    return {
-      successDecided,
-      failureDecided,
-      undecided: !successDecided && !failureDecided
-    };
-  }
-
-  const successDecided = status.actual >= status.required;
-  const failureDecided = !successDecided
-    && windowClosed
-    && (habit.missedEntryMode !== 'neutral' || status.hasReports);
-  return {
-    successDecided,
-    failureDecided,
-    undecided: !successDecided && !failureDecided
-  };
+  return getHabitPeriodDecision(habit, entries, status, evaluationDate);
 }
 
 function compactValueTokenForHabit(habit: Habit, value: number): { text: string; hint: string | null } {
@@ -731,7 +701,7 @@ function ringDisplayForHabit(
   const textTone: HabitCardTone | undefined = decision.successDecided
     ? 'success'
     : decision.failureDecided
-      ? (direction === 'at-least' && actual > 0 ? 'warning' : 'error')
+      ? 'error'
       : undefined;
 
   if (isSingleCheckHabit(habit) && required != null) {
@@ -961,7 +931,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[], limit: number
     const status = getHabitPeriodStatus(periodHabit, entries, bounds.end, periodOptions.value);
     const visual = getHabitPeriodStackState(periodHabit, entries, bounds.end, todayKey.value, periodOptions.value);
     const tone = visual?.color || 'neutral';
-    const decision = getPeriodDecisionState(periodHabit, status);
+    const decision = getPeriodDecisionState(periodHabit, status, todayKey.value, entries);
     const progress = progressDisplayForPeriod(
       periodHabit,
       status.actual,
@@ -995,7 +965,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[], limit: number
   }
 
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
-  const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const currentDecision = getPeriodDecisionState(habit, currentStatus, todayKey.value, entries);
   const currentVisualTone = getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value, periodOptions.value).color;
   const currentTooltip = historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required, currentStatus.hasReports);
 
@@ -1101,7 +1071,7 @@ function progressDisplayForPeriod(
       tone = 'success';
       overRatio = clamp01(baseRatio - 1);
     } else if (decision.failureDecided) {
-      tone = actual > 0 ? 'warning' : visualTone;
+      tone = 'error';
       if (tone === 'error' && actual <= 0) {
         ratio = 1;
       }
@@ -1156,7 +1126,7 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[], anchorDate =
     : allEntries.filter(entry => entry.entryDate <= anchorDate);
   const anchorHabit = effectiveHabitForDate(habit, anchorDate);
   const currentStatus = getHabitPeriodStatus(anchorHabit, entries, anchorDate, periodOptions.value);
-  const currentDecision = getPeriodDecisionState(anchorHabit, currentStatus, anchorDate);
+  const currentDecision = getPeriodDecisionState(anchorHabit, currentStatus, anchorDate, entries);
   const currentVisualTone = getHabitPeriodVisualState(anchorHabit, entries, anchorDate, anchorDate, periodOptions.value).color;
   const progress = progressDisplayForPeriod(
     anchorHabit,
@@ -1269,16 +1239,16 @@ const behindCards = computed(() => displayedSnapshotCards.value.filter((card) =>
 const flatCards = computed(() => displayedSnapshotCards.value.filter(card => !isExampleHabit(card.habit)));
 
 const sectionCards = computed(() => ([
-  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, cards: dueTodayCards.value },
-  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, cards: inProgressCards.value },
-  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, cards: completedCards.value },
-  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
+  { key: 'due-today' as const, title: HABIT_STATUS_LABELS['due-today'], tone: 'warning' as const, cards: dueTodayCards.value },
+  { key: 'in-progress' as const, title: HABIT_STATUS_LABELS['in-progress'], tone: 'neutral' as const, cards: inProgressCards.value },
+  { key: 'completed' as const, title: HABIT_STATUS_LABELS.completed, tone: 'success' as const, cards: completedCards.value },
+  { key: 'behind' as const, title: HABIT_STATUS_LABELS.behind, tone: 'error' as const, cards: behindCards.value }
 ]).filter((section) => Array.isArray(section.cards) && section.cards.length > 0));
 const bannerPills = computed(() => ([
-  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'due-today').length },
-  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'in-progress').length },
-  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'completed').length },
-  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'behind').length }
+  { key: 'due-today' as const, title: HABIT_STATUS_LABELS['due-today'], tone: 'warning' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'due-today').length },
+  { key: 'in-progress' as const, title: HABIT_STATUS_LABELS['in-progress'], tone: 'neutral' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'in-progress').length },
+  { key: 'completed' as const, title: HABIT_STATUS_LABELS.completed, tone: 'success' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'completed').length },
+  { key: 'behind' as const, title: HABIT_STATUS_LABELS.behind, tone: 'error' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'behind').length }
 ]));
 
 const earliestMobileHabitDate = computed(() => {
@@ -1300,18 +1270,18 @@ const mobileExampleHabitCard = computed(() => habitsExample.value && isHabitSche
 const mobileSnapshotCards = computed(() => mobileExampleHabitCard.value && activeHabits.value.length === 0
   ? [mobileExampleHabitCard.value]
   : mobileCards.value);
-const mobileDueLabel = computed(() => mobileSelectedDateKey.value === todayKey.value ? 'Due Today' : 'Due That Day');
+const mobileDueLabel = computed(() => mobileSelectedDateKey.value === todayKey.value ? HABIT_STATUS_LABELS['due-today'] : 'Due that day');
 const mobileSectionCards = computed(() => ([
   { key: 'due-today' as const, title: mobileDueLabel.value, tone: 'warning' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'due-today') },
-  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'in-progress') },
-  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'completed') },
-  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'behind') }
+  { key: 'in-progress' as const, title: HABIT_STATUS_LABELS['in-progress'], tone: 'neutral' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'in-progress') },
+  { key: 'completed' as const, title: HABIT_STATUS_LABELS.completed, tone: 'success' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'completed') },
+  { key: 'behind' as const, title: HABIT_STATUS_LABELS.behind, tone: 'error' as const, cards: mobileSnapshotCards.value.filter(card => card.sectionKey === 'behind') }
 ]).filter(section => section.cards.length > 0));
 const mobileBannerPills = computed(() => ([
   { key: 'due-today' as const, title: mobileDueLabel.value, tone: 'warning' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'due-today').length },
-  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'in-progress').length },
-  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'completed').length },
-  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'behind').length }
+  { key: 'in-progress' as const, title: HABIT_STATUS_LABELS['in-progress'], tone: 'neutral' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'in-progress').length },
+  { key: 'completed' as const, title: HABIT_STATUS_LABELS.completed, tone: 'success' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'completed').length },
+  { key: 'behind' as const, title: HABIT_STATUS_LABELS.behind, tone: 'error' as const, count: mobileSnapshotCards.value.filter(card => card.sectionKey === 'behind').length }
 ]));
 
 const mobileSnapshotHabits = computed(() => mobileExampleHabitCard.value && activeHabits.value.length === 0
