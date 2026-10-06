@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
@@ -16,6 +16,7 @@ import { PLAN_LIMITS, type PlanId } from '~~/lib/domain/billing';
 import {
   calculateNextDueUtc,
   HABIT_REMINDER_MODES,
+  REMINDER_KINDS,
   reminderRecurrenceDays,
   isValidReminderTimezone,
   reminderScheduleSchema,
@@ -30,7 +31,7 @@ import { futureReturnReminderState } from '~~/lib/domain/retention';
 import { enqueueBillingAnalytics } from './billingAnalytics';
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6] as const;
-const MAX_CUSTOM_LABEL_LENGTH = 60;
+const MAX_REMINDER_LABEL_LENGTH = 60;
 const nowIso = () => new Date().toISOString();
 
 type ScheduleRow = typeof reminderSchedules.$inferSelect;
@@ -116,23 +117,6 @@ function defaultDestination(kind: ReminderKind): ReminderDestination {
   return 'home';
 }
 
-function billingUnavailable(): never {
-  throw createError({
-    statusCode: 503,
-    statusMessage: 'Billing verification is temporarily unavailable',
-    data: { code: 'billing_unavailable', message: 'Retry billing verification before enabling this reminder.' }
-  });
-}
-
-async function expansionPlan(userId: string, advanced: boolean): Promise<PlanId> {
-  const status = await getAccountBillingStatus(userId);
-  if (advanced && status.plan !== 'pro'
-    && (status.accessStatus === 'verification_unavailable' || status.accessStatus === 'purchase_pending')) {
-    billingUnavailable();
-  }
-  return status.plan;
-}
-
 function assertScheduleShape(input: {
   kind: ReminderKind;
   habitId?: string | null;
@@ -143,6 +127,9 @@ function assertScheduleShape(input: {
   habitReminderMode: HabitReminderMode;
   timezone: string;
 }) {
+  if (!REMINDER_KINDS.includes(input.kind)) {
+    throw createError({ statusCode: 400, statusMessage: 'Unsupported reminder category.' });
+  }
   if (!HABIT_REMINDER_MODES.includes(input.habitReminderMode)
     || (input.kind !== 'habit' && input.habitReminderMode !== 'selected_days')) {
     throw createError({ statusCode: 400, statusMessage: 'Due-only mode is available only for habit reminders.' });
@@ -169,11 +156,8 @@ function assertScheduleShape(input: {
     throw createError({ statusCode: 400, statusMessage: 'Only habit reminders can reference a habit.' });
   }
   const title = input.title?.trim() || null;
-  if (input.kind === 'custom' && !title) {
-    throw createError({ statusCode: 400, statusMessage: 'Add a short label for this custom reminder.' });
-  }
-  if (title && title.length > MAX_CUSTOM_LABEL_LENGTH) {
-    throw createError({ statusCode: 400, statusMessage: `Reminder labels can be at most ${MAX_CUSTOM_LABEL_LENGTH} characters.` });
+  if (title && title.length > MAX_REMINDER_LABEL_LENGTH) {
+    throw createError({ statusCode: 400, statusMessage: `Reminder labels can be at most ${MAX_REMINDER_LABEL_LENGTH} characters.` });
   }
   if (input.kind === 'habit' && input.destination !== 'habits') {
     throw createError({ statusCode: 400, statusMessage: 'Habit reminders open Habits.' });
@@ -181,10 +165,6 @@ function assertScheduleShape(input: {
   if (input.kind === 'checkin' && input.destination !== 'home') {
     throw createError({ statusCode: 400, statusMessage: 'Daily check-ins open Today.' });
   }
-}
-
-function isAdvanced(kind: ReminderKind) {
-  return kind === 'custom';
 }
 
 function quotaError(plan: PlanId, kind: ReminderKind, used: number): never {
@@ -220,7 +200,7 @@ function databaseMessage(error: unknown) {
 async function countSchedules(userId: string, kind: ReminderKind) {
   const condition = kind === 'habit'
     ? sql`${reminderSchedules.kind} = 'habit' AND ${reminderSchedules.enabled} = 1`
-    : sql`${reminderSchedules.kind} NOT IN ('habit', 'resurfacing')`;
+    : eq(reminderSchedules.kind, 'checkin');
   const row = await getDb().select({ count: sql<number>`count(*)` })
     .from(reminderSchedules)
     .where(and(eq(reminderSchedules.userId, userId), condition))
@@ -281,7 +261,7 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
         (id, user_id, kind, destination, time, days_of_week, timezone, enabled, revision, next_due_utc, created_at, updated_at)
         SELECT ?, ?, 'checkin', 'home', ?, ?, ?, 0, 1, ?, ?, ?
         WHERE NOT EXISTS (SELECT 1 FROM reminder_account_settings WHERE user_id=?)
-          AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind NOT IN ('habit', 'resurfacing'))`,
+          AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind='checkin')`,
       params: [crypto.randomUUID(), userId, time, JSON.stringify(EVERY_DAY), timezone,
         calculateNextDueUtc(time, [...EVERY_DAY], timezone), now, now, userId, userId]
     });
@@ -435,27 +415,26 @@ export async function claimContextualReminderOffer(userId: string) {
 export async function listReminderSchedules(userId: string): Promise<ReminderSchedule[]> {
   await ensureReminderAccountSettings(userId);
   const rows = await getDb().select().from(reminderSchedules)
-    .where(eq(reminderSchedules.userId, userId))
+    .where(and(eq(reminderSchedules.userId, userId), inArray(reminderSchedules.kind, [...REMINDER_KINDS])))
     .orderBy(asc(reminderSchedules.createdAt)).all();
   return rows.map(mapSchedule);
 }
 
 export async function getReminderSchedule(userId: string, id: string): Promise<ReminderSchedule | null> {
   const row = await getDb().select().from(reminderSchedules)
-    .where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id))).get();
+    .where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id), inArray(reminderSchedules.kind, [...REMINDER_KINDS]))).get();
   return row ? mapSchedule(row) : null;
 }
 
 export async function createReminderSchedule(userId: string, input: CreateScheduleInput): Promise<ReminderSchedule> {
   await ensureReminderAccountSettings(userId);
   const db = getDb();
-  const plan = input.kind === 'habit' ? 'free' : await expansionPlan(userId, isAdvanced(input.kind));
+  const plan = input.kind === 'habit' ? 'free' : (await getAccountBillingStatus(userId)).plan;
   const days = normalizedDays(input.daysOfWeek);
   const destination = input.destination ?? defaultDestination(input.kind);
   const habitReminderMode = input.habitReminderMode ?? 'selected_days';
   const recurrence = { kind: input.kind, habitReminderMode, daysOfWeek: days };
   assertScheduleShape({ ...input, destination, daysOfWeek: days, habitReminderMode });
-  if (isAdvanced(input.kind) && plan !== 'pro') quotaError(plan, input.kind, await countSchedules(userId, input.kind));
 
   if (input.kind === 'habit') {
     const habit = await db.select({ id: habits.id }).from(habits)
@@ -520,10 +499,7 @@ export async function updateReminderSchedule(
   };
   assertScheduleShape(next);
 
-  const plan = existing.kind === 'habit' ? 'free' : await expansionPlan(userId, next.enabled && !existing.enabled && isAdvanced(existing.kind));
-  if (next.enabled && !existing.enabled && isAdvanced(existing.kind) && plan !== 'pro') {
-    quotaError(plan, existing.kind, await countSchedules(userId, existing.kind));
-  }
+  const plan = existing.kind === 'habit' ? 'free' : (await getAccountBillingStatus(userId)).plan;
   if (existing.kind === 'habit') {
     const habit = await getDb().select({ id: habits.id }).from(habits)
       .where(and(eq(habits.userId, userId), eq(habits.id, existing.habitId!), sql`${habits.archivedAt} IS NULL`)).get();
@@ -579,21 +555,4 @@ export async function deleteReminderSchedule(userId: string, id: string): Promis
     sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
     sql`${reminderDeliveryOutbox.submittedAt} IS NULL`
   )).run();
-}
-
-export async function reconcileScheduleEntitlement(userId: string, isPro: boolean) {
-  if (isPro) return;
-  const schedules = await listReminderSchedules(userId);
-  const keep = schedules.find((schedule) => schedule.kind === 'checkin'
-    && schedule.daysOfWeek.join(',') === EVERY_DAY.join(','));
-  const now = nowIso();
-  for (const schedule of schedules) {
-    if (schedule.kind === 'habit' || schedule.kind === 'resurfacing' || schedule.id === keep?.id || !schedule.enabled) continue;
-    await getDb().update(reminderSchedules).set({
-      enabled: 0,
-      pausedDueToDowngrade: 1,
-      revision: schedule.revision + 1,
-      updatedAt: now
-    }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, schedule.id))).run();
-  }
 }

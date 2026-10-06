@@ -19,6 +19,8 @@ import {
   reminderOccurrenceKey,
   reminderNotificationDataSchema,
   reminderNotificationBody,
+  REMINDER_KINDS,
+  reminderOutboxPayloadSchema,
   validateScheduleTime
 } from '../lib/domain/reminders'
 import { isHabitReminderActionable } from '../lib/domain/habitReminders'
@@ -346,7 +348,9 @@ test('explicit schedules can send more than three times a day at intervals short
     setReminderSenderForTesting((async () => { sends += 1; return { ok: true, name: 'accepted' } }) as any)
     for (const time of ['09:00', '09:15', '09:30', '09:45']) {
       const due = new Date(`2026-09-08T${time}:00Z`)
-      await dueSchedule(db, userId, { kind: 'custom', title: 'User-selected reminder', time, timezone: 'UTC', daysOfWeek: [2] }, due)
+      const habit = await createHabit(userId, dailyHabit(`Habit at ${time}`))
+      assert.ok(habit)
+      await dueSchedule(db, userId, { kind: 'habit', habitId:habit.id, destination:'habits', time, timezone: 'UTC', daysOfWeek: [2] }, due)
       assert.equal((await evaluateAndDispatchReminders(undefined, due)).accepted, 1, time)
     }
     assert.equal(sends, 4)
@@ -863,10 +867,10 @@ test('reminder calendar policy uses timezone-aware DST instants', () => {
   assert.equal(localDateKey(new Date('2026-01-01T00:30:00Z'), 'America/Los_Angeles'), '2025-12-31')
 })
 
-test('only explicit habit/custom schedules accept overnight times, with strict time-format validation', () => {
-  for (const kind of ['habit', 'custom', 'checkin', 'resurfacing'] as const) {
+test('only explicit habit schedules accept overnight times, with strict time-format validation', () => {
+  for (const kind of REMINDER_KINDS) {
     for (const time of ['00:00', '06:00', '07:59', '22:00', '23:59']) {
-      assert.equal(validateScheduleTime(time, kind).valid, kind === 'habit' || kind === 'custom', `${kind} ${time}`)
+      assert.equal(validateScheduleTime(time, kind).valid, kind === 'habit', `${kind} ${time}`)
     }
     for (const time of ['08:00', '21:59']) assert.equal(validateScheduleTime(time, kind).valid, true)
     for (const time of ['', '6:00', '24:00', '12:60', 'not-a-time']) {
@@ -875,7 +879,7 @@ test('only explicit habit/custom schedules accept overnight times, with strict t
   }
 })
 
-test('overnight habit groups and custom reminders save, dispatch in the account zone, and never replay', async () => {
+test('overnight habit groups save, dispatch in the account zone, and never replay', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
@@ -894,16 +898,15 @@ test('overnight habit groups and custom reminders save, dispatch in the account 
     ] as const) {
       const now = new Date(instant)
       const before = messages.length
-      for (const kind of ['habit', 'custom'] as const) {
+      for (const kind of ['habit'] as const) {
         const userId = `overnight-${kind}-${time}`
         await enableAccount(db, userId)
         await updateReminderAccountSettings(userId, { timezone }, { now })
-        if (kind === 'custom') await grantProjectedPro(db, userId)
-        for (let member = 0; member < (kind === 'habit' ? 2 : 1); member++) {
-          const habit = kind === 'habit' ? await createHabit(userId, dailyHabit(`Night habit ${member}`)) : null
-          if (kind === 'habit') assert.ok(habit)
+        for (let member = 0; member < 2; member++) {
+          const habit = await createHabit(userId, dailyHabit(`Night habit ${member}`))
+          assert.ok(habit)
           const created = await createReminderSchedule(userId, {
-            kind, habitId: habit?.id, title: kind === 'custom' ? 'Night reminder' : null,
+            kind, habitId: habit.id,
             time, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone, enabled: true
           })
           assert.equal(created.time, time)
@@ -916,9 +919,9 @@ test('overnight habit groups and custom reminders save, dispatch in the account 
       }
       const result = await evaluateAndDispatchReminders(undefined, now)
       const diagnosticRows = await db.client.execute('SELECT kind,status,diagnostic_code FROM reminder_delivery_outbox')
-      assert.equal(result.accepted, 2, JSON.stringify({ instant, result, rows: diagnosticRows.rows }))
-      assert.equal(messages.length - before, 2, 'same-minute habits coalesce into one push')
-      assert.deepEqual(messages.slice(before).map(message => message.data.kind).sort(), ['custom', 'habit'])
+      assert.equal(result.accepted, 1, JSON.stringify({ instant, result, rows: diagnosticRows.rows }))
+      assert.equal(messages.length - before, 1, 'same-minute habits coalesce into one push')
+      assert.deepEqual(messages.slice(before).map(message => message.data.kind), ['habit'])
       assert.ok(messages.slice(before).every(message => message.data.date === localDateKey(now, timezone)))
       assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 0)
       if (time === '01:30') {
@@ -1025,7 +1028,7 @@ test('reactivation identities ignore schedule revisions and wall-clock changes',
   assert.equal(nextReactivationStage({ baselineLocalDate: '2026-09-01', todayLocalDate: '2026-09-08', completedStage: 3 }), 7)
   assert.equal(nextReactivationStage({ baselineLocalDate: '2026-09-01', todayLocalDate: '2026-09-09', completedStage: 3 }), null)
   assert.equal(reminderOccurrenceKey('checkin', 'u', '2026-09-08', ['schedule']), 'checkin:u:2026-09-08:schedule')
-  assert.equal(reminderOccurrenceKey('custom', 'u', '2026-09-09', ['schedule']), 'custom:u:2026-09-09:schedule')
+  assert.equal(reminderOccurrenceKey('habit', 'u', '2026-09-09', ['schedule']), 'habit:u:2026-09-09:schedule')
   assert.notEqual(
     reminderOccurrenceKey('checkin', 'u', '2026-09-08', ['schedule']),
     reminderOccurrenceKey('checkin', 'u', '2026-09-09', ['schedule'])
@@ -1205,7 +1208,7 @@ test('post-commit activity intent survives a transient processor failure and rep
   } finally { db.close() }
 })
 
-test('notification copy covers goal behavior, memory sources, return stages and legacy destinations without private text', () => {
+test('notification copy covers goal behavior, memory sources and return stages without journal content', () => {
   const base = { kind: 'habit' as const, sourceKind: null, destination: 'habits' as const, reactivationStage: null };
   assert.equal(reminderNotificationBody(base, { habitPrompts: ['report'] }), 'Time to log your habit. Record how today went.');
   assert.equal(reminderNotificationBody(base, { habitPrompts: ['due'] }), 'Your habit is due today. Open it to log an update.');
@@ -1231,9 +1234,6 @@ test('notification copy covers goal behavior, memory sources, return stages and 
   const returnBodies = [0,1,3,5,7,14,30].map(reactivationStage =>
     reminderNotificationBody({...base,kind:'reactivation',reactivationStage:reactivationStage as any}));
   assert.equal(new Set(returnBodies).size, 7);
-  const customBodies = ['home','journal','habits','story'].map(destination =>
-    reminderNotificationBody({...base,kind:'custom',destination:destination as any}));
-  assert.equal(new Set(customBodies).size, 4);
   const privatePayload = {...base, kind:'resurfacing' as const, sourceKind:'journal-day' as const,
     title:'Private title', journal:'Private journal', actual:99, target:100};
   assert.equal(reminderNotificationBody(privatePayload), memoryBodies[0]);
@@ -1304,53 +1304,6 @@ test('check-in occurrences recur on consecutive local dates', async () => {
     assert.equal(keys.length, 2)
     assert.match(String(keys[0]!.occurrence_key), /:2026-09-08:/)
     assert.match(String(keys[1]!.occurrence_key), /:2026-09-09:/)
-  } finally {
-    setReminderSenderForTesting(null)
-    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
-    else process.env.NUXT_REMINDERS_ENABLED = previous
-    db.close()
-  }
-})
-
-test('independent custom schedules recur by local date without replay after a same-day edit', async () => {
-  const previous = process.env.NUXT_REMINDERS_ENABLED
-  process.env.NUXT_REMINDERS_ENABLED = 'true'
-  const db = await setup()
-  try {
-    const userId = 'custom-recurrence'
-    const first = new Date('2026-09-08T20:30:00.000Z')
-    const editedSameDay = new Date('2026-09-08T20:31:00.000Z')
-    const second = new Date('2026-09-09T20:30:00.000Z')
-    await enableAccount(db, userId)
-    await grantProjectedPro(db, userId)
-    const firstSchedule = await dueSchedule(db, userId, {
-      kind: 'custom', title: 'First', destination: 'journal', time: '20:30',
-      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
-    }, first)
-    const secondSchedule = await dueSchedule(db, userId, {
-      kind: 'custom', title: 'Second', destination: 'story', time: '20:30',
-      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC'
-    }, first)
-    setReminderSenderForTesting((async () => ({ ok: true, messageId: 'accepted' })) as any)
-    await evaluateAndDispatchReminders(undefined, first)
-    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM reminder_delivery_outbox
-      WHERE user_id='custom-recurrence'`)).rows[0]!.n, 2)
-
-    await db.client.execute({ sql: `UPDATE reminder_schedules
-      SET revision=revision+1,time='20:31',next_due_utc=? WHERE id=?`,
-      args: [editedSameDay.toISOString(), firstSchedule.id] })
-    await evaluateAndDispatchReminders(undefined, editedSameDay)
-    assert.equal((await db.client.execute(`SELECT count(*) AS n FROM reminder_delivery_outbox
-      WHERE user_id='custom-recurrence'`)).rows[0]!.n, 2)
-
-    await db.client.execute({ sql: `UPDATE reminder_schedules SET next_due_utc=? WHERE id IN (?,?)`,
-      args: [second.toISOString(), firstSchedule.id, secondSchedule.id] })
-    await evaluateAndDispatchReminders(undefined, second)
-    const rows = (await db.client.execute(`SELECT occurrence_key,local_day FROM reminder_delivery_outbox
-      WHERE user_id='custom-recurrence' ORDER BY local_day,occurrence_key`)).rows
-    assert.equal(rows.length, 4)
-    assert.deepEqual(rows.map(row => row.local_day), ['2026-09-08', '2026-09-08', '2026-09-09', '2026-09-09'])
-    assert.equal(new Set(rows.map(row => row.occurrence_key)).size, 4)
   } finally {
     setReminderSenderForTesting(null)
     if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -1501,7 +1454,7 @@ test('Free habit reminders enforce one owned active habit and preserve explicit 
     await updateReminderAccountSettings('free', { timezone: 'Asia/Kolkata', deliveryOptIn: true })
     assert.equal((await listReminderSchedules('free'))[0]!.timezone, 'Asia/Kolkata')
     assert.equal((await updateReminderSchedule('free', schedule.id, { enabled: false })).enabled, false)
-    await assert.rejects(createReminderSchedule('free', { ...input, kind: 'custom', habitId: null, title: 'Paid custom' }), (cause: any) => cause.statusCode === 409)
+    await assert.rejects(createReminderSchedule('free', { ...input, kind: 'custom' as any, habitId: null }), (cause: any) => cause.statusCode === 400)
   } finally { db.close() }
 })
 
@@ -1761,27 +1714,53 @@ test('an accepted but unopened source blocks a second unsolicited memory key', a
   }
 })
 
-test('downgrade pauses paid schedules without deleting or automatically resuming them', async () => {
+test('custom reminder retirement cancels unsent jobs, preserves history and excludes legacy records from active contracts', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
   try {
-    const userId = 'downgrade'
-    await ensureReminderAccountSettings(userId)
-    await grantProjectedPro(db, userId)
-    const custom = await createReminderSchedule(userId, {
-      kind: 'custom', title: 'Capture today', destination: 'home', time: '20:30',
-      daysOfWeek: [0], timezone: 'UTC', enabled: true
-    })
-    await downgradeProjectedFree(userId)
-    let schedules = await listReminderSchedules(userId)
-    assert.deepEqual(schedules.filter(item => item.kind === 'custom').map(item => [item.id, item.enabled, item.pausedDueToDowngrade]), [
-      [custom.id, false, true]
-    ])
-    await grantProjectedPro(db, userId)
-    schedules = await listReminderSchedules(userId)
-    assert.deepEqual(schedules.filter(item => item.kind === 'custom').map(item => [item.id, item.enabled, item.pausedDueToDowngrade]), [
-      [custom.id, false, true]
-    ])
-  } finally { db.close() }
+    const now = new Date('2026-09-08T20:30:00Z')
+    await enableAccount(db,'retirement')
+    const beforeSettings = (await db.client.execute("SELECT * FROM reminder_account_settings WHERE user_id='retirement'")).rows
+    const beforeSupported = (await db.client.execute("SELECT * FROM reminder_schedules WHERE user_id='retirement'")).rows
+    await db.client.execute('DROP TRIGGER reminder_schedule_supported_insert')
+    await db.client.executeMultiple(`INSERT INTO reminder_schedules
+      (id,user_id,kind,title,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+      VALUES ('retired','retirement','custom','Legacy label','journal','20:30','[0,1,2,3,4,5,6]','UTC',1,1,'${now.toISOString()}','${now.toISOString()}','${now.toISOString()}');`)
+    for (const [id,status,submittedAt] of [['unsent','pending',null],['leased','processing',null],['submitted','unknown',now.toISOString()]] as const) {
+      await db.client.execute({sql:`INSERT INTO reminder_delivery_outbox
+        (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,due_utc,expires_at,status,submitted_at,payload,created_at,updated_at)
+        VALUES (?,?, 'retired',1,'retirement','custom','2026-09-08',?,?,?,?, '{}',?,?)`,args:[
+          id,`retired-${id}`,now.toISOString(),new Date(now.getTime()+900000).toISOString(),status,submittedAt,now.toISOString(),now.toISOString()
+        ]})
+    }
+    const submittedBefore = (await db.client.execute("SELECT * FROM reminder_delivery_outbox WHERE id='submitted'")).rows
+    assert.equal(reminderNotificationDataSchema.safeParse({kind:'custom'}).success,false)
+    assert.equal(reminderOutboxPayloadSchema.safeParse({kind:'custom'}).success,false)
+    assert.equal(validateScheduleTime('09:00','custom' as any).valid,false)
+    await assert.rejects(createReminderSchedule('retirement',{kind:'custom' as any,time:'20:30',daysOfWeek:[0,1,2,3,4,5,6],timezone:'UTC'}), (error:any)=>error.statusCode===400)
+    assert.ok((await listReminderSchedules('retirement')).every(s=>s.id!=='retired'))
+    await assert.rejects(updateReminderSchedule('retirement','retired',{enabled:true}), (error:any)=>error.statusCode===404)
+    let sends=0
+    setReminderSenderForTesting((async()=>{sends++;return {ok:true,messageId:'unexpected'}}) as any)
+    await evaluateAndDispatchReminders(undefined,now)
+    assert.equal(sends,0,'stale custom schedules cannot dispatch even before migration')
+    await db.client.executeMultiple(readFileSync(resolve(process.cwd(),'server/db/migrations/0049_retire_custom_reminders.sql'),'utf8'))
+    assert.deepEqual((await db.client.execute("SELECT enabled,revision FROM reminder_schedules WHERE id='retired'")).rows,[{enabled:0,revision:2}])
+    assert.deepEqual((await db.client.execute("SELECT status FROM reminder_delivery_outbox WHERE id='leased'")).rows,[{status:'suppressed'}])
+    assert.deepEqual((await db.client.execute("SELECT * FROM reminder_delivery_outbox WHERE id='submitted'")).rows,submittedBefore)
+    assert.deepEqual((await db.client.execute("SELECT * FROM reminder_account_settings WHERE user_id='retirement'")).rows,beforeSettings)
+    assert.deepEqual((await db.client.execute("SELECT * FROM reminder_schedules WHERE user_id='retirement' AND id!='retired'")).rows,beforeSupported)
+    await assert.rejects(db.client.execute("UPDATE reminder_schedules SET enabled=1 WHERE id='retired'"),/unsupported_reminder_category/)
+    await assert.rejects(db.client.execute("INSERT INTO reminder_schedules SELECT 'another',user_id,kind,habit_id,title,destination,time,days_of_week,habit_reminder_mode,timezone,enabled,paused_due_to_downgrade,revision,next_due_utc,last_delivered_at,created_at,updated_at FROM reminder_schedules WHERE id='retired'"),/unsupported_reminder_category/)
+    const checkin = await createReminderSchedule('retirement',{kind:'checkin',time:'20:30',daysOfWeek:[0,1,2,3,4,5,6],timezone:'UTC',enabled:false})
+    assert.equal(checkin.kind,'checkin','retired records must not consume the Free check-in allowance')
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous===undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED=previous
+    db.close()
+  }
 })
 
 test('return stages deduplicate, consume missed opportunities and allow accounts without saved history', async () => {
@@ -2204,8 +2183,10 @@ test('dispatch batch limit cannot hide a simultaneous higher-priority occurrence
     const now = new Date('2026-09-13T20:30:00.000Z')
     const low = await insertPendingCheckin(db, userId, now)
     await grantProjectedPro(db, userId)
+    const habit = await createHabit(userId,dailyHabit('High priority'))
+    assert.ok(habit)
     const highSchedule = await createReminderSchedule(userId, {
-      kind: 'custom', title: 'High priority', destination: 'story', time: '20:30',
+      kind: 'habit', habitId:habit.id, destination: 'habits', time: '20:30',
       daysOfWeek: [0], timezone: 'UTC', enabled: true
     })
     await db.client.execute({ sql: `UPDATE reminder_schedules SET next_due_utc=? WHERE id IN (?,?)`, args: [
@@ -2228,13 +2209,13 @@ test('dispatch batch limit cannot hide a simultaneous higher-priority occurrence
     const highPayload = {
       ...lowPayload,
       occurrenceId: highId,
-      kind: 'custom',
-      destination: 'story',
+      kind: 'habit',
+      destination: 'habits',
       scheduleRefs: [{ id: highSchedule.id, revision: highSchedule.revision }]
     }
     await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
       (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,due_utc,expires_at,target_device_id,status,next_attempt_at,payload,created_at,updated_at)
-      VALUES (?,?,?,?,?,'custom',?,?,?,?, 'pending',?,?,?,?)`, args: [
+      VALUES (?,?,?,?,?,'habit',?,?,?,?, 'pending',?,?,?,?)`, args: [
       highId, 'batch-high-key', highSchedule.id, highSchedule.revision, userId, lowPayload.localDate,
       now.toISOString(), new Date(now.getTime() + 15 * 60_000).toISOString(), `${userId}-device`,
       now.toISOString(), JSON.stringify(highPayload), now.toISOString(), now.toISOString()
@@ -2667,6 +2648,7 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     const submittedBefore = (await client.execute("SELECT * FROM reminder_delivery_outbox WHERE id='legacy-submitted'")).rows[0]
     const schedulesBeforeCadence = (await client.execute('SELECT * FROM reminder_schedules ORDER BY id')).rows
     await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0048_notification_cadence_and_photo_preferences.sql'), 'utf8'))
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0049_retire_custom_reminders.sql'), 'utf8'))
     assert.deepEqual((await client.execute('SELECT * FROM reminder_schedules ORDER BY id')).rows, schedulesBeforeCadence)
     assert.deepEqual((await client.execute("SELECT * FROM reminder_delivery_outbox WHERE id='legacy-submitted'")).rows[0], submittedBefore)
     assert.equal((await client.execute("SELECT status FROM reminder_delivery_outbox WHERE id='legacy-unsent'")).rows[0]!.status, 'suppressed')
@@ -2697,7 +2679,7 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     await assert.rejects(client.execute("UPDATE reminder_schedules SET kind='weekly_reflection' WHERE id='custom'"))
     await assert.rejects(client.execute("UPDATE reminder_schedules SET destination='review' WHERE id='custom'"), /CHECK constraint/)
     await client.execute("UPDATE billing_access_projection SET plan='free' WHERE user_id='u'")
-    await assert.rejects(client.execute("UPDATE reminder_schedules SET enabled=1 WHERE id='custom'"), /quota_exceeded/)
+    await assert.rejects(client.execute("UPDATE reminder_schedules SET enabled=1 WHERE id='custom'"), /unsupported_reminder_category/)
     await client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='u'")
     await assert.rejects(client.execute("UPDATE retention_activity_state SET completed_stage=5 WHERE user_id='u'"), /account_inactive/)
     await assert.rejects(client.execute("UPDATE reminder_schedules SET enabled=0,habit_reminder_mode='selected_days' WHERE id='mode-schedule'"), /account_inactive/)
@@ -2802,7 +2784,7 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   const openedGuard = nativePlugin.indexOf('openedOccurrences.value.has(data.occurrenceId)')
   assert.ok(authCheck >= 0 && openedGuard > authCheck, 'cold-auth taps must remain replayable after sign-in')
   assert.match(nativePlugin, /observedOccurrences\.value\.clear\(\)/)
-  assert.match(nativePlugin, /receivedToasts\.value\.clear\(\)/)
+  assert.match(nativePlugin, /presentedOccurrences\.value\.clear\(\)/)
   assert.match(nativePlugin, /reportedOpenedOccurrences\.value\.clear\(\)/)
   assert.match(nativePlugin, /openedOccurrences\.value\.clear\(\)/)
   assert.match(nativePlugin, /observedOccurrences\.value\.delete\(parsed\.data\.occurrenceId\)/)

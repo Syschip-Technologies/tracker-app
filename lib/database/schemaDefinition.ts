@@ -1356,38 +1356,47 @@ export const expectedTriggersAndIndexes: string[] = [
   WHEN OLD.user_id != NEW.user_id OR OLD.kind != NEW.kind OR OLD.habit_id IS NOT NEW.habit_id
   BEGIN SELECT RAISE(ABORT, 'reminder_schedule_allocation_immutable'); END`,
 
+  // Legacy kinds remain readable in historical exports, not available for new delivery.
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedule_supported_insert BEFORE INSERT ON reminder_schedules
+   WHEN NEW.kind NOT IN ('checkin','habit','resurfacing')
+   BEGIN SELECT RAISE(ABORT, 'unsupported_reminder_category'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedule_supported_enable BEFORE UPDATE OF enabled ON reminder_schedules
+   WHEN NEW.enabled=1 AND NEW.kind NOT IN ('checkin','habit','resurfacing')
+   BEGIN SELECT RAISE(ABORT, 'unsupported_reminder_category'); END`,
+
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_insert_guard BEFORE INSERT ON reminder_schedules
   WHEN
     (NEW.kind = 'resurfacing' AND EXISTS (
       SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'resurfacing'
     ))
-    OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
+    OR (NEW.kind = 'checkin' AND COALESCE((
       SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
         AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
         THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
     ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
-      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind NOT IN ('habit', 'resurfacing')
+      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'checkin'
     )))
-    OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
+    OR (NEW.kind = 'checkin' AND COALESCE((
       SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
         AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
         THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind NOT IN ('habit', 'resurfacing')) >=
+    ), 0) = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'checkin') >=
       COALESCE((SELECT max_account_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
   WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND (
-    (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
+    (NEW.kind = 'checkin' AND COALESCE((
       SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
         AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
         THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
     ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
       SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
-        AND kind NOT IN ('habit', 'resurfacing') AND enabled=1
+        AND kind = 'checkin' AND enabled=1
     )))
   )
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,

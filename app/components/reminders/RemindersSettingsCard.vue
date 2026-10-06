@@ -12,7 +12,7 @@ const toast = useToast()
 const billingPaywall = useBillingPaywall()
 const editorOpen = ref(false)
 const editingSchedule = ref<ReminderSchedule | null>(null)
-type EditableReminderKind = Exclude<ReminderKind, 'custom'>
+type EditableReminderKind = ReminderKind
 const formKind = ref<EditableReminderKind>('checkin')
 const formHabitId = ref<string | null>(null)
 const formDestination = ref<ReminderDestination>('home')
@@ -31,6 +31,8 @@ const detectedTimezone = computed(() => {
 })
 const activeHabits = computed(() => habitsApi.items.value.filter(habit => !habit.archivedAt))
 const nonHabitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'checkin' || schedule.kind === 'resurfacing'))
+const canAddMemories = computed(() => reminders.getCachedSchedules() !== null
+  && !nonHabitSchedules.value.some(schedule => schedule.kind === 'resurfacing'))
 const habitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'habit'))
 const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
@@ -108,7 +110,6 @@ async function openCreate(kind: EditableReminderKind = 'checkin') {
 }
 
 function openEdit(schedule: ReminderSchedule) {
-  if (schedule.kind === 'custom') return
   editingSchedule.value = schedule
   formKind.value = schedule.kind
   formHabitId.value = schedule.habitId ?? null
@@ -174,7 +175,6 @@ async function saveSchedule() {
 }
 
 async function toggleSchedule(schedule: ReminderSchedule) {
-  if (schedule.kind === 'custom') return
   try {
     await reminders.updateSchedule(schedule.id, { enabled: !schedule.enabled })
   } catch (error: any) {
@@ -348,7 +348,18 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           No notification schedules configured yet.
         </div>
 
-        <div class="!mt-3">
+        <div class="!mt-3 flex flex-col gap-2">
+          <UButton
+            v-if="!reminders.isLoading.value && canAddMemories"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            block
+            class="min-h-11 justify-center rounded-full text-xs font-semibold"
+            @click="openCreate('resurfacing')"
+          >
+            Add Memories
+          </UButton>
           <UButton
             color="primary"
             variant="solid"
@@ -474,6 +485,14 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
           <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
             <AppButton
+              v-if="!reminders.isLoading.value && canAddMemories"
+              tone="secondary"
+              size="sm"
+              @click="openCreate('resurfacing')"
+            >
+              Add Memories
+            </AppButton>
+            <AppButton
               size="sm"
               @click="openCreate()"
             >
@@ -515,59 +534,56 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             </div>
           </header>
 
-          <div class="space-y-5 p-5 sm:p-6">
-            <div class="space-y-2">
-              <label for="reminder-kind" class="text-sm font-medium text-default">Type</label>
+          <div class="space-y-4 p-5">
+            <div class="space-y-1.5">
+              <label for="reminder-kind" class="text-xs font-semibold text-highlighted">Type</label>
               <select
                 id="reminder-kind"
                 v-model="formKind"
                 :disabled="Boolean(editingSchedule)"
-                class="min-h-11 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3.5 text-sm text-highlighted focus:ring-2 focus:ring-primary"
+                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
               >
                 <option value="checkin">Daily check-in</option>
-                <option value="resurfacing">Memories</option>
-                <option value="habit">Habit</option>
+                  <option value="resurfacing">Memories</option>
+                  <option value="habit">Habit</option>
               </select>
             </div>
 
-            <div v-if="formKind === 'habit'" class="space-y-2">
-              <label for="reminder-habit" class="text-sm font-medium text-default">Habit</label>
+            <div v-if="formKind === 'habit'" class="space-y-1.5">
+              <label for="reminder-habit" class="text-xs font-semibold text-highlighted">Habit</label>
               <select
                 id="reminder-habit"
                 v-model="formHabitId"
                 :disabled="Boolean(editingSchedule)"
-                class="min-h-11 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3.5 text-sm text-highlighted focus:ring-2 focus:ring-primary"
+                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
               >
                 <option :value="null" disabled>Choose a habit</option>
                 <option v-for="habit in availableHabits" :key="habit.id" :value="habit.id">{{ habit.title }}</option>
               </select>
             </div>
 
-            <fieldset :disabled="saving" class="space-y-3">
+            <fieldset :disabled="saving" class="space-y-2">
               <legend class="sr-only">Reminder days and time</legend>
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <span class="text-sm font-medium text-default">Time</span>
+                <span class="text-xs font-semibold text-highlighted">Days</span>
                 <ReminderTimeInput v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" />
               </div>
-              <div class="space-y-2">
-                <span class="text-sm font-medium text-default">Days</span>
-                <div class="flex flex-wrap gap-1.5">
-                  <button
-                    v-for="day in weekdayOrder"
-                    :key="day"
-                    type="button"
-                    class="size-9 rounded-lg text-xs font-semibold transition-colors"
-                    :class="formDays.includes(day)
-                      ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] font-bold'
-                      : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
-                    :disabled="immutableDays"
-                    :aria-label="weekdays[day]"
-                    :aria-pressed="formDays.includes(day)"
-                    @click="toggleDay(day)"
-                  >
-                    {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
-                  </button>
-                </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="day in weekdayOrder"
+                  :key="day"
+                  type="button"
+                  class="size-9 rounded-lg text-xs font-semibold transition-colors"
+                  :class="formDays.includes(day)
+                    ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)]'
+                    : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
+                  :disabled="immutableDays"
+                  :aria-label="weekdays[day]"
+                  :aria-pressed="formDays.includes(day)"
+                  @click="toggleDay(day)"
+                >
+                  {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
+                </button>
               </div>
               <p v-if="immutableDays" class="text-xs text-muted">This reminder runs every day.</p>
             </fieldset>
@@ -578,9 +594,9 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
           </div>
 
-          <div class="flex items-center justify-end gap-3 border-t border-default/70 px-5 py-4 sm:px-6">
-            <AppButton tone="secondary" size="md" class="min-h-11 px-4 rounded-full font-medium" @click="editorOpen = false">Cancel</AppButton>
-            <AppButton size="md" class="min-h-11 px-5 rounded-full font-semibold" :loading="saving" :disabled="!canSave" @click="saveSchedule">Save reminder</AppButton>
+          <div class="flex items-center justify-end gap-2 border-t border-default/70 px-5 py-3.5">
+            <AppButton tone="secondary" size="sm" @click="editorOpen = false">Cancel</AppButton>
+            <AppButton size="sm" :loading="saving" :disabled="!canSave" @click="saveSchedule">Save reminder</AppButton>
           </div>
         </div>
       </template>

@@ -60,7 +60,6 @@ export const PLAN_LIMITS = {
     maxStorageBytes: 250_000_000, // 250 MB
     maxAccountSchedules: 1,
     maxHabitSchedules: 3, // one per habit; retained habits remain eligible after downgrade
-    allowCustomSchedules: false,
     allowHabitSchedules: true,
     maxDailyResurfacingNotifications: 1,
     maxWeeklyResurfacingNotifications: 3
@@ -71,7 +70,6 @@ export const PLAN_LIMITS = {
     maxStorageBytes: 20_000_000_000, // 20 GB (decimal, including originals and previews)
     maxAccountSchedules: 5,
     maxHabitSchedules: 200, // follows the active-habit safety cap, not a separate quota
-    allowCustomSchedules: true,
     allowHabitSchedules: true,
     maxDailyResurfacingNotifications: 1,
     maxWeeklyResurfacingNotifications: 3
