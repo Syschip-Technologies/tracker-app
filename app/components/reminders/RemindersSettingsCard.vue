@@ -5,22 +5,20 @@ import { detectBrowserTimeZone } from '~/utils/timeZone'
 import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
 const reminders = useReminders()
-const billing = useBilling()
 const habitsApi = useHabitsApi()
-const native = useNativeCapabilities()
-const { isNative, useMobileShell } = useMobileShellRuntime()
+const { useMobileShell } = useMobileShellRuntime()
 const { weekStartsOn } = useUserPreferences()
 const toast = useToast()
 const billingPaywall = useBillingPaywall()
 const editorOpen = ref(false)
 const editingSchedule = ref<ReminderSchedule | null>(null)
-const formKind = ref<ReminderKind>('checkin')
+type EditableReminderKind = Exclude<ReminderKind, 'custom'>
+const formKind = ref<EditableReminderKind>('checkin')
 const formHabitId = ref<string | null>(null)
 const formDestination = ref<ReminderDestination>('home')
 const formTime = ref('20:30')
 const formDays = ref<number[]>([0, 1, 2, 3, 4, 5, 6])
 const formHabitReminderMode = ref<HabitReminderMode>('selected_days')
-const formTitle = ref('')
 const formError = ref<string | null>(null)
 const saving = ref(false)
 const settingsSaving = ref(false)
@@ -32,7 +30,7 @@ const detectedTimezone = computed(() => {
   return detectBrowserTimeZone() ?? 'UTC'
 })
 const activeHabits = computed(() => habitsApi.items.value.filter(habit => !habit.archivedAt))
-const nonHabitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind !== 'habit'))
+const nonHabitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'checkin' || schedule.kind === 'resurfacing'))
 const habitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'habit'))
 const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
@@ -42,7 +40,6 @@ const formTimeValidation = computed(() => validateScheduleTime(formTime.value, f
 const immutableDays = computed(() => formKind.value === 'checkin' || formKind.value === 'resurfacing')
 const canSave = computed(() => formTimeValidation.value.valid
   && formDays.value.length > 0
-  && (formKind.value !== 'custom' || Boolean(formTitle.value.trim()))
   && (formKind.value !== 'habit' || Boolean(formHabitId.value)))
 const scheduleName = (schedule: ReminderSchedule) => {
   if (schedule.title) return schedule.title
@@ -51,13 +48,7 @@ const scheduleName = (schedule: ReminderSchedule) => {
   if (schedule.kind === 'habit') {
     return activeHabits.value.find(habit => habit.id === schedule.habitId)?.title || 'Habit reminder'
   }
-  return 'Custom reminder'
-}
-
-const daysLabel = (schedule: ReminderSchedule) => {
-  const days = schedule.daysOfWeek.length === 7 ? 'Every day'
-    : weekdayOrder.value.filter(day => schedule.daysOfWeek.includes(day)).map(day => weekdays[day].slice(0, 3)).join(', ')
-  return `${days}${schedule.kind === 'habit' && schedule.habitReminderMode === 'when_due' ? ' · Only when due' : ''}`
+  return 'Reminder'
 }
 
 const scheduleDetails = (schedule: ReminderSchedule): string[] => {
@@ -76,26 +67,13 @@ const scheduleDetails = (schedule: ReminderSchedule): string[] => {
 onMounted(async () => {
   await Promise.allSettled([
     reminders.fetchSchedules(),
-    habitsApi.refresh(),
-    billing.fetchStatus()
+    habitsApi.refresh()
   ])
 })
 
-watch(formKind, async (kind, previousKind) => {
+watch(formKind, (kind, previousKind) => {
   if (!editorOpen.value || editingSchedule.value || kind === previousKind) return
-  if (kind === 'custom') {
-    const allowed = await billingPaywall.admit({
-      resource: 'reminder_schedules',
-      action: 'advanced_reminder',
-      requiresPro: true,
-      onUnlocked: () => { formKind.value = kind },
-      onFree: () => { formKind.value = 'checkin' }
-    })
-    if (!allowed) { if (formKind.value === kind) formKind.value = previousKind; return }
-    if (formKind.value !== kind) return
-  }
   formHabitId.value = null
-  formTitle.value = ''
   formHabitReminderMode.value = 'selected_days'
   if (kind === 'resurfacing') {
     formTime.value = '09:00'
@@ -112,13 +90,11 @@ watch(formKind, async (kind, previousKind) => {
   }
 })
 
-async function openCreate(kind: ReminderKind = 'checkin') {
+async function openCreate(kind: EditableReminderKind = 'checkin') {
   if (kind !== 'resurfacing' && kind !== 'habit' && !await billingPaywall.admit({
     resource: 'reminder_schedules',
-    action: kind === 'custom' ? 'advanced_reminder' : 'reminder_account',
-    requiresPro: kind === 'custom',
-    onUnlocked: () => openCreate(kind),
-    onFree: kind === 'checkin' ? undefined : () => openCreate('checkin')
+    action: 'reminder_account',
+    onUnlocked: () => openCreate(kind)
   })) return
   editingSchedule.value = null
   formKind.value = kind
@@ -127,12 +103,12 @@ async function openCreate(kind: ReminderKind = 'checkin') {
   formDestination.value = kind === 'habit' ? 'habits' : 'home'
   formTime.value = kind === 'resurfacing' ? '09:00' : '20:30'
   formDays.value = [...everyDay]
-  formTitle.value = ''
   formError.value = null
   editorOpen.value = true
 }
 
 function openEdit(schedule: ReminderSchedule) {
+  if (schedule.kind === 'custom') return
   editingSchedule.value = schedule
   formKind.value = schedule.kind
   formHabitId.value = schedule.habitId ?? null
@@ -140,7 +116,6 @@ function openEdit(schedule: ReminderSchedule) {
   formTime.value = schedule.time
   formDays.value = [...schedule.daysOfWeek]
   formHabitReminderMode.value = schedule.habitReminderMode ?? 'selected_days'
-  formTitle.value = schedule.title ?? ''
   formError.value = null
   editorOpen.value = true
 }
@@ -164,7 +139,6 @@ async function saveSchedule() {
   try {
     if (editingSchedule.value) {
       await reminders.updateSchedule(editingSchedule.value.id, {
-        title: formTitle.value.trim() || null,
         destination: formDestination.value,
         time: formTime.value,
         daysOfWeek: formDays.value,
@@ -175,7 +149,6 @@ async function saveSchedule() {
       await reminders.createSchedule({
         kind: formKind.value,
         habitId: formHabitId.value,
-        title: formTitle.value.trim() || null,
         destination: formDestination.value,
         time: formTime.value,
         daysOfWeek: formDays.value,
@@ -187,8 +160,7 @@ async function saveSchedule() {
     editorOpen.value = false
   } catch (error: any) {
     const problem = billingPaywall.handleMutationError(error, {
-      action: formKind.value === 'habit' ? 'reminder_habit'
-        : ['custom'].includes(formKind.value) ? 'advanced_reminder' : 'reminder_account',
+      action: formKind.value === 'habit' ? 'reminder_habit' : 'reminder_account',
       onUnlocked: saveSchedule
     })
     formError.value = problem?.message
@@ -202,19 +174,12 @@ async function saveSchedule() {
 }
 
 async function toggleSchedule(schedule: ReminderSchedule) {
-  if (!schedule.enabled && schedule.kind === 'custom'
-    && !await billingPaywall.admit({
-      resource: 'reminder_schedules',
-      action: 'advanced_reminder',
-      requestedDelta: 0,
-      requiresPro: true
-    })) return
+  if (schedule.kind === 'custom') return
   try {
     await reminders.updateSchedule(schedule.id, { enabled: !schedule.enabled })
   } catch (error: any) {
     const problem = billingPaywall.handleMutationError(error, {
-      action: schedule.kind === 'habit' ? 'reminder_habit'
-        : ['custom'].includes(schedule.kind) ? 'advanced_reminder' : 'reminder_account',
+      action: schedule.kind === 'habit' ? 'reminder_habit' : 'reminder_account',
       onUnlocked: () => toggleSchedule(schedule)
     })
     if (problem?.code !== 'quota_exceeded') toast.add({
@@ -230,38 +195,6 @@ async function removeSchedule(schedule: ReminderSchedule) {
     await reminders.deleteSchedule(schedule.id)
   } catch (error: any) {
     toast.add({ title: 'Could not delete reminder', description: error?.data?.statusMessage || error?.message, color: 'error' })
-  }
-}
-
-async function setDeliveryOptIn(enabled: boolean) {
-  settingsSaving.value = true
-  try {
-    if (enabled && native.isNative()) {
-      const registration = await native.requestAndRegisterPushDevice()
-      if (!registration.ok) {
-        const message = registration.reason === 'permission-denied'
-          ? 'Notifications are disabled for All My Days. Allow them in system settings, then try again.'
-          : registration.message || 'This device could not register for notifications.'
-        toast.add({ title: 'Notifications are not enabled', description: message, color: 'warning' })
-        return
-      }
-    }
-    await reminders.updateSettings({ deliveryOptIn: enabled })
-  } catch (error: any) {
-    toast.add({ title: 'Could not update delivery', description: error?.data?.statusMessage || error?.message, color: 'error' })
-  } finally {
-    settingsSaving.value = false
-  }
-}
-
-async function setReactivationEnabled(enabled: boolean) {
-  settingsSaving.value = true
-  try {
-    await reminders.updateSettings({ reactivationEnabled: enabled })
-  } catch (error: any) {
-    toast.add({ title: 'Could not update return reminders', description: error?.data?.statusMessage || error?.message, color: 'error' })
-  } finally {
-    settingsSaving.value = false
   }
 }
 
@@ -281,33 +214,8 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
   <div>
     <!-- Mobile Shell Layout -->
     <div v-if="useMobileShell" class="flex flex-col gap-[22px]">
+      <slot name="device" />
       <MobileRowGroup label="Preferences">
-        <MobileSettingsControlRow
-          title="Delivery"
-          description="Schedules sync across devices. Push notifications are received on mobile apps with notification permission. Quiet hours (22:00–08:00) apply to app-initiated notifications, not habit or custom reminders."
-        >
-          <USwitch
-            :model-value="reminders.settings.value?.deliveryOptIn ?? false"
-            :disabled="settingsSaving || !reminders.settings.value"
-            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Allow scheduled reminder delivery"
-            @update:model-value="setDeliveryOptIn"
-          />
-        </MobileSettingsControlRow>
-
-        <MobileSettingsControlRow
-          title="Return reminders"
-          description="Occasional invitations on days 1, 3, 5, 7, 14 and 30 after your last visit, then they stop. Daily check-ins replace these when enabled."
-        >
-          <USwitch
-            :model-value="reminders.settings.value?.reactivationEnabled ?? false"
-            :disabled="settingsSaving || !reminders.settings.value"
-            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Allow return reminders"
-            @update:model-value="setReactivationEnabled"
-          />
-        </MobileSettingsControlRow>
-
         <MobileSettingsControlRow
           title="Photo previews"
           description="Memory notifications only. Photos may appear on your lock screen."
@@ -321,9 +229,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           />
         </MobileSettingsControlRow>
       </MobileRowGroup>
-
-      <!-- Optional Device Slot (for native mobile push setup) -->
-      <slot v-if="$slots.device" name="device" />
 
       <!-- Mobile Schedules List -->
       <section class="space-y-1.5">
@@ -443,17 +348,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           No notification schedules configured yet.
         </div>
 
-        <div class="!mt-3 grid grid-cols-2 gap-2">
-          <UButton
-            color="neutral"
-            variant="outline"
-            size="sm"
-            block
-            class="min-h-11 justify-center rounded-full text-xs font-semibold"
-            @click="openCreate('custom')"
-          >
-            Add custom
-          </UButton>
+        <div class="!mt-3">
           <UButton
             color="primary"
             variant="solid"
@@ -470,52 +365,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
     <!-- Web Desktop Layout -->
     <div v-else>
-      <!-- Allow Delivery -->
-      <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-        <div class="flex items-center gap-1.5">
-          <label class="text-sm font-medium text-highlighted">Delivery</label>
-          <UTooltip :content="{ side: 'top' }" :ui="{ content: 'h-auto min-w-0 max-w-[calc(100vw-2rem)] sm:max-w-72' }">
-            <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
-            <template #content>
-              <span class="block max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
-                Schedules sync across devices. Push notifications are received on mobile apps with notification permission. Quiet hours (22:00–08:00) apply to app-initiated notifications, not habit or custom reminders.
-              </span>
-            </template>
-          </UTooltip>
-        </div>
-        <div>
-          <USwitch
-            :model-value="reminders.settings.value?.deliveryOptIn ?? false"
-            :disabled="settingsSaving || !reminders.settings.value"
-            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Allow scheduled reminder delivery"
-            @update:model-value="setDeliveryOptIn"
-          />
-        </div>
-      </div>
-
-      <!-- Occasional Break Reminders -->
-      <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-        <div class="flex items-center gap-1.5">
-          <label class="text-sm font-medium text-highlighted">Return reminders</label>
-          <UTooltip :content="{ side: 'top' }" :ui="{ content: 'h-auto min-w-0 max-w-[calc(100vw-2rem)] sm:max-w-72' }">
-            <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
-            <template #content>
-              <span class="block whitespace-normal break-words">Occasional invitations on days 1, 3, 5, 7, 14 and 30 after your last visit, then they stop. Daily check-ins replace these when enabled.</span>
-            </template>
-          </UTooltip>
-        </div>
-        <div>
-          <USwitch
-            :model-value="reminders.settings.value?.reactivationEnabled ?? false"
-            :disabled="settingsSaving || !reminders.settings.value"
-            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Allow return reminders"
-            @update:model-value="setReactivationEnabled"
-          />
-        </div>
-      </div>
-
       <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
         <div class="flex items-center gap-1.5">
           <label class="text-sm font-medium text-highlighted">Photo previews</label>
@@ -534,11 +383,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
         </div>
       </div>
 
-      <!-- Optional Device Slot (for native mobile push setup) -->
-      <div v-if="$slots.device" class="py-4.5 border-b border-default/40">
-        <slot name="device" />
-      </div>
-
       <!-- Schedules List -->
       <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
         <div class="flex items-center gap-1.5 pt-2">
@@ -546,7 +390,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
         </div>
 
         <div class="space-y-3">
-          <div v-if="reminders.schedules.value.length" class="space-y-2">
+          <div v-if="nonHabitSchedules.length || habitSchedules.length" class="space-y-2">
             <!-- Non-habit schedules on top -->
             <div
               v-for="schedule in nonHabitSchedules"
@@ -630,13 +474,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
           <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
             <AppButton
-              tone="secondary"
-              size="sm"
-              @click="openCreate('custom')"
-            >
-              Add custom
-            </AppButton>
-            <AppButton
               size="sm"
               @click="openCreate()"
             >
@@ -661,14 +498,11 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
     >
       <template #content>
         <div class="flex flex-col">
-          <header class="flex shrink-0 items-center justify-between gap-4 border-b border-default px-5 py-4 sm:px-6 sm:py-5">
-            <div class="min-w-0">
-              <h2 class="text-xl font-semibold text-highlighted text-balance">
+          <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
+            <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">
               {{ editingSchedule ? 'Edit Reminder' : 'New Reminder' }}
-              </h2>
-              <p class="mt-1 text-sm leading-6 text-muted">Choose when and where this reminder appears.</p>
-            </div>
-            <div class="shrink-0">
+            </h2>
+            <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
               <UButton
                 :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close' : 'web-close-x'"
                 color="error"
@@ -681,107 +515,70 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             </div>
           </header>
 
-          <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6">
-            <div class="mx-auto max-w-2xl space-y-4">
-              <section class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <div class="space-y-2">
-                    <label for="reminder-kind" class="text-sm font-semibold text-highlighted">Type</label>
-                    <select
-                      id="reminder-kind"
-                      v-model="formKind"
-                      :disabled="Boolean(editingSchedule)"
-                      class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-                    >
-                      <option value="checkin">Daily check-in</option>
-                      <option value="resurfacing">Meaningful memory</option>
-                      <option value="habit">Habit</option>
-                      <optgroup label="Pro only">
-                        <option value="custom">Custom</option>
-                      </optgroup>
-                    </select>
-                  </div>
-
-                  <div v-if="formKind === 'habit'" class="space-y-2">
-                    <label for="reminder-habit" class="text-sm font-semibold text-highlighted">Habit</label>
-                    <select
-                      id="reminder-habit"
-                      v-model="formHabitId"
-                      :disabled="Boolean(editingSchedule)"
-                      class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-                    >
-                      <option :value="null" disabled>Choose a habit</option>
-                      <option v-for="habit in availableHabits" :key="habit.id" :value="habit.id">{{ habit.title }}</option>
-                    </select>
-                  </div>
-                </div>
-                <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs leading-relaxed text-muted">Custom reminders require Pro. Every active habit can have one reminder.</p>
-
-                <template v-if="formKind === 'custom'">
-                  <div class="grid gap-4 border-t border-default/60 pt-4 sm:grid-cols-2">
-                    <div class="space-y-2">
-                      <label for="reminder-label" class="text-sm font-semibold text-highlighted">Label</label>
-                      <UInput id="reminder-label" v-model="formTitle" maxlength="60" placeholder="A short private label" />
-                      <p class="text-xs leading-relaxed text-muted">The label is never included in lock-screen notification copy.</p>
-                    </div>
-                    <div class="space-y-2">
-                      <label for="reminder-destination" class="text-sm font-semibold text-highlighted">Open</label>
-                      <select
-                        id="reminder-destination"
-                        v-model="formDestination"
-                        class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-                      >
-                        <option value="home">Today</option>
-                        <option value="journal">Journal</option>
-                        <option value="habits">Habits</option>
-                        <option value="story">My Story</option>
-                      </select>
-                    </div>
-                  </div>
-                </template>
-              </section>
-
-              <section class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
-                <fieldset :disabled="saving" class="space-y-3">
-                  <legend class="text-sm font-semibold text-highlighted">Schedule</legend>
-                  <div class="flex flex-wrap items-center justify-between gap-3">
-                    <span class="text-xs text-muted">Local time</span>
-                    <ReminderTimeInput v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" />
-                  </div>
-                  <div class="flex flex-wrap gap-1.5">
-                    <button
-                      v-for="day in weekdayOrder"
-                      :key="day"
-                      type="button"
-                      class="size-9 rounded-lg text-xs font-semibold transition-colors"
-                      :class="formDays.includes(day)
-                        ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)]'
-                        : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
-                      :disabled="immutableDays"
-                      :aria-label="weekdays[day]"
-                      :aria-pressed="formDays.includes(day)"
-                      @click="toggleDay(day)"
-                    >
-                      {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
-                    </button>
-                  </div>
-                  <p v-if="immutableDays" class="text-xs leading-relaxed text-muted">This reminder runs every day.</p>
-                </fieldset>
-
-                <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
-                <div v-if="formKind === 'habit'" class="border-t border-default/60 pt-4">
-                  <HabitReminderModeControl v-model="formHabitReminderMode" :disabled="saving" />
-                </div>
-              </section>
-
-              <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
+          <div class="space-y-4 p-5">
+            <div class="space-y-1.5">
+              <label for="reminder-kind" class="text-xs font-semibold text-highlighted">Type</label>
+              <select
+                id="reminder-kind"
+                v-model="formKind"
+                :disabled="Boolean(editingSchedule)"
+                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
+              >
+                <option value="checkin">Daily check-in</option>
+                  <option value="resurfacing">Meaningful memory</option>
+                  <option value="habit">Habit</option>
+              </select>
             </div>
-          </main>
 
-          <footer class="flex shrink-0 items-center justify-end gap-2 border-t border-default px-5 py-3.5 sm:px-6">
+            <div v-if="formKind === 'habit'" class="space-y-1.5">
+              <label for="reminder-habit" class="text-xs font-semibold text-highlighted">Habit</label>
+              <select
+                id="reminder-habit"
+                v-model="formHabitId"
+                :disabled="Boolean(editingSchedule)"
+                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
+              >
+                <option :value="null" disabled>Choose a habit</option>
+                <option v-for="habit in availableHabits" :key="habit.id" :value="habit.id">{{ habit.title }}</option>
+              </select>
+            </div>
+
+            <fieldset :disabled="saving" class="space-y-2">
+              <legend class="sr-only">Reminder days and time</legend>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <span class="text-xs font-semibold text-highlighted">Days</span>
+                <ReminderTimeInput v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="day in weekdayOrder"
+                  :key="day"
+                  type="button"
+                  class="size-9 rounded-lg text-xs font-semibold transition-colors"
+                  :class="formDays.includes(day)
+                    ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)]'
+                    : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
+                  :disabled="immutableDays"
+                  :aria-label="weekdays[day]"
+                  :aria-pressed="formDays.includes(day)"
+                  @click="toggleDay(day)"
+                >
+                  {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
+                </button>
+              </div>
+              <p v-if="immutableDays" class="text-xs text-muted">This reminder runs every day.</p>
+            </fieldset>
+
+            <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
+            <HabitReminderModeControl v-if="formKind === 'habit'" v-model="formHabitReminderMode" :disabled="saving" />
+
+            <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
+          </div>
+
+          <div class="flex items-center justify-end gap-2 border-t border-default/70 px-5 py-3.5">
             <AppButton tone="secondary" size="sm" @click="editorOpen = false">Cancel</AppButton>
             <AppButton size="sm" :loading="saving" :disabled="!canSave" @click="saveSchedule">Save reminder</AppButton>
-          </footer>
+          </div>
         </div>
       </template>
     </UModal>
