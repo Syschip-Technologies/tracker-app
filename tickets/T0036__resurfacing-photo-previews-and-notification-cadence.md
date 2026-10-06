@@ -2,7 +2,7 @@
 
 Type: ui+api+native
 Created: 2026-10-06
-Status: Ready for implementation; native delivery qualification required before release.
+Status: Code implemented and focused local checks passed; signed-device and deployment privacy qualification pending before rich-media release.
 
 ## User Summary
 
@@ -53,7 +53,7 @@ Treat these as implementation decisions, not open-ended design prompts. Raise a 
 - Tap routes to the **same persisted source identity** used for the notification, not whatever Home selects later. Preserve existing signed-out continuation, owner checks, receipt replay guards and safe fallback when a source is removed. Notification receipt/image download is not a memory view; record actual view/dismissal through existing exposure owners.
 - **Explicit schedules:** eligible habit/custom/check-in occurrences retain their exact configured times. The automatic engagement cap/spacing must never suppress them. Preserve completion, due/weekday, archived/deleted and account-consent guards. Existing same-time batching may remain, but must not shift, drop or combine distinct scheduled times. Do not claim guaranteed OS arrival time.
 - **Automatic engagement:** at most one submitted resurfacing OR return notification per account-local day, and at most one per rolling 24 hours to avoid timezone/day-boundary bursts. Resurfacing takes priority if both are pending. A morning resurfacing send consumes the day's return allowance. One automatic occurrence goes to one deterministic eligible device using the existing device ordering; don't notify every phone for one memory. Preserve existing explicit-reminder device behavior.
-- Automatic notifications yield within 60 minutes before/after an eligible explicit schedule and while the user was active in the last ten minutes. Compute the forward conflict from actual schedule/eligibility, including midnight boundaries; a future empty check-in or resolved habit should not block needlessly. Skip that automatic opportunity rather than delaying the explicit reminder or building a catch-up queue. Explicit schedules don't suppress one another merely because of this spacing rule.
+- Automatic notifications yield within 60 minutes before/after an eligible explicit schedule and while the user was active in the last ten minutes. Compute the forward conflict from actual schedule/eligibility, including midnight boundaries; a future already-completed/ineligible check-in or resolved habit should not block needlessly. Preserve check-in eligibility: a blank journal day is still actionable for an opted-in check-in. Skip that automatic opportunity rather than delaying the explicit reminder or building a catch-up queue. Explicit schedules don't suppress one another merely because of this spacing rule.
 - Enforce both limits and priority at the serialized submission boundary, not only in preflight queries. Count submitted/unknown outcomes conservatively; an uncertain provider result is not permission to send another notification.
 
 ### 4. Photo previews
@@ -101,17 +101,32 @@ Treat these as implementation decisions, not open-ended design prompts. Raise a 
 
 ## Acceptance criteria
 
-- [ ] New users have check-in Off, resurfacing at 09:00 and return reminders On as preferences, photo previews Off, with no delivery before explicit master consent. Existing preferences and schedules survive migration and repeated initialization.
-- [ ] One-time day 0 and 1/3/5/7/14/30 cycles follow the exact rules above for empty and populated accounts. Reinstall/multiple devices/token refresh do not restart onboarding; real cross-platform activity resets future stages safely; after day 30 there is no automatic cycle restart.
-- [ ] Check-in suppresses redundant return reminders; missed stages never catch up. Disable/re-enable, timezone/DST changes and stale concurrent jobs cannot duplicate or resurrect a consumed stage.
-- [ ] User-set reminders at distinct chosen times survive automatic caps/spacing, including more than three eligible reminders in a day and reminders less than an hour apart. Existing due/completion/consent/lifecycle checks still apply.
-- [ ] Automatic daily/24-hour limits, morning resurfacing priority, three/week/source cooldown and activity/explicit-schedule spacing hold under concurrent cron workers and ambiguous provider responses.
-- [ ] Resurfacing selects only eligible unseen sources, uses truthful type-specific text, and opens the exact source or a safe unavailable-state fallback after account verification.
+- [x] New users have check-in Off, resurfacing at 09:00 and return reminders On as preferences, photo previews Off, with no delivery before explicit master consent. Existing preferences and schedules survive migration and repeated initialization.
+- [x] One-time day 0 and 1/3/5/7/14/30 cycles follow the exact rules above for empty and populated accounts. Reinstall/multiple devices/token refresh do not restart onboarding; real cross-platform activity resets future stages safely; after day 30 there is no automatic cycle restart.
+- [x] Check-in suppresses redundant return reminders; missed stages never catch up. Disable/re-enable, timezone/DST changes and stale concurrent jobs cannot duplicate or resurrect a consumed stage.
+- [x] User-set reminders at distinct chosen times survive automatic caps/spacing, including more than three eligible reminders in a day and reminders less than an hour apart. Existing due/completion/consent/lifecycle checks still apply.
+- [x] Automatic daily/24-hour limits, morning resurfacing priority, three/week/source cooldown and activity/explicit-schedule spacing hold under concurrent cron workers and ambiguous provider responses.
+- [x] Resurfacing selects only eligible unseen sources, uses truthful type-specific text, and opens the exact source or a safe unavailable-state fallback after account verification.
 - [ ] Preview On yields one bounded photo on compatible native devices; Off, old clients, missing/unsupported media, missing config, expired capabilities and download failures produce safe text-only behavior without duplicate pushes.
 - [ ] Cross-account, tampered, expired, revoked-device, removed-source/media and deleting-account preview requests fail. No original/private text, session credential, permanent URL or capability token enters analytics/logging.
 - [ ] iOS extension is part of the actual build and completes exactly once on success/failure/timeout; Android uses supported native image rendering. Capability is reported only by supported binaries. Existing cold-start and signed-out routing still works.
-- [ ] Migrations, reset schema, export paths/history, deletion ownership, closed analytics contracts and operational docs agree. Old installed clients remain usable and receive text fallback.
-- [ ] Focused automated checks pass and native qualification status is explicit. Rich-media rollout remains Off until signed-device evidence is recorded; passing FCM submission alone is not delivery proof.
+- [x] Migrations, reset schema, export paths/history, deletion ownership, closed analytics contracts and operational docs agree. Old installed clients remain usable and receive text fallback.
+- [x] Focused automated checks pass and native qualification status is explicit. Rich-media rollout remains Off until signed-device evidence is recorded; passing FCM submission alone is not delivery proof.
+
+## Implementation evidence and remaining qualification
+
+The checked criteria above are implementation/local-test evidence, not live deployment or observed OS delivery. Checkpoints 1–4 have reviewable code and focused evidence:
+
+- Policy/defaults/admission: account-local cadence and one-time native anchor; preserved legacy preferences; atomic automatic-only limits/priority, activity/revision fencing, and actual forward explicit-schedule eligibility. Real resume/visibility events reset inactivity without route-throttle loss.
+- Secure preview path: domain-separated expiring HMAC capabilities, exact live attachment/device/account/consent authorization, bounded private thumbnail streaming and revocation checks. Provider/config/storage failures retain a single text notification.
+- Native delivery: supported FCM image fields, embedded iOS extension/build wiring, bounded serial completion/timeout fallback, and installed-binary capabilities. Static native/plist contracts pass; both binary capability and server rich-media rollout default Off.
+- Integration: migration `0048_notification_cadence_and_photo_preferences.sql` follows pending 0047; full migration/reset guard/index parity and surviving records are verified locally. Both export paths use strict v8 and retain historical READY archives. Ownership, analytics and runbooks are updated.
+
+Verification: `pnpm -s test:notification-retention` **90/90 passed**; `pnpm -s test:account-data` **49/49 passed**. Tests include concurrent admission/activity, no-content/late-consent onboarding, timezones, completed vs actionable forward schedules, explicit reminders beyond the old cap, capability tampering/revocation and read-time opt-out, provider fallback, and real SQLite migrations/export paths. UI/native checks were deterministic; no browser formatting checks or broad build/lint/typecheck/landing gate were run.
+
+The three unchecked criteria require signed iOS/Android builds and physical-device evidence for background/terminated image display, completion/fallback, cold-start/signed-out taps, preview Off and opt-out/account switch. This Linux workspace has no Xcode/Swift build toolchain or attached qualified devices. App telemetry redacts preview capabilities, but deployment edge/access/invocation logging must also be verified to exclude full preview URLs before enabling media. These prerequisites are not satisfied by FCM acceptance or static checks.
+
+No live migration, deployment, real-user push, sync or PR was performed. Under explicit release authorization, use the runbook's pause/drain/backup and migration-before-matching-Worker ordering, then controlled synthetic-account qualification. Keep rich media Off until evidence is recorded; text-only rollback uses the separate server flag without reversing the schema.
 
 ## Proportionate verification and release
 

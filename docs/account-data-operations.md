@@ -15,9 +15,13 @@ Account deletion uses a typed email OTP. Configure the Supabase email template u
 
 Feature switches stop accepting new work only. Scheduled processing and authenticated status/download handling continue so disabling a switch cannot strand accepted jobs.
 
-### Canonical export v7 deployment (pending)
+### Canonical export v8 deployment (pending)
 
-The current source contract is [v7](account-export-v7.md); preview still serves v6 until rollout. Apply `0047_habit_reminder_due_filter.sql` once after 0046 under an HTTP/export and scheduled-producer pause, with drained executions and a backup. It preserves legacy due-only behavior by mapping those hidden weekdays to all days, advances changed schedule revisions, and resets only preparing exports through exact-identity cleanup. READY archives retain their bytes. Deploy the matching application/v7 generator before restoring gates/crons. Verify weekday filtering, schema guards, unchanged saved data/consent/READY archives, and both generation paths. Do not replay 0047 after users configure new filters. No live rollout is included in this UI implementation pass.
+The current source contract is [v8](account-export-v8.md), adding the saved photo-preview choice. Preview still serves v6; both 0047 and 0048 remain pending. Under the existing drained HTTP/export and scheduled-producer pause, apply only missing migrations in order through `0048_notification_cadence_and_photo_preferences.sql`. Preserve READY bytes and use exact-identity reset/cleanup for preparing jobs. Deploy the matching v8 generator/cadence Worker before restoring producers. Photo delivery is a separate default-off flag with signed-device qualification, not a prerequisite for plain-text pushes. Verify the full migration/reset parity, legacy consent/schedules/activity preservation, both archive-generation paths and restored original gates/crons. No live rollout is included in T0036 implementation.
+
+### Canonical export v7 prerequisite (pending)
+
+The [v7](account-export-v7.md) prerequisite changes reminder semantics. Apply `0047_habit_reminder_due_filter.sql` once after 0046 under the same pause. It preserves legacy due-only behavior by mapping hidden weekdays to all days, advances changed schedule revisions, and resets only preparing exports through exact-identity cleanup. READY archives retain their bytes. Do not replay 0047 after users configure new filters; the coordinated rollout now deploys v8 after 0048.
 
 ### Historical canonical export v6 deployment
 

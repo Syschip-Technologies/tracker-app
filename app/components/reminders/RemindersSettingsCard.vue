@@ -83,7 +83,7 @@ watch(formKind, async (kind, previousKind) => {
   formTitle.value = ''
   formHabitReminderMode.value = 'selected_days'
   if (kind === 'resurfacing') {
-    formTime.value = '20:30'
+    formTime.value = '09:00'
     formDays.value = [...everyDay]
     formDestination.value = 'home'
   } else if (kind === 'habit') {
@@ -110,7 +110,7 @@ async function openCreate(kind: ReminderKind = 'checkin') {
   formHabitId.value = null
   formHabitReminderMode.value = 'selected_days'
   formDestination.value = kind === 'habit' ? 'habits' : 'home'
-  formTime.value = '20:30'
+  formTime.value = kind === 'resurfacing' ? '09:00' : '20:30'
   formDays.value = [...everyDay]
   formTitle.value = ''
   formError.value = null
@@ -244,7 +244,18 @@ async function setReactivationEnabled(enabled: boolean) {
   try {
     await reminders.updateSettings({ reactivationEnabled: enabled })
   } catch (error: any) {
-    toast.add({ title: 'Could not update occasional reminders', description: error?.data?.statusMessage || error?.message, color: 'error' })
+    toast.add({ title: 'Could not update return reminders', description: error?.data?.statusMessage || error?.message, color: 'error' })
+  } finally {
+    settingsSaving.value = false
+  }
+}
+
+async function setPhotoPreviewsEnabled(enabled: boolean) {
+  settingsSaving.value = true
+  try {
+    await reminders.updateSettings({ photoPreviewsEnabled: enabled })
+  } catch (error: any) {
+    toast.add({ title: 'Could not update photo previews', description: error?.data?.statusMessage || error?.message, color: 'error' })
   } finally {
     settingsSaving.value = false
   }
@@ -286,9 +297,12 @@ async function setReactivationEnabled(enabled: boolean) {
     <!-- Occasional Break Reminders -->
     <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
       <div class="flex items-center gap-1.5">
-        <label class="text-sm font-medium text-highlighted">Break reminders</label>
-        <UTooltip text="At most two reminders after a break, on days three and seven. Daily check-ins stay quiet until you return." :content="{ side: 'top' }">
+        <label class="text-sm font-medium text-highlighted">Return reminders</label>
+        <UTooltip :content="{ side: 'top' }" :ui="{ content: 'h-auto min-w-0 max-w-[calc(100vw-2rem)] sm:max-w-72' }">
           <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
+          <template #content>
+            <span class="block whitespace-normal break-words">Occasional invitations on days 1, 3, 5, 7, 14 and 30 after your last visit, then they stop. Daily check-ins replace these when enabled.</span>
+          </template>
         </UTooltip>
       </div>
       <div>
@@ -296,10 +310,24 @@ async function setReactivationEnabled(enabled: boolean) {
           :model-value="reminders.settings.value?.reactivationEnabled ?? false"
           :disabled="settingsSaving || !reminders.settings.value"
           :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-          aria-label="Allow occasional reminders after a break"
+          aria-label="Allow return reminders"
           @update:model-value="setReactivationEnabled"
         />
       </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+      <div>
+        <label class="text-sm font-medium text-highlighted">Show photo previews</label>
+        <p class="mt-1 text-xs text-muted">Memory notifications only. Photos may appear on your lock screen.</p>
+      </div>
+      <USwitch
+        :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
+        :disabled="settingsSaving || !reminders.settings.value"
+        :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+        aria-label="Show photo previews in memory notifications"
+        @update:model-value="setPhotoPreviewsEnabled"
+      />
     </div>
 
     <!-- Schedules List -->

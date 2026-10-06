@@ -1,12 +1,13 @@
 import crypto from 'node:crypto';
 import { fromDate, getDayOfWeek } from '@internationalized/date';
-import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { H3Event } from 'h3';
 import { executeD1Batch, getDb } from '~~/server/db/client';
 import {
   dayMedia,
   days,
   homeResurfacingSeen,
+  accountLifecycle,
   reminderAccountSettings,
   reminderDeliveryOutbox,
   reminderSchedules,
@@ -23,7 +24,7 @@ import { isHabitReminderActionable } from '~~/lib/domain/habitReminders';
 import { isPushEligibleResurfacingCard } from '~~/lib/domain/home';
 import { semanticJournalPlainText } from '~~/lib/domain/journal';
 import {
-  MAX_DAILY_DELIVERIES_BUDGET,
+  isAutomaticNotification,
   MAX_GROUPED_HABIT_REMINDERS,
   MIN_DELIVERY_SPACING_MS,
   calculateNextDueUtc,
@@ -37,9 +38,11 @@ import {
   type ReminderOutboxPayload
 } from '~~/lib/domain/reminders';
 import { sendFcmMessage, type FcmMessage } from '~~/server/utils/fcm';
+import { reminderPreviewUrl } from '~~/server/utils/reminderMediaPreview';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '~~/server/db/repositories/reminderDelivery';
-import { nextReactivationStage, reactivationDueUtc, reactivationOccurrenceKey } from '~~/lib/domain/retention';
+import { futureReturnReminderState, scheduledReturnReminderStage, nextReactivationStage,
+  reactivationDueUtc, RETURN_REMINDER_TIME, reactivationOccurrenceKey, type ReactivationStage } from '~~/lib/domain/retention';
 import { enqueueBillingAnalytics } from '~~/server/db/repositories/billingAnalytics';
 import { hasRecentRetentionSourceExposure } from '~~/server/db/repositories/retentionActivity';
 
@@ -289,13 +292,6 @@ async function evaluateSchedule(schedule: ScheduleRow, now: Date, expectedResurf
     return { eligible: false, code: 'pro_required' };
   }
   const date = localDateKey(now, current.timezone);
-  if (current.kind === 'checkin' || current.kind === 'resurfacing') {
-    const inactive = await getDb().select({ nextDueUtc: retentionActivityState.nextDueUtc, completedStage: retentionActivityState.completedStage })
-      .from(retentionActivityState).where(eq(retentionActivityState.userId, current.userId)).get();
-    if (inactive && (inactive.completedStage >= 3 || (inactive.nextDueUtc && inactive.nextDueUtc <= now.toISOString()))) {
-      return { eligible: false, code: 'quiet_after_break' };
-    }
-  }
   if (current.kind === 'checkin') return await checkinEligible(current.userId, date, now);
   if (current.kind === 'habit') return (await evaluateHabitGroup([current], now))[0]!;
   if (current.kind === 'resurfacing') return await resurfacingEligible(current, date, expectedResurfacingKey);
@@ -365,7 +361,8 @@ async function enqueueOccurrence(
     resurfacingKey: evaluation.resurfacingKey ?? null,
     sourceIdentity: schedules.length === 1 ? evaluation.sourceIdentity ?? null : null,
     categoryRef: null,
-    activityGeneration: null
+    activityGeneration: null,
+    reactivationStage: null
   };
   reminderOutboxPayloadSchema.parse(payload);
   const key = occurrenceKey(schedules, localDate);
@@ -526,123 +523,83 @@ async function enqueueDueReminders(now: Date) {
 
 async function enqueueDueReactivations(now: Date) {
   const rows = await getDb().select().from(retentionActivityState)
-    .where(and(sql`${retentionActivityState.nextDueUtc} IS NOT NULL`, lte(retentionActivityState.nextDueUtc, now.toISOString())))
+    .where(and(sql`${retentionActivityState.nextDueUtc} IS NOT NULL`, lte(retentionActivityState.nextDueUtc, now.toISOString()),
+      sql`NOT EXISTS (SELECT 1 FROM account_lifecycle a WHERE a.user_id=${retentionActivityState.userId} AND a.state!='active')`))
     .orderBy(asc(retentionActivityState.nextDueUtc)).limit(DUE_BATCH_LIMIT).all();
   let enqueued = 0;
   let suppressed = 0;
   for (const row of rows) {
     try {
-    const settings = await getDb().select().from(reminderAccountSettings)
-      .where(eq(reminderAccountSettings.userId, row.userId)).get();
-    const timezone = settings?.timezone ?? 'UTC';
-    const scheduledStage = row.completedStage < 3 ? 3 : 7;
-    const stage = nextReactivationStage({
-      baselineLocalDate: localDateKey(new Date(row.baselineAt), timezone),
-      todayLocalDate: localDateKey(now, timezone),
-      completedStage: row.completedStage as 0 | 3 | 7
-    });
-    const completedStage = stage ?? scheduledStage;
-    const checkin = await getDb().select({ time: reminderSchedules.time }).from(reminderSchedules)
-      .where(and(eq(reminderSchedules.userId, row.userId), eq(reminderSchedules.kind, 'checkin'))).limit(1).get();
-    const time = checkin?.time ?? '20:30';
-    const nextDue = completedStage === 3
-      ? reactivationDueUtc(new Date(row.baselineAt), timezone, time, 7)
-      : null;
-    const advance = getDb().update(retentionActivityState).set({
-      completedStage,
-      nextDueUtc: nextDue,
-      updatedAt: now.toISOString()
-    }).where(and(
-      eq(retentionActivityState.userId, row.userId),
-      eq(retentionActivityState.cycleGeneration, row.cycleGeneration),
-      eq(retentionActivityState.completedStage, row.completedStage),
-      eq(retentionActivityState.nextDueUtc, row.nextDueUtc!)
-    )).toSQL();
-    const stageDueUtc = stage ? reactivationDueUtc(new Date(row.baselineAt), timezone, time, stage) : row.nextDueUtc!;
-    const dueMs = Date.parse(stageDueUtc);
-    const localNow = fromDate(now, timezone);
-    if (!settings?.deliveryOptIn || !settings.reactivationEnabled || !row.lastActionAt
-      || isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)
-      || !stage || !Number.isFinite(dueMs) || now.getTime() < dueMs || now.getTime() - dueMs > MAX_STALE_MS) {
-      await executeD1Batch([advance]);
-      suppressed += 1;
-      continue;
-    }
-    const devices = compatibleDevices(await listEnabledPushDeviceTokens(row.userId), 'reactivation');
-    const target = devices[0];
-    if (!target) {
-      await executeD1Batch([advance]);
-      suppressed += 1;
-      continue;
-    }
-    let destination: ReminderOutboxPayload['destination'] = 'home';
-    let targetDate = localDateKey(now, settings.timezone);
-    let resurfacingKey: string | null = null;
-    let sourceKind: ReminderOutboxPayload['sourceKind'] = null;
-    let opaqueRecordId: string | null = null;
-    let sourceIdentity: string | null = null;
-    const memorySchedule = await getDb().select().from(reminderSchedules).where(and(
-      eq(reminderSchedules.userId, row.userId), eq(reminderSchedules.kind, 'resurfacing'), eq(reminderSchedules.enabled, 1)
-    )).limit(1).get();
-    if (memorySchedule) {
-      const memory = await resurfacingEligible(memorySchedule, targetDate).catch(() => ({ eligible: false } as Evaluation));
-      if (memory.eligible) {
-        destination = reminderDestinationForSource(
-          memory.sourceKind ?? null,
-          memorySchedule.destination as ReminderOutboxPayload['destination']
-        );
-        targetDate = memory.targetDate ?? targetDate;
-        resurfacingKey = memory.resurfacingKey ?? null;
-        sourceKind = memory.sourceKind ?? null;
-        opaqueRecordId = memory.opaqueRecordId ?? null;
-        sourceIdentity = memory.sourceIdentity ?? null;
+      const settings = await getDb().select().from(reminderAccountSettings)
+        .where(eq(reminderAccountSettings.userId, row.userId)).get();
+      const timezone = settings?.timezone ?? 'UTC';
+      const scheduledStage = row.policyVersion === 1 ? scheduledReturnReminderStage(row, timezone) : null;
+      const todayStage = row.policyVersion === 1 ? nextReactivationStage({
+        baselineLocalDate: localDateKey(new Date(row.baselineAt), timezone),
+        todayLocalDate: localDateKey(now, timezone), completedStage: row.completedStage as ReactivationStage
+      }) : null;
+      const todayDue = todayStage === null ? null : reactivationDueUtc(new Date(row.baselineAt), timezone, RETURN_REMINDER_TIME, todayStage);
+      const dayZeroToday = scheduledStage === 0 && row.firstNativeSeenAt
+        && localDateKey(new Date(row.firstNativeSeenAt), timezone) === localDateKey(now, timezone);
+      const stage = dayZeroToday ? 0 : todayDue && todayDue <= now.toISOString() ? todayStage : scheduledStage;
+      const stageDueUtc = stage !== null && stage > 0
+        ? reactivationDueUtc(new Date(row.baselineAt), timezone, RETURN_REMINDER_TIME, stage) : row.nextDueUtc!;
+      const clock = stage === 0 ? { ...row, dayZeroHandledAt: now.toISOString() }
+        : { ...row, completedStage: stage ?? row.completedStage };
+      const future = futureReturnReminderState(clock, timezone, now);
+      const advance = getDb().update(retentionActivityState).set({ ...future, policyVersion: 1, updatedAt: now.toISOString() })
+        .where(and(eq(retentionActivityState.userId, row.userId),
+          eq(retentionActivityState.cycleGeneration, row.cycleGeneration),
+          eq(retentionActivityState.completedStage, row.completedStage),
+          eq(retentionActivityState.nextDueUtc, row.nextDueUtc!))).toSQL();
+      const dueMs = Date.parse(stageDueUtc);
+      const localNow = fromDate(now, timezone);
+      const checkin = await getDb().select({ id: reminderSchedules.id }).from(reminderSchedules)
+        .where(and(eq(reminderSchedules.userId, row.userId), eq(reminderSchedules.kind, 'checkin'), eq(reminderSchedules.enabled, 1))).limit(1).get();
+      const dayZeroActive = stage === 0 && (!row.firstNativeSeenAt
+        || Boolean(row.lastActionAt && row.lastActionAt >= row.firstNativeSeenAt)
+        || now.getTime() - Date.parse(row.lastForegroundAt ?? row.firstNativeSeenAt) < 2 * 60 * 60_000);
+      if (!settings?.deliveryOptIn || !settings.reactivationEnabled || checkin || stage === null || dayZeroActive
+        || isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)
+        || !Number.isFinite(dueMs) || now.getTime() < dueMs || now.getTime() - dueMs > MAX_STALE_MS
+        || localDateKey(new Date(dueMs), timezone) !== localDateKey(now, timezone)) {
+        await executeD1Batch([advance]);
+        suppressed += 1;
+        continue;
       }
-    }
-    const collision = await getDb().select({ id: reminderDeliveryOutbox.id }).from(reminderDeliveryOutbox).where(and(
-      eq(reminderDeliveryOutbox.userId, row.userId), eq(reminderDeliveryOutbox.localDay, localDateKey(now, settings.timezone)),
-      resurfacingKey ? eq(reminderDeliveryOutbox.resurfacingKey, resurfacingKey) : undefined,
-      sql`${reminderDeliveryOutbox.status} IN ('pending','processing','accepted','delivered','unknown')`
-    )).limit(1).get();
-    if (collision && resurfacingKey) {
-      await executeD1Batch([advance]);
-      suppressed += 1;
-      continue;
-    }
-    const occurrenceId = crypto.randomUUID();
-    const payload: ReminderOutboxPayload = {
-      version: 2, kind: 'reactivation', destination,
-      localDate: localDateKey(now, settings.timezone), targetDate, sourceKind, opaqueRecordId,
-      occurrenceId, scheduleRefs: [], memberIdentities: [], resurfacingKey,
-      sourceIdentity,
-      categoryRef: 'reactivation', activityGeneration: row.cycleGeneration
-    };
-    reminderOutboxPayloadSchema.parse(payload);
-    const insert = getDb().insert(reminderDeliveryOutbox).values({
-      id: occurrenceId,
-      occurrenceKey: reactivationOccurrenceKey(row.userId, row.cycleGeneration, stage),
-      scheduleId: null, scheduleRevision: null, userId: row.userId, kind: 'reactivation',
-      localDay: payload.localDate, resurfacingKey, categoryRef: 'reactivation', activityGeneration: row.cycleGeneration,
-      dueUtc: stageDueUtc, expiresAt: new Date(dueMs + MAX_STALE_MS).toISOString(),
-      targetDeviceId: target.deviceId, status: 'pending', nextAttemptAt: now.toISOString(),
-      payload: JSON.stringify(payload), createdAt: now.toISOString(), updatedAt: now.toISOString()
-    }).onConflictDoNothing().toSQL();
-    await executeD1Batch([insert, advance]);
-    const key = reactivationOccurrenceKey(row.userId, row.cycleGeneration, stage);
-    const stored = await getDb().select({ id: reminderDeliveryOutbox.id }).from(reminderDeliveryOutbox)
-      .where(eq(reminderDeliveryOutbox.occurrenceKey, key)).get();
-    if (stored?.id === occurrenceId) {
+      const target = compatibleDevices(await listEnabledPushDeviceTokens(row.userId), 'reactivation')[0];
+      if (!target) {
+        await executeD1Batch([advance]);
+        suppressed += 1;
+        continue;
+      }
+      const occurrenceId = crypto.randomUUID();
+      const localDate = localDateKey(now, timezone);
+      const key = reactivationOccurrenceKey(row.userId, row.cycleGeneration, stage);
+      const payload: ReminderOutboxPayload = {
+        version: 2, kind: 'reactivation', destination: 'home', localDate, targetDate: localDate,
+        sourceKind: null, opaqueRecordId: null, occurrenceId, scheduleRefs: [], memberIdentities: [],
+        resurfacingKey: null, sourceIdentity: null, categoryRef: 'reactivation', activityGeneration: row.cycleGeneration,
+        reactivationStage: stage
+      };
+      reminderOutboxPayloadSchema.parse(payload);
+      const insert = getDb().insert(reminderDeliveryOutbox).values({
+        id: occurrenceId, occurrenceKey: key, scheduleId: null, scheduleRevision: null, userId: row.userId,
+        kind: 'reactivation', localDay: localDate, resurfacingKey: null, categoryRef: 'reactivation', activityGeneration: row.cycleGeneration,
+        dueUtc: stageDueUtc, expiresAt: new Date(dueMs + MAX_STALE_MS).toISOString(), targetDeviceId: target.deviceId,
+        status: 'pending', nextAttemptAt: now.toISOString(), payload: JSON.stringify(payload), createdAt: now.toISOString(), updatedAt: now.toISOString()
+      }).onConflictDoNothing().toSQL();
+      await executeD1Batch([insert, advance]);
+      const stored = await getDb().select({ id: reminderDeliveryOutbox.id }).from(reminderDeliveryOutbox)
+        .where(eq(reminderDeliveryOutbox.occurrenceKey, key)).get();
+      if (stored?.id !== occurrenceId) continue;
       await enqueueBillingAnalytics(row.userId, 'notification_queued', `notification-queued:${occurrenceId}`, {
-        category: 'reactivation', stage: String(stage), source_kind: sourceKind ?? undefined,
-        occurrence_id: occurrenceId
+        category: 'reactivation', stage: String(stage), occurrence_id: occurrenceId
       }).catch(() => undefined);
       enqueued += 1;
-    }
     } catch {
       suppressed += 1;
-      console.warn('[reminders] isolated reactivation evaluation failure', {
-        generation: row.cycleGeneration,
-        code: 'evaluation_failed'
-      });
+      console.warn('[reminders] isolated reactivation evaluation failure', { generation: row.cycleGeneration, code: 'evaluation_failed' });
     }
   }
   return { evaluated: rows.length, enqueued, suppressed };
@@ -730,74 +687,44 @@ async function currentScheduleRefs(payload: ReminderOutboxPayload) {
 async function reactivationPayloadEligible(row: OutboxRow, payload: ReminderOutboxPayload, now: Date) {
   const state = await getDb().select().from(retentionActivityState).where(eq(retentionActivityState.userId, row.userId)).get();
   const settings = await getDb().select().from(reminderAccountSettings).where(eq(reminderAccountSettings.userId, row.userId)).get();
-  if (!state || state.cycleGeneration !== payload.activityGeneration || !settings?.reactivationEnabled) return false;
+  if (!state || state.cycleGeneration !== payload.activityGeneration || !settings?.reactivationEnabled || payload.resurfacingKey) return false;
+  const checkin = await getDb().select({ id: reminderSchedules.id }).from(reminderSchedules)
+    .where(and(eq(reminderSchedules.userId, row.userId), eq(reminderSchedules.kind, 'checkin'), eq(reminderSchedules.enabled, 1))).limit(1).get();
+  if (checkin) return false;
+  if (payload.reactivationStage === 0 && (!state.firstNativeSeenAt
+    || Boolean(state.lastActionAt && state.lastActionAt >= state.firstNativeSeenAt)
+    || now.getTime() - Date.parse(state.lastForegroundAt ?? state.firstNativeSeenAt) < 2 * 60 * 60_000)) return false;
   const localNow = fromDate(now, settings.timezone);
-  if (isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) return false;
-  if (payload.resurfacingKey) {
-    const schedule = await getDb().select().from(reminderSchedules).where(and(
-      eq(reminderSchedules.userId, row.userId),
-      eq(reminderSchedules.kind, 'resurfacing'),
-      eq(reminderSchedules.enabled, 1)
-    )).limit(1).get();
-    if (!schedule) return false;
-    // Reactivation replaces automatic memories during a break; source policy
-    // still applies, but the automatic category's inactivity pause does not.
-    const memory = await resurfacingEligible(schedule, payload.localDate, payload.resurfacingKey);
-    return memory.eligible
-      && memory.sourceIdentity === payload.sourceIdentity
-      && memory.sourceKind === payload.sourceKind;
-  }
-  return true;
+  return !isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`);
 }
 
-async function winsConcurrentBudget(row: OutboxRow, now: Date) {
-  const contenders = await getDb().select({ id: reminderDeliveryOutbox.id })
-    .from(reminderDeliveryOutbox)
-    .where(and(
-      eq(reminderDeliveryOutbox.userId, row.userId),
-      eq(reminderDeliveryOutbox.localDay, row.localDay),
-      sql`${reminderDeliveryOutbox.status} IN ('pending','processing')`,
-      sql`${reminderDeliveryOutbox.submittedAt} IS NULL`,
-      lte(reminderDeliveryOutbox.nextAttemptAt, now.toISOString()),
-      lte(reminderDeliveryOutbox.dueUtc, now.toISOString()),
-      gt(reminderDeliveryOutbox.expiresAt, now.toISOString())
-    ))
-    .orderBy(sql`CASE
-      WHEN ${reminderDeliveryOutbox.kind} IN ('habit','custom') THEN 0
-      WHEN ${reminderDeliveryOutbox.kind}='checkin' THEN 1
-      WHEN ${reminderDeliveryOutbox.kind}='resurfacing' THEN 2
-      ELSE 3 END`, asc(reminderDeliveryOutbox.createdAt), asc(reminderDeliveryOutbox.id))
-    .limit(1).get();
-  return contenders?.id === row.id;
-}
-
-async function budgetAllows(row: OutboxRow, now: Date) {
-  if (!await winsConcurrentBudget(row, now)) return { allowed: false, code: 'concurrent_priority' };
-  if (row.kind === 'resurfacing') {
-    const userDefined = await getDb().select({ id: reminderDeliveryOutbox.id }).from(reminderDeliveryOutbox)
-      .where(and(
-        eq(reminderDeliveryOutbox.userId, row.userId),
-        eq(reminderDeliveryOutbox.localDay, row.localDay),
-        sql`${reminderDeliveryOutbox.kind} != 'resurfacing'`,
-        sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
-        lte(reminderDeliveryOutbox.dueUtc, now.toISOString())
-      )).limit(1).get();
-    if (userDefined) return { allowed: false, code: 'user_schedule_priority' };
+async function budgetAllows(row: OutboxRow, now: Date): Promise<{ allowed: boolean; code: string | null; contentRevision?: number }> {
+  if (!isAutomaticNotification(row.kind)) return { allowed: true, code: null };
+  const lifecycle = await getDb().select({ revision: accountLifecycle.contentRevision }).from(accountLifecycle)
+    .where(eq(accountLifecycle.userId, row.userId)).get();
+  const contentRevision = lifecycle?.revision ?? 0;
+  const recent = await getDb().select({ foreground: retentionActivityState.lastForegroundAt }).from(retentionActivityState)
+    .where(eq(retentionActivityState.userId, row.userId)).get();
+  if (recent?.foreground && now.getTime() - Date.parse(recent.foreground) < 10 * 60_000) {
+    return { allowed: false, code: 'today_recently_active' };
   }
-  const aggregate = await getDb().select({
-    count: sql<number>`count(*)`,
-    lastDeliveredAt: sql<string | null>`max(${reminderDeliveryOutbox.submittedAt})`
-  }).from(reminderDeliveryOutbox).where(and(
-    eq(reminderDeliveryOutbox.userId, row.userId),
-    eq(reminderDeliveryOutbox.localDay, row.localDay),
-    sql`${reminderDeliveryOutbox.submittedAt} IS NOT NULL`
-  )).get();
-  if ((aggregate?.count ?? 0) >= MAX_DAILY_DELIVERIES_BUDGET) return { allowed: false, code: 'daily_budget' };
-  if (aggregate?.lastDeliveredAt
-    && now.getTime() - Date.parse(aggregate.lastDeliveredAt) < MIN_DELIVERY_SPACING_MS) {
-    return { allowed: false, code: 'delivery_spacing' };
+  const windowStart = new Date(now.getTime() - MIN_DELIVERY_SPACING_MS).toISOString();
+  const windowEnd = new Date(now.getTime() + MIN_DELIVERY_SPACING_MS).toISOString();
+  const explicit = await getDb().select().from(reminderSchedules).where(and(
+    eq(reminderSchedules.userId, row.userId), eq(reminderSchedules.enabled, 1),
+    sql`${reminderSchedules.kind} IN ('habit','custom','checkin')`,
+    gte(reminderSchedules.nextDueUtc, windowStart), lte(reminderSchedules.nextDueUtc, windowEnd)
+  )).all();
+  for (const schedules of groupDueSchedules(explicit)) {
+    const due = new Date(schedules[0]!.nextDueUtc);
+    const eligible = schedules[0]!.kind === 'habit'
+      ? (await evaluateHabitGroup(schedules, due)).some(value => value.eligible)
+      : (await evaluateSchedule(schedules[0]!, due)).eligible;
+    if (eligible) {
+      return { allowed: false, code: 'user_schedule_priority' };
+    }
   }
-  return { allowed: true, code: null };
+  return { allowed: true, code: null, contentRevision };
 }
 
 function privacySafeMessage(row: OutboxRow, payload: ReminderOutboxPayload, token: string, now: Date): FcmMessage {
@@ -805,10 +732,11 @@ function privacySafeMessage(row: OutboxRow, payload: ReminderOutboxPayload, toke
   const bodies: Record<ReminderOutboxPayload['kind'], string> = {
     checkin: 'A moment to check in with your day.',
     habit: 'A reminder you set is ready.',
-    resurfacing: 'A memory from your journey is ready.',
-    reactivation: payload.resurfacingKey
-        ? 'A memory is here when you want to revisit it.'
-        : 'Pick up your day whenever you are ready.',
+    resurfacing: payload.sourceKind === 'journal-day' ? 'A day worth revisiting.'
+      : payload.sourceKind === 'media-day' ? 'A photo memory to look back on.'
+      : payload.sourceKind === 'habit-milestone' ? 'A milestone from your habit journey.' : 'A moment from your story.',
+    reactivation: payload.reactivationStage === 0 ? 'Save a thought or memory.'
+      : 'Save a thought, add a memory, or check in on a habit.',
     custom: 'A reminder you set is ready.'
   };
   const remainingSeconds = Math.max(0, Math.floor((Date.parse(row.expiresAt) - now.getTime()) / 1000));
@@ -888,7 +816,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
     return 'suppressed';
   }
   const candidates = [devices[targetIndex]!, ...devices.filter((_, index) => index !== targetIndex)];
-  if (!await reserveReminderSubmission(row.id, row.leaseToken!, now)) {
+  if (!await reserveReminderSubmission(row.id, row.leaseToken!, now, budget.contentRevision)) {
     await finishOutbox(row, 'suppressed', 'submission_budget_or_lease', now);
     return 'suppressed';
   }
@@ -937,7 +865,16 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       await getDb().update(reminderDeliveryOutbox).set({ payload: JSON.stringify(payload), updatedAt: now.toISOString() })
         .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();
     }
-    const sent = await reminderSender(undefined, privacySafeMessage(row, payload, device.fcmToken, now));
+    await getDb().update(reminderDeliveryOutbox).set({ targetDeviceId: device.deviceId })
+      .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();
+    const message = privacySafeMessage(row, payload, device.fcmToken, now);
+    const preview = await reminderPreviewUrl(row.id, device, now).catch(() => null);
+    if (preview) {
+      message.android!.notification = { image: preview };
+      message.apns!.fcm_options = { image: preview };
+      message.apns!.payload!.aps!['mutable-content'] = 1;
+    }
+    const sent = await reminderSender(undefined, message);
     if (sent.ok) {
       await getDb().update(reminderDeliveryOutbox).set({ targetDeviceId: device.deviceId })
         .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();

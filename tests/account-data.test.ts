@@ -410,8 +410,8 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
         VALUES ('plan-1','u1','Someday',NULL,'planned',NULL,NULL,?,?)`, args: [now, now]
     });
     await client.execute({
-      sql: `INSERT INTO reminder_account_settings(user_id,delivery_opt_in,timezone,created_at,updated_at)
-        VALUES ('u1',1,'Asia/Kolkata',?,?)`, args: [now, now]
+      sql: `INSERT INTO reminder_account_settings(user_id,delivery_opt_in,timezone,photo_previews_enabled,created_at,updated_at)
+        VALUES ('u1',1,'Asia/Kolkata',1,?,?)`, args: [now, now]
     });
     await client.execute({
       sql: `INSERT INTO reminder_schedules(id,user_id,kind,title,destination,time,days_of_week,timezone,enabled,
@@ -457,6 +457,7 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(text.includes('private-acquisition-code'), false);
     assert.equal(data.privacy!.optionalUsageAnalytics.state, 'denied');
     assert.equal('contextualOfferState' in data.settings.reminders.account!, false);
+    assert.equal(data.settings.reminders.account!.photoPreviewsEnabled, true);
     let cursor: AccountExportDataCursor | null = { section: 'header' };
     let resumedText = '';
     while (cursor) {

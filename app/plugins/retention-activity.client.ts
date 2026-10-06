@@ -12,25 +12,25 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   const activeUserId = () => String((user.value as { id?: string; sub?: string } | null)?.id
     || (user.value as { id?: string; sub?: string } | null)?.sub || '')
-  const report = () => {
+  const report = (realForeground = false) => {
     if (disposed || !nativeActive || document.visibilityState !== 'visible' || !activeUserId()) return
     const now = Date.now()
     const todaySurface = router.currentRoute.value.path === '/app'
-    if (now - lastReportAt < REPORT_INTERVAL_MS
+    if (!realForeground && now - lastReportAt < REPORT_INTERVAL_MS
       && (!todaySurface || now - lastTodayReportAt < REPORT_INTERVAL_MS)) return
     lastReportAt = now
     if (todaySurface) lastTodayReportAt = now
     const owner = activeUserId()
     void api.fetchApi('/api/retention/activity', {
       method: 'POST',
-      body: { surface: todaySurface ? 'today' : 'other' }
+      body: { surface: todaySurface ? 'today' : 'other', nativeForeground: isCapacitorNativeRuntime() }
     }).catch(() => {
       if (activeUserId() !== owner || lastReportAt !== now) return
       lastReportAt = 0
       if (todaySurface) lastTodayReportAt = 0
     })
   }
-  const onVisibility = () => { if (document.visibilityState === 'visible') report() }
+  const onVisibility = () => { if (document.visibilityState === 'visible') report(true) }
   document.addEventListener('visibilitychange', onVisibility)
   const stopRoute = router.afterEach(() => report())
   const stopUser = watch(activeUserId, () => { lastReportAt = 0; lastTodayReportAt = 0; report() })
@@ -41,7 +41,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       const { App } = await import('@capacitor/app')
       const handle = await App.addListener('appStateChange', ({ isActive }) => {
         nativeActive = isActive
-        if (isActive) report()
+        if (isActive) report(true)
       })
       if (disposed) await handle.remove()
       else nativeHandle = handle

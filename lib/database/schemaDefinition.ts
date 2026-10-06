@@ -682,7 +682,7 @@ export const expectedSchema = {
     )`
   },
   reminder_account_settings: {
-    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state'],
+    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state', 'photo_previews_enabled', 'notification_defaults_version'],
     createSql: `CREATE TABLE reminder_account_settings (
       user_id TEXT PRIMARY KEY NOT NULL,
       delivery_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (delivery_opt_in IN (0,1)),
@@ -691,7 +691,9 @@ export const expectedSchema = {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
-      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed'))
+      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed')),
+      photo_previews_enabled INTEGER NOT NULL DEFAULT 0 CHECK (photo_previews_enabled IN (0,1)),
+      notification_defaults_version INTEGER NOT NULL DEFAULT 0 CHECK (notification_defaults_version IN (0,1))
     )`
   },
   reminder_schedules: {
@@ -760,12 +762,14 @@ export const expectedSchema = {
     )`
   },
   retention_activity_state: {
-    columns: ['user_id','last_foreground_at','last_today_foreground_at','last_action_at','baseline_at','cycle_generation','completed_stage','next_due_utc','created_at','updated_at'],
+    columns: ['user_id','last_foreground_at','last_today_foreground_at','last_action_at','baseline_at','cycle_generation','completed_stage','next_due_utc','created_at','updated_at','first_native_seen_at','day_zero_handled_at','policy_version'],
     createSql: `CREATE TABLE retention_activity_state (
       user_id TEXT PRIMARY KEY NOT NULL, last_foreground_at TEXT, last_today_foreground_at TEXT, last_action_at TEXT,
       baseline_at TEXT NOT NULL, cycle_generation INTEGER NOT NULL DEFAULT 1 CHECK (cycle_generation > 0),
-      completed_stage INTEGER NOT NULL DEFAULT 0 CHECK (completed_stage IN (0,3,7)), next_due_utc TEXT,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      completed_stage INTEGER NOT NULL DEFAULT 0 CHECK (completed_stage IN (0,1,3,5,7,14,30)), next_due_utc TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      first_native_seen_at TEXT, day_zero_handled_at TEXT,
+      policy_version INTEGER NOT NULL DEFAULT 1 CHECK (policy_version IN (0,1))
     )`
   },
   retention_activity_intents: {
@@ -950,7 +954,7 @@ export const expectedSchema = {
     columns: [
       'user_id', 'device_id', 'fcm_token', 'platform', 'provider',
       'app_version', 'enabled', 'created_at', 'updated_at',
-      'last_seen_at', 'revoked_at', 'routing_version'
+      'last_seen_at', 'revoked_at', 'routing_version', 'notification_media_version'
     ],
     createSql: `CREATE TABLE push_device_tokens (
       user_id TEXT NOT NULL,
@@ -965,6 +969,7 @@ export const expectedSchema = {
       last_seen_at TEXT NOT NULL,
       revoked_at TEXT,
       routing_version INTEGER NOT NULL DEFAULT 1 CHECK (routing_version BETWEEN 1 AND 10),
+      notification_media_version INTEGER NOT NULL DEFAULT 0 CHECK (notification_media_version IN (0,1)),
       PRIMARY KEY (user_id, device_id)
     )`
   }
@@ -1264,9 +1269,12 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_outbox_resurfacing_once ON reminder_delivery_outbox(user_id, resurfacing_key) WHERE resurfacing_key IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_occurrence_owner ON reminder_delivery_outbox(user_id, id)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_due ON retention_activity_state(next_due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_activity_policy ON retention_activity_state(policy_version,next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_intents_due ON retention_activity_intents(next_attempt_at,lease_expires_at,created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_recent ON retention_source_exposures(user_id, exposed_on)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_cleanup ON retention_source_exposures(exposed_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_push_device_tokens_user_enabled ON push_device_tokens(user_id,enabled)`,
+  `CREATE INDEX IF NOT EXISTS idx_push_device_tokens_token ON push_device_tokens(fcm_token)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_date ON home_resurfacing_suppressions(user_id,for_date)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_source ON home_resurfacing_suppressions(user_id,source_kind,source_id)`,
 
