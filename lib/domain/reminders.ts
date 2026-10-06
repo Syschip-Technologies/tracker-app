@@ -89,10 +89,10 @@ export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
 
 export type HabitNotificationPrompt = 'practice' | 'due' | 'progress' | 'report';
 
-/** Lock-screen copy never includes saved text, private labels, or progress counts. */
+/** Habit names are intentional previews; other saved text and progress counts stay private. */
 export function reminderNotificationBody(
   payload: Pick<ReminderOutboxPayload, 'kind' | 'sourceKind' | 'destination' | 'reactivationStage'>,
-  context: { habitPrompts?: HabitNotificationPrompt[]; localHour?: number } = {}
+  context: { habitPrompts?: HabitNotificationPrompt[]; habitNames?: string[]; localHour?: number } = {}
 ): string {
   switch (payload.kind) {
     case 'checkin':
@@ -101,12 +101,21 @@ export function reminderNotificationBody(
         : 'How was your day? Save a thought or check in on your habits.';
     case 'habit': {
       const prompts = context.habitPrompts ?? [];
+      const names = (context.habitNames ?? []).map(name => {
+        const normalized = name.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+        const characters = Array.from(normalized);
+        return characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : normalized;
+      }).filter(Boolean);
+      if (prompts.length > 1 && names.length) {
+        return `Habit reminders: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ', and more' : ''}. Open your habits to log an update.`;
+      }
       if (prompts.length !== 1) return 'Time to check in on your habits. Open your reminders to log an update.';
+      const habit = names[0] ? `“${names[0]}”` : 'your habit';
       switch (prompts[0]) {
-        case 'report': return 'Time to log your habit. Record how today went.';
-        case 'progress': return 'Time for your habit. Log your progress when you’re ready.';
-        case 'due': return 'Your habit is due today. Open it to log an update.';
-        case 'practice': return 'Time for your habit. Take a small step toward your goal.';
+        case 'report': return `Time to log ${habit}. Record how today went.`;
+        case 'progress': return `Time for ${habit}. Log your progress when you’re ready.`;
+        case 'due': return `${names[0] ? habit : 'Your habit'} is due today. Open it to log an update.`;
+        case 'practice': return `Time for ${habit}. Take a small step toward your goal.`;
       }
       return 'Time to check in on your habit. Open it to log an update.';
     }
