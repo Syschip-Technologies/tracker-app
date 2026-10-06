@@ -56,7 +56,7 @@ export const reminderAccountSettingsSchema = z.object({
   timezone: z.string().min(1),
   legacyMigratedAt: z.string().nullable(),
   reactivationEnabled: z.boolean().default(false),
-  photoPreviewsEnabled: z.boolean().default(false),
+  photoPreviewsEnabled: z.boolean().default(true),
   contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']).default('unseen')
 });
 export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
