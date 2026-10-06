@@ -3,6 +3,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
+  accountLifecycle,
   habits,
   reminderAccountSettings,
   reminderDeliveryOutbox,
@@ -285,17 +286,15 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
         calculateNextDueUtc(time, [...EVERY_DAY], timezone), now, now, userId, userId]
     });
   }
-  if (!legacy.present) {
-    statements.push({
-      sql: `INSERT INTO reminder_schedules
-        (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
-        SELECT ?,?,'resurfacing','home','09:00',?,?,1,1,?,?,?
-        WHERE NOT EXISTS (SELECT 1 FROM reminder_account_settings WHERE user_id=?)
-          AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind='resurfacing')`,
-      params: [crypto.randomUUID(), userId, JSON.stringify(EVERY_DAY), timezone,
-        calculateNextDueUtc('09:00', [...EVERY_DAY], timezone), now, now, userId, userId]
-    });
-  }
+  statements.push({
+    sql: `INSERT INTO reminder_schedules
+      (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+      SELECT ?,?,'resurfacing','home','09:00',?,?,1,1,?,?,?
+      WHERE NOT EXISTS (SELECT 1 FROM reminder_account_settings WHERE user_id=?)
+        AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind='resurfacing')`,
+    params: [crypto.randomUUID(), userId, JSON.stringify(EVERY_DAY), timezone,
+      calculateNextDueUtc('09:00', [...EVERY_DAY], timezone), now, now, userId, userId]
+  });
   await executeD1Batch([...statements, settingsInsert]);
 
   row = await db.select().from(reminderAccountSettings)
@@ -309,6 +308,30 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
     photoPreviewsEnabled: Boolean(row.photoPreviewsEnabled),
     contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
   };
+}
+
+/** Operator-only, one-time backfill. Never call on reads: later deletions stay deleted. */
+export async function backfillMissingMemoriesSchedules(now = new Date(), limit = 100) {
+  const candidates = await getDb().select({ userId: accountLifecycle.userId }).from(accountLifecycle)
+    .where(and(eq(accountLifecycle.state, 'active'), sql`NOT EXISTS (
+      SELECT 1 FROM reminder_schedules s WHERE s.user_id=${accountLifecycle.userId} AND s.kind='resurfacing'
+    )`)).orderBy(asc(accountLifecycle.userId)).limit(limit).all();
+  const stamp = now.toISOString();
+  for (const { userId } of candidates) {
+    const settings = await ensureReminderAccountSettings(userId);
+    // The final condition is atomic with insertion, so concurrent backfills or
+    // user-created schedules cannot duplicate a default or overwrite an opt-out.
+    await executeD1Batch([{
+      sql: `INSERT INTO reminder_schedules
+        (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+        SELECT ?,?,'resurfacing','home','09:00',?,?,1,1,?,?,?
+        WHERE EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=? AND state='active')
+          AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind='resurfacing')`,
+      params: [crypto.randomUUID(), userId, JSON.stringify(EVERY_DAY), settings.timezone,
+        calculateNextDueUtc('09:00', [...EVERY_DAY], settings.timezone, now), stamp, stamp, userId, userId]
+    }]);
+  }
+  return { processed: candidates.length };
 }
 
 export async function updateReminderAccountSettings(
