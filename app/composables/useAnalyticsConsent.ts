@@ -133,6 +133,7 @@ export function useAnalyticsConsent() {
     const headers = accountHeaders(userId)
     const locallyDenied = isLocallyDenied(userId)
     const previousOwner = ownerId.value
+    const hasConfirmedAccount = previousOwner === userId && accountReady.value
     if (previousOwner && previousOwner !== userId) {
       setPromptDismissed(previousOwner, false)
       setPendingDeferral(previousOwner, null)
@@ -149,10 +150,12 @@ export function useAnalyticsConsent() {
         if (Number.isInteger(count) && count >= 1 && count <= 3) pendingDeferral.value = { userId, count }
       } catch { /* storage is optional */ }
     }
-    accountReady.value = false
-    deferralCount.value = 0
+    if (!hasConfirmedAccount) {
+      accountReady.value = false
+      deferralCount.value = 0
+      state.value = 'unknown'
+    }
     saving.value = false
-    state.value = 'unknown'
     loading.value = true
     error.value = null
     control()?.suspend(!previousOwner || previousOwner === userId)
@@ -192,7 +195,10 @@ export function useAnalyticsConsent() {
       return true
     } catch {
       if (expected === operationGeneration.value) {
-        state.value = locallyDenied ? 'denied' : 'unknown'
+        if (!hasConfirmedAccount || state.value === 'allowed') {
+          state.value = locallyDenied ? 'denied' : 'unknown'
+          accountReady.value = false
+        }
         control()?.suspend(true)
         error.value = locallyDenied
           ? 'Analytics is off on this device, but the account preference still needs to be saved. Retry to finish.'
