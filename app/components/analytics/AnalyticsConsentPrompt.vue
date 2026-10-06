@@ -19,17 +19,21 @@ const hasBottomTabs = computed(() => useMobileShell.value
 const choosing = ref<'allowed' | 'denied' | 'deferred' | null>(null)
 const busy = computed(() => Boolean(choosing.value) || consent.saving.value || consent.loading.value)
 
-const dismissOnOutsideClick = (event: MouseEvent) => {
+const dismissOnOutsideInteraction = (event: Event) => {
   if (!useMobileShell.value || !visible.value || !banner.value
     || event.composedPath().includes(banner.value)) return
   consent.dismissPromptForSession()
 }
 
 onMounted(() => {
-  document.addEventListener('click', dismissOnOutsideClick, true)
+  document.addEventListener('pointerdown', dismissOnOutsideInteraction, true)
+  document.addEventListener('click', dismissOnOutsideInteraction, true)
   void waitUntilReady().then(() => { ready.value = true })
 })
-onBeforeUnmount(() => document.removeEventListener('click', dismissOnOutsideClick, true))
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', dismissOnOutsideInteraction, true)
+  document.removeEventListener('click', dismissOnOutsideInteraction, true)
+})
 
 const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
   if (busy.value) return
