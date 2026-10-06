@@ -20,6 +20,13 @@ authenticated native foreground; require no saved action and two hours away.
 Later real visits/actions reset days 1–30. Missed/blocked stages are consumed,
 never caught up. Enabled check-in suppresses returns without resetting the cycle.
 
+Settings no longer exposes master delivery, return-reminder or custom-reminder
+controls on either platform. Their backend contracts and existing stored values
+remain intact, including existing custom schedules. Mobile permission setup is
+shown first only while permission is needed (or a user-initiated setup failed),
+and is refreshed on resume. Explicit Enable registers the device before enabling
+account delivery; granted permission alone never silently rewrites consent.
+
 Habit/custom/check-in schedules retain chosen times and are exempt from automatic
 caps/spacing. Resurfacing and returns share one account-local-day and rolling-24h
 allowance; resurfacing wins. Automatic sends yield to activity in the last ten

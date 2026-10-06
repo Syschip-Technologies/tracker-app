@@ -235,52 +235,108 @@ watch(statusSettings.series, (items) => {
   if (!statusReorder.dragging.value && !statusReorder.committing.value) statusSeriesOrder.value = items.slice()
 }, { immediate: true, deep: true })
 
-// Native push controls are intentionally isolated from the unused daily reminder fields.
 const push = usePushRegistration()
 const nativeCapabilities = useNativeCapabilities()
+const nativeLifecycle = useNativeLifecycle()
+const reminders = useReminders()
 const pushAvailable = ref<boolean | null>(null)
 const pushPermission = ref<'prompt' | 'granted' | 'denied' | 'unknown'>('unknown')
+const pushPermissionReady = ref(false)
+const pushEnabling = ref(false)
+const pushSetupFailed = ref(false)
 const pushMessage = ref<string | null>(null)
-const pushTone = ref<'neutral' | 'success' | 'error'>('neutral')
+const toast = useToast()
+const pushAccountId = computed(() => {
+  const current = user.value as { id?: string; sub?: string } | null
+  return current?.id || current?.sub || null
+})
+const showPushSetup = computed(() => (isNative.value || isPreview.value) && pushPermissionReady.value
+  && (pushPermission.value !== 'granted' || pushSetupFailed.value))
+let pushPermissionRequest = 0
+let pushDisposed = false
+let removePushResume: (() => void) | undefined
 
 const refreshPushPermission = async () => {
+  if (pushEnabling.value || pushDisposed) return
+  const request = ++pushPermissionRequest
   if (!isNative.value) {
     pushAvailable.value = isPreview.value ? true : null
     pushPermission.value = isPreview.value ? 'prompt' : 'unknown'
+    pushPermissionReady.value = true
     return
   }
-  pushAvailable.value = await nativeCapabilities.isPushNotificationsConfigured()
-  if (!pushAvailable.value) {
+  try {
+    const available = await nativeCapabilities.isPushNotificationsConfigured()
+    const result = available ? await push.refreshPermission() : null
+    if (request !== pushPermissionRequest || pushDisposed) return
+    pushAvailable.value = available
+    pushPermission.value = result?.receive === 'granted' || result?.receive === 'denied' || result?.receive === 'prompt'
+      ? result.receive
+      : 'unknown'
+  } catch {
+    if (request !== pushPermissionRequest || pushDisposed) return
     pushPermission.value = 'unknown'
-    return
+  } finally {
+    if (request === pushPermissionRequest && !pushDisposed) pushPermissionReady.value = true
   }
-  const result = await push.refreshPermission()
-  pushPermission.value = result.receive === 'granted' || result.receive === 'denied' || result.receive === 'prompt'
-    ? result.receive
-    : 'unknown'
 }
 
 const registerPush = async () => {
+  if (pushEnabling.value) return
+  const accountId = pushAccountId.value
+  pushEnabling.value = true
+  pushPermissionRequest += 1
   pushMessage.value = null
-  const result = await push.register()
-  if (result?.ok) {
+  try {
+    const result = await push.register()
+    if (pushDisposed || accountId !== pushAccountId.value) return
+    if (!result?.ok) {
+      if (result?.reason === 'permission-denied') pushPermission.value = 'denied'
+      pushMessage.value = result?.reason === 'not-native'
+        ? 'Push registration is available in the installed mobile app.'
+        : result?.reason === 'permission-denied'
+          ? 'Notifications are blocked in system settings.'
+          : (result?.message || 'Could not register this device.')
+      void haptics.error()
+      return
+    }
+    pushSetupFailed.value = true
+    await reminders.updateSettings({ deliveryOptIn: true })
+    if (pushDisposed || accountId !== pushAccountId.value) return
+    pushSetupFailed.value = false
     pushPermission.value = 'granted'
-    pushTone.value = 'success'
-    pushMessage.value = 'This device is ready for push notifications.'
+    // Account consent advances schedule revisions; refresh before the next edit.
+    void reminders.fetchSchedules().catch(() => undefined)
+    toast.add({ title: 'Notifications enabled', color: 'success' })
     void haptics.success()
-  } else {
-    pushTone.value = 'error'
-    pushMessage.value = result?.reason === 'not-native'
-      ? 'Push registration is available in the installed mobile app.'
-      : result?.reason === 'permission-denied'
-        ? 'Notifications are blocked in system settings.'
-        : (result?.message || 'Could not register this device.')
+  } catch {
+    if (pushDisposed || accountId !== pushAccountId.value) return
+    pushMessage.value = 'Could not enable notifications. Try again.'
     void haptics.error()
+  } finally {
+    pushEnabling.value = false
   }
 }
 
-onMounted(() => {
+watch(pushAccountId, () => {
+  pushMessage.value = null
+  pushSetupFailed.value = false
+})
+watch(section, value => {
+  if (value === 'notifications') void refreshPushPermission()
+})
+onMounted(async () => {
   if (section.value === 'notifications') void refreshPushPermission()
+  const remove = await nativeLifecycle.onResume(() => {
+    if (section.value === 'notifications') void refreshPushPermission()
+  })
+  if (pushDisposed) remove()
+  else removePushResume = remove
+})
+onBeforeUnmount(() => {
+  pushDisposed = true
+  pushPermissionRequest += 1
+  removePushResume?.()
 })
 </script>
 
@@ -470,32 +526,29 @@ onMounted(() => {
       <template v-else-if="section === 'notifications'">
         <RemindersSettingsCard>
           <template #device>
-            <MobileRowGroup label="This device">
+            <MobileRowGroup v-if="showPushSetup" label="This device">
               <MobileSettingsControlRow
                 title="Push notifications"
-                :detail="!isNative && !isPreview
-                  ? 'Available in the iOS or Android app.'
+                :detail="pushSetupFailed
+                  ? 'Reminder setup needs retrying'
                   : pushAvailable === false
-                    ? 'Unavailable in this build'
-                    : pushPermission === 'granted'
-                      ? 'Enabled for this device'
-                      : pushPermission === 'denied'
-                        ? 'Blocked in system settings'
-                        : 'Permission needed'"
+                  ? 'Unavailable in this build'
+                  : pushPermission === 'denied'
+                    ? 'Blocked in system settings'
+                    : 'Permission needed'"
               >
                 <UButton
-                  v-if="isNative || isPreview"
                   color="primary"
-                  :variant="pushPermission === 'granted' ? 'soft' : 'solid'"
-                  :loading="push.registering.value"
+                  variant="solid"
+                  :loading="pushEnabling"
                   :disabled="pushAvailable === false"
                   @click="registerPush"
                 >
-                  {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
+                  Enable
                 </UButton>
               </MobileSettingsControlRow>
             </MobileRowGroup>
-            <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
+            <UAlert v-if="showPushSetup && pushMessage" color="error" variant="soft" :title="pushMessage" />
           </template>
         </RemindersSettingsCard>
       </template>

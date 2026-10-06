@@ -2715,9 +2715,9 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     assert.match(control, /:aria-label="weekdays\[day\]"/)
   }
 
-  assert.match(settings, /Push notifications are received on mobile apps with notification permission/)
-  assert.match(settings, /requestAndRegisterPushDevice\(\)/)
-  assert.ok(settings.indexOf('requestAndRegisterPushDevice()') < settings.indexOf('updateSettings({ deliveryOptIn: enabled })'))
+  const registration = mobileSettings.indexOf('await push.register()')
+  const consent = mobileSettings.indexOf('await reminders.updateSettings({ deliveryOptIn: true })')
+  assert.ok(registration >= 0 && consent > registration, 'native permission and registration must precede delivery consent')
   assert.match(settings, />Paused on Free</)
   assert.match(mobileSettings, /Unavailable in this build/)
   assert.match(mobileSettings, /Permission needed/)
