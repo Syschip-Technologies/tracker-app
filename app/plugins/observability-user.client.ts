@@ -60,11 +60,13 @@ export default defineNuxtPlugin(() => {
   }
   document.addEventListener('visibilitychange', refreshOnForeground)
   window.addEventListener('focus', refreshOnForeground)
+  window.addEventListener('online', refreshOnForeground)
   onScopeDispose(() => {
     disposed = true
     generation += 1
     void nativeListener?.remove().catch(() => undefined)
     document.removeEventListener('visibilitychange', refreshOnForeground)
     window.removeEventListener('focus', refreshOnForeground)
+    window.removeEventListener('online', refreshOnForeground)
   })
 })

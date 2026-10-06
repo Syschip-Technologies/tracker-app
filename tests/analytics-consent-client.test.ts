@@ -58,6 +58,90 @@ function harness() {
 const response = (state = 'unknown', revision = 0, source: string | null = null, deferralCount = 0) => ({ consent: { state, revision, source, deferralCount } })
 const flush = () => new Promise<void>(resolve => setImmediate(resolve))
 
+test('offline opt-in is preserved across restart and syncs only after server confirmation', async () => {
+  const first = harness(); first.authenticate('a')
+  const initial = first.consent.refreshAccount('a'); first.requests[0]!.resolve(response()); await initial
+  const enable = first.consent.setAccountConsent('allowed')
+  assert.equal(first.consent.promptDismissed.value, true)
+  first.requests[1]!.reject(Error('offline')); await enable
+  assert.equal(first.consent.pendingChoice.value, 'allowed')
+  assert.equal(first.consent.error.value, null)
+  assert.equal(first.consent.enabled.value, false)
+  const h = harness(); h.authenticate('a')
+  for (const [key, value] of first.storage) h.storage.set(key, value)
+  const resumed = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await flush()
+  assert.equal(h.requests[1]!.options.method, 'PUT')
+  assert.equal(h.requests[1]!.options.body.expectedRevision, 0)
+  assert.equal(h.calls.some(([name]) => name === 'activate'), false)
+  h.requests[1]!.resolve(response('allowed', 1, 'account')); await flush()
+  h.requests[2]!.resolve({}); await resumed
+  assert.equal(h.consent.pendingChoice.value, null)
+  assert.equal(h.consent.enabled.value, true)
+  assert.equal(h.storage.has('all-my-days:analytics-choice-pending:v1:a'), false)
+})
+
+test('lost opt-in response is confirmed by a read without replaying the write', async () => {
+  const h = harness(); h.authenticate('a')
+  const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await initial
+  const enable = h.consent.setAccountConsent('allowed'); h.requests[1]!.reject(Error('lost response')); await enable
+  const sync = h.consent.refreshAccount('a'); h.requests[2]!.resolve(response('allowed', 1, 'account')); await flush()
+  assert.equal(h.requests[3]!.options.method, 'POST', 'only the session handshake follows confirmation')
+  h.requests[3]!.resolve({}); await sync
+  assert.equal(h.consent.pendingChoice.value, null)
+  assert.equal(h.consent.enabled.value, true)
+})
+
+test('queued opt-in never overwrites a newer remote denial', async () => {
+  const h = harness(); h.authenticate('a')
+  const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await initial
+  const enable = h.consent.setAccountConsent('allowed'); h.requests[1]!.reject(Error('offline')); await enable
+  const sync = h.consent.refreshAccount('a'); h.requests[2]!.resolve(response('denied', 1, 'account')); await sync
+  assert.equal(h.requests.length, 3)
+  assert.equal(h.consent.pendingChoice.value, null)
+  assert.equal(h.consent.state.value, 'denied')
+  assert.match(h.consent.error.value!, /changed elsewhere/)
+  assert.equal(h.calls.some(([name]) => name === 'activate'), false)
+})
+
+test('a new opt-out replaces a queued opt-in and retries once per sync opportunity', async () => {
+  const h = harness(); h.authenticate('a')
+  const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await initial
+  const enable = h.consent.setAccountConsent('allowed'); h.requests[1]!.reject(Error('offline')); await enable
+  const disable = h.consent.setAccountConsent('denied'); h.requests[2]!.reject(Error('offline')); await disable
+  assert.equal(h.consent.pendingChoice.value, 'denied')
+  const sync = h.consent.refreshAccount('a'); h.requests[3]!.resolve(response()); await flush()
+  assert.equal(h.requests[4]!.options.body.state, 'denied')
+  h.requests[4]!.reject(Error('offline')); await sync
+  assert.equal(h.requests.length, 5, 'no retry loop')
+  assert.equal(h.consent.enabled.value, false)
+  assert.equal(h.consent.pendingChoice.value, 'denied')
+  assert.equal(h.calls.some(([name]) => name === 'activate'), false)
+})
+
+test('pending choices belong to their account and cannot be replaced by anonymous signup consent', async () => {
+  const h = harness(); h.authenticate('a')
+  const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await initial
+  const enable = h.consent.setAccountConsent('allowed'); h.requests[1]!.reject(Error('offline')); await enable
+  h.storage.set('all-my-days:analytics-consent:v1', JSON.stringify({ state: 'denied', decidedAt: '2026-10-06', consumed: false }))
+  assert.equal(await h.consent.adoptAnonymousChoiceForSignup(), false)
+  assert.equal(h.consent.pendingChoice.value, 'allowed')
+  h.authenticate('b')
+  const switched = h.consent.refreshAccount('b'); h.requests[2]!.resolve(response('denied', 1)); await switched
+  assert.equal(h.consent.pendingChoice.value, null)
+  assert.equal(h.requests.length, 3)
+  assert.equal(h.storage.has('all-my-days:analytics-choice-pending:v1:a'), true)
+})
+
+test('a server revision conflict does not repeatedly replay an opt-in', async () => {
+  const h = harness(); h.authenticate('a')
+  const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await initial
+  const enable = h.consent.setAccountConsent('allowed')
+  h.requests[1]!.reject({ statusCode: 409, data: { data: { consent: { state: 'denied', revision: 1 } } } }); await enable
+  assert.equal(h.consent.pendingChoice.value, null)
+  assert.equal(h.consent.enabled.value, false)
+  assert.match(h.consent.error.value!, /changed elsewhere/)
+})
+
 test('same-account refresh keeps confirmed prompt state stable, including on network failure', async () => {
   const h = harness(); h.authenticate('a')
   const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response('unknown', 2, 'account', 2)); await initial
