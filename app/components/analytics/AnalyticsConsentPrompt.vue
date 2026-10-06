@@ -5,7 +5,6 @@ const consent = useAnalyticsConsent()
 const { useMobileShell } = useMobileShellRuntime()
 const { ready: authReady, waitUntilReady } = useAuthBootstrap()
 const ready = ref(false)
-const banner = ref<HTMLElement | null>(null)
 
 const userId = computed(() => user.value?.id || (user.value as { sub?: string } | null)?.sub || null)
 const visible = computed(() => ready.value && authReady.value && Boolean(userId.value)
@@ -19,20 +18,8 @@ const hasBottomTabs = computed(() => useMobileShell.value
 const choosing = ref<'allowed' | 'denied' | 'deferred' | null>(null)
 const busy = computed(() => Boolean(choosing.value) || consent.saving.value || consent.loading.value)
 
-const dismissOnOutsideInteraction = (event: Event) => {
-  if (!useMobileShell.value || !visible.value || !banner.value
-    || event.composedPath().includes(banner.value)) return
-  consent.dismissPromptForSession()
-}
-
 onMounted(() => {
-  document.addEventListener('pointerdown', dismissOnOutsideInteraction, true)
-  document.addEventListener('click', dismissOnOutsideInteraction, true)
   void waitUntilReady().then(() => { ready.value = true })
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', dismissOnOutsideInteraction, true)
-  document.removeEventListener('click', dismissOnOutsideInteraction, true)
 })
 
 const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
@@ -48,7 +35,6 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
 <template>
   <aside
     v-if="visible"
-    ref="banner"
     class="analytics-consent-banner fixed z-[400] flex flex-col overflow-y-auto border bg-muted shadow-lg"
     :class="[
       useMobileShell
