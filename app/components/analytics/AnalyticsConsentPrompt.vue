@@ -45,9 +45,11 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
   <aside
     v-if="visible"
     ref="banner"
-    class="analytics-consent-banner fixed z-[400] flex flex-col overflow-y-auto border border-default bg-muted shadow-lg"
+    class="analytics-consent-banner fixed z-[400] flex flex-col overflow-y-auto border bg-muted shadow-lg"
     :class="[
-      useMobileShell ? 'gap-1.5 p-2.5 rounded-lg' : 'gap-3 p-4 rounded-lg sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+      useMobileShell
+        ? 'gap-1.5 p-2.5 rounded-lg border-[var(--mobile-ledger-border)]'
+        : 'gap-3 p-4 rounded-lg border-default sm:flex-row sm:items-center sm:justify-between sm:gap-4',
       { 'analytics-consent-banner-mobile': useMobileShell, 'analytics-consent-banner-tabs': hasBottomTabs }
     ]"
     aria-label="Optional analytics preference"

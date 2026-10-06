@@ -147,12 +147,14 @@ test('notification defaults are initialized once without delivery consent and pr
   try {
     const results = await Promise.all(Array.from({ length: 3 }, () => ensureReminderAccountSettings('new-account', 'Asia/Kolkata')))
     for (const settings of results) assert.deepEqual({ delivery: settings.deliveryOptIn, returns: settings.reactivationEnabled,
-      previews: settings.photoPreviewsEnabled }, { delivery: false, returns: true, previews: false })
+      previews: settings.photoPreviewsEnabled }, { delivery: false, returns: true, previews: true })
     const schedules = await listReminderSchedules('new-account')
     assert.deepEqual(schedules.map(row => [row.kind, row.time, row.enabled]).sort(), [['checkin', '20:30', false], ['resurfacing', '09:00', true]])
     const memories = schedules.find(row => row.kind === 'resurfacing')!
+    await updateReminderAccountSettings('new-account', { photoPreviewsEnabled: false })
     await updateReminderSchedule('new-account', memories.id, { enabled: false, time: '10:30' })
     await ensureReminderAccountSettings('new-account')
+    assert.equal((await ensureReminderAccountSettings('new-account')).photoPreviewsEnabled, false)
     assert.deepEqual((await listReminderSchedules('new-account')).filter(row => row.kind === 'resurfacing').map(row => [row.time, row.enabled]), [['10:30', false]])
     await assert.rejects(deleteReminderSchedule('new-account', memories.id), /cannot be deleted/)
     await enableAccount(db, 'existing-account')

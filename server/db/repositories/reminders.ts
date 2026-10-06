@@ -254,6 +254,7 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
   const settingsInsert = db.insert(reminderAccountSettings).values({
     userId,
     deliveryOptIn: 0,
+    photoPreviewsEnabled: 1,
     reactivationEnabled: legacy.present ? 0 : 1,
     notificationDefaultsVersion: legacy.present ? 0 : 1,
     timezone,
