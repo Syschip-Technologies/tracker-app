@@ -91,6 +91,10 @@ export function useAnalyticsConsent() {
     } catch { /* preserve the in-memory uncertain-response fence */ }
   }
 
+  const dismissPromptForSession = () => {
+    if (ownerId.value) setPromptDismissed(ownerId.value, true)
+  }
+
   const endpoint = () => isCapacitorNativeRuntime()
     ? `${String(config.public.mobileApiOrigin || '').replace(/\/+$/, '')}/api/analytics/consent`
     : '/api/analytics/consent'
@@ -376,6 +380,6 @@ export function useAnalyticsConsent() {
     enabled: computed(() => state.value === 'allowed'),
     denialPending: computed(() => Boolean(ownerId.value && state.value === 'denied' && isLocallyDenied(ownerId.value))),
     initializeAnonymous, refreshAccount, setAccountConsent, deferAccountConsent, setAnonymousConsent,
-    adoptAnonymousChoiceForSignup, clearIdentity, pauseForSessionResolution
+    adoptAnonymousChoiceForSignup, clearIdentity, pauseForSessionResolution, dismissPromptForSession
   }
 }

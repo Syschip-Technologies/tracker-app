@@ -111,6 +111,20 @@ test('Not now stays dismissed on foreground refresh and resets only after sign-o
   assert.equal(h.consent.deferralCount.value, 1)
 })
 
+test('incidental dismissal does not record a deferral or consent choice and survives refresh', async () => {
+  const h = harness(); h.authenticate('a')
+  const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response('unknown', 1, 'account', 1)); await initial
+  h.consent.dismissPromptForSession()
+  assert.equal(h.consent.promptDismissed.value, true)
+  assert.equal(h.consent.state.value, 'unknown')
+  assert.equal(h.consent.deferralCount.value, 1)
+  assert.equal(h.requests.length, 1)
+  const refresh = h.consent.refreshAccount('a'); h.requests[1]!.resolve(response('unknown', 1, 'account', 1)); await refresh
+  assert.equal(h.consent.promptDismissed.value, true)
+  await h.consent.clearIdentity()
+  assert.equal(h.consent.promptDismissed.value, false)
+})
+
 test('third Not now uses the server denial and cannot override a different account', async () => {
   const h = harness(); h.authenticate('a')
   const first = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response('unknown', 2, 'account', 2)); await first
