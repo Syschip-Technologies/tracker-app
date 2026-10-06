@@ -203,7 +203,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
   try {
     await reminders.updateSettings({ photoPreviewsEnabled: enabled })
   } catch (error: any) {
-    toast.add({ title: 'Could not update photo previews', description: error?.data?.statusMessage || error?.message, color: 'error' })
+    toast.add({ title: 'Could not update media previews', description: error?.data?.statusMessage || error?.message, color: 'error' })
   } finally {
     settingsSaving.value = false
   }
@@ -217,14 +217,14 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
       <slot name="device" />
       <MobileRowGroup label="Preferences">
         <MobileSettingsControlRow
-          title="Photo previews"
-          description="Memory notifications only. Photos may appear on your lock screen."
+          title="Media previews"
+          description="Memory notifications only. Photos and video thumbnails may appear on your lock screen."
         >
           <USwitch
             :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
             :disabled="settingsSaving || !reminders.settings.value"
             :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Show photo previews in memory notifications"
+            aria-label="Show photos and video thumbnails in memory notifications"
             @update:model-value="setPhotoPreviewsEnabled"
           />
         </MobileSettingsControlRow>
@@ -378,8 +378,8 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
     <div v-else>
       <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
         <div class="flex items-center gap-1.5">
-          <label class="text-sm font-medium text-highlighted">Photo previews</label>
-          <UTooltip text="Memory notifications only. Photos may appear on your lock screen." :content="{ side: 'top' }">
+          <label class="text-sm font-medium text-highlighted">Media previews</label>
+          <UTooltip text="Memory notifications only. Photos and video thumbnails may appear on your lock screen." :content="{ side: 'top' }">
             <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
           </UTooltip>
         </div>
@@ -388,7 +388,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
             :disabled="settingsSaving || !reminders.settings.value"
             :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Show photo previews in memory notifications"
+            aria-label="Show photos and video thumbnails in memory notifications"
             @update:model-value="setPhotoPreviewsEnabled"
           />
         </div>

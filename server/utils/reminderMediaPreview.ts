@@ -94,7 +94,7 @@ export async function authorizedReminderPreview(claims: PreviewClaims, now = new
       : sql`EXISTS (SELECT 1 FROM story_phase_media l JOIN story_phases s ON s.user_id=l.user_id AND s.id=l.phase_id
           WHERE l.user_id=${row.userId} AND l.phase_id=${exclusion.sourceId} AND l.media_id=${claims.mediaId})`;
   return await getDb().select().from(media).where(and(
-    eq(media.userId, row.userId), eq(media.id, claims.mediaId), eq(media.mediaKind, 'image'), related,
+    eq(media.userId, row.userId), eq(media.id, claims.mediaId), sql`${media.mediaKind} IN ('image','video')`, related,
     sql`${media.thumbContentType} IN ('image/jpeg','image/png') AND ${media.thumbBytes} > 0 AND ${media.thumbBytes} <= ${REMINDER_PREVIEW_MAX_BYTES}`,
     sql`NOT EXISTS (SELECT 1 FROM home_resurfacing_suppressions s WHERE s.user_id=${row.userId}
       AND ((s.scope='day' AND s.for_date=${row.localDay})
@@ -121,9 +121,10 @@ export async function reminderPreviewUrl(occurrenceId: string, device: { deviceI
   const card = await fetchResurfacingCard(occurrence.userId, occurrence.localDay);
   if (!card || card.resurfacingKey !== payload.resurfacingKey || card.sourceId !== payload.sourceIdentity) return null;
   const expires = Math.min(now.getTime() + 60 * 60_000, Date.parse(occurrence.expiresAt) + 15 * 60_000);
-  for (const photo of card.media) {
-    if (photo.mediaKind !== 'image') continue;
-    const claims: PreviewClaims = { v: 1, occurrenceId, mediaId: photo.mediaId, expires };
+  // Preserve card order and reuse only the saved image/poster thumbnail, never video bytes.
+  for (const item of card.media) {
+    if (item.mediaKind !== 'image' && item.mediaKind !== 'video') continue;
+    const claims: PreviewClaims = { v: 1, occurrenceId, mediaId: item.mediaId, expires };
     if (await authorizedReminderPreview(claims, now)) {
       return `${config.origin}/api/notifications/preview/${await signReminderPreview(claims, config.secret)}`;
     }

@@ -639,7 +639,7 @@ async function insertPendingCheckin(
   return { occurrenceId, schedule }
 }
 
-async function previewFixture(db: Awaited<ReturnType<typeof setup>>, now = new Date()) {
+async function previewFixture(db: Awaited<ReturnType<typeof setup>>, now = new Date(), mediaKind: 'image' | 'video' = 'image') {
   const userId = 'photo-owner', stamp = now.toISOString()
   const localDay = localDateKey(now, 'UTC')
   const sourceDay = `${Number(localDay.slice(0, 4)) - 1}${localDay.slice(4)}`
@@ -655,8 +655,8 @@ async function previewFixture(db: Awaited<ReturnType<typeof setup>>, now = new D
     args: [userId, sourceDay, stamp, stamp] })
   await db.client.execute({ sql: `INSERT INTO media(user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
     original_content_type,thumb_content_type,thumb_bytes,original_width,original_height,source,created_at,updated_at)
-    VALUES (?,'photo','image','source-preserved','photo/original','photo/preview','image/jpeg','image/jpeg',32,1200,900,'upload',?,?)`,
-    args: [userId, stamp, stamp] })
+    VALUES (?,'photo',?,'source-preserved','photo/original','photo/preview',?,'image/jpeg',32,1200,900,'upload',?,?)`,
+    args: [userId, mediaKind, mediaKind === 'video' ? 'video/mp4' : 'image/jpeg', stamp, stamp] })
   for (const role of ['original', 'preview']) {
     await db.client.execute({ sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,status,delete_attempts,created_at,updated_at)
       VALUES (?,?,?,'photo',?,'stored',0,?,?)`, args: [`photo-${role}`, userId, `photo/${role}`, role, stamp, stamp] })
@@ -681,88 +681,92 @@ async function previewFixture(db: Awaited<ReturnType<typeof setup>>, now = new D
 }
 
 test('preview access is exact-source, revocable and bounded; supported delivery falls back to text safely', async () => {
-  const db = await setup()
-  try {
-    const fixture = await previewFixture(db)
-    const { claims, now } = fixture
-    assert.ok(await authorizedReminderPreview(claims, now))
-    const url = await reminderPreviewUrl(claims.occurrenceId, { deviceId: 'photo-owner-device', notificationMediaVersion: 1 }, now)
-    assert.ok(url)
-    assert.ok(await resolveReminderPreview(url.split('/').pop()!, now))
-    assert.equal(await reminderPreviewUrl(claims.occurrenceId, { deviceId: 'photo-owner-device', notificationMediaVersion: 0 }, now), null)
-    assert.equal(await authorizedReminderPreview({ ...claims, mediaId: 'not-attached' }, now), null)
-    for (const [disable, restore] of [
-      ["UPDATE reminder_account_settings SET photo_previews_enabled=0 WHERE user_id='photo-owner'", "UPDATE reminder_account_settings SET photo_previews_enabled=1 WHERE user_id='photo-owner'"],
-      ["UPDATE reminder_account_settings SET delivery_opt_in=0 WHERE user_id='photo-owner'", "UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id='photo-owner'"],
-      ["UPDATE push_device_tokens SET enabled=0 WHERE user_id='photo-owner'", "UPDATE push_device_tokens SET enabled=1 WHERE user_id='photo-owner'"],
-      ["UPDATE reminder_schedules SET enabled=0 WHERE user_id='photo-owner'", "UPDATE reminder_schedules SET enabled=1 WHERE user_id='photo-owner'"],
-      ["UPDATE media SET thumb_bytes=1000001 WHERE user_id='photo-owner'", "UPDATE media SET thumb_bytes=32 WHERE user_id='photo-owner'"],
-      ["UPDATE media SET thumb_bytes=NULL WHERE user_id='photo-owner'", "UPDATE media SET thumb_bytes=32 WHERE user_id='photo-owner'"],
-      ["UPDATE media SET thumb_content_type='image/webp' WHERE user_id='photo-owner'", "UPDATE media SET thumb_content_type='image/jpeg' WHERE user_id='photo-owner'"],
-      ["UPDATE reminder_delivery_outbox SET status='failed' WHERE user_id='photo-owner'", "UPDATE reminder_delivery_outbox SET status='accepted' WHERE user_id='photo-owner'"]
-    ]) {
-      await db.client.execute(disable)
-      assert.equal(await authorizedReminderPreview(claims, now), null, disable)
-      await db.client.execute(restore)
-      assert.ok(await authorizedReminderPreview(claims, now), restore)
+  for (const mediaKind of ['image','video'] as const) {
+    const db = await setup()
+    try {
+      const fixture = await previewFixture(db,new Date(),mediaKind)
+      const { claims, now } = fixture
+      assert.ok(await authorizedReminderPreview(claims, now))
+      const url = await reminderPreviewUrl(claims.occurrenceId, { deviceId: 'photo-owner-device', notificationMediaVersion: 1 }, now)
+      assert.ok(url)
+      assert.ok(await resolveReminderPreview(url.split('/').pop()!, now))
+      assert.equal(await reminderPreviewUrl(claims.occurrenceId, { deviceId: 'photo-owner-device', notificationMediaVersion: 0 }, now), null)
+      assert.equal(await authorizedReminderPreview({ ...claims, mediaId: 'not-attached' }, now), null)
+      for (const [disable, restore] of [
+        ["UPDATE reminder_account_settings SET photo_previews_enabled=0 WHERE user_id='photo-owner'", "UPDATE reminder_account_settings SET photo_previews_enabled=1 WHERE user_id='photo-owner'"],
+        ["UPDATE reminder_account_settings SET delivery_opt_in=0 WHERE user_id='photo-owner'", "UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id='photo-owner'"],
+        ["UPDATE push_device_tokens SET enabled=0 WHERE user_id='photo-owner'", "UPDATE push_device_tokens SET enabled=1 WHERE user_id='photo-owner'"],
+        ["UPDATE reminder_schedules SET enabled=0 WHERE user_id='photo-owner'", "UPDATE reminder_schedules SET enabled=1 WHERE user_id='photo-owner'"],
+        ["UPDATE media SET thumb_bytes=1000001 WHERE user_id='photo-owner'", "UPDATE media SET thumb_bytes=32 WHERE user_id='photo-owner'"],
+        ["UPDATE media SET thumb_bytes=NULL WHERE user_id='photo-owner'", "UPDATE media SET thumb_bytes=32 WHERE user_id='photo-owner'"],
+        ["UPDATE media SET thumb_content_type='image/webp' WHERE user_id='photo-owner'", "UPDATE media SET thumb_content_type='image/jpeg' WHERE user_id='photo-owner'"],
+        ["UPDATE reminder_delivery_outbox SET status='failed' WHERE user_id='photo-owner'", "UPDATE reminder_delivery_outbox SET status='accepted' WHERE user_id='photo-owner'"]
+      ]) {
+        await db.client.execute(disable)
+        assert.equal(await authorizedReminderPreview(claims, now), null, disable)
+        await db.client.execute(restore)
+        assert.ok(await authorizedReminderPreview(claims, now), restore)
+      }
+      assert.equal(await authorizedReminderPreview(claims, new Date(claims.expires)), null)
+      await db.client.execute({ sql: `INSERT INTO home_resurfacing_suppressions(user_id,scope,suppression_key,source_kind,source_id,for_date,created_at)
+        VALUES ('photo-owner','source',?,'journal-day',?,?,?)`, args: [`journal-day:${fixture.sourceDay}`, fixture.sourceDay, localDateKey(now, 'UTC'), now.toISOString()] })
+      assert.equal(await authorizedReminderPreview(claims, now), null)
+      await db.client.execute("DELETE FROM home_resurfacing_suppressions WHERE user_id='photo-owner'")
+      await db.client.execute("DELETE FROM day_media WHERE user_id='photo-owner'")
+      assert.equal(await authorizedReminderPreview(claims, now), null, 'owning a photo does not authorize it for another source')
+      await db.client.execute({ sql: "INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES ('photo-owner',?,'photo',0,?)", args: [fixture.sourceDay, now.toISOString()] })
+      await upsertPushDeviceToken('another-account', { deviceId: 'another-device', fcmToken: 'photo-owner-token', platform: 'ios', notificationMediaVersion: 1 })
+      assert.equal(await authorizedReminderPreview(claims, now), null)
+      await upsertPushDeviceToken('photo-owner', { deviceId: 'photo-owner-device', fcmToken: 'photo-owner-token', platform: 'ios', notificationMediaVersion: 1 })
+      assert.ok(await authorizedReminderPreview(claims, now))
+      await db.client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='photo-owner'")
+      assert.equal(await authorizedReminderPreview(claims, now), null)
+    } finally { db.close() }
     }
-    assert.equal(await authorizedReminderPreview(claims, new Date(claims.expires)), null)
-    await db.client.execute({ sql: `INSERT INTO home_resurfacing_suppressions(user_id,scope,suppression_key,source_kind,source_id,for_date,created_at)
-      VALUES ('photo-owner','source',?,'journal-day',?,?,?)`, args: [`journal-day:${fixture.sourceDay}`, fixture.sourceDay, localDateKey(now, 'UTC'), now.toISOString()] })
-    assert.equal(await authorizedReminderPreview(claims, now), null)
-    await db.client.execute("DELETE FROM home_resurfacing_suppressions WHERE user_id='photo-owner'")
-    await db.client.execute("DELETE FROM day_media WHERE user_id='photo-owner'")
-    assert.equal(await authorizedReminderPreview(claims, now), null, 'owning a photo does not authorize it for another source')
-    await db.client.execute({ sql: "INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES ('photo-owner',?,'photo',0,?)", args: [fixture.sourceDay, now.toISOString()] })
-    await upsertPushDeviceToken('another-account', { deviceId: 'another-device', fcmToken: 'photo-owner-token', platform: 'ios', notificationMediaVersion: 1 })
-    assert.equal(await authorizedReminderPreview(claims, now), null)
-    await upsertPushDeviceToken('photo-owner', { deviceId: 'photo-owner-device', fcmToken: 'photo-owner-token', platform: 'ios', notificationMediaVersion: 1 })
-    assert.ok(await authorizedReminderPreview(claims, now))
-    await db.client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='photo-owner'")
-    assert.equal(await authorizedReminderPreview(claims, now), null)
-  } finally { db.close() }
 })
 
 test('thumbnail endpoint streams only private bounded data and rechecks revocation after storage read', async () => {
-  const db = await setup(), priorBucket = (globalThis as any).BLOB
-  try {
-    const fixture = await previewFixture(db)
-    const token = await signReminderPreview(fixture.claims, 'preview-test-secret-at-least-32-characters')
-    const event = createH3Event({ method: 'GET', url: `/api/notifications/preview/${token}`, headers: {} } as any,
-      { setHeader() {}, getHeader() {}, removeHeader() {} } as any)
-    event.context.params = { token }
-    let revoke = false
-    ;(globalThis as any).BLOB = { get: async (path: string, options: any) => {
-      assert.equal(path, 'photo/preview')
-      assert.equal(options.range.length, 32)
-      if (revoke) await db.client.execute("UPDATE reminder_account_settings SET photo_previews_enabled=0 WHERE user_id='photo-owner'")
-      return { body: new Uint8Array(32), httpMetadata: { contentType: 'image/jpeg' } }
-    } }
-    const response = await reminderPreviewHandler(event) as Response
-    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
-    assert.equal(response.headers.get('Content-Length'), '32')
-    assert.equal((await response.arrayBuffer()).byteLength, 32)
-    assert.equal((await db.client.execute('SELECT count(*) AS n FROM retention_source_exposures')).rows[0]!.n, 0)
-    revoke = true
-    await assert.rejects(reminderPreviewHandler(event), (error: any) => error.statusCode === 404)
-  } finally {
-    if (priorBucket === undefined) delete (globalThis as any).BLOB
-    else (globalThis as any).BLOB = priorBucket
-    db.close()
-  }
+  for (const mediaKind of ['image','video'] as const) {
+    const db = await setup(), priorBucket = (globalThis as any).BLOB
+    try {
+      const fixture = await previewFixture(db,new Date(),mediaKind)
+      const token = await signReminderPreview(fixture.claims, 'preview-test-secret-at-least-32-characters')
+      const event = createH3Event({ method: 'GET', url: `/api/notifications/preview/${token}`, headers: {} } as any,
+        { setHeader() {}, getHeader() {}, removeHeader() {} } as any)
+      event.context.params = { token }
+      let revoke = false
+      ;(globalThis as any).BLOB = { get: async (path: string, options: any) => {
+        assert.equal(path, 'photo/preview')
+        assert.equal(options.range.length, 32)
+        if (revoke) await db.client.execute("UPDATE reminder_account_settings SET photo_previews_enabled=0 WHERE user_id='photo-owner'")
+        return { body: new Uint8Array(32), httpMetadata: { contentType: 'image/jpeg' } }
+      } }
+      const response = await reminderPreviewHandler(event) as Response
+      assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+      assert.equal(response.headers.get('Content-Length'), '32')
+      assert.equal((await response.arrayBuffer()).byteLength, 32)
+      assert.equal((await db.client.execute('SELECT count(*) AS n FROM retention_source_exposures')).rows[0]!.n, 0)
+      revoke = true
+      await assert.rejects(reminderPreviewHandler(event), (error: any) => error.statusCode === 404)
+    } finally {
+      if (priorBucket === undefined) delete (globalThis as any).BLOB
+      else (globalThis as any).BLOB = priorBucket
+      db.close()
+    }
+    }
 })
 
 test('dispatch attaches supported platform image fields only behind both preview and rollout gates', async () => {
   const prior = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   try {
-    for (const mode of ['image', 'old-device', 'no-secret', 'rollout-off', 'unsupported-photo'] as const) {
+    for (const mode of ['image', 'video', 'old-device', 'no-secret', 'rollout-off', 'unsupported-photo', 'unsupported-video'] as const) {
       const db = await setup()
       try {
-        const now = new Date('2026-09-08T09:00:00Z'), fixture = await previewFixture(db, now)
+        const now = new Date('2026-09-08T09:00:00Z'), fixture = await previewFixture(db, now, mode.includes('video') ? 'video' : 'image')
         await db.client.execute("UPDATE reminder_delivery_outbox SET submitted_at=NULL,status='pending' WHERE user_id='photo-owner'")
         if (mode === 'old-device') await db.client.execute("UPDATE push_device_tokens SET notification_media_version=0 WHERE user_id='photo-owner'")
-        if (mode === 'unsupported-photo') await db.client.execute("UPDATE media SET thumb_bytes=NULL WHERE user_id='photo-owner'")
+        if (mode === 'unsupported-photo' || mode === 'unsupported-video') await db.client.execute("UPDATE media SET thumb_bytes=NULL WHERE user_id='photo-owner'")
         if (mode === 'no-secret' || mode === 'rollout-off') setRuntimeConfigForTesting({
           reminders: { richMediaEnabled: mode !== 'rollout-off', mediaSigningSecret: mode === 'no-secret' ? '' : 'preview-test-secret-at-least-32-characters' },
           public: { appEnv: 'test', webOrigin: 'https://app.example.test' }
@@ -776,7 +780,7 @@ test('dispatch attaches supported platform image fields only behind both preview
         assert.equal(result.accepted, 1, mode)
         assert.equal(messages.length, 1)
         assert.equal(messages[0].data.occurrenceId, fixture.occurrenceId)
-        if (mode === 'image') {
+        if (mode === 'image' || mode === 'video') {
           assert.match(messages[0].android.notification.image, /^https:\/\/app\.example\.test\/api\/notifications\/preview\//)
           assert.equal(messages[0].apns.fcm_options.image, messages[0].android.notification.image)
           assert.equal(messages[0].apns.payload.aps['mutable-content'], 1)
@@ -1227,7 +1231,7 @@ test('notification copy covers goal behavior, memory sources and return stages w
     reminderNotificationBody({...base,kind:'resurfacing',sourceKind:sourceKind as any}));
   assert.equal(new Set(memoryBodies).size, 5);
   assert.match(memoryBodies[0]!, /journal/);
-  assert.match(memoryBodies[1]!, /photo memory/);
+  assert.match(memoryBodies[1]!, /moment you captured/);
   assert.match(memoryBodies[2]!, /anniversary/);
   assert.match(memoryBodies[3]!, /chapter/);
   assert.match(memoryBodies[4]!, /achievement/);

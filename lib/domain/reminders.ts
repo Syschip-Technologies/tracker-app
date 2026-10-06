@@ -122,7 +122,7 @@ export function reminderNotificationBody(
     case 'resurfacing':
       switch (payload.sourceKind) {
         case 'journal-day': return 'On this day: revisit a day from your journal.';
-        case 'media-day': return 'On this day: look back at a photo memory.';
+        case 'media-day': return 'On this day: revisit a moment you captured.';
         case 'story-event': return 'An anniversary from your story. Revisit the moment.';
         case 'phase-start': return 'A chapter of your life began on this day. Look back at its beginning.';
         case 'habit-milestone': return 'A habit achievement worth celebrating. Look back at your progress.';
