@@ -18,6 +18,7 @@ import {
   localDateKey,
   reminderOccurrenceKey,
   reminderNotificationDataSchema,
+  reminderNotificationBody,
   validateScheduleTime
 } from '../lib/domain/reminders'
 import { isHabitReminderActionable } from '../lib/domain/habitReminders'
@@ -1204,6 +1205,34 @@ test('post-commit activity intent survives a transient processor failure and rep
   } finally { db.close() }
 })
 
+test('notification copy covers goal behavior, memory sources, return stages and legacy destinations without private text', () => {
+  const base = { kind: 'habit' as const, sourceKind: null, destination: 'habits' as const, reactivationStage: null };
+  assert.equal(reminderNotificationBody(base, { habitPrompts: ['report'] }), 'Time to log your habit. Record how today went.');
+  assert.equal(reminderNotificationBody(base, { habitPrompts: ['due'] }), 'Your habit is due today. Open it to log an update.');
+  assert.equal(reminderNotificationBody(base, { habitPrompts: ['progress'] }), 'Time for your habit. Log your progress when you’re ready.');
+  assert.equal(reminderNotificationBody(base, { habitPrompts: ['practice'] }), 'Time for your habit. Take a small step toward your goal.');
+  assert.equal(reminderNotificationBody(base, { habitPrompts: ['report', 'practice'] }), 'Time to check in on your habits. Open your reminders to log an update.');
+  assert.match(reminderNotificationBody({...base,kind:'checkin'}, {localHour:9}), /^Take a moment for your day/);
+  assert.match(reminderNotificationBody({...base,kind:'checkin'}, {localHour:20}), /^How was your day\?/);
+  const memoryBodies = ['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone'].map(sourceKind =>
+    reminderNotificationBody({...base,kind:'resurfacing',sourceKind:sourceKind as any}));
+  assert.equal(new Set(memoryBodies).size, 5);
+  assert.match(memoryBodies[0]!, /journal/);
+  assert.match(memoryBodies[1]!, /photo memory/);
+  assert.match(memoryBodies[2]!, /anniversary/);
+  assert.match(memoryBodies[3]!, /chapter/);
+  assert.match(memoryBodies[4]!, /achievement/);
+  const returnBodies = [0,1,3,5,7,14,30].map(reactivationStage =>
+    reminderNotificationBody({...base,kind:'reactivation',reactivationStage:reactivationStage as any}));
+  assert.equal(new Set(returnBodies).size, 7);
+  const customBodies = ['home','journal','habits','story'].map(destination =>
+    reminderNotificationBody({...base,kind:'custom',destination:destination as any}));
+  assert.equal(new Set(customBodies).size, 4);
+  const privatePayload = {...base, kind:'resurfacing' as const, sourceKind:'journal-day' as const,
+    title:'Private title', journal:'Private journal', actual:99, target:100};
+  assert.equal(reminderNotificationBody(privatePayload), memoryBodies[0]);
+});
+
 test('check-in keeps pending habits actionable, suppresses resolved days, and sends private Today routing', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
@@ -1234,7 +1263,7 @@ test('check-in keeps pending habits actionable, suppresses resolved days, and se
     const result = await evaluateAndDispatchReminders(undefined, now)
     assert.equal(result.accepted, 1)
     assert.equal(messages.length, 1)
-    assert.deepEqual(messages[0].notification, { title: 'All My Days', body: 'A moment to check in with your day.' })
+    assert.deepEqual(messages[0].notification, { title: 'All My Days', body: 'How was your day? Save a thought or check in on your habits.' })
     assert.equal(messages[0].data.destination, 'home')
     assert.equal(messages[0].data.recordId, '')
     assert.equal(JSON.stringify(messages[0]).includes('Private habit'), false)
@@ -1502,7 +1531,7 @@ test('habit delivery respects explicit zero, archive state, grouping, and loggin
     const result = await evaluateAndDispatchReminders(undefined, now)
     assert.equal(result.accepted, 1)
     assert.equal(messages.length, 1)
-    assert.equal(messages[0].notification.body, 'A reminder you set is ready.')
+    assert.equal(messages[0].notification.body, 'Time to check in on your habits. Open your reminders to log an update.')
     assert.equal(messages[0].data.destination, 'habits')
     assert.equal(messages[0].data.recordId, '')
     assert.equal(messages[0].data.sourceKind, 'habit-reminder')
@@ -1610,7 +1639,9 @@ test('habit delivery uses shared outstanding-report rules for binary counts, mea
     assert.equal(messages.length, 2)
     for (const message of messages) {
       const userId = String(message.token).replace(/-token$/, '')
-      assert.equal(message.notification.body, 'A reminder you set is ready.')
+      assert.equal(message.notification.body, userId === 'measured-goal'
+        ? 'Time for your habit. Log your progress when you’re ready.'
+        : 'Time for your habit. Take a small step toward your goal.')
       assert.equal(message.data.recordId, habitIds.get(userId))
     }
     assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE user_id='at-most-report'")).rows[0]!.n, 0)
@@ -1770,8 +1801,8 @@ test('return stages deduplicate, consume missed opportunities and allow accounts
     state = await db.client.execute("SELECT completed_stage,next_due_utc FROM retention_activity_state WHERE user_id='reactivation'")
     assert.deepEqual(state.rows[0], { completed_stage: 7, next_due_utc: '2026-09-15T20:30:00.000Z' })
     assert.deepEqual(messages.map(message => [message.data.kind, message.notification.body]), [
-      ['reactivation', 'Save a thought, add a memory, or check in on a habit.'],
-      ['reactivation', 'Save a thought, add a memory, or check in on a habit.']
+      ['reactivation', 'Pick up where you left off. Save a thought or memory.'],
+      ['reactivation', 'Your story is here whenever you’re ready to add to it.']
     ])
     assert.deepEqual((await db.client.execute("SELECT occurrence_key FROM reminder_delivery_outbox WHERE user_id='reactivation' ORDER BY occurrence_key")).rows.map(row => row.occurrence_key), [
       'reactivation:reactivation:1:day-3', 'reactivation:reactivation:1:day-7'

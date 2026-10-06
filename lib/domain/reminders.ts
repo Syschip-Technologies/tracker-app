@@ -87,6 +87,59 @@ export const reminderOutboxPayloadSchema = z.object({
 });
 export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
 
+export type HabitNotificationPrompt = 'practice' | 'due' | 'progress' | 'report';
+
+/** Lock-screen copy never includes saved text, private labels, or progress counts. */
+export function reminderNotificationBody(
+  payload: Pick<ReminderOutboxPayload, 'kind' | 'sourceKind' | 'destination' | 'reactivationStage'>,
+  context: { habitPrompts?: HabitNotificationPrompt[]; localHour?: number } = {}
+): string {
+  switch (payload.kind) {
+    case 'checkin':
+      return context.localHour !== undefined && context.localHour < 17
+        ? 'Take a moment for your day. Save a thought or check in on your habits.'
+        : 'How was your day? Save a thought or check in on your habits.';
+    case 'habit': {
+      const prompts = context.habitPrompts ?? [];
+      if (prompts.length !== 1) return 'Time to check in on your habits. Open your reminders to log an update.';
+      switch (prompts[0]) {
+        case 'report': return 'Time to log your habit. Record how today went.';
+        case 'progress': return 'Time for your habit. Log your progress when you’re ready.';
+        case 'due': return 'Your habit is due today. Open it to log an update.';
+        case 'practice': return 'Time for your habit. Take a small step toward your goal.';
+      }
+      return 'Time to check in on your habit. Open it to log an update.';
+    }
+    case 'resurfacing':
+      switch (payload.sourceKind) {
+        case 'journal-day': return 'On this day: revisit a day from your journal.';
+        case 'media-day': return 'On this day: look back at a photo memory.';
+        case 'story-event': return 'An anniversary from your story. Revisit the moment.';
+        case 'phase-start': return 'A chapter of your life began on this day. Look back at its beginning.';
+        case 'habit-milestone': return 'A habit achievement worth celebrating. Look back at your progress.';
+        default: return 'A memory to revisit. Take a moment to look back.';
+      }
+    case 'reactivation':
+      switch (payload.reactivationStage) {
+        case 0: return 'Start your story with a thought or memory.';
+        case 1: return 'A small moment today can become a memory tomorrow. Save one.';
+        case 3: return 'Pick up where you left off. Save a thought or memory.';
+        case 5: return 'What would you like to remember about today? Save a small moment.';
+        case 7: return 'Your story is here whenever you’re ready to add to it.';
+        case 14: return 'A photo or a few words is enough to capture today.';
+        case 30: return 'Start again with one small moment. Your story is still here.';
+        default: return 'Make room for a small moment today. Save a thought or memory.';
+      }
+    case 'custom':
+      switch (payload.destination) {
+        case 'journal': return 'Your journal reminder. Take a moment to write about your day.';
+        case 'habits': return 'Your habit check-in reminder. Open your habits to log an update.';
+        case 'story': return 'Your story reminder. Save a moment you’d like to remember.';
+        default: return 'Your check-in reminder. Capture a moment from your day.';
+      }
+  }
+}
+
 export const reminderNotificationDataSchema = z.object({
   destination: z.enum(REMINDER_DESTINATIONS),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
