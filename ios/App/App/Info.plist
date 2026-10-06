@@ -35,6 +35,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>FirebaseMessagingAutoInitEnabled</key>
 	<false/>
+    <key>ReminderMediaVersion</key>
+    <string>$(REMINDER_MEDIA_VERSION)</string>
+    <key>ReminderPreviewOrigin</key>
+    <string>$(REMINDER_PREVIEW_ORIGIN)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>

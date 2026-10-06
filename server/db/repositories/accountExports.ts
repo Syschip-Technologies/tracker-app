@@ -140,6 +140,7 @@ async function reminderExport(userId: string) {
     account: account ? {
       deliveryOptIn: Boolean(account.deliveryOptIn), timezone: account.timezone,
       reactivationEnabled: Boolean(account.reactivationEnabled),
+      photoPreviewsEnabled: Boolean(account.photoPreviewsEnabled),
       createdAt: account.createdAt, updatedAt: account.updatedAt
     } : null,
     schedules: schedules.map(row => ({

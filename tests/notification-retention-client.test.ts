@@ -735,20 +735,24 @@ test('foreground reporting records Today transitions and native resume without c
     new Function(...Object.keys(globals), transpile(source))(...Object.values(globals))
     exports.default({ hook: (_name: string, callback: () => Promise<void>) => { mounted = callback } })
     await mounted()
-    assert.deepEqual(requests, [{ surface: 'other' }])
+    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true }])
     user.value = { id: 'a', refreshed: true }
     await nextTick()
     assert.equal(requests.length, 1)
     route.value = { path: '/app' }
     navigate()
     navigate()
-    assert.deepEqual(requests, [{ surface: 'other' }, { surface: 'today' }])
+    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true }, { surface: 'today', nativeForeground: true }])
     nativeState({ isActive: false })
     clock += 6 * 60_000
     navigate()
     assert.equal(requests.length, 2)
     nativeState({ isActive: true })
     assert.equal(requests.length, 3)
+    nativeState({ isActive: false })
+    clock += 30_000
+    nativeState({ isActive: true })
+    assert.equal(requests.length, 4, 'real foreground must not be hidden by the route-report throttle')
     cleanup()
     assert.equal(removed, true)
   } finally { scope.stop() }

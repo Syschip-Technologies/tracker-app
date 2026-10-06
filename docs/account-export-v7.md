@@ -1,6 +1,7 @@
 # Account export v7
 
-The current canonical ZIP contract is `all-my-days-export`, schema version **7**.
+This historical canonical ZIP contract is `all-my-days-export`, schema version **7**.
+The current source contract is [v8](account-export-v8.md).
 It retains [v6's fields, package, content, counts and privacy rules](account-export-v6.md),
 but changes the meaning of `settings.reminders.schedules[].habitReminderMode`:
 

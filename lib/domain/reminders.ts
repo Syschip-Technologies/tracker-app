@@ -19,8 +19,7 @@ export type ReminderDestination = typeof REMINDER_DESTINATIONS[number];
 
 export const QUIET_HOURS_START_HOUR = 22; // 10:00 PM
 export const QUIET_HOURS_END_HOUR = 8;    // 8:00 AM
-export const MAX_DAILY_DELIVERIES_BUDGET = 3;
-export const MIN_DELIVERY_SPACING_MS = 60 * 60 * 1000; // 60 minutes
+export const MIN_DELIVERY_SPACING_MS = 60 * 60 * 1000; // Automatic engagement yields near explicit schedules.
 export const MAX_GROUPED_HABIT_REMINDERS = 200;
 
 export const reminderScheduleSchema = z.object({
@@ -57,9 +56,14 @@ export const reminderAccountSettingsSchema = z.object({
   timezone: z.string().min(1),
   legacyMigratedAt: z.string().nullable(),
   reactivationEnabled: z.boolean().default(false),
+  photoPreviewsEnabled: z.boolean().default(false),
   contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']).default('unseen')
 });
 export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
+
+export function isAutomaticNotification(kind: string): boolean {
+  return kind === 'resurfacing' || kind === 'reactivation';
+}
 
 export const reminderOutboxPayloadSchema = z.object({
   version: z.union([z.literal(1), z.literal(2)]),
@@ -78,7 +82,8 @@ export const reminderOutboxPayloadSchema = z.object({
   resurfacingKey: z.string().min(1).max(500).nullable(),
   sourceIdentity: z.string().min(1).max(300).nullable().default(null),
   categoryRef: z.enum(['reactivation']).nullable().default(null),
-  activityGeneration: z.number().int().positive().nullable().default(null)
+  activityGeneration: z.number().int().positive().nullable().default(null),
+  reactivationStage: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(5), z.literal(7), z.literal(14), z.literal(30)]).nullable().default(null)
 });
 export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
 
@@ -195,32 +200,4 @@ export function reminderOccurrenceKey(
   const members = [...new Set(scheduleIds)].sort();
   if (!members.length || members.some(id => !id)) throw new RangeError('Reminder occurrence requires schedule identity');
   return `${kind}:${userId}:${occurrenceDate}:${members.join(',')}`;
-}
-
-/**
- * Evaluates whether a new notification can be delivered according to the account-wide budget.
- */
-export function canDeliverNotification(
-  lastDeliveredAt: string | null | undefined,
-  deliveriesTodayCount: number,
-  now = new Date()
-): { allowed: boolean; reason?: string } {
-  if (deliveriesTodayCount >= MAX_DAILY_DELIVERIES_BUDGET) {
-    return {
-      allowed: false,
-      reason: `Daily delivery budget of ${MAX_DAILY_DELIVERIES_BUDGET} reached.`
-    };
-  }
-
-  if (lastDeliveredAt) {
-    const lastDeliveredTime = new Date(lastDeliveredAt).getTime();
-    if (now.getTime() - lastDeliveredTime < MIN_DELIVERY_SPACING_MS) {
-      return {
-        allowed: false,
-        reason: 'Minimum 60-minute spacing between notifications required.'
-      };
-    }
-  }
-
-  return { allowed: true };
 }

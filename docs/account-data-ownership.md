@@ -1,10 +1,10 @@
 # Account data ownership
 
-The machine-checked inventory is [`account-data-ownership.json`](./account-data-ownership.json). The current public archive format is documented in [`account-export-v7.md`](./account-export-v7.md); v1–v6 remain historical contracts for existing readers. This document explains the ownership contract and deletion order.
+The machine-checked inventory is [`account-data-ownership.json`](./account-data-ownership.json). The current source archive format is documented in [`account-export-v8.md`](./account-export-v8.md); v1–v7 remain historical contracts for existing readers. This document explains the ownership contract and deletion order.
 
 ## Ownership boundary
 
-Saved journal days, habit definitions/configurations/history/archive periods, My Story phases/events, selected preferences and reminder configuration (including habit reminder mode) are represented by the product-level `all-my-days-export` schema v7. Retired plans remain in persistence and the separate legacy recovery export, but are not in the canonical archive. Join rows become stable relationships; they are not exposed as tables. Original media bytes are stored once under a generated `media/` path and referenced by ID. `journal.md` is a readable projection of the same revision-verified snapshot.
+Saved journal days, habit definitions/configurations/history/archive periods, My Story phases/events, selected preferences and reminder configuration (including habit reminder mode and photo preview choice) are represented by the product-level `all-my-days-export` schema v8. Retired plans remain in persistence and the separate legacy recovery export, but are not in the canonical archive. Join rows become stable relationships; they are not exposed as tables. Original media bytes are stored once under a generated `media/` path and referenced by ID. `journal.md` is a readable projection of the same revision-verified snapshot.
 
 Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. The account's optional-analytics choice is retained under `privacy`; activation measurement/acquisition and contextual-reminder-offer state are operational, excluded since v5 and still deleted with the account. Global policy/runtime tables are neither exported nor deleted.
 
@@ -38,4 +38,4 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 5. Delete the captured, non-shared RevenueCat customer.
 6. Verify no owned rows, object keys, active work or unresolved provider task remains; only then mark complete.
 
-Canonical exports v1–v6 are historical; v7 is the current contract. Additive optional fields may be ignored by future readers; shape or semantic changes require a new schema version and mapper. The legacy `/api/account/export` endpoint (live-paginated version 4, including retired plans) and `/api/app-data` are separate contracts, not canonical ZIP archives.
+Canonical exports v1–v7 are historical; v8 is the current source contract. Additive optional fields may be ignored by future readers; shape or semantic changes require a new schema version and mapper. The legacy `/api/account/export` endpoint (live-paginated version 4, including retired plans) and `/api/app-data` are separate contracts, not canonical ZIP archives.

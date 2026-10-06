@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import './notification-retention-client.test'
 import { createEvent as createH3Event } from 'h3'
@@ -21,7 +22,7 @@ import {
 import { isHabitReminderActionable } from '../lib/domain/habitReminders'
 import type { Habit, HabitEntry } from '../lib/domain/habits'
 import { semanticJournalPlainText } from '../lib/domain/journal'
-import { nextReactivationStage, reactivationDueUtc, reactivationOccurrenceKey } from '../lib/domain/retention'
+import { nextReactivationStage, reactivationDueUtc, reactivationOccurrenceKey, futureReturnReminderState } from '../lib/domain/retention'
 import { isPushEligibleResurfacingCard, type ResurfacingCardPayload } from '../lib/domain/home'
 import { sanitizeAnalyticsProperties } from '../lib/domain/analytics'
 import {
@@ -59,6 +60,9 @@ import { accountExportDataSchema, ACCOUNT_EXPORT_SCHEMA_VERSION } from '../lib/d
 import { accountExportDataChunks } from '../server/db/repositories/accountExports'
 import { ACCOUNT_DELETION_DATABASE_TABLES } from '../server/utils/accountDeletionJobs'
 import { upsertDayEntryWithOutcome } from '../server/db/repositories/appData'
+import { authorizedReminderPreview, reminderPreviewUrl, resolveReminderPreview, signReminderPreview, verifyReminderPreview } from '../server/utils/reminderMediaPreview'
+import reminderPreviewHandler from '../server/api/notifications/preview/[token].get'
+import { sentryRouteTemplate } from '../lib/observability/sentry-scrub'
 
 async function setup() {
   setRuntimeConfigForTesting({
@@ -129,6 +133,189 @@ const dailyHabit = (title: string, direction: 'at-least' | 'at-most' = 'at-least
     trackingMode: 'boolean' as const,
     direction,
     boolean: { count: 1, oncePerDay: true, interval: 1, unit: 'day' as const }
+  }
+})
+
+test('notification defaults are initialized once without delivery consent and preserve later opt-outs', async () => {
+  const db = await setup()
+  try {
+    const results = await Promise.all(Array.from({ length: 3 }, () => ensureReminderAccountSettings('new-account', 'Asia/Kolkata')))
+    for (const settings of results) assert.deepEqual({ delivery: settings.deliveryOptIn, returns: settings.reactivationEnabled,
+      previews: settings.photoPreviewsEnabled }, { delivery: false, returns: true, previews: false })
+    const schedules = await listReminderSchedules('new-account')
+    assert.deepEqual(schedules.map(row => [row.kind, row.time, row.enabled]), [['resurfacing', '09:00', true]])
+    await updateReminderSchedule('new-account', schedules[0]!.id, { enabled: false, time: '10:30' })
+    await ensureReminderAccountSettings('new-account')
+    assert.deepEqual((await listReminderSchedules('new-account')).map(row => [row.time, row.enabled]), [['10:30', false]])
+    await deleteReminderSchedule('new-account', schedules[0]!.id)
+    await ensureReminderAccountSettings('new-account')
+    assert.deepEqual(await listReminderSchedules('new-account'), [])
+    await enableAccount(db, 'existing-account')
+    const existing = await ensureReminderAccountSettings('existing-account')
+    assert.equal(existing.reactivationEnabled, false)
+    assert.deepEqual(await listReminderSchedules('existing-account'), [])
+  } finally { db.close() }
+})
+
+test('return clock consumes elapsed calendar stages and keeps day zero separate from ordinary cycles', () => {
+  const baselineAt = '2026-09-01T10:00:00.000Z'
+  const initial = { baselineAt, completedStage: 0, firstNativeSeenAt: baselineAt, lastForegroundAt: baselineAt }
+  assert.equal(futureReturnReminderState(initial, 'UTC', new Date(baselineAt)).nextDueUtc, '2026-09-01T20:30:00.000Z')
+  const skipped = futureReturnReminderState({ ...initial, lastForegroundAt: '2026-09-01T19:00:00.000Z' }, 'UTC', new Date('2026-09-01T19:00:00Z'))
+  assert.equal(skipped.nextDueUtc, '2026-09-02T20:30:00.000Z')
+  assert.ok(skipped.dayZeroHandledAt)
+  assert.equal(futureReturnReminderState({ ...initial, completedStage: 7, dayZeroHandledAt: baselineAt }, 'UTC',
+    new Date('2026-09-11T12:00:00Z')).nextDueUtc, '2026-09-15T20:30:00.000Z')
+  assert.equal(futureReturnReminderState({ ...initial, completedStage: 30, dayZeroHandledAt: baselineAt }, 'UTC',
+    new Date('2026-10-15T12:00:00Z')).nextDueUtc, null)
+  assert.equal(reactivationOccurrenceKey('same-account', 1, 0), reactivationOccurrenceKey('same-account', 9, 0))
+  const dstBaseline = new Date('2026-03-07T15:00:00Z')
+  assert.equal(reactivationDueUtc(dstBaseline, 'America/New_York', '20:30', 1), '2026-03-09T00:30:00.000Z')
+})
+
+test('concurrent native visits preserve the first anchor and latest activity, including short midnight resumes', async () => {
+  const db = await setup()
+  try {
+    await ensureReminderAccountSettings('concurrent-native')
+    await Promise.all([
+      recordRetentionActivity('concurrent-native', { foreground: true, nativeForeground: true, now: new Date('2026-09-01T10:00:00Z') }),
+      recordRetentionActivity('concurrent-native', { foreground: true, nativeForeground: true, now: new Date('2026-09-01T10:01:00Z') })
+    ])
+    const state = (await db.client.execute("SELECT first_native_seen_at,baseline_at,next_due_utc FROM retention_activity_state WHERE user_id='concurrent-native'")).rows[0]!
+    assert.ok(['2026-09-01T10:00:00.000Z', '2026-09-01T10:01:00.000Z'].includes(String(state.first_native_seen_at)))
+    assert.equal(state.baseline_at, '2026-09-01T10:01:00.000Z')
+    assert.equal(state.next_due_utc, '2026-09-01T20:30:00.000Z')
+    await recordRetentionActivity('concurrent-native', { foreground: true, now: new Date('2026-09-01T23:59:00Z') })
+    await recordRetentionActivity('concurrent-native', { foreground: true, now: new Date('2026-09-02T00:01:00Z') })
+    assert.equal((await db.client.execute("SELECT next_due_utc FROM retention_activity_state WHERE user_id='concurrent-native'")).rows[0]!.next_due_utc,
+      '2026-09-03T20:30:00.000Z')
+  } finally { db.close() }
+})
+
+test('day zero skips saved actions and late consent permanently without disabling future return stages', async () => {
+  const prior = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    let sends = 0
+    setReminderSenderForTesting((async () => { sends++; return { ok: true, name: 'accepted' } }) as any)
+    for (const userId of ['saved-onboarding', 'late-consent']) {
+      await ensureReminderAccountSettings(userId)
+      await upsertPushDeviceToken(userId, { deviceId: userId, fcmToken: `${userId}-token`, platform: 'ios', routingVersion: 2 })
+      await recordRetentionActivity(userId, { foreground: true, nativeForeground: true, now: new Date('2026-09-01T10:00:00Z') })
+    }
+    await updateReminderAccountSettings('saved-onboarding', { deliveryOptIn: true }, { now: new Date('2026-09-01T10:01:00Z') })
+    await recordRetentionActivity('saved-onboarding', { actionKind: 'media', now: new Date('2026-09-01T10:02:00Z') })
+    await evaluateAndDispatchReminders(undefined, new Date('2026-09-01T20:30:00Z'))
+    assert.equal(sends, 0)
+    await updateReminderAccountSettings('late-consent', { deliveryOptIn: true }, { now: new Date('2026-09-01T21:00:00Z') })
+    await evaluateAndDispatchReminders(undefined, new Date('2026-09-01T21:00:00Z'))
+    assert.equal(sends, 0)
+    await evaluateAndDispatchReminders(undefined, new Date('2026-09-02T20:30:00Z'))
+    assert.equal(sends, 2)
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE json_extract(payload,'$.reactivationStage')=0")).rows[0]!.n, 0)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (prior === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = prior
+    db.close()
+  }
+})
+
+test('thumbnail signatures are bounded, expiring, domain-separated and scrubbed from telemetry', () => {
+  const now = new Date(), secret = 'test-notification-secret-32-characters-long'
+  const claims = { v: 1 as const, occurrenceId: crypto.randomUUID(), mediaId: 'opaque-photo', expires: now.getTime() + 60_000 }
+  const token = signReminderPreview(claims, secret)
+  assert.deepEqual(verifyReminderPreview(token, secret, now), claims)
+  assert.equal(verifyReminderPreview(token, secret + 'different', now), null)
+  assert.equal(verifyReminderPreview(`x${token}`, secret, now), null)
+  assert.equal(verifyReminderPreview(token, secret, new Date(claims.expires)), null)
+  assert.equal(verifyReminderPreview(signReminderPreview({ ...claims, expires: now.getTime() + 3_600_001 }, secret), secret, now), null)
+  assert.equal(verifyReminderPreview('x'.repeat(1025), secret, now), null)
+  assert.equal(sentryRouteTemplate(`https://app.test/api/notifications/preview/${token}`), '/api/notifications/preview/[capability]')
+})
+
+test('native rich-media wiring embeds the extension and defaults installed-binary capability to zero', () => {
+  const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8')
+  const cli = createRequire(require.resolve('@capacitor/cli/package.json'))
+  const plist = cli('plist')
+  const extensionInfo = plist.parse(read('ios/App/NotificationService/Info.plist'))
+  const appInfo = plist.parse(read('ios/App/App/Info.plist'))
+  assert.equal(extensionInfo.NSExtension.NSExtensionPointIdentifier, 'com.apple.usernotifications.service')
+  assert.equal(extensionInfo.ReminderPreviewOrigin, appInfo.ReminderPreviewOrigin)
+  assert.equal(appInfo.ReminderMediaVersion, '$(REMINDER_MEDIA_VERSION)')
+  const project = read('ios/App/App.xcodeproj/project.pbxproj')
+  assert.match(project, /NotificationService\.appex in Embed App Extensions/)
+  assert.match(project, /PBXTargetDependency; target = 360000000000000000000008/)
+  assert.match(project, /NotificationService\.swift in Sources/)
+  assert.match(project, /APPLICATION_EXTENSION_API_ONLY = YES/)
+  assert.match(project, /REMINDER_MEDIA_VERSION = 0/)
+  const extension = read('ios/App/NotificationService/NotificationService.swift')
+  assert.match(extension, /completion = nil/)
+  assert.match(extension, /willPerformHTTPRedirection/)
+  assert.match(extension, /completionHandler\(nil\)/)
+  assert.match(extension, /serviceExtensionTimeWillExpire/)
+  assert.match(extension, /httpCookieStorage = nil/)
+  assert.match(extension, /maxBytes = 1_000_000/)
+  assert.match(read('android/app/src/main/java/co/allmydays/app/NativeConfigPlugin.java'), /BuildConfig\.NOTIFICATION_MEDIA_VERSION/)
+  assert.match(read('android/app/build.gradle'), /reminderMediaQualified.*\? "1" : "0"/)
+  assert.match(read('app/composables/useNativeCapabilities.ts'), /notificationMediaVersion: capabilities\?\.notificationMediaVersion === 1 \? 1 : 0/)
+})
+
+test('empty native account receives day zero and the full bounded cadence without reinstall replay', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'empty-native', firstVisit = new Date('2026-09-01T10:00:00Z')
+    await ensureReminderAccountSettings(userId, 'UTC')
+    await db.client.execute({ sql: 'UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id=?', args: [userId] })
+    await upsertPushDeviceToken(userId, { deviceId: 'empty-native-device', fcmToken: 'empty-native-token', platform: 'ios', routingVersion: 2 })
+    await recordRetentionActivity(userId, { foreground: true, nativeForeground: true, now: firstVisit })
+    const messages: any[] = []
+    setReminderSenderForTesting((async (_event: unknown, message: any) => { messages.push(message); return { ok: true, name: 'accepted' } }) as any)
+    for (const stage of [0, 1, 3, 5, 7, 14, 30] as const) {
+      const due = new Date(reactivationDueUtc(firstVisit, 'UTC', '20:30', stage))
+      assert.equal((await evaluateAndDispatchReminders(undefined, due)).accepted, 1, `stage ${stage}`)
+      assert.equal((await evaluateAndDispatchReminders(undefined, due)).accepted, 0, `stage ${stage} replay`)
+    }
+    assert.equal(messages.length, 7)
+    assert.equal((await db.client.execute("SELECT last_action_at,next_due_utc,completed_stage FROM retention_activity_state WHERE user_id='empty-native'")).rows[0]!.next_due_utc, null)
+    assert.equal((await evaluateAndDispatchReminders(undefined, new Date('2026-10-05T20:30:00Z'))).accepted, 0)
+    await recordRetentionActivity(userId, { foreground: true, nativeForeground: true, now: new Date('2026-10-06T10:00:00Z') })
+    const resumed = (await db.client.execute("SELECT first_native_seen_at,next_due_utc FROM retention_activity_state WHERE user_id='empty-native'")).rows[0]!
+    assert.equal(resumed.first_native_seen_at, firstVisit.toISOString())
+    assert.equal(resumed.next_due_utc, '2026-10-07T20:30:00.000Z')
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE occurrence_key='reactivation:empty-native:onboarding'")).rows[0]!.n, 1)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
+  }
+})
+
+test('explicit schedules can send more than three times a day at intervals shorter than an hour', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  const db = await setup()
+  try {
+    const userId = 'explicit-times'
+    await enableAccount(db, userId)
+    await grantProjectedPro(db, userId)
+    let sends = 0
+    setReminderSenderForTesting((async () => { sends += 1; return { ok: true, name: 'accepted' } }) as any)
+    for (const time of ['09:00', '09:15', '09:30', '09:45']) {
+      const due = new Date(`2026-09-08T${time}:00Z`)
+      await dueSchedule(db, userId, { kind: 'custom', title: 'User-selected reminder', time, timezone: 'UTC', daysOfWeek: [2] }, due)
+      assert.equal((await evaluateAndDispatchReminders(undefined, due)).accepted, 1, time)
+    }
+    assert.equal(sends, 4)
+  } finally {
+    setReminderSenderForTesting(null)
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = previous
+    db.close()
   }
 })
 
@@ -288,7 +475,7 @@ test('due-filter migration preserves legacy daily behavior, consent, lifecycle g
     const guards = (await db.client.execute(objects)).rows.map(row => ({ ...row, sql: String(row.sql).replace(/\s+/g, '').toLowerCase() }))
     await db.client.executeMultiple(readFileSync(resolve(process.cwd(), 'server/db/migrations/0047_habit_reminder_due_filter.sql'), 'utf8'))
     const after = (await db.client.execute('SELECT * FROM reminder_schedules ORDER BY user_id')).rows
-    assert.deepEqual(after, before.map(row => row.user_id === 'all' || row.user_id === 'selected' ? row : {
+    assert.deepEqual(after, before.map(row => row.kind !== 'habit' || row.user_id === 'all' || row.user_id === 'selected' ? row : {
       ...row, days_of_week: '[0,1,2,3,4,5,6]', revision: Number(row.revision) + 1,
       updated_at: after.find(updated => updated.id === row.id)!.updated_at
     }))
@@ -305,7 +492,10 @@ test('due-filter migration preserves legacy daily behavior, consent, lifecycle g
 })
 
 async function enableAccount(db: Awaited<ReturnType<typeof setup>>, userId: string, options: { reactivation?: boolean } = {}) {
-  await ensureReminderAccountSettings(userId)
+  // These pre-existing-account fixtures intentionally have no newly seeded schedule.
+  await db.client.execute({ sql: `INSERT INTO reminder_account_settings
+    (user_id,timezone,created_at,updated_at) VALUES (?,'UTC',?,?) ON CONFLICT DO NOTHING`,
+    args: [userId, new Date().toISOString(), new Date().toISOString()] })
   await db.client.execute({
     sql: 'UPDATE reminder_account_settings SET delivery_opt_in=1,reactivation_enabled=? WHERE user_id=?',
     args: [options.reactivation ? 1 : 0, userId]
@@ -406,6 +596,228 @@ async function insertPendingCheckin(
   return { occurrenceId, schedule }
 }
 
+async function previewFixture(db: Awaited<ReturnType<typeof setup>>, now = new Date()) {
+  const userId = 'photo-owner', stamp = now.toISOString()
+  const localDay = localDateKey(now, 'UTC')
+  const sourceDay = `${Number(localDay.slice(0, 4)) - 1}${localDay.slice(4)}`
+  await enableAccount(db, userId)
+  const pending = { occurrenceId: crypto.randomUUID(), schedule: await createReminderSchedule(userId, {
+    kind: 'resurfacing', destination: 'journal', time: '09:00', daysOfWeek: [0,1,2,3,4,5,6], timezone: 'UTC', enabled: true
+  }) }
+  await allowAnalytics(db, userId, now)
+  await db.client.execute("UPDATE reminder_account_settings SET photo_previews_enabled=1 WHERE user_id='photo-owner'")
+  await db.client.execute("UPDATE push_device_tokens SET notification_media_version=1 WHERE user_id='photo-owner'")
+  await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+    VALUES (?,?,'A memory','A meaningful day with enough remembered detail to make this moment worth revisiting together one year later.','none',?,?)`,
+    args: [userId, sourceDay, stamp, stamp] })
+  await db.client.execute({ sql: `INSERT INTO media(user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
+    original_content_type,thumb_content_type,thumb_bytes,original_width,original_height,source,created_at,updated_at)
+    VALUES (?,'photo','image','source-preserved','photo/original','photo/preview','image/jpeg','image/jpeg',32,1200,900,'upload',?,?)`,
+    args: [userId, stamp, stamp] })
+  for (const role of ['original', 'preview']) {
+    await db.client.execute({ sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,status,delete_attempts,created_at,updated_at)
+      VALUES (?,?,?,'photo',?,'stored',0,?,?)`, args: [`photo-${role}`, userId, `photo/${role}`, role, stamp, stamp] })
+  }
+  await db.client.execute({ sql: `INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES (?,?,'photo',0,?)`,
+    args: [userId, sourceDay, stamp] })
+  const card = await fetchResurfacingCard(userId, localDay)
+  assert.ok(card)
+  const payload = { version: 2, kind: 'resurfacing', destination: 'journal', localDate: localDay, targetDate: sourceDay,
+    sourceKind: card.sourceKind, sourceIdentity: card.sourceId, opaqueRecordId: sourceDay, occurrenceId: pending.occurrenceId,
+    scheduleRefs: [{ id: pending.schedule.id, revision: pending.schedule.revision }], resurfacingKey: card.resurfacingKey,
+    categoryRef: null, activityGeneration: null }
+  await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
+    (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,resurfacing_key,due_utc,expires_at,target_device_id,status,next_attempt_at,payload,submitted_at,created_at,updated_at)
+    VALUES (?,?,?,?,?,'resurfacing',?,?,?,?,'photo-owner-device','accepted',?,?,?,?,?)`,
+    args: [pending.occurrenceId, pending.occurrenceId, pending.schedule.id, pending.schedule.revision, userId, localDay,
+      card.resurfacingKey, stamp, new Date(now.getTime() + 15 * 60_000).toISOString(), stamp, JSON.stringify(payload), stamp, stamp, stamp] })
+  const claims = { v: 1 as const, occurrenceId: pending.occurrenceId, mediaId: 'photo', expires: now.getTime() + 15 * 60_000 }
+  setRuntimeConfigForTesting({ reminders: { richMediaEnabled: true, mediaSigningSecret: 'preview-test-secret-at-least-32-characters' },
+    public: { webOrigin: 'https://app.example.test', appEnv: 'test' } })
+  return { ...pending, userId, sourceDay, claims, now }
+}
+
+test('preview access is exact-source, revocable and bounded; supported delivery falls back to text safely', async () => {
+  const db = await setup()
+  try {
+    const fixture = await previewFixture(db)
+    const { claims, now } = fixture
+    assert.ok(await authorizedReminderPreview(claims, now))
+    const url = await reminderPreviewUrl(claims.occurrenceId, { deviceId: 'photo-owner-device', notificationMediaVersion: 1 }, now)
+    assert.ok(url)
+    assert.ok(await resolveReminderPreview(url.split('/').pop()!, now))
+    assert.equal(await reminderPreviewUrl(claims.occurrenceId, { deviceId: 'photo-owner-device', notificationMediaVersion: 0 }, now), null)
+    assert.equal(await authorizedReminderPreview({ ...claims, mediaId: 'not-attached' }, now), null)
+    for (const [disable, restore] of [
+      ["UPDATE reminder_account_settings SET photo_previews_enabled=0 WHERE user_id='photo-owner'", "UPDATE reminder_account_settings SET photo_previews_enabled=1 WHERE user_id='photo-owner'"],
+      ["UPDATE reminder_account_settings SET delivery_opt_in=0 WHERE user_id='photo-owner'", "UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id='photo-owner'"],
+      ["UPDATE push_device_tokens SET enabled=0 WHERE user_id='photo-owner'", "UPDATE push_device_tokens SET enabled=1 WHERE user_id='photo-owner'"],
+      ["UPDATE reminder_schedules SET enabled=0 WHERE user_id='photo-owner'", "UPDATE reminder_schedules SET enabled=1 WHERE user_id='photo-owner'"],
+      ["UPDATE media SET thumb_bytes=1000001 WHERE user_id='photo-owner'", "UPDATE media SET thumb_bytes=32 WHERE user_id='photo-owner'"],
+      ["UPDATE media SET thumb_bytes=NULL WHERE user_id='photo-owner'", "UPDATE media SET thumb_bytes=32 WHERE user_id='photo-owner'"],
+      ["UPDATE media SET thumb_content_type='image/webp' WHERE user_id='photo-owner'", "UPDATE media SET thumb_content_type='image/jpeg' WHERE user_id='photo-owner'"],
+      ["UPDATE reminder_delivery_outbox SET status='failed' WHERE user_id='photo-owner'", "UPDATE reminder_delivery_outbox SET status='accepted' WHERE user_id='photo-owner'"]
+    ]) {
+      await db.client.execute(disable)
+      assert.equal(await authorizedReminderPreview(claims, now), null, disable)
+      await db.client.execute(restore)
+      assert.ok(await authorizedReminderPreview(claims, now), restore)
+    }
+    assert.equal(await authorizedReminderPreview(claims, new Date(claims.expires)), null)
+    await db.client.execute({ sql: `INSERT INTO home_resurfacing_suppressions(user_id,scope,suppression_key,source_kind,source_id,for_date,created_at)
+      VALUES ('photo-owner','source',?,'journal-day',?,?,?)`, args: [`journal-day:${fixture.sourceDay}`, fixture.sourceDay, localDateKey(now, 'UTC'), now.toISOString()] })
+    assert.equal(await authorizedReminderPreview(claims, now), null)
+    await db.client.execute("DELETE FROM home_resurfacing_suppressions WHERE user_id='photo-owner'")
+    await db.client.execute("DELETE FROM day_media WHERE user_id='photo-owner'")
+    assert.equal(await authorizedReminderPreview(claims, now), null, 'owning a photo does not authorize it for another source')
+    await db.client.execute({ sql: "INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES ('photo-owner',?,'photo',0,?)", args: [fixture.sourceDay, now.toISOString()] })
+    await upsertPushDeviceToken('another-account', { deviceId: 'another-device', fcmToken: 'photo-owner-token', platform: 'ios', notificationMediaVersion: 1 })
+    assert.equal(await authorizedReminderPreview(claims, now), null)
+    await upsertPushDeviceToken('photo-owner', { deviceId: 'photo-owner-device', fcmToken: 'photo-owner-token', platform: 'ios', notificationMediaVersion: 1 })
+    assert.ok(await authorizedReminderPreview(claims, now))
+    await db.client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='photo-owner'")
+    assert.equal(await authorizedReminderPreview(claims, now), null)
+  } finally { db.close() }
+})
+
+test('thumbnail endpoint streams only private bounded data and rechecks revocation after storage read', async () => {
+  const db = await setup(), priorBucket = (globalThis as any).BLOB
+  try {
+    const fixture = await previewFixture(db)
+    const token = signReminderPreview(fixture.claims, 'preview-test-secret-at-least-32-characters')
+    const event = createH3Event({ method: 'GET', url: `/api/notifications/preview/${token}`, headers: {} } as any,
+      { setHeader() {}, getHeader() {}, removeHeader() {} } as any)
+    event.context.params = { token }
+    let revoke = false
+    ;(globalThis as any).BLOB = { get: async (path: string, options: any) => {
+      assert.equal(path, 'photo/preview')
+      assert.equal(options.range.length, 32)
+      if (revoke) await db.client.execute("UPDATE reminder_account_settings SET photo_previews_enabled=0 WHERE user_id='photo-owner'")
+      return { body: new Uint8Array(32), httpMetadata: { contentType: 'image/jpeg' } }
+    } }
+    const response = await reminderPreviewHandler(event) as Response
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    assert.equal(response.headers.get('Content-Length'), '32')
+    assert.equal((await response.arrayBuffer()).byteLength, 32)
+    assert.equal((await db.client.execute('SELECT count(*) AS n FROM retention_source_exposures')).rows[0]!.n, 0)
+    revoke = true
+    await assert.rejects(reminderPreviewHandler(event), (error: any) => error.statusCode === 404)
+  } finally {
+    if (priorBucket === undefined) delete (globalThis as any).BLOB
+    else (globalThis as any).BLOB = priorBucket
+    db.close()
+  }
+})
+
+test('dispatch attaches supported platform image fields only behind both preview and rollout gates', async () => {
+  const prior = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  try {
+    for (const mode of ['image', 'old-device', 'no-secret', 'rollout-off', 'unsupported-photo'] as const) {
+      const db = await setup()
+      try {
+        const now = new Date('2026-09-08T09:00:00Z'), fixture = await previewFixture(db, now)
+        await db.client.execute("UPDATE reminder_delivery_outbox SET submitted_at=NULL,status='pending' WHERE user_id='photo-owner'")
+        if (mode === 'old-device') await db.client.execute("UPDATE push_device_tokens SET notification_media_version=0 WHERE user_id='photo-owner'")
+        if (mode === 'unsupported-photo') await db.client.execute("UPDATE media SET thumb_bytes=NULL WHERE user_id='photo-owner'")
+        if (mode === 'no-secret' || mode === 'rollout-off') setRuntimeConfigForTesting({
+          reminders: { richMediaEnabled: mode !== 'rollout-off', mediaSigningSecret: mode === 'no-secret' ? '' : 'preview-test-secret-at-least-32-characters' },
+          public: { appEnv: 'test', webOrigin: 'https://app.example.test' }
+        })
+        const messages: any[] = []
+        setReminderSenderForTesting((async (_event: unknown, message: any) => {
+          messages.push(message)
+          return { ok: true, name: 'accepted' }
+        }) as any)
+        const result = await evaluateAndDispatchReminders(undefined, now)
+        assert.equal(result.accepted, 1, mode)
+        assert.equal(messages.length, 1)
+        assert.equal(messages[0].data.occurrenceId, fixture.occurrenceId)
+        if (mode === 'image') {
+          assert.match(messages[0].android.notification.image, /^https:\/\/app\.example\.test\/api\/notifications\/preview\//)
+          assert.equal(messages[0].apns.fcm_options.image, messages[0].android.notification.image)
+          assert.equal(messages[0].apns.payload.aps['mutable-content'], 1)
+          assert.ok(await resolveReminderPreview(messages[0].android.notification.image.split('/').pop(), now))
+        } else {
+          assert.equal(messages[0].android.notification, undefined, mode)
+          assert.equal(messages[0].apns.fcm_options, undefined, mode)
+        }
+        assert.equal(JSON.stringify(messages).includes('photo/original'), false)
+      } finally { db.close() }
+    }
+  } finally {
+    setReminderSenderForTesting(null)
+    if (prior === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = prior
+  }
+})
+
+test('atomic automatic admission gives resurfacing priority, applies rolling 24 hours and fences source exposure', async () => {
+  const db = await setup()
+  try {
+    const now = new Date('2026-09-08T20:30:00Z'), fixture = await previewFixture(db, now)
+    await db.client.execute("UPDATE reminder_account_settings SET reactivation_enabled=1 WHERE user_id='photo-owner'")
+    await db.client.execute({ sql: `INSERT INTO retention_activity_state(user_id,baseline_at,cycle_generation,completed_stage,created_at,updated_at)
+      VALUES ('photo-owner','2026-09-07T10:00:00.000Z',1,1,?,?)`, args: [now.toISOString(), now.toISOString()] })
+    const returning = crypto.randomUUID()
+    const payload = { version: 2, kind: 'reactivation', destination: 'home', localDate: '2026-09-08', targetDate: '2026-09-08',
+      sourceKind: null, opaqueRecordId: null, occurrenceId: returning, scheduleRefs: [], resurfacingKey: null,
+      sourceIdentity: null, categoryRef: 'reactivation', activityGeneration: 1, reactivationStage: 1 }
+    await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox(id,occurrence_key,user_id,kind,local_day,category_ref,activity_generation,
+      due_utc,expires_at,target_device_id,status,next_attempt_at,payload,lease_token,lease_expires_at,created_at,updated_at)
+      VALUES (?,?,'photo-owner','reactivation','2026-09-08','reactivation',1,?,?,'photo-owner-device','processing',?,?,'return-lease',?,?,?)`,
+      args: [returning, returning, now.toISOString(), new Date(now.getTime() + 15 * 60_000).toISOString(), now.toISOString(), JSON.stringify(payload),
+        new Date(now.getTime() + 60_000).toISOString(), now.toISOString(), now.toISOString()] })
+    await db.client.execute({ sql: `UPDATE reminder_delivery_outbox SET submitted_at=NULL,status='processing',lease_token='photo-lease',lease_expires_at=? WHERE id=?`,
+      args: [new Date(now.getTime() + 60_000).toISOString(), fixture.occurrenceId] })
+    assert.deepEqual(await Promise.all([
+      reserveReminderSubmission(returning, 'return-lease', now),
+      reserveReminderSubmission(fixture.occurrenceId, 'photo-lease', now)
+    ]), [false, true])
+    await db.client.execute({ sql: `UPDATE reminder_delivery_outbox SET status='accepted',submitted_at=? WHERE id=?`,
+      args: [new Date(now.getTime() - 23 * 60 * 60_000).toISOString(), fixture.occurrenceId] })
+    assert.equal(await reserveReminderSubmission(returning, 'return-lease', now), false, 'yesterday may still be within 24h')
+    await db.client.execute({ sql: `UPDATE reminder_delivery_outbox SET submitted_at=? WHERE id=?`,
+      args: [new Date(now.getTime() - 24 * 60 * 60_000).toISOString(), fixture.occurrenceId] })
+    assert.equal(await reserveReminderSubmission(returning, 'return-lease', now), true, 'exactly 24h on another day is allowed')
+    await db.client.execute("UPDATE reminder_delivery_outbox SET status='suppressed',submitted_at=NULL WHERE kind='reactivation'")
+    await db.client.execute({ sql: `UPDATE reminder_delivery_outbox SET status='processing',submitted_at=NULL WHERE id=?`, args: [fixture.occurrenceId] })
+    const revision = Number((await db.client.execute("SELECT content_revision FROM account_lifecycle WHERE user_id='photo-owner'")).rows[0]!.content_revision)
+    await db.client.execute("UPDATE days SET summary='A revised memory' WHERE user_id='photo-owner'")
+    assert.equal(await reserveReminderSubmission(fixture.occurrenceId, 'photo-lease', now, revision), false, 'a changed eligibility snapshot cannot reserve')
+    await recordRetentionSourceExposure('photo-owner', { sourceIdentity: `day:${fixture.sourceDay}`, surface: 'home', exposedOn: '2026-09-08', now })
+    assert.equal(await reserveReminderSubmission(fixture.occurrenceId, 'photo-lease', now), false)
+  } finally { db.close() }
+})
+
+test('automatic spacing yields to an upcoming actionable reminder, not a resolved habit or completed check-in', async () => {
+  const prior = process.env.NUXT_REMINDERS_ENABLED
+  process.env.NUXT_REMINDERS_ENABLED = 'true'
+  try {
+    for (const mode of ['due-habit', 'resolved-habit', 'completed-checkin'] as const) {
+      const db = await setup()
+      try {
+        const now = new Date('2026-09-08T09:00:00Z'), fixture = await previewFixture(db, now)
+        await db.client.execute("UPDATE reminder_delivery_outbox SET submitted_at=NULL,status='pending' WHERE user_id='photo-owner'")
+        const habit = mode === 'completed-checkin' ? null : await createHabit('photo-owner', dailyHabit('Practice'))
+        if (mode === 'resolved-habit') await createHabitEntry('photo-owner', habit!.id, { entryDate: '2026-09-08', valueCount: 1 })
+        if (mode === 'completed-checkin') await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+          VALUES ('photo-owner','2026-09-08','Saved today','A thought for today','none',?,?)`, args: [now.toISOString(), now.toISOString()] })
+        await dueSchedule(db, 'photo-owner', { kind: habit ? 'habit' : 'checkin', habitId: habit?.id,
+          time: '09:30', timezone: 'UTC', daysOfWeek: [0,1,2,3,4,5,6] }, new Date('2026-09-08T09:30:00Z'))
+        setReminderSenderForTesting((async () => ({ ok: true, name: 'accepted' })) as any)
+        assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, mode === 'due-habit' ? 0 : 1, mode)
+        if (mode === 'due-habit') assert.equal((await db.client.execute({ sql: 'SELECT diagnostic_code FROM reminder_delivery_outbox WHERE id=?',
+          args: [fixture.occurrenceId] })).rows[0]!.diagnostic_code, 'user_schedule_priority')
+      } finally { db.close() }
+    }
+  } finally {
+    setReminderSenderForTesting(null)
+    if (prior === undefined) delete process.env.NUXT_REMINDERS_ENABLED
+    else process.env.NUXT_REMINDERS_ENABLED = prior
+  }
+})
+
 test('reminder calendar policy uses timezone-aware DST instants', () => {
   assert.equal(calculateNextDueUtc('02:30', [0], 'America/New_York', new Date('2026-03-08T05:00:00Z')), '2026-03-08T07:30:00.000Z')
   assert.equal(calculateNextDueUtc('01:30', [0], 'America/New_York', new Date('2026-11-01T04:00:00Z')), '2026-11-01T05:30:00.000Z')
@@ -490,10 +902,10 @@ test('app-initiated schedules reject overnight edits and pending retries stop at
   try {
     const now = new Date('2026-09-08T21:59:00Z')
     const daysOfWeek = [0, 1, 2, 3, 4, 5, 6]
-    for (const kind of ['checkin', 'resurfacing', 'reactivation'] as const) {
+    for (const kind of ['checkin', 'resurfacing'] as const) {
       const userId = `quiet-${kind}`
-      await enableAccount(db, userId, { reactivation: kind === 'reactivation' })
-      const scheduleKind = kind === 'reactivation' ? 'checkin' : kind
+      await enableAccount(db, userId)
+      const scheduleKind = kind
       await assert.rejects(createReminderSchedule(userId, {
         kind: scheduleKind, time: '06:00', daysOfWeek, timezone: 'UTC'
       }), /Quiet hours/)
@@ -503,10 +915,7 @@ test('app-initiated schedules reject overnight edits and pending retries stop at
       await assert.rejects(updateReminderSchedule(userId, schedule.id, {
         time: '23:59', expectedRevision: schedule.revision
       }), /Quiet hours/)
-      if (kind === 'reactivation') {
-        await updateReminderSchedule(userId, schedule.id, { enabled: false, expectedRevision: schedule.revision }, { now })
-        await recordRetentionActivity(userId, { actionKind: 'journal', now: new Date('2026-09-05T12:00:00Z') })
-      } else if (kind === 'resurfacing') {
+      if (kind === 'resurfacing') {
         await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
           VALUES (?,'2025-09-08','A memory','A meaningful day with enough remembered detail to make this moment worth revisiting together one year later.','none',?,?)`,
           args: [userId, now.toISOString(), now.toISOString()] })
@@ -518,11 +927,11 @@ test('app-initiated schedules reject overnight edits and pending retries stop at
       return { ok: false, kind: 'transient', code: 'provider_unavailable' }
     }) as any)
     await evaluateAndDispatchReminders(undefined, now)
-    assert.deepEqual(attempted.sort(), ['checkin', 'reactivation', 'resurfacing'])
-    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='pending'")).rows[0]!.n, 3)
+    assert.deepEqual(attempted.sort(), ['checkin', 'resurfacing'])
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='pending'")).rows[0]!.n, 2)
     await evaluateAndDispatchReminders(undefined, new Date('2026-09-08T22:00:00Z'))
-    assert.equal(attempted.length, 3, 'quiet-hour retries must not reach the provider')
-    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='suppressed'")).rows[0]!.n, 3)
+    assert.equal(attempted.length, 2, 'quiet-hour retries must not reach the provider')
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='suppressed'")).rows[0]!.n, 2)
   } finally {
     setReminderSenderForTesting(null)
     if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -914,7 +1323,8 @@ test('200 retained habits coalesce once on Free, with bounded queries and D1 par
     assert.equal(payload.scheduleRefs.length, 200)
     assert.equal(payload.memberIdentities.length, 200)
     await evaluateAndDispatchReminders(undefined, now)
-    assert.equal(messages.length, 1, 'no second half on a subsequent global due page')
+    assert.equal(messages.filter(message => message.data.kind === 'habit').length, 1, 'no second half on a subsequent global due page')
+    assert.equal(messages.filter(message => message.data.kind === 'checkin').length, 1, 'the explicit check-in is independently honored')
   } finally {
     setReminderSenderForTesting(null)
     if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -1004,9 +1414,9 @@ test('Free habit reminders enforce one owned active habit and preserve explicit 
     const rejected = results.find(result => result.status === 'rejected') as PromiseRejectedResult
     assert.equal(rejected.reason.statusCode, 409)
     await assert.rejects(createReminderSchedule('other', input), (cause: any) => cause.statusCode === 400)
-    const schedule = (await listReminderSchedules('free'))[0]!
+    const schedule = (await listReminderSchedules('free')).find(item => item.kind === 'habit')!
     await db.client.execute({ sql: 'UPDATE reminder_schedules SET enabled=0,paused_due_to_downgrade=1 WHERE id=?', args: [schedule.id] })
-    assert.equal((await listReminderSchedules('free'))[0]!.enabled, false)
+    assert.equal((await listReminderSchedules('free')).find(item => item.id === schedule.id)!.enabled, false)
     const reenabled = await updateReminderSchedule('free', schedule.id, { enabled: true, expectedRevision: schedule.revision })
     assert.equal(reenabled.enabled, true)
     assert.equal(reenabled.pausedDueToDowngrade, false)
@@ -1283,18 +1693,18 @@ test('downgrade pauses paid schedules without deleting or automatically resuming
     })
     await downgradeProjectedFree(userId)
     let schedules = await listReminderSchedules(userId)
-    assert.deepEqual(schedules.map(item => [item.id, item.enabled, item.pausedDueToDowngrade]), [
+    assert.deepEqual(schedules.filter(item => item.kind === 'custom').map(item => [item.id, item.enabled, item.pausedDueToDowngrade]), [
       [custom.id, false, true]
     ])
     await grantProjectedPro(db, userId)
     schedules = await listReminderSchedules(userId)
-    assert.deepEqual(schedules.map(item => [item.id, item.enabled, item.pausedDueToDowngrade]), [
+    assert.deepEqual(schedules.filter(item => item.kind === 'custom').map(item => [item.id, item.enabled, item.pausedDueToDowngrade]), [
       [custom.id, false, true]
     ])
   } finally { db.close() }
 })
 
-test('reactivation sends only exact day three and seven, deduplicates, and skips late catch-up', async () => {
+test('return stages deduplicate, consume missed opportunities and allow accounts without saved history', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
@@ -1317,13 +1727,13 @@ test('reactivation sends only exact day three and seven, deduplicates, and skips
     assert.equal((await evaluateAndDispatchReminders(undefined, dayThree)).accepted, 1)
     assert.equal((await evaluateAndDispatchReminders(undefined, dayThree)).accepted, 0)
     let state = await db.client.execute("SELECT completed_stage,next_due_utc FROM retention_activity_state WHERE user_id='reactivation'")
-    assert.deepEqual(state.rows[0], { completed_stage: 3, next_due_utc: '2026-09-08T20:30:00.000Z' })
+    assert.deepEqual(state.rows[0], { completed_stage: 3, next_due_utc: '2026-09-06T20:30:00.000Z' })
     assert.equal((await evaluateAndDispatchReminders(undefined, new Date('2026-09-08T20:30:00.000Z'))).accepted, 1)
     state = await db.client.execute("SELECT completed_stage,next_due_utc FROM retention_activity_state WHERE user_id='reactivation'")
-    assert.deepEqual(state.rows[0], { completed_stage: 7, next_due_utc: null })
+    assert.deepEqual(state.rows[0], { completed_stage: 7, next_due_utc: '2026-09-15T20:30:00.000Z' })
     assert.deepEqual(messages.map(message => [message.data.kind, message.notification.body]), [
-      ['reactivation', 'Pick up your day whenever you are ready.'],
-      ['reactivation', 'Pick up your day whenever you are ready.']
+      ['reactivation', 'Save a thought, add a memory, or check in on a habit.'],
+      ['reactivation', 'Save a thought, add a memory, or check in on a habit.']
     ])
     assert.deepEqual((await db.client.execute("SELECT occurrence_key FROM reminder_delivery_outbox WHERE user_id='reactivation' ORDER BY occurrence_key")).rows.map(row => row.occurrence_key), [
       'reactivation:reactivation:1:day-3', 'reactivation:reactivation:1:day-7'
@@ -1340,7 +1750,7 @@ test('reactivation sends only exact day three and seven, deduplicates, and skips
     assert.equal((await evaluateAndDispatchReminders(undefined, new Date('2026-09-05T20:30:00.000Z'))).accepted, 0)
     assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE user_id='late'")).rows[0]!.n, 0)
     assert.deepEqual((await db.client.execute("SELECT completed_stage,next_due_utc FROM retention_activity_state WHERE user_id='late'")).rows[0], {
-      completed_stage: 3, next_due_utc: '2026-09-08T20:30:00.000Z'
+      completed_stage: 3, next_due_utc: '2026-09-06T20:30:00.000Z'
     })
 
     for (const candidate of [
@@ -1359,11 +1769,11 @@ test('reactivation sends only exact day three and seven, deduplicates, and skips
         reactivationDueUtc(baseline, 'UTC', '20:30', 3), baseline.toISOString(), baseline.toISOString()
       ] })
     }
-    assert.equal((await evaluateAndDispatchReminders(undefined, dayThree)).accepted, 0)
+    assert.equal((await evaluateAndDispatchReminders(undefined, dayThree)).accepted, 1)
     for (const userId of ['category-off', 'master-off', 'no-history']) {
       assert.equal((await db.client.execute({
         sql: 'SELECT count(*) AS n FROM reminder_delivery_outbox WHERE user_id=?', args: [userId]
-      })).rows[0]!.n, 0)
+      })).rows[0]!.n, userId === 'no-history' ? 1 : 0)
       assert.equal((await db.client.execute({
         sql: 'SELECT completed_stage FROM retention_activity_state WHERE user_id=?', args: [userId]
       })).rows[0]!.completed_stage, 3)
@@ -1411,7 +1821,7 @@ test('habit reminders and daily check-ins use the account week-start preference'
   }
 })
 
-test('reactivation delivers its selected memory while automatic memories are paused', async () => {
+test('resurfacing retains its category and takes priority over simultaneous return reminders', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
@@ -1432,7 +1842,7 @@ test('reactivation delivers its selected memory while automatic memories are pau
     }) as any)
     assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 1)
     assert.deepEqual(messages.map(message => [message.data.kind, message.data.destination, message.data.date]),
-      [['reactivation', 'journal', '2025-09-13']])
+      [['resurfacing', 'journal', '2025-09-13']])
   } finally {
     setReminderSenderForTesting(null)
     if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -1543,6 +1953,7 @@ test('re-enabling delivery and changing check-in time only schedule future inact
     const userId = 'future-reactivation'
     const baseline = new Date('2026-09-01T12:00:00.000Z')
     await ensureReminderAccountSettings(userId)
+    await db.client.execute({ sql: 'UPDATE reminder_account_settings SET reactivation_enabled=0 WHERE user_id=?', args: [userId] })
     await allowAnalytics(db, userId, baseline)
     const schedule = await createReminderSchedule(userId, {
       kind: 'checkin', destination: 'home', time: '20:30',
@@ -1570,7 +1981,7 @@ test('re-enabling delivery and changing check-in time only schedule future inact
     assert.deepEqual((await db.client.execute(`SELECT completed_stage,next_due_utc
       FROM retention_activity_state WHERE user_id='future-reactivation'`)).rows[0], {
       completed_stage: 3,
-      next_due_utc: '2026-09-08T20:30:00.000Z'
+      next_due_utc: '2026-09-06T20:30:00.000Z'
     })
     const updated = await updateReminderSchedule(userId, schedule.id, {
       expectedRevision: 2, time: '21:00'
@@ -1579,7 +1990,7 @@ test('re-enabling delivery and changing check-in time only schedule future inact
     assert.deepEqual((await db.client.execute(`SELECT completed_stage,next_due_utc
       FROM retention_activity_state WHERE user_id='future-reactivation'`)).rows[0], {
       completed_stage: 3,
-      next_due_utc: '2026-09-08T21:00:00.000Z'
+      next_due_utc: '2026-09-06T20:30:00.000Z'
     })
   } finally { db.close() }
 })
@@ -1646,7 +2057,7 @@ test('dispatch boundary rechecks consent, lifecycle, revision, and token ownersh
   }
 })
 
-test('serialized submission rejects early work and lower priority while higher work is pending', async () => {
+test('serialized submission permits explicit schedules together but rejects early work', async () => {
   const db = await setup()
   try {
     const now = new Date('2026-09-13T20:30:00.000Z')
@@ -1662,7 +2073,8 @@ test('serialized submission rejects early work and lower priority while higher w
       higherId, `custom:priority-boundary:2026-09-13`, lower.schedule.id, now.toISOString(),
       new Date(now.getTime() + 15 * 60_000).toISOString(), now.toISOString(), now.toISOString(), now.toISOString()
     ] })
-    assert.equal(await reserveReminderSubmission(lower.occurrenceId, lease, now), false)
+    assert.equal(await reserveReminderSubmission(lower.occurrenceId, lease, now), true)
+    await db.client.execute({ sql: 'UPDATE reminder_delivery_outbox SET submitted_at=NULL WHERE id=?', args: [lower.occurrenceId] })
     await db.client.execute({ sql: "UPDATE reminder_delivery_outbox SET status='suppressed' WHERE id=?", args: [higherId] })
     await db.client.execute({ sql: 'UPDATE reminder_delivery_outbox SET due_utc=? WHERE id=?',
       args: [new Date(now.getTime() + 60_000).toISOString(), lower.occurrenceId] })
@@ -1757,7 +2169,7 @@ test('dispatch batch limit cannot hide a simultaneous higher-priority occurrence
     const high = (await db.client.execute({ sql: `SELECT status,diagnostic_code FROM reminder_delivery_outbox
       WHERE id=?`, args: [highId] })).rows[0]!
     assert.deepEqual({ accepted: result.accepted, sends, high }, {
-      accepted: 1, sends: 1, high: { status: 'accepted', diagnostic_code: null }
+      accepted: 50, sends: 50, high: { status: 'accepted', diagnostic_code: null }
     })
     assert.equal((await db.client.execute(`SELECT count(*) AS n FROM reminder_delivery_outbox
       WHERE user_id='batch-edge' AND kind='checkin' AND status='pending'`)).rows[0]!.n, 1)
@@ -1996,8 +2408,8 @@ test('account export includes reminder preferences without retired or operationa
     for await (const chunk of accountExportDataChunks(userId, stamp)) json += chunk
     const parsed = accountExportDataSchema.parse(JSON.parse(json))
     assert.equal(parsed.schemaVersion, ACCOUNT_EXPORT_SCHEMA_VERSION)
-    assert.equal(parsed.settings.reminders.schedules[0]!.habitReminderMode, 'when_due')
-    assert.deepEqual(parsed.settings.reminders.schedules[0]!.daysOfWeek, [1])
+    assert.equal(parsed.settings.reminders.schedules.find(item => item.kind === 'habit')!.habitReminderMode, 'when_due')
+    assert.deepEqual(parsed.settings.reminders.schedules.find(item => item.kind === 'habit')!.daysOfWeek, [1])
     assert.deepEqual(parsed.settings.reminders.account && {
       deliveryOptIn: parsed.settings.reminders.account.deliveryOptIn,
       reactivationEnabled: parsed.settings.reminders.account.reactivationEnabled
@@ -2164,10 +2576,39 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     })
     assert.deepEqual((await client.execute("SELECT * FROM account_export_jobs WHERE id='ready'")).rows[0], readyArchive)
 
+    await client.executeMultiple(`
+      INSERT INTO retention_activity_state(user_id,last_foreground_at,last_action_at,baseline_at,cycle_generation,completed_stage,next_due_utc,created_at,updated_at)
+        VALUES ('u','2026-09-13T10:00:00.000Z','2026-09-13T10:00:00.000Z','2026-09-13T10:00:00.000Z',4,3,'2026-09-20T20:30:00.000Z','${stamp}','${stamp}');
+      INSERT INTO account_lifecycle(user_id,created_at,updated_at) VALUES ('uninitialized-legacy','${stamp}','${stamp}');
+      INSERT INTO reminder_delivery_outbox(id,occurrence_key,user_id,kind,local_day,category_ref,activity_generation,due_utc,expires_at,status,payload,submitted_at,created_at,updated_at)
+        VALUES ('legacy-unsent','legacy-unsent','u','reactivation','2026-09-13','reactivation',4,'${stamp}','${stamp}','pending','{}',NULL,'${stamp}','${stamp}'),
+          ('legacy-submitted','legacy-submitted','u','reactivation','2026-09-13','reactivation',4,'${stamp}','${stamp}','unknown','{}','${stamp}','${stamp}','${stamp}');
+    `)
+    const submittedBefore = (await client.execute("SELECT * FROM reminder_delivery_outbox WHERE id='legacy-submitted'")).rows[0]
+    const schedulesBeforeCadence = (await client.execute('SELECT * FROM reminder_schedules ORDER BY id')).rows
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0048_notification_cadence_and_photo_preferences.sql'), 'utf8'))
+    assert.deepEqual((await client.execute('SELECT * FROM reminder_schedules ORDER BY id')).rows, schedulesBeforeCadence)
+    assert.deepEqual((await client.execute("SELECT * FROM reminder_delivery_outbox WHERE id='legacy-submitted'")).rows[0], submittedBefore)
+    assert.equal((await client.execute("SELECT status FROM reminder_delivery_outbox WHERE id='legacy-unsent'")).rows[0]!.status, 'suppressed')
+    const migratedCadence = (await client.execute("SELECT baseline_at,cycle_generation,completed_stage,policy_version,first_native_seen_at,day_zero_handled_at FROM retention_activity_state WHERE user_id='u'")).rows[0]!
+    assert.equal(migratedCadence.baseline_at, '2026-09-13T10:00:00.000Z')
+    assert.equal(migratedCadence.cycle_generation, 5)
+    assert.equal(migratedCadence.completed_stage, 3)
+    assert.equal(migratedCadence.policy_version, 0)
+    assert.equal(migratedCadence.first_native_seen_at, null)
+    assert.ok(migratedCadence.day_zero_handled_at)
+    assert.deepEqual((await client.execute("SELECT delivery_opt_in,photo_previews_enabled,notification_defaults_version FROM reminder_account_settings WHERE user_id='u'")).rows[0], {
+      delivery_opt_in: 1, photo_previews_enabled: 0, notification_defaults_version: 0
+    })
+    assert.equal((await client.execute("SELECT notification_defaults_version FROM reminder_account_settings WHERE user_id='uninitialized-legacy'")).rows[0]!.notification_defaults_version, 0)
+    assert.deepEqual((await client.execute("SELECT * FROM account_export_jobs WHERE id='ready'")).rows[0], readyArchive)
+    assert.equal((await client.execute("SELECT snapshot_cursor_json FROM account_export_jobs WHERE id='inflight'")).rows[0]!.snapshot_cursor_json, '{"document":"reset"}')
+    assert.deepEqual((await client.execute('PRAGMA foreign_key_check')).rows, [])
+
     // Rebuilt tables must retain the same indexes and lifecycle/quota fences as a clean install.
     const clean = await setup()
     try {
-      for (const table of ['reminder_schedules', 'reminder_delivery_outbox', 'retention_source_exposures']) {
+      for (const table of ['reminder_schedules', 'reminder_delivery_outbox', 'retention_source_exposures', 'retention_activity_state', 'reminder_account_settings', 'push_device_tokens']) {
         const query = { sql: "SELECT name,type FROM sqlite_master WHERE tbl_name=? AND type IN ('index','trigger') ORDER BY name", args: [table] }
         assert.deepEqual((await client.execute(query)).rows, (await clean.client.execute(query)).rows, table)
         assert.deepEqual((await client.execute(`PRAGMA table_info(${table})`)).rows, (await clean.client.execute(`PRAGMA table_info(${table})`)).rows, table)
@@ -2178,6 +2619,7 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     await client.execute("UPDATE billing_access_projection SET plan='free' WHERE user_id='u'")
     await assert.rejects(client.execute("UPDATE reminder_schedules SET enabled=1 WHERE id='custom'"), /quota_exceeded/)
     await client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='u'")
+    await assert.rejects(client.execute("UPDATE retention_activity_state SET completed_stage=5 WHERE user_id='u'"), /account_inactive/)
     await assert.rejects(client.execute("UPDATE reminder_schedules SET enabled=0,habit_reminder_mode='selected_days' WHERE id='mode-schedule'"), /account_inactive/)
     await assert.rejects(client.execute("UPDATE reminder_schedules SET title='changed' WHERE id='custom'"), /account_inactive/)
     await client.execute("UPDATE reminder_schedules SET enabled=0 WHERE id='s'")
@@ -2296,9 +2738,9 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(contextualOffer, /contextualOfferState !== 'available'/)
   assert.match(contextualOffer, /\/api\/reminders\/contextual-offer\/claim/)
   assert.doesNotMatch(contextualOffer, /requestAndRegisterPushDevice/)
-  assert.match(journalPage, /contextualReminderOffer\.checkAfterMeaningfulAction\(\)/)
+  assert.match(journalPage, /contextualReminderOffer\.checkAfterMeaningfulAction\('journal'\)/)
   assert.match(storyPage, /contextualReminderOffer\.checkAfterMeaningfulAction\(\)/)
-  assert.match(scheduler, /reserveReminderSubmission\(row\.id, row\.leaseToken!, now\)/)
+  assert.match(scheduler, /reserveReminderSubmission\(row\.id, row\.leaseToken!, now, budget\.contentRevision\)/)
   assert.equal((scheduler.match(/reminderSender\(/g) ?? []).length, 1,
     'all categories must pass through the shared submission reservation before transport')
   assert.match(analyticsIdentity, /watch\(\[authReady, user\]/)

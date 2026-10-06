@@ -202,7 +202,7 @@ export function useReminders() {
     }
   }
 
-  async function updateSettings(patch: Partial<Pick<ReminderAccountSettings, 'deliveryOptIn' | 'timezone' | 'reactivationEnabled' | 'contextualOfferState'>>) {
+  async function updateSettings(patch: Partial<Pick<ReminderAccountSettings, 'deliveryOptIn' | 'timezone' | 'reactivationEnabled' | 'photoPreviewsEnabled' | 'contextualOfferState'>>) {
     const isCurrent = responseGuard();
     isLoading.value = true;
     error.value = null;

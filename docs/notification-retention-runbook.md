@@ -2,18 +2,77 @@
 
 ## Deployment order
 
-Current sequence: apply only missing migrations through `0047_habit_reminder_due_filter.sql`, after `0046_habit_reminder_modes.sql` and `0045_habit_reminders_all_plans.sql`. Staging has effects through 0046; **0047 is pending**. Earlier staging history below is not authorization to replay applied files. For 0047, pause HTTP/export admission and all scheduled producers, drain executions and capture a backup/deployment identity before running:
+Current source sequence ends at `0048_notification_cadence_and_photo_preferences.sql`; staging has effects through 0046, so **0047 and 0048 are pending**. Historical receipts below are not authorization to replay applied files. Pause HTTP/export admission and all scheduled producers, drain executions and capture a backup/deployment identity before applying only missing files in order:
 
 `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0047_habit_reminder_due_filter.sql`
 
-Deploy the matching application/export v7 generator before restoring the original producers. Legacy `when_due` schedules expand to all weekdays, preserving their previous daily behavior; only changed drafts advance revision to fence stale unsubmitted work. Times, consent, disabled/paused state, next-due instants and submitted/unknown outbox records remain unchanged. Selected-day schedules are untouched. Verify the mode CHECK, active-habit/lifecycle/revision guards, four cleanup indexes, preparing-export exact-identity reset and unchanged READY archives. Do not replay 0047 after users configure weekday due filters. Staging applied 0045/0046 on 2026-10-05 as recorded below. Production still requires explicit authorization and staging/device qualification.
+`pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0048_notification_cadence_and_photo_preferences.sql`
 
-Habit reminders: Off remains the new-wizard default, with 20:30/all weekdays suggested. Selected weekdays always constrain delivery. With **Only remind when due** unchecked, reminders prompt while minimum goals remain unmet; partial count/measurement progress does not suppress them. Once-per-day checks skip any explicit report today, including zero. Limit/avoidance goals prompt for logging today, not doing more. Checking the box additionally requires Today’s due status; weekly/monthly totals may qualify only near the period end, and an unselected due day sends nothing. All days plus the checkbox matches the previous daily due-only behavior. Editors retain weekdays when toggling the filter and show both in summaries. Time zone, grouping/budget/spacing/stale/uncertain-send safeguards and daily check-in policy are unchanged. These are best-effort mobile pushes, not alarm-grade reminders.
+Deploy the matching cadence Worker/export v8 generator before restoring original producers. 0047 preserves legacy daily due-only behavior; 0048 expands return stages, fences only legacy unsent return jobs and preserves existing baselines, consent, schedule times/opt-outs and submitted/unknown history. Legacy accounts cannot acquire retroactive day 0. Preparing archives enter exact-identity reset/cleanup; READY bytes remain unchanged. Verify CHECKs, lifecycle/active-habit guards, reset/migration parity, cleanup indexes and saved-domain/READY preservation. Never replay the one-time 0047 conversion. Production remains subject to explicit authorization and staging/device qualification.
+
+## T0036 policy and rich-media release
+
+New accounts have master consent Off, Daily check-in Off, memories at 09:00 On,
+return reminders On and photo previews Off. Existing values and deleted schedules
+are preserved. Return opportunities are elapsed account-local calendar days
+0/1/3/5/7/14/30 at 20:30. Day 0 is once per account, anchored to the first
+authenticated native foreground; require no saved action and two hours away.
+Later real visits/actions reset days 1–30. Missed/blocked stages are consumed,
+never caught up. Enabled check-in suppresses returns without resetting the cycle.
+
+Habit/custom/check-in schedules retain chosen times and are exempt from automatic
+caps/spacing. Resurfacing and returns share one account-local-day and rolling-24h
+allowance; resurfacing wins. Automatic sends yield to activity in the last ten
+minutes and eligible explicit reminders within ±60 minutes. Memories retain
+unseen/confidence/exclusion, three-per-seven-local-days and source-cooldown rules.
+Return reminders are always private text to Today; memory taps retain exact source
+identity. Photo downloads do not count as memory views.
+
+Rich media remains disabled by default. Text push does not require media config:
+
+1. Configure private `REMINDER_MEDIA_SIGNING_SECRET` (at least 32 random characters)
+   and the target's HTTPS `NUXT_PUBLIC_WEB_ORIGIN`. Never log capability URLs or
+   include signing keys/tokens in public config, analytics, rollout evidence or PRs.
+   Before enabling media, verify edge/access-log collection excludes full preview
+   request URLs (including Cloudflare invocation metadata); disable full-URL
+   invocation logging if the target cannot redact this route. App telemetry
+   already replaces it with `/api/notifications/preview/[capability]`.
+2. iOS embeds `NotificationService.appex` without adding another Firebase provider.
+   Set project-wide `REMINDER_PREVIEW_ORIGIN` to that exact backend origin for both
+   app and extension; sign both targets with the same team/provisioning setup.
+   `REMINDER_MEDIA_VERSION=0` is the safe default. Android uses the installed FCM
+   image renderer; `-PreminderMediaQualified=true` opts a qualified binary into
+   capability 1. Its normal default is 0. OTA cannot grant either capability.
+3. Qualify synthetic accounts on signed iOS/Android binaries: background/terminated
+   image notification; correct cold-start/signed-out tap; text fallback on image
+   failure; preview Off; consent revocation and account switch. For controlled
+   staging qualification only, use capability 1 binaries and temporarily enable
+   `NUXT_REMINDERS_RICH_MEDIA_ENABLED=true` under explicit release authorization.
+4. Record device/build/evidence before enabling rich media for users. Rollback is
+   `NUXT_REMINDERS_RICH_MEDIA_ENABLED=false`; no schema reversal is needed for
+   text-only fallback. Do not deploy the previous Worker against the new cadence
+   schema without a coordinated backup/application restore.
+
+The preview endpoint accepts only HMAC-signed expiring capabilities and serves
+one bounded existing JPEG/PNG thumbnail (≤1 MB), never originals. Every fetch and
+long read rechecks account/master/category/photo consent, device ownership and
+exact live source attachment. TTL is at most one hour and no later than occurrence
+expiry plus 15 minutes. Revocation blocks subsequent reads, but already downloaded
+lock-screen photos cannot be recalled. Shared caches and redirects are forbidden.
+
+Qualification status: focused automated verification is recorded in T0036.
+Signed-device delivery/signing is pending; this Linux workspace has no Xcode or
+attached qualified devices. No live migration, deployment or real-user push has
+been performed for this ticket. Keep rich-media rollout Off.
+
+## Earlier reminder rollout prerequisites and receipts
+
+Habit reminders: Off remains the wizard default, with 20:30/all weekdays suggested. Selected weekdays always constrain delivery. **Only remind when due** adds Today’s due filter; it never expands selected days. Completion/report, time-zone, stale and ambiguous-send safeguards remain; T0036 removes automatic caps/spacing from explicit schedules. These are best-effort mobile pushes, not alarm-grade reminders.
 
 0047 follow-up qualification: notification-retention 74/74 and account-data 49/49 passed, including the complete migration chain, preserved legacy daily behavior/paused states, archived/deleting-account conversion, restored guards/indexes, READY archive preservation, and strict streamed/resumable v7 exports. This is local qualification, not a live rollout receipt.
 
 1. Keep `NUXT_REMINDERS_ENABLED=false` for an initial release. Confirm the target's actual schema and migration history before running only missing files in order. Staging has effects through `0046_habit_reminder_modes.sql`. Earlier applied migrations are immutable.
-2. A fresh database must apply the complete checked-in sequence through `0047`. Staging already has effects through `0046`. Do **not** replay `0042` or `0046`: their `ALTER TABLE ... ADD COLUMN` statements are not idempotent. Do not replay the one-time 0047 data conversion. Staging has no `d1_migrations` ledger; confirm effects and the rollout receipt rather than treating an empty migration list as proof that files are unapplied. For a target with only `0041`/`0042` effects and retired review tables still present, establish the deployment pause below and run:
+2. A fresh database must apply the complete checked-in sequence through `0048`. Staging already has effects through `0046`. Do **not** replay `0042`, `0046` or `0048`: their additive statements are not idempotent. Do not replay the one-time 0047 conversion. Staging has no `d1_migrations` ledger; confirm effects and rollout receipts, not an empty migration list. For a target with only `0041`/`0042` effects and retired review tables still present, establish the deployment pause below and run:
 
    `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0043_remove_weekly_review.sql`
 
@@ -22,7 +81,7 @@ Habit reminders: Off remains the new-wizard default, with 20:30/all weekdays sug
    Before `0043`, back up saved reflection notes and capture a fresh D1 Time Travel bookmark. The migration deletes Weekly Review notes, schedules, queued occurrences, review exposures and derived activity-day records. It rebuilds surviving tables and recreates all reminder guards plus `idx_reminder_outbox_expiry`, `idx_reminder_outbox_lease`, `idx_reminder_outbox_cleanup` and `idx_retention_source_exposures_cleanup`. Stop app writes and scheduled workers and let active executions drain before migrating; deploy matching code before resuming them. Its early guard refuses removal if a Weekly Review was submitted in the last 48 hours, preserving the remaining categories' daily budget and spacing. Keep sends disabled until that window passes and retry if needed. `0044` restarts in-progress exports through the existing cleanup protocol as v5; completed historical archives remain downloadable until their normal expiry. Rollback requires restoring the backup together with the previous application version.
 3. Deploy staging and confirm `wrangler.staging.jsonc` retains both `* * * * *` and `0 * * * *` scheduled triggers.
 4. Configure staging secrets `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY`; set `NUXT_BILLING_ENVIRONMENT=staging`, enable the existing billing projection, then deliberately set `NUXT_REMINDERS_ENABLED=true` only for controlled test accounts. The minute cron is the sole production owner that reconciles these deployment settings into `billing_runtime_state`; request and local-development paths only read that shared state. Confirm the projection has the intended `quota_enforcement_enabled` and `reminder_dispatch_enabled` values for the same environment after the cron runs.
-5. After physical-device and data checks, inspect production's actual schema and apply its missing migrations in order through `0047`, under the same deployment pause and explicit authorization. Use `tracker-app` and `wrangler.jsonc` for production commands. Production sends remain off until `NUXT_REMINDERS_ENABLED=true` and the runtime projection gate are both deliberately enabled. Either is a kill switch.
+5. After physical-device and data checks, inspect production's schema and apply only missing migrations through `0048`, under the same pause and explicit authorization. Use `tracker-app` and `wrangler.jsonc`. Sends remain off until `NUXT_REMINDERS_ENABLED=true` and the runtime projection gate are deliberately enabled. Either is a kill switch; photo previews additionally require their separate rich-media flag/qualification.
 
 Existing analytics configuration is `NUXT_PUBLIC_ANALYTICS_ENABLED`, `NUXT_PUBLIC_POSTHOG_KEY`, and optional `NUXT_PUBLIC_POSTHOG_HOST`. Analytics may stay disabled during notification qualification.
 
@@ -40,9 +99,9 @@ Staging command, when deployment is explicitly authorized:
 
 For production, use `tracker-app`/`wrangler.jsonc` only after staging/device qualification and explicit authorization. Check trigger/index parity and unchanged schedule counts, enabled/paused flags, revisions and consent. Enable/re-enable one owned Free habit reminder and confirm that custom schedules still require Pro. The matching runtime projection updates compatibility habit limits to 3/200, but there is no independent reminder allocation quota: all retained owned active habits are eligible after downgrade. Previously paused habits are never auto-enabled.
 
-Wizard reminders default Off with 20:30/all weekdays suggested; use the account timezone. Allow notifications is an explicit, account-wide delivery action; OS denial leaves the habit save usable. A reminder save failure keeps the successful habit ID and draft for retry. Reminder-create timeouts reconcile the unique allocation before retry or disabling it. Conflict reload is explicit. Notification settings and wizards edit the same record, not habit configuration history. Up to 200 same-minute habits coalesce once, with fresh pre-provider completion/archive/consent checks and the unchanged shared daily budget. Excessive report history is suppressed rather than guessed from a truncated query.
+Wizard reminders default Off with 20:30/all weekdays suggested; use the account timezone. Allow notifications is an explicit account-wide delivery action; OS denial leaves habit saving usable. Partial saves retain the habit ID/draft for retry and conflicts require explicit reload. Settings and wizards edit the same record, not historical habit configuration. Up to 200 same-minute habits coalesce once with fresh completion/archive/consent checks. Explicit reminders are exempt from T0036's automatic cap/spacing. Truncated report history is suppressed rather than guessed.
 
-Habit and custom reminders accept any local time (00:00–23:59) in the account's selected time zone. Quiet hours (22:00–08:00) still apply to daily check-ins, automatic memories and reactivation, including pending retries. A missed or retrying habit occurrence cannot carry over into the next local day and prompt for the wrong day's log. All categories retain the shared three-per-local-day budget and 60-minute spacing; an explicit schedule is not an alarm-grade guarantee. This policy update requires matching client/server deployment, not a database migration.
+Habit and custom reminders accept any local time (00:00–23:59) in the account's selected time zone. Quiet hours (22:00–08:00) still apply to daily check-ins, automatic memories and reactivation, including pending retries. A missed or retrying habit occurrence cannot carry over into the next local day and prompt for the wrong day's log. The historical T0031 baseline used a shared three-per-day budget/60-minute spacing; T0036 replaces it with automatic-only limits and exempts explicit schedules. An explicit schedule remains best effort, not an alarm-grade guarantee.
 
 Staging migration/deployment was performed on 2026-10-05 as recorded below; production remains untouched.
 
