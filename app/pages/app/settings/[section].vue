@@ -324,9 +324,8 @@ watch(pushAccountId, () => {
 })
 watch(section, value => {
   if (value === 'notifications') void refreshPushPermission()
-})
+}, { immediate: import.meta.client })
 onMounted(async () => {
-  if (section.value === 'notifications') void refreshPushPermission()
   const remove = await nativeLifecycle.onResume(() => {
     if (section.value === 'notifications') void refreshPushPermission()
   })
@@ -524,7 +523,7 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else-if="section === 'notifications'">
-        <RemindersSettingsCard>
+        <RemindersSettingsCard :device-ready="pushPermissionReady">
           <template #device>
             <MobileRowGroup v-if="showPushSetup" label="This device">
               <MobileSettingsControlRow
