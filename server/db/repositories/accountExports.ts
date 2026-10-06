@@ -140,12 +140,14 @@ async function reminderExport(userId: string) {
     account: account ? {
       deliveryOptIn: Boolean(account.deliveryOptIn), timezone: account.timezone,
       reactivationEnabled: Boolean(account.reactivationEnabled),
+      photoPreviewsEnabled: Boolean(account.photoPreviewsEnabled),
       createdAt: account.createdAt, updatedAt: account.updatedAt
     } : null,
     schedules: schedules.map(row => ({
       id: row.id, kind: row.kind, habitId: row.habitId, title: row.title,
       destination: row.destination, time: row.time,
       daysOfWeek: parsedArray(row.daysOfWeek, `reminder:${row.id}:days`),
+      habitReminderMode: row.habitReminderMode,
       timezone: row.timezone, enabled: Boolean(row.enabled),
       pausedDueToDowngrade: Boolean(row.pausedDueToDowngrade),
       createdAt: row.createdAt, updatedAt: row.updatedAt

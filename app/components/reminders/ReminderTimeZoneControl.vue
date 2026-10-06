@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone'
+const emit = defineEmits<{ changed: [timezone: string] }>()
 
 const reminders = useReminders()
 const toast = useToast()
@@ -20,6 +21,7 @@ const updateTimeZone = async (value: unknown) => {
   saving.value = true
   try {
     await reminders.updateSettings({ timezone: value })
+    emit('changed', value)
   } catch (error: any) {
     toast.add({
       title: 'Could not change time zone',

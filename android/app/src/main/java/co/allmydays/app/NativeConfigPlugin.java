@@ -16,6 +16,7 @@ public class NativeConfigPlugin extends Plugin {
 
         JSObject result = new JSObject();
         result.put("pushNotificationsConfigured", googleAppId != 0);
+        result.put("notificationMediaVersion", googleAppId != 0 ? BuildConfig.NOTIFICATION_MEDIA_VERSION : 0);
         call.resolve(result);
     }
 }

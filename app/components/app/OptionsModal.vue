@@ -639,7 +639,7 @@ const openAccountData = (view: AccountDataView) => {
 
           <!-- Content Pane -->
           <div
-            class="flex-1 h-full overflow-y-auto p-6 sm:p-8 min-h-0"
+            class="flex-1 h-full overflow-y-auto px-6 pb-6 pt-2 sm:px-8 sm:pb-8 sm:pt-3 min-h-0"
             :class="{ 'options-page-content': props.pageMode }"
           >
             <!-- Appearance Section -->
@@ -1075,14 +1075,6 @@ const openAccountData = (view: AccountDataView) => {
 
             <!-- My Story Section -->
             <div v-else-if="activeSection === 'story'" class="max-w-2xl">
-              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-                <div class="space-y-1">
-                  <label class="text-sm font-medium text-highlighted">Time zone</label>
-                  <p class="text-xs text-muted">Used for My Story dates.</p>
-                </div>
-                <StoryTimeZoneControl />
-              </div>
-
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <div class="flex items-center gap-1.5">
                   <label class="text-sm font-medium text-highlighted">Card accents</label>

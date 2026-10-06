@@ -66,9 +66,11 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 ## Notifications and retention
 
-- Shared policy/contracts: `lib/domain/reminders.ts`, `lib/domain/retention.ts`
+- Shared policy/contracts: `lib/domain/reminders.ts`, `lib/domain/habitReminders.ts` (explicit schedule eligibility), `lib/domain/retention.ts`
 - Unified notification settings: `app/components/reminders/RemindersSettingsCard.vue`, `app/composables/useReminders.ts`; schedule/account persistence: `server/db/repositories/reminders.ts`
+- Web/mobile habit wizard reminder drafts and partial-save recovery: `app/composables/useHabitReminderEditor.ts`, `app/components/reminders/HabitReminderControl.vue`; use the same schedule records, outside historical habit configurations. Wizards/settings share `HabitReminderModeControl.vue` (weekday due filter), `ReminderTimeInput.vue` and `ReminderMobileDeliveryNotice.vue`.
 - Cloudflare evaluation, atomic dispatch, and FCM boundary: `server/utils/reminderScheduler.ts`, `server/db/repositories/reminderDelivery.ts`, `server/utils/fcm.ts`
+- Optional notification-photo capability and revocable private stream: `server/utils/reminderMediaPreview.ts`, `server/api/notifications/preview/[token].get.ts`; iOS display owner: `ios/App/NotificationService/`, embedded by `App.xcodeproj`. Installed-binary capability is reported by the Android and iOS NativeConfig bridges; it defaults to text-only until qualified.
 - Native registration, validated tap/receipt routing, and auth continuation: `app/composables/useNativeCapabilities.ts`, `app/plugins/capacitor-native.client.ts`, `server/api/native/push-token.post.ts`, `server/api/notifications/`
 - Operational activity/attribution/exposure state and the durable post-commit activity-intent queue: `server/db/repositories/retentionActivity.ts`, `server/api/retention/`; lifecycle processing/cleanup runs from `server/plugins/scheduled-work.ts`
 - Analytics definitions and operations: `lib/domain/analytics.ts`, `docs/notification-retention-analytics.md`, `docs/notification-retention-runbook.md`
@@ -89,7 +91,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Authenticated account-data APIs: `server/api/account/exports/`, `server/api/account/deletion/`; restricted recovery: `server/api/internal/account-data/`
 - Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings modal and launch state: `app/components/account/AccountDataModal.vue`, `app/composables/useAccountDataModal.ts`; account-data client lifecycle: `app/composables/useAccountData.ts`
 - Storage write admission and unresolved producer obligations: `server/utils/accountStorageProducers.ts`; shared by archive and media uploads, reconciled before account deletion completes.
-- Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-export-v3.md`, `docs/account-export-v4.md`, `docs/account-export-v5.md`, `docs/account-data-operations.md`
+- Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md` through `docs/account-export-v8.md`, `docs/account-data-operations.md`
 
 ## Billing and plan limits
 

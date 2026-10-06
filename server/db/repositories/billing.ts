@@ -394,7 +394,7 @@ export async function saveBillingEntitlement(
     {
       sql: `UPDATE reminder_schedules SET enabled=0, paused_due_to_downgrade=1,
         revision=revision+1, updated_at=?
-        WHERE user_id=? AND enabled=1 AND kind != 'resurfacing'
+        WHERE user_id=? AND enabled=1 AND kind NOT IN ('habit','resurfacing')
         AND id != COALESCE((
           SELECT id FROM reminder_schedules
           WHERE user_id=? AND kind='checkin' AND days_of_week='[0,1,2,3,4,5,6]'

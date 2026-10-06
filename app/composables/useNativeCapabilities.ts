@@ -28,6 +28,7 @@ const ANDROID_STATUS_BAR_SURFACE = {
 
 type NativeConfigCapabilities = {
   pushNotificationsConfigured: boolean
+  notificationMediaVersion?: number
 }
 
 type NativeConfigPlugin = {
@@ -254,6 +255,8 @@ export function useNativeCapabilities() {
   const registerDeviceToken = async (token: string, expectedUserId: string) => {
     const deviceId = await getNativeAppDeviceId()
     if (!deviceId) return
+    // Read the installed binary, never an OTA web-bundle/app-version assertion.
+    const capabilities = await nativeConfigPlugin.getCapabilities().catch(() => null)
 
     await api.fetchApi('/api/native/push-token', {
       method: 'POST',
@@ -263,7 +266,8 @@ export function useNativeCapabilities() {
         fcmToken: token,
         platform: getCapacitorNativePlatform(),
         provider: 'fcm',
-        routingVersion: 2
+        routingVersion: 2,
+        notificationMediaVersion: capabilities?.notificationMediaVersion === 1 ? 1 : 0
       }
     })
     if (activeUserId() !== expectedUserId) {

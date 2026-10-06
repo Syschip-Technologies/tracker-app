@@ -286,7 +286,7 @@ const openHabit = (habitId: string) => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" :icon="appIcons.habits" context="today" class="home-dashboard-card mobile-today-habits-card">
+  <MobileLedgerCard label="Habits" context="today" class="home-dashboard-card mobile-today-habits-card">
     <template #action>
       <NuxtLink
         :to="habitsDestination"

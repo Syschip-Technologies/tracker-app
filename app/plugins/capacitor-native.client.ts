@@ -1,4 +1,5 @@
 import { App } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import type {
   NotificationActionPerformedEvent,
   NotificationReceivedEvent,
@@ -30,7 +31,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const supabaseUser = useSupabaseUser()
   const pendingReminder = useState<ReminderNotificationData | null>('native.pending-reminder-navigation', () => null)
   const observedOccurrences = useState<Set<string>>('native.observed-reminder-occurrences', () => new Set())
-  const receivedToasts = useState<Set<string>>('native.received-reminder-toasts', () => new Set())
+  const presentedOccurrences = useState<Set<string>>('native.presented-reminder-occurrences', () => new Set())
   const reportedOpenedOccurrences = useState<Set<string>>('native.reported-opened-reminder-occurrences', () => new Set())
   const openedOccurrences = useState<Set<string>>('native.opened-reminder-occurrences', () => new Set())
   const listenerHandles: Array<{ remove: () => Promise<void> }> = []
@@ -84,6 +85,18 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 
   const setupPushNotificationListeners = async () => {
     const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
+    const androidNotifications = Capacitor.getPlatform() === 'android'
+      ? (await import('@capacitor/local-notifications')).LocalNotifications
+      : null
+    if (androidNotifications) {
+      await androidNotifications.createChannel({
+        id: 'reminders', name: 'Reminders', importance: 4, visibility: 0
+      })
+      retainHandle(await androidNotifications.addListener('localNotificationActionPerformed', (event) => {
+        const parsed = reminderNotificationDataSchema.safeParse(event.notification.extra)
+        if (parsed.success) void openReminderDestination(parsed.data)
+      }))
+    }
     const tokenHandle = await FirebaseMessaging.addListener('tokenReceived', ({ token }: TokenReceivedEvent) => {
       void native.registerRefreshedPushToken(token)
     })
@@ -96,19 +109,24 @@ export default defineNuxtPlugin(async (nuxtApp) => {
           method: 'POST', body: { event: 'received' }
         }).catch(() => { observedOccurrences.value.delete(parsed.data.occurrenceId) })
       }
-      if (receivedToasts.value.has(parsed.data.occurrenceId)) return
-      receivedToasts.value.add(parsed.data.occurrenceId)
-      const expected = reminderRoute(parsed.data)
-      const queryMatches = Object.entries(expected.query ?? {}).every(([key, value]) => (
-        String(router.currentRoute.value.query[key] ?? '') === String(value)
-      ))
-      if (router.currentRoute.value.path === expected.path && queryMatches) return
-      toast.add({
-        title: event.notification?.title || 'Notification received',
-        description: event.notification?.body || undefined,
-        color: 'primary',
-        icon: 'i-lucide-bell',
-        actions: [{ label: 'Open', onClick: () => void openReminderDestination(parsed.data) }]
+      // iOS presents the remote notification natively via presentationOptions.
+      // Android notification payloads reach this listener only in the foreground;
+      // FCM displays them itself in the background, so do not mirror those pushes.
+      if (!androidNotifications || !event.notification?.title
+        || presentedOccurrences.value.has(parsed.data.occurrenceId)) return
+      presentedOccurrences.value.add(parsed.data.occurrenceId)
+      const generation = ownerGeneration
+      void androidNotifications.schedule({
+        notifications: [{
+          id: (Number.parseInt(parsed.data.occurrenceId.replace(/-/g, '').slice(0, 8), 16) & 0x7fffffff) || 1,
+          title: event.notification.title,
+          body: event.notification.body || '',
+          channelId: 'reminders',
+          extra: parsed.data
+        }]
+      }).catch(() => {
+        if (generation === ownerGeneration) presentedOccurrences.value.delete(parsed.data.occurrenceId)
+        console.warn('[capacitor] foreground_notification_failed')
       })
     })
     const actionHandle = await FirebaseMessaging.addListener('notificationActionPerformed', (event: NotificationActionPerformedEvent) => {
@@ -254,7 +272,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       if (!userId) {
         pendingReminder.value = null
         observedOccurrences.value.clear()
-        receivedToasts.value.clear()
+        presentedOccurrences.value.clear()
         reportedOpenedOccurrences.value.clear()
         openedOccurrences.value.clear()
         return
@@ -262,7 +280,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       if (previousUserId && userId !== previousUserId) {
         pendingReminder.value = null
         observedOccurrences.value.clear()
-        receivedToasts.value.clear()
+        presentedOccurrences.value.clear()
         reportedOpenedOccurrences.value.clear()
         openedOccurrences.value.clear()
       }

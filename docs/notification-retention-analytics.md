@@ -10,11 +10,11 @@ Notification analytics uses the existing optional PostHog pathway and durable `b
 - `notification_failed` / `notification_unknown`: terminal rejection or ambiguous submission. Unknown submissions are never blindly retried.
 - `notification_received`: a real foreground native receipt callback was observed.
 - `notification_opened`: the user performed a native notification action.
-- `notification_preference_changed`: an explicit master-delivery or reactivation category enable/disable transition. This is the opt-out source of truth; delivery failures are not intent.
+- `notification_preference_changed`: an explicit master-delivery, return-reminder or photo-preview enable/disable transition. This is the opt-out source of truth; delivery failures are not intent.
 - `retention_action_completed`: a successful meaningful journal, habit, Story, or media commit, independent of notification attribution. Habit zero reports count; editor shells and preference-only changes do not.
 - `notification_attributed_action`: a successful qualifying action occurred within 24 hours after the same account's most recent validated open. It is an association, not proof of causality.
 
-Allowed properties are only `category`, `platform`, enum-like `reason`, `source_kind`, `plan`, bounded `timing_ms`/`delay_ms`, opaque `occurrence_id`, `action_kind`, and day-three/day-seven `stage`. Content, names, custom labels, dates, notes, email, tokens, URLs, media, and request/error objects are dropped.
+Allowed properties are only `category`, `platform`, enum-like `reason`, `source_kind`, `plan`, bounded `timing_ms`/`delay_ms`, opaque `occurrence_id`, `action_kind`, and `stage` (0/1/3/5/7/14/30). Content, names, custom labels, dates, notes, email, tokens, URLs, media, and request/error objects are dropped. A preview download is neither a notification open nor a memory exposure.
 
 ## Suggested PostHog reports
 

@@ -10,6 +10,7 @@ const { isOpen, close, mode, targetHabit, hasEntries, suspended, resuming, suspe
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 const { weekStartsOn } = useUserPreferences();
 const billingPaywall = useBillingPaywall();
+const reminderEditor = useHabitReminderEditor(computed(() => isOpen.value || suspended.value));
 
 const modalOpen = computed({
   get: () => isOpen.value,
@@ -113,6 +114,7 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
     snapshotEditBaseline();
     currentStep.value = 5;
     furthestStep.value = 5;
+    void reminderEditor.load(habit.id);
     try {
       await refreshEntryStats();
     } catch {
@@ -132,6 +134,7 @@ const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => 
     await nextTick();
     hydratingForm.value = false;
     snapshotFormBaseline();
+    void reminderEditor.load(null);
     entryStatsLoaded.value = false;
   }
 };
@@ -275,7 +278,7 @@ const stepCopy = computed(() => {
       : { title: 'What is the goal?', description: 'Choose what to measure, the target, and its schedule.' };
   }
   if (currentStep.value === 4) {
-    return { title: 'When is it active?', description: 'Set what blank days mean and when this habit should appear.' };
+    return { title: 'When does it start?', description: '' };
   }
   return {
     title: isEditMode.value ? 'Review your changes' : 'Everything look right?',
@@ -532,7 +535,8 @@ const snapshotFormBaseline = () => {
 };
 
 const isDirty = computed(() => (
-  isOpen.value && !!initialFormSignature.value && currentFormSignature.value !== initialFormSignature.value
+  isOpen.value && (reminderEditor.dirty.value || !!reminderEditor.savedHabit.value
+    || (!!initialFormSignature.value && currentFormSignature.value !== initialFormSignature.value))
 ));
 
 const configChangeRequiresScope = computed(() => (
@@ -710,10 +714,6 @@ const trackingSummary = computed(() => {
   return `${goalDirection.value === 'at-most' ? 'Limit to' : 'At least'} ${goal} ${cadenceLabel(measurementEveryInterval.value, measurementEveryUnit.value)}`;
 });
 
-const blankDaySummary = computed(() => missedEntryMode.value === 'neutral'
-  ? 'Leave blank days neutral'
-  : 'Count blank days as not done');
-
 const reviewDateFormatter = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -875,7 +875,7 @@ const normalizeHabitTitle = (value: string) => value.trim().toLocaleLowerCase();
 const hasLocalDuplicateTitle = (candidateTitle: string) => {
   const normalizedCandidate = normalizeHabitTitle(candidateTitle);
   if (!normalizedCandidate) return false;
-  const currentHabitId = isEditMode.value ? initialHabit.value?.id ?? null : null;
+  const currentHabitId = reminderEditor.savedHabit.value?.id ?? (isEditMode.value ? initialHabit.value?.id ?? null : null);
 
   return (habitsApi.items.value || []).some((habit) => {
     if (currentHabitId && habit.id === currentHabitId) return false;
@@ -903,7 +903,7 @@ const goalStepInvalid = computed(() => {
 const firstInvalidStep = computed(() => {
   if (titleInvalid.value || descriptionInvalid.value || hasLocalDuplicateTitle(title.value)) return 1;
   if (goalStepInvalid.value) return 3;
-  if (startDateInvalid.value || endDateInvalid.value) return 4;
+  if (startDateInvalid.value || endDateInvalid.value || reminderEditor.validationError.value) return 4;
   return null;
 });
 
@@ -925,6 +925,7 @@ const validateStep = (step: number) => {
   }
   if (step === 3 && goalStepInvalid.value) return false;
   if (step === 4 && (startDateInvalid.value || endDateInvalid.value)) return false;
+  if (step === 4 && reminderEditor.validationError.value) return false;
   return true;
 };
 
@@ -952,12 +953,8 @@ const goToStep = (target: number) => {
 };
 
 const advanceStep = () => {
+  if (saving.value || currentStep.value === 5) return;
   if (!validateStep(currentStep.value)) return;
-  if (isEditMode.value) {
-    currentStep.value = 5;
-    showValidation.value = false;
-    return;
-  }
   const next = Math.min(5, currentStep.value + 1);
   currentStep.value = next;
   furthestStep.value = Math.max(furthestStep.value, next);
@@ -966,7 +963,7 @@ const advanceStep = () => {
 
 const retreatStep = () => {
   if (saving.value || currentStep.value === 1) return;
-  currentStep.value = isEditMode.value ? 5 : currentStep.value - 1;
+  currentStep.value -= 1;
   showValidation.value = false;
 };
 
@@ -986,6 +983,7 @@ function discardChanges() {
 
 		const handleSave = async () => {
 		  if (saving.value) return;
+      if (reminderEditor.validationError.value) { currentStep.value = 4; return; }
       duplicateTitleError.value = null;
 		  showValidation.value = true;
 		  if (!canSave.value) {
@@ -1090,7 +1088,6 @@ function discardChanges() {
 
   const isEditing = isEditMode.value && !!initialHabit.value;
 	  const original = initialHabit.value;
-	  const habitId = original?.id;
 	  const applyScopeValue = configChangeRequiresScope.value ? applyScope.value : 'future';
 
     if (hasLocalDuplicateTitle(parsed.data.title)) {
@@ -1102,14 +1099,19 @@ function discardChanges() {
     }
 
     try {
-      if (isEditing && habitId) {
-        await updateHabit(habitId, parsed.data, { applyScope: applyScopeValue, original });
-        close();
-      } else {
-        await persistHabit(parsed.data);
-        close();
-      }
+      await reminderEditor.save(currentFormSignature.value, async (previous) => {
+        const existing = previous ?? (isEditing ? original : null);
+        return existing
+          ? await updateHabit(existing.id, parsed.data, { applyScope: applyScopeValue, original: existing })
+          : await persistHabit(parsed.data);
+      });
+      close();
     } catch (e: any) {
+      if (reminderEditor.savedHabit.value) {
+        currentStep.value = 4;
+        toast?.add({ title: 'Habit saved', description: reminderEditor.error.value || 'Your remaining changes could not be saved. Retry without creating another habit.', color: 'warning' });
+        return;
+      }
       console.error('[AddHabit] save_failed');
       const billingProblem = billingPaywall.handleMutationError(e, {
         action: 'create_habit', onFree: suspendForManagement, onUnlocked: handleSave
@@ -1137,6 +1139,7 @@ function discardChanges() {
 	};
 
 		function resetForm() {
+          reminderEditor.reset();
 		  title.value = '';
 		  description.value = '';
 		  frequencyCount.value = 1;
@@ -1250,7 +1253,7 @@ onMounted(() => {
               <h3 class="text-xl font-semibold text-highlighted text-balance">
                 {{ stepCopy.title }}
               </h3>
-              <p class="mt-1 max-w-prose text-sm leading-6 text-muted">
+              <p v-if="stepCopy.description" class="mt-1 max-w-prose text-sm leading-6 text-muted">
                 {{ stepCopy.description }}
               </p>
             </div>
@@ -1632,10 +1635,10 @@ onMounted(() => {
                     <hr class="border-t border-default" aria-hidden="true" />
                   </div>
 
-                  <!-- Schedule Card -->
+                  <!-- Repeat target -->
                   <div class="space-y-3 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
-                      <p class="font-semibold text-highlighted">Schedule</p>
+                      <p class="font-semibold text-highlighted">Repeat target</p>
                       <p class="mt-0.5 text-xs text-dimmed">When the target starts again.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-sm text-default">
@@ -1647,7 +1650,7 @@ onMounted(() => {
                         label-key="label"
                         :content="dropdownContent"
                         class="w-auto min-w-20"
-                        aria-label="Schedule interval"
+                        aria-label="Repeat target interval"
                       />
                       <USelect
                         v-model="measurementEveryUnit"
@@ -1656,7 +1659,7 @@ onMounted(() => {
                         label-key="label"
                         :content="dropdownContent"
                         class="w-auto min-w-24"
-                        aria-label="Schedule period"
+                        aria-label="Repeat target period"
                       />
                     </div>
                   </div>
@@ -1664,9 +1667,10 @@ onMounted(() => {
                     Complete the target details before continuing.
                   </p>
                 </template>
-              </section>
+                <div class="py-2">
+                  <hr class="border-t border-default" aria-hidden="true" />
+                </div>
 
-              <section v-else-if="currentStep === 4" class="space-y-4">
                 <div class="space-y-2">
                   <p class="text-sm font-semibold text-highlighted">If you do not log anything</p>
                   <div class="relative grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 md:gap-0" role="radiogroup" aria-label="If you do not log anything">
@@ -1739,12 +1743,16 @@ onMounted(() => {
                   </div>
                 </div>
 
-                <div class="py-2">
-                  <hr class="border-t border-default" aria-hidden="true" />
+                <div v-if="scopeSelectorVisible" class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
+                  <UFormField label="Which entries should use the new goal?">
+                    <URadioGroup v-model="applyScope" :items="applyScopeOptions" />
+                  </UFormField>
                 </div>
+              </section>
 
+              <section v-else-if="currentStep === 4" class="space-y-4">
                 <div class="grid gap-5 rounded-md bg-elevated p-5 ring-1 ring-default sm:grid-cols-2">
-                  <UFormField label="Start date" required>
+                  <UFormField label="Start date" required :ui="{ label: 'pb-1' }">
                     <DatePopoverPicker
                       v-model="startDate"
                       :week-starts-on="weekStartsOn"
@@ -1753,7 +1761,7 @@ onMounted(() => {
                       :invalid="showValidation && startDateInvalid"
                     />
                   </UFormField>
-                  <UFormField label="End date" hint="Optional" :ui="{ hint: 'text-dimmed' }">
+                  <UFormField label="End date" :ui="{ label: 'pb-1' }">
                     <DatePopoverPicker
                       v-model="endDateModel"
                       :week-starts-on="weekStartsOn"
@@ -1766,10 +1774,12 @@ onMounted(() => {
                   </UFormField>
                 </div>
 
-                <div v-if="scopeSelectorVisible" class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
-                  <UFormField label="Which entries should use the new setup?">
-                    <URadioGroup v-model="applyScope" :items="applyScopeOptions" />
-                  </UFormField>
+                <div class="py-2">
+                  <hr class="border-t border-default" aria-hidden="true" />
+                </div>
+
+                <div class="rounded-md bg-elevated p-5 ring-1 ring-default">
+                  <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
                 </div>
               </section>
 
@@ -1804,34 +1814,34 @@ onMounted(() => {
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
-                    <!-- Blank days -->
+                    <!-- Dates -->
                     <button
                       type="button"
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
                       @click="goToStep(4)"
                     >
-                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Blank days</span>
-                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ blankDaySummary }}</span>
-                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
-                    </button>
-
-                    <!-- Schedule -->
-                    <button
-                      type="button"
-                      class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
-                      @click="goToStep(4)"
-                    >
-                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Schedule</span>
+                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Dates</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ scheduleSummary }}</span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
-                    <!-- Apply changes (when applicable) -->
+                    <!-- Reminder -->
+                    <button type="button" class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset" @click="goToStep(4)">
+                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Reminder</span>
+                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">
+                        <template v-for="(segment, index) in reminderEditor.summarySegments.value" :key="index">
+                          <span v-if="index" aria-hidden="true" class="px-2 text-muted select-none">·</span>
+                          <span>{{ segment }}</span>
+                        </template>
+                      </span>
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                    </button>
+
                     <button
                       v-if="scopeSelectorVisible"
                       type="button"
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
-                      @click="goToStep(4)"
+                      @click="goToStep(3)"
                     >
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Apply changes</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ applyScope === 'history' ? 'All existing entries' : 'From today onward' }}</span>
@@ -1845,26 +1855,36 @@ onMounted(() => {
             <!-- Keep navigation stable while the active step owns any overflow. -->
             <footer class="mt-auto flex shrink-0 items-center justify-between border-t border-default bg-default px-5 py-4 sm:px-7 sm:py-5">
               <AppButton
-                v-if="currentStep > 1 && (!isEditMode || currentStep < 5)"
+                v-if="currentStep > 1"
                 type="button"
                 tone="secondary"
                 icon="i-lucide-chevron-left"
                 :disabled="saving"
                 @click="retreatStep"
               >
-                {{ isEditMode ? 'Back to review' : 'Back' }}
+                Back
               </AppButton>
               <div v-else />
 
-              <AppButton
-                v-if="currentStep < 5"
-                type="button"
-                trailing-icon="i-lucide-chevron-right"
-                :disabled="saving"
-                @click="advanceStep"
-              >
-                {{ isEditMode ? 'Review changes' : 'Next' }}
-              </AppButton>
+              <div v-if="currentStep < 5" class="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                <AppButton
+                  v-if="isEditMode"
+                  type="button"
+                  tone="secondary"
+                  :disabled="saving"
+                  @click="goToStep(5)"
+                >
+                  Review changes
+                </AppButton>
+                <AppButton
+                  type="button"
+                  trailing-icon="i-lucide-chevron-right"
+                  :disabled="saving"
+                  @click="advanceStep"
+                >
+                  Next
+                </AppButton>
+              </div>
 
               <AppButton
                 v-else
@@ -1885,7 +1905,7 @@ onMounted(() => {
   <UModal
     v-model:open="discardOpen"
     :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'"
-    :description="isEditMode ? 'Your unsaved changes will be lost.' : 'Your unfinished habit will not be saved.'"
+    :description="reminderEditor.savedHabit.value ? 'The habit is already saved. Only your remaining unsaved changes will be discarded.' : isEditMode ? 'Your unsaved changes will be lost.' : 'Your unfinished habit will not be saved.'"
     :ui="{ overlay: 'z-[100]', content: 'z-[110] max-w-sm rounded-xl' }"
   >
     <template #footer>

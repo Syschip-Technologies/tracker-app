@@ -7,7 +7,8 @@ type TimeParts = { hh?: number; mm?: number; ss?: number }
 type StepSwipe = { pointerId: number; startX: number; startY: number; startedAt: number }
 type QuantityPreset = keyof typeof habitCountPresetCatalog | 'custom'
 
-const { isOpen, mode, targetHabit, hasEntries, requestRevision, close, resuming, suspendForManagement } = useAddHabit()
+const { isOpen, mode, targetHabit, hasEntries, requestRevision, close, suspended, resuming, suspendForManagement } = useAddHabit()
+const reminderEditor = useHabitReminderEditor(computed(() => isOpen.value || suspended.value))
 const habitsApi = useHabitsApi()
 const habitsManager = useHabitsManager()
 const mobileHabitDetailRequest = useMobileHabitDetailRequest()
@@ -53,6 +54,7 @@ const error = ref<string | null>(null)
 const discardOpen = ref(false)
 const applyScope = ref<'future' | 'history'>('future')
 const baseline = ref('')
+const initialConfigSignature = ref('')
 const hydrating = ref(false)
 const stepSwipeOffset = ref(0)
 const stepSwipeActive = ref(false)
@@ -123,8 +125,17 @@ const booleanDirectionOptions = computed(() => isDailyBinaryCheck.value
     ])
 
 const isEditMode = computed(() => mode.value === 'edit' && Boolean(targetHabit.value))
+const currentConfigSignature = computed(() => {
+  const draft = buildHabit()
+  return JSON.stringify([draft.frequency, draft.tracking])
+})
+const configChangeRequiresScope = computed(() => isEditMode.value
+  && initialConfigSignature.value !== '' && currentConfigSignature.value !== initialConfigSignature.value)
+const scopeSelectorVisible = computed(() => configChangeRequiresScope.value && hasEntries.value)
+watch(scopeSelectorVisible, visible => { if (!visible) applyScope.value = 'future' }, { flush: 'sync' })
 const isDirty = computed(() => {
   if (!flowOpen.value) return false
+  if (reminderEditor.dirty.value || reminderEditor.savedHabit.value) return true
   if (isEditMode.value) return JSON.stringify(buildHabit()) !== baseline.value || applyScope.value !== 'future'
   return title.value.trim() !== '' || description.value.trim() !== '' || step.value > 1
 })
@@ -167,9 +178,6 @@ const trackingSummary = computed(() => {
     : `${goalValue.value} ${measuredGoalUnit.value || measurementCategory.value}`
   return `${direction.value === 'at-most' ? 'Limit to' : 'At least'} ${goal} ${cadenceLabel(cadenceInterval.value, cadenceUnit.value)}`
 })
-const reviewBlankDays = computed(() => missedEntryMode.value === 'neutral'
-  ? 'Stay neutral until you log them'
-  : 'Count as not done')
 const reviewDateFormatter = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -182,7 +190,9 @@ const reviewSchedule = computed(() => endDate.value
   : `From ${formatReviewDate(startDate.value)}`)
 
 function reset() {
+  reminderEditor.reset()
   hydrating.value = true
+  initialConfigSignature.value = ''
   step.value = 1
   title.value = ''
   description.value = ''
@@ -259,6 +269,7 @@ function hydrate(habit: Habit) {
 
   hydrating.value = false
   baseline.value = JSON.stringify(buildHabit())
+  initialConfigSignature.value = currentConfigSignature.value
 }
 
 watch([flowOpen, requestRevision], ([open]) => {
@@ -267,6 +278,8 @@ watch([flowOpen, requestRevision], ([open]) => {
   const habit = targetHabit.value as Habit | null
   if (mode.value === 'edit' && habit) hydrate(habit)
   else reset()
+  if (mode.value === 'edit') step.value = 5
+  void reminderEditor.load(mode.value === 'edit' ? habit?.id ?? null : null)
 }, { immediate: true })
 
 watch(measurementCategory, (category) => {
@@ -348,10 +361,12 @@ function stepValidationError(stepNumber: number) {
   if (stepNumber === 3 && trackingMode.value === 'measured' && !['count', 'time'].includes(measurementCategory.value) && !goalUnit.value) return 'Choose a unit for your goal.'
   if (stepNumber === 4 && !startDate.value) return 'Choose a start date.'
   if (stepNumber === 4 && endDate.value && endDate.value < startDate.value) return 'The end date must be on or after the start date.'
+  if (stepNumber === 4 && reminderEditor.validationError.value) return reminderEditor.validationError.value
   return null
 }
 
 function goToStep(targetStep: number) {
+  if (saving.value) return
   const nextStep = Math.min(5, Math.max(1, targetStep))
   error.value = null
   if (nextStep <= step.value) {
@@ -491,11 +506,16 @@ async function saveHabit() {
   error.value = null
   try {
     const habit = targetHabit.value as Habit | null
+    const applyScopeValue = scopeSelectorVisible.value ? applyScope.value : 'future'
+    const created = await reminderEditor.save(JSON.stringify([buildHabit(), applyScopeValue]), async (previous) => {
+      const existing = previous ?? (isEditMode.value ? habit : null)
+      return existing
+        ? await habitsApi.updateHabitFromModal(existing.id, buildHabit(), { applyScope: applyScopeValue, original: existing })
+        : await habitsApi.createFromModal(buildHabit())
+    })
     if (isEditMode.value && habit) {
-      await habitsApi.updateHabitFromModal(habit.id, buildHabit(), { applyScope: applyScope.value, original: habit })
       toast.add({ title: 'Habit updated', color: 'success' })
     } else {
-      const created = await habitsApi.createFromModal(buildHabit())
       const createdTitle = title.value.trim()
       let detailNavigationFailed = false
       mobileHabitDetailRequest.open(created.id)
@@ -519,6 +539,11 @@ async function saveHabit() {
     reset()
     close()
   } catch (cause) {
+    if (reminderEditor.savedHabit.value) {
+      step.value = 4
+      error.value = reminderEditor.error.value || 'The habit is saved. Your remaining changes are still here; retry without creating another habit.'
+      return
+    }
     const billingProblem = billingPaywall.handleMutationError(cause, {
       action: 'create_habit', onFree: suspendForManagement, onUnlocked: saveHabit
     })
@@ -709,22 +734,17 @@ async function saveHabit() {
 
             <section class="mobile-habit-measure-section">
               <div class="mobile-habit-measure-heading">
-                <strong>Schedule</strong>
-                <p>Period in which to meet the target.</p>
+                <strong>Repeat target</strong>
+                <p>When the target starts again.</p>
               </div>
               <div class="mobile-habit-schedule-fields">
                 <span>Every</span>
-                <UInput v-model.number="cadenceInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Schedule interval" class="mobile-habit-compact-input" />
-                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Schedule period" />
+                <UInput v-model.number="cadenceInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Repeat target interval" class="mobile-habit-compact-input" />
+                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Repeat target period" />
               </div>
             </section>
           </div>
         </template>
-        <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
-      </section>
-
-      <section v-else-if="step === 4" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>What happens when you miss a day?</h2><p>Choose what a blank day means.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-form-card">
           <UFormField label="If you do not log">
             <MobileSegmentedControl
@@ -739,6 +759,24 @@ async function saveHabit() {
             />
           </UFormField>
         </div>
+        <div v-if="scopeSelectorVisible" class="mobile-habit-form-card">
+          <UFormField label="Which entries should use the new goal?">
+            <MobileSegmentedControl
+              v-model="applyScope"
+              :items="[
+                { label: 'From today', value: 'future' },
+                { label: 'All entries', value: 'history' }
+              ]"
+              aria-label="Goal change scope"
+              block
+            />
+          </UFormField>
+        </div>
+        <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
+      </section>
+
+      <section v-else-if="step === 4" class="mobile-habit-wizard-step">
+        <div class="mobile-habit-wizard-copy"><h2>When does it start?</h2><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-form-card">
           <div class="mobile-habit-date-fields">
             <UFormField label="Start date">
@@ -761,18 +799,11 @@ async function saveHabit() {
             </UFormField>
           </div>
         </div>
-        <div v-if="isEditMode && hasEntries" class="mobile-habit-form-card">
-          <UFormField label="Which entries should use the new goal?">
-            <MobileSegmentedControl
-              v-model="applyScope"
-              :items="[
-                { label: 'From today', value: 'future' },
-                { label: 'All entries', value: 'history' }
-              ]"
-              aria-label="Goal change scope"
-              block
-            />
-          </UFormField>
+        <div class="py-2">
+          <hr class="border-t border-[var(--mobile-surface-boundary)]" aria-hidden="true" />
+        </div>
+        <div class="mobile-habit-form-card">
+          <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
         </div>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
       </section>
@@ -788,8 +819,17 @@ async function saveHabit() {
           </div>
           <dl class="mobile-habit-review__details">
             <div class="mobile-habit-review__row"><dt>Goal</dt><dd>{{ trackingSummary }}</dd></div>
-            <div class="mobile-habit-review__row"><dt>Blank days</dt><dd>{{ reviewBlankDays }}</dd></div>
-            <div class="mobile-habit-review__row"><dt>Schedule</dt><dd>{{ reviewSchedule }}</dd></div>
+            <div v-if="scopeSelectorVisible" class="mobile-habit-review__row"><dt>Goal applies</dt><dd>{{ applyScope === 'history' ? 'All entries' : 'From today' }}</dd></div>
+            <div class="mobile-habit-review__row"><dt>Dates</dt><dd>{{ reviewSchedule }}</dd></div>
+            <div class="mobile-habit-review__row">
+              <dt>Reminder</dt>
+              <dd>
+                <template v-for="(segment, index) in reminderEditor.summarySegments.value" :key="index">
+                  <span v-if="index" aria-hidden="true" class="px-2 text-muted select-none">·</span>
+                  <span>{{ segment }}</span>
+                </template>
+              </dd>
+            </div>
           </dl>
         </div>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
@@ -799,7 +839,10 @@ async function saveHabit() {
     <template #footer>
       <div class="flex min-h-11 items-center gap-3">
         <UButton color="neutral" variant="soft" size="md" square icon="i-lucide-chevron-left" aria-label="Previous step" class="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center !gap-0 !p-0 rounded-full" :ui="{ leadingIcon: 'size-[18px] m-0' }" :disabled="step === 1 || saving" @click="back" />
-        <UButton v-if="step < 5" color="primary" variant="solid" size="md" trailing-icon="i-lucide-chevron-right" label="Next" class="ml-auto h-11 min-h-11 min-w-[7.5rem] justify-center rounded-full px-5 font-bold" @click="next" />
+        <div v-if="step < 5" class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <UButton v-if="isEditMode" color="neutral" variant="soft" size="md" label="Review changes" class="min-h-11 justify-center rounded-full px-4" :disabled="saving" @click="goToStep(5)" />
+          <UButton color="primary" variant="solid" size="md" trailing-icon="i-lucide-chevron-right" label="Next" class="h-11 min-h-11 min-w-[7.5rem] justify-center rounded-full px-5 font-bold" :disabled="saving" @click="next" />
+        </div>
         <UButton v-else color="primary" variant="solid" size="md" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="ml-auto h-11 min-h-11 min-w-[9rem] justify-center rounded-full px-5 font-bold" :loading="saving" @click="saveHabit" />
       </div>
     </template>
@@ -808,7 +851,7 @@ async function saveHabit() {
   <UModal
     v-model:open="discardOpen"
     :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'"
-    :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'"
+    :description="reminderEditor.savedHabit.value ? 'The habit is already saved. Only your remaining unsaved changes will be discarded.' : isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'"
     :close="{ color: 'error', variant: 'soft' }"
     :ui="{ overlay: 'z-[80]', content: 'z-[81] max-w-[20rem] rounded-xl' }"
   >
