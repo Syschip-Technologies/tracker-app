@@ -1520,6 +1520,12 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
 }
 
 const handledReminderDestination = ref<string | null>(null)
+const reminderDetailRequest = useMobileHabitDetailRequest()
+const requestedMobileDetail = computed(() => {
+  const habit = reminderDetailRequest.habitId.value
+    ? activeHabitsById.value[reminderDetailRequest.habitId.value] : null
+  return habit ? buildHabitCard(habit, entriesForHabit(habit), mobileSelectedDateKey.value) : null
+})
 const clearReminderDestinationQuery = async () => {
   const query = { ...route.query }
   delete query.habitId
@@ -1562,7 +1568,12 @@ watch(
     if (handledReminderDestination.value === key) return
     handledReminderDestination.value = key
     if (activeHabitsById.value[habitId]) {
-      await openTodayModal(habitId, validDate)
+      if (useMobileShell.value) {
+        setMobileSelectedDate(validDate)
+        reminderDetailRequest.open(habitId, validDate)
+      } else {
+        await openTodayModal(habitId, validDate)
+      }
     }
     await clearReminderDestinationQuery()
   },
@@ -1999,6 +2010,7 @@ onBeforeUnmount(() => {
         :archived-habit-id="archivedHabitId"
         :archived-count="archivedHabitCount"
         :ordered-cards="mobileSnapshotCards"
+        :requested-detail="requestedMobileDetail"
         :divide-into-sections="mobileHabitsDivideIntoSections"
         :status-counts="mobileBannerPills"
         :today-activity="mobileLoggedDots"

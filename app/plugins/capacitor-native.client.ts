@@ -222,8 +222,12 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       const resolved = await appApi.fetchApi<{
         target: { path: string; query?: Record<string, string> }
         unavailable: boolean
-      }>(`/api/notifications/occurrences/${data.occurrenceId}`)
+      }>(`/api/notifications/occurrences/${data.occurrenceId}`, { query: { forDate: todayKey.value } })
       if (!isCurrent()) return
+      if (resolved.target.path === '/app') {
+        await homeData.refresh({ forDate: todayKey.value, force: true, silent: true })
+        if (!isCurrent()) return
+      }
       pendingReminder.value = null
       await router.push(resolved.target)
       if (!isCurrent()) return

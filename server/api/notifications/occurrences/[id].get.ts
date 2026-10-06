@@ -1,5 +1,7 @@
 import { and, eq } from 'drizzle-orm'
-import { createError, defineEventHandler, getRouterParam } from 'h3'
+import { createError, defineEventHandler, getQuery, getRouterParam } from 'h3'
+import { dateKeySchema } from '~~/lib/domain/appData'
+import { fetchResurfacingCard } from '~~/server/db/repositories/home'
 import { reminderDestinationForSource, reminderOutboxPayloadSchema } from '~~/lib/domain/reminders'
 import { getDb } from '~~/server/db/client'
 import { days, habits, reminderDeliveryOutbox, storyEvents, storyPhases } from '~~/server/db/schema'
@@ -17,9 +19,16 @@ export default defineEventHandler(async (event) => {
   const parsed = reminderOutboxPayloadSchema.safeParse(rawPayload)
   if (!parsed.success) throw createError({ statusCode: 410, statusMessage: 'Notification is unavailable.' })
   const payload = parsed.data
-  const destination = payload.kind === 'custom'
-    ? payload.destination
-    : reminderDestinationForSource(payload.sourceKind, payload.destination)
+  const destination = reminderDestinationForSource(payload.sourceKind, payload.destination)
+  disableCache(event)
+  if (payload.kind === 'resurfacing' && payload.resurfacingKey) {
+    const requestedDate = dateKeySchema.safeParse(getQuery(event).forDate)
+    const forDate = requestedDate.success ? requestedDate.data : new Date().toISOString().slice(0, 10)
+    const card = await fetchResurfacingCard(userId, forDate)
+    if (card?.resurfacingKey === payload.resurfacingKey) {
+      return { occurrenceId: row.id, target: { path: '/app' }, unavailable: false }
+    }
+  }
   let unavailable = false
   let target: { path: string; query?: Record<string, string> }
   if (destination === 'journal') {
@@ -53,6 +62,5 @@ export default defineEventHandler(async (event) => {
   } else {
     target = { path: '/app' }
   }
-  disableCache(event)
   return { occurrenceId: row.id, target, unavailable }
 })
