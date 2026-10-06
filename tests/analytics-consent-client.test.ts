@@ -58,6 +58,41 @@ function harness() {
 const response = (state = 'unknown', revision = 0, source: string | null = null, deferralCount = 0) => ({ consent: { state, revision, source, deferralCount } })
 const flush = () => new Promise<void>(resolve => setImmediate(resolve))
 
+test('same-account refresh keeps confirmed prompt state stable, including on network failure', async () => {
+  const h = harness(); h.authenticate('a')
+  const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response('unknown', 2, 'account', 2)); await initial
+  const refresh = h.consent.refreshAccount('a')
+  assert.equal(h.consent.accountReady.value, true)
+  assert.equal(h.consent.state.value, 'unknown')
+  assert.equal(h.consent.deferralCount.value, 2)
+  assert.equal(await h.consent.deferAccountConsent(), false)
+  h.requests[1]!.reject(Error('offline')); await refresh
+  assert.equal(h.consent.accountReady.value, true)
+  assert.equal(h.consent.deferralCount.value, 2)
+  h.authenticate('b')
+  const switched = h.consent.refreshAccount('b')
+  assert.equal(h.consent.accountReady.value, false)
+  assert.equal(h.consent.deferralCount.value, 0)
+  h.requests[2]!.resolve(response('denied', 1)); await switched
+})
+
+test('refresh never replaces a final decision with a temporary prompt opportunity', async () => {
+  for (const state of ['allowed', 'denied']) {
+    const h = harness(); h.authenticate('a')
+    const initial = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response(state, 1))
+    if (state === 'allowed') { await flush(); h.requests[1]!.resolve({}) }
+    await initial
+    const nextRequest = h.requests.length
+    const refresh = h.consent.refreshAccount('a')
+    assert.equal(h.consent.state.value, state)
+    assert.equal(h.consent.accountReady.value, true)
+    h.requests[nextRequest]!.reject(Error('offline')); await refresh
+    assert.equal(h.consent.enabled.value, false)
+    if (state === 'allowed') assert.equal(h.consent.accountReady.value, false)
+    else assert.equal(h.consent.state.value, 'denied')
+  }
+})
+
 test('Not now stays dismissed on foreground refresh and resets only after sign-out', async () => {
   const h = harness(); h.authenticate('a')
   const first = h.consent.refreshAccount('a'); h.requests[0]!.resolve(response()); await first

@@ -563,7 +563,8 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
           <div class="space-y-4 p-5">
             <!-- Type Selector -->
-            <UFormField label="Type" :ui="{ label: 'pb-1 text-sm font-medium text-default' }">
+            <div class="flex items-center gap-2">
+              <label for="reminder-kind" class="shrink-0 text-sm font-medium text-default">Type</label>
               <USelect
                 id="reminder-kind"
                 v-model="formKind"
@@ -572,17 +573,14 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 label-key="label"
                 :disabled="Boolean(editingSchedule)"
                 :content="dropdownContent"
-                class="w-full"
+                class="w-auto min-w-40 flex-1 sm:flex-initial"
                 aria-label="Reminder type"
               />
-            </UFormField>
+            </div>
 
             <!-- Habit Selector (when kind is habit) -->
-            <UFormField
-              v-if="formKind === 'habit'"
-              label="Habit"
-              :ui="{ label: 'pb-1 text-sm font-medium text-default' }"
-            >
+            <div v-if="formKind === 'habit'" class="flex items-center gap-2">
+              <label for="reminder-habit" class="shrink-0 text-sm font-medium text-default">Habit</label>
               <USelect
                 id="reminder-habit"
                 v-model="formHabitId"
@@ -592,14 +590,14 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 placeholder="Choose a habit"
                 :disabled="Boolean(editingSchedule)"
                 :content="dropdownContent"
-                class="w-full"
+                class="w-auto min-w-48 flex-1 sm:flex-initial"
                 aria-label="Habit"
               />
-            </UFormField>
+            </div>
 
             <!-- Time Row -->
-            <div class="flex items-center gap-2 pt-0.5">
-              <label class="text-sm font-medium text-default">Time</label>
+            <div class="flex items-center gap-2">
+              <label class="shrink-0 text-sm font-medium text-default">Time</label>
               <ReminderTimeInput
                 v-model="formTime"
                 :disabled="saving"
@@ -641,7 +639,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
 
             <!-- Mode Row at the bottom -->
-            <div v-if="formKind === 'habit'" class="pt-0.5">
+            <div v-if="formKind === 'habit'">
               <HabitReminderModeControl v-model="formHabitReminderMode" :disabled="saving" />
             </div>
 
