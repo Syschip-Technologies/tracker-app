@@ -178,7 +178,6 @@ export function useAnalyticsConsent() {
         state.value = 'denied'
       } else if (locallyDenied) {
         state.value = 'denied'
-        error.value = 'Analytics is off on this device, but the account preference still needs to be saved. Retry to finish.'
       } else {
         state.value = response.consent.state
       }
@@ -201,7 +200,7 @@ export function useAnalyticsConsent() {
         }
         control()?.suspend(true)
         error.value = locallyDenied
-          ? 'Analytics is off on this device, but the account preference still needs to be saved. Retry to finish.'
+          ? null
           : 'Analytics preference could not be refreshed. It remains off.'
       }
       return false
@@ -250,7 +249,7 @@ export function useAnalyticsConsent() {
         control()?.suspend()
         if (next === 'allowed') state.value = isLocallyDenied(userId) ? 'denied' : 'unknown'
         error.value = next === 'denied'
-          ? 'Analytics is off on this device, but the account preference could not be saved. Retry to finish.'
+          ? null
           : 'Analytics could not be enabled. Retry when you are online.'
       }
       return false
