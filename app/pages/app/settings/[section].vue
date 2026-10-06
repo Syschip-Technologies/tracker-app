@@ -58,8 +58,6 @@ const user = useSupabaseUser()
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 const { signOut, signingOut } = useSignOut()
 const accountData = useAccountDataModal()
-const signOutConfirmOpen = ref(false)
-useMobileOverlayBack(signOutConfirmOpen, () => { signOutConfirmOpen.value = false })
 const { isNative, isPreview, useMobileShell } = useMobileShellRuntime()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
 const todayKey = useTodayKeyState()
@@ -202,13 +200,6 @@ const saveProfile = async (birthDateChangeConfirmed = false) => {
   profileSaving.value = false
   if (saved) profileBaseline.value = submittedSnapshot
   else profileError.value = 'Could not save your profile. Try again.'
-}
-
-const confirmSignOut = async () => {
-  if (profileSaving.value) return
-  if (isDemoMode.value) await exitDemo()
-  else await signOut()
-  signOutConfirmOpen.value = false
 }
 
 const resetConfirmOpen = ref(false)
@@ -411,9 +402,6 @@ onMounted(() => {
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
-          <MobileSettingsControlRow title="Time zone" description="Used to interpret and display dates in My Story.">
-            <StoryTimeZoneControl />
-          </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
             <USelect :model-value="preferences.storyCardAccentMode.value" :items="STORY_ACCENT_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
           </MobileSettingsControlRow>
@@ -434,7 +422,7 @@ onMounted(() => {
           <MobileSettingsField label="Display name" for-id="settings-display-name">
             <UInput id="settings-display-name" v-model="profileDraft.displayName" maxlength="80" autocomplete="name" size="lg" />
           </MobileSettingsField>
-          <MobileSettingsField label="Birth date" for-id="settings-birth-date" description="Changing this shifts the My Story timeline without deleting any memories.">
+          <MobileSettingsField label="Birth date" for-id="settings-birth-date">
             <DatePopoverPicker
               id="settings-birth-date"
               v-model="profileDraft.birthDate"
@@ -466,9 +454,6 @@ onMounted(() => {
           <MobileListRow title="Export data" icon="i-lucide-download" icon-style="plain" :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'export')" />
           <MobileListRow title="Delete account" icon="i-lucide-trash-2" icon-style="plain" destructive :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'delete')" />
         </MobileRowGroup>
-        <MobileRowGroup label="Session">
-          <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :disabled="profileSaving || signingOut || exitingDemo" :trailing-icon="false" @click="signOutConfirmOpen = true" />
-        </MobileRowGroup>
       </template>
 
       <template v-else-if="section === 'billing'">
@@ -485,41 +470,37 @@ onMounted(() => {
       <template v-else-if="section === 'notifications'">
         <RemindersSettingsCard>
           <template #device>
-            <div v-if="!isNative && !isPreview" class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]">
-              <UIcon name="i-lucide-smartphone" class="size-8" />
-              <strong>Available in the mobile app</strong>
-              <p>Push notifications are registered per installed device.</p>
-            </div>
-            <template v-else>
-              <div class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]" :data-permission="pushPermission">
-                <UIcon :name="pushAvailable === false ? 'i-lucide-bell-off' : pushPermission === 'granted' ? 'i-lucide-bell-ring' : pushPermission === 'denied' ? 'i-lucide-bell-off' : 'i-lucide-bell'" class="size-8" />
-                <strong>{{ pushAvailable === false ? 'Unavailable in this build' : pushPermission === 'granted' ? 'Notifications enabled' : pushPermission === 'denied' ? 'Permission blocked' : 'Permission needed' }}</strong>
-                <p>{{ pushAvailable === false ? 'This installed build is not configured for push notifications.' : pushPermission === 'granted' ? 'This device can receive All My Days notifications.' : pushPermission === 'denied' ? 'Allow notifications in your device settings, then return here.' : 'Allow this device to receive All My Days notifications.' }}</p>
-              </div>
-              <MobileRowGroup label="This device">
-                <MobileSettingsControlRow title="Push permission" :detail="pushAvailable === false ? 'Unavailable in this build' : pushPermission === 'granted' ? 'Granted by the system' : 'Not granted'">
-                  <UButton color="primary" :variant="pushPermission === 'granted' ? 'soft' : 'solid'" :loading="push.registering.value" :disabled="pushAvailable === false" @click="registerPush">
-                    {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
-                  </UButton>
-                </MobileSettingsControlRow>
-              </MobileRowGroup>
-              <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
-            </template>
+            <MobileRowGroup label="This device">
+              <MobileSettingsControlRow
+                title="Push notifications"
+                :detail="!isNative && !isPreview
+                  ? 'Available in the iOS or Android app.'
+                  : pushAvailable === false
+                    ? 'Unavailable in this build'
+                    : pushPermission === 'granted'
+                      ? 'Enabled for this device'
+                      : pushPermission === 'denied'
+                        ? 'Blocked in system settings'
+                        : 'Permission needed'"
+              >
+                <UButton
+                  v-if="isNative || isPreview"
+                  color="primary"
+                  :variant="pushPermission === 'granted' ? 'soft' : 'solid'"
+                  :loading="push.registering.value"
+                  :disabled="pushAvailable === false"
+                  @click="registerPush"
+                >
+                  {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
+                </UButton>
+              </MobileSettingsControlRow>
+            </MobileRowGroup>
+            <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
           </template>
         </RemindersSettingsCard>
       </template>
       </div>
     </MobileScrollSurface>
-    <MobileConfirmDialog
-      v-model:open="signOutConfirmOpen"
-      :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"
-      :description="profileDirty ? 'Your unsaved account changes will be discarded.' : isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access All My Days.'"
-      :confirm-label="isDemoMode ? 'Exit demo' : 'Sign out'"
-      confirm-icon="i-lucide-log-out"
-      :confirm-color="isDemoMode ? 'primary' : 'error'"
-      :loading="isDemoMode ? exitingDemo : signingOut"
-      @confirm="confirmSignOut"
-    />
     <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />
     <MobileConfirmDialog v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" :description="statusDeleteDescription" @confirm="statusSettings.confirmDelete()" />
     <MobileConfirmDialog v-model:open="birthDateConfirmOpen" title="Change birth date?" description="This re-anchors your My Story timeline without deleting existing memories." confirm-label="Save changes" confirm-icon="i-lucide-check" confirm-color="primary" :loading="profileSaving" @confirm="saveProfile(true)" />

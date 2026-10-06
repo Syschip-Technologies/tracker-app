@@ -15,11 +15,11 @@ Account deletion uses a typed email OTP. Configure the Supabase email template u
 
 Feature switches stop accepting new work only. Scheduled processing and authenticated status/download handling continue so disabling a switch cannot strand accepted jobs.
 
-### Canonical export v8 deployment (pending)
+### Canonical export v8 deployment (staging applied; production pending)
 
-The current source contract is [v8](account-export-v8.md), adding the saved photo-preview choice. Preview still serves v6; both 0047 and 0048 remain pending. Under the existing drained HTTP/export and scheduled-producer pause, apply only missing migrations in order through `0048_notification_cadence_and_photo_preferences.sql`. Preserve READY bytes and use exact-identity reset/cleanup for preparing jobs. Deploy the matching v8 generator/cadence Worker before restoring producers. Photo delivery is a separate default-off flag with signed-device qualification, not a prerequisite for plain-text pushes. Verify the full migration/reset parity, legacy consent/schedules/activity preservation, both archive-generation paths and restored original gates/crons. No live rollout is included in T0036 implementation.
+The current deployed preview contract is [v8](account-export-v8.md), adding the saved photo-preview choice. Staging applied 0047 then 0048 on 2026-10-06 under a drained HTTP/export/scheduled-producer pause, followed by matching Worker `c0cb08e0-ec82-42f1-974c-c46a71b800f6`. Verified affected-table SQL backups and Time Travel bookmarks were captured before migration. Saved-domain counts, existing consent/schedule/activity records and all three READY archives were preserved with only the documented migration transformations. SQLite integrity, foreign keys and surviving guards/indexes passed. Original export/reminder gates and both crons were restored; deletion remains Off. Authenticated export status returned 200 in the Android live app. No new v8 archive was created in this minimal rollout check; both generation paths were previously qualified by the focused account-data tests. Photo delivery is separately default-off and requires native qualification. Production remains untouched. See the notification runbook for subsequent Worker/device evidence; private operational artifacts are outside Git at `/tmp/w5-t36-rollout.jvib7G/`.
 
-### Canonical export v7 prerequisite (pending)
+### Canonical export v7 prerequisite (staging applied; production pending)
 
 The [v7](account-export-v7.md) prerequisite changes reminder semantics. Apply `0047_habit_reminder_due_filter.sql` once after 0046 under the same pause. It preserves legacy due-only behavior by mapping hidden weekdays to all days, advances changed schedule revisions, and resets only preparing exports through exact-identity cleanup. READY archives retain their bytes. Do not replay 0047 after users configure new filters; the coordinated rollout now deploys v8 after 0048.
 
