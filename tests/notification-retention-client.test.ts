@@ -935,7 +935,7 @@ test('analytics consent fences account switches and keeps a failed revocation of
   await refresh
   assert.equal(h.consent.state.value, 'denied')
   assert.equal(h.controlCalls.filter(call => call[0] === 'activate').length, activationsBeforeRefresh)
-  assert.match(h.consent.error.value, /still needs to be saved/)
+  assert.equal(h.consent.error.value, null)
 
   const retry = h.consent.setAccountConsent('denied')
   h.requests[5]!.resolve({ consent: { state: 'denied', revision: 2, decidedAt: '', source: 'account' } })

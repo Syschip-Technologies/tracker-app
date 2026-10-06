@@ -45,23 +45,23 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
   <aside
     v-if="visible"
     ref="banner"
-    class="analytics-consent-banner fixed z-[400] flex flex-col overflow-y-auto rounded-lg border border-default bg-default shadow-lg"
+    class="analytics-consent-banner fixed z-[400] flex flex-col overflow-y-auto border border-default bg-muted shadow-lg"
     :class="[
-      useMobileShell ? 'gap-2 p-3' : 'gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+      useMobileShell ? 'gap-1.5 p-2.5 rounded-lg' : 'gap-3 p-4 rounded-lg sm:flex-row sm:items-center sm:justify-between sm:gap-4',
       { 'analytics-consent-banner-mobile': useMobileShell, 'analytics-consent-banner-tabs': hasBottomTabs }
     ]"
     aria-label="Optional analytics preference"
   >
     <div class="min-w-0">
-      <p class="text-sm leading-relaxed text-muted">
+      <p class="leading-relaxed text-muted" :class="useMobileShell ? 'text-xs' : 'text-sm'">
         Help improve All My Days by sharing basic usage data.
       </p>
-      <p v-if="consent.error.value" role="alert" class="mt-2 text-sm text-error">{{ consent.error.value }}</p>
+      <p v-if="consent.error.value" role="alert" class="mt-1 text-xs text-error">{{ consent.error.value }}</p>
     </div>
-    <div class="analytics-consent-actions grid shrink-0 gap-2" :class="{ 'analytics-consent-actions-mobile': useMobileShell }" :aria-busy="busy">
-      <UButton color="primary" variant="solid" size="sm" class="justify-center" :class="{ 'min-h-11': useMobileShell }" :disabled="busy" :loading="choosing === 'allowed'" @click="choose('allowed')">Accept</UButton>
-      <UButton color="error" variant="soft" size="sm" class="justify-center" :class="{ 'min-h-11': useMobileShell }" :disabled="busy" :loading="choosing === 'denied'" @click="choose('denied')">Deny</UButton>
-      <UButton color="neutral" variant="outline" size="sm" class="justify-center" :class="{ 'min-h-11': useMobileShell }" :disabled="busy || consent.denialPending.value" :loading="choosing === 'deferred'" @click="choose('deferred')">Not now</UButton>
+    <div class="analytics-consent-actions grid shrink-0 gap-1.5" :class="{ 'analytics-consent-actions-mobile': useMobileShell }" :aria-busy="busy">
+      <UButton color="primary" variant="solid" :size="useMobileShell ? 'xs' : 'sm'" class="justify-center" :class="useMobileShell ? '!py-1.5 !text-xs font-semibold' : undefined" :disabled="busy" :loading="choosing === 'allowed'" @click="choose('allowed')">Accept</UButton>
+      <UButton color="error" variant="soft" :size="useMobileShell ? 'xs' : 'sm'" class="justify-center" :class="useMobileShell ? '!py-1.5 !text-xs font-semibold' : undefined" :disabled="busy" :loading="choosing === 'denied'" @click="choose('denied')">Deny</UButton>
+      <UButton color="neutral" variant="outline" :size="useMobileShell ? 'xs' : 'sm'" class="justify-center" :class="useMobileShell ? '!py-1.5 !text-xs font-semibold' : undefined" :disabled="busy || consent.denialPending.value" :loading="choosing === 'deferred'" @click="choose('deferred')">Not now</UButton>
     </div>
   </aside>
 </template>
@@ -77,7 +77,8 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
   max-height: calc(100dvh - var(--consent-bottom) - var(--native-safe-area-top) - 0.75rem);
 }
 .analytics-consent-banner-mobile {
-  width: calc(100vw - max(calc(var(--mobile-page-x) * 2), calc(var(--native-safe-area-left) + var(--native-safe-area-right))));
+  width: calc(100vw - max(1rem, calc(var(--native-safe-area-left) + var(--native-safe-area-right))));
+  max-width: calc(100vw - max(1rem, calc(var(--native-safe-area-left) + var(--native-safe-area-right))));
 }
 .analytics-consent-banner-tabs {
   --consent-bottom: calc(var(--mobile-tabbar-height) + var(--mobile-tabbar-overhang) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));

@@ -10,7 +10,6 @@ import {
   reminderSchedules,
   retentionActivityState
 } from '../schema';
-import { getAccountBillingStatus } from '~~/server/utils/entitlements';
 import { fetchLegacyReminderPreference } from './userPreferences';
 import { PLAN_LIMITS, type PlanId } from '~~/lib/domain/billing';
 import {
@@ -145,9 +144,9 @@ function assertScheduleShape(input: {
   if (!days.length || days.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
     throw createError({ statusCode: 400, statusMessage: 'Select at least one valid weekday.' });
   }
-  if ((input.kind === 'checkin' || input.kind === 'resurfacing')
+  if (input.kind === 'resurfacing'
     && days.join(',') !== EVERY_DAY.join(',')) {
-    throw createError({ statusCode: 400, statusMessage: 'Check-in and resurfacing schedules run every day.' });
+    throw createError({ statusCode: 400, statusMessage: 'Memories runs every day.' });
   }
   if (input.kind === 'habit' && !input.habitId) {
     throw createError({ statusCode: 400, statusMessage: 'Choose an active habit for this reminder.' });
@@ -163,7 +162,7 @@ function assertScheduleShape(input: {
     throw createError({ statusCode: 400, statusMessage: 'Habit reminders open Habits.' });
   }
   if (input.kind === 'checkin' && input.destination !== 'home') {
-    throw createError({ statusCode: 400, statusMessage: 'Daily check-ins open Today.' });
+    throw createError({ statusCode: 400, statusMessage: 'Check-ins open Today.' });
   }
 }
 
@@ -225,6 +224,16 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
   let row = await db.select().from(reminderAccountSettings)
     .where(eq(reminderAccountSettings.userId, userId)).get();
   if (row) {
+    const stamp = nowIso();
+    await executeD1Batch([{
+      sql: `INSERT INTO reminder_schedules
+        (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+        SELECT ?,?,'checkin','home','20:30',?,?,0,1,?,?,?
+        WHERE NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind='checkin')
+          AND NOT EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=? AND state!='active')`,
+      params: [crypto.randomUUID(), userId, JSON.stringify(EVERY_DAY), row.timezone,
+        calculateNextDueUtc('20:30', [...EVERY_DAY], row.timezone), stamp, stamp, userId, userId]
+    }]);
     return {
       deliveryOptIn: Boolean(row.deliveryOptIn),
       timezone: row.timezone,
@@ -254,8 +263,8 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
   }).onConflictDoNothing().toSQL();
 
   const statements = [];
-  if (legacy.present) {
-    const time = validateScheduleTime(legacy.time).valid ? legacy.time : '20:30';
+  {
+    const time = legacy.present && validateScheduleTime(legacy.time).valid ? legacy.time : '20:30';
     statements.push({
       sql: `INSERT INTO reminder_schedules
         (id, user_id, kind, destination, time, days_of_week, timezone, enabled, revision, next_due_utc, created_at, updated_at)
@@ -429,7 +438,7 @@ export async function getReminderSchedule(userId: string, id: string): Promise<R
 export async function createReminderSchedule(userId: string, input: CreateScheduleInput): Promise<ReminderSchedule> {
   await ensureReminderAccountSettings(userId);
   const db = getDb();
-  const plan = input.kind === 'habit' ? 'free' : (await getAccountBillingStatus(userId)).plan;
+  const plan = 'free';
   const days = normalizedDays(input.daysOfWeek);
   const destination = input.destination ?? defaultDestination(input.kind);
   const habitReminderMode = input.habitReminderMode ?? 'selected_days';
@@ -499,7 +508,7 @@ export async function updateReminderSchedule(
   };
   assertScheduleShape(next);
 
-  const plan = existing.kind === 'habit' ? 'free' : (await getAccountBillingStatus(userId)).plan;
+  const plan = 'free';
   if (existing.kind === 'habit') {
     const habit = await getDb().select({ id: habits.id }).from(habits)
       .where(and(eq(habits.userId, userId), eq(habits.id, existing.habitId!), sql`${habits.archivedAt} IS NULL`)).get();
@@ -542,6 +551,10 @@ export async function updateReminderSchedule(
 }
 
 export async function deleteReminderSchedule(userId: string, id: string): Promise<void> {
+  const existing = await getReminderSchedule(userId, id);
+  if (existing && existing.kind !== 'habit') {
+    throw createError({ statusCode: 400, statusMessage: 'This reminder can be turned off, but cannot be deleted.' });
+  }
   const now = nowIso();
   await getDb().delete(reminderSchedules)
     .where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id))).run();
