@@ -2,6 +2,7 @@
 set -euo pipefail
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+AGENT_CALLER_CWD="$(pwd -P)"
 
 # If this script is run from within a slot checkout (e.g. tracker-app/_slots/w1),
 # treat the integration checkout as the repo root.
@@ -37,8 +38,8 @@ export AGENT_CLI
 # These are NOT exported; they only affect this script.
 # Example model values: "gpt-5.3-codex", "gpt-5.2"
 # Example reasoning effort values: "low", "medium", "high", "xhigh"
-AGENT_PLANNER_MODEL_DEFAULT="gpt-5.6-sol"
-AGENT_WORKER_MODEL_DEFAULT="gpt-5.6-sol"
+AGENT_PLANNER_MODEL_DEFAULT="gpt-6.1-sol"
+AGENT_WORKER_MODEL_DEFAULT="gpt-6.1-sol"
 AGENT_PLANNER_REASONING_EFFORT_DEFAULT="high"
 AGENT_WORKER_REASONING_EFFORT_DEFAULT="xhigh"
 
@@ -408,7 +409,7 @@ $execution_guidance
 
 ## End process (only when requested)
 1. Run \`./scripts/agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
-2. Run \`pnpm -s gate\`, diagnose failures, and rerun until green or genuinely blocked.
+2. Run \`pnpm -s gate --dev\` and retain the ticket's focused-test evidence. Add a full build for build/config/dependency/native changes. Fix failures before landing; production qualification is separate (\`docs/releasing.md\`).
 3. Run requested runtime or UI checks, then \`./scripts/agent pr $slot\`.
 4. Report the PR, files changed, verification results, decisions, and remaining risks concisely.
 EOF
@@ -429,7 +430,9 @@ Usage:
   ./scripts/agent resume <planner|w1..w6>
   ./scripts/agent r <planner|w1..w6>
   ./scripts/agent resume-planner
-  ./scripts/agent router
+  ./scripts/agent project <directory> [--new] [--codex|--claude]
+  ./scripts/agent router [--manage]
+  ./scripts/agent security-deep <root|w1..w6> [--path PATH] [--dry-run]
   ./scripts/agent sync-config
   ./scripts/agent sync <w1..w6>
   ./scripts/agent pr <w1..w6>
@@ -456,8 +459,11 @@ CLI:
   Flags override AGENT_CLI for this invocation and its new worker terminal.
   Use -- before literal arguments that look like CLI-selection flags.
   AGENT_CLI=$AGENT_CLI (codex | claude; set the default near the top of scripts/agent)
-  Both use TeamClaude when available. 'router' opens its shared dashboard.
+  Both use TeamClaude when available. 'router' opens its shared quota monitor;
+  'router --manage' opens the full browser controls.
   Resume continues the chosen CLI's own session in the selected slot.
+  'project' resumes in an arbitrary directory using global CLI configuration;
+  add --new for a fresh conversation. It does not allocate a slot or ticket.
 
 Env:
   SLOT_BASE=$SLOT_BASE
@@ -944,7 +950,7 @@ cmd_start() {
   echo "  # login helper: ./scripts/agent pw-login $slot"
   echo ""
   echo "Run gates:"
-  echo "  pnpm -s gate"
+  echo "  pnpm -s gate --dev"
   echo "  pnpm -s gate $tid --ui-check --base-url $base_url    # optional automated UI quick-check"
   echo ""
   echo "Optional: run slot dev server and headed Playwright CLI session:"
@@ -2041,6 +2047,29 @@ cmd_resume_planner() {
   launch_agent planner resume
 }
 
+cmd_project() {
+  local directory="${1:-}" mode=resume
+  [[ -n "$directory" ]] || die "Usage: ./scripts/agent project <directory> [--new]"
+  shift
+  if [[ "${1:-}" == --new ]]; then
+    mode=new
+    shift
+  fi
+  [[ $# -eq 0 ]] || die "Usage: ./scripts/agent project <directory> [--new]"
+  [[ "$directory" == /* ]] || directory="$AGENT_CALLER_CWD/$directory"
+  [[ -d "$directory" ]] || die "Missing project directory: $directory"
+  directory="$(cd "$directory" && pwd -P)"
+  launch_agent project "$mode" '' "$directory"
+}
+
+cmd_router() {
+  case "$*" in
+    '') exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" dashboard ;;
+    --manage) exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" manage ;;
+    *) die "Usage: ./scripts/agent router [--manage]" ;;
+  esac
+}
+
 cmd_sync() {
   need git
   local slot="${1:-}"
@@ -2051,12 +2080,12 @@ cmd_sync() {
 
   local base
   base="$(base_branch)"
-  git fetch origin --prune >/dev/null 2>&1 || true
-  git -C "$wt_path" fetch origin --prune >/dev/null 2>&1 || true
+  [[ -z "$(git -C "$wt_path" status --porcelain)" ]] || die "Commit the slot's work before sync; existing changes will not be stashed or overwritten."
+  git -C "$wt_path" fetch origin --prune
 
   echo "Merging origin/$base into current branch in $slot..."
   set +e
-  git -C "$wt_path" merge --no-edit --autostash "origin/$base"
+  git -C "$wt_path" merge --no-edit "origin/$base"
   local rc=$?
   set -e
 
@@ -2066,7 +2095,7 @@ cmd_sync() {
     echo "Resolve markers (<<<<<<< ======= >>>>>>>), then:"
     echo "  git -C \"$wt_path\" add <files>"
     echo "  git -C \"$wt_path\" commit"
-    echo "Then rerun: pnpm -s gate (and optionally pnpm -s gate <ticket> --ui-check --base-url <slot url>)"
+    echo "Then rerun: pnpm -s gate --dev and checks affected by conflict resolution. Use the full gate for build/config/dependency/native changes."
     exit $rc
   fi
 
@@ -2203,7 +2232,7 @@ while [[ "${1:-}" == --codex || "${1:-}" == --claude ]]; do
 done
 cmd="${1:-}"; shift || true
 case "$cmd" in
-  plan|start-worker|start|new-session|new|resume|r|resume-planner)
+  plan|start-worker|start|new-session|new|resume|r|resume-planner|project)
     launch_args=()
     while [[ $# -gt 0 ]]; do
       case "$1" in
@@ -2216,7 +2245,7 @@ case "$cmd" in
     set -- "${launch_args[@]}"
     ;;
   ""|-h|--help) ;;
-  *) [[ -z "$cli_flag" ]] || die "CLI-selection flags apply to plan, start-worker, start, new, or resume commands." ;;
+  *) [[ -z "$cli_flag" ]] || die "CLI-selection flags apply to plan, start-worker, start, new, resume, or project commands." ;;
 esac
 case "$cmd" in
   ""|-h|--help) usage ;;
@@ -2231,7 +2260,9 @@ case "$cmd" in
   resume) cmd_resume "$@" ;;
   r) cmd_resume "$@" ;;
   resume-planner) cmd_resume_planner "$@" ;;
-  router) exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" dashboard ;;
+  project) cmd_project "$@" ;;
+  router) cmd_router "$@" ;;
+  security-deep) AGENT_SECURITY_MODEL_DEFAULT="$AGENT_WORKER_MODEL_DEFAULT" node "$REPO_ROOT/scripts/security-deep.mjs" "$REPO_ROOT" "$SLOT_BASE" "$@" ;;
   __launch) launch_agent "$@" ;;
   sync-config) cmd_sync_config "$@" ;;
   sync) cmd_sync "$@" ;;

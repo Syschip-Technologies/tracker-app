@@ -832,12 +832,14 @@ export const analyticsConsent = sqliteTable('analytics_consent', {
   userId: text('user_id').primaryKey(),
   state: text('state').notNull(),
   revision: integer('revision').notNull().default(1),
-  decidedAt: text('decided_at').notNull(),
+  decidedAt: text('decided_at'),
+  deferralCount: integer('deferral_count').notNull().default(0),
   source: text('source').notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
-  stateCheck: check('analytics_consent_state_check', sql`${table.state} IN ('allowed','denied')`),
+  stateCheck: check('analytics_consent_state_check', sql`${table.state} IN ('unknown','allowed','denied')`),
+  deferralCountCheck: check('analytics_consent_deferral_count_check', sql`${table.deferralCount} BETWEEN 0 AND 3 AND (${table.state} != 'unknown' OR ${table.deferralCount} < 3)`),
   sourceCheck: check('analytics_consent_source_check', sql`${table.source} IN ('account','anonymous')`)
 }));
 

@@ -57,6 +57,8 @@ import { computed, ref } from 'vue';
 import { resolvePaddleOfferCatalog, visibleTrialPeriod } from '../app/utils/billingSdk';
 import { setRuntimeConfigForTesting } from './support/nuxt-imports';
 import { formatBytes, PLAN_LIMITS } from '../lib/domain/billing';
+import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
+  MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES } from '../lib/domain/media';
 
 async function setup() {
   setRuntimeConfigForTesting({
@@ -1377,11 +1379,38 @@ test('economic lifecycle identities deduplicate repeats and transfers reconcile 
   }
 });
 
+test('media reservations admit larger originals but keep derivative and account limits', async () => {
+  const db = await setup();
+  try {
+    await grant('u', true);
+    for (const [id, contentType, role, maxBytes, extension] of [
+      ['image', 'image/jpeg', 'original', MEDIA_IMAGE_MAX_BYTES, 'jpg'],
+      ['heic', 'image/heic', 'original', MEDIA_IMAGE_MAX_BYTES, 'heic'],
+      ['video', 'video/mp4', 'original', MEDIA_VIDEO_MAX_BYTES, 'mp4'],
+      ['display', 'image/jpeg', 'display', MEDIA_DISPLAY_MAX_BYTES, 'jpg'],
+      ['thumb', 'image/jpeg', 'thumb', MEDIA_PREVIEW_MAX_BYTES, 'jpg']
+    ] as const) {
+      const input = { userId: 'u', mediaId: id, expectedBytes: maxBytes, contentType,
+        allowedPathnames: [`users/u/media/${id}/${role}.${extension}`] };
+      await assert.rejects(createMediaUploadReservation({ ...input, expectedBytes: maxBytes + 1 }),
+        (error: any) => error.statusCode === 413 && error.statusMessage.includes(`${maxBytes / 1024 / 1024} MB`));
+      const reservation = await createMediaUploadReservation(input);
+      assert.equal(reservation.expectedBytes, maxBytes);
+      await cancelMediaUploadReservation('u', reservation.id);
+    }
+    await grant('free', false);
+    await assert.rejects(createMediaUploadReservation({
+      userId: 'free', mediaId: 'video', expectedBytes: MEDIA_VIDEO_MAX_BYTES,
+      contentType: 'video/mp4', allowedPathnames: ['users/free/media/video/original.mp4']
+    }), (error: any) => billingMutationProblem(error)?.resource === 'storage_bytes');
+  } finally { db.close(); }
+});
+
 test('reservation cannot charge more than available bytes; unused cancellation is idempotent', async () => {
   const db = await setup();
   try {
     await assert.rejects(createMediaUploadReservation({
-      userId: 'u', mediaId: 'oversized-image', expectedBytes: 8 * 1024 * 1024 + 1,
+      userId: 'u', mediaId: 'oversized-image', expectedBytes: MEDIA_IMAGE_MAX_BYTES + 1,
       contentType: 'image/jpeg', allowedPathnames: ['users/u/media/oversized-image/original.jpg']
     }), (error: any) => error.statusCode === 413);
     await assert.rejects(createMediaUploadReservation({
@@ -1636,6 +1665,33 @@ test('multipart upload path meters received bytes instead of trusting Content-Le
     setBlobUploadPartForTesting(null);
     db.close();
   }
+});
+
+test('large reservations cannot buffer oversized multipart parts even without Content-Length', async () => {
+  const db = await setup();
+  try {
+    await grant('u', true);
+    const pathname = 'users/u/media/large-video/original.mp4';
+    const reservation = await createMediaUploadReservation({ userId: 'u', mediaId: 'large-video',
+      expectedBytes: MEDIA_VIDEO_MAX_BYTES, contentType: 'video/mp4', allowedPathnames: [pathname] });
+    await bindMediaMultipartUpload({ userId: 'u', reservationId: reservation.id, pathname,
+      uploadId: 'large-upload', contentType: 'video/mp4' });
+    let providerCalls = 0;
+    setBlobUploadPartForTesting(async () => { providerCalls += 1; return {}; });
+    const body = new ReadableStream<Uint8Array>({ start(controller) {
+      controller.enqueue(new Uint8Array(MEDIA_UPLOAD_PART_MAX_BYTES));
+      controller.enqueue(new Uint8Array(1));
+      controller.close();
+    } });
+    const url = `/api/media/blob/upload/${pathname}?reservationId=${reservation.id}&uploadId=large-upload&partNumber=1`;
+    const event = createH3Event({ method: 'PUT', headers: {}, url } as any, {} as any);
+    event.context.params = { action: 'upload', pathname };
+    (event as any).web = { request: new Request(`https://example.test${url}`, { method: 'PUT', body, duplex: 'half' } as any) };
+    await assert.rejects(handleReservedMultipartUpload(event, 'u', 'desktop'),
+      (error: any) => error.statusCode === 413 && error.statusMessage.includes('10 MB'));
+    assert.equal(providerCalls, 0);
+    assert.equal((await getMediaUploadReservation('u', reservation.id))?.acceptedBytes, 0);
+  } finally { setBlobUploadPartForTesting(null); db.close(); }
 });
 
 test('new reminder configuration requires explicit consent and cannot bypass Free tier', async () => {

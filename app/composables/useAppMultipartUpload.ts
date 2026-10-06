@@ -1,6 +1,7 @@
 import type { FetchOptions } from 'ofetch'
 import { readonly, ref, type Ref } from 'vue'
 import { billingMutationProblem } from '~~/lib/domain/billingErrors'
+import { MEDIA_UPLOAD_PART_MAX_BYTES } from '~~/lib/domain/media'
 
 type MultipartState = {
   pathname: string
@@ -30,6 +31,7 @@ type MultipartUploadOptions = {
   concurrent?: number
   maxRetry?: number
   prefix?: string
+  batchId?: string
   fetchOptions?: Omit<FetchOptions, 'method' | 'baseURL' | 'body' | 'parseResponse' | 'responseType'>
 }
 
@@ -70,9 +72,14 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
     ))
 
   return (baseURL: string, options: MultipartUploadOptions = {}): MultipartUploader => {
-    const partSize = options.partSize ?? 10 * 1024 * 1024
+    const partSize = options.partSize ?? MEDIA_UPLOAD_PART_MAX_BYTES
     const concurrent = options.concurrent ?? 1
     const maxRetry = options.maxRetry ?? 3
+    if (!Number.isSafeInteger(partSize) || partSize <= 0 || partSize > MEDIA_UPLOAD_PART_MAX_BYTES
+      || !Number.isSafeInteger(concurrent) || concurrent < 1
+      || !Number.isSafeInteger(maxRetry) || maxRetry < 0) {
+      throw new Error('Invalid multipart upload configuration')
+    }
     const prefix = options.prefix
     const queryOptions = options.fetchOptions?.query ?? {}
     const request = requestFactory(baseURL, options.fetchOptions ?? {})
@@ -94,7 +101,7 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
       if (!mediaId) throw new Error('A media allocation ID is required')
       const reservation = await apiRequest<ReservationResult>(reservationEndpoint, {
         method: 'POST',
-        body: { mediaId, expectedBytes: file.size, contentType: file.type, allowedPathnames: [pathname] }
+        body: { mediaId, expectedBytes: file.size, contentType: file.type, allowedPathnames: [pathname], ...(options.batchId ? { batchId: options.batchId } : {}) }
       })
       return { reservation, pathname }
     }
@@ -118,9 +125,9 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
         throw error
       }
     }
-    const upload = (part: { partNumber: number, chunkBody: Blob }, state: MultipartState) => request<unknown>(
+    const upload = (part: { partNumber: number, chunkBody: Blob }, state: MultipartState, signal: AbortSignal) => request<unknown>(
       `/upload/${state.pathname}`,
-      { method: 'PUT', query: { ...queryOptions, uploadId: state.uploadId, partNumber: part.partNumber, reservationId: state.reservationId }, body: part.chunkBody }
+      { method: 'PUT', query: { ...queryOptions, uploadId: state.uploadId, partNumber: part.partNumber, reservationId: state.reservationId }, body: part.chunkBody, signal, timeout: 5 * 60_000 }
     ).then(unwrap)
     const complete = (parts: unknown[], state: MultipartState) => request<MultipartResult | { data: MultipartResult }>(
       `/complete/${state.pathname}`,
@@ -134,60 +141,73 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
       if (billingMutationProblem(error)) return false
       const value = error as { status?: number; statusCode?: number; response?: { status?: number } }
       const status = Number(value?.statusCode ?? value?.status ?? value?.response?.status ?? 0)
-      return status === 0 || status === 408 || status >= 500
+      return status === 0 || status === 408 || status === 429 || status >= 500
     }
 
     return (file) => {
-      const data = create(file)
+      const controller = new AbortController()
+      let data: Promise<MultipartState> | null = null
       const chunks = Math.ceil(file.size / partSize)
       const queue = Array.from({ length: chunks }, (_, index) => index + 1)
-      const parts: unknown[] = []
+      const parts: Array<{ partNumber: number; value: unknown }> = []
       const progress = ref(0)
-      const errors: unknown[] = []
       let canceled = false
+      let abortPromise: Promise<void> | null = null
 
       const cancel = async () => {
-        if (canceled) return
         canceled = true
+        controller.abort()
         queue.splice(0, queue.length)
-        await abort(await data)
+        if (data) abortPromise ??= data.then(abort)
+        await abortPromise
       }
       const prepare = (partNumber: number) => {
         const start = (partNumber - 1) * partSize
         return { partNumber, chunkBody: file.slice(start, Math.min(start + partSize, file.size)) }
       }
-      const process = async (partNumber: number): Promise<void> => {
-        try {
-          const part = await upload(prepare(partNumber), await data)
-          parts.push(part)
-          progress.value = (parts.length / chunks) * 100
-        } catch (error) {
-          errors.push(error)
-          if (!isRetryable(error) || errors.length >= maxRetry) {
-            await cancel().catch(() => undefined)
-            throw error
+      const process = async (state: MultipartState): Promise<void> => {
+        while (!canceled) {
+          const partNumber = queue.shift()
+          if (!partNumber) return
+          for (let attempt = 0; ; attempt += 1) {
+            if (canceled) return
+            try {
+              const part = await upload(prepare(partNumber), state, controller.signal)
+              if (canceled) return
+              parts.push({ partNumber, value: part })
+              progress.value = (parts.length / chunks) * 100
+              break
+            } catch (error) {
+              if (canceled) return
+              if (!isRetryable(error) || attempt >= maxRetry) {
+                // Stop sibling requests immediately, then let start() await their settlement.
+                void cancel().catch(() => undefined)
+                throw error
+              }
+              await new Promise(resolve => setTimeout(resolve, Math.min(8000, 500 * 2 ** attempt)))
+            }
           }
-          queue.push(partNumber)
         }
-        const next = queue.shift()
-        if (next) await process(next)
       }
       const start = async () => {
         if (blobProvider === 'vercel-blob') {
           throw new Error('Reserved media uploads require the configured R2 provider')
         }
         try {
-          await Promise.all(Array.from({ length: concurrent }, () => {
-            const partNumber = queue.shift()
-            return partNumber ? process(partNumber) : undefined
-          }))
+          data = create(file)
+          const state = await data
+          if (canceled) return undefined
+          const results = await Promise.allSettled(Array.from({ length: Math.min(concurrent, chunks) }, () => process(state)))
+          const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
+          if (failed) throw failed.reason
         } catch (error) {
+          await cancel().catch(() => undefined)
           billingPaywall.handleMutationError(error)
           throw error
         }
         if (canceled || parts.length < chunks) return undefined
         try {
-          return await complete(parts, await data)
+          return await complete(parts.sort((a, b) => a.partNumber - b.partNumber).map(part => part.value), await data!)
         } catch (error) {
           await cancel().catch(() => undefined)
           billingPaywall.handleMutationError(error)

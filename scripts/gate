@@ -23,9 +23,11 @@ mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate [T0001] [--serial] [--mobile-android] [--ui-check] [--headed] [--base-url <url>] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
+  pnpm -s gate [T0001] [--dev|--release] [--serial] [--mobile-android] [--ui-check] [--headed] [--base-url <url>] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
 
 Options:
+  --dev                  Fast dev landing: lint + typecheck; ticket-scoped tests are separate.
+  --release              Strict checks + production-configured build; no bypass flags.
   --allow-lint-fail       Run lint but do not fail the gate if it fails (prints warnings).
   --skip-lint             Alias for --allow-lint-fail.
   --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
@@ -46,6 +48,8 @@ MOBILE_ANDROID=0
 HEADED=0
 BASE_URL_ARG=""
 SERIAL=0
+DEV_GATE=0
+RELEASE_GATE=0
 
 args=("$@")
 idx=0
@@ -59,6 +63,8 @@ fi
 while [[ $idx -lt ${#args[@]} ]]; do
   arg="${args[$idx]}"
   case "$arg" in
+    --dev) DEV_GATE=1 ;;
+    --release) RELEASE_GATE=1 ;;
     --allow-lint-fail|--skip-lint) SKIP_LINT=1 ;;
     --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
     --serial) SERIAL=1 ;;
@@ -75,6 +81,15 @@ while [[ $idx -lt ${#args[@]} ]]; do
   esac
   idx=$((idx + 1))
 done
+
+if [[ "$RELEASE_GATE" == "1" && ( "$DEV_GATE" == "1" || "$SKIP_LINT" == "1" || "$SKIP_TYPECHECK" == "1" ) ]]; then
+  echo "ERROR: --release cannot be combined with --dev or failure bypasses." >&2
+  exit 2
+fi
+if [[ "$DEV_GATE" == "1" && ( "$UI_CHECK" == "1" || "$MOBILE_ANDROID" == "1" || "$SKIP_LINT" == "1" || "$SKIP_TYPECHECK" == "1" ) ]]; then
+  echo "ERROR: --dev requires passing static checks; use the full gate for build/UI/native checks." >&2
+  exit 2
+fi
 
 if [[ "$UI_CHECK" == "1" && -z "$BASE_URL_ARG" ]]; then
   echo "ERROR: --ui-check requires an explicit --base-url <url> (no implicit fallback)." >&2
@@ -221,7 +236,16 @@ run_required_stage() {
   fi
 }
 
-if ! run_required_stage build pnpm -s build; then
+if [[ "$DEV_GATE" == "1" ]]; then
+  echo "OK: dev landing static checks passed in $(( $(date +%s) - GATE_STARTED_AT ))s; this is not release qualification."
+  exit 0
+fi
+
+BUILD_COMMAND=(pnpm -s build)
+if [[ "$RELEASE_GATE" == "1" ]]; then
+  BUILD_COMMAND=(node scripts/release.mjs build production)
+fi
+if ! run_required_stage build "${BUILD_COMMAND[@]}"; then
   echo "Gate failed after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
   exit 1
 fi

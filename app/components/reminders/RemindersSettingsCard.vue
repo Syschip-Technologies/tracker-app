@@ -8,6 +8,10 @@ const reminders = useReminders()
 const habitsApi = useHabitsApi()
 const { useMobileShell } = useMobileShellRuntime()
 const { weekStartsOn } = useUserPreferences()
+const { content: dropdownContent } = useMobileFloatingContent({
+  sideOffset: 6,
+  mobile: useMobileShell
+})
 const toast = useToast()
 const billingPaywall = useBillingPaywall()
 const editorOpen = ref(false)
@@ -38,6 +42,20 @@ const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
   return !occupied || occupied.id === editingSchedule.value?.id
 }))
+
+const formKindOptions = computed(() => {
+  const options = [{ label: 'Daily check-in', value: 'checkin' }]
+  if (canAddMemories.value || formKind.value === 'resurfacing') {
+    options.push({ label: 'Memories', value: 'resurfacing' })
+  }
+  options.push({ label: 'Habit', value: 'habit' })
+  return options
+})
+
+const habitSelectOptions = computed(() => [
+  ...availableHabits.value.map(habit => ({ label: habit.title, value: habit.id }))
+])
+
 const formTimeValidation = computed(() => validateScheduleTime(formTime.value, formKind.value))
 const immutableDays = computed(() => formKind.value === 'checkin' || formKind.value === 'resurfacing')
 const canSave = computed(() => formTimeValidation.value.valid
@@ -535,61 +553,88 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           </header>
 
           <div class="space-y-4 p-5">
-            <div class="space-y-1.5">
-              <label for="reminder-kind" class="text-xs font-semibold text-highlighted">Type</label>
-              <select
+            <!-- Type Selector -->
+            <UFormField label="Type" :ui="{ label: 'pb-1 text-sm font-medium text-default' }">
+              <USelect
                 id="reminder-kind"
                 v-model="formKind"
+                :items="formKindOptions"
+                value-key="value"
+                label-key="label"
                 :disabled="Boolean(editingSchedule)"
-                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-              >
-                <option value="checkin">Daily check-in</option>
-                  <option value="resurfacing">Memories</option>
-                  <option value="habit">Habit</option>
-              </select>
-            </div>
+                :content="dropdownContent"
+                class="w-full"
+                aria-label="Reminder type"
+              />
+            </UFormField>
 
-            <div v-if="formKind === 'habit'" class="space-y-1.5">
-              <label for="reminder-habit" class="text-xs font-semibold text-highlighted">Habit</label>
-              <select
+            <!-- Habit Selector (when kind is habit) -->
+            <UFormField
+              v-if="formKind === 'habit'"
+              label="Habit"
+              :ui="{ label: 'pb-1 text-sm font-medium text-default' }"
+            >
+              <USelect
                 id="reminder-habit"
                 v-model="formHabitId"
+                :items="habitSelectOptions"
+                value-key="value"
+                label-key="label"
+                placeholder="Choose a habit"
                 :disabled="Boolean(editingSchedule)"
-                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-              >
-                <option :value="null" disabled>Choose a habit</option>
-                <option v-for="habit in availableHabits" :key="habit.id" :value="habit.id">{{ habit.title }}</option>
-              </select>
+                :content="dropdownContent"
+                class="w-full"
+                aria-label="Habit"
+              />
+            </UFormField>
+
+            <!-- Time Row -->
+            <div class="flex items-center gap-2 pt-0.5">
+              <label class="text-sm font-medium text-default">Time</label>
+              <ReminderTimeInput
+                v-model="formTime"
+                :disabled="saving"
+                :invalid="!formTimeValidation.valid"
+                aria-label="Reminder time"
+              />
             </div>
 
-            <fieldset :disabled="saving" class="space-y-2">
-              <legend class="sr-only">Reminder days and time</legend>
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <span class="text-xs font-semibold text-highlighted">Days</span>
-                <ReminderTimeInput v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" />
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button
-                  v-for="day in weekdayOrder"
-                  :key="day"
-                  type="button"
-                  class="size-9 rounded-lg text-xs font-semibold transition-colors"
-                  :class="formDays.includes(day)
-                    ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)]'
-                    : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
-                  :disabled="immutableDays"
-                  :aria-label="weekdays[day]"
-                  :aria-pressed="formDays.includes(day)"
-                  @click="toggleDay(day)"
-                >
-                  {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
-                </button>
+            <!-- Days Selection -->
+            <fieldset :disabled="saving || immutableDays" class="space-y-2">
+              <legend class="sr-only">Reminder days</legend>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="shrink-0 text-sm font-medium text-default">Days</span>
+                <div class="flex items-center gap-1 sm:gap-1.5 flex-nowrap">
+                  <button
+                    v-for="day in weekdayOrder"
+                    :key="day"
+                    type="button"
+                    class="rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    :class="[
+                      useMobileShell ? 'size-8 shrink-0 text-[11px]' : 'size-9',
+                      formDays.includes(day)
+                        ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-xs font-bold'
+                        : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default',
+                      immutableDays ? 'cursor-default opacity-85' : undefined
+                    ]"
+                    :disabled="immutableDays"
+                    :aria-label="weekdays[day]"
+                    :aria-pressed="formDays.includes(day)"
+                    @click="toggleDay(day)"
+                  >
+                    {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
+                  </button>
+                </div>
               </div>
               <p v-if="immutableDays" class="text-xs text-muted">This reminder runs every day.</p>
             </fieldset>
 
             <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
-            <HabitReminderModeControl v-if="formKind === 'habit'" v-model="formHabitReminderMode" :disabled="saving" />
+
+            <!-- Mode Row at the bottom -->
+            <div v-if="formKind === 'habit'" class="pt-0.5">
+              <HabitReminderModeControl v-model="formHabitReminderMode" :disabled="saving" />
+            </div>
 
             <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
           </div>

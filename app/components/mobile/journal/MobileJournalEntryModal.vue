@@ -9,6 +9,7 @@ import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
+import { MediaSizeLimitError } from '~~/lib/domain/media'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
 import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
@@ -441,11 +442,16 @@ const prepareMediaUpload = async (file: File, index: number): Promise<PreparedMe
 
 const uploadMediaBlobs = async (prepared: PreparedMediaUpload): Promise<UploadedMediaBlobs> => {
   const uploader = createMultipartUploader('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix: prepared.prefix })
+  const originalUpload = uploader(prepared.original)
+  const displayUpload = prepared.display ? uploader(prepared.display) : null
+  const previewUpload = uploader(prepared.preview)
+  const operations = [originalUpload, ...(displayUpload ? [displayUpload] : []), previewUpload]
   const [originalResult, displayResult, thumbResult] = await Promise.allSettled([
-    uploader(prepared.original).completed,
-    prepared.display ? uploader(prepared.display).completed : Promise.resolve(null),
-    uploader(prepared.preview).completed
-  ])
+    originalUpload.completed, displayUpload?.completed ?? Promise.resolve(null), previewUpload.completed
+  ].map(completed => completed.catch(error => {
+    for (const operation of operations) void operation.abort().catch(() => undefined)
+    throw error
+  })))
   const originalPathname = originalResult.status === 'fulfilled' ? originalResult.value?.pathname ?? null : null
   const displayPathname = displayResult.status === 'fulfilled' ? displayResult.value?.pathname ?? null : null
   const thumbPathname = thumbResult.status === 'fulfilled' ? thumbResult.value?.pathname ?? null : null
@@ -481,8 +487,8 @@ const refreshCanonicalMedia = async () => {
 const uploadFiles = async (files: File[]) => {
   const failures: UploadFailure[] = []
   const prepared: PreparedMediaUpload[] = []
-  const recordFailure = (file: File, stage: UploadFailureStage) => {
-    failures.push({ file, stage, reason: friendlyUploadFailure(stage) })
+  const recordFailure = (file: File, stage: UploadFailureStage, error?: unknown) => {
+    failures.push({ file, stage, reason: error instanceof MediaSizeLimitError ? error.message : friendlyUploadFailure(stage) })
     uploadProgress.value.failed += 1
     uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
   }
@@ -490,8 +496,8 @@ const uploadFiles = async (files: File[]) => {
   for (const [index, file] of files.entries()) {
     try {
       prepared.push(await prepareMediaUpload(file, index))
-    } catch {
-      recordFailure(file, 'preparation')
+    } catch (error) {
+      recordFailure(file, 'preparation', error)
     }
   }
 

@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { buildEnvironment, checkConfigs, readConfig, reviewNames, sourceFingerprint, validateEvidence } from '../scripts/lib/release.mjs';
+
+test('production build identity overrides a dev shell without inheriting server credentials', () => {
+  const env = buildEnvironment({ PATH: '/bin', HOME: '/home/example', SUPABASE_URL: 'https://example.supabase.co',
+    NUXT_PUBLIC_APP_ENV: 'development', NUXT_PUBLIC_WEB_ORIGIN: 'http://localhost:3000',
+    NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL: 'http://localhost:3101', NUXT_PUBLIC_APP_TARGET: 'capacitor',
+    SUPABASE_SERVICE_ROLE_KEY: 'secret', CLOUDFLARE_API_TOKEN: 'secret', ACCOUNT_DELETION_HMAC_SECRET: 'secret',
+    NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY: 'secret', FCM_PRIVATE_KEY: 'secret', GH_TOKEN: 'secret' },
+  { vars: { NUXT_PUBLIC_APP_ENV: 'production', NUXT_PUBLIC_WEB_ORIGIN: 'https://allmydays.co', NUXT_STORY_LIFE_SETUP_ENABLED: 'false' } }, 'abc123');
+  assert.equal(env.NUXT_PUBLIC_APP_ENV, 'production');
+  assert.equal(env.NUXT_PUBLIC_APP_TARGET, 'web');
+  assert.equal(env.NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL, 'https://allmydays.co');
+  assert.equal(env.SENTRY_RELEASE, 'abc123');
+  assert.equal(env.SUPABASE_URL, 'https://example.supabase.co');
+  assert.ok(!Object.values(env).includes('secret'));
+});
+
+test('configuration permits intended rollout differences but rejects resource sharing and unsafe flags', () => {
+  const prod = readConfig('wrangler.jsonc'), preview = readConfig('wrangler.staging.jsonc');
+  checkConfigs(prod, preview);
+  for (const mutate of [
+    p => { p.kv_namespaces[0].id = preview.kv_namespaces[0].id; },
+    p => { p.vars.NUXT_PUBLIC_WEB_ORIGIN = 'https://preview.allmydays.co'; },
+    p => { p.vars.NUXT_BILLING_QUOTA_ENFORCEMENT = 'false'; },
+    p => { p.vars.NUXT_STORY_LIFE_SETUP_ENABLED = 'true'; },
+    p => { p.vars.ACCOUNT_DELETION_HMAC_SECRET = 'secret'; },
+    p => { p.observability.logs.invocation_logs = true; },
+    p => { p.ratelimits.pop(); },
+  ]) {
+    const changed = structuredClone(prod);
+    mutate(changed);
+    assert.throws(() => checkConfigs(changed, preview));
+  }
+});
+
+test('evidence must be complete, current, and bound to the candidate and production base', () => {
+  const now = Date.now();
+  const record = { schemaVersion: 1, sourceCommit: 'a'.repeat(40), sourceTree: 'fingerprint', baseCommit: 'b'.repeat(40),
+    preparedAt: new Date(now).toISOString(), targets: ['web'], blockers: [], previewVersion: 'preview-id', rollbackVersion: 'old-id',
+    reviews: Object.fromEntries(reviewNames.map(name => [name, { status: 'passed', reviewer: 'agent', evidence: 'restricted/report', summary: 'Reviewed; no blocking findings.' }])) };
+  const expected = { fingerprint: 'fingerprint', baseCommit: record.baseCommit, now };
+  validateEvidence(record, expected);
+  assert.throws(() => validateEvidence(record, { ...expected, fingerprint: 'different' }));
+  assert.throws(() => validateEvidence(record, { ...expected, baseCommit: 'c'.repeat(40) }));
+  assert.throws(() => validateEvidence(record, { ...expected, now: now + 8 * 86400000 }));
+  assert.throws(() => validateEvidence({ ...record, blockers: ['IDOR'] }, expected));
+  assert.throws(() => validateEvidence({ ...record, targets: ['web', 'android'] }, expected));
+  const incomplete = structuredClone(record);
+  incomplete.reviews.security.status = 'pending';
+  assert.throws(() => validateEvidence(incomplete, expected));
+});
+
+test('fingerprint excludes only qualification; source edits invalidate the result', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'amd-release-tree-'));
+  const git = args => {
+    const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  try {
+    git(['init', '--quiet']);
+    // Build an isolated Git tree with plumbing; do not alter the real repo/index.
+    const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: directory, input: 'source', encoding: 'utf8' }).stdout.trim();
+    const tree = entries => spawnSync('git', ['mktree'], { cwd: directory, input: entries, encoding: 'utf8' }).stdout.trim();
+    const plain = tree(`100644 blob ${blob}\tapp.txt\n`);
+    const receiptTree = tree(`100644 blob ${blob}\tqualification.json\n`);
+    const withReceipt = tree(`100644 blob ${blob}\tapp.txt\n040000 tree ${receiptTree}\trelease\n`);
+    const renamed = tree(`100644 blob ${blob}\tdifferent.txt\n`);
+    assert.equal(sourceFingerprint(plain, directory), sourceFingerprint(withReceipt, directory));
+    assert.notEqual(sourceFingerprint(plain, directory), sourceFingerprint(renamed, directory));
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('dev gate skips the build; release gate cannot accept bypasses', () => {
+  const temporary = mkdtempSync(join(tmpdir(), 'amd-release-gate-'));
+  try {
+    const calls = join(temporary, 'calls');
+    mkdirSync(join(temporary, 'bin'));
+    writeFileSync(join(temporary, 'bin/pnpm'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TEST_GATE_CALLS"\n', { mode: 0o755 });
+    const env = { ...process.env, PATH: `${join(temporary, 'bin')}:${process.env.PATH}`, TEST_GATE_CALLS: calls,
+      GATE_CACHE_ROOT: join(temporary, 'cache'), NUXT_WORKSPACE_DIR: join(temporary, 'nuxt') };
+    const gate = resolve('scripts/gate');
+    const dev = spawnSync('bash', [gate, '--dev'], { env, encoding: 'utf8' });
+    assert.equal(dev.status, 0, dev.stderr);
+    const commands = readFileSync(calls, 'utf8');
+    assert.match(commands, /lint/);
+    assert.match(commands, /typecheck/);
+    assert.doesNotMatch(commands, /build/);
+    for (const flags of [['--release', '--skip-lint'], ['--release', '--skip-typecheck'], ['--release', '--dev'], ['--dev', '--mobile-android']]) {
+      assert.equal(spawnSync('bash', [gate, ...flags], { env, encoding: 'utf8' }).status, 2);
+    }
+  } finally { rmSync(temporary, { recursive: true, force: true }); }
+});

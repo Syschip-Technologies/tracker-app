@@ -5,6 +5,7 @@ import ts from 'typescript'
 import { parse } from 'vue/compiler-sfc'
 import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue'
 import * as motionTiming from '../app/types/habitMotion.ts'
+import { HABIT_STATUS_LABELS } from '../lib/domain/homeHabits.ts'
 import type { HabitResolutionMotion } from '../app/types/habitMotion.ts'
 
 // Exercise the real Home mini-card state owner without a browser or Nuxt runtime.
@@ -42,7 +43,7 @@ function harness(bucket: Bucket, progress: number, grouped = true, reducedMotion
     'require', 'exports', 'ref', 'computed', 'watch', 'onBeforeUnmount', 'defineProps', 'defineEmits', 'withDefaults', 'window', 'setTimeout', 'clearTimeout',
     compiled + '\nreturn { displaySections, renderedSections, completionTransitions, inlineTransitions, progressFillStyle, resolutionMotionFor, finishResolution };'
   )(
-    () => motionTiming, {}, ref, computed, watch, (fn: () => void) => cleanups.push(fn), () => props, () => () => {}, (value: unknown) => value,
+    (id: string) => id.endsWith('/homeHabits') ? { HABIT_STATUS_LABELS } : motionTiming, {}, ref, computed, watch, (fn: () => void) => cleanups.push(fn), () => props, () => () => {}, (value: unknown) => value,
     { matchMedia: () => ({ matches: reducedMotion }) },
     (fn: () => void, delay: number) => { timerDelays.push(delay); timers.set(++nextTimer, fn); return nextTimer },
     (id: number) => timers.delete(id)
@@ -77,7 +78,7 @@ test('measured Due Today to Completed retains feedback with Windows reduced moti
   }
 })
 
-test('Due Today to In Progress runs the full fill/border hold before moving, grouped or flat', async () => {
+test('Due today to Ongoing runs the full fill/border hold before moving, grouped or flat', async () => {
   for (const grouped of [true, false]) {
     const { props, state, dispose } = harness('due-today', 0, grouped)
     try {

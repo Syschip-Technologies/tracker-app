@@ -187,6 +187,7 @@ export const accountExportDataSchema = z.object({
       state: z.enum(['unknown', 'allowed', 'denied']),
       revision: z.number().int().nonnegative(),
       decidedAt: timestamp.nullable(),
+      deferralCount: z.number().int().min(0).max(3).optional(),
       source: z.enum(['account', 'anonymous']).nullable()
     }).strict()
   }).strict().optional(),

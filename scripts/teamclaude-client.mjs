@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
 const [client, ...args] = process.argv.slice(2);
-if (!['codex', 'claude', 'dashboard', 'check'].includes(client)) {
-  console.error('Usage: teamclaude-client.mjs <codex|claude|dashboard|check> [CLI arguments...]');
+if (!['codex', 'claude', 'dashboard', 'manage', 'check'].includes(client)) {
+  console.error('Usage: teamclaude-client.mjs <codex|claude|dashboard|manage|check> [CLI arguments...]');
   process.exit(2);
 }
 
@@ -114,7 +114,7 @@ try {
 }
 
 if (!ready) {
-  if (client === 'check' || client === 'dashboard') {
+  if (['check', 'dashboard', 'manage'].includes(client)) {
     console.error(`[TeamClaude] ${reason}`);
     process.exit(1);
   }
@@ -126,7 +126,19 @@ if (client === 'check') {
   console.log(`TeamClaude ready at ${baseUrl}`);
   process.exit(0);
 }
-if (client === 'dashboard') run('teamclaude', ['attach']);
+if (client === 'dashboard') {
+  console.error('[TeamClaude] Quota monitor: s switches accounts, R reloads config, q detaches. Full controls: ./scripts/agent router --manage');
+  run('teamclaude', ['attach'], { ...process.env, TEAMROUTER_CONFIG: configPath });
+}
+if (client === 'manage') {
+  const env = { ...process.env, TEAMROUTER_CONFIG: configPath };
+  const url = `${baseUrl}/teamclaude/dashboard`;
+  const opened = process.env.WSL_DISTRO_NAME
+    ? spawnSync('powershell.exe', ['-NoProfile', '-Command', `Start-Process '${url}'`], { stdio: 'ignore' })
+    : spawnSync('teamclaude', ['dashboard'], { stdio: 'inherit', env });
+  console.error(`Full controls: ${url}${opened.error || opened.status !== 0 ? ' (open this URL in your browser)' : ''}`);
+  process.exit(opened.error || opened.status !== 0 ? 1 : 0);
+}
 if (client === 'claude') {
   // Authenticate to the local gateway, not with a second CLI-owned OAuth
   // refresh token. TeamClaude alone owns and rotates the upstream accounts.

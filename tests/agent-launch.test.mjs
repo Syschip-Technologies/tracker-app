@@ -11,13 +11,15 @@ const repo = join(root, 'repo with spaces');
 const bin = join(root, 'bin');
 const ops = join(root, 'ops');
 const globalConfig = join(root, 'global-codex');
-for (const path of [repo, bin, ops, globalConfig, join(repo, '_slots/w1'), join(repo, 'tickets')]) {
+const externalProject = join(root, 'external project with spaces');
+for (const path of [repo, bin, ops, globalConfig, externalProject, join(repo, '_slots/w1'), join(repo, 'tickets')]) {
   mkdirSync(path, { recursive: true });
 }
 cpSync(resolve('scripts'), join(repo, 'scripts'), { recursive: true });
 writeFileSync(join(repo, 'AGENTS.override.md'), 'Repository rules sentinel.');
 writeFileSync(join(repo, '_slots/w1/AGENTS.override.md'), 'Slot rules sentinel.');
 writeFileSync(join(globalConfig, 'config.toml'), 'model_reasoning_effort = "high"\n');
+writeFileSync(join(globalConfig, 'AGENTS.override.md'), 'Global slot rules must not reach external projects.');
 mkdirSync(join(ops, 'codex-home/w1'), { recursive: true });
 writeFileSync(join(ops, 'codex-home/w1/config.toml'), `model_reasoning_effort = "high"
 [mcp_servers.serena]
@@ -29,10 +31,10 @@ command = "never"
 `);
 writeFileSync(join(ops, 'codex-home/w1/AGENTS.override.md'), 'Worker rules sentinel.');
 const sessionId = '019f6603-2163-7911-a5f7-2cd4c3dceac2';
-for (const slot of ['w1', 'planner']) {
-  const home = join(ops, 'codex-home', slot);
+for (const slot of ['w1', 'planner', 'project']) {
+  const home = slot === 'project' ? globalConfig : join(ops, 'codex-home', slot);
   mkdirSync(home, { recursive: true });
-  const cwd = slot === 'planner' ? repo : join(repo, '_slots/w1');
+  const cwd = slot === 'project' ? externalProject : slot === 'planner' ? repo : join(repo, '_slots/w1');
   execFileSync('python3', ['-c', `
 import sqlite3, sys
 from pathlib import Path
@@ -64,7 +66,7 @@ const payload = {cli: require('node:path').basename(process.argv[1]), args, cwd:
 fs.appendFileSync(process.env.TEST_CAPTURE, JSON.stringify(payload)+'\\n');
 process.exit(Number(process.env.TEST_CLI_EXIT || 0));
 `;
-for (const cli of ['codex', 'claude']) writeFileSync(join(bin, cli), captureScript, { mode: 0o755 });
+for (const cli of ['codex', 'claude', 'powershell.exe']) writeFileSync(join(bin, cli), captureScript, { mode: 0o755 });
 writeFileSync(join(bin, 'teamclaude'), `#!/usr/bin/env node
 const {spawnSync} = require('node:child_process');
 const args=process.argv.slice(2);
@@ -76,6 +78,8 @@ if(args[0] === 'server') {
     res.setHeader('content-type','application/json');
     res.end(JSON.stringify({server:{version:'test'},accounts:[]}));
   }).listen(config.proxy.port, '127.0.0.1');
+} else if(['attach','dashboard'].includes(args[0])) {
+  require('node:fs').appendFileSync(process.env.TEST_CAPTURE, JSON.stringify({cli:'teamclaude',args,config:process.env.TEAMROUTER_CONFIG})+'\\n');
 } else {
   if(args[0] !== 'run') process.exit(2);
   const r=spawnSync('claude',args.slice(args.indexOf('--')+1),{stdio:'inherit',env:process.env});
@@ -138,6 +142,58 @@ test('planner new/resume select the same CLI without a branch change', async () 
     assert.ok(r.launches[0].args.includes('model_reasoning_effort="high"'));
     assert.equal(r.launches[0].args.includes(sessionId), command === 'resume');
   }
+});
+
+test('external project resume uses global history restricted to its directory', async () => {
+  const r = await run(['project', externalProject, '--codex']);
+  assert.equal(r.code, 0, r.stderr);
+  const [launch] = r.launches;
+  assert.equal(launch.cwd, externalProject);
+  assert.equal(launch.codexHome, globalConfig);
+  assert.deepEqual(launch.args.slice(0, 2), ['resume', sessionId]);
+  assert.ok(launch.args.includes('model_reasoning_effort="high"'));
+  const relative = await run(['project', '../external project with spaces']);
+  assert.equal(relative.code, 0, relative.stderr);
+  assert.equal(relative.launches[0].cwd, externalProject);
+  const unknown = join(root, 'project without history');
+  mkdirSync(unknown);
+  const missing = await run(['project', unknown]);
+  assert.notEqual(missing.code, 0);
+  assert.equal(missing.launches.length, 0);
+  assert.match(missing.stderr, /Cannot resume/);
+});
+
+test('external project supports new and Claude resume without slot instructions', async () => {
+  for (const extra of [[], ['--new']]) {
+    const r = await run(['project', externalProject, ...extra, '--claude']);
+    assert.equal(r.code, 0, r.stderr);
+    const [launch] = r.launches;
+    assert.equal(launch.cwd, externalProject);
+    assert.equal(launch.args.includes('--continue'), extra.length === 0);
+    assert.doesNotMatch(launch.args.join(' '), /Repository rules sentinel|Worker rules sentinel|Global slot rules/);
+  }
+  const fresh = await run(['project', externalProject, '--new', '--codex']);
+  assert.equal(fresh.code, 0, fresh.stderr);
+  assert.ok(!fresh.launches[0].args.includes('resume'));
+});
+
+test('router keeps monitoring separate from opt-in full management', async () => {
+  const monitor = await run(['router']);
+  assert.equal(monitor.code, 0, monitor.stderr);
+  assert.deepEqual(monitor.launches[0].args, ['attach']);
+  assert.equal(monitor.launches[0].config, configFile);
+  assert.match(monitor.stderr, /router --manage/);
+  const manage = await run(['router', '--manage'], { WSL_DISTRO_NAME: '' });
+  assert.equal(manage.code, 0, manage.stderr);
+  assert.deepEqual(manage.launches[0].args, ['dashboard']);
+  assert.equal(manage.launches[0].config, configFile);
+  const windows = await run(['router', '--manage'], { WSL_DISTRO_NAME: 'test-wsl' });
+  assert.equal(windows.code, 0, windows.stderr);
+  assert.equal(windows.launches[0].cli, 'powershell.exe');
+  assert.deepEqual(windows.launches[0].args, ['-NoProfile', '-Command', `Start-Process 'http://127.0.0.1:${port}/teamclaude/dashboard'`]);
+  const bad = await run(['router', '--unknown']);
+  assert.notEqual(bad.code, 0);
+  assert.equal(bad.launches.length, 0);
 });
 
 test('Claude resume supplies both instruction layers and enabled MCP definitions', async () => {

@@ -49,3 +49,12 @@ Recommended Sentry alerts (dashboard-side):
 - `pnpm preview` — temporary remote Cloudflare dev session (preview bindings).
 - `pnpm deploy:staging` — deploy the preview Worker (updates preview backend).
 - `pnpm deploy:prod` — deploy the production Worker (updates prod backend).
+
+## Releases
+
+Dev PRs use `pnpm gate --dev` plus focused tests; build-sensitive changes still
+need a build. Production uses the stricter [release process](docs/releasing.md)
+and [reusable release standard](docs/release-standard.md). Start with
+`pnpm release:config`; `pnpm release:check` runs the automatic release checks.
+Main requires recorded candidate qualification and both GitHub release checks.
+Remote branch protection must be activated as described in the release runbook.
