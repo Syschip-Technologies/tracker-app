@@ -661,7 +661,7 @@ async function nativeHarness(platform = 'android') {
     useToast: () => ({ add(value: any) { toasts.push(value) } }), useAppApi: () => ({ fetchApi: (path: string) => {
       const pending = { ...deferred(), path }; requests.push(pending); return pending.promise
     } }),
-    useHomeData: () => ({}), useUserPreferences: () => ({}), useTodayKeyState: () => ref('2026-09-13'),
+    useHomeData: () => ({ refresh: async () => {} }), useUserPreferences: () => ({}), useTodayKeyState: () => ref('2026-09-13'),
     useSupabaseUser: () => user,
     useState: (key: string, initialize: () => any) => {
       if (!state.has(key)) state.set(key, ref(initialize()))

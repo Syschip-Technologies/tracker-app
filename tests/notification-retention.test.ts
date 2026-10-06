@@ -2324,6 +2324,27 @@ test('definite transient rejection retries, ambiguous submission is terminal, an
   }
 })
 
+test('memory notification opens Today for active and unseen carried cards, otherwise its source', async () => {
+  const db = await setup()
+  try {
+    const fixture = await previewFixture(db, new Date('2026-09-13T12:00:00Z'))
+    setSupabaseServerAuthForTesting({ user: { id: fixture.userId } })
+    const resolveFor = (forDate: string) => {
+      const event = createH3Event({ method: 'GET', url: `/api/notifications/occurrences/${fixture.occurrenceId}?forDate=${forDate}`, headers: {} } as any,
+        { setHeader() {}, getHeader() {}, removeHeader() {} } as any)
+      event.context.params = { id: fixture.occurrenceId }
+      return notificationResolverHandler(event)
+    }
+    assert.deepEqual((await resolveFor('2026-09-13')).target, { path: '/app' })
+    assert.deepEqual((await resolveFor('2026-09-14')).target, { path: '/app' })
+    await db.client.execute({ sql: `INSERT INTO home_resurfacing_suppressions(user_id,scope,suppression_key,for_date,created_at) VALUES (?,'day','2026-09-14', ?, ?)`,
+      args: [fixture.userId, '2026-09-14', fixture.now.toISOString()] })
+    const fallback = { path: '/app/journal', query: { entry: 'page', tab: 'media', date: fixture.sourceDay } }
+    assert.deepEqual((await resolveFor('2026-09-14')).target, fallback)
+    assert.deepEqual((await resolveFor('2026-10-20')).target, fallback)
+  } finally { db.close() }
+})
+
 test('notification resolver is account-owned and falls back safely when a target was deleted', async () => {
   const db = await setup()
   try {
@@ -2869,6 +2890,8 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     'app/components/reminders/ReminderTimeZoneControl.vue',
     'app/components/habits/AddHabitModal.vue',
     'app/components/mobile/habits/MobileHabitCreateFlow.vue',
+    'app/components/mobile/habits/MobileHabitsView.vue',
+    'app/pages/app/habits.vue',
     'app/pages/app/index.vue',
     'app/pages/app/journal.vue',
     'app/pages/app/settings/data.vue',
