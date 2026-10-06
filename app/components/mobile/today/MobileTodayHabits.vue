@@ -178,8 +178,11 @@ const chooseFilter = async (filter: Filter) => {
     return
   }
 
+  const emptyState = nextPanel.querySelector<HTMLElement>('.mobile-today-habits-empty-state')
   const content = nextPanel.firstElementChild as HTMLElement | null
-  const targetHeight = Math.ceil(content?.getBoundingClientRect().height ?? nextPanel.scrollHeight)
+  const targetHeight = emptyState
+    ? Math.ceil(emptyState.getBoundingClientRect().bottom - nextPanel.getBoundingClientRect().top)
+    : Math.ceil(content?.getBoundingClientRect().height ?? nextPanel.scrollHeight)
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   if (transitionToken !== filterTransitionToken) return
   animatedPanelHeight.value = targetHeight
@@ -356,7 +359,7 @@ const openHabit = (habitId: string) => {
           />
         </TransitionGroup>
 
-        <div v-if="!visibleItems.length" class="flex min-h-[70px] items-center justify-center gap-2 text-[13px] text-[var(--mobile-ledger-muted)]">
+        <div v-if="!visibleItems.length" class="mobile-today-habits-empty-state flex min-h-[70px] items-center justify-center gap-2 text-[13px] text-[var(--mobile-ledger-muted)]">
           <UIcon name="i-lucide-circle-dashed" class="size-5" aria-hidden="true" />
           <span>No habits in {{ activeConfig.label.toLowerCase() }}.</span>
         </div>

@@ -40,7 +40,7 @@ const activeHabits = computed(() => habitsApi.items.value.filter(habit => !habit
 const nonHabitSchedules = computed(() => reminders.schedules.value
   .filter(schedule => schedule.kind === 'checkin' || schedule.kind === 'resurfacing')
   .sort((a, b) => Number(b.kind === 'checkin') - Number(a.kind === 'checkin')))
-const memoriesInfo = 'Revisit saved memories, anniversaries and habit achievements. Sent only when there is something to rediscover, up to three times a week.'
+const memoriesInfo = 'Rediscover memories, anniversaries and habit achievements, up to three times a week.'
 const habitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'habit'))
 const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
