@@ -110,7 +110,7 @@ export function reminderNotificationBody(
         return `Habit reminders: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ', and more' : ''}. Open your habits to log an update.`;
       }
       if (prompts.length !== 1) return 'Time to check in on your habits. Open your reminders to log an update.';
-      const habit = names[0] ? `“${names[0]}”` : 'your habit';
+      const habit = names[0] || 'your habit';
       switch (prompts[0]) {
         case 'report': return `Time to log ${habit}. Record how today went.`;
         case 'progress': return `Time for ${habit}. Log your progress when you’re ready.`;

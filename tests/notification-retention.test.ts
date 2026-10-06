@@ -1219,12 +1219,12 @@ test('notification copy covers goal behavior, memory sources and return stages w
   assert.equal(reminderNotificationBody(base, { habitPrompts: ['progress'] }), 'Time for your habit. Log your progress when you’re ready.');
   assert.equal(reminderNotificationBody(base, { habitPrompts: ['practice'] }), 'Time for your habit. Take a small step toward your goal.');
   assert.equal(reminderNotificationBody(base, { habitPrompts: ['report', 'practice'] }), 'Time to check in on your habits. Open your reminders to log an update.');
-  assert.equal(reminderNotificationBody(base, {habitPrompts:['due'],habitNames:['Read']}), '“Read” is due today. Open it to log an update.');
-  assert.equal(reminderNotificationBody(base, {habitPrompts:['report'],habitNames:['Limit tracking']}), 'Time to log “Limit tracking”. Record how today went.');
+  assert.equal(reminderNotificationBody(base, {habitPrompts:['due'],habitNames:['Read']}), 'Read is due today. Open it to log an update.');
+  assert.equal(reminderNotificationBody(base, {habitPrompts:['report'],habitNames:['Limit tracking']}), 'Time to log Limit tracking. Record how today went.');
   assert.equal(reminderNotificationBody(base, {habitPrompts:['practice','report','progress'],habitNames:['Read','Walk','Sleep']}),
     'Habit reminders: Read, Walk, and more. Open your habits to log an update.');
-  assert.match(reminderNotificationBody(base, {habitPrompts:['practice'],habitNames:['  Read\n\u202e more  ']}), /“Read more”/);
-  assert.match(reminderNotificationBody(base, {habitPrompts:['practice'],habitNames:['A'.repeat(100)]}), new RegExp(`“${'A'.repeat(59)}…”`));
+  assert.match(reminderNotificationBody(base, {habitPrompts:['practice'],habitNames:['  Read\n\u202e more  ']}), /Time for Read more\./);
+  assert.match(reminderNotificationBody(base, {habitPrompts:['practice'],habitNames:['A'.repeat(100)]}), new RegExp(`Time for ${'A'.repeat(59)}…\\.`));
   assert.match(reminderNotificationBody({...base,kind:'checkin'}, {localHour:9}), /^Take a moment for your day/);
   assert.match(reminderNotificationBody({...base,kind:'checkin'}, {localHour:20}), /^How was your day\?/);
   const memoryBodies = ['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone'].map(sourceKind =>
@@ -1608,8 +1608,8 @@ test('habit delivery uses shared outstanding-report rules for binary counts, mea
     for (const message of messages) {
       const userId = String(message.token).replace(/-token$/, '')
       assert.equal(message.notification.body, userId === 'measured-goal'
-        ? 'Time for “Measured goal”. Log your progress when you’re ready.'
-        : 'Time for “Count goal”. Take a small step toward your goal.')
+        ? 'Time for Measured goal. Log your progress when you’re ready.'
+        : 'Time for Count goal. Take a small step toward your goal.')
       assert.equal(message.data.recordId, habitIds.get(userId))
     }
     assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE user_id='at-most-report'")).rows[0]!.n, 0)
