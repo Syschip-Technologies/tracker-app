@@ -379,10 +379,6 @@ onBeforeUnmount(() => {
       :data-source-kind="props.card.sourceKind"
       data-resurface-export-root="true"
     >
-      <template #icon>
-        <UIcon name="i-ion-footsteps" class="size-4.5" aria-hidden="true" />
-      </template>
-
       <template #start-action>
         <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
           <UDropdownMenu

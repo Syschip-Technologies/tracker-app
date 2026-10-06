@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { useRuntimeConfig } from '#imports';
 import { z } from 'zod';
@@ -34,19 +33,26 @@ function previewConfig() {
   } catch { return null; }
 }
 
-export function signReminderPreview(claims: PreviewClaims, secret: string) {
-  const body = Buffer.from(JSON.stringify(claimsSchema.parse(claims))).toString('base64url');
-  const signature = createHmac('sha256', secret).update(DOMAIN + body).digest('base64url');
-  return `${body}.${signature}`;
+async function previewSigningKey(secret: string, usage: 'sign' | 'verify') {
+  // Nitro's Cloudflare bundle can stub Node HMAC APIs even with nodejs_compat.
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
 }
 
-export function verifyReminderPreview(token: string, secret: string, now = new Date()): PreviewClaims | null {
+export async function signReminderPreview(claims: PreviewClaims, secret: string) {
+  const body = Buffer.from(JSON.stringify(claimsSchema.parse(claims))).toString('base64url');
+  const key = await previewSigningKey(secret, 'sign');
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(DOMAIN + body));
+  return `${body}.${Buffer.from(signature).toString('base64url')}`;
+}
+
+export async function verifyReminderPreview(token: string, secret: string, now = new Date()): Promise<PreviewClaims | null> {
   if (secret.length < 32 || token.length > 1024 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  const [body, signature] = token.split('.') as [string, string];
-  const expected = createHmac('sha256', secret).update(DOMAIN + body).digest();
-  const supplied = Buffer.from(signature, 'base64url');
-  if (supplied.length !== expected.length || !timingSafeEqual(expected, supplied)) return null;
   try {
+    const [body, signature] = token.split('.') as [string, string];
+    const key = await previewSigningKey(secret, 'verify');
+    if (!await crypto.subtle.verify('HMAC', key, new Uint8Array(Buffer.from(signature, 'base64url')),
+      new TextEncoder().encode(DOMAIN + body))) return null;
     const parsed = claimsSchema.safeParse(JSON.parse(Buffer.from(body, 'base64url').toString('utf8')));
     if (!parsed.success || parsed.data.expires <= now.getTime()
       || parsed.data.expires > now.getTime() + 60 * 60_000) return null;
@@ -99,7 +105,7 @@ export async function authorizedReminderPreview(claims: PreviewClaims, now = new
 export async function resolveReminderPreview(token: string, now = new Date()) {
   const config = previewConfig();
   if (!config) return null;
-  const claims = verifyReminderPreview(token, config.secret, now);
+  const claims = await verifyReminderPreview(token, config.secret, now);
   if (!claims) return null;
   const row = await authorizedReminderPreview(claims, now);
   return row ? { claims, row } : null;
@@ -119,7 +125,7 @@ export async function reminderPreviewUrl(occurrenceId: string, device: { deviceI
     if (photo.mediaKind !== 'image') continue;
     const claims: PreviewClaims = { v: 1, occurrenceId, mediaId: photo.mediaId, expires };
     if (await authorizedReminderPreview(claims, now)) {
-      return `${config.origin}/api/notifications/preview/${signReminderPreview(claims, config.secret)}`;
+      return `${config.origin}/api/notifications/preview/${await signReminderPreview(claims, config.secret)}`;
     }
   }
   return null;

@@ -60,6 +60,19 @@ const daysLabel = (schedule: ReminderSchedule) => {
   return `${days}${schedule.kind === 'habit' && schedule.habitReminderMode === 'when_due' ? ' · Only when due' : ''}`
 }
 
+const scheduleDetails = (schedule: ReminderSchedule): string[] => {
+  const parts = [
+    schedule.time,
+    schedule.daysOfWeek.length === 7
+      ? 'Every day'
+      : weekdayOrder.value.filter(day => schedule.daysOfWeek.includes(day)).map(day => weekdays[day].slice(0, 3)).join(', ')
+  ]
+  if (schedule.kind === 'habit' && schedule.habitReminderMode === 'when_due') {
+    parts.push('Only when due')
+  }
+  return parts
+}
+
 onMounted(async () => {
   await Promise.allSettled([
     reminders.fetchSchedules(),
@@ -336,7 +349,12 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
                 <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
-              <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+                <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">
+                  <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
+                    <span v-if="idx" aria-hidden="true" class="px-2 text-[var(--mobile-ledger-muted)] select-none">·</span>
+                    <span>{{ segment }}</span>
+                  </template>
+                </p>
             </div>
             <div class="flex shrink-0 items-center gap-0.5 self-center">
               <UButton
@@ -389,7 +407,12 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
                 <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
-              <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+              <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">
+                <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
+                  <span v-if="idx" aria-hidden="true" class="px-2 text-[var(--mobile-ledger-muted)] select-none">·</span>
+                  <span>{{ segment }}</span>
+                </template>
+              </p>
             </div>
             <div class="flex shrink-0 items-center gap-0.5 self-center">
               <UButton
@@ -543,7 +566,12 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                     <span class="truncate text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
                     <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
                   </div>
-                  <p class="text-xs text-muted">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+                  <p class="text-xs text-muted">
+                    <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
+                      <span v-if="idx" aria-hidden="true" class="px-2 text-muted select-none">·</span>
+                      <span>{{ segment }}</span>
+                    </template>
+                  </p>
                 </div>
                 <AppButton tone="secondary" size="xs" @click="openEdit(schedule)">
                   Edit
@@ -579,7 +607,12 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                     <span class="truncate text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
                     <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
                   </div>
-                  <p class="text-xs text-muted">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+                  <p class="text-xs text-muted">
+                    <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
+                      <span v-if="idx" aria-hidden="true" class="px-2 text-muted select-none">·</span>
+                      <span>{{ segment }}</span>
+                    </template>
+                  </p>
                 </div>
                 <AppButton tone="secondary" size="xs" @click="openEdit(schedule)">
                   Edit
@@ -628,11 +661,14 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
     >
       <template #content>
         <div class="flex flex-col">
-          <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
-            <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">
+          <header class="flex shrink-0 items-center justify-between gap-4 border-b border-default px-5 py-4 sm:px-6 sm:py-5">
+            <div class="min-w-0">
+              <h2 class="text-xl font-semibold text-highlighted text-balance">
               {{ editingSchedule ? 'Edit Reminder' : 'New Reminder' }}
-            </h2>
-            <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
+              </h2>
+              <p class="mt-1 text-sm leading-6 text-muted">Choose when and where this reminder appears.</p>
+            </div>
+            <div class="shrink-0">
               <UButton
                 :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close' : 'web-close-x'"
                 color="error"
@@ -645,99 +681,107 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             </div>
           </header>
 
-          <div class="space-y-4 p-5">
-            <div class="space-y-1.5">
-              <label for="reminder-kind" class="text-xs font-semibold text-highlighted">Type</label>
-              <select
-                id="reminder-kind"
-                v-model="formKind"
-                :disabled="Boolean(editingSchedule)"
-                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-              >
-                <option value="checkin">Daily check-in</option>
-                  <option value="resurfacing">Meaningful memory</option>
-                  <option value="habit">Habit</option>
-                <optgroup label="Pro only">
-                  <option value="custom">Custom</option>
-                </optgroup>
-              </select>
-              <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs text-muted">Custom reminders require Pro. Every active habit can have one reminder.</p>
+          <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6">
+            <div class="mx-auto max-w-2xl space-y-4">
+              <section class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label for="reminder-kind" class="text-sm font-semibold text-highlighted">Type</label>
+                    <select
+                      id="reminder-kind"
+                      v-model="formKind"
+                      :disabled="Boolean(editingSchedule)"
+                      class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
+                    >
+                      <option value="checkin">Daily check-in</option>
+                      <option value="resurfacing">Meaningful memory</option>
+                      <option value="habit">Habit</option>
+                      <optgroup label="Pro only">
+                        <option value="custom">Custom</option>
+                      </optgroup>
+                    </select>
+                  </div>
+
+                  <div v-if="formKind === 'habit'" class="space-y-2">
+                    <label for="reminder-habit" class="text-sm font-semibold text-highlighted">Habit</label>
+                    <select
+                      id="reminder-habit"
+                      v-model="formHabitId"
+                      :disabled="Boolean(editingSchedule)"
+                      class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
+                    >
+                      <option :value="null" disabled>Choose a habit</option>
+                      <option v-for="habit in availableHabits" :key="habit.id" :value="habit.id">{{ habit.title }}</option>
+                    </select>
+                  </div>
+                </div>
+                <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs leading-relaxed text-muted">Custom reminders require Pro. Every active habit can have one reminder.</p>
+
+                <template v-if="formKind === 'custom'">
+                  <div class="grid gap-4 border-t border-default/60 pt-4 sm:grid-cols-2">
+                    <div class="space-y-2">
+                      <label for="reminder-label" class="text-sm font-semibold text-highlighted">Label</label>
+                      <UInput id="reminder-label" v-model="formTitle" maxlength="60" placeholder="A short private label" />
+                      <p class="text-xs leading-relaxed text-muted">The label is never included in lock-screen notification copy.</p>
+                    </div>
+                    <div class="space-y-2">
+                      <label for="reminder-destination" class="text-sm font-semibold text-highlighted">Open</label>
+                      <select
+                        id="reminder-destination"
+                        v-model="formDestination"
+                        class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
+                      >
+                        <option value="home">Today</option>
+                        <option value="journal">Journal</option>
+                        <option value="habits">Habits</option>
+                        <option value="story">My Story</option>
+                      </select>
+                    </div>
+                  </div>
+                </template>
+              </section>
+
+              <section class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
+                <fieldset :disabled="saving" class="space-y-3">
+                  <legend class="text-sm font-semibold text-highlighted">Schedule</legend>
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <span class="text-xs text-muted">Local time</span>
+                    <ReminderTimeInput v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" />
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button
+                      v-for="day in weekdayOrder"
+                      :key="day"
+                      type="button"
+                      class="size-9 rounded-lg text-xs font-semibold transition-colors"
+                      :class="formDays.includes(day)
+                        ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)]'
+                        : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
+                      :disabled="immutableDays"
+                      :aria-label="weekdays[day]"
+                      :aria-pressed="formDays.includes(day)"
+                      @click="toggleDay(day)"
+                    >
+                      {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
+                    </button>
+                  </div>
+                  <p v-if="immutableDays" class="text-xs leading-relaxed text-muted">This reminder runs every day.</p>
+                </fieldset>
+
+                <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
+                <div v-if="formKind === 'habit'" class="border-t border-default/60 pt-4">
+                  <HabitReminderModeControl v-model="formHabitReminderMode" :disabled="saving" />
+                </div>
+              </section>
+
+              <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
             </div>
+          </main>
 
-            <div v-if="formKind === 'habit'" class="space-y-1.5">
-              <label for="reminder-habit" class="text-xs font-semibold text-highlighted">Habit</label>
-              <select
-                id="reminder-habit"
-                v-model="formHabitId"
-                :disabled="Boolean(editingSchedule)"
-                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-              >
-                <option :value="null" disabled>Choose a habit</option>
-                <option v-for="habit in availableHabits" :key="habit.id" :value="habit.id">{{ habit.title }}</option>
-              </select>
-            </div>
-
-            <div v-if="formKind === 'custom'" class="space-y-1.5">
-              <label for="reminder-label" class="text-xs font-semibold text-highlighted">Label</label>
-              <UInput
-                id="reminder-label"
-                v-model="formTitle"
-                maxlength="60"
-                placeholder="A short private label"
-              />
-              <p class="text-xs text-muted">The label is never included in lock-screen notification copy.</p>
-            </div>
-
-            <div v-if="formKind === 'custom'" class="space-y-1.5">
-              <label for="reminder-destination" class="text-xs font-semibold text-highlighted">Open</label>
-              <select
-                id="reminder-destination"
-                v-model="formDestination"
-                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-              >
-                <option value="home">Today</option>
-                <option value="journal">Journal</option>
-                <option value="habits">Habits</option>
-                <option value="story">My Story</option>
-              </select>
-            </div>
-
-            <fieldset :disabled="saving" class="space-y-2">
-              <legend class="sr-only">Reminder days and time</legend>
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <span class="text-xs font-semibold text-highlighted">Days</span>
-                <ReminderTimeInput v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" />
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button
-                  v-for="day in weekdayOrder"
-                  :key="day"
-                  type="button"
-                  class="size-9 rounded-lg text-xs font-semibold transition-colors"
-                  :class="formDays.includes(day)
-                    ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)]'
-                    : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'"
-                  :disabled="immutableDays"
-                  :aria-label="weekdays[day]"
-                  :aria-pressed="formDays.includes(day)"
-                  @click="toggleDay(day)"
-                >
-                  {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
-                </button>
-              </div>
-              <p v-if="immutableDays" class="text-xs text-muted">This reminder runs every day.</p>
-            </fieldset>
-
-            <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
-            <HabitReminderModeControl v-if="formKind === 'habit'" v-model="formHabitReminderMode" :disabled="saving" />
-
-            <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
-          </div>
-
-          <div class="flex items-center justify-end gap-2 border-t border-default/70 px-5 py-3.5">
+          <footer class="flex shrink-0 items-center justify-end gap-2 border-t border-default px-5 py-3.5 sm:px-6">
             <AppButton tone="secondary" size="sm" @click="editorOpen = false">Cancel</AppButton>
             <AppButton size="sm" :loading="saving" :disabled="!canSave" @click="saveSchedule">Save reminder</AppButton>
-          </div>
+          </footer>
         </div>
       </template>
     </UModal>
