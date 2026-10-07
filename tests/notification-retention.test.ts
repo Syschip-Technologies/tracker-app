@@ -2765,8 +2765,8 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
 
 test('deterministic UI and native contracts preserve explicit consent and replay guards', () => {
   const settings = readFileSync(resolve(process.cwd(), 'app/components/reminders/RemindersSettingsCard.vue'), 'utf8')
-  assert.match(settings, /return 'From your Journey'/)
-  assert.match(settings, /From your Journey only/)
+  assert.match(settings, /return 'From Your Journey'/)
+  assert.match(settings, /mediaPreviewsInfo/)
   assert.doesNotMatch(settings, /About Memories notifications|memory notifications/)
   const channelResources = readFileSync(resolve(process.cwd(), 'android/app/src/main/res/values/strings.xml'), 'utf8')
   const nativeActivity = readFileSync(resolve(process.cwd(), 'android/app/src/main/java/co/allmydays/app/MainActivity.java'), 'utf8')

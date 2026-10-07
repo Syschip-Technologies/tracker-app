@@ -457,7 +457,7 @@ const showDueTodayIconSignal = computed(() => (
 const habitIconShellClass = computed(() => (
   showDueTodayIconSignal.value
     ? 'bg-[color:var(--habit-topline-attention-accent)] text-toned shadow-sm'
-    : 'bg-[color:var(--home-panel-bg)] text-toned'
+    : 'text-toned'
 ));
 
 const titleTooltip = computed(() => {

@@ -40,8 +40,8 @@ const activeHabits = computed(() => habitsApi.items.value.filter(habit => !habit
 const nonHabitSchedules = computed(() => reminders.schedules.value
   .filter(schedule => schedule.kind === 'checkin' || schedule.kind === 'resurfacing')
   .sort((a, b) => Number(b.kind === 'checkin') - Number(a.kind === 'checkin')))
-const journeyInfo = 'Revisit journal entries, captured moments, Story anniversaries and habit achievements, up to three times a week.'
-const mediaPreviewsInfo = 'From your Journey only. Photos and saved video thumbnails may appear on your lock screen.'
+const journeyInfo = 'Sent up to three times a week when memories and achievements resurface.'
+const mediaPreviewsInfo = 'Show photos and saved video thumbnails in notifications.'
 const habitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'habit'))
 const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
@@ -59,7 +59,7 @@ const canSave = computed(() => formTimeValidation.value.valid
   && formTitle.value.trim().length <= 60
   && (formKind.value !== 'habit' || Boolean(formHabitId.value)))
 const scheduleName = (schedule: ReminderSchedule) => {
-  if (schedule.kind === 'resurfacing') return 'From your Journey'
+  if (schedule.kind === 'resurfacing') return 'From Your Journey'
   if (schedule.title) return schedule.title
   if (schedule.kind === 'checkin') return 'Check-in'
   if (schedule.kind === 'habit') {
@@ -254,7 +254,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
             :disabled="settingsSaving || !reminders.settings.value"
             :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Show photos and video thumbnails in From your Journey notifications"
+            aria-label="Show photos and video thumbnails in notifications"
             @update:model-value="setPhotoPreviewsEnabled"
           />
         </MobileSettingsControlRow>
@@ -282,7 +282,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <div class="min-w-0 flex-1 text-left">
               <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
-                <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From your Journey notifications" plain />
+                <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From Your Journey notifications" plain />
                 <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
                 <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">
@@ -398,7 +398,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
             :disabled="settingsSaving || !reminders.settings.value"
             :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Show photos and video thumbnails in From your Journey notifications"
+            aria-label="Show photos and video thumbnails in notifications"
             @update:model-value="setPhotoPreviewsEnabled"
           />
         </div>
@@ -429,7 +429,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 <div class="min-w-0 flex-1 pl-2 text-left">
                   <div class="flex items-center gap-2">
                     <span class="min-w-0 break-words text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
-                    <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From your Journey notifications" plain />
+                    <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From Your Journey notifications" plain />
                     <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
                   </div>
                   <p class="text-xs text-muted">
