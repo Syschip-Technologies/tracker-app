@@ -348,6 +348,7 @@ onBeforeUnmount(() => {
     </MobileSettingsHeader>
     <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
       <div class="flex min-h-full flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
+      <SettingsSyncStatus :pending="preferences.pendingSync.value && !preferences.saving.value" />
 
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
