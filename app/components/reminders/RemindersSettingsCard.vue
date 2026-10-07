@@ -546,7 +546,8 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               <label for="reminder-habit" class="shrink-0 text-sm font-medium text-default">Habit</label>
               <USelect
                 id="reminder-habit"
-                v-model="formHabitId"
+                :model-value="formHabitId ?? undefined"
+                @update:model-value="formHabitId = $event ?? null"
                 :items="habitSelectOptions"
                 value-key="value"
                 label-key="label"
