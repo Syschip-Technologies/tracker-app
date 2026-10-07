@@ -19,6 +19,7 @@ type HabitStatusCount = {
 const props = withDefaults(defineProps<{
   sections: HabitSection[]
   orderedCards?: HabitCardSummary[]
+  requestedDetail?: HabitCardSummary | null
   divideIntoSections?: boolean
   statusCounts: HabitStatusCount[]
   todayActivity?: boolean[]
@@ -112,15 +113,21 @@ function openDetail(card: HabitCardSummary) {
 }
 
 watch(
-  [mobileHabitDetailRequest.habitId, () => props.sections],
-  ([habitId]) => {
+  [mobileHabitDetailRequest.habitId, () => props.sections, () => props.requestedDetail],
+  async ([habitId]) => {
     if (!habitId) return
     const card = props.sections
       .flatMap(section => section.cards)
       .find(item => item.habit.id === habitId)
+      ?? (props.requestedDetail?.habit.id === habitId ? props.requestedDetail : null)
     if (!card) return
+    const dateKey = mobileHabitDetailRequest.logDate.value
     openDetail(card)
     mobileHabitDetailRequest.consume(habitId)
+    await nextTick()
+    if (dateKey && detailOpen.value && selectedHabitId.value === habitId) {
+      emit('log', { habitId, dateKey })
+    }
   },
   { immediate: true, flush: 'post' }
 )

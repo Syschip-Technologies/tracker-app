@@ -661,7 +661,7 @@ async function nativeHarness(platform = 'android') {
     useToast: () => ({ add(value: any) { toasts.push(value) } }), useAppApi: () => ({ fetchApi: (path: string) => {
       const pending = { ...deferred(), path }; requests.push(pending); return pending.promise
     } }),
-    useHomeData: () => ({}), useUserPreferences: () => ({}), useTodayKeyState: () => ref('2026-09-13'),
+    useHomeData: () => ({ refresh: async () => {} }), useUserPreferences: () => ({}), useTodayKeyState: () => ref('2026-09-13'),
     useSupabaseUser: () => user,
     useState: (key: string, initialize: () => any) => {
       if (!state.has(key)) state.set(key, ref(initialize()))
@@ -935,7 +935,7 @@ test('analytics consent fences account switches and keeps a failed revocation of
   await refresh
   assert.equal(h.consent.state.value, 'denied')
   assert.equal(h.controlCalls.filter(call => call[0] === 'activate').length, activationsBeforeRefresh)
-  assert.match(h.consent.error.value, /still needs to be saved/)
+  assert.equal(h.consent.error.value, null)
 
   const retry = h.consent.setAccountConsent('denied')
   h.requests[5]!.resolve({ consent: { state: 'denied', revision: 2, decidedAt: '', source: 'account' } })

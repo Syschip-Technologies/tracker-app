@@ -4,8 +4,10 @@ import { validateScheduleTime } from '~~/lib/domain/reminders'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
 import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
+const props = withDefaults(defineProps<{ deviceReady?: boolean }>(), { deviceReady: true })
 const reminders = useReminders()
 const habitsApi = useHabitsApi()
+const user = useSupabaseUser()
 const { useMobileShell } = useMobileShellRuntime()
 const { weekStartsOn } = useUserPreferences()
 const { content: dropdownContent } = useMobileFloatingContent({
@@ -21,6 +23,7 @@ const formKind = ref<EditableReminderKind>('checkin')
 const formHabitId = ref<string | null>(null)
 const formDestination = ref<ReminderDestination>('home')
 const formTime = ref('20:30')
+const formTitle = ref('')
 const formDays = ref<number[]>([0, 1, 2, 3, 4, 5, 6])
 const formHabitReminderMode = ref<HabitReminderMode>('selected_days')
 const formError = ref<string | null>(null)
@@ -34,37 +37,31 @@ const detectedTimezone = computed(() => {
   return detectBrowserTimeZone() ?? 'UTC'
 })
 const activeHabits = computed(() => habitsApi.items.value.filter(habit => !habit.archivedAt))
-const nonHabitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'checkin' || schedule.kind === 'resurfacing'))
-const canAddMemories = computed(() => reminders.getCachedSchedules() !== null
-  && !nonHabitSchedules.value.some(schedule => schedule.kind === 'resurfacing'))
+const nonHabitSchedules = computed(() => reminders.schedules.value
+  .filter(schedule => schedule.kind === 'checkin' || schedule.kind === 'resurfacing')
+  .sort((a, b) => Number(b.kind === 'checkin') - Number(a.kind === 'checkin')))
+const journeyInfo = 'Sent up to three times a week when memories and achievements resurface.'
+const mediaPreviewsInfo = 'Show photos and saved video thumbnails in notifications.'
 const habitSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'habit'))
 const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
   return !occupied || occupied.id === editingSchedule.value?.id
 }))
 
-const formKindOptions = computed(() => {
-  const options = [{ label: 'Daily check-in', value: 'checkin' }]
-  if (canAddMemories.value || formKind.value === 'resurfacing') {
-    options.push({ label: 'Memories', value: 'resurfacing' })
-  }
-  options.push({ label: 'Habit', value: 'habit' })
-  return options
-})
-
 const habitSelectOptions = computed(() => [
   ...availableHabits.value.map(habit => ({ label: habit.title, value: habit.id }))
 ])
 
 const formTimeValidation = computed(() => validateScheduleTime(formTime.value, formKind.value))
-const immutableDays = computed(() => formKind.value === 'checkin' || formKind.value === 'resurfacing')
+const immutableDays = computed(() => formKind.value === 'resurfacing')
 const canSave = computed(() => formTimeValidation.value.valid
   && formDays.value.length > 0
+  && formTitle.value.trim().length <= 60
   && (formKind.value !== 'habit' || Boolean(formHabitId.value)))
 const scheduleName = (schedule: ReminderSchedule) => {
-  if (schedule.kind === 'resurfacing') return 'Memories'
+  if (schedule.kind === 'resurfacing') return 'From Your Journey'
   if (schedule.title) return schedule.title
-  if (schedule.kind === 'checkin') return 'Daily check-in'
+  if (schedule.kind === 'checkin') return 'Check-in'
   if (schedule.kind === 'habit') {
     return activeHabits.value.find(habit => habit.id === schedule.habitId)?.title || 'Habit reminder'
   }
@@ -93,44 +90,35 @@ const scheduleDetails = (schedule: ReminderSchedule): string[] => {
   return parts
 }
 
-onMounted(async () => {
-  await Promise.allSettled([
-    reminders.fetchSchedules(),
-    habitsApi.refresh()
-  ])
-})
-
-watch(formKind, (kind, previousKind) => {
-  if (!editorOpen.value || editingSchedule.value || kind === previousKind) return
-  formHabitId.value = null
-  formHabitReminderMode.value = 'selected_days'
-  if (kind === 'resurfacing') {
-    formTime.value = '09:00'
-    formDays.value = [...everyDay]
-    formDestination.value = 'home'
-  } else if (kind === 'habit') {
-    formTime.value = '20:30'
-    formDays.value = [...everyDay]
-    formDestination.value = 'habits'
-  } else {
-    formTime.value = '20:30'
-    formDays.value = [...everyDay]
-    formDestination.value = 'home'
+const { status: initialStatus, error: initialError, refresh: retryInitialLoad } = useAsyncData(
+  computed(() => {
+    const account = user.value as { id?: string; sub?: string } | null
+    return `settings:notifications:${account?.id ?? account?.sub ?? 'anonymous'}`
+  }),
+  async () => {
+    await Promise.all([reminders.fetchSchedules(), habitsApi.refresh()])
+    if (!habitsApi.hasLoaded.value) throw new Error('Could not load habits for notification settings.')
+    return true
+  },
+  {
+    dedupe: 'defer',
+    getCachedData(key, nuxtApp) {
+      if (nuxtApp.isHydrating) return nuxtApp.payload.data[key]
+      return undefined
+    }
   }
-})
+)
+const hasInitialData = computed(() => reminders.getCachedSchedules() !== null && habitsApi.hasLoaded.value)
+const initialLoading = computed(() => !props.deviceReady || (!hasInitialData.value && initialStatus.value !== 'error'))
 
-async function openCreate(kind: EditableReminderKind = 'checkin') {
-  if (kind !== 'resurfacing' && kind !== 'habit' && !await billingPaywall.admit({
-    resource: 'reminder_schedules',
-    action: 'reminder_account',
-    onUnlocked: () => openCreate(kind)
-  })) return
+function openCreate() {
   editingSchedule.value = null
-  formKind.value = kind
+  formKind.value = 'habit'
   formHabitId.value = null
+  formTitle.value = ''
   formHabitReminderMode.value = 'selected_days'
-  formDestination.value = kind === 'habit' ? 'habits' : 'home'
-  formTime.value = kind === 'resurfacing' ? '09:00' : '20:30'
+  formDestination.value = 'habits'
+  formTime.value = '20:30'
   formDays.value = [...everyDay]
   formError.value = null
   editorOpen.value = true
@@ -142,6 +130,7 @@ function openEdit(schedule: ReminderSchedule) {
   formHabitId.value = schedule.habitId ?? null
   formDestination.value = schedule.destination
   formTime.value = schedule.time
+  formTitle.value = schedule.title || ''
   formDays.value = [...schedule.daysOfWeek]
   formHabitReminderMode.value = schedule.habitReminderMode ?? 'selected_days'
   formError.value = null
@@ -170,6 +159,7 @@ async function saveSchedule() {
         destination: formDestination.value,
         time: formTime.value,
         daysOfWeek: formDays.value,
+        ...(formKind.value === 'checkin' ? { title: formTitle.value.trim() || null } : {}),
         ...(formKind.value === 'habit' ? { habitReminderMode: formHabitReminderMode.value } : {}),
         timezone: reminders.settings.value?.timezone || detectedTimezone.value
       }, editingSchedule.value.revision)
@@ -239,19 +229,32 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
 <template>
   <div>
+    <div v-if="initialLoading" class="space-y-5" role="status" aria-label="Loading notification settings">
+      <USkeleton class="app-skeleton h-12 w-full" :class="useMobileShell ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-lg'" />
+      <div class="space-y-2">
+        <USkeleton class="app-skeleton h-4 w-24" />
+        <USkeleton v-for="index in 2" :key="index" class="app-skeleton h-16 w-full" :class="useMobileShell ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-lg'" />
+      </div>
+    </div>
+    <UAlert v-else-if="!hasInitialData && initialError" color="error" variant="soft" title="Could not load notification settings">
+      <template #actions>
+        <UButton color="error" variant="outline" label="Retry" @click="retryInitialLoad()" />
+      </template>
+    </UAlert>
+    <template v-else>
     <!-- Mobile Shell Layout -->
     <div v-if="useMobileShell" class="flex flex-col gap-[22px]">
       <slot name="device" />
       <MobileRowGroup label="Preferences">
         <MobileSettingsControlRow
           title="Media previews"
-          description="Memory notifications only. Photos and video thumbnails may appear on your lock screen."
+          :description="mediaPreviewsInfo"
         >
           <USwitch
             :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
             :disabled="settingsSaving || !reminders.settings.value"
             :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Show photos and video thumbnails in memory notifications"
+            aria-label="Show photos and video thumbnails in notifications"
             @update:model-value="setPhotoPreviewsEnabled"
           />
         </MobileSettingsControlRow>
@@ -279,6 +282,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <div class="min-w-0 flex-1 text-left">
               <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
+                <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From Your Journey notifications" plain />
                 <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
                 <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">
@@ -288,7 +292,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                   </template>
                 </p>
             </div>
-            <div class="flex shrink-0 items-center gap-0.5 self-center">
+            <div v-if="schedule.kind === 'checkin'" class="flex shrink-0 items-center gap-0.5 self-center">
               <UButton
                 color="neutral"
                 variant="ghost"
@@ -298,16 +302,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 class="shrink-0"
                 :aria-label="`Edit ${scheduleName(schedule)}`"
                 @click="openEdit(schedule)"
-              />
-              <UButton
-                color="error"
-                variant="ghost"
-                size="sm"
-                square
-                icon="i-lucide-trash-2"
-                class="shrink-0"
-                :aria-label="`Delete ${scheduleName(schedule)}`"
-                @click="removeSchedule(schedule)"
               />
             </div>
           </div>
@@ -377,17 +371,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
         <div class="!mt-3 flex flex-col gap-2">
           <UButton
-            v-if="!reminders.isLoading.value && canAddMemories"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            block
-            class="min-h-11 justify-center rounded-full text-xs font-semibold"
-            @click="openCreate('resurfacing')"
-          >
-            Add Memories
-          </UButton>
-          <UButton
             color="primary"
             variant="solid"
             size="sm"
@@ -406,7 +389,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
       <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
         <div class="flex items-center gap-1.5">
           <label class="text-sm font-medium text-highlighted">Media previews</label>
-          <UTooltip text="Memory notifications only. Photos and video thumbnails may appear on your lock screen." :content="{ side: 'top' }">
+          <UTooltip :text="mediaPreviewsInfo" :content="{ side: 'top' }">
             <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default cursor-pointer" />
           </UTooltip>
         </div>
@@ -415,7 +398,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
             :disabled="settingsSaving || !reminders.settings.value"
             :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-            aria-label="Show photos and video thumbnails in memory notifications"
+            aria-label="Show photos and video thumbnails in notifications"
             @update:model-value="setPhotoPreviewsEnabled"
           />
         </div>
@@ -445,7 +428,8 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 />
                 <div class="min-w-0 flex-1 pl-2 text-left">
                   <div class="flex items-center gap-2">
-                    <span class="truncate text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
+                    <span class="min-w-0 break-words text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
+                    <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From Your Journey notifications" plain />
                     <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
                   </div>
                   <p class="text-xs text-muted">
@@ -455,11 +439,8 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                     </template>
                   </p>
                 </div>
-                <AppButton tone="secondary" size="xs" @click="openEdit(schedule)">
+                <AppButton v-if="schedule.kind === 'checkin'" tone="secondary" size="xs" @click="openEdit(schedule)">
                   Edit
-                </AppButton>
-                <AppButton tone="danger" size="xs" @click="removeSchedule(schedule)">
-                  Delete
                 </AppButton>
               </div>
             </div>
@@ -512,14 +493,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
           <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
             <AppButton
-              v-if="!reminders.isLoading.value && canAddMemories"
-              tone="secondary"
-              size="sm"
-              @click="openCreate('resurfacing')"
-            >
-              Add Memories
-            </AppButton>
-            <AppButton
               size="sm"
               @click="openCreate()"
             >
@@ -529,6 +502,8 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
         </div>
       </div>
     </div>
+
+    </template>
 
     <!-- Reminder Edit / Create Modal -->
     <UModal
@@ -544,62 +519,49 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
     >
       <template #content>
         <div class="flex flex-col">
-          <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
-            <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">
+          <!-- Header: h-14 sm:h-16 to match AddHabitModal header rhythm -->
+          <header class="relative flex h-14 sm:h-16 items-center justify-between border-b border-default/70 bg-default/95 px-5 sm:px-6">
+            <h2 class="truncate font-display text-base font-semibold text-highlighted sm:text-lg">
               {{ editingSchedule ? 'Edit Reminder' : 'New Reminder' }}
             </h2>
-            <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
-              <UButton
-                :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close' : 'web-close-x'"
-                color="error"
-                :variant="useMobileShell ? 'soft' : 'ghost'"
-                square
-                icon="i-lucide-x"
-                aria-label="Close"
-                @click="editorOpen = false"
-              />
-            </div>
+            <UButton
+              :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close' : 'web-close-x shrink-0 rounded-full'"
+              color="error"
+              :variant="useMobileShell ? 'soft' : 'ghost'"
+              square
+              icon="i-lucide-x"
+              aria-label="Close"
+              @click="editorOpen = false"
+            />
           </header>
 
-          <div class="space-y-4 p-5">
-            <!-- Type Selector -->
-            <UFormField label="Type" :ui="{ label: 'pb-1 text-sm font-medium text-default' }">
-              <USelect
-                id="reminder-kind"
-                v-model="formKind"
-                :items="formKindOptions"
-                value-key="value"
-                label-key="label"
-                :disabled="Boolean(editingSchedule)"
-                :content="dropdownContent"
-                class="w-full"
-                aria-label="Reminder type"
-              />
-            </UFormField>
+          <div class="space-y-4 p-5 sm:p-6">
+            <div v-if="formKind === 'checkin'" class="flex items-center gap-2">
+              <label for="reminder-name" class="shrink-0 text-sm font-medium text-default">Name</label>
+              <UInput id="reminder-name" v-model="formTitle" placeholder="Check-in" :maxlength="60" :disabled="saving" class="min-w-0 flex-1" />
+            </div>
 
             <!-- Habit Selector (when kind is habit) -->
-            <UFormField
-              v-if="formKind === 'habit'"
-              label="Habit"
-              :ui="{ label: 'pb-1 text-sm font-medium text-default' }"
-            >
+            <div v-if="formKind === 'habit'" class="flex items-center gap-2">
+              <label for="reminder-habit" class="shrink-0 text-sm font-medium text-default">Habit</label>
               <USelect
                 id="reminder-habit"
-                v-model="formHabitId"
+                :model-value="formHabitId ?? undefined"
+                @update:model-value="formHabitId = $event ?? null"
                 :items="habitSelectOptions"
                 value-key="value"
                 label-key="label"
                 placeholder="Choose a habit"
                 :disabled="Boolean(editingSchedule)"
                 :content="dropdownContent"
-                class="w-full"
+                class="w-auto min-w-48 flex-1 sm:flex-initial"
                 aria-label="Habit"
               />
-            </UFormField>
+            </div>
 
             <!-- Time Row -->
-            <div class="flex items-center gap-2 pt-0.5">
-              <label class="text-sm font-medium text-default">Time</label>
+            <div class="flex items-center gap-2">
+              <label class="shrink-0 text-sm font-medium text-default">Time</label>
               <ReminderTimeInput
                 v-model="formTime"
                 :disabled="saving"
@@ -641,14 +603,14 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
 
             <!-- Mode Row at the bottom -->
-            <div v-if="formKind === 'habit'" class="pt-0.5">
+            <div v-if="formKind === 'habit'">
               <HabitReminderModeControl v-model="formHabitReminderMode" :disabled="saving" />
             </div>
 
             <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
           </div>
 
-          <div class="flex items-center justify-end gap-2 border-t border-default/70 px-5 py-3.5">
+          <div class="flex items-center justify-end gap-2 border-t border-default/70 px-5 py-4 sm:px-6">
             <AppButton tone="secondary" size="sm" @click="editorOpen = false">Cancel</AppButton>
             <AppButton size="sm" :loading="saving" :disabled="!canSave" @click="saveSchedule">Save reminder</AppButton>
           </div>

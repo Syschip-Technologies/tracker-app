@@ -68,7 +68,7 @@ export const PLAN_LIMITS = {
     maxActiveHabits: 200, // safety cap
     maxStoryItems: 5_000, // safety cap
     maxStorageBytes: 20_000_000_000, // 20 GB (decimal, including originals and previews)
-    maxAccountSchedules: 5,
+    maxAccountSchedules: 1,
     maxHabitSchedules: 200, // follows the active-habit safety cap, not a separate quota
     allowHabitSchedules: true,
     maxDailyResurfacingNotifications: 1,

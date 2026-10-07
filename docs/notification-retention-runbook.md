@@ -2,7 +2,9 @@
 
 ## Deployment order
 
-Current source sequence ends at `0048_notification_cadence_and_photo_preferences.sql`; **staging applied 0047 and 0048 on 2026-10-06**. Do not replay them. Production remains pending; inspect its actual effects before applying only missing migrations under explicit authorization. The following commands document the staging sequence, not work still pending there. Pause HTTP/export admission and all scheduled producers, drain executions and capture a backup/deployment identity before any new migration:
+Current source sequence ends at `0050_single_checkin_schedule.sql`; **staging reminder effects through 0050 were verified on 2026-10-07**. Do not replay applied migrations. Production remains pending; inspect its actual effects before applying only missing migrations under explicit authorization. The following commands document the historical staging sequence, not work still pending there. Pause HTTP/export admission and all scheduled producers, drain executions and capture a backup/deployment identity before any new reminder migration:
+
+Staging receipt (2026-10-07): applied the missing `0045_analytics_consent_deferrals.sql` using D1's atomic file import after a consent-table backup and Time Travel bookmark. The existing allowed decision was preserved with zero deferrals; lifecycle guards, foreign-key checks and database integrity passed, and `_hub_migrations` records the application. 0049/0050 were already recorded and their guards verified. The deployed older Worker's Pro limit projection remains five until the matching Worker rollout; the existing unique index already enforces one Check-in per account. Do not replay 0050 to fight runtime projection reconciliation.
 
 `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0047_habit_reminder_due_filter.sql`
 

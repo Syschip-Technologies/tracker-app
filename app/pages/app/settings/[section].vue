@@ -55,8 +55,8 @@ const { commit } = useSettingsPersistence()
 const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
 const user = useSupabaseUser()
-const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
-const { signOut, signingOut } = useSignOut()
+const { isDemoMode, exitingDemo } = useDemoMode()
+const { signingOut } = useSignOut()
 const accountData = useAccountDataModal()
 const { isNative, isPreview, useMobileShell } = useMobileShellRuntime()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
@@ -324,9 +324,8 @@ watch(pushAccountId, () => {
 })
 watch(section, value => {
   if (value === 'notifications') void refreshPushPermission()
-})
+}, { immediate: import.meta.client })
 onMounted(async () => {
-  if (section.value === 'notifications') void refreshPushPermission()
   const remove = await nativeLifecycle.onResume(() => {
     if (section.value === 'notifications') void refreshPushPermission()
   })
@@ -349,6 +348,7 @@ onBeforeUnmount(() => {
     </MobileSettingsHeader>
     <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
       <div class="flex min-h-full flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
+      <SettingsSyncStatus :pending="preferences.pendingSync.value && !preferences.saving.value" />
 
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
@@ -524,7 +524,7 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else-if="section === 'notifications'">
-        <RemindersSettingsCard>
+        <RemindersSettingsCard :device-ready="pushPermissionReady">
           <template #device>
             <MobileRowGroup v-if="showPushSetup" label="This device">
               <MobileSettingsControlRow

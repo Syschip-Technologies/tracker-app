@@ -124,7 +124,9 @@ const {
   setJournalCardTintStatusSeriesId,
   journalStatusSeries,
   setNeutralPalette,
-  refresh: refreshPreferences
+  refresh: refreshPreferences,
+  pendingSync: preferencesPendingSync,
+  saving: preferencesSaving
 } = useUserPreferences();
 const statusSettings = useJournalStatusSettings();
 const { commit: commitSetting, persist: persistSetting } = useSettingsPersistence();
@@ -642,6 +644,7 @@ const openAccountData = (view: AccountDataView) => {
             class="flex-1 h-full overflow-y-auto px-6 pb-6 pt-2 sm:px-8 sm:pb-8 sm:pt-3 min-h-0"
             :class="{ 'options-page-content': props.pageMode }"
           >
+            <SettingsSyncStatus :pending="preferencesPendingSync && !preferencesSaving" />
             <!-- Appearance Section -->
             <div v-if="activeSection === 'appearance'" class="max-w-2xl">
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">

@@ -217,7 +217,7 @@ const focusInput = async () => {
         :ui="{
           base: [
             props.inputUiBaseClass,
-            inputVerticalPaddingClass.value,
+            inputVerticalPaddingClass,
             effectiveInvalid ? 'ring-2 ring-error' : undefined,
             isEditing
               ? 'text-center placeholder:text-center'

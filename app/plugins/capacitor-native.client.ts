@@ -140,38 +140,6 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     return [tokenHandle, receivedHandle, actionHandle]
   }
 
-  const reminderRoute = (data: ReminderNotificationData) => {
-    if (data.kind === 'checkin') return { path: '/app' }
-    if (data.destination === 'journal') {
-      return {
-        path: '/app/journal',
-        query: {
-          entry: 'page',
-          tab: data.sourceKind === 'media-day' ? 'media' : 'journal',
-          date: data.date
-        }
-      }
-    }
-    if (data.destination === 'habits') {
-      return {
-        path: '/app/habits',
-        query: data.recordId ? { habitId: data.recordId, date: data.date } : { date: data.date }
-      }
-    }
-    if (data.destination === 'story') {
-      const source = data.sourceKind === 'story-event'
-        ? 'event'
-        : data.sourceKind === 'phase-start'
-          ? 'phase'
-          : null
-      return {
-        path: '/app/story',
-        query: source && data.recordId ? { source, sourceId: data.recordId } : {}
-      }
-    }
-    return { path: '/app' }
-  }
-
   function openReminderDestination(data: ReminderNotificationData) {
     const key = `${ownerGeneration}:${currentAccountClientEpoch()}:${currentOwner()}:${data.occurrenceId}`
     const active = openingOccurrences.get(key)
@@ -222,8 +190,12 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       const resolved = await appApi.fetchApi<{
         target: { path: string; query?: Record<string, string> }
         unavailable: boolean
-      }>(`/api/notifications/occurrences/${data.occurrenceId}`)
+      }>(`/api/notifications/occurrences/${data.occurrenceId}`, { query: { forDate: todayKey.value } })
       if (!isCurrent()) return
+      if (resolved.target.path === '/app') {
+        await homeData.refresh({ forDate: todayKey.value, force: true, silent: true })
+        if (!isCurrent()) return
+      }
       pendingReminder.value = null
       await router.push(resolved.target)
       if (!isCurrent()) return
