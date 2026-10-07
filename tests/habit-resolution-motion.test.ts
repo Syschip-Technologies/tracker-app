@@ -22,7 +22,7 @@ test('card feedback inherits rounded corners through the UI body and isolates de
   assert.match(outline, /box-sizing: border-box;/)
   const iconShell = card.slice(card.indexOf('const habitIconShellClass'), card.indexOf('const titleTooltip'))
   assert.match(iconShell, /bg-\[color:var\(--habit-topline-attention-accent\)\]/)
-  assert.match(iconShell, /bg-\[color:var\(--home-panel-bg\)\]/)
+  assert.doesNotMatch(iconShell, /bg-\[color:var\(--home-panel-bg\)\]/)
   assert.doesNotMatch(iconShell, /activeResolutionMotion|animation|animate-/)
 })
 
