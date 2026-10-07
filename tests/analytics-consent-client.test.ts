@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import test from 'node:test'
 import ts from 'typescript'
 import { computed, readonly, ref } from 'vue'
+import './pending-preferences.test'
 
 function deferred() {
   let resolve!: (value: any) => void
