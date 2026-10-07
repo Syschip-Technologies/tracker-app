@@ -1,0 +1,92 @@
+# Legal launch plan and factual inventory
+
+Status: internal planning record, not a published policy or legal sign-off.
+Reviewed: 2026-10-07. Repository findings below do not verify live vendor settings.
+
+## Confirmed product decisions
+
+- Operator: **Syschip Technologie Private Limited**, Karnataka, India. Confirm the exact registered spelling and CIN against company records before publication.
+- Worldwide launch with free and paid access. Worldwide availability remains subject to applicable sanctions, provider availability, and mandatory consumer/privacy law.
+- Eligibility: **18+ in the Terms only**. Per the product owner's instruction, do not add an age declaration, gate, or additional birth-date collection. This does not verify age; assess its sufficiency for the intended audience and Gemini restrictions during legal review.
+- Web payment provider: **PayGlocal**, planned but not yet wired into the backend. Do not describe Paddle as the launch provider merely because it exists in configuration. Do not assume PayGlocal is the merchant of record or assumes the operator's tax/refund obligations; confirm the signed arrangement.
+- Guided Life Setup, including audio/text processing through paid Google Gemini, is intended to be enabled at launch.
+- Public domain: `allmydays.co`. Use one monitored `support@allmydays.co` inbox for support, privacy requests, and complaints initially. `hello@allmydays.co` and `billing@allmydays.co` may be aliases to the same inbox. Mailbox creation, delivery and ownership have not been verified.
+- The owner supplied a business address separately and requests **no postal address on public web pages**. Do not copy it into public source/content or this document. The owner will handle other registration pathways. Website disclosure remains an unresolved legal-review item, not an exemption established by this decision.
+
+## Minimal maintainable setup
+
+Keep four short public pages and this internal inventory. No legal SaaS subscription, separate per-platform policies, or general consent-management platform is needed for the current design.
+
+| Page | Purpose |
+| --- | --- |
+| `/privacy` | One global Privacy Policy covering web, Android and iOS, with regional rights sections where needed. Explain data/purposes, recipients, processing grounds, international transfers, retention, security limits, rights and contacts. |
+| `/terms` | One consumer agreement: eligibility, service, content ownership, subscriptions/refunds, acceptable use, termination, liability and mandatory consumer protections. Include cancellation/refund rules here unless the payment provider specifically requires a separate URL. |
+| `/privacy/choices` | Public instructions and actionable paths for optional analytics, export, deletion and other requests; usable without installing the app. Provide a monitored email fallback for users who cannot sign in. |
+| `/subprocessors` | Label the page **Service providers**. List each actual vendor, purpose, data categories, role, processing location/transfer information and relevant privacy links. Payment/store providers may act as independent controllers; do not label every recipient a subprocessor. |
+
+Use version-controlled content and the existing Nuxt page/layout system. Do not add a CMS or Markdown rendering dependency solely for these pages. Keep one authoritative body per document, an effective date/version, and change history in Git. Archive material old versions as needed for accepted contractual terms. Do not maintain competing Markdown and Vue copies of the same published text.
+
+Link policies from the public footer, signup and both settings layouts. Public policy/request URLs must load without login, an installed app, geofencing or a PDF reader. Preserve existing `/privacy#analytics` and other linked anchors. A nested `/privacy/choices` route must use a proper Nuxt parent/index arrangement rather than an inaccessible child of the current page.
+
+## Preliminary engineering inventory
+
+This is the drafting baseline. Check enabled production features and provider accounts before converting it into public assertions. The comprehensive account-owned table inventory remains in `account-data-ownership.json`; do not duplicate that table registry here.
+
+| Data / purpose | Current owners and recipients | Retention / deletion facts and limits |
+| --- | --- | --- |
+| Account identity, email, OAuth identity, profile and sessions | Supabase auth; `app/composables/useAuthFlow.ts`, `server/utils/auth.ts`; app-owned profile/preferences in D1 | Auth deletion is part of the durable account deletion job. Supabase location, auth/security logs, SMTP provider and backup retention require dashboard confirmation. |
+| Journals, habits/logs, My Story events/phases/plans, preferences | Cloudflare D1 and private R2 for associated media; `server/db/schema.ts`, feature repositories | Saved data remains until user deletion/account deletion subject to actual cleanup. Operational caches/search records are separate. Backup retention and restoration handling must be established; do not promise immediate erasure from every copy. |
+| Images/videos and uploaded metadata | Media/upload repositories and Cloudflare R2; original media export | Originals can contain device-supplied metadata, including location. Do not claim EXIF/location is always stripped. Describe permissions narrowly; do not imply access to an entire photo library where only selected files are used. |
+| Life Setup source, audio, birth date, category labels and generated drafts | `server/utils/storyExtraction.ts`, `server/db/repositories/storyIngestion.ts`, paid Google Gemini; recorder composable holds local audio | Current policy describes audio as not persisted on app servers; it is still transmitted for processing. Draft lifetime is seven days; commit receipts have a separate 30-day lifetime. Typed source and proposals have different cleanup paths. Google processing/retention is separate from app cleanup. Verify these paths and live paid-project settings before publishing stronger promises. |
+| Purchases, entitlements and provider identifiers | RevenueCat, Apple/Google as applicable; PayGlocal web integration pending | App-side billing associations are included in deletion. Provider financial records can have independent statutory retention. Account deletion does not automatically cancel store subscriptions. Verify actual web checkout data flow and seller/refund responsibility before drafting it as operational. |
+| Optional usage events and acquisition | PostHog through `app/utils/analyticsClientControl.ts`; account consent repository | Explicit consent gates capture; localStorage persistence, opaque IDs and closed properties. Replay/autocapture are disabled in code. Runbook targets 13-month event retention where supported, but this is not verified live retention. Account deletion creates a manual provider-erasure handoff with a 30-day target. |
+| Error/security diagnostics and infrastructure metadata | Sanitized Sentry, Cloudflare, Supabase; `lib/observability/sentry-scrub.ts`, security operations runbook | Sentry runbook targets 30-day retention where supported. Edge/provider metadata and network IP visibility are not eliminated by SDK scrubbing. Confirm actual stored logs, provider retention and erasure before promising no identifiers or IP processing. |
+| Push tokens, timezone, notification preferences, scheduling/activity state | Native notification bridge, FCM and platform delivery services; reminder and retention repositories | Operational reminder records are distinct from optional analytics. Account cleanup covers tokens and app-owned scheduling data. Verify platform vendor categories and lock-screen content before store declarations. |
+| Exports, deletion verification and cleanup records | Private R2/D1; `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts` | Export download authorization expires seven days after readiness; fallback storage lifecycle is not the same deadline. Deletion blocks account access and runs asynchronously. Completed deletion tombstones retire after 30 days; unresolved storage/provider cleanup can need intervention. |
+| Support, billing correspondence and privacy requests | Intended support mailbox; email vendor not yet confirmed | Establish access, reasonable record retention, identity verification, provider deletion requests and escalation. Avoid asking users to email journal exports or identity documents routinely. |
+
+On-device storage also needs disclosure: essential sessions/preferences, consent state, analytics storage after opt-in, and temporary recordings/downloads. User-downloaded exports remain outside the app's ability to erase. Confirm mobile/web sign-out cleanup rather than promising that every local copy disappears.
+
+## Specific gaps found
+
+1. `app/pages/terms.vue` is a placeholder. `app/pages/privacy.vue` calls itself a product summary, not a finalized policy, and names Paddle rather than the confirmed launch provider.
+2. Signup currently says the user agrees to both Terms and Privacy Policy. Prefer: **"By creating an account, you agree to the Terms of Service and acknowledge the Privacy Policy."** This does not replace any separately required processing consent. Cover email and OAuth entry points when implementing contractual acceptance; retain minimal version/time evidence rather than extra identifying data. The owner is handling the other signup pathways.
+3. No public privacy-choices/deletion-request route was found. Existing authenticated export/deletion controls should be reused; a public email route can provide the access-recovery/request fallback without a new request-management backend. Never perform deletion from an unauthenticated email claim without proportionate ownership verification.
+4. The inspected Story setup UI contains no named Gemini/provider-sharing disclosure or explicit permission step. Apple requires disclosure and explicit permission before sharing personal data with third-party AI. Add a concise notice at the AI action naming Google, the data sent and purpose, with a clear affirmative action and a manual-entry alternative. Microphone OS permission and Terms acceptance do not substitute for this.
+5. Current privacy copy says analytics is enabled by choosing "Allow"; the recent UI uses Accept / Deny / Not now. Align copy with the actual consent flow. Preserve opt-in and withdrawal: absence of cookies does not itself remove consent requirements for localStorage/device tracking.
+6. Address omission, legal identity/CIN, billing/refund details, applicable processing grounds, transfer safeguards, actual provider retention and a monitored rights-request process are unresolved launch dependencies.
+
+Do not silently change these product flows as part of drafting. Make the legal text and necessary implementation changes together after the decisions and review are settled.
+
+## Drafting rules
+
+- Clearly state that private content is not sold or used for advertising. Explain necessary hosting/processing access; this is server-side privacy, not end-to-end encryption or a promise that operators can never access data.
+- Limit the content licence to providing, securing, backing up and operating the service. Users retain ownership. Avoid perpetual promotional/model-training licences.
+- Explain that journals may contain sensitive information and information about other people. Counsel must assess sensitive-data processing grounds, including GDPR Article 9 where applicable; a contract alone is not a universal answer. Avoid imposing a blanket requirement to obtain permission from everyone mentioned in a private journal.
+- State accurately that paid Gemini terms exclude using prompts/responses to improve Google's products, while allowing limited safety/security retention. Verify project billing, optional data-sharing settings and current terms. Do not promise zero retention or universally on-device audio processing.
+- Distinguish service delivery, security and legally required records from optional analytics. No new marketing/ad tracking is implied by this plan. Keep cookie/device-storage information within the Privacy Policy; a separate cookie policy is unnecessary at present.
+- Describe service changes and material-term notices fairly. Preserve access to export/deletion. Use India/Karnataka as a proposed governing-law framework only after review; preserve mandatory local consumer rights and lawful remedies.
+- Explain each purchase channel, recurring price/period, renewal, cancellation, downgrade/data consequences and refunds before purchase. Do not use blanket "no refunds" wording or assume store terms waive statutory rights. Confirm withdrawal/cancellation rules for international digital services.
+- Use a narrow liability clause with non-excludable rights preserved. Avoid a sweeping consumer indemnity. State that journaling/habit reminders and AI drafts are not medical advice or guaranteed safety-critical reminders.
+
+## Small launch workflow
+
+1. **Factual confirmation:** verify company identity, monitored contact, permitted website disclosures, enabled vendors, processing regions/DPAs, backup/log retention and billing terms. Record evidence dates without secrets or home addresses in public artifacts.
+2. **Draft:** produce the four pages from this inventory and actual launch behavior. Keep unresolved facts in internal notes, never publish guessed vendors/retention dates or placeholder legal text as final.
+3. **Targeted legal review:** Indian technology/consumer/privacy counsel reviews website identity/address obligations (including company publication and e-commerce rules where applicable), terms-only 18+ eligibility/Gemini compatibility, sensitive life data, international scope/transfers, consumer subscriptions/refunds and current/phased Indian obligations. Determine whether an EU/UK representative or other regional requirement applies; do not assume a global policy resolves jurisdictional duties.
+4. **Implement matching controls:** resolve AI disclosure/permission, public request route, policy links/version evidence and PayGlocal integration. Use existing consent/export/deletion systems. Set up mailbox aliases, SPF/DKIM/DMARC and a simple restricted request log; a helpdesk platform is optional.
+5. **Store/payment declarations:** derive Apple App Privacy, Google Data Safety/deletion URL, permission explanations and payment-provider disclosures from actual enabled SDK behavior. The owner handles registrations. Include vendor processing, optional collection and uploaded content; a package dependency alone is not proof that data is collected.
+6. **Focused launch check:** inspect public links signed out and on mobile; one synthetic analytics accept/revoke flow; AI notice before transfer; export/delete/request access including a lost-login case; checkout/cancel/refund instructions. Reuse release qualification evidence instead of duplicating broad tests. No tests were run for this planning document.
+7. **Maintain:** review only when vendors, purposes, collection, retention, permissions, countries/age eligibility or commercial terms change. Keep request-response and incident escalation duties assigned to a named operator. Distinguish legally required response deadlines from the app's internal 30-day provider-erasure target.
+
+## Sources checked
+
+- [Apple App Review Guidelines, 5.1.1 and 5.1.2](https://developer.apple.com/app-store/review/guidelines/): public/in-app privacy policy, retention/deletion, permissions and third-party AI disclosure/permission.
+- [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en): in-app deletion plus a public web request resource and service-provider deletion follow-through.
+- [Google Play User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en): developer responsibility for third-party SDK/AI data handling and disclosures.
+- [Gemini API terms](https://ai.google.dev/gemini-api/terms): paid-service processing commitments and API-client under-18 restrictions. A Terms-only age limit is not evidence of compliance with the "likely to be accessed" wording.
+- [Apple EU trader requirements](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/): organizations display their D-U-N-S-associated address; the P.O. box option described for individuals is not a blanket alternative for organizations.
+- [Google developer-account requirements](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en): organization legal name/address and developer contacts are public.
+- [India DPDP Rules notification, 13 November 2025](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf): rule 1 phases commencement; rules 3, 5-16, 22 and 23 commence eighteen months after Gazette publication. Check the Act commencement notifications, subsequent amendments and other currently applicable Indian obligations at actual launch. Do not describe the entire regime as already in force or its transition as a general privacy exemption.
+
+These sources inform the product plan; the applicability of legal duties and final wording require the targeted review above.
