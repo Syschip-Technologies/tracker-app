@@ -127,5 +127,6 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Reusable release policy: `docs/release-standard.md`; project execution and production setup: `docs/releasing.md`
 - Dev/static and full build gates: `scripts/gate`; release checks, candidate evidence, and environment-specific builds/deploys: `scripts/release.mjs`, `scripts/lib/release.mjs`
+- Bundled mobile build/sync inputs: `scripts/mobile.mjs`, `scripts/lib/mobile.mjs`; shared native version: `release/mobile.json`. Native auth storage is configured before the Supabase client by `app/plugins/native-auth-storage.client.ts`, with legacy-session migration in `app/utils/nativeAuthStorage.ts`.
 - Main PR checks: `.github/workflows/release.yml`; remote protection policy: `release/main-protection.json`; each release's qualification record: `release/qualification.json` (generated during qualification)
 - Deployment configuration: `wrangler.jsonc` (production), `wrangler.staging.jsonc` (preview); domain migration/recovery runbooks remain authoritative
