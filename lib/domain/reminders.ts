@@ -172,22 +172,16 @@ export function isTimeInQuietHours(timeStr: string): boolean {
   return hour >= QUIET_HOURS_START_HOUR || hour < QUIET_HOURS_END_HOUR;
 }
 
-/** Explicit habit schedules may use any time; other categories stay quiet overnight. */
+/** Only automatic engagement needs an overnight safeguard; chosen reminders honor their time. */
 export function usesReminderQuietHours(kind: string): boolean {
-  return kind !== 'habit';
+  return isAutomaticNotification(kind);
 }
 
-/** Validates both time format and the category's quiet-hours policy. */
+/** Validates schedule input without restricting user-selected times. */
 export function validateScheduleTime(timeStr: string, kind: ReminderKind = 'checkin'): { valid: boolean; error?: string } {
   if (!REMINDER_KINDS.includes(kind)) return { valid: false, error: 'Unsupported reminder category.' };
   if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr)) {
     return { valid: false, error: 'Time must be in HH:mm 24-hour format.' };
-  }
-  if (usesReminderQuietHours(kind) && isTimeInQuietHours(timeStr)) {
-    return {
-      valid: false,
-      error: 'Quiet hours are 22:00 to 08:00. Please select a time between 08:00 and 21:59.'
-    };
   }
   return { valid: true };
 }
