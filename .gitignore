@@ -57,6 +57,12 @@ coverage
 # Native Firebase app config files (provide locally/CI; do not commit by default)
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
+ios/App/mobile.xcconfig
+android/mobile-build.properties
+*.keystore
+*.jks
+*.p8
+*.p12
 
 # Custom
 CLAUDE.md

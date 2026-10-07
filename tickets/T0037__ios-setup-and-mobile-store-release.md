@@ -157,3 +157,23 @@ Choose manual publication initially. Monitor crashes, authentication, uploads, n
 **My recommended order:** Android internal package → Android closed testing → iOS Mac bootstrap → Xcode Cloud/internal TestFlight → external TestFlight → independent store launches.
 
 Official references: [Apple build requirements](https://developer.apple.com/news/upcoming-requirements/), [Xcode Cloud](https://developer.apple.com/xcode-cloud/), [Google testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465).
+
+## Step 1 progress — 2026-10-07
+
+Repository preparation implemented: explicit `mobile:build:preview|production` and
+`mobile:sync:preview|production` commands (append `android` or `ios`), public-only
+build inputs, shared `release/mobile.json` versioning, Android upload-signing inputs,
+iOS automatic-signing/team inputs, and release guards against live-server assets
+or mismatched native/web versions. Native Supabase sessions and PKCE now use secure
+storage, preserving existing cookies/local sessions through migration.
+
+Preview Android and production iOS web bundles passed generation and credential
+checks; 17 focused release/auth/billing/deletion checks passed. Gradle configuration
+passed and unsigned release packaging was correctly rejected. Physical package and
+Xcode archive qualification remain in the later steps.
+
+FCM credentials exist in root and w5; Google accepted the root service-account key.
+Preview has its deployed private-key secret; production does not. Android Firebase
+configuration is available in w5. Still required: Android upload key, Apple Team ID,
+iOS Firebase configuration/APNs setup, store/RevenueCat setup and production rollout
+configuration. No store upload or backend deployment performed.
