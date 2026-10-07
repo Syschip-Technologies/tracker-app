@@ -15,7 +15,7 @@ export type FcmMessage = {
     ttl?: string;
     collapseKey?: string;
     priority?: 'NORMAL' | 'HIGH';
-    notification?: { image?: string };
+    notification?: { image?: string; channelId?: string };
   };
   apns?: {
     headers?: Record<string, string>;

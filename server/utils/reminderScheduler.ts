@@ -742,12 +742,15 @@ function privacySafeMessage(row: OutboxRow, payload: ReminderOutboxPayload, toke
       sourceKind: payload.sourceKind ?? '',
       routeVersion: '2'
     },
-    android: { ttl: `${remainingSeconds}s`, collapseKey: collapseId, priority: 'NORMAL' },
+    // These are visible alerts. Normal priority can outlive the short TTL in Doze.
+    android: { ttl: `${remainingSeconds}s`, collapseKey: collapseId, priority: 'HIGH',
+      notification: { channelId: 'reminders' } },
     apns: {
       headers: {
         'apns-collapse-id': collapseId,
         'apns-expiration': String(Math.floor(Date.parse(row.expiresAt) / 1000)),
-        'apns-priority': '5'
+        'apns-priority': '10',
+        'apns-push-type': 'alert'
       },
       payload: { aps: { sound: 'default', 'thread-id': 'all-my-days-reminders' } }
     }
@@ -868,7 +871,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
     });
     const preview = await reminderPreviewUrl(row.id, device, now).catch(() => null);
     if (preview) {
-      message.android!.notification = { image: preview };
+      message.android!.notification = { ...message.android!.notification, image: preview };
       message.apns!.fcm_options = { image: preview };
       message.apns!.payload!.aps!['mutable-content'] = 1;
     }

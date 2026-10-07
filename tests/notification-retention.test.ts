@@ -819,13 +819,17 @@ test('dispatch attaches supported platform image fields only behind both preview
         assert.equal(result.accepted, 1, mode)
         assert.equal(messages.length, 1)
         assert.equal(messages[0].data.occurrenceId, fixture.occurrenceId)
+        assert.equal(messages[0].android.notification.channelId, 'reminders', mode)
+        assert.equal(messages[0].android.priority, 'HIGH')
+        assert.equal(messages[0].apns.headers['apns-priority'], '10')
+        assert.equal(messages[0].apns.headers['apns-push-type'], 'alert')
         if (mode === 'image' || mode === 'video') {
           assert.match(messages[0].android.notification.image, /^https:\/\/app\.example\.test\/api\/notifications\/preview\//)
           assert.equal(messages[0].apns.fcm_options.image, messages[0].android.notification.image)
           assert.equal(messages[0].apns.payload.aps['mutable-content'], 1)
           assert.ok(await resolveReminderPreview(messages[0].android.notification.image.split('/').pop(), now))
         } else {
-          assert.equal(messages[0].android.notification, undefined, mode)
+          assert.equal(messages[0].android.notification.image, undefined, mode)
           assert.equal(messages[0].apns.fcm_options, undefined, mode)
         }
         assert.equal(JSON.stringify(messages).includes('photo/original'), false)
@@ -910,10 +914,10 @@ test('reminder calendar policy uses timezone-aware DST instants', () => {
   assert.equal(localDateKey(new Date('2026-01-01T00:30:00Z'), 'America/Los_Angeles'), '2025-12-31')
 })
 
-test('only explicit habit schedules accept overnight times, with strict time-format validation', () => {
+test('reminder setups accept any chosen time, with strict time-format validation', () => {
   for (const kind of REMINDER_KINDS) {
     for (const time of ['00:00', '06:00', '07:59', '22:00', '23:59']) {
-      assert.equal(validateScheduleTime(time, kind).valid, kind === 'habit', `${kind} ${time}`)
+      assert.equal(validateScheduleTime(time, kind).valid, true, `${kind} ${time}`)
     }
     for (const time of ['08:00', '21:59']) assert.equal(validateScheduleTime(time, kind).valid, true)
     for (const time of ['', '6:00', '24:00', '12:60', 'not-a-time']) {
@@ -922,7 +926,7 @@ test('only explicit habit schedules accept overnight times, with strict time-for
   }
 })
 
-test('overnight habit groups save, dispatch in the account zone, and never replay', async () => {
+test('overnight habits and check-ins save, dispatch in the account zone, and never replay', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
@@ -941,15 +945,14 @@ test('overnight habit groups save, dispatch in the account zone, and never repla
     ] as const) {
       const now = new Date(instant)
       const before = messages.length
-      for (const kind of ['habit'] as const) {
+      for (const kind of ['habit', 'checkin'] as const) {
         const userId = `overnight-${kind}-${time}`
         await enableAccount(db, userId)
         await updateReminderAccountSettings(userId, { timezone }, { now })
-        for (let member = 0; member < 2; member++) {
-          const habit = await createHabit(userId, dailyHabit(`Night habit ${member}`))
-          assert.ok(habit)
-          const created = await createReminderSchedule(userId, {
-            kind, habitId: habit.id,
+        for (let member = 0; member < (kind === 'habit' ? 2 : 1); member++) {
+          const habit = kind === 'habit' ? await createHabit(userId, dailyHabit(`Night habit ${member}`)) : null
+          const created = await configureSchedule(userId, {
+            kind, habitId: habit?.id,
             time, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone, enabled: true
           })
           assert.equal(created.time, time)
@@ -962,9 +965,9 @@ test('overnight habit groups save, dispatch in the account zone, and never repla
       }
       const result = await evaluateAndDispatchReminders(undefined, now)
       const diagnosticRows = await db.client.execute('SELECT kind,status,diagnostic_code FROM reminder_delivery_outbox')
-      assert.equal(result.accepted, 1, JSON.stringify({ instant, result, rows: diagnosticRows.rows }))
-      assert.equal(messages.length - before, 1, 'same-minute habits coalesce into one push')
-      assert.deepEqual(messages.slice(before).map(message => message.data.kind), ['habit'])
+      assert.equal(result.accepted, 2, JSON.stringify({ instant, result, rows: diagnosticRows.rows }))
+      assert.equal(messages.length - before, 2, 'same-minute habits coalesce; Check-in is independent')
+      assert.deepEqual(messages.slice(before).map(message => message.data.kind), ['habit', 'checkin'])
       assert.ok(messages.slice(before).every(message => message.data.date === localDateKey(now, timezone)))
       assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 0)
       if (time === '01:30') {
@@ -980,7 +983,7 @@ test('overnight habit groups save, dispatch in the account zone, and never repla
   }
 })
 
-test('app-initiated schedules reject overnight edits and pending retries stop at quiet hours', async () => {
+test('chosen check-in retries cross quiet hours while automatic Journey alerts stay quiet', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
@@ -990,16 +993,14 @@ test('app-initiated schedules reject overnight edits and pending retries stop at
     for (const kind of ['checkin', 'resurfacing'] as const) {
       const userId = `quiet-${kind}`
       await enableAccount(db, userId)
-      const scheduleKind = kind
-      await assert.rejects(createReminderSchedule(userId, {
-        kind: scheduleKind, time: '06:00', daysOfWeek, timezone: 'UTC'
-      }), /Quiet hours/)
-      const schedule = await dueSchedule(db, userId, {
-        kind: scheduleKind, time: '21:59', daysOfWeek, timezone: 'UTC'
-      }, now)
-      await assert.rejects(updateReminderSchedule(userId, schedule.id, {
+      const schedule = await configureSchedule(userId, {
+        kind, time: '06:00', daysOfWeek, timezone: 'UTC'
+      })
+      const updated = await updateReminderSchedule(userId, schedule.id, {
         time: '23:59', expectedRevision: schedule.revision
-      }), /Quiet hours/)
+      })
+      assert.equal(updated.time, '23:59')
+      await dueSchedule(db, userId, { kind, time: '21:59', daysOfWeek, timezone: 'UTC' }, now)
       if (kind === 'resurfacing') {
         await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
           VALUES (?,'2025-09-08','A memory','A meaningful day with enough remembered detail to make this moment worth revisiting together one year later.','none',?,?)`,
@@ -1015,8 +1016,8 @@ test('app-initiated schedules reject overnight edits and pending retries stop at
     assert.deepEqual(attempted.sort(), ['checkin', 'resurfacing'])
     assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='pending'")).rows[0]!.n, 2)
     await evaluateAndDispatchReminders(undefined, new Date('2026-09-08T22:00:00Z'))
-    assert.equal(attempted.length, 2, 'quiet-hour retries must not reach the provider')
-    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='suppressed'")).rows[0]!.n, 2)
+    assert.deepEqual(attempted, ['checkin', 'resurfacing', 'checkin'], 'only automatic alerts stop at quiet hours')
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='suppressed'")).rows[0]!.n, 1)
   } finally {
     setReminderSenderForTesting(null)
     if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -1315,6 +1316,11 @@ test('check-in keeps pending habits actionable, suppresses resolved days, and se
     assert.deepEqual(messages[0].notification, { title: 'All My Days', body: 'How was your day? Save a thought or check in on your habits.' })
     assert.equal(messages[0].data.destination, 'home')
     assert.equal(messages[0].data.recordId, '')
+    assert.equal(messages[0].android.notification.channelId, 'reminders')
+    assert.equal(messages[0].android.priority, 'HIGH')
+    assert.equal(messages[0].android.ttl, '900s')
+    assert.equal(messages[0].apns.headers['apns-priority'], '10')
+    assert.equal(messages[0].apns.headers['apns-push-type'], 'alert')
     assert.equal(JSON.stringify(messages[0]).includes('Private habit'), false)
     assert.equal(JSON.stringify(messages[0]).includes('Private journal summary'), false)
     const rows = await db.client.execute('SELECT user_id,status,diagnostic_code FROM reminder_delivery_outbox ORDER BY user_id')
@@ -2759,6 +2765,15 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
 
 test('deterministic UI and native contracts preserve explicit consent and replay guards', () => {
   const settings = readFileSync(resolve(process.cwd(), 'app/components/reminders/RemindersSettingsCard.vue'), 'utf8')
+  assert.match(settings, /return 'From your Journey'/)
+  assert.match(settings, /From your Journey only/)
+  assert.doesNotMatch(settings, /About Memories notifications|memory notifications/)
+  const channelResources = readFileSync(resolve(process.cwd(), 'android/app/src/main/res/values/strings.xml'), 'utf8')
+  const nativeActivity = readFileSync(resolve(process.cwd(), 'android/app/src/main/java/co/allmydays/app/MainActivity.java'), 'utf8')
+  assert.match(channelResources, /default_notification_channel_id">reminders</)
+  assert.match(nativeActivity, /ensureReminderNotificationChannel\(\)/)
+  assert.match(nativeActivity, /getString\(R\.string\.default_notification_channel_id\)/)
+  assert.match(nativeActivity, /NotificationManager\.IMPORTANCE_HIGH/)
   const mobileSettings = readFileSync(resolve(process.cwd(), 'app/pages/app/settings/[section].vue'), 'utf8')
   const nativePlugin = readFileSync(resolve(process.cwd(), 'app/plugins/capacitor-native.client.ts'), 'utf8')
   const reminderState = readFileSync(resolve(process.cwd(), 'app/composables/useReminders.ts'), 'utf8')
