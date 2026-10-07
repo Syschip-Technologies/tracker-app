@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { appIcons } from '~/utils/appIcons'
 import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal'
 import type { HomeJournalAccent } from '~/utils/homeAccent'
 

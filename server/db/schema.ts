@@ -723,6 +723,8 @@ export const reminderSchedules = sqliteTable('reminder_schedules', {
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
   userKindIdx: index('idx_reminder_schedules_user_kind').on(table.userId, table.kind, table.enabled),
+  builtinUniqueIdx: uniqueIndex('idx_reminder_schedules_builtin_unique').on(table.userId, table.kind)
+    .where(sql`${table.kind} IN ('checkin','resurfacing')`),
   nextDueIdx: index('idx_reminder_schedules_due').on(table.enabled, table.nextDueUtc)
 }));
 

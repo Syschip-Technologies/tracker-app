@@ -101,7 +101,8 @@ const EMPTY_ARRAY_STATE_KEYS = new Set([
 const EMPTY_OBJECT_STATE_KEYS = new Set([
   'habits.entries.map', 'habits.entries.lastFetchedByHabit',
   'habits.entries.lastLocalMutationByHabit', 'habits.entries.loadedRanges',
-  'habits.entries.fullyLoaded', 'journal.mobile-month-summaries.state'
+  'habits.entries.fullyLoaded', 'journal.mobile-month-summaries.state',
+  'user.preferences.pendingPatch', 'user.preferences.unsyncedPatch'
 ]);
 const FALSE_STATE_KEYS = new Set([
   'billing_acquisition_offer_open', 'billing_catalog_loading', 'billing_contextual_paywall_open', 'billing_loading',
@@ -113,12 +114,12 @@ const FALSE_STATE_KEYS = new Set([
   'journal.mobile-month-summaries.ready', 'journal:loading', 'journal:ready',
   'mobile.settings.status-saving', 'native.push.registering', 'story.loading',
   'story.ready', 'reminders_loading', 'user.preferences.applying',
-  'user.preferences.dirty', 'user.preferences.fetching', 'user.preferences.hydrated',
+  'user.preferences.dirty', 'user.preferences.pendingDurable', 'user.preferences.fetching', 'user.preferences.hydrated',
   'user.preferences.pendingServerPush', 'user.preferences.saving'
 ]);
 const ZERO_STATE_KEYS = new Set([
   'habits.addHabit.requestRevision', 'habits.mobile.detail.closeRevision',
-  'habits.api.lastLocalMutationAt', 'habits.api.mutationsInFlight',
+  'habits.api.lastLocalMutationAt', 'habits.api.mutationsInFlight', 'user.preferences.ownerGeneration',
   'habits.entries.pending', 'user.preferences.writeSeq'
 ]);
 const EMPTY_STRING_STATE_KEYS = new Set([

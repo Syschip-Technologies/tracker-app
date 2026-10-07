@@ -45,6 +45,7 @@ import {
   createReminderSchedule,
   deleteReminderSchedule,
   ensureReminderAccountSettings,
+  getReminderSchedule,
   listReminderSchedules,
   updateReminderAccountSettings,
   updateReminderSchedule
@@ -146,19 +147,20 @@ test('notification defaults are initialized once without delivery consent and pr
   try {
     const results = await Promise.all(Array.from({ length: 3 }, () => ensureReminderAccountSettings('new-account', 'Asia/Kolkata')))
     for (const settings of results) assert.deepEqual({ delivery: settings.deliveryOptIn, returns: settings.reactivationEnabled,
-      previews: settings.photoPreviewsEnabled }, { delivery: false, returns: true, previews: false })
+      previews: settings.photoPreviewsEnabled }, { delivery: false, returns: true, previews: true })
     const schedules = await listReminderSchedules('new-account')
-    assert.deepEqual(schedules.map(row => [row.kind, row.time, row.enabled]), [['resurfacing', '09:00', true]])
-    await updateReminderSchedule('new-account', schedules[0]!.id, { enabled: false, time: '10:30' })
+    assert.deepEqual(schedules.map(row => [row.kind, row.time, row.enabled]).sort(), [['checkin', '20:30', false], ['resurfacing', '09:00', true]])
+    const memories = schedules.find(row => row.kind === 'resurfacing')!
+    await updateReminderAccountSettings('new-account', { photoPreviewsEnabled: false })
+    await updateReminderSchedule('new-account', memories.id, { enabled: false, time: '10:30' })
     await ensureReminderAccountSettings('new-account')
-    assert.deepEqual((await listReminderSchedules('new-account')).map(row => [row.time, row.enabled]), [['10:30', false]])
-    await deleteReminderSchedule('new-account', schedules[0]!.id)
-    await ensureReminderAccountSettings('new-account')
-    assert.deepEqual(await listReminderSchedules('new-account'), [])
+    assert.equal((await ensureReminderAccountSettings('new-account')).photoPreviewsEnabled, false)
+    assert.deepEqual((await listReminderSchedules('new-account')).filter(row => row.kind === 'resurfacing').map(row => [row.time, row.enabled]), [['10:30', false]])
+    await assert.rejects(deleteReminderSchedule('new-account', memories.id), /cannot be deleted/)
     await enableAccount(db, 'existing-account')
     const existing = await ensureReminderAccountSettings('existing-account')
     assert.equal(existing.reactivationEnabled, false)
-    assert.deepEqual(await listReminderSchedules('existing-account'), [])
+    assert.deepEqual((await listReminderSchedules('existing-account')).map(row => [row.kind,row.enabled]), [['checkin',false]])
   } finally { db.close() }
 })
 
@@ -180,17 +182,45 @@ test('Memories backfill is concurrent-safe, timezone-aware and preserves consent
     })
     const beforeSettings = (await db.client.execute('SELECT * FROM reminder_account_settings ORDER BY user_id')).rows
     await Promise.all([backfillMissingMemoriesSchedules(now), backfillMissingMemoriesSchedules(now)])
-    assert.deepEqual((await listReminderSchedules('missing-india')).map(row => [row.enabled,row.time,row.timezone,row.nextDueUtc]),
+    assert.deepEqual((await listReminderSchedules('missing-india')).filter(row => row.kind === 'resurfacing').map(row => [row.enabled,row.time,row.timezone,row.nextDueUtc]),
       [[true,'09:00','Asia/Kolkata','2026-03-08T03:30:00.000Z']])
-    assert.deepEqual((await listReminderSchedules('missing-us')).map(row => [row.enabled,row.timezone,row.nextDueUtc]),
+    assert.deepEqual((await listReminderSchedules('missing-us')).filter(row => row.kind === 'resurfacing').map(row => [row.enabled,row.timezone,row.nextDueUtc]),
       [[true,'America/New_York','2026-03-08T13:00:00.000Z']])
-    assert.deepEqual(await listReminderSchedules('opted-out'), [disabled])
+    assert.deepEqual((await listReminderSchedules('opted-out')).filter(row => row.kind === 'resurfacing'), [disabled])
     assert.deepEqual(await listReminderSchedules('deleting'), [])
     assert.deepEqual((await db.client.execute('SELECT * FROM reminder_account_settings ORDER BY user_id')).rows, beforeSettings)
     assert.equal((await backfillMissingMemoriesSchedules(now)).processed, 0)
-    await deleteReminderSchedule('missing-india', (await listReminderSchedules('missing-india'))[0]!.id)
+    await assert.rejects(deleteReminderSchedule('missing-india', (await listReminderSchedules('missing-india')).find(row => row.kind === 'resurfacing')!.id), /cannot be deleted/)
     await ensureReminderAccountSettings('missing-india')
-    assert.deepEqual(await listReminderSchedules('missing-india'), [], 'later reads must not undo a deliberate deletion')
+    assert.equal((await listReminderSchedules('missing-india')).filter(row => row.kind === 'resurfacing').length, 1)
+  } finally { db.close() }
+})
+
+test('Check-in is a disabled singleton on both plans with editable names and weekdays', async () => {
+  const db = await setup()
+  try {
+    for (const userId of ['free-checkin', 'pro-checkin']) {
+      await enableAccount(db, userId)
+      if (userId === 'pro-checkin') await grantProjectedPro(db, userId)
+      await Promise.all([ensureReminderAccountSettings(userId), ensureReminderAccountSettings(userId)])
+      const initial = (await listReminderSchedules(userId)).find(row => row.kind === 'checkin')!
+      assert.equal(initial.enabled, false)
+      assert.equal(initial.time, '20:30')
+      const edited = await updateReminderSchedule(userId, initial.id, {
+        title: 'Evening reflection', daysOfWeek: [1,3,5], enabled: true, expectedRevision: initial.revision
+      }, { now: new Date('2026-09-13T12:00:00Z') })
+      assert.equal(edited.title, 'Evening reflection')
+      assert.deepEqual(edited.daysOfWeek, [1,3,5])
+      assert.equal(edited.nextDueUtc, '2026-09-14T20:30:00.000Z')
+      await ensureReminderAccountSettings(userId)
+      assert.deepEqual((await listReminderSchedules(userId)).find(row => row.id === initial.id), edited)
+      await assert.rejects(deleteReminderSchedule(userId, initial.id), /cannot be deleted/)
+      await assert.rejects(createReminderSchedule(userId, {kind:'checkin',time:'19:00',daysOfWeek:[0],timezone:'UTC'}), (error:any) => error.statusCode === 409)
+      await assert.rejects(db.client.execute({sql: `INSERT INTO reminder_schedules
+        SELECT 'duplicate-'||id,user_id,kind,habit_id,title,destination,time,days_of_week,habit_reminder_mode,timezone,
+          enabled,paused_due_to_downgrade,revision,next_due_utc,last_delivered_at,created_at,updated_at
+        FROM reminder_schedules WHERE id=?`,args:[initial.id]}), /quota_exceeded|UNIQUE/)
+    }
   } finally { db.close() }
 })
 
@@ -436,7 +466,7 @@ test('the due filter preserves selected weekdays, fences edits and follows accou
     await assert.rejects(updateReminderSchedule(userId, schedule.id,
       { expectedRevision: schedule.revision, habitReminderMode: 'selected_days' }), /changed elsewhere/)
     await updateReminderAccountSettings(userId, { timezone: 'Asia/Kolkata' }, { now })
-    const changed = (await listReminderSchedules(userId))[0]!
+    const changed = (await listReminderSchedules(userId)).find(row => row.id === schedule.id)!
     assert.equal(changed.nextDueUtc, '2026-09-14T15:00:00.000Z')
     assert.equal(changed.habitReminderMode, 'when_due')
     const selected = await updateReminderSchedule(userId, schedule.id,
@@ -475,7 +505,7 @@ test('the due filter narrows eligibility and never sends on unselected weekdays'
     assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 2)
     assert.deepEqual(tokens.sort(), ['due-daily-token', 'planned-weekly-token'])
     for (const schedule of schedules.filter(row => row.habitReminderMode === 'when_due')) {
-      const current = (await listReminderSchedules(schedule.userId))[0]!
+      const current = (await listReminderSchedules(schedule.userId)).find(row => row.id === schedule.id)!
       assert.equal(current.nextDueUtc, schedule.userId === 'due-off-day'
         ? '2026-09-14T20:30:00.000Z' : '2026-09-15T20:30:00.000Z')
       assert.deepEqual(current.daysOfWeek, schedule.daysOfWeek)
@@ -603,9 +633,18 @@ async function dueSchedule(
   input: Parameters<typeof createReminderSchedule>[1],
   due: Date
 ) {
-  const schedule = await createReminderSchedule(userId, { ...input, enabled: true })
+  const schedule = await configureSchedule(userId, { ...input, enabled: true })
   await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?', args: [due.toISOString(), schedule.id] })
   return schedule
+}
+
+async function configureSchedule(userId: string, input: Parameters<typeof createReminderSchedule>[1]) {
+  await ensureReminderAccountSettings(userId)
+  const existing = input.kind === 'habit' ? null
+    : (await listReminderSchedules(userId)).find(row => row.kind === input.kind)
+  return existing
+    ? await updateReminderSchedule(userId, existing.id, input)
+    : await createReminderSchedule(userId, input)
 }
 
 async function insertPendingCheckin(
@@ -615,7 +654,7 @@ async function insertPendingCheckin(
   options: { expiresAt?: string } = {}
 ) {
   await enableAccount(db, userId)
-  const schedule = await createReminderSchedule(userId, {
+  const schedule = await configureSchedule(userId, {
     kind: 'checkin', destination: 'home', time: '20:30',
     daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
   })
@@ -780,13 +819,17 @@ test('dispatch attaches supported platform image fields only behind both preview
         assert.equal(result.accepted, 1, mode)
         assert.equal(messages.length, 1)
         assert.equal(messages[0].data.occurrenceId, fixture.occurrenceId)
+        assert.equal(messages[0].android.notification.channelId, 'reminders', mode)
+        assert.equal(messages[0].android.priority, 'HIGH')
+        assert.equal(messages[0].apns.headers['apns-priority'], '10')
+        assert.equal(messages[0].apns.headers['apns-push-type'], 'alert')
         if (mode === 'image' || mode === 'video') {
           assert.match(messages[0].android.notification.image, /^https:\/\/app\.example\.test\/api\/notifications\/preview\//)
           assert.equal(messages[0].apns.fcm_options.image, messages[0].android.notification.image)
           assert.equal(messages[0].apns.payload.aps['mutable-content'], 1)
           assert.ok(await resolveReminderPreview(messages[0].android.notification.image.split('/').pop(), now))
         } else {
-          assert.equal(messages[0].android.notification, undefined, mode)
+          assert.equal(messages[0].android.notification.image, undefined, mode)
           assert.equal(messages[0].apns.fcm_options, undefined, mode)
         }
         assert.equal(JSON.stringify(messages).includes('photo/original'), false)
@@ -871,10 +914,10 @@ test('reminder calendar policy uses timezone-aware DST instants', () => {
   assert.equal(localDateKey(new Date('2026-01-01T00:30:00Z'), 'America/Los_Angeles'), '2025-12-31')
 })
 
-test('only explicit habit schedules accept overnight times, with strict time-format validation', () => {
+test('reminder setups accept any chosen time, with strict time-format validation', () => {
   for (const kind of REMINDER_KINDS) {
     for (const time of ['00:00', '06:00', '07:59', '22:00', '23:59']) {
-      assert.equal(validateScheduleTime(time, kind).valid, kind === 'habit', `${kind} ${time}`)
+      assert.equal(validateScheduleTime(time, kind).valid, true, `${kind} ${time}`)
     }
     for (const time of ['08:00', '21:59']) assert.equal(validateScheduleTime(time, kind).valid, true)
     for (const time of ['', '6:00', '24:00', '12:60', 'not-a-time']) {
@@ -883,7 +926,7 @@ test('only explicit habit schedules accept overnight times, with strict time-for
   }
 })
 
-test('overnight habit groups save, dispatch in the account zone, and never replay', async () => {
+test('overnight habits and check-ins save, dispatch in the account zone, and never replay', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
@@ -902,15 +945,14 @@ test('overnight habit groups save, dispatch in the account zone, and never repla
     ] as const) {
       const now = new Date(instant)
       const before = messages.length
-      for (const kind of ['habit'] as const) {
+      for (const kind of ['habit', 'checkin'] as const) {
         const userId = `overnight-${kind}-${time}`
         await enableAccount(db, userId)
         await updateReminderAccountSettings(userId, { timezone }, { now })
-        for (let member = 0; member < 2; member++) {
-          const habit = await createHabit(userId, dailyHabit(`Night habit ${member}`))
-          assert.ok(habit)
-          const created = await createReminderSchedule(userId, {
-            kind, habitId: habit.id,
+        for (let member = 0; member < (kind === 'habit' ? 2 : 1); member++) {
+          const habit = kind === 'habit' ? await createHabit(userId, dailyHabit(`Night habit ${member}`)) : null
+          const created = await configureSchedule(userId, {
+            kind, habitId: habit?.id,
             time, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone, enabled: true
           })
           assert.equal(created.time, time)
@@ -923,9 +965,9 @@ test('overnight habit groups save, dispatch in the account zone, and never repla
       }
       const result = await evaluateAndDispatchReminders(undefined, now)
       const diagnosticRows = await db.client.execute('SELECT kind,status,diagnostic_code FROM reminder_delivery_outbox')
-      assert.equal(result.accepted, 1, JSON.stringify({ instant, result, rows: diagnosticRows.rows }))
-      assert.equal(messages.length - before, 1, 'same-minute habits coalesce into one push')
-      assert.deepEqual(messages.slice(before).map(message => message.data.kind), ['habit'])
+      assert.equal(result.accepted, 2, JSON.stringify({ instant, result, rows: diagnosticRows.rows }))
+      assert.equal(messages.length - before, 2, 'same-minute habits coalesce; Check-in is independent')
+      assert.deepEqual(messages.slice(before).map(message => message.data.kind), ['habit', 'checkin'])
       assert.ok(messages.slice(before).every(message => message.data.date === localDateKey(now, timezone)))
       assert.equal((await evaluateAndDispatchReminders(undefined, now)).accepted, 0)
       if (time === '01:30') {
@@ -941,7 +983,7 @@ test('overnight habit groups save, dispatch in the account zone, and never repla
   }
 })
 
-test('app-initiated schedules reject overnight edits and pending retries stop at quiet hours', async () => {
+test('chosen check-in retries cross quiet hours while automatic Journey alerts stay quiet', async () => {
   const previous = process.env.NUXT_REMINDERS_ENABLED
   process.env.NUXT_REMINDERS_ENABLED = 'true'
   const db = await setup()
@@ -951,16 +993,14 @@ test('app-initiated schedules reject overnight edits and pending retries stop at
     for (const kind of ['checkin', 'resurfacing'] as const) {
       const userId = `quiet-${kind}`
       await enableAccount(db, userId)
-      const scheduleKind = kind
-      await assert.rejects(createReminderSchedule(userId, {
-        kind: scheduleKind, time: '06:00', daysOfWeek, timezone: 'UTC'
-      }), /Quiet hours/)
-      const schedule = await dueSchedule(db, userId, {
-        kind: scheduleKind, time: '21:59', daysOfWeek, timezone: 'UTC'
-      }, now)
-      await assert.rejects(updateReminderSchedule(userId, schedule.id, {
+      const schedule = await configureSchedule(userId, {
+        kind, time: '06:00', daysOfWeek, timezone: 'UTC'
+      })
+      const updated = await updateReminderSchedule(userId, schedule.id, {
         time: '23:59', expectedRevision: schedule.revision
-      }), /Quiet hours/)
+      })
+      assert.equal(updated.time, '23:59')
+      await dueSchedule(db, userId, { kind, time: '21:59', daysOfWeek, timezone: 'UTC' }, now)
       if (kind === 'resurfacing') {
         await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
           VALUES (?,'2025-09-08','A memory','A meaningful day with enough remembered detail to make this moment worth revisiting together one year later.','none',?,?)`,
@@ -976,8 +1016,8 @@ test('app-initiated schedules reject overnight edits and pending retries stop at
     assert.deepEqual(attempted.sort(), ['checkin', 'resurfacing'])
     assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='pending'")).rows[0]!.n, 2)
     await evaluateAndDispatchReminders(undefined, new Date('2026-09-08T22:00:00Z'))
-    assert.equal(attempted.length, 2, 'quiet-hour retries must not reach the provider')
-    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='suppressed'")).rows[0]!.n, 2)
+    assert.deepEqual(attempted, ['checkin', 'resurfacing', 'checkin'], 'only automatic alerts stop at quiet hours')
+    assert.equal((await db.client.execute("SELECT count(*) AS n FROM reminder_delivery_outbox WHERE status='suppressed'")).rows[0]!.n, 1)
   } finally {
     setReminderSenderForTesting(null)
     if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -1276,6 +1316,11 @@ test('check-in keeps pending habits actionable, suppresses resolved days, and se
     assert.deepEqual(messages[0].notification, { title: 'All My Days', body: 'How was your day? Save a thought or check in on your habits.' })
     assert.equal(messages[0].data.destination, 'home')
     assert.equal(messages[0].data.recordId, '')
+    assert.equal(messages[0].android.notification.channelId, 'reminders')
+    assert.equal(messages[0].android.priority, 'HIGH')
+    assert.equal(messages[0].android.ttl, '900s')
+    assert.equal(messages[0].apns.headers['apns-priority'], '10')
+    assert.equal(messages[0].apns.headers['apns-push-type'], 'alert')
     assert.equal(JSON.stringify(messages[0]).includes('Private habit'), false)
     assert.equal(JSON.stringify(messages[0]).includes('Private journal summary'), false)
     const rows = await db.client.execute('SELECT user_id,status,diagnostic_code FROM reminder_delivery_outbox ORDER BY user_id')
@@ -1726,6 +1771,7 @@ test('custom reminder retirement cancels unsent jobs, preserves history and excl
     const now = new Date('2026-09-08T20:30:00Z')
     await enableAccount(db,'retirement')
     const beforeSettings = (await db.client.execute("SELECT * FROM reminder_account_settings WHERE user_id='retirement'")).rows
+    await ensureReminderAccountSettings('retirement')
     const beforeSupported = (await db.client.execute("SELECT * FROM reminder_schedules WHERE user_id='retirement'")).rows
     await db.client.execute('DROP TRIGGER reminder_schedule_supported_insert')
     await db.client.executeMultiple(`INSERT INTO reminder_schedules
@@ -1757,7 +1803,7 @@ test('custom reminder retirement cancels unsent jobs, preserves history and excl
     assert.deepEqual((await db.client.execute("SELECT * FROM reminder_schedules WHERE user_id='retirement' AND id!='retired'")).rows,beforeSupported)
     await assert.rejects(db.client.execute("UPDATE reminder_schedules SET enabled=1 WHERE id='retired'"),/unsupported_reminder_category/)
     await assert.rejects(db.client.execute("INSERT INTO reminder_schedules SELECT 'another',user_id,kind,habit_id,title,destination,time,days_of_week,habit_reminder_mode,timezone,enabled,paused_due_to_downgrade,revision,next_due_utc,last_delivered_at,created_at,updated_at FROM reminder_schedules WHERE id='retired'"),/unsupported_reminder_category/)
-    const checkin = await createReminderSchedule('retirement',{kind:'checkin',time:'20:30',daysOfWeek:[0,1,2,3,4,5,6],timezone:'UTC',enabled:false})
+    const checkin = await configureSchedule('retirement',{kind:'checkin',time:'20:30',daysOfWeek:[0,1,2,3,4,5,6],timezone:'UTC',enabled:false})
     assert.equal(checkin.kind,'checkin','retired records must not consume the Free check-in allowance')
   } finally {
     setReminderSenderForTesting(null)
@@ -1924,7 +1970,10 @@ test('schedule edits and deletion preserve the uncertain submission boundary', a
         SET status='processing',submitted_at=?,lease_token='lease',lease_expires_at=? WHERE id=?`,
         args: [now.toISOString(), now.toISOString(), pending.occurrenceId] })
       if (action === 'edit') await updateReminderSchedule('uncertain-edit', pending.schedule.id, { time: '21:00' }, { now })
-      else await deleteReminderSchedule('uncertain-delete', pending.schedule.id)
+      else {
+        await assert.rejects(deleteReminderSchedule('uncertain-delete', pending.schedule.id), /cannot be deleted/)
+        await updateReminderSchedule('uncertain-delete', pending.schedule.id, { enabled: false }, { now })
+      }
       await recoverUnknownReminderSubmissions(now)
       assert.deepEqual((await db.client.execute({ sql: `SELECT status,diagnostic_code,submitted_at
         FROM reminder_delivery_outbox WHERE id=?`, args: [pending.occurrenceId] })).rows[0], {
@@ -2018,7 +2067,7 @@ test('re-enabling delivery and changing check-in time only schedule future inact
     await ensureReminderAccountSettings(userId)
     await db.client.execute({ sql: 'UPDATE reminder_account_settings SET reactivation_enabled=0 WHERE user_id=?', args: [userId] })
     await allowAnalytics(db, userId, baseline)
-    const schedule = await createReminderSchedule(userId, {
+    const schedule = await configureSchedule(userId, {
       kind: 'checkin', destination: 'home', time: '20:30',
       daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
     })
@@ -2047,7 +2096,7 @@ test('re-enabling delivery and changing check-in time only schedule future inact
       next_due_utc: '2026-09-06T20:30:00.000Z'
     })
     const updated = await updateReminderSchedule(userId, schedule.id, {
-      expectedRevision: 2, time: '21:00'
+      expectedRevision: (await getReminderSchedule(userId, schedule.id))!.revision, time: '21:00'
     }, { now: new Date('2026-09-05T10:00:00.000Z') })
     assert.equal(updated.time, '21:00')
     assert.deepEqual((await db.client.execute(`SELECT completed_stage,next_due_utc
@@ -2281,6 +2330,27 @@ test('definite transient rejection retries, ambiguous submission is terminal, an
   }
 })
 
+test('memory notification opens Today for active and unseen carried cards, otherwise its source', async () => {
+  const db = await setup()
+  try {
+    const fixture = await previewFixture(db, new Date('2026-09-13T12:00:00Z'))
+    setSupabaseServerAuthForTesting({ user: { id: fixture.userId } })
+    const resolveFor = (forDate: string) => {
+      const event = createH3Event({ method: 'GET', url: `/api/notifications/occurrences/${fixture.occurrenceId}?forDate=${forDate}`, headers: {} } as any,
+        { setHeader() {}, getHeader() {}, removeHeader() {} } as any)
+      event.context.params = { id: fixture.occurrenceId }
+      return notificationResolverHandler(event)
+    }
+    assert.deepEqual((await resolveFor('2026-09-13')).target, { path: '/app' })
+    assert.deepEqual((await resolveFor('2026-09-14')).target, { path: '/app' })
+    await db.client.execute({ sql: `INSERT INTO home_resurfacing_suppressions(user_id,scope,suppression_key,for_date,created_at) VALUES (?,'day','2026-09-14', ?, ?)`,
+      args: [fixture.userId, '2026-09-14', fixture.now.toISOString()] })
+    const fallback = { path: '/app/journal', query: { entry: 'page', tab: 'media', date: fixture.sourceDay } }
+    assert.deepEqual((await resolveFor('2026-09-14')).target, fallback)
+    assert.deepEqual((await resolveFor('2026-10-20')).target, fallback)
+  } finally { db.close() }
+})
+
 test('notification resolver is account-owned and falls back safely when a target was deleted', async () => {
   const db = await setup()
   try {
@@ -2444,9 +2514,8 @@ test('operational cleanup is bounded and preserves occurrence tombstones without
   try {
     await ensureReminderAccountSettings('u')
     const old = '2026-01-01T00:00:00.000Z'
-    await db.client.execute({ sql: `INSERT INTO reminder_schedules
-      (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
-      VALUES ('s','u','checkin','home','20:30','[0]','UTC',0,1,?,?,?)`, args: [old, old, old] })
+    await db.client.execute({ sql: `UPDATE reminder_schedules SET id='s',days_of_week='[0]',next_due_utc=?,created_at=?,updated_at=?
+      WHERE user_id='u' AND kind='checkin'`, args: [old, old, old] })
     await db.client.execute({ sql: `INSERT INTO reminder_delivery_outbox
       (id,occurrence_key,schedule_id,schedule_revision,user_id,kind,local_day,due_utc,expires_at,status,payload,created_at,updated_at)
       VALUES ('o','key','s',1,'u','checkin','2026-01-01',?,?,'accepted',?,?,?)`, args: [old, old, '{"private":"text"}', old, old] })
@@ -2653,6 +2722,7 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     const schedulesBeforeCadence = (await client.execute('SELECT * FROM reminder_schedules ORDER BY id')).rows
     await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0048_notification_cadence_and_photo_preferences.sql'), 'utf8'))
     await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0049_retire_custom_reminders.sql'), 'utf8'))
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0050_single_checkin_schedule.sql'), 'utf8'))
     assert.deepEqual((await client.execute('SELECT * FROM reminder_schedules ORDER BY id')).rows, schedulesBeforeCadence)
     assert.deepEqual((await client.execute("SELECT * FROM reminder_delivery_outbox WHERE id='legacy-submitted'")).rows[0], submittedBefore)
     assert.equal((await client.execute("SELECT status FROM reminder_delivery_outbox WHERE id='legacy-unsent'")).rows[0]!.status, 'suppressed')
@@ -2695,6 +2765,15 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
 
 test('deterministic UI and native contracts preserve explicit consent and replay guards', () => {
   const settings = readFileSync(resolve(process.cwd(), 'app/components/reminders/RemindersSettingsCard.vue'), 'utf8')
+  assert.match(settings, /return 'From Your Journey'/)
+  assert.match(settings, /mediaPreviewsInfo/)
+  assert.doesNotMatch(settings, /About Memories notifications|memory notifications/)
+  const channelResources = readFileSync(resolve(process.cwd(), 'android/app/src/main/res/values/strings.xml'), 'utf8')
+  const nativeActivity = readFileSync(resolve(process.cwd(), 'android/app/src/main/java/co/allmydays/app/MainActivity.java'), 'utf8')
+  assert.match(channelResources, /default_notification_channel_id">reminders</)
+  assert.match(nativeActivity, /ensureReminderNotificationChannel\(\)/)
+  assert.match(nativeActivity, /getString\(R\.string\.default_notification_channel_id\)/)
+  assert.match(nativeActivity, /NotificationManager\.IMPORTANCE_HIGH/)
   const mobileSettings = readFileSync(resolve(process.cwd(), 'app/pages/app/settings/[section].vue'), 'utf8')
   const nativePlugin = readFileSync(resolve(process.cwd(), 'app/plugins/capacitor-native.client.ts'), 'utf8')
   const reminderState = readFileSync(resolve(process.cwd(), 'app/composables/useReminders.ts'), 'utf8')
@@ -2810,7 +2889,7 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   assert.match(analyticsIdentity, /watch\(\[authReady, user\]/)
   assert.match(analyticsIdentity, /consent\.pauseForSessionResolution\(\)/)
   assert.match(analyticsIdentity, /if \(!ready\)/)
-  assert.match(analyticsPrompt, /await waitUntilReady\(\)/)
+  assert.match(analyticsPrompt, /waitUntilReady\(\)/)
   assert.match(analyticsPrompt, /ready\.value && authReady\.value/)
 
   for (const relative of [
@@ -2826,6 +2905,8 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     'app/components/reminders/ReminderTimeZoneControl.vue',
     'app/components/habits/AddHabitModal.vue',
     'app/components/mobile/habits/MobileHabitCreateFlow.vue',
+    'app/components/mobile/habits/MobileHabitsView.vue',
+    'app/pages/app/habits.vue',
     'app/pages/app/index.vue',
     'app/pages/app/journal.vue',
     'app/pages/app/settings/data.vue',

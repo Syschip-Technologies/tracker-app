@@ -56,7 +56,7 @@ export const reminderAccountSettingsSchema = z.object({
   timezone: z.string().min(1),
   legacyMigratedAt: z.string().nullable(),
   reactivationEnabled: z.boolean().default(false),
-  photoPreviewsEnabled: z.boolean().default(false),
+  photoPreviewsEnabled: z.boolean().default(true),
   contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']).default('unseen')
 });
 export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
@@ -102,7 +102,7 @@ export function reminderNotificationBody(
     case 'habit': {
       const prompts = context.habitPrompts ?? [];
       const names = (context.habitNames ?? []).map(name => {
-        const normalized = name.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+        const normalized = name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim();
         const characters = Array.from(normalized);
         return characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : normalized;
       }).filter(Boolean);
@@ -172,22 +172,16 @@ export function isTimeInQuietHours(timeStr: string): boolean {
   return hour >= QUIET_HOURS_START_HOUR || hour < QUIET_HOURS_END_HOUR;
 }
 
-/** Explicit habit schedules may use any time; other categories stay quiet overnight. */
+/** Only automatic engagement needs an overnight safeguard; chosen reminders honor their time. */
 export function usesReminderQuietHours(kind: string): boolean {
-  return kind !== 'habit';
+  return isAutomaticNotification(kind);
 }
 
-/** Validates both time format and the category's quiet-hours policy. */
+/** Validates schedule input without restricting user-selected times. */
 export function validateScheduleTime(timeStr: string, kind: ReminderKind = 'checkin'): { valid: boolean; error?: string } {
   if (!REMINDER_KINDS.includes(kind)) return { valid: false, error: 'Unsupported reminder category.' };
   if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr)) {
     return { valid: false, error: 'Time must be in HH:mm 24-hour format.' };
-  }
-  if (usesReminderQuietHours(kind) && isTimeInQuietHours(timeStr)) {
-    return {
-      valid: false,
-      error: 'Quiet hours are 22:00 to 08:00. Please select a time between 08:00 and 21:59.'
-    };
   }
   return { valid: true };
 }

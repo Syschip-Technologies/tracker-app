@@ -1261,6 +1261,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_day_media_day_sort ON day_media(user_id, day_date, sort_order, created_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_entries_user_habit_date_unique ON habit_entries(user_id, habit_id, entry_date)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_user_kind ON reminder_schedules(user_id, kind, enabled)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_schedules_builtin_unique ON reminder_schedules(user_id,kind) WHERE kind IN ('checkin','resurfacing')`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_habit_once ON reminder_schedules(user_id, habit_id) WHERE kind = 'habit'`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_due ON reminder_schedules(enabled, next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_due ON reminder_delivery_outbox(status, next_attempt_at, due_utc)`,
@@ -1372,34 +1373,17 @@ export const expectedTriggersAndIndexes: string[] = [
     (NEW.kind = 'resurfacing' AND EXISTS (
       SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'resurfacing'
     ))
-    OR (NEW.kind = 'checkin' AND COALESCE((
-      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
+    OR (NEW.kind = 'checkin' AND EXISTS (
       SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'checkin'
-    )))
-    OR (NEW.kind = 'checkin' AND COALESCE((
-      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'checkin') >=
-      COALESCE((SELECT max_account_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
+    ))
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
   WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND (
-    (NEW.kind = 'checkin' AND COALESCE((
-      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
+    (NEW.kind = 'checkin' AND EXISTS (
       SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
         AND kind = 'checkin' AND enabled=1
-    )))
+    ))
   )
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
 
