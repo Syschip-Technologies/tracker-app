@@ -102,7 +102,7 @@ export function reminderNotificationBody(
     case 'habit': {
       const prompts = context.habitPrompts ?? [];
       const names = (context.habitNames ?? []).map(name => {
-        const normalized = name.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+        const normalized = name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim();
         const characters = Array.from(normalized);
         return characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : normalized;
       }).filter(Boolean);

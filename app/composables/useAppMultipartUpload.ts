@@ -158,7 +158,7 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
         canceled = true
         controller.abort()
         queue.splice(0, queue.length)
-        if (data) abortPromise ??= data.then(abort)
+        if (data) abortPromise ??= data.then(async (state) => { await abort(state) })
         await abortPromise
       }
       const prepare = (partNumber: number) => {
