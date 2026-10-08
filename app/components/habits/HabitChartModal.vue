@@ -2968,6 +2968,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
           <div class="flex items-center justify-center gap-3">
             <UButton
+              aria-label="Previous period"
               icon="i-lucide-chevron-left"
               color="neutral"
               variant="ghost"
@@ -2981,6 +2982,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               {{ windowFromTo?.label ?? '' }}
             </div>
             <UButton
+              aria-label="Next period"
               icon="i-lucide-chevron-right"
               color="neutral"
               variant="ghost"

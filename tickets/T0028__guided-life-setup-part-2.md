@@ -1,6 +1,6 @@
 # T0028 — Guided Life Setup, Part 2: correctness and production readiness
 
-Status: Ready for worker correction pass. Implementation completion claimed by Part 1 is superseded by this review.
+Status: Superseded — corrections completed by `T0028__guided-life-setup-final-corrections.md` (2026-09-22).
 Parent: /home/myuser/projects/tracker-app/tickets/T0028__guided-life-setup.md
 Reviewed: 2026-09-07, slot w4, implementation commit 4214be7c4.
 

@@ -418,7 +418,7 @@ function displayMeasurement(habit: any) {
 		                        ]]"
 		                        :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
 		                      >
-		                        <UButton :icon="appIcons.more" color="neutral" variant="ghost" size="sm" :loading="deletingId === row.habit.id" :disabled="deletingId === row.habit.id" />
+		                        <UButton aria-label="Habit actions" :icon="appIcons.more" color="neutral" variant="ghost" size="sm" :loading="deletingId === row.habit.id" :disabled="deletingId === row.habit.id" />
 		                      </UDropdownMenu>
 	                    </div>
 	                  </template>

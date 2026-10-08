@@ -297,6 +297,7 @@ const journalControlsStyle = computed(() => ({
         <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
         <UTooltip v-model:open="tooltipOpen" :text="pinned ? 'Unpin sidebar' : 'Pin sidebar'">
           <UButton
+            :aria-label="pinned ? 'Unpin sidebar' : 'Open sidebar'"
             variant="ghost"
             color="neutral"
             :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'solar:pin-bold' : 'i-lucide-menu')"
@@ -330,6 +331,7 @@ const journalControlsStyle = computed(() => ({
       >
         <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
           <UButton
+            aria-label="Previous"
             icon="i-lucide-chevron-left"
             variant="soft"
             color="neutral"
@@ -366,6 +368,7 @@ const journalControlsStyle = computed(() => ({
             class="w-fit min-w-0 font-medium"
           />
           <UButton
+            aria-label="Next"
             icon="i-lucide-chevron-right"
             variant="soft"
             color="neutral"
@@ -375,6 +378,7 @@ const journalControlsStyle = computed(() => ({
           />
           <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
             <UButton
+              aria-label="Choose month"
               icon="i-lucide-chevron-down"
               variant="soft"
               color="neutral"
@@ -410,7 +414,7 @@ const journalControlsStyle = computed(() => ({
           :content="{ side: 'bottom', align: 'end', sideOffset: 8, onCloseAutoFocus: onMenuCloseAutoFocus }"
           :ui="{ content: 'w-auto rounded-sm bg-[var(--app-sidebar-bg)] ring ring-default shadow-md' }"
         >
-          <UButton variant="ghost" color="neutral" :icon="appIcons.more" size="sm" />
+          <UButton aria-label="More options" variant="ghost" color="neutral" :icon="appIcons.more" size="sm" />
           <template #content>
             <div class="inline-grid w-max min-w-0 grid-cols-1 gap-0.5 p-2">
               <div :class="menuStaticRowClass">

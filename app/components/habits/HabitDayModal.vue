@@ -1216,6 +1216,7 @@ watch(total, (value, previous) => {
                           {{ timesLabelFor(entries[idx] ?? 0) }}
                         </span>
                         <UButton
+                          aria-label="Remove entry"
                           v-if="entryCount > 1"
                           icon="i-lucide-x"
                           color="neutral"
@@ -1281,6 +1282,7 @@ watch(total, (value, previous) => {
 	                    </template>
 
 	                    <UButton
+	                      aria-label="Remove entry"
 	                      v-if="entryCount > 1"
 	                      icon="i-lucide-x"
 	                      color="neutral"

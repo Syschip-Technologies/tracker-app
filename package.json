@@ -51,8 +51,6 @@
     "@capacitor/status-bar": "8.0.2",
     "@capgo/capacitor-audio-recorder": "8.2.7",
     "@internationalized/date": "^3.12.1",
-    "@libsql/client": "^0.10.0",
-    "@nuxt/eslint": "^1.9.0",
     "@nuxt/fonts": "^0.11.4",
     "@nuxt/ui": "^4.6.0",
     "@nuxthub/core": "^0.10.4",
@@ -65,15 +63,12 @@
     "@sentry/core": "^10.46.0",
     "@sentry/nuxt": "^10",
     "@supabase/supabase-js": "2.90.1",
-    "@vercel/blob": "^2.3.0",
     "@vueuse/core": "^13.9.0",
     "aws4fetch": "^1.0.20",
     "drizzle-orm": "^0.44.7",
     "heic2any": "^0.0.4",
     "html-to-image": "^1.11.13",
     "import-in-the-middle": "^3.0.0",
-    "lucide-vue-next": "^0.546.0",
-    "mime": "^4.1.0",
     "nuxt-security": "^2.5.1",
     "posthog-js": "^1.364.0",
     "reka-ui": "2.9.2",
@@ -96,6 +91,7 @@
     "@iconify-json/ri": "^1.2.10",
     "@iconify-json/simple-icons": "^1.2.56",
     "@iconify-json/solar": "^1.2.5",
+    "@libsql/client": "^0.10.0",
     "@nuxt/eslint-config": "^1.9.0",
     "@playwright/test": "^1.57.0",
     "@vue/language-server": "^3.3.11",
@@ -111,15 +107,6 @@
     "wrangler": "4.45.0"
   },
   "packageManager": "pnpm@10.12.1",
-  "overrides": {
-    "rollup": "4.52.3",
-    "@rollup/plugin-commonjs": "28.0.6",
-    "@rollup/plugin-node-resolve": "16.0.1",
-    "@supabase/postgrest-js": "2.90.1",
-    "@supabase/supabase-js": "2.90.1",
-    "nitropack": "2.13.1",
-    "@nuxt/vite-builder": "4.2.2"
-  },
   "pnpm": {
     "overrides": {
       "rollup": "4.52.3",
