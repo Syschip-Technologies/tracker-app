@@ -473,6 +473,13 @@ export default defineNuxtConfig({
     }
   },
   hooks: {
+    // Developer diagnostics never ship: drop /dev/* pages from non-dev builds.
+    'pages:extend'(pages) {
+      if (isLocalDev) return
+      for (let index = pages.length - 1; index >= 0; index -= 1) {
+        if (pages[index]!.path === '/dev' || pages[index]!.path.startsWith('/dev/')) pages.splice(index, 1)
+      }
+    },
     'prerender:routes'({ routes }) {
       if (isCapacitorTarget) {
         routes.clear()

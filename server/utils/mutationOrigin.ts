@@ -4,7 +4,6 @@ import { useRuntimeConfig } from '#imports';
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const NATIVE_ORIGINS = new Set([
   'capacitor://localhost',
-  'http://localhost',
   'https://localhost'
 ]);
 
