@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
+import { selectInChunks } from '../utils';
 import { buildMediaAllocationStatement } from './media';
 import { markOrphanMediaForDeletion, recordStoredMediaItem } from './usage';
 import { media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
@@ -277,7 +278,7 @@ export async function listPhases(
 
   if (!rows.length) return [];
 
-  const mediaRows = await db
+  const loadMedia = (ids: string[] | null) => db
     .select({
       phaseId: storyPhaseMedia.phaseId,
       id: media.id,
@@ -295,12 +296,12 @@ export async function listPhases(
     })
     .from(storyPhaseMedia)
     .innerJoin(media, and(eq(storyPhaseMedia.userId, media.userId), eq(storyPhaseMedia.mediaId, media.id)))
-    .where(options.sourceMonthDays
-      ? and(eq(storyPhaseMedia.userId, userId), inArray(storyPhaseMedia.phaseId, rows.map(row => row.id)))
+    .where(ids
+      ? and(eq(storyPhaseMedia.userId, userId), inArray(storyPhaseMedia.phaseId, ids))
       : eq(storyPhaseMedia.userId, userId))
     .orderBy(asc(storyPhaseMedia.phaseId), asc(storyPhaseMedia.sortOrder), asc(storyPhaseMedia.createdAt))
     .limit(options.limit ? options.limit * 4 : -1)
-    .all() as Array<{
+    .all() as Promise<Array<{
     phaseId: string;
     id: string;
     mediaKind: MediaKind;
@@ -314,7 +315,10 @@ export async function listPhases(
     originalHeight: number | null;
     durationMs: number | null;
     posterTimeMs: number | null;
-  }>;
+  }>>;
+  const mediaRows = options.sourceMonthDays
+    ? await selectInChunks(rows.map(row => row.id), loadMedia)
+    : await loadMedia(null);
 
   const mediaByPhaseId = new Map<string, StoryEventMediaItem[]>();
   for (const row of mediaRows) {
@@ -1071,7 +1075,7 @@ export async function listEvents(
 
   if (!rows.length) return [];
 
-  const mediaRows = await db
+  const loadMedia = (ids: string[] | null) => db
     .select({
       eventId: storyEventMedia.eventId,
       id: media.id,
@@ -1089,12 +1093,12 @@ export async function listEvents(
     })
     .from(storyEventMedia)
     .innerJoin(media, and(eq(storyEventMedia.userId, media.userId), eq(storyEventMedia.mediaId, media.id)))
-    .where(options.sourceMonthDays
-      ? and(eq(storyEventMedia.userId, userId), inArray(storyEventMedia.eventId, rows.map(row => row.id)))
+    .where(ids
+      ? and(eq(storyEventMedia.userId, userId), inArray(storyEventMedia.eventId, ids))
       : eq(storyEventMedia.userId, userId))
     .orderBy(asc(storyEventMedia.eventId), asc(storyEventMedia.sortOrder), asc(storyEventMedia.createdAt))
     .limit(options.limit ? options.limit * 4 : -1)
-    .all() as Array<{
+    .all() as Promise<Array<{
     eventId: string;
     id: string;
     mediaKind: MediaKind;
@@ -1108,7 +1112,10 @@ export async function listEvents(
     originalHeight: number | null;
     durationMs: number | null;
     posterTimeMs: number | null;
-  }>;
+  }>>;
+  const mediaRows = options.sourceMonthDays
+    ? await selectInChunks(rows.map(row => row.id), loadMedia)
+    : await loadMedia(null);
 
   const mediaByEventId = new Map<string, StoryEventMediaItem[]>();
   for (const row of mediaRows) {

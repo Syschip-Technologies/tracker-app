@@ -1,5 +1,5 @@
 import { executeD1Batch, getDb } from '../client';
-import { dayHabits, dayMedia, days, habits, media } from '../schema';
+import { accountLifecycle, dayHabits, dayMedia, days, habits, media } from '../schema';
 import { unwrapRows } from '../utils';
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
@@ -16,7 +16,6 @@ import {
   normalizeJournalTagIds,
   semanticJournalPlainText
 } from '~~/lib/domain/journal';
-import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
 
 const nowIso = () => new Date().toISOString();
@@ -32,7 +31,17 @@ export function invalidateAppDataCache(userId: string) {
 }
 
 export function invalidateJournalMetaCache(userId: string) {
-  invalidateInternalCachePrefix(`journal-meta:v1:${userId}`);
+  invalidateInternalCachePrefix(`journal-meta:v1:${userId}:`);
+}
+
+/** The cache is per Worker isolate, so local invalidation cannot reach other
+ * isolates. Keys include the account content revision, which D1 triggers bump on
+ * every content write, so no isolate can serve data older than the latest write.
+ * Invalidation above only frees memory early. */
+async function contentRevision(userId: string): Promise<number> {
+  const row = await getDb().select({ revision: accountLifecycle.contentRevision }).from(accountLifecycle)
+    .where(eq(accountLifecycle.userId, userId)).get() as { revision: number } | undefined;
+  return row?.revision ?? -1;
 }
 
 function parseAppData(payload: unknown) {
@@ -84,12 +93,11 @@ function normalizeRange(range?: Partial<AppDataRange> | null): AppDataRange {
   return from <= to ? { from, to } : { from: to, to: from };
 }
 
-function cacheKeyForRange(userId: string, range: AppDataRange) {
-  return `${appDataUserCachePrefix(userId)}${range.from}:${range.to}`;
+function cacheKeyForRange(userId: string, revision: number, range: AppDataRange) {
+  return `${appDataUserCachePrefix(userId)}${revision}:${range.from}:${range.to}`;
 }
 
 const APP_DATA_CACHE_TTL_MS = 20_000;
-const APP_DATA_THUMB_PREVIEW_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 function previewDimensions(row: {
   thumbWidth: number | null;
@@ -103,40 +111,12 @@ function previewDimensions(row: {
   return { width: null, height: null };
 }
 
-function appDataThumbPreviewCacheKey(pathname: string, contentType: string, byteSize: number | null) {
-  return `app-data-thumb-preview:v1:${pathname}:${contentType}:${byteSize ?? 'unknown'}`;
-}
-
-async function buildInlineThumbPreview(
-  pathname: string,
-  contentType: string,
-  byteSize: number | null
-): Promise<string | null> {
-  const cacheKey = appDataThumbPreviewCacheKey(pathname, contentType, byteSize);
-  const cached = getInternalCache<string>(cacheKey);
-  if (cached) {
-    return cached;
-  }
-
-  const file = await readMediaBlob(pathname, contentType);
-  if (!file) {
-    return null;
-  }
-
-  const resolvedType = contentType || file.contentType || 'image/jpeg';
-  const buffer = Buffer.from(file.body);
-  const dataUrl = `data:${resolvedType};base64,${buffer.toString('base64')}`;
-  setInternalCache(cacheKey, dataUrl, APP_DATA_THUMB_PREVIEW_CACHE_TTL_MS);
-  return dataUrl;
-}
-
 async function resolveDayMediaSummary(
   userId: string,
   dayDate: string
 ): Promise<{
   mediaCount: number;
   mediaThumbUrl: string | null;
-  mediaThumbPreviewUrl: string | null;
   mediaThumbKind: MediaKind | null;
   mediaThumbWidth: number | null;
   mediaThumbHeight: number | null;
@@ -156,9 +136,6 @@ async function resolveDayMediaSummary(
       .select({
         mediaId: dayMedia.mediaId,
         mediaKind: media.mediaKind,
-        thumbPathname: media.thumbPathname,
-        thumbContentType: media.thumbContentType,
-        thumbBytes: media.thumbBytes,
         thumbWidth: media.thumbWidth,
         thumbHeight: media.thumbHeight,
         originalWidth: media.originalWidth,
@@ -178,7 +155,6 @@ async function resolveDayMediaSummary(
     return {
       mediaCount,
       mediaThumbUrl: null,
-      mediaThumbPreviewUrl: null,
       mediaThumbKind: null,
       mediaThumbWidth: null,
       mediaThumbHeight: null,
@@ -188,19 +164,10 @@ async function resolveDayMediaSummary(
 
   const mediaThumbUrl = `/api/media/${firstMediaRow.mediaId}/thumb`;
   const dimensions = previewDimensions(firstMediaRow);
-  const mediaThumbPreviewUrl = await buildInlineThumbPreview(
-    firstMediaRow.thumbPathname,
-    firstMediaRow.thumbContentType,
-    typeof firstMediaRow.thumbBytes === 'number' ? firstMediaRow.thumbBytes : null
-  ).catch(() => {
-    console.warn('[appData] inline_preview_failed', { code: 'preview_failed' });
-    return null;
-  });
 
   return {
     mediaCount,
     mediaThumbUrl,
-    mediaThumbPreviewUrl,
     mediaThumbKind: (firstMediaRow.mediaKind as MediaKind | null) ?? null,
     mediaThumbWidth: dimensions.width,
     mediaThumbHeight: dimensions.height,
@@ -212,7 +179,7 @@ async function resolveDayMediaSummary(
 
 export async function fetchAppData(userId: string, range?: Partial<AppDataRange> | null): Promise<AppData> {
   const resolvedRange = normalizeRange(range);
-  const cacheKey = cacheKeyForRange(userId, resolvedRange);
+  const cacheKey = cacheKeyForRange(userId, await contentRevision(userId), resolvedRange);
   const cached = getInternalCache<AppData>(cacheKey);
   if (cached) {
     return cached;
@@ -243,9 +210,6 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
           dayDate: dayMedia.dayDate,
           mediaId: dayMedia.mediaId,
           mediaKind: media.mediaKind,
-          thumbPathname: media.thumbPathname,
-          thumbContentType: media.thumbContentType,
-          thumbBytes: media.thumbBytes,
           thumbWidth: media.thumbWidth,
           thumbHeight: media.thumbHeight,
           originalWidth: media.originalWidth,
@@ -265,9 +229,6 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         dayDate: string;
         mediaId: string;
         mediaKind: MediaKind;
-        thumbPathname: string;
-        thumbContentType: string;
-        thumbBytes: number | null;
         thumbWidth: number | null;
         thumbHeight: number | null;
         originalWidth: number | null;
@@ -290,25 +251,19 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       mediaCountByDate.set(row.dayDate, Math.max(0, Math.trunc(count)));
     }
 
-    const firstMediaByDate = new Map<string, {
+    const mediaPreviewByDate = new Map<string, {
       thumbUrl: string;
       mediaKind: MediaKind;
-      thumbPathname: string;
-      thumbContentType: string;
-      thumbBytes: number | null;
       width: number | null;
       height: number | null;
       durationMs: number | null;
     }>();
     for (const row of dayMediaPreviewRows ?? []) {
-      if (firstMediaByDate.has(row.dayDate)) continue;
+      if (mediaPreviewByDate.has(row.dayDate)) continue;
       const dimensions = previewDimensions(row);
-      firstMediaByDate.set(row.dayDate, {
+      mediaPreviewByDate.set(row.dayDate, {
         thumbUrl: `/api/media/${row.mediaId}/thumb`,
         mediaKind: row.mediaKind,
-        thumbPathname: row.thumbPathname,
-        thumbContentType: row.thumbContentType,
-        thumbBytes: typeof row.thumbBytes === 'number' ? row.thumbBytes : null,
         width: dimensions.width,
         height: dimensions.height,
         durationMs: typeof row.durationMs === 'number' && Number.isFinite(row.durationMs)
@@ -316,36 +271,6 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
           : null
       });
     }
-
-    const mediaPreviewByDate = new Map<string, {
-      thumbUrl: string;
-      thumbPreviewUrl: string | null;
-      mediaKind: MediaKind;
-      width: number | null;
-      height: number | null;
-      durationMs: number | null;
-    }>();
-    await Promise.all(
-      Array.from(firstMediaByDate.entries()).map(async ([dayDate, row]) => {
-        const thumbPreviewUrl = await buildInlineThumbPreview(
-          row.thumbPathname,
-          row.thumbContentType,
-          row.thumbBytes
-        ).catch(() => {
-          console.warn('[appData] inline_preview_failed', { code: 'preview_failed' });
-          return null;
-        });
-
-        mediaPreviewByDate.set(dayDate, {
-          thumbUrl: row.thumbUrl,
-          thumbPreviewUrl,
-          mediaKind: row.mediaKind,
-          width: row.width,
-          height: row.height,
-          durationMs: row.durationMs
-        });
-      })
-    );
 
     const dayEntries: AppData['days'] = [];
     for (const row of dayRows) {
@@ -365,7 +290,6 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         completedHabits: completedMap.get(row.date) ?? [],
         mediaCount: mediaCountByDate.get(row.date) ?? 0,
         mediaThumbUrl: mediaPreview?.thumbUrl ?? null,
-        mediaThumbPreviewUrl: mediaPreview?.thumbPreviewUrl ?? null,
         mediaThumbKind: mediaPreview?.mediaKind ?? null,
         mediaThumbWidth: mediaPreview?.width ?? null,
         mediaThumbHeight: mediaPreview?.height ?? null,
@@ -416,7 +340,7 @@ export type JournalMeta = {
 const JOURNAL_META_CACHE_TTL_MS = 60_000;
 
 export async function fetchJournalMeta(userId: string): Promise<JournalMeta> {
-  const cacheKey = `journal-meta:v1:${userId}`;
+  const cacheKey = `journal-meta:v1:${userId}:${await contentRevision(userId)}`;
   const cached = getInternalCache<JournalMeta>(cacheKey);
   if (cached) return cached;
 
@@ -660,7 +584,6 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
     completedHabits: completedHabitsFinal,
     mediaCount: mediaSummary.mediaCount,
     mediaThumbUrl: mediaSummary.mediaThumbUrl,
-    mediaThumbPreviewUrl: mediaSummary.mediaThumbPreviewUrl,
     mediaThumbKind: mediaSummary.mediaThumbKind,
     mediaThumbWidth: mediaSummary.mediaThumbWidth,
     mediaThumbHeight: mediaSummary.mediaThumbHeight,
