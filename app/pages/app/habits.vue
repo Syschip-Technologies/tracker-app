@@ -52,7 +52,6 @@ const {
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit, open: openHabitsManager } = useHabitsManager();
 const archiving = useHabitArchiving();
-const { isDemoMode } = useDemoMode();
 const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
 const contextualReminderOffer = useContextualReminderOffer();
@@ -148,7 +147,6 @@ const loading = computed(() => {
   if (!habitsPageResolved.value && activeHabits.value.length === 0) return true;
   if (habitsApi.loading.value && activeHabits.value.length === 0) return true;
   if (!activeHabits.value.length) return false;
-  if (isDemoMode.value) return false;
   return !entriesReadyForView.value;
 });
 
@@ -1330,7 +1328,7 @@ watch(
   ] as const,
   async ([, , status]) => {
     const revision = ++mobileDateLoadRevision;
-    if (isDemoMode.value || status === 'pending') return;
+    if (status === 'pending') return;
     const requests = mobileDateEntryPreloadRequests.value.filter(request => (
       request.ids.some(id => !isRangeLoaded(id, { from: request.from, to: request.to }))
     ));
@@ -1432,7 +1430,6 @@ function sectionAccentClass(tone: HabitCardTone): string {
 watch(
   () => [entryPreloadRequests.value.map((request) => request.key).join('|'), habitsPageStatus.value] as const,
   async ([, status]) => {
-    if (isDemoMode.value) return;
     if (status === 'pending') return;
     const requests = entryPreloadRequests.value;
     if (!requests.length) return;
@@ -1445,7 +1442,7 @@ if (import.meta.client) {
   watch(
     [authBootstrapReady, hasAuthenticatedSession, () => habitsApi.hasLoaded.value, () => habitsPageStatus.value],
     async ([ready, authenticated, loaded, status]) => {
-      if (!ready || !authenticated || loaded || isDemoMode.value) return;
+      if (!ready || !authenticated || loaded) return;
       if (status === 'pending') return;
       try {
         await habitsApi.refresh({ force: true });

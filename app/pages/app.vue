@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
-
 definePageMeta({
   middleware: ['auth']
 });
@@ -11,13 +9,8 @@ const { ssrPending } = useAuthBootstrap()
 const { signingOut } = useSignOut()
 const config = useRuntimeConfig()
 const isCapacitorBuild = config.public.appTarget === 'capacitor'
-const demoFlag = useCookie<string | null>(DEMO_MODE_COOKIE)
-const demoExpiresAt = computed(() => Number(demoFlag.value ?? ''))
-const isDemo = computed(() =>
-  Number.isFinite(demoExpiresAt.value) && demoExpiresAt.value > Date.now()
-)
 const canRenderApp = computed(() =>
-  signingOut.value || (!ssrPending.value && (!!user.value || !!session.value || isDemo.value))
+  signingOut.value || (!ssrPending.value && (!!user.value || !!session.value))
 )
 const route = useRoute()
 const acquisition = useAcquisitionOffer()

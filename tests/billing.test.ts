@@ -714,7 +714,7 @@ test('development plan override is account-scoped, reversible, and drives quota 
 test('habit reactivation uses the app transport and rolls optimistic state back on quota failure', async () => {
   const globals = globalThis as any;
   const previous = new Map<string, unknown>();
-  const names = ['useNuxtApp', 'useState', 'useDemoMode', 'useUserPreferences', 'useHabitEntries',
+  const names = ['useNuxtApp', 'useState', 'useUserPreferences', 'useHabitEntries',
     'useHabitChartCache', 'useSupabaseUser', 'computed'];
   for (const name of names) previous.set(name, globals[name]);
   const states = new Map<string, ReturnType<typeof ref>>();
@@ -723,7 +723,6 @@ test('habit reactivation uses the app transport and rolls optimistic state back 
     if (!states.has(key)) states.set(key, ref(initialize()));
     return states.get(key);
   };
-  globals.useDemoMode = () => ({ isDemoMode: ref(false) });
   globals.useUserPreferences = () => ({ weekStartsOn: ref(1) });
   globals.useHabitEntries = () => ({ setEntries: () => undefined });
   globals.useHabitChartCache = () => ({});

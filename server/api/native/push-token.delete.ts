@@ -8,7 +8,7 @@ const bodySchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   const body = bodySchema.parse(await readBody(event));
   const result = await revokePushDeviceToken(userId, body);
   return {

@@ -200,7 +200,6 @@ export function useUserPreferences() {
         value: serverMode ?? serverResolvedTheme ?? 'light'
       } as const);
   const user = useSupabaseUser();
-  const { isDemoMode } = useDemoMode();
   const authUserId = computed<string | null>(() => {
     const u = user.value as any;
     const id = (u?.sub ?? u?.id ?? null) as string | null;
@@ -325,7 +324,7 @@ export function useUserPreferences() {
 
   const state = useState<UserPreferences>('user.preferences.state', () => ({
     ...baseDefaults,
-    ...(isDemoMode.value ? {} : cookieDefaults)
+    ...cookieDefaults
   }));
 
   const getResolvedTheme = () => {
@@ -393,14 +392,12 @@ export function useUserPreferences() {
     document.documentElement.style.setProperty('--font-title', titleFontFamily);
     ensureFontsLoaded(bodyFont, titleFont);
 
-    // Persist as cookies for SSR pre-paint (skip in demo mode to keep demo preferences ephemeral)
-    if (!isDemoMode.value) {
-      try {
+    // Persist as cookies for SSR pre-paint
+    try {
       document.cookie = `tracker-font-body=${encodeURIComponent(String(bodyFont))};path=/;max-age=31536000`;
       document.cookie = `tracker-font-title=${encodeURIComponent(String(titleFont))};path=/;max-age=31536000`;
     } catch { /* ignore */ }
-  }
-};
+  };
 
   const ensureFontsLoaded = (bodyFont: BodyFont, titleFont: TitleFont) => {
     if (!import.meta.client) return;
@@ -435,14 +432,12 @@ export function useUserPreferences() {
     }
     // In light mode, "neutral" intentionally falls back to slate so the
     // light theme keeps sufficient hierarchy while dark can still use true neutral.
-    // Keep SSR and pre-paint in sync (but do not persist cookies in demo mode)
+    // Keep SSR and pre-paint in sync
     try {
       if (currentHtmlNeutral !== effectivePalette) {
         document.documentElement.setAttribute('data-neutral', effectivePalette as unknown as string);
       }
-      if (!isDemoMode.value) {
-        document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
-      }
+      document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
     } catch { /* ignore */ }
   };
 
@@ -479,12 +474,10 @@ export function useUserPreferences() {
       if (typeof colorMode === 'object' && 'preference' in colorMode && colorMode.preference !== merged.theme) {
         (colorMode as { preference: ThemePreference }).preference = merged.theme;
       }
-      if (!isDemoMode.value) {
-        const resolvedTheme = (colorMode as any).value === 'dark' ? 'dark' : 'light';
-        try {
-          document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
-        } catch { /* ignore */ }
-      }
+      const resolvedTheme = (colorMode as any).value === 'dark' ? 'dark' : 'light';
+      try {
+        document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
+      } catch { /* ignore */ }
       // Always ensure the active fonts are requested, even when CSS vars match,
       // otherwise the browser can remain on fallback until a user-triggered change.
       ensureFontsLoaded(merged.bodyFont, merged.titleFont);
@@ -495,11 +488,9 @@ export function useUserPreferences() {
       if (currentNeutral !== effectiveNeutral || currentConfiguredNeutral !== effectiveNeutral) {
         applyNeutralPalette(merged.neutralPalette);
       }
-      if (!isDemoMode.value) {
-        const uid = authUserId.value;
-        if (uid) {
-          writeLocalCache(uid, merged, manualUpdatedAt.value);
-        }
+      const uid = authUserId.value;
+      if (uid) {
+        writeLocalCache(uid, merged, manualUpdatedAt.value);
       }
     }
     // server: no remap
@@ -526,11 +517,9 @@ export function useUserPreferences() {
   };
 
   if (import.meta.client && !isHydrated.value) {
-    if (!isDemoMode.value) {
-      const cached = readLocalCache(authUserId.value);
-      if (cached) {
-        applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
-      }
+    const cached = readLocalCache(authUserId.value);
+    if (cached) {
+      applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
     }
     if (!state.value.examplesFirstLoadedDate) {
       state.value = {
@@ -538,7 +527,7 @@ export function useUserPreferences() {
         examplesFirstLoadedDate: todayDateKey
       };
     }
-    // Always rehydrate story setup from local cache (demo mode + pre-auth),
+    // Always rehydrate story setup from local cache (including pre-auth),
     // so refreshing the story view doesn't lose DOB/lifespan.
     applyStorySetupCache(authUserId.value ?? null);
     // Apply neutral palette immediately so tokens reflect the user's selection on first load,
@@ -642,7 +631,7 @@ export function useUserPreferences() {
 
   const persistDetectedStoryTimeZone = async () => {
     const uid = authUserId.value;
-    if (!import.meta.client || !uid || isDemoMode.value || state.value.storyTimeZone) return;
+    if (!import.meta.client || !uid || state.value.storyTimeZone) return;
     const storyTimeZone = detectBrowserTimeZone();
     if (!storyTimeZone) return;
     const stamp = new Date().toISOString();
@@ -727,17 +716,10 @@ export function useUserPreferences() {
             const localeDefault = detectLocaleWeekStartsOn();
             if (localeDefault !== state.value.weekStartsOn) {
               state.value = { ...state.value, weekStartsOn: localeDefault };
-              if (!isDemoMode.value) {
-                try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(localeDefault))};path=/;max-age=31536000`; } catch { /* ignore */ }
-              }
+              try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(localeDefault))};path=/;max-age=31536000`; } catch { /* ignore */ }
             }
           }
-          const strip = (p: UserPreferences) => {
-            // Avoid treating internal demo version as meaningful.
-            const { demoInternalVersion: _demo, ...rest } = p as any;
-            return rest;
-          };
-          const hasMeaningfulLocal = JSON.stringify(strip(state.value)) !== JSON.stringify(strip(response.prefs));
+          const hasMeaningfulLocal = JSON.stringify(state.value) !== JSON.stringify(response.prefs);
           if (hasMeaningfulLocal) {
             const stamp = manualUpdatedAt.value ?? new Date().toISOString();
             manualUpdatedAt.value = stamp;
@@ -799,8 +781,8 @@ export function useUserPreferences() {
     manualUpdatedAt.value = stamp;
 
     const uid = authUserId.value;
-    if (!uid || isDemoMode.value) {
-      // During hydration/auth transitions (or demo mode), user can be temporarily unavailable.
+    if (!uid) {
+      // During hydration/auth transitions, user can be temporarily unavailable.
       // Keep local state and push to server once we have a real user session.
       pendingServerPush.value = true;
       return;
@@ -843,7 +825,7 @@ export function useUserPreferences() {
           fetchPromise = null;
           state.value = userPreferencesSchema.parse({
             ...baseDefaults,
-            ...(isDemoMode.value ? {} : cookieDefaults)
+            ...cookieDefaults
           });
           queueMicrotask(() => {
             isApplying.value = false;
@@ -852,17 +834,17 @@ export function useUserPreferences() {
 
         if (!uid) return;
 
-        // If we had changes while the user wasn't available (or while in demo),
+        // If we had changes while the user wasn't available,
         // persist the current in-memory state first. This avoids overwriting it
         // with stale local/server snapshots before pushing.
-        if (!isDemoMode.value && pendingServerPush.value) {
+        if (pendingServerPush.value) {
           pendingServerPush.value = false;
           const stamp = manualUpdatedAt.value ?? new Date().toISOString();
           manualUpdatedAt.value = stamp;
           writeLocalCache(uid, state.value, stamp);
           const patch = takePendingPatch();
           await pushPreferences(Object.keys(patch).length ? patch : state.value);
-        } else if (!isDemoMode.value) {
+        } else {
           const cached = readLocalCache(uid);
           if (cached) {
             applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
@@ -877,7 +859,7 @@ export function useUserPreferences() {
     );
 
     const refreshWhenActive = () => {
-      if (document.visibilityState !== 'visible' || isDemoMode.value || isSaving.value) return;
+      if (document.visibilityState !== 'visible' || isSaving.value) return;
       if (Object.keys(pendingPatch.value).length) {
         schedulePersist();
         return;
@@ -886,7 +868,7 @@ export function useUserPreferences() {
       void loadFromServer();
     };
     const retryPendingPreferences = () => {
-      if (!isDemoMode.value && Object.keys(pendingPatch.value).length) schedulePersist();
+      if (Object.keys(pendingPatch.value).length) schedulePersist();
     };
     const syncFromAnotherTab = (event: StorageEvent) => {
       const uid = authUserId.value;
@@ -938,12 +920,10 @@ export function useUserPreferences() {
       () => (colorMode as any).value,
       (mode) => {
         if (!mode || isApplying.value) return;
-        if (!isDemoMode.value) {
-          const resolvedTheme = mode === 'dark' ? 'dark' : 'light';
-          try {
-            document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
-          } catch { /* ignore */ }
-        }
+        const resolvedTheme = mode === 'dark' ? 'dark' : 'light';
+        try {
+          document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
+        } catch { /* ignore */ }
         // Keep theme state and re-apply neutral palette scoped to dark only
         const pref = (colorMode as any).preference as ThemePreference | undefined;
         if (pref && state.value.theme !== pref) {
@@ -1024,9 +1004,7 @@ export function useUserPreferences() {
     if (state.value.sidebarPinned === value) return;
     state.value = { ...state.value, sidebarPinned: value };
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
-      }
+      try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
 
@@ -1039,9 +1017,7 @@ export function useUserPreferences() {
     if (state.value.weekStartsOn === value) return;
     state.value = { ...state.value, weekStartsOn: value };
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(value))};path=/;max-age=31536000`; } catch { /* ignore */ }
-      }
+      try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(value))};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
 
@@ -1076,7 +1052,7 @@ export function useUserPreferences() {
   };
 
   const setHomeHabitsShowStatusFilters = (value: boolean) => {
-    if (import.meta.client && !isDemoMode.value) {
+    if (import.meta.client) {
       try { document.cookie = `tracker-home-habits-status-filters=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
     if (state.value.homeHabitsShowStatusFilters === value) return;
@@ -1099,7 +1075,7 @@ export function useUserPreferences() {
   const setStoryShowStats = (value: boolean) => {
     if (state.value.storyShowStats === value) return;
     state.value = { ...state.value, storyShowStats: value };
-    if (import.meta.client && !isDemoMode.value) {
+    if (import.meta.client) {
       try { document.cookie = `tracker-story-show-stats=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
@@ -1240,12 +1216,10 @@ export function useUserPreferences() {
       schedulePersist();
     }
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try {
-          document.cookie = `tracker-journal-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
-          document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
-        } catch { /* ignore */ }
-      }
+      try {
+        document.cookie = `tracker-journal-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
+        document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
+      } catch { /* ignore */ }
     }
   };
 
@@ -1262,9 +1236,7 @@ export function useUserPreferences() {
       schedulePersist();
     }
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try { document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch { /* ignore */ }
-      }
+      try { document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
 
@@ -1280,9 +1252,7 @@ export function useUserPreferences() {
       schedulePersist();
     }
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try { document.cookie = `tracker-journal-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
-      }
+      try { document.cookie = `tracker-journal-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
 
@@ -1357,7 +1327,7 @@ export function useUserPreferences() {
     manualUpdatedAt.value = stamp;
     if (patch) mergePendingPatch(patch);
 
-    if (!uid || isDemoMode.value) {
+    if (!uid) {
       pendingServerPush.value = true;
       return true;
     }
@@ -1368,32 +1338,6 @@ export function useUserPreferences() {
     if (!Object.keys(pending).length) return true;
     return await pushPreferences(pending);
   };
-
-  if (shouldAttachSideEffects) {
-    const preDemoSnapshot = useState<UserPreferences | null>('user.preferences.preDemoSnapshot', () => null);
-    const preDemoUpdatedAt = useState<string | null>('user.preferences.preDemoUpdatedAt', () => null);
-
-    watch(
-      () => isDemoMode.value,
-      (active, wasActive) => {
-        if (active === wasActive) return;
-
-        if (active) {
-          if (!preDemoSnapshot.value) {
-            preDemoSnapshot.value = { ...state.value };
-            preDemoUpdatedAt.value = manualUpdatedAt.value;
-          }
-          applyPreferences(baseDefaults, { updatedAt: null });
-        } else {
-          if (preDemoSnapshot.value) {
-            applyPreferences(preDemoSnapshot.value, { updatedAt: preDemoUpdatedAt.value });
-          }
-          preDemoSnapshot.value = null;
-          preDemoUpdatedAt.value = null;
-        }
-      }
-    );
-  }
 
   // removed setNeutralColor
 

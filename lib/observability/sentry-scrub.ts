@@ -41,7 +41,7 @@ const SAFE_ROUTE_SEGMENTS = new Set([
   'api', 'account', 'deletion', 'challenge', 'verify', 'export', 'exports', 'download', 'retry',
   'analytics', 'consent', 'session', 'app-data', 'auth', 'resend-verification', 'billing', 'customer',
   'offers', 'claim', 'convert', 'dismiss', 'refresh', 'status', 'webhooks', 'revenuecat', 'bridge',
-  'envelope', 'day', 'media', 'display', 'thumb', 'order', 'demo', 'exit', 'start', 'dev', 'habits',
+  'envelope', 'day', 'media', 'display', 'thumb', 'order', 'dev', 'habits',
   'chart-meta', 'configs', 'entries', 'by-date', 'home', 'resurfacing', 'action', 'seen', 'internal',
   'account-data', 'deletions', 'process', 'resolve', 'diagnostics', 'media-backfill', 'webhook-replay', 'journal',
   'meta', 'metadata-cleanup', 'metadata-usage', 'blob', 'reservations', 'upload-session', 'attached',

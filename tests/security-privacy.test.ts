@@ -163,14 +163,14 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
   const families: Array<[string, RegExp]> = [
     ['account', /^account\//], ['analytics', /^analytics\//], ['app-data', /^app-data\//], ['auth', /^auth\//],
     ['billing-webhooks', /^billing\/webhooks\//], ['billing', /^billing\/(?!webhooks\/)/], ['bridge', /^bridge\//], ['day', /^day\//],
-    ['demo', /^demo\//], ['dev', /^dev\//], ['habits', /^habits\//], ['home', /^home\//],
+    ['dev', /^dev\//], ['habits', /^habits\//], ['home', /^home\//],
     ['internal-account', /^internal\/account-data\//], ['internal-billing', /^internal\/billing\//], ['journal', /^journal\//],
     ['qr-media', /^media\/upload-session\/\[token\]\//], ['media', /^media\/(?!upload-session\/\[token\]\/)/], ['native', /^native\//],
     ['notifications', /^notifications\//], ['preferences', /^preferences\//], ['reminders', /^reminders\//],
     ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 143)
+  assert.equal(routes.length, 140)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
@@ -180,8 +180,10 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     'cached.get.ts', 'messages/index.get.ts', 'messages/index.post.ts',
     'redirects/index.get.ts', 'redirects/index.put.ts',
     'reviews/weekly/index.get.ts', 'reviews/weekly/summary.get.ts',
-    'reviews/weekly/reflection.put.ts', 'reviews/weekly/history-seen.post.ts'
+    'reviews/weekly/reflection.put.ts', 'reviews/weekly/history-seen.post.ts',
+    'demo/start.post.ts', 'demo/session.get.ts', 'demo/exit.post.ts'
   ]) assert.equal(routes.includes(removed), false)
+  assert.equal(existsSync(resolve(projectRoot, 'server/utils/demo.ts')), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/middleware/redirects.ts')), false)
   for (const route of routes.filter(route => route.startsWith('dev/'))) {
     assert.match(readFileSync(resolve(apiRoot, route), 'utf8'), /assertDevApiRoute\(event\)/)

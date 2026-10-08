@@ -45,7 +45,6 @@ const emit = defineEmits<{
 // Auth-related
 const user = useSupabaseUser();
 const { signOut, signingOut } = useSignOut();
-const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
 
 type SectionId = OptionsSectionId;
 const navGroups = OPTIONS_NAV_GROUPS;
@@ -549,11 +548,7 @@ const open = computed({
 const handleSignOut = async () => {
   await persistSetting();
   handleClose(true);
-  if (isDemoMode.value) {
-    await exitDemo();
-  } else {
-    await signOut();
-  }
+  await signOut();
 };
 
 const openAccountData = (view: AccountDataView) => {
@@ -1244,12 +1239,12 @@ const openAccountData = (view: AccountDataView) => {
                 </div>
               </div>
 
-              <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+              <div v-if="user" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Email</label>
                 <div class="text-sm font-medium text-highlighted">{{ user.email }}</div>
               </div>
 
-              <div v-if="!isDemoMode" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Time zone</label>
                 <ReminderTimeZoneControl />
               </div>
@@ -1265,17 +1260,17 @@ const openAccountData = (view: AccountDataView) => {
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-                <label class="text-sm font-medium text-highlighted">{{ isDemoMode ? 'Exit demo' : 'Sign out' }}</label>
+                <label class="text-sm font-medium text-highlighted">Sign out</label>
                 <div class="flex justify-start">
                   <AppButton
-                    :tone="isDemoMode ? 'primary' : 'danger'"
+                    tone="danger"
                     size="sm"
-                    :loading="isDemoMode ? exitingDemo : signingOut"
+                    :loading="signingOut"
                     loading-icon="i-lucide-circle-dashed"
                     icon="i-lucide-log-out"
                     @click="handleSignOut"
                   >
-                    {{ isDemoMode ? 'Exit demo' : 'Sign out' }}
+                    Sign out
                   </AppButton>
                 </div>
               </div>
@@ -1291,8 +1286,7 @@ const openAccountData = (view: AccountDataView) => {
               <PlanUsageCard />
             </div>
             <div v-else-if="activeSection === 'privacy'" class="max-w-2xl">
-              <AnalyticsConsentControl v-if="!isDemoMode" />
-              <p v-else class="text-sm text-muted">Privacy preferences are available when you sign in to your account.</p>
+              <AnalyticsConsentControl />
             </div>
           </div>
         </div>

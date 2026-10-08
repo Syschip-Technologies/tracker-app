@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { createHmac } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -1344,9 +1345,9 @@ test('account mutations require same-origin cookies while allowing bearer-authen
 
 test('explicit bearer auth survives stale SSR refresh cookies and invalid cookies fail as unauthorized', async () => {
   const state = await setup();
-  const requestEvent = (headers: Record<string, string> = {}) => {
+  const requestEvent = (headers: Record<string, string> = {}, method = 'POST') => {
     const request = new EventEmitter() as any;
-    request.method = 'POST';
+    request.method = method;
     request.url = '/api/media/upload-session';
     request.headers = { host: 'app.example.test', ...headers };
     const response = new EventEmitter() as any;
@@ -1368,20 +1369,18 @@ test('explicit bearer auth survives stale SSR refresh cookies and invalid cookie
       }),
       client: { auth: { getUser: async () => ({ data: { user: { id: 'u1' } }, error: null }) } }
     });
-    assert.equal(await requireUserId(requestEvent({ authorization: 'Bearer current-token' }), {
-      allowDemo: false
-    }), 'u1');
+    assert.equal(await requireUserId(requestEvent({ authorization: 'Bearer current-token' })), 'u1');
 
     setSupabaseServerAuthForTesting({
       user: { id: 'u1' },
       client: { auth: { getUser: async () => ({ data: { user: null }, error: new Error('invalid bearer') }) } }
     });
     await assert.rejects(
-      requireUserId(requestEvent({ authorization: 'Bearer invalid-token' }), { allowDemo: false }),
+      requireUserId(requestEvent({ authorization: 'Bearer invalid-token' })),
       (error: any) => error?.statusCode === 401
     );
     await assert.rejects(
-      requireUserId(requestEvent({ authorization: 'Basic malformed' }), { allowDemo: false }),
+      requireUserId(requestEvent({ authorization: 'Basic malformed' })),
       (error: any) => error?.statusCode === 401
     );
 
@@ -1393,7 +1392,18 @@ test('explicit bearer auth survives stale SSR refresh cookies and invalid cookie
     await assert.rejects(
       requireUserId(requestEvent({
         cookie: 'sb-project-auth-token=stale', origin: 'http://app.example.test'
-      }), { allowDemo: false }),
+      })),
+      (error: any) => error?.statusCode === 401
+    );
+
+    // Retired demo cookies, even validly shaped for the old fallback secret, carry no identity.
+    setSupabaseServerAuthForTesting(null);
+    const legacyPayload = Buffer.from(JSON.stringify({ uid: 'u1', issuedAt: 0, expiresAt: Date.now() + 60_000, version: 1 })).toString('base64url');
+    const legacySig = createHmac('sha256', 'dev-demo-secret').update(legacyPayload).digest('base64url');
+    await assert.rejects(
+      requireUserId(requestEvent({
+        cookie: `tracker-demo-session=${legacyPayload}.${legacySig}; tracker-demo-mode=${Date.now() + 60_000}`
+      }, 'GET')),
       (error: any) => error?.statusCode === 401
     );
   } finally {

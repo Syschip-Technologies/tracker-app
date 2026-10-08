@@ -18,7 +18,6 @@ export function useAccountData() {
   const user = useSupabaseUser();
   const config = useRuntimeConfig();
   const exportsUiEnabled = computed(() => String(config.public.accountExportUiEnabled) === 'true');
-  const { isDemoMode } = useDemoMode();
   const supabase = useSupabaseClient();
   const { resetAnalyticsUser } = useAnalytics();
   const nuxtState = useNuxtApp().payload.state as Record<string, unknown>;
@@ -48,7 +47,7 @@ export function useAccountData() {
   const { data, pending, refresh, error: statusError } = useAsyncData<ExportResponse>(
     `account-data-export-status:${accountId.value || 'anonymous'}`,
     async () => {
-      if (!exportsUiEnabled.value || isDemoMode.value) return { export: null, availableExport: null };
+      if (!exportsUiEnabled.value) return { export: null, availableExport: null };
       const owner = accountId.value;
       if (!owner) return { export: null, availableExport: null };
       const result = await api.fetchApi<ExportResponse>('/api/account/exports');
@@ -79,11 +78,11 @@ export function useAccountData() {
     deletionRequestKey.value = null;
     data.value = { export: null, availableExport: null };
     statusHasSettled.value = false;
-    if (exportsUiEnabled.value && accountId.value && !isDemoMode.value) void refresh();
+    if (exportsUiEnabled.value && accountId.value) void refresh();
   });
 
   const requestExport = async () => {
-    if (!exportsUiEnabled.value || busy.value || isDemoMode.value) return;
+    if (!exportsUiEnabled.value || busy.value) return;
     const operation = operationContext();
     if (!operation.owner) return;
     activeOperation.value = 'request-export'; error.value = null;
@@ -149,7 +148,7 @@ export function useAccountData() {
   };
 
   const startDeletionVerification = async () => {
-    if (busy.value || isDemoMode.value) return;
+    if (busy.value) return;
     const operation = operationContext();
     if (!operation.owner) return;
     activeOperation.value = 'request-deletion-code'; error.value = null; deletionProof.value = null;

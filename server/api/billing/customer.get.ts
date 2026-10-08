@@ -4,7 +4,7 @@ import { getBillingConfig } from '~~/server/utils/billingConfig';
 
 export default defineEventHandler(async (event) => {
   disableCache(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   const [customer, entitlement] = await Promise.all([
     getOrCreateBillingCustomer(userId),
     getBillingEntitlement(userId)

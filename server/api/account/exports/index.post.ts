@@ -8,7 +8,7 @@ import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   await enforceBurstRateLimit(event, 'account', `export:${userId}`);
   disableCache(event);
   const flags = await getAccountDataFeatureFlags(event);

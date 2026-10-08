@@ -15,7 +15,7 @@ const UpdateSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   const id = getRouterParam(event, 'id');
   if (!id) {
     throw createError({ statusCode: 400, statusMessage: 'Missing schedule id' });

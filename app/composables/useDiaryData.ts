@@ -47,7 +47,6 @@ export function useJournalData() {
   const appApi = useAppApi();
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
-  const { isDemoMode } = useDemoMode();
   const { journalTags, setJournalTags } = useUserPreferences();
 
   const authUserId = computed<string | null>(() => {
@@ -198,7 +197,7 @@ export function useJournalData() {
   };
 
   const readPersisted = (uid: string | null): JournalSnapshot | null => {
-    if (!isClient || isDemoMode.value) return null;
+    if (!isClient) return null;
     if (!uid) return null;
 
     const isValidSnapshot = (value: JournalSnapshot | null): value is JournalSnapshot => Boolean(
@@ -254,7 +253,7 @@ export function useJournalData() {
   };
 
   const persist = () => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
     if (dataOwnerUid.value && dataOwnerUid.value !== uid) return;
@@ -302,7 +301,7 @@ export function useJournalData() {
     dataOwnerUid.value = null;
     lastUnauthorizedAt.value = null;
     hydratedForUid.value = null;
-    if (isClient && !isDemoMode.value) {
+    if (isClient) {
       const uid = uidOverride ?? authUserId.value ?? lastAuthUid.value;
       try {
         if (uid) {
@@ -327,7 +326,7 @@ export function useJournalData() {
   };
 
   const hydrateFromStorage = (uid: string) => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     if (hydratedForUid.value === uid) return;
 
     hydratedForUid.value = uid;
@@ -399,18 +398,6 @@ export function useJournalData() {
   }
 
   const loadMeta = async (opts: { force?: boolean } = {}) => {
-    if (isDemoMode.value) {
-      // Demo-mode writes are overlayed client-side; we derive year options from loaded data.
-      const years = new Set<number>();
-      for (const day of data.value.days) {
-        const [yStr = '0'] = day.date.split('-');
-        const y = Number.parseInt(yStr, 10);
-        if (!Number.isNaN(y)) years.add(y);
-      }
-      meta.value = { earliestDate: null, yearsWithEntries: Array.from(years).sort((a, b) => a - b) };
-      return;
-    }
-
     if (!opts.force && meta.value.yearsWithEntries.length > 0) {
       return;
     }
@@ -571,8 +558,7 @@ export function useJournalData() {
     // Do not hard-block on client auth hydration. Server cookies may already be
     // valid even when `useSupabaseUser()` is momentarily null after refresh.
     if (
-      !isDemoMode.value
-      && !opts.force
+      !opts.force
       && !user.value
       && !lastAuthUid.value
       && lastUnauthorizedAt.value

@@ -11,7 +11,7 @@ import { localDateKey, reminderOutboxPayloadSchema } from '~~/lib/domain/reminde
 const bodySchema = z.object({ event: z.enum(['received', 'opened']) })
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false })
+  const userId = await requireUserId(event)
   const id = getRouterParam(event, 'id')
   const body = bodySchema.parse(await readBody(event))
   const now = new Date().toISOString()

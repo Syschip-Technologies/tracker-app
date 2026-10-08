@@ -2,7 +2,7 @@ import { requireUserId, disableCache } from '~~/server/utils/auth';
 import { accountExportStream } from '~~/server/db/repositories/accountExport';
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   disableCache(event);
   const exportedAt = new Date().toISOString();
   return new Response(accountExportStream(userId, exportedAt), { headers: {

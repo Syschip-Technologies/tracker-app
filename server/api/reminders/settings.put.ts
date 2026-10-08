@@ -11,7 +11,7 @@ const UpdateSchema = z.object({
 }).refine((value) => Object.keys(value).length > 0, 'At least one setting is required.');
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   const settings = await updateReminderAccountSettings(userId, UpdateSchema.parse(await readBody(event)));
   disableCache(event);
   return { settings };

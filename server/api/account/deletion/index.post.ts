@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
   // Final retries are the sole authenticated endpoint allowed through the
   // deleting gate so a lost acceptance response can be reconciled by key.
-  const userId = await requireUserId(event, { allowDemo: false, allowDeleting: true });
+  const userId = await requireUserId(event, { allowDeleting: true });
   disableCache(event);
   const requestKey = String(getHeader(event, 'idempotency-key') || '').trim();
   if (!/^[A-Za-z0-9:_-]{12,128}$/.test(requestKey)) {

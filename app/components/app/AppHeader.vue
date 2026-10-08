@@ -10,8 +10,6 @@ const sidebarWidth = sidebar.width;
 const setPinned = sidebar.setPinned;
 const { theme, setTheme } = useUserPreferences();
 const { signOut, signingOut } = useSignOut();
-const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
-const menuSigningOut = computed(() => (isDemoMode.value ? exitingDemo.value : signingOut.value));
 const today = useTodayDateParts();
 const {
   year,
@@ -257,17 +255,7 @@ const openOptionsModal = () => {
 };
 const handleSignOut = async () => {
   menuOpen.value = false;
-  if (isDemoMode.value) {
-    await exitDemo();
-  } else {
-    await signOut();
-  }
-};
-
-const handleExitDemoButton = async () => {
-  if (isDemoMode.value) {
-    await exitDemo();
-  }
+  await signOut();
 };
 
 const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
@@ -406,16 +394,6 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div class="col-start-3 flex items-center justify-self-end gap-2">
-        <AppButton
-          v-if="isDemoMode"
-          size="sm"
-          icon="i-lucide-flask-conical"
-          :loading="exitingDemo"
-          @click="handleExitDemoButton"
-        >
-          Exit Demo
-        </AppButton>
-
         <UButton
           v-if="currentView === 'story'"
           variant="ghost"
@@ -475,8 +453,7 @@ const journalControlsStyle = computed(() => ({
                 <span class="text-sm font-medium">Settings</span>
               </UButton>
               <UButton
-                v-if="!isDemoMode"
-                :loading="menuSigningOut"
+                :loading="signingOut"
                 color="error"
                 variant="ghost"
                 class="w-full justify-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-error/10"

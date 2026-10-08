@@ -6,7 +6,7 @@ import { z } from 'zod'
 const bodySchema = z.object({ surface: z.enum(['today', 'other']).default('other') })
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false })
+  const userId = await requireUserId(event)
   const body = bodySchema.parse(await readBody(event).catch(() => ({})))
   const result = await recordRetentionActivity(userId, {
     foreground: true,

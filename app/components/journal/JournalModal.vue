@@ -2947,7 +2947,7 @@ onBeforeUnmount(() => {
                   {{ isReadonlyExample
                     ? 'Example media is read-only.'
                     : !authUserId
-                      ? 'Uploads are disabled in demo mode.'
+                      ? 'Sign in to upload media.'
                       : mediaItemLimitMessage('journal entry') }}
                 </div>
 

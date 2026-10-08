@@ -6,7 +6,7 @@ import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   await enforceBurstRateLimit(event, 'ai', userId);
   disableCache(event);
   if (!getStoryIngestionConfig(event).enabled) {
