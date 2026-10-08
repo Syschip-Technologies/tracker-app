@@ -84,8 +84,15 @@ The standalone `~/.local/bin/tcodex` points to an installed copy under
 `tcodex resume` and `tcodex resume --last` resolve this directory's existing
 session across providers. Explicit IDs and picker/search options remain supported.
 Plain `codex` still uses native configuration/authentication; use `tcodex` for
-TeamClaude routing outside slot commands. Refresh the three installed files when
-updating the wrapper implementation.
+TeamClaude routing outside slot commands.
+The standalone `~/.local/bin/tclaude` similarly points to
+`~/.local/share/codex-router/tclaude` and uses the same installed helper. Run
+`tclaude` from any repository for a new Claude conversation, `tclaude --continue`
+for Claude's latest conversation in that directory, or `tclaude --resume` for
+Claude's session picker. Arguments are passed through unchanged; these standalone
+Claude commands use Claude's native session selection, not the slot launcher's
+branch-aware selection. Neither global wrapper depends on this checkout.
+Refresh the installed wrappers/helper when updating their implementation.
 Remove any older `tcodex` shell function with `unset -f tcodex` in existing
 shells; shell functions take precedence over executables.
 
