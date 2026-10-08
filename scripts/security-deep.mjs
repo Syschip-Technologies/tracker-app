@@ -133,7 +133,7 @@ async function launchScan(command, args, env, hours) {
     if (interrupted) return;
     interrupted = true;
     try { process.kill(-child.pid, signal); } catch { return; }
-    killTimer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, 30_000);
+    killTimer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already exited */ } }, 30_000);
   };
   const onInterrupt = () => interrupt('SIGINT');
   const onTerminate = () => interrupt('SIGTERM');

@@ -102,7 +102,7 @@ after(() => {
   server.close();
   try {
     for (const pid of readFileSync(startedServerPids, 'utf8').trim().split('\n')) process.kill(Number(pid));
-  } catch {}
+  } catch { /* best-effort cleanup */ }
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -117,7 +117,7 @@ async function run(argv, env = {}, entry = join(repo, 'scripts/agent')) {
   child.stderr.on('data', data => { stderr += data; });
   const code = await new Promise((resolve, reject) => { child.on('error', reject); child.on('exit', resolve); });
   let launches = [];
-  try { launches = readFileSync(capture, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)); } catch {}
+  try { launches = readFileSync(capture, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)); } catch { /* skip non-JSON lines */ }
   return { code, stdout, stderr, launches };
 }
 
