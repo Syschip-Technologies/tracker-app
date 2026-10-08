@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Read-only Astra (Codex) advisor for the "Consult Astra" protocol in CLAUDE.md.
+#   astra ask [--effort E] <brief-file|->            start a consultation; prints ASTRA_SESSION=<id> and the reply
+#   astra reply <session-id> [--effort E] <file|->   follow-up in the same consultation (capped)
+set -euo pipefail
+
+REPO_ROOT="${REPO_ROOT:?REPO_ROOT required}"
+WORKDIR="${ASTRA_WORKDIR:-$REPO_ROOT}"
+OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
+STATE_DIR="$OPS_DIR/astra"
+MODEL="${ASTRA_MODEL:-gpt-6-astra}"
+EFFORT="${ASTRA_EFFORT:-high}"
+MAX_FOLLOWUPS="${ASTRA_MAX_FOLLOWUPS:-3}"
+TIMEOUT_SECS="${ASTRA_TIMEOUT_SECS:-900}"
+CODEX_BIN="$REPO_ROOT/scripts/tcodex"
+command -v node >/dev/null 2>&1 || CODEX_BIN="codex"
+
+die() { echo "astra: $*" >&2; exit 1; }
+usage() { sed -n '2,4p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+PREAMBLE='You are Astra, a senior engineering advisor consulted by another AI agent (Claude) working in this repository. Your job is to improve its decision, not to implement anything.
+- You are strictly read-only: never create, edit or delete files, and do not run builds, tests, dev servers or network calls. Read code and docs freely (rg, sed, cat, git log/show).
+- Verify claims against the code; cite file:line for every factual statement. Say plainly when something is unverified.
+- Be direct and independent: challenge the framing, point out missed risks or simpler options, and disagree when warranted.
+- Answer in this shape: Recommendation (with confidence high/medium/low) -> Key reasons -> Risks/unknowns -> Answers to each specific question. Keep it under ~400 words unless the brief asks otherwise.
+
+--- BRIEF FROM CLAUDE ---
+'
+
+read_input() {
+  local src="${1:-}"
+  [[ -n "$src" ]] || die "missing brief (file path or - for stdin)"
+  if [[ "$src" == "-" ]]; then cat; else [[ -f "$src" ]] || die "no such file: $src"; cat "$src"; fi
+}
+
+run_codex() {
+  # $1=log file, $2=last-message file, remaining = codex exec args (prompt read from stdin)
+  local log="$1" out="$2"; shift 2
+  local rc=0
+  timeout "$TIMEOUT_SECS" "$CODEX_BIN" exec "$@" \
+    -m "$MODEL" \
+    -c model_reasoning_effort="\"$EFFORT\"" \
+    -c sandbox_mode='"read-only"' \
+    -c approval_policy='"never"' \
+    -o "$out" - >>"$log" 2>&1 || rc=$?
+  if [[ $rc -ne 0 || ! -s "$out" ]]; then
+    echo "astra: codex failed (exit $rc); last log lines:" >&2
+    grep -v 'ERROR rmcp' "$log" | tail -15 >&2
+    exit 1
+  fi
+}
+
+parse_effort() {
+  ARGS=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --effort) EFFORT="${2:?--effort needs a value}"; shift 2 ;;
+      -h|--help) usage ;;
+      *) ARGS+=("$1"); shift ;;
+    esac
+  done
+}
+
+mkdir -p "$STATE_DIR"
+sub="${1:-}"; shift || true
+case "$sub" in
+  ask)
+    parse_effort "$@"; set -- "${ARGS[@]}"
+    brief="$(read_input "${1:-}")"
+    tmp_log="$(mktemp "$STATE_DIR/new.XXXXXX.log")"
+    tmp_out="$(mktemp "$STATE_DIR/new.XXXXXX.md")"
+    printf '%s%s\n' "$PREAMBLE" "$brief" | run_codex "$tmp_log" "$tmp_out" -C "$WORKDIR"
+    sid="$(grep -m1 -oE 'session id: [0-9a-f-]+' "$tmp_log" | awk '{print $3}')"
+    [[ -n "$sid" ]] || die "could not determine session id (see $tmp_log)"
+    mv "$tmp_log" "$STATE_DIR/$sid.log"
+    echo 0 >"$STATE_DIR/$sid.followups"
+    echo "ASTRA_SESSION=$sid"
+    echo
+    cat "$tmp_out"; rm -f "$tmp_out"
+    ;;
+  reply)
+    sid="${1:-}"; shift || true
+    [[ "$sid" =~ ^[0-9a-f-]{36}$ ]] || die "usage: astra reply <session-id> [--effort E] <file|->"
+    [[ -f "$STATE_DIR/$sid.followups" ]] || die "unknown session: $sid"
+    count="$(cat "$STATE_DIR/$sid.followups")"
+    (( count < MAX_FOLLOWUPS )) || die "follow-up limit ($MAX_FOLLOWUPS) reached for $sid; conclude or start a new consultation"
+    parse_effort "$@"; set -- "${ARGS[@]}"
+    msg="$(read_input "${1:-}")"
+    tmp_out="$(mktemp "$STATE_DIR/$sid.XXXXXX.md")"
+    printf '%s\n' "$msg" | (cd "$WORKDIR" && run_codex "$STATE_DIR/$sid.log" "$tmp_out" resume "$sid")
+    echo $((count + 1)) >"$STATE_DIR/$sid.followups"
+    echo "ASTRA_SESSION=$sid (follow-up $((count + 1))/$MAX_FOLLOWUPS)"
+    echo
+    cat "$tmp_out"; rm -f "$tmp_out"
+    ;;
+  ""|-h|--help) usage ;;
+  *) die "unknown subcommand: $sub" ;;
+esac

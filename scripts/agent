@@ -446,6 +446,8 @@ Usage:
   ./scripts/agent pw-auth --status [root|w1..w6|all]
   ./scripts/agent pw-install [chromium|firefox|webkit]
   ./scripts/agent status
+  ./scripts/agent astra ask [--effort E] <brief-file|->
+  ./scripts/agent astra reply <session-id> [--effort E] <file|->
 
 Worker modes:
   Standard is the default. Add --goal for a long-running ticket with clear,
@@ -2182,6 +2184,11 @@ cmd_pw_open() {
   REPO_ROOT="$REPO_ROOT" bash "$SCRIPT_ROOT/scripts/pw-open" "$@"
 }
 
+cmd_astra() {
+  # Astra reads the checkout that invoked this script (root or slot).
+  REPO_ROOT="$REPO_ROOT" OPS_DIR="$OPS_DIR" ASTRA_WORKDIR="$SCRIPT_ROOT" bash "$SCRIPT_ROOT/scripts/astra" "$@"
+}
+
 cmd_pw() {
   need playwright-cli
   local target="${1:-}"
@@ -2269,6 +2276,7 @@ case "$cmd" in
   pr) cmd_pr "$@" ;;
   pw-open) cmd_pw_open "$@" ;;
   pw) cmd_pw "$@" ;;
+  astra) cmd_astra "$@" ;;
   pw-close) cmd_pw_close "$@" ;;
   pw-login) cmd_pw_login "$@" ;;
   pw-reset) cmd_pw_reset "$@" ;;
