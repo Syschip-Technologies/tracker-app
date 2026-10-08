@@ -386,6 +386,11 @@ const phaseModalSubmitError = ref<string | null>(null);
 const phaseModalMediaProgress = ref<MediaUploadProgress | null>(null);
 
 const eventModalOpen = ref(false);
+// Editors mount (and download) on first open, then stay mounted for close animations.
+const phaseModalMounted = ref(false);
+const eventModalMounted = ref(false);
+watch(phaseModalOpen, (open) => { if (open) phaseModalMounted.value = true; }, { immediate: true });
+watch(eventModalOpen, (open) => { if (open) eventModalMounted.value = true; }, { immediate: true });
 const eventModalMode = ref<'create' | 'edit'>('create');
 const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
@@ -1344,7 +1349,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         </div>
       </Transition>
 
-      <PhaseModal
+      <LazyPhaseModal
+        v-if="phaseModalMounted"
         v-model:open="phaseModalOpen"
         :mode="phaseModalMode"
         :phase="editingPhase"
@@ -1365,7 +1371,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         @clear-media-progress="phaseModalMediaProgress = null"
       />
 
-      <EventModal
+      <LazyEventModal
+        v-if="eventModalMounted"
         v-model:open="eventModalOpen"
         :mode="eventModalMode"
         :event="editingEvent"

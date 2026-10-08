@@ -1258,7 +1258,7 @@ const handleHabitDayClosed = () => {
       </div>
 
       <ClientOnly>
-  <HabitDayModal
+  <LazyHabitDayModal
     v-model:open="habitDayModalOpen"
     :date="habitDayModalDate"
     :habit="habitDayModalHabit"

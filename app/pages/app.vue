@@ -26,13 +26,13 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
   <div class="contents">
     <template v-if="canRenderApp">
       <NuxtPage />
-      <PaywallModal
+      <LazyPaywallModal
         v-if="!contextualPaywall.stage.value"
         v-model:open="acquisition.open.value"
         trigger="acquisition"
         @close="acquisition.dismiss"
       />
-      <LimitReachedModal
+      <LazyLimitReachedModal
         :open="contextualPaywall.open.value"
         :unavailable="contextualPaywall.stage.value === 'unavailable'"
         :context="contextualPaywall.context.value"
@@ -42,7 +42,7 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
         @retry="contextualPaywall.retry"
         @after:leave="contextualPaywall.afterLeave('limit')"
       />
-      <PaywallModal
+      <LazyPaywallModal
         :open="contextualPaywall.stage.value === 'details'"
         :reason="contextualPaywall.reason.value"
         :context="contextualPaywall.context.value"

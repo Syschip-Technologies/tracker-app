@@ -440,6 +440,7 @@ watch(sidebarWidth, () => {
 	                    aria-label="Select day to edit"
 	                  />
                   <AppButton
+                    aria-label="Go to date"
                     icon="i-lucide-arrow-right"
                     class="w-full justify-center rounded-full"
                     size="xs"
@@ -660,7 +661,7 @@ watch(sidebarWidth, () => {
     </Transition>
   </div>
 
-  <JournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
+  <LazyJournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
 </template>
 
 <style src="./sidebar-shell.css"></style>

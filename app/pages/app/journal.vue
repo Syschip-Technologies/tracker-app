@@ -1425,7 +1425,7 @@ const handleModalMediaCountChange = (payload: {
       </div>
 
       <!-- Journal Entry Modal -->
-      <JournalModal
+      <LazyJournalModal
         v-model:is-open="modalOpen"
         :date-key="selectedEntry || today"
         :entry="modalEntry"
@@ -1440,7 +1440,7 @@ const handleModalMediaCountChange = (payload: {
       />
       </template>
 
-      <MobileJournalEntryModal
+      <LazyMobileJournalEntryModal
         v-if="useMobileShell"
         ref="mobileEntryModal"
         :open="mobileEntryOpen"

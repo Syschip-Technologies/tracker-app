@@ -2,7 +2,7 @@
 
 Type: ui+api
 Created: 2026-09-13
-Status: Ready for implementation
+Status: Implemented and landed (2026-09-14); baseline in `docs/production-security-review.md`. Live provider/edge qualification remains with T0035.
 
 ## Objective and user summary
 

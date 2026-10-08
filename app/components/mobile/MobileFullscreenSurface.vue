@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { StyleValue } from 'vue'
+import { FocusScope } from 'reka-ui'
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
@@ -40,6 +41,14 @@ const handleNativeBack = () => {
 
 useMobileOverlayBack(open, handleNativeBack)
 useFullscreenViewportLock(open)
+
+// Modal semantics: focus moves to the surface itself (never auto-focusing an
+// input, which would raise the keyboard), stays inside it, and returns on close.
+const surface = ref<HTMLElement | null>(null)
+const focusSurface = (event: Event) => {
+  event.preventDefault()
+  surface.value?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -52,9 +61,13 @@ useFullscreenViewportLock(open)
       @after-enter="emit('after:enter')"
       @after-leave="emit('after:leave')"
     >
+      <FocusScope v-if="open" as-child trapped loop @mount-auto-focus="focusSurface">
       <section
-        v-if="open"
-        class="fixed inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
+        ref="surface"
+        role="dialog"
+        aria-modal="true"
+        tabindex="-1"
+        class="fixed inset-0 outline-none h-dvh max-h-dvh w-full min-w-0 max-w-full overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
         :class="props.layer === 'billing' ? 'z-[130]' : props.layer === 'raised' ? 'z-[70]' : 'z-[50]'"
         :aria-label="accessibleTitle"
       >
@@ -105,6 +118,7 @@ useFullscreenViewportLock(open)
           </div>
         </div>
       </section>
+      </FocusScope>
     </Transition>
   </Teleport>
 </template>
