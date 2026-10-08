@@ -1,7 +1,7 @@
 # Legal launch plan and factual inventory
 
 Status: internal planning record, not a published policy or legal sign-off.
-Reviewed: 2026-10-08. Repository findings below do not verify live vendor settings.
+Reviewed: 2026-10-07. Repository findings below do not verify live vendor settings.
 
 ## Confirmed product decisions
 
@@ -57,14 +57,6 @@ On-device storage also needs disclosure: essential sessions/preferences, consent
 6. Address omission, legal identity/CIN, billing/refund details, applicable processing grounds, transfer safeguards, actual provider retention and a monitored rights-request process are unresolved launch dependencies.
 
 Do not silently change these product flows as part of drafting. Make the legal text and necessary implementation changes together after the decisions and review are settled.
-
-## PayGlocal follow-up — 2026-10-08
-
-- **Confirmed mismatch:** T0034 still mandates Paddle, and `app/utils/billingSdk.ts` implements a Paddle/RevenueCat web purchase and management path. PayGlocal is the intended provider, not an active integration. Revise T0034's web-provider requirements before implementing that work; preserve native Apple/Google billing. Do not assume PayGlocal has the same RevenueCat integration, renewal, cancellation or recovery APIs.
-- **Public offer mismatch:** `/pricing` still advertises Plus, Lifetime, $5/$50 pricing, first-purchase seven-day refunds, student discounts and restricted Free journal editing. These conflict with the Free/Pro implementation and cannot be treated as approved commercial terms. Align pricing, checkout disclosures and Terms together before payment-provider submission.
-- **Owner decisions needed for drafting:** confirm exact registered company name/CIN and that `operator-10@example.invalid` is monitored; choose the web refund policy. Proposed policy for approval: cancellation stops the next renewal, paid access lasts through the current period, and first web purchases have a seven-day refund request window, with mandatory consumer rights preserved. This proposal is not yet approved or published; treatment of trials, renewals and refund-related entitlement revocation must be explicit.
-- **PayGlocal evidence needed:** obtain the onboarding website checklist and confirm the contracted seller/payment role, recurring-payment support for launch markets/currencies, refund execution/settlement timing, and required contact/address disclosures. Add separate cancellation/refund, contact or digital-delivery URLs only if required; do not invent physical shipping promises for this digital service.
-- **Implementation pending:** replace placeholder Terms and privacy summary; add public privacy choices and Service providers pages; align signup acknowledgment and policy links; add the named Gemini disclosure/affirmative permission before data transfer. Provider retention/regions and the address-disclosure question remain open from the inventory above.
 
 ## Drafting rules
 
