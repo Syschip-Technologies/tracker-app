@@ -117,7 +117,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Authoritative Drizzle schema: `server/db/schema.ts`
 - Database binding/client: `server/db/client.ts`
-- Migrations: `server/db/migrations/`
+- Migrations: `server/db/migrations/`; remote apply/status via `scripts/db-migrate.mjs` (`_hub_migrations` ledger)
 - Repository methods own database access; API handlers own HTTP validation, authorization, and response contracts.
 - Cross-feature snapshot import/export: `server/api/app-data/`, `server/db/repositories/appData.ts`
 

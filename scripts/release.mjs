@@ -47,7 +47,7 @@ function build(environment) {
   try {
     const revision = git(['rev-parse', 'HEAD']);
     run(process.execPath, ['--max-old-space-size=3072', 'node_modules/nuxt/bin/nuxt.mjs', 'build', '--dotenv', emptyEnv],
-      buildEnvironment(process.env, config, revision));
+      buildEnvironment(process.env, config, revision, environment));
   } finally { rmSync(temporary, { recursive: true, force: true }); }
 }
 
