@@ -143,7 +143,8 @@ Production still needs its actual Sentry configuration/alerts and provider secre
 these cannot be certified from the repository.
 
 The current preview database has migration effects through `0044` but no reliable
-`d1_migrations` ledger. Inspect actual schema and history before applying **only
+`d1_migrations` ledger (`0046` demo-data cleanup was also executed directly on
+2026-10-08). Inspect actual schema and history before applying **only
 missing** migrations; never blindly run `wrangler d1 migrations apply` or a reset.
 Follow [notification-retention-runbook.md](./notification-retention-runbook.md) for
 `0043`/`0044`, including drain/backup/destructive-change requirements, and
