@@ -10,7 +10,7 @@ import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
-  const userId = await requireUserId(event);
+  const userId = await requireUserId(event, { strictSession: true });
   await enforceBurstRateLimit(event, 'account', `deletion:${userId}`);
   disableCache(event);
   if (!(await getAccountDataFeatureFlags(event)).deletionAcceptanceEnabled) {

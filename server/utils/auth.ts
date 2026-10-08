@@ -48,11 +48,24 @@ function getBearerToken(event: H3Event): string | null {
   return token;
 }
 
-async function getValidatedBearerUserId(event: H3Event): Promise<string | null> {
+/** Verifies the bearer locally against Supabase's cached JWKS (asymmetric keys);
+ * symmetric-key projects fall back to a provider round trip inside getClaims.
+ * Local verification accepts a revoked-but-unexpired token until expiry; account
+ * deletion is still enforced by the lifecycle check, and `strictSession` callers
+ * always confirm the session with the provider. */
+async function getValidatedBearerUserId(event: H3Event, strictSession = false): Promise<string | null> {
   const token = getBearerToken(event);
   if (!token) return null;
 
   const supabase = await serverSupabaseClient(event);
+  if (!strictSession && typeof supabase.auth.getClaims === 'function') {
+    const { data, error } = await supabase.auth.getClaims(token);
+    const sub = data?.claims?.sub;
+    if (error || typeof sub !== 'string' || !sub || data?.claims?.role !== 'authenticated') {
+      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
+    }
+    return sub;
+  }
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user?.id) {
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
@@ -61,16 +74,22 @@ async function getValidatedBearerUserId(event: H3Event): Promise<string | null> 
   return data.user.id;
 }
 
-export async function requireUserId(event: H3Event, options: { allowDeleting?: boolean } = {}) {
+export async function requireUserId(event: H3Event, options: { allowDeleting?: boolean; strictSession?: boolean } = {}) {
   disableCache(event);
 
   // Explicit bearer authority must not be blocked by a stale ambient SSR cookie.
   // This also avoids refresh-token rotation races for client-triggered API calls.
-  const bearerUserId = await getValidatedBearerUserId(event);
+  const bearerUserId = await getValidatedBearerUserId(event, options.strictSession);
   if (bearerUserId) {
     disableCache(event);
     if (!options.allowDeleting) {
-      await requireActiveAccountLifecycle(bearerUserId, async () => true);
+      // A missing lifecycle row (first request, or a retired deletion tombstone)
+      // must be confirmed with the provider, not inferred from a local signature.
+      await requireActiveAccountLifecycle(bearerUserId, async () => {
+        const supabase = await serverSupabaseClient(event);
+        const { data, error } = await supabase.auth.getUser(getBearerToken(event) ?? undefined);
+        return !error && data.user?.id === bearerUserId;
+      });
     }
     return bearerUserId;
   }

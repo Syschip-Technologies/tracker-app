@@ -13,8 +13,7 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
 const IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|webp)$/i;
 const HEIC_NATIVE_CONVERSION_TIMEOUT_MS = 8000;
-const HEIC_LIBHEIF_CONVERSION_TIMEOUT_MS = 25000;
-const HEIC_LIBRARY_CONVERSION_TIMEOUT_MS = 12000;
+const HEIC_LIBRARY_CONVERSION_TIMEOUT_MS = 25000;
 const VIDEO_DECODE_TIMEOUT_MS = 12000;
 
 let imageDecoderGate: Promise<void> = Promise.resolve();
@@ -379,18 +378,6 @@ export async function convertHeicToJpeg(file: File) {
   return await withTimeout(convertHeicToJpegHeic2any(file), HEIC_LIBRARY_CONVERSION_TIMEOUT_MS, 'HEIC conversion');
 }
 
-export async function convertHeicToJpegViaLibheif(file: File) {
-  if (!import.meta.client) {
-    throw new Error('HEIC conversion is client-only');
-  }
-  const { decodeHeicToJpegWithLibheif } = await import('./libheif.client');
-  return await withTimeout(
-    decodeHeicToJpegWithLibheif(file),
-    HEIC_LIBHEIF_CONVERSION_TIMEOUT_MS,
-    'HEIC libheif conversion'
-  );
-}
-
 async function normalizeOriginalImageInternal(file: File) {
   const normalizedFile = normalizeImageFileType(file);
   if (isLikelyHeic(normalizedFile)) {
@@ -399,11 +386,6 @@ async function normalizeOriginalImageInternal(file: File) {
       return await withTimeout(convertToJpegViaCanvas(normalizedFile), HEIC_NATIVE_CONVERSION_TIMEOUT_MS, 'HEIC native decode');
     } catch (error) {
       failures.push(error instanceof Error ? error.message : 'native decode failed');
-    }
-    try {
-      return await convertHeicToJpegViaLibheif(normalizedFile);
-    } catch (error) {
-      failures.push(error instanceof Error ? error.message : 'libheif conversion failed');
     }
     try {
       return await convertHeicToJpeg(normalizedFile);

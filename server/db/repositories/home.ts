@@ -41,7 +41,8 @@ import {
   homeResurfacingSuppressions,
   homeResurfacingHistory,
   homeResurfacingSeen,
-  media
+  media,
+  storyEvents
 } from '../schema';
 
 const dayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -1146,9 +1147,13 @@ async function loadPastDaySources(
       sql`EXISTS (SELECT 1 FROM media_storage_objects preview
         WHERE preview.user_id=${media.userId} AND preview.media_id=${media.id}
           AND preview.role='preview' AND preview.status='stored')`,
-      options.sourceMonthDays ? inArray(dayMedia.dayDate, dayRows.map(row => row.date)) : undefined
+      // Same bounded month/day predicate as the day query; binding every matched
+      // date would exceed D1's parameter limit for long histories.
+      options.sourceMonthDays?.length
+        ? sql`substr(${dayMedia.dayDate}, 6, 5) IN (${sql.join(options.sourceMonthDays.map(value => sql`${value}`), sql`,`)})`
+        : undefined
     ))
-    .orderBy(asc(dayMedia.dayDate), asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
+    .orderBy(desc(dayMedia.dayDate), asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
     .limit(options.limit ? options.limit * HOME_RESURFACING_MAX_SOURCE_MEDIA : -1)
     .all() as Array<{
       dayDate: string;
@@ -2098,31 +2103,45 @@ async function selectResurfacingCard(
  * frozen selection and exclusions without loading dashboard cards or initializing
  * first-load preferences. Callers must never treat fetching as a view. */
 export async function fetchResurfacingCard(userId: string, forDate: string) {
-  const sourceMonthDays = [...new Set([0, -1, -2].flatMap(offset => resurfacingSourceMonthDays(addDays(forDate, offset))))];
-  const [dismissed, exclusions, daySources, events, phases, habitRows, recentSources] = await Promise.all([
+  const [dismissed, exclusions, habitRows] = await Promise.all([
     isResurfacingDismissedForDate(userId, forDate),
     readResurfacingExclusionKeys(userId),
+    listHabits(userId)
+  ]);
+  if (dismissed) return null;
+  return await selectBoundedResurfacingCard(userId, forDate, habitRows, exclusions);
+}
+
+/** Shared by Home and notifications so both freeze the same daily selection.
+ * Sources are bounded to month/days that can produce a supported lookback
+ * (including the two carry-forward days), never the whole account history. */
+async function selectBoundedResurfacingCard(userId: string, forDate: string, habitRows: Habit[], exclusions: Set<string>) {
+  const sourceMonthDays = [...new Set([0, -1, -2].flatMap(offset => resurfacingSourceMonthDays(addDays(forDate, offset))))];
+  const [daySources, events, phases, recentSources, entries] = await Promise.all([
     loadPastDaySources(userId, forDate, { sourceMonthDays, limit: 500 }),
     listEvents(userId, { sourceMonthDays, limit: 500 }),
     listPhases(userId, { sourceMonthDays, limit: 500 }),
-    listHabits(userId),
-    listRecentRetentionSourceIdentities(userId, addDays(forDate, -6))
+    listRecentRetentionSourceIdentities(userId, addDays(forDate, -6)),
+    listHabitEntriesBulk(userId, habitRows.map(habit => habit.id), {
+      to: forDate,
+      limit: NARROW_RESURFACING_MAX_HABIT_REPORTS + 1
+    })
   ]);
-  if (dismissed) return null;
-  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id), {
-    to: forDate,
-    limit: NARROW_RESURFACING_MAX_HABIT_REPORTS + 1
-  });
-  const boundedEntries = entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : entries;
-  const byHabit = boundedEntries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
+  const overflow = entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS;
+  const byHabit = (overflow ? [] : entries).reduce<Record<string, HabitEntry[]>>((result, entry) => {
     (result[entry.habitId] ||= []).push(entry);
     return result;
   }, {});
   return await selectResurfacingCard(
-    userId, forDate, daySources, events, phases,
-    entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : habitRows, byHabit, exclusions,
+    userId, forDate, daySources, events, phases, overflow ? [] : habitRows, byHabit, exclusions,
     { excludedSourceIdentities: recentSources }
   );
+}
+
+async function hasAnyStoryEvent(userId: string): Promise<boolean> {
+  const row = await getDb().select({ value: sql<number>`1` }).from(storyEvents)
+    .where(eq(storyEvents.userId, userId)).limit(1).get();
+  return !!row;
 }
 
 
@@ -2131,37 +2150,31 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
     : loadDate;
-  const [journal, phases, events, habits, daySources, preferences, resurfacingDismissed, resurfacingExclusions, recentSources] = await Promise.all([
+  const [journal, phases, habits, preferences, resurfacingDismissed, resurfacingExclusions] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
-    listEvents(userId),
     listHabits(userId),
-    loadPastDaySources(userId, forDate),
     fetchUserPreferences(userId),
     isResurfacingDismissedForDate(userId, forDate),
-    readResurfacingExclusionKeys(userId),
-    listRecentRetentionSourceIdentities(userId, addDays(forDate, -6))
+    readResurfacingExclusionKeys(userId)
   ]);
 
-  const habitIds = habits.map((habit) => habit.id);
-  const habitEntries = await listHabitEntriesBulk(userId, habitIds);
-  const entriesByHabitId = habitEntries.reduce<Record<string, HabitEntry[]>>((acc, entry) => {
-    acc[entry.habitId] ||= [];
-    acc[entry.habitId].push(entry);
+  // Streaks can span years, so the summary keeps full history, but only for
+  // active habits; archived history is never needed for the dashboard.
+  const activeHabits = habits.filter(habit => !habit.archivedAt);
+  const [activeEntries, resurfacing, hasJournalContent, hasStoryContent] = await Promise.all([
+    listHabitEntriesBulk(userId, activeHabits.map(habit => habit.id)),
+    resurfacingDismissed ? Promise.resolve(null) : selectBoundedResurfacingCard(userId, forDate, habits, resurfacingExclusions),
+    hasJournalCardContent(journal) ? Promise.resolve(true) : hasAnyJournalContent(userId),
+    phases.length > 0 ? Promise.resolve(true) : hasAnyStoryEvent(userId)
+  ]);
+  const entriesByHabitId = activeEntries.reduce<Record<string, HabitEntry[]>>((acc, entry) => {
+    (acc[entry.habitId] ||= []).push(entry);
     return acc;
   }, {});
-
-  const [activePhases, habitsSummary, resurfacing] = await Promise.all([
-    Promise.resolve(activePhasesForDate(phases, forDate)),
-    Promise.resolve(buildHomeHabitsSummary(habits, entriesByHabitId, forDate)),
-    resurfacingDismissed
-      ? Promise.resolve(null)
-      : selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId, resurfacingExclusions,
-          { excludedSourceIdentities: recentSources })
-  ]);
+  const activePhases = activePhasesForDate(phases, forDate);
+  const habitsSummary = buildHomeHabitsSummary(activeHabits, entriesByHabitId, forDate);
   const dismissed = preferences.prefs.examplesDismissed;
-  const hasJournalContent = hasJournalCardContent(journal) || await hasAnyJournalContent(userId);
-  const hasStoryContent = phases.length > 0 || events.length > 0;
   const hasHabitContent = habits.length > 0;
 
   return homePayloadSchema.parse({

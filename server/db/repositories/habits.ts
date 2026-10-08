@@ -3,7 +3,7 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb, executeD1Batch } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
-import { unwrapFirstRow, unwrapRows } from '../utils';
+import { D1_IN_LIST_CHUNK, selectInChunks, unwrapFirstRow, unwrapRows } from '../utils';
 import { invalidateAppDataCache } from './appData';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import {
@@ -573,13 +573,14 @@ export async function listHabitEntriesBulk(
 ) {
   if (!habitIds.length) return [];
   const db = getDb();
-  const rows = await db
+  const chunked = habitIds.length > D1_IN_LIST_CHUNK;
+  let rows = await selectInChunks(habitIds, chunk => db
     .select()
     .from(habitEntries)
     .where(
       and(
         eq(habitEntries.userId, userId),
-        inArray(habitEntries.habitId, habitIds),
+        inArray(habitEntries.habitId, chunk),
         opts.from ? gte(habitEntries.entryDate, opts.from) : undefined,
         opts.to ? lte(habitEntries.entryDate, opts.to) : undefined
       )
@@ -593,7 +594,14 @@ export async function listHabitEntriesBulk(
       desc(habitEntries.id)
     )
     .limit(opts.limit ?? -1)
-    .all() as HabitEntryRow[];
+    .all() as Promise<HabitEntryRow[]>);
+  if (chunked) {
+    // Re-apply the SQL order and limit across chunks.
+    const cmp = (a: unknown, b: unknown) => (String(a ?? '') < String(b ?? '') ? -1 : String(a ?? '') > String(b ?? '') ? 1 : 0);
+    rows.sort((a, b) => cmp(a.habitId, b.habitId) || cmp(b.entryDate, a.entryDate)
+      || cmp(b.updatedAt, a.updatedAt) || cmp(b.createdAt, a.createdAt) || cmp(b.id, a.id));
+    if (opts.limit != null && opts.limit >= 0) rows = rows.slice(0, opts.limit);
+  }
 
   // Deduplicate by (habitId, entryDate). The app treats a day as having a
   // single aggregated entry; older duplicates can exist due to previous bugs.
