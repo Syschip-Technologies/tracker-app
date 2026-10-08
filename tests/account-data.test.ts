@@ -686,9 +686,12 @@ test('installed workerd R2 accepts a fixed-length streamed multipart upload', ()
   const script = String.raw`
     const { createRequire } = require('node:module');
     const nestedRequire = createRequire(require.resolve('wrangler'));
-    const { Miniflare } = nestedRequire('miniflare');
+    const miniflare = nestedRequire('miniflare');
+    const { Miniflare } = miniflare;
+    // Miniflare 5 (Wrangler >= 4.118) takes a new options shape; convert the v4 one.
+    const toOptions = miniflare.convertV4MiniflareOptions ?? ((options) => options);
     (async () => {
-      const runtime = new Miniflare({
+      const runtime = new Miniflare(toOptions({
         modules: true,
         r2Buckets: ['BLOB'],
         script: 'export default { async fetch(request, env) {' +
@@ -705,7 +708,7 @@ test('installed workerd R2 accepts a fixed-length streamed multipart upload', ()
           'const object = await env.BLOB.get("smoke");' +
           'return new Response(object.body);' +
         '} }'
-      });
+      }));
       const response = await runtime.dispatchFetch('https://test.invalid');
       const bytes = new Uint8Array(await response.arrayBuffer());
       process.stdout.write(Buffer.from(bytes).toString('hex'));

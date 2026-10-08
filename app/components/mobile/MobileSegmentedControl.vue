@@ -9,7 +9,6 @@ type SegmentedItem = {
 const props = withDefaults(defineProps<{
   modelValue: T
   items: ReadonlyArray<SegmentedItem>
-  ariaLabel: string
   block?: boolean
   compact?: boolean
   kind?: 'choice' | 'tabs'
@@ -63,8 +62,8 @@ function itemRole() {
     ]"
     :style="equalTrackStyle"
     :role="props.kind === 'tabs' ? 'tablist' : 'radiogroup'"
-    :aria-label="props.ariaLabel"
   >
+    <!-- Callers pass `aria-label`; it falls through to this root group. -->
     <template v-for="item in props.items" :key="item.value">
       <div
         v-if="item.info"
