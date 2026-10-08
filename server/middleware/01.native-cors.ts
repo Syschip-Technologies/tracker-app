@@ -7,9 +7,9 @@ import {
   setResponseStatus
 } from 'h3'
 
+// Shipped Capacitor origins: iOS `capacitor://`, Android `https://` (default scheme).
 const NATIVE_API_ORIGINS = new Set([
   'capacitor://localhost',
-  'http://localhost',
   'https://localhost'
 ])
 

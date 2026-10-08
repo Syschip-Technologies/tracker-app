@@ -95,7 +95,7 @@ export async function requireUserId(event: H3Event, options: { allowDeleting?: b
   }
 
   const origin = getHeader(event, 'origin');
-  if (origin && ['capacitor://localhost', 'http://localhost', 'https://localhost'].includes(origin)
+  if (origin && ['capacitor://localhost', 'https://localhost'].includes(origin)
     && origin !== configuredWebOrigin(event)) {
     throw createError({ statusCode: 401, statusMessage: 'Bearer authorization required' });
   }
