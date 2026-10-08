@@ -19,6 +19,7 @@
     "release:config": "node scripts/release.mjs config",
     "release:check": "node scripts/release.mjs check",
     "release:verify": "node scripts/release.mjs verify",
+    "db:migrate": "node scripts/db-migrate.mjs",
     "postinstall": "node ./node_modules/nuxt/bin/nuxt.mjs prepare",
     "lint": "bash scripts/lint",
     "typecheck": "node ./node_modules/nuxt/bin/nuxt.mjs typecheck",

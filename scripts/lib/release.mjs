@@ -71,12 +71,31 @@ export function checkConfigs(prod, preview) {
     .some(key => prod.vars[key] === 'true') && prod.vars.NUXT_BILLING_ENABLED !== 'true') fail('payment providers require billing enabled');
 }
 
-export function buildEnvironment(source, config, revision) {
+// Public build inputs nuxt.config reads that Wrangler vars do not own. Each must
+// come from the target environment's build settings, never a stale dev shell.
+export const buildSuppliedInputs = ['SUPABASE_URL', 'SUPABASE_KEY', 'NUXT_PUBLIC_SENTRY_DSN',
+  'NUXT_PUBLIC_POSTHOG_KEY', 'NUXT_PUBLIC_POSTHOG_HOST', 'NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY',
+  'NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY', 'NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY',
+  'NUXT_PUBLIC_ANALYTICS_CAMPAIGNS', 'NUXT_PUBLIC_ANALYTICS_MEDIA', 'NUXT_PUBLIC_ANALYTICS_OFFERING_IDS',
+  'NUXT_PUBLIC_ANALYTICS_PRODUCT_IDS', 'NUXT_PUBLIC_ANALYTICS_REFERRER_MAP', 'NUXT_PUBLIC_ANALYTICS_SOURCES'];
+// Public values the release wrapper itself controls; shell copies are discarded.
+const wrapperOwnedPublic = ['NUXT_PUBLIC_APP_TARGET', 'NUXT_PUBLIC_MOBILE_API_ORIGIN',
+  'NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL', 'NUXT_PUBLIC_RELEASE'];
+
+export function buildEnvironment(source, config, revision, environment) {
+  const supplied = buildSuppliedInputs.filter(key => source[key] && !(key in (config.vars || {})));
+  if (supplied.length && source.RELEASE_BUILD_ENVIRONMENT !== environment) {
+    throw new Error(`Build inputs ${supplied.join(', ')} are set but RELEASE_BUILD_ENVIRONMENT is not '${environment}'. `
+      + 'Set it in the target environment\'s build settings (or a fresh shell) to confirm these values belong to that environment.');
+  }
+  const stray = Object.keys(source).filter(key => key.startsWith('NUXT_PUBLIC_')
+    && !buildSuppliedInputs.includes(key) && !wrapperOwnedPublic.includes(key) && !(key in (config.vars || {})));
+  if (stray.length) throw new Error(`Unrecognized public build settings would leak into the bundle: ${stray.join(', ')}. Unset them or own them in Wrangler vars.`);
   const env = Object.fromEntries(Object.entries(source).filter(([key]) =>
     ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'TZ', 'TMPDIR', 'TMP', 'TEMP', 'CI', 'XDG_CACHE_HOME',
-      'SUPABASE_URL', 'SUPABASE_KEY', 'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_DIST',
+      'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_DIST',
       'NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS', 'NUXT_WORKSPACE_DIR', 'JITI_FS_CACHE', 'JITI_CACHE'].includes(key)
-      || key.startsWith('LC_') || key.startsWith('NUXT_PUBLIC_')));
+      || key.startsWith('LC_') || supplied.includes(key)));
   // Source-controlled environment identity wins over the caller's dev shell.
   return { ...env, ...config.vars, NODE_ENV: 'production', NUXT_PUBLIC_APP_TARGET: 'web',
     NUXT_PUBLIC_MOBILE_API_ORIGIN: '', NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL: config.vars.NUXT_PUBLIC_WEB_ORIGIN,

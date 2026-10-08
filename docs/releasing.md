@@ -56,6 +56,11 @@ identified in review, including tests not included in these critical suites.
    server credentials belong in Worker secrets. Do not load local `.env` for a
    release build. The wrappers use an empty dotenv file, reviewed Wrangler vars,
    an environment allowlist and the committed revision for release identification.
+   Public inputs not owned by Wrangler vars (Supabase URL/key, Sentry DSN, PostHog,
+   RevenueCat public keys, analytics maps; see `buildSuppliedInputs` in
+   `scripts/lib/release.mjs`) are accepted only when `RELEASE_BUILD_ENVIRONMENT`
+   equals the build target (`production` or `preview`); set it per Workers Builds
+   environment. Any other `NUXT_PUBLIC_*` in the build environment blocks the build.
 5. Before first public launch, finish the full security/privacy audit, a full-history
    secret scan, preview journeys/capacity check, provider controls, and recovery
    rehearsal below. Store the baseline evidence privately and reference it in reviews.
@@ -142,10 +147,36 @@ native store submission. Do not claim readiness by hiding a required product flo
 Production still needs its actual Sentry configuration/alerts and provider secrets;
 these cannot be certified from the repository.
 
-The current preview database has migration effects through `0044` but no reliable
-`d1_migrations` ledger (`0046` demo-data cleanup was also executed directly on
-2026-10-08). Inspect actual schema and history before applying **only
-missing** migrations; never blindly run `wrangler d1 migrations apply` or a reset.
+### Database migrations
+
+Remote D1 migrations are tracked in NuxtHub's `_hub_migrations` ledger, keyed by
+filename **without** `.sql`. `wrangler d1 migrations apply` keys by filename *with*
+`.sql`, so it would treat every applied migration as pending and replay history:
+never run it (or a reset) against preview or production. Use the explicit runner:
+
+- `pnpm db:migrate <preview|production>`: read-only status, pending plan, and
+  ledger entries with no file in this checkout.
+- `pnpm db:migrate <env> --apply`: records a Time Travel bookmark, then applies
+  pending migrations in filename order. Each migration and its ledger row run in
+  one file, and the runner stops at the first failure. Production also requires
+  `--confirm-production`.
+- `--mark <name>` records a migration already executed by hand. Use it only after
+  verifying the migration's effects in the database.
+
+State on 2026-10-08: preview is reconciled through `0046` (`0043`, `0044` and
+`0046` were executed directly, then marked after verification). Preview's ledger
+also holds `0049_retire_custom_reminders`/`0050_single_checkin_schedule` from the
+unmerged `agent/T0031` branch; their reminder trigger/limit changes are live in
+preview but absent from dev source. Merge or supersede that work deliberately and
+don't reuse those names. `0027_story_record_revisions` is a historical name for
+`0033`. Production holds 2025 test data migrated only to `0006`. Before
+first launch, the owner decides between migrating it forward (42 pending) and
+recreating it empty. Either way, run the plan in a preview-identical rehearsal
+first, and apply schema before deploying the Worker that needs it.
+
+Local `pnpm dev` slots read/write the shared preview database. Do not run
+migrations from slot branches against preview; migrate preview only from dev.
+
 Follow [notification-retention-runbook.md](./notification-retention-runbook.md) for
 `0043`/`0044`, including drain/backup/destructive-change requirements, and
 [account-data-operations.md](./account-data-operations.md) for storage obligations.
