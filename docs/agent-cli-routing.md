@@ -96,12 +96,25 @@ Refresh the installed wrappers/helper when updating their implementation.
 Remove any older `tcodex` shell function with `unset -f tcodex` in existing
 shells; shell functions take precedence over executables.
 
-Each launch checks the proxy. If unavailable, it starts a detached headless
-server under a lifetime `flock` and waits up to about 15 seconds. Simultaneous
-tabs share that server. `./scripts/agent router` attaches its live quota monitor;
+Each launch checks the proxy. If unavailable and tmux is installed, it starts the
+full server TUI in a detached, persistent tmux session under a lifetime `flock`.
+Without tmux, ordinary agent launches retain the headless startup fallback.
+Startup waits up to about 15 seconds. Simultaneous tabs share that server.
+`./scripts/agent router --full` reveals the full TUI: `p` probes quotas and `g`
+opens settings. Detach with `Ctrl-b` then `d`, or close the terminal tab; `q`
+stops the server. The dedicated tmux socket is
+`~/.local/state/agent-router/teamclaude-tui.sock` (respecting `XDG_STATE_HOME`)
+and ignores personal tmux configuration. The Windows workspace launcher uses
+this full mode; agents can safely start first because they create the same TUI.
+If an older/external server already owns the port, full mode offers a one-time
+`restart` prompt. Wait for active requests to finish before confirming. It verifies
+the same-user TeamClaude PID and never kills an arbitrary listener; a supervised
+server that restarts itself is reported instead of entering a restart loop.
+Enter without `restart` opens the limited monitor and leaves the server running.
+`./scripts/agent router` attaches its live quota monitor;
 closing the monitor does not stop routing. Its smaller command set is intentional
 upstream behavior: `s` switches accounts, `R` reloads config, and `q` detaches.
-It cannot edit configuration. `./scripts/agent router --manage` opens the full
+It cannot edit configuration or manually probe quotas. `./scripts/agent router --manage` opens the full
 browser dashboard against the same running proxy (using the Windows browser
 when launched from WSL), without restarting it or interrupting requests.
 Startup logs live under

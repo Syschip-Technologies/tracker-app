@@ -74,9 +74,10 @@ if(args[0] === 'server') {
   const fs = require('node:fs');
   const config = JSON.parse(fs.readFileSync(process.env.TEAMROUTER_CONFIG, 'utf8'));
   fs.appendFileSync(process.env.TEST_SERVER_PIDS, process.pid+'\\n');
+  fs.writeFileSync(process.env.TEST_SERVER_PIDS+'.terminal', JSON.stringify({stdin:!!process.stdin.isTTY,stdout:!!process.stdout.isTTY,args}));
   require('node:http').createServer((req,res) => {
     res.setHeader('content-type','application/json');
-    res.end(JSON.stringify({server:{version:'test'},accounts:[]}));
+    res.end(JSON.stringify({server:{version:'test',pid:process.pid},accounts:[]}));
   }).listen(config.proxy.port, '127.0.0.1');
 } else if(['attach','dashboard'].includes(args[0])) {
   require('node:fs').appendFileSync(process.env.TEST_CAPTURE, JSON.stringify({cli:'teamclaude',args,config:process.env.TEAMROUTER_CONFIG})+'\\n');
@@ -194,6 +195,10 @@ test('router keeps monitoring separate from opt-in full management', async () =>
   const bad = await run(['router', '--unknown']);
   assert.notEqual(bad.code, 0);
   assert.equal(bad.launches.length, 0);
+  const full = await run(['router', '--full']);
+  assert.equal(full.code, 1);
+  assert.match(full.stderr, /requires an interactive terminal and tmux/);
+  assert.equal(full.launches.length, 0);
 });
 
 test('Claude resume supplies both instruction layers and enabled MCP definitions', async () => {
@@ -289,6 +294,19 @@ test('simultaneous tabs wait for a single automatically started proxy', async ()
     assert.doesNotMatch(r.stderr, /Launching codex directly/);
   }
   assert.equal(readFileSync(startedServerPids,'utf8').trim().split('\n').length, 1);
+  if (process.platform === 'linux') {
+    let tmuxAvailable = false;
+    try { execFileSync('tmux', ['-V'], {stdio:'ignore'}); tmuxAvailable = true; } catch { /* headless fallback */ }
+    if (tmuxAvailable) {
+      const terminal = JSON.parse(readFileSync(startedServerPids+'.terminal','utf8'));
+      assert.equal(terminal.stdin, true);
+      assert.equal(terminal.stdout, true);
+      assert.deepEqual(terminal.args, ['server']);
+      const panePid = execFileSync('tmux', ['-S', join(root,'state/agent-router/teamclaude-tui.sock'),
+        'display-message','-p','-t',`proxy-${newPort}:0.0`,'#{pane_pid}'], {encoding:'utf8'}).trim();
+      assert.equal(panePid, readFileSync(startedServerPids,'utf8').trim());
+    }
+  }
 });
 
 test('shell launchers parse', () => {

@@ -431,7 +431,7 @@ Usage:
   ./scripts/agent r <planner|w1..w6>
   ./scripts/agent resume-planner
   ./scripts/agent project <directory> [--new] [--codex|--claude]
-  ./scripts/agent router [--manage]
+  ./scripts/agent router [--full|--manage]
   ./scripts/agent security-deep <root|w1..w6> [--path PATH] [--dry-run]
   ./scripts/agent sync-config
   ./scripts/agent sync <w1..w6>
@@ -2067,8 +2067,9 @@ cmd_project() {
 cmd_router() {
   case "$*" in
     '') exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" dashboard ;;
+    --full) exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" full ;;
     --manage) exec node "$REPO_ROOT/scripts/teamclaude-client.mjs" manage ;;
-    *) die "Usage: ./scripts/agent router [--manage]" ;;
+    *) die "Usage: ./scripts/agent router [--full|--manage]" ;;
   esac
 }
 

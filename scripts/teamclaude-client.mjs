@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, openSync, closeSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, closeSync, readFileSync, statSync } from 'node:fs';
+import { createInterface } from 'node:readline/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
-const [client, ...args] = process.argv.slice(2);
-if (!['codex', 'claude', 'dashboard', 'manage', 'check'].includes(client)) {
-  console.error('Usage: teamclaude-client.mjs <codex|claude|dashboard|manage|check> [CLI arguments...]');
+const [requestedClient, ...args] = process.argv.slice(2);
+const restarting = requestedClient === 'full-once';
+const client = restarting ? 'full' : requestedClient;
+if (!['codex', 'claude', 'dashboard', 'full', 'manage', 'check'].includes(client)) {
+  console.error('Usage: teamclaude-client.mjs <codex|claude|dashboard|full|manage|check> [CLI arguments...]');
   process.exit(2);
 }
 
@@ -63,12 +66,24 @@ let config;
 let ready = false;
 let reason = '';
 let baseUrl;
+let serverPid;
+let session;
+const stateDir = join(process.env.XDG_STATE_HOME || join(homedir(), '.local/state'), 'agent-router');
+const tmuxSocket = join(stateDir, 'teamclaude-tui.sock');
+const hasTmux = spawnSync('tmux', ['-V'], { stdio: 'ignore' }).status === 0;
+
+function managedPanePid() {
+  if (!hasTmux || !session) return null;
+  const result = spawnSync('tmux', ['-S', tmuxSocket, 'display-message', '-p', '-t', `${session}:0.0`, '#{pane_pid}'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return result.status === 0 ? Number(result.stdout.trim()) : null;
+}
 
 async function healthy() {
   try {
     const response = await fetch(`${baseUrl}/teamclaude/status`, { signal: AbortSignal.timeout(1500) });
     if (!response.ok) return false;
     const status = await response.json();
+    serverPid = status.server?.pid;
     return Boolean(status.server && Array.isArray(status.accounts));
   } catch { return false; }
 }
@@ -78,17 +93,24 @@ try {
   const port = config.proxy?.port || 3456;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid port');
   baseUrl = `http://127.0.0.1:${port}`;
+  session = `proxy-${port}`;
   ready = await healthy();
   if (!ready) {
     // One proxy for every slot. A lifetime lock prevents simultaneous tabs from
     // starting competing servers. The dashboard can attach to this same server.
-    const stateDir = join(process.env.XDG_STATE_HOME || join(homedir(), '.local/state'), 'agent-router');
     mkdirSync(stateDir, { recursive: true, mode: 0o700 });
     const logPath = join(stateDir, `teamclaude-${port}.log`);
-    console.error(`[TeamClaude] Waiting for proxy on port ${port}; starting it if needed. Log: ${logPath}`);
+    console.error(`[TeamClaude] Waiting for proxy on port ${port}; starting it if needed.${hasTmux ? ' Full TUI runs in tmux.' : ` Log: ${logPath}`}`);
     const log = openSync(logPath, 'a', 0o600);
-    const child = spawn('flock', ['--nonblock', join(stateDir, `teamclaude-${port}.lock`),
-      'teamclaude', 'server', '--headless'], {
+    const lockPath = join(stateDir, `teamclaude-${port}.lock`);
+    // The named tmux session arbitrates simultaneous launches; flock also
+    // coordinates older headless launchers. --no-fork preserves the pane PID.
+    const command = hasTmux ? 'tmux' : 'flock';
+    const commandArgs = hasTmux
+      ? ['-S', tmuxSocket, '-f', '/dev/null', 'new-session', '-d', '-s', session, '-x', '160', '-y', '45',
+        'env', `TEAMROUTER_CONFIG=${configPath}`, `PATH=${process.env.PATH}`, 'flock', '--no-fork', '--nonblock', lockPath, 'teamclaude', 'server']
+      : ['--nonblock', lockPath, 'teamclaude', 'server', '--headless'];
+    const child = spawn(command, commandArgs, {
       detached: true, stdio: ['ignore', log, log],
       env: { ...process.env, TEAMROUTER_CONFIG: configPath },
     });
@@ -114,7 +136,7 @@ try {
 }
 
 if (!ready) {
-  if (['check', 'dashboard', 'manage'].includes(client)) {
+  if (['check', 'dashboard', 'full', 'manage'].includes(client)) {
     console.error(`[TeamClaude] ${reason}`);
     process.exit(1);
   }
@@ -125,6 +147,53 @@ if (!ready) {
 if (client === 'check') {
   console.log(`TeamClaude ready at ${baseUrl}`);
   process.exit(0);
+}
+if (client === 'full') {
+  if (!process.stdin.isTTY || !process.stdout.isTTY || !hasTmux) {
+    console.error('Full TeamClaude TUI requires an interactive terminal and tmux. Use router --manage for browser controls.');
+    process.exit(1);
+  }
+  if (managedPanePid() !== serverPid) {
+    if (restarting) {
+      console.error('Another server took over during restart. No further restart attempted; use router --manage or stop its service.');
+      process.exit(1);
+    }
+    console.error('An existing server owns this port outside the managed TUI. It cannot be converted in place.');
+    console.error('Restart interrupts active requests. Wait until agents are idle, then enter restart; Enter opens the limited monitor.');
+    const prompt = createInterface({ input: process.stdin, output: process.stdout });
+    let answer;
+    try { answer = await prompt.question('TeamClaude: '); } finally { prompt.close(); }
+    if (answer.trim() !== 'restart') run('teamclaude', ['attach'], { ...process.env, TEAMROUTER_CONFIG: configPath });
+    const oldPid = serverPid;
+    // Never kill an arbitrary port listener or a process that replaced it.
+    let verified = false;
+    try {
+      const cmdline = readFileSync(`/proc/${oldPid}/cmdline`, 'utf8').split('\0');
+      verified = Number.isInteger(oldPid) && oldPid > 1
+        && statSync(`/proc/${oldPid}`).uid === process.getuid()
+        && cmdline.some(arg => /(?:^|\/)teamclaude(?:\/|$)/.test(arg))
+        && cmdline.includes('server') && await healthy() && serverPid === oldPid;
+    } catch { /* fail closed */ }
+    if (!verified) {
+      console.error('Cannot verify the existing TeamClaude process. Stop it through its original terminal/service, then rerun router --full.');
+      process.exit(1);
+    }
+    process.kill(oldPid, 'SIGTERM');
+    const deadline = Date.now() + 10_000;
+    let exited = false;
+    while (Date.now() < deadline) {
+      try { process.kill(oldPid, 0); } catch (error) { if (error.code === 'ESRCH') { exited = true; break; } }
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    if (!exited || await healthy()) {
+      console.error('Server did not stop or was restarted by a supervisor. Stop its service first, then rerun router --full.');
+      process.exit(1);
+    }
+    // One retry through the shared startup path; never enter a restart loop.
+    run(process.execPath, [fileURLToPath(import.meta.url), 'full-once']);
+  }
+  console.error('Full TeamClaude TUI: p probes quotas, g edits settings. Detach with Ctrl-b then d; q stops the server.');
+  run('tmux', ['-S', tmuxSocket, 'attach-session', '-t', `=${session}`]);
 }
 if (client === 'dashboard') {
   console.error('[TeamClaude] Quota monitor: s switches accounts, R reloads config, q detaches. Full controls: ./scripts/agent router --manage');
