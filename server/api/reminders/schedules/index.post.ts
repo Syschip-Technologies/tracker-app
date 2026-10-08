@@ -16,7 +16,7 @@ const CreateSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   const body = await readBody(event);
   const parsed = CreateSchema.parse(body);
 

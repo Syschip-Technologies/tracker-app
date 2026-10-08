@@ -3,7 +3,7 @@ import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { captureServerAnalyticsEvent } from '~~/server/utils/analytics';
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   disableCache(event);
   const id = event.context.params?.id;
   if (!id) throw createError({ statusCode: 400, statusMessage: 'Missing draft id' });

@@ -79,7 +79,7 @@ export function assertTrustedMutationOrigin(event: H3Event) {
   throw createError({ statusCode: 403, statusMessage: 'Untrusted request origin' });
 }
 
-/** Public auth/demo mutations have no bearer identity yet, but native clients
+/** Public auth mutations have no bearer identity yet, but native clients
  * still need the same exact origin allowlist used by CORS. */
 export function assertTrustedPublicMutationOrigin(event: H3Event) {
   const method = String(event.node.req.method || 'GET').toUpperCase();

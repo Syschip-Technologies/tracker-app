@@ -1,6 +1,6 @@
 # Lean analytics measurement plan
 
-All product analytics is optional and defaults off. `lib/domain/analytics.ts` is the executable event/property authority: unknown event names, keys, enum values, unconfigured campaign/product codes, person properties, and private strings are discarded at capture, queue insertion, delivery, and PostHog `before_send`. Demo/dev/test environments do not belong in production cohorts. Essential billing, notification delivery, security, and account lifecycle state remain operational without analytics.
+All product analytics is optional and defaults off. `lib/domain/analytics.ts` is the executable event/property authority: unknown event names, keys, enum values, unconfigured campaign/product codes, person properties, and private strings are discarded at capture, queue insertion, delivery, and PostHog `before_send`. Dev/test environments do not belong in production cohorts. Essential billing, notification delivery, security, and account lifecycle state remain operational without analytics.
 
 The launch One Metric That Matters is **observed signup → activation_v1 within 168 hours**. **D30 qualifying-action retention** is its primary counter-metric. This is a learning hypothesis, not a benchmark, paywall rule, or proven causal predictor.
 
@@ -71,7 +71,7 @@ Every insight must show numerator, denominator, opt-in coverage, acquisition-unk
 
 ### 1. Visitor → signup
 
-- **Population:** consented non-demo `public_entry_viewed` with `surface` `landing` or `pricing`; native/auth-only entries are not web landing visitors.
+- **Population:** consented `public_entry_viewed` with `surface` `landing` or `pricing`; native/auth-only entries are not web landing visitors.
 - **Numerator:** unique linked visitors with `signup_completed` within 30 elapsed days of first entry.
 - **Denominator:** unique eligible entry visitors whose full 30-day conversion window has elapsed.
 - **Decision:** whether known acquisition/public messaging produces verified accounts. Break out `direct`, `other`, configured sources, and unknown association; never imply unlinked/cross-device signups converted from web.

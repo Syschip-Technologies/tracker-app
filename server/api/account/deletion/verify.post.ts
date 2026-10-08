@@ -19,7 +19,7 @@ const bodySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   await enforceBurstRateLimit(event, 'account', `deletion:${userId}`);
   disableCache(event);
   const parsedBody = bodySchema.safeParse(await readBoundedJsonBody(event, 4096, 'Verification request is too large'));

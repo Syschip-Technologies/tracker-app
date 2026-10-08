@@ -28,7 +28,7 @@ async function digestSource(source: StoryExtractionSource, birthDate: string) {
 
 export default defineEventHandler(async (event) => {
   const startedAt = Date.now();
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   await enforceBurstRateLimit(event, 'ai', userId);
   disableCache(event);
   const id = event.context.params?.id;

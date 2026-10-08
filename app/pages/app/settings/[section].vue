@@ -55,7 +55,6 @@ const { commit } = useSettingsPersistence()
 const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
 const user = useSupabaseUser()
-const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 const { signOut, signingOut } = useSignOut()
 const accountData = useAccountDataModal()
 const signOutConfirmOpen = ref(false)
@@ -102,8 +101,8 @@ const updateTintSource = (value: unknown) => void commit(() => preferences.setJo
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
 const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
 const updateStoryProgressMode = (value: string | number) => void commit(() => preferences.setMobileStoryProgressMode(value as MobileStoryProgressMode))
-const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
-const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
+const email = computed(() => String(user.value?.email || ''))
+const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, 'Your profile'))
 const profileInitial = computed(() => profileName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
 const profileDraft = reactive({
   displayName: '',
@@ -154,7 +153,7 @@ onMounted(async () => {
 
 const allowProfileNavigation = () => {
   if (profileSaving.value) return false
-  if (signingOut.value || exitingDemo.value) return true
+  if (signingOut.value) return true
   if (!profileDirty.value || !import.meta.client) return true
   return window.confirm('Discard your unsaved account changes?')
 }
@@ -206,8 +205,7 @@ const saveProfile = async (birthDateChangeConfirmed = false) => {
 
 const confirmSignOut = async () => {
   if (profileSaving.value) return
-  if (isDemoMode.value) await exitDemo()
-  else await signOut()
+  await signOut()
   signOutConfirmOpen.value = false
 }
 
@@ -452,11 +450,11 @@ onMounted(() => {
               <span class="text-sm text-muted">years</span>
             </div>
           </MobileSettingsField>
-          <MobileSettingsControlRow v-if="user && !isDemoMode" title="Email">
+          <MobileSettingsControlRow v-if="user" title="Email">
             <span class="min-w-0 break-all text-sm text-highlighted">{{ email }}</span>
           </MobileSettingsControlRow>
         </MobileRowGroup>
-        <MobileRowGroup v-if="!isDemoMode" label="Local time">
+        <MobileRowGroup label="Local time">
           <MobileSettingsControlRow title="Time zone">
             <ReminderTimeZoneControl />
           </MobileSettingsControlRow>
@@ -467,7 +465,7 @@ onMounted(() => {
           <MobileListRow title="Delete account" icon="i-lucide-trash-2" icon-style="plain" destructive :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'delete')" />
         </MobileRowGroup>
         <MobileRowGroup label="Session">
-          <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :disabled="profileSaving || signingOut || exitingDemo" :trailing-icon="false" @click="signOutConfirmOpen = true" />
+          <MobileListRow title="Sign out" icon="i-lucide-log-out" icon-style="plain" destructive :disabled="profileSaving || signingOut" :trailing-icon="false" @click="signOutConfirmOpen = true" />
         </MobileRowGroup>
       </template>
 
@@ -476,10 +474,9 @@ onMounted(() => {
       </template>
 
       <template v-else-if="section === 'privacy'">
-        <MobileRowGroup v-if="!isDemoMode" label="Privacy">
+        <MobileRowGroup label="Privacy">
           <AnalyticsConsentControl mobile />
         </MobileRowGroup>
-        <p v-else class="text-sm text-muted">Privacy preferences are available when you sign in to your account.</p>
       </template>
 
       <template v-else-if="section === 'notifications'">
@@ -512,12 +509,12 @@ onMounted(() => {
     </MobileScrollSurface>
     <MobileConfirmDialog
       v-model:open="signOutConfirmOpen"
-      :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"
-      :description="profileDirty ? 'Your unsaved account changes will be discarded.' : isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access All My Days.'"
-      :confirm-label="isDemoMode ? 'Exit demo' : 'Sign out'"
+      title="Sign out?"
+      :description="profileDirty ? 'Your unsaved account changes will be discarded.' : 'You will need to sign in again to access All My Days.'"
+      confirm-label="Sign out"
       confirm-icon="i-lucide-log-out"
-      :confirm-color="isDemoMode ? 'primary' : 'error'"
-      :loading="isDemoMode ? exitingDemo : signingOut"
+      confirm-color="error"
+      :loading="signingOut"
       @confirm="confirmSignOut"
     />
     <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />

@@ -51,7 +51,6 @@ const {
   examplesDismissed,
   dismissExample
 } = useUserPreferences();
-const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
 
@@ -631,11 +630,6 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
     captureAnalytics('on_this_day_viewed', toOnThisDayAnalyticsProperties(card));
   }
 
-  if (isDemoMode.value) {
-    markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
-    return;
-  }
-
   const seenForDate = homePayload.value?.forDate ?? todayKey;
   const request = (async () => {
     for (const [attempt, retryDelay] of HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.entries()) {
@@ -683,11 +677,6 @@ async function handleResurfacingSuppression(
     ...locallySuppressedResurfacingKeys.value,
     card.resurfacingKey
   ]);
-
-  if (isDemoMode.value) {
-    suppressingResurfacingKey.value = null;
-    return;
-  }
 
   try {
     await appApi.fetchApi('/api/home/resurfacing/action', {

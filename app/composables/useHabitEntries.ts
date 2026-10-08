@@ -44,7 +44,6 @@ export function useHabitEntries() {
   const nuxtApp = useNuxtApp();
   const appApi = useAppApi();
   const user = useSupabaseUser();
-  const { isDemoMode } = useDemoMode();
   // Persist entries in Nuxt app state so they survive view switches.
   const map = useState<Record<string, HabitEntry[]>>('habits.entries.map', () => ({})); // habitId -> entries
   const pendingRequests = useState<number>('habits.entries.pending', () => 0);
@@ -152,7 +151,7 @@ export function useHabitEntries() {
   });
 
   const persist = () => {
-    if (!import.meta.client || isDemoMode.value) return;
+    if (!import.meta.client) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
     writeJsonToStorage('session', storageKey(uid), {
@@ -165,7 +164,7 @@ export function useHabitEntries() {
   };
 
   const hydrateFromStorage = (uid: string) => {
-    if (!import.meta.client || isDemoMode.value) return;
+    if (!import.meta.client) return;
     if (hydratedForUid.value === uid) return;
     hydratedForUid.value = uid;
     const snapshot = readJsonFromStorage<HabitEntriesSnapshot>('session', storageKey(uid));
@@ -199,7 +198,7 @@ export function useHabitEntries() {
     for (const key of Object.keys(inflight)) {
       inflight[key] = undefined;
     }
-    if (!import.meta.client || isDemoMode.value) return;
+    if (!import.meta.client) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
     removeStorageKey('session', storageKey(uid));

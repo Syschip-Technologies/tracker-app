@@ -1,5 +1,3 @@
-import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
-
 export default defineNuxtRouteMiddleware(async (to) => {
   const user = useSupabaseUser()
   const session = useSupabaseSession()
@@ -10,10 +8,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     waitUntilReady
   } = useAuthBootstrap()
   const nuxtApp = useNuxtApp()
-  const demoFlag = useCookie<string | null>(DEMO_MODE_COOKIE)
-  const expiresAt = Number(demoFlag.value ?? '')
-  const isDemo = Number.isFinite(expiresAt) && expiresAt > Date.now()
-  const isAuthenticated = () => !!user.value || !!session.value || isDemo
+  const isAuthenticated = () => !!user.value || !!session.value
 
   if (isAuthenticated()) {
     authBootstrapReady.value = true

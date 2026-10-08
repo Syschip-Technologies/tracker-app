@@ -9,7 +9,7 @@ const bodySchema = z.object({ plan: planIdSchema }).strict();
 
 export default defineEventHandler(async (event) => {
   assertDevApiRoute(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   disableCache(event);
 
   const { plan } = bodySchema.parse(await readBody(event));

@@ -14,7 +14,7 @@ const bodySchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   const body = bodySchema.parse(await readBody(event));
   if (body.expectedUserId !== userId) {
     throw createError({

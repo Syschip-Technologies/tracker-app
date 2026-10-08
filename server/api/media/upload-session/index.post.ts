@@ -22,7 +22,7 @@ const BodySchema = z.discriminatedUnion('scope', [
 
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   await enforceBurstRateLimit(event, 'upload', userId);
   const body = await readBoundedJsonBody(event, 8 * 1024, 'Upload-session request is too large');
   const parsed = BodySchema.parse({ scope: 'journal', ...(body ?? {}) });

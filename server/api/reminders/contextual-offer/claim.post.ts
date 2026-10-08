@@ -3,7 +3,7 @@ import { claimContextualReminderOffer } from '~~/server/db/repositories/reminder
 import { disableCache, requireUserId } from '~~/server/utils/auth'
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false })
+  const userId = await requireUserId(event)
   const claimed = await claimContextualReminderOffer(userId)
   disableCache(event)
   return { claimed }

@@ -8,7 +8,6 @@ const props = withDefaults(defineProps<{ open: boolean; initialView?: AccountDat
 const emit = defineEmits<{ close: []; 'after:leave': [] }>()
 const account = useAccountData()
 const billing = useBilling()
-const { isDemoMode } = useDemoMode()
 const { isNative, useMobileShell } = useMobileShellRuntime()
 const [DefineContent, Content] = createReusableTemplate()
 const [DefineViewSwitch, ViewSwitch] = createReusableTemplate()
@@ -169,7 +168,7 @@ const resetDeletionFlow = () => {
 }
 
 const loadSubscriptionSources = () => {
-  if (!isDemoMode.value && !billing.status.value) void billing.fetchStatus().catch(() => undefined)
+  if (!billing.status.value) void billing.fetchStatus().catch(() => undefined)
 }
 
 const changeView = (nextView: string | number) => {
@@ -208,7 +207,7 @@ const afterLeave = () => {
 }
 
 const startDeletionVerification = async () => {
-  if (isDemoMode.value || account.busy.value || !subscriptionAcknowledged.value) return
+  if (account.busy.value || !subscriptionAcknowledged.value) return
   await account.startDeletionVerification()
 }
 
@@ -224,7 +223,7 @@ const resendCode = async () => {
 }
 
 const shouldPollExport = computed(() => props.open && view.value === 'export'
-  && account.exportsUiEnabled.value && !isDemoMode.value
+  && account.exportsUiEnabled.value
   && exportInProgress.value && !account.busy.value)
 const exportPoller = useForegroundPolling({
   isActive: () => shouldPollExport.value,
@@ -334,7 +333,7 @@ watch(
                 <UButton
                   color="primary" icon="i-lucide-package-plus"
                   :loading="account.operation.value === 'request-export'"
-                  :disabled="isDemoMode || account.busy.value || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable || Boolean(account.exportStatus.value?.retryable)"
+                  :disabled="account.busy.value || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable || Boolean(account.exportStatus.value?.retryable)"
                   @click="account.requestExport"
                 >Create export</UButton>
               </div>
@@ -400,7 +399,7 @@ watch(
                   v-else-if="account.exportStatus.value?.retryable"
                   color="primary" variant="solid" icon="i-lucide-refresh-cw"
                   :loading="account.operation.value === 'retry-export'"
-                  :disabled="isDemoMode || account.busy.value"
+                  :disabled="account.busy.value"
                   @click="account.retryExport"
                 >Try again</UButton>
                 <UButton
@@ -495,7 +494,7 @@ watch(
             <UButton
               color="error" icon="i-lucide-mail-check"
               :loading="account.operation.value === 'request-deletion-code'"
-              :disabled="isDemoMode || account.busy.value || !subscriptionAcknowledged"
+              :disabled="account.busy.value || !subscriptionAcknowledged"
               @click="startDeletionVerification"
             >Email verification code</UButton>
           </div>

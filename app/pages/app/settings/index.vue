@@ -8,16 +8,15 @@ definePageMeta({
 const route = useRoute()
 const user = useSupabaseUser()
 const { displayName } = useUserPreferences()
-const { isDemoMode } = useDemoMode()
 
 const destination = (path: string) => route.query.mobileShell === '1'
   ? { path, query: { mobileShell: '1' } }
   : path
 
-const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Exploring with sample data' : '')))
+const email = computed(() => String(user.value?.email || ''))
 const accountName = computed(() => {
   if (displayName.value) return displayName.value
-  return resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile')
+  return resolveAccountDisplayName(user.value, 'Your profile')
 })
 const initial = computed(() => accountName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
 </script>
