@@ -66,9 +66,9 @@ $execution_guidance
 - Never merge directly to \`dev\`; land through a PR.
 
 ## End process (only when requested)
-1. Run \`./scripts/agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
+1. Run \`./agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
 2. Run \`pnpm -s gate --dev\` and retain the ticket's focused-test evidence. Add a full build for build/config/dependency/native changes. Fix failures before landing; production qualification is separate (\`docs/releasing.md\`).
-3. Run requested runtime or UI checks, then \`./scripts/agent pr $slot\`.
+3. Run requested runtime or UI checks, then \`./agent pr $slot\`.
 4. Report the PR, files changed, verification results, decisions, and remaining risks concisely.
 EOF
 }
@@ -103,8 +103,8 @@ If this is a UI (or ui+api) ticket:
   - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
 
 After writing the ticket, launch its Worker in a new terminal:
-- Default: \`./scripts/agent start-worker $tid\`
-- Use \`./scripts/agent start-worker $tid --goal\` only for a long-running migration, refactor, or debugging task with clear acceptance criteria and a verifiable stopping condition.
+- Default: \`./agent start-worker $tid\`
+- Use \`./agent start-worker $tid --goal\` only for a long-running migration, refactor, or debugging task with clear acceptance criteria and a verifiable stopping condition.
 
 EOF
 }
@@ -116,8 +116,8 @@ agent_start_hints() {
   echo "  pnpm -s gate $tid --ui-check --base-url $base_url    # optional automated UI quick-check"
   echo ""
   echo "Optional: run slot dev server and headed Playwright CLI session:"
-  echo "  ./scripts/agent dev $slot    # uses repo-root .env for Cloudflare creds; logs to $dev_log_file"
-  echo "  ./scripts/agent pw-open $slot"
+  echo "  ./agent dev $slot    # uses repo-root .env for Cloudflare creds; logs to $dev_log_file"
+  echo "  ./agent pw-open $slot"
   echo ""
 }
 
@@ -141,9 +141,9 @@ EOF
 
 agent_usage_extra() {
   cat <<EOF
-  ./scripts/agent dev <root|${SLOT_RANGE}> [--force]
-  ./scripts/agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|status] [api-origin]
-  ./scripts/agent mobile-gate-android <root|${SLOT_RANGE}> [api-origin]
+  ./agent dev <root|${SLOT_RANGE}> [--force]
+  ./agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|status] [api-origin]
+  ./agent mobile-gate-android <root|${SLOT_RANGE}> [api-origin]
 
 Android env: ANDROID_ADB_EXE ANDROID_DEV_HOME ANDROID_ADB_TIMEOUT ANDROID_ADB_RETRIES
   ANDROID_DEVICE_WAIT_SECONDS ANDROID_INSTALL_TIMEOUT ANDROID_BUILD_TIMEOUT MOBILE_GATE_API_ORIGIN

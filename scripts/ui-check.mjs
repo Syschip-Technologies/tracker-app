@@ -146,7 +146,7 @@ async function main() {
     if (page.url().includes('/login')) {
       const err = new Error(
           `Not authenticated for UI check (redirected to /login).\n` +
-          `Login once via ./scripts/agent pw-auth --login, then rerun: pnpm -s gate --ui-check --base-url <url>.\n` +
+          `Login once via ./agent pw-auth --login, then rerun: pnpm -s gate --ui-check --base-url <url>.\n` +
           `stateFile=${stateFile}`
       );
       err.code = 'AUTH_REQUIRED';

@@ -1,9 +1,16 @@
+# >>> agent-kit standard — refresh with: ./agent gitignore (do not edit inside) >>>
 # Dependencies and package caches
 node_modules
 .pnpm-store
 .npm-cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
 
-# Nuxt / Nitro / Wrangler build and runtime output
+# Build, runtime and test output (Nuxt/Nitro, Wrangler, Rust, coverage)
 .output
 .nuxt
 .nitro
@@ -11,13 +18,14 @@ node_modules
 .cache
 dist
 .wrangler
+target/
 *.tsbuildinfo
 coverage
 
 # Stray directories created when a CLI flag was parsed as a path (e.g. `--host/`)
 /--*/
 
-# Sandboxed HOME/XDG used by scripts (see package.json "preview")
+# Sandboxed HOME/XDG directories used by scripts
 .home
 .xdg-config
 
@@ -25,7 +33,7 @@ coverage
 logs
 *.log
 
-# Environment and native secrets (provide locally / via CI)
+# Environment files and native app secrets (provide locally / via CI)
 .env
 .env.*
 !.env.example
@@ -33,14 +41,14 @@ logs
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
 
-# Agent orchestration state (slots, codex homes, auth profiles, artifacts)
+# agent-kit state (slots, codex homes, browser profiles, artifacts)
 _slots
 _ops
 artifacts
 .agent-commit.lock
 /tickets/.reservations
 
-# Agent and editor tool state (configs worth sharing are re-included)
+# Agent and editor tool state (shareable configs are re-included)
 .claude
 .codex
 .impeccable
@@ -61,18 +69,23 @@ test-results
 playwright/.auth
 .playwright-cli/
 
-# Generated design captures
-/design/screenshots/
-
-# Personal / scratch material kept outside version control
+# Personal scratch material kept outside version control
 /LLM
 /extras
 /markdowner
-hpmp.txt
-/*.png
 build-state-diff.patch
 database.sql
 
 # OS noise
 .DS_Store
+Thumbs.db
 *:Zone.Identifier
+# <<< agent-kit standard <<<
+
+# Project-specific
+# Generated design captures
+/design/screenshots/
+
+# Personal notes and loose images at the repo root
+hpmp.txt
+/*.png

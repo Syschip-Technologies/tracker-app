@@ -63,4 +63,4 @@ Related: T0035 (launch qualification consumes this evidence), T0030 (account-dat
 
 ### Landing process (PR-only)
 
-- When the user says the ticket is ready to land: `./scripts/agent sync <slot>`, run `pnpm -s gate`, `./scripts/agent sync <slot>` again, then `./scripts/agent pr <slot>`. Report a concise summary and the PR link.
+- When the user says the ticket is ready to land: `./agent sync <slot>`, run `pnpm -s gate`, `./agent sync <slot>` again, then `./agent pr <slot>`. Report a concise summary and the PR link.

@@ -190,7 +190,7 @@ Do not add backend/integration tests. No tests run as part of authoring this tic
 
 ## Human integration and essential device checks
 
-No vendor account, API key or new backend deployment is required. Install a newly synced native binary; web live reload alone cannot add the plugin. Use the existing `./scripts/agent mobile <slot> android-live` workflow during the later device pass. iOS compilation/device testing requires the existing macOS/Xcode workflow; WSL/browser preview cannot validate it. Store privacy disclosures must accurately mention OS speech-service processing; review them before release.
+No vendor account, API key or new backend deployment is required. Install a newly synced native binary; web live reload alone cannot add the plugin. Use the existing `./agent mobile <slot> android-live` workflow during the later device pass. iOS compilation/device testing requires the existing macOS/Xcode workflow; WSL/browser preview cannot validate it. Store privacy disclosures must accurately mention OS speech-service processing; review them before release.
 
 Use synthetic, non-sensitive dictation for initial testing:
 
