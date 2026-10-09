@@ -1,8 +1,9 @@
 <!--
   Invariants:
-  Settings exposes separate Export and Delete actions that open the matching view. Stable title with an Export / Delete segmented switch below the header boundary; Delete uses the shared error color.
-  Export actions align in a shared right column when space permits; downloads and retries belong to their status section. One divider between sections; status updates quietly while polling.
-  Deletion copy stays concise and keeps verification plus subscription acknowledgment. Switching away from Delete clears verification; the view switch is locked while a request runs.
+  Launch: Settings Export/Delete actions open the matching view via useAccountDataModal.launch(); the layout remounts this modal per request, so `view` reads initialView once.
+  Stable title with an Export / Delete segmented switch below the header boundary; Delete uses the shared error color. Switching away from Delete clears verification; the switch is locked while a request runs.
+  Export polling runs only while open on Export with an export in progress and no request running (5s backing off to 30s). Create export is disabled while a failed export is retryable, so retry happens from the status section.
+  Deletion keeps email verification plus subscription acknowledgment.
 -->
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'

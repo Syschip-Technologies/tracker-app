@@ -1,8 +1,7 @@
 <!--
   Invariants:
-  Current-month future dates stay selectable unless the field has a real domain maximum. Render them dimmed: quieter than ordinary current-month dates, clearer than adjacent-month dates; selection overrides the dimming.
-  The month grid spells out full month names; compact mobile day-calendar triggers may abbreviate.
-  Reuse DateCalendarPanel for date state. Floating content stays inside the usable viewport (incl. safe areas) and never flips side on internal state changes (useMobileFloatingContent).
+  Typed drafts that are invalid or out of range are rejected and the value kept (commitDraft). Mousedown on the calendar button suppresses text-edit mode. The popover is z-120 so it shows above modals.
+  Calendar rendering lives in DateCalendarPanel: current-month future dates stay selectable unless a real max exists and are dimmed (quieter than current, clearer than adjacent-month); full month names in the month grid, abbreviated mobile trigger; fixed weeks and fixed mobile width so the open popover never changes size and flips side.
 -->
 <script setup lang="ts">
 type PickerSize = 'sm' | 'md'

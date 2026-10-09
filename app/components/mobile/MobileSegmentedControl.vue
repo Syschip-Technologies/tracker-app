@@ -1,6 +1,8 @@
 <!--
   Invariants:
-  Shared mobile choice/tab control (callers pass aria-label, which falls through to the root group). Quiet inset rail with a stable filled selected segment; full-width use has equal tracks and selection never changes geometry. Reuse it for settings choices and content tabs; Today habit-status filters keep their purpose-built control. Optional help sits inside its segment as a tap-accessible, background-free info action whose portal clears fullscreen layers.
+  Shared mobile choice/tab control; callers pass aria-label, which falls through to the root. ARIA follows `kind`: tablist/tab + aria-selected, or radiogroup/radio + aria-checked.
+  Quiet inset rail with a stable filled selected segment; full-width use has equal tracks and selection never changes geometry. Reuse for settings choices and content tabs; Today habit-status filters keep their own control.
+  Info segments select via the wrapper's click.self and the info button stops propagation, so tapping info never changes selection; its tooltip (z-90) clears default/raised fullscreen layers but not the billing layer.
 -->
 <script setup lang="ts" generic="T extends string | number">
 type SegmentedItem = {

@@ -1,8 +1,9 @@
 <!--
   Invariants:
-  Writing font and size apply to the whole long-form entry: size 10-24px, default 16px, mobile line height 1.5. Keep normal padding after the document (incl. safe area) and use the editor scroll inset to keep the active line above the lower edge.
-  Font menu is one plain list ordered body, title, then other families; both typography triggers are sized from their longest label.
-  The whole formatting bar (including font and size) is one horizontally touch-scrollable surface with a transient scrollbar; never split its controls vertically. Portaled controls layer above the journal surface. Preserve keyboard behavior and status-derived accents.
+  Owns the header-only drawer/page gesture (journal content never expands or collapses the drawer).
+  Autosave is revisioned: one save in flight, a follow-up save if edits arrived meanwhile; syncDraft from the stored entry never triggers a save. prepareForDateChange refuses while an upload runs, flushes the draft first and blocks if that save failed.
+  Writing font/size apply to the whole entry: 10-24px, default 16px, mobile line height 1.5; padding after the document (incl. safe area) and the editor scroll inset keep the active line above the lower edge. Font menu is the fixed JOURNAL_FONT_OPTIONS list; triggers size from their longest label.
+  The formatting bar (incl. font and size) is one horizontally touch-scrollable row with a transient scrollbar; never split it vertically. Portaled controls layer above the journal surface.
 -->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'

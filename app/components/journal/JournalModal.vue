@@ -1,9 +1,9 @@
 <!--
   Invariants:
-  Search and resurfacing links open the matching overview, journal or media panel, never an inferred default.
-  Writing font and size apply to the whole long-form entry: size 10-24px, default 16px, web line height 1.6. Keep normal padding after the document and use the editor scroll inset to keep the active line above the modal edge.
-  Font menu is one plain list ordered body, title, then other families; both typography triggers are sized from their longest label.
-  An opened first-use example is read-only with the shared example notice; its Today action opens the real entry.
+  Search/resurfacing links pass webInitialPanel (journal.vue) to open the matching panel; without one the modal infers a default (prefers media). Once the user toggles panels, the initial panel is not reapplied.
+  Read-only examples: every mutation, media and save path returns early (isReadonlyExample) and the shared ExampleReadonlyNotice is shown; its Today action opens the real entry.
+  Writing font/size apply to the whole long-form entry: 10-24px, default 16px (lib/domain/userPreferences.ts), web line height 1.6; padding after the document and the editor scroll inset keep the active line above the modal edge. Font menu is the fixed JOURNAL_FONT_OPTIONS list (utils/journalTypography.ts); typography triggers size from their longest label (JournalFontSelect/JournalFontSizeSelect).
+  Upload progress handed to MediaUploadProgress is a high-water mark: it never moves backwards within a batch.
 -->
 <script setup lang="ts">
 import type { EditorToolbarItem } from '@nuxt/ui';
@@ -616,12 +616,19 @@ const uploadCounters = computed(() => {
   return { queued, active, done, failed, total: uploadItems.value.length };
 });
 
-const uploadOverallProgress = computed(() => {
+const rawUploadProgress = computed(() => {
   const total = uploadItems.value.length;
   if (!total) return 0;
   const sum = uploadItems.value.reduce((acc, item) => acc + item.progressOverall, 0);
   return Math.min(100, Math.round(sum / total));
 });
+// The shared progress bar must never move backwards within a batch (e.g. when an
+// item restarts or a new file joins); reset only once the batch is cleared.
+const uploadProgressHighWater = ref(0);
+watch(rawUploadProgress, (value) => {
+  uploadProgressHighWater.value = uploadItems.value.length ? Math.max(uploadProgressHighWater.value, value) : 0;
+});
+const uploadOverallProgress = computed(() => (uploadItems.value.length ? Math.max(rawUploadProgress.value, uploadProgressHighWater.value) : 0));
 
 const failedUploadItems = computed(() => uploadItems.value.filter((item) => item.status === 'failed'));
 

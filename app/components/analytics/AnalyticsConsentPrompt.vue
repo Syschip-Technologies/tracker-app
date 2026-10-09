@@ -1,8 +1,9 @@
 <!--
   Invariants:
-  Prompt only inside the signed-in app after account consent has loaded; never on auth screens.
-  Choices are Accept / Deny / Not now. Not now hides the prompt for the current sign-in and increments a per-account count; the third Not now becomes Deny. Privacy settings can change a final decision.
-  The bottom banner keeps full, touch-safe labels and clears mobile tabs and safe areas.
+  Shown only inside the signed-in app after account consent loads; never on auth screens. Choices: Accept / Deny / Not now.
+  Not now hides the prompt for the current sign-in (sessionStorage per user, cleared on sign-out in useAnalyticsConsent). The server counts deferrals and the third becomes Deny (server/db/repositories/analyticsConsent.ts + DB check); an uncertain Not now response is reconciled with the server before another increment.
+  While a device-local Deny is not yet saved to the account (denialPending) the prompt stays visible and Not now is disabled. Privacy settings can change a final decision.
+  Banner keeps full touch-safe labels and clears mobile tabs/safe areas (hidden on /app/settings/* like the tabs).
 -->
 <script setup lang="ts">
 const route = useRoute()

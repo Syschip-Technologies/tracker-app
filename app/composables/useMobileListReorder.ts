@@ -1,6 +1,7 @@
 /**
  * Invariants:
- * One-axis lists: hold-to-activate, live reflow, edge autoscroll, haptics, cancel/rollback and keyboard arrows; the active row uses --mobile-reorder-active-bg. Two-dimensional media layouts use grid mode or their established grid owner, never a one-axis approximation.
+ * Hold-to-activate (220ms; moving > 10px first cancels so scrolling wins), live reflow, edge autoscroll, haptics. A failed onCommit rolls back, and new drags are blocked while a commit is in flight.
+ * Grid mode handles two-axis media layouts; never approximate them with one axis. Keyboard arrows are wired by consumers; the active row style is .mobile-reorder-row[data-dragging] in main.css.
  */
 type MobileListReorderOptions<T> = {
   items: () => readonly T[]

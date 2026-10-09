@@ -1,7 +1,8 @@
 <!--
   Invariants:
-  The reminder-scheduling (account) time zone lives in Account/Profile settings. Notifications owns delivery permission and schedules, not account-local time. My Story keeps its separate date-display time zone.
-  Searchable settings selects keep the menu attached to and the same width as their trigger, with search first.
+  Account time zone (reminder scheduling) lives in Account/Profile settings; Notifications owns permission and schedules; My Story keeps a separate date-display time zone.
+  The first settings fetch sends the device zone so the server can seed the account value (useReminders, api/reminders/settings.get); a "Use device" shortcut appears when they differ.
+  Searchable settings selects keep the menu attached to and as wide as the trigger, with search first.
 -->
 <script setup lang="ts">
 import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone'

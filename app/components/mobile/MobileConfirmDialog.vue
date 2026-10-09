@@ -1,6 +1,8 @@
 <!--
   Invariants:
-  Responsive two-action dialog for persisted destructive settings/actions and other compact mobile confirmations. Name the consequence; history-impact copy is conditional on actual usage. Confirmations stay above parent modals, fullscreen surfaces, nested editors and their floating controls.
+  Responsive two-action dialog for persisted destructive actions and compact mobile confirmations; layered z-160/161, above every other overlay.
+  Confirm only emits `confirm`; the caller closes the dialog. While `loading`, Cancel and Confirm are both disabled so it cannot be dismissed mid-operation.
+  Callers name the consequence and make history-impact copy conditional on actual usage.
 -->
 <script setup lang="ts">
 withDefaults(defineProps<{

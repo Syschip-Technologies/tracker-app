@@ -1,8 +1,9 @@
 <!--
   Invariants:
-  Outfit throughout, low color load, one clear primary action, and shared semantic action/error/success styling on every auth route (both platforms).
-  Web session resolution uses the full-viewport branded splash; sign-out keeps the current shell visible with the initiating action's loading state until navigation completes.
-  Phone: one-step tighter type hierarchy than tablet/desktop while keeping 16px input text and touch-safe controls; start the logo/title block near the top safe area (not vertically centered); lighter dedicated placeholder tone. Password requirements stay quiet until a failed Create account attempt, then remain until the password qualifies.
+  Auth is always light: pins color-scheme light and remaps Nuxt UI tokens; on native it forces a light status-bar style on mount and restores it on unmount.
+  Outfit throughout, low color load, one clear primary action, shared semantic action/error/success styling on every auth route.
+  Phone: one-step tighter type than tablet/desktop, but inputs stay 16px (smaller triggers iOS focus zoom); logo/title block starts near the top safe area.
+  Elsewhere: full-viewport splash is WebAuthSplash/AuthSplash (chosen in pages/login.vue); password requirements stay quiet until a failed Create account, then remain until valid (login.vue).
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
@@ -118,9 +119,10 @@ onBeforeUnmount(() => {
     line-height: 1.25rem;
   }
 
+  /* Inputs stay at 16px: smaller text makes iOS zoom the page on focus. */
   .auth-surface :deep(input) {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
   }
 }
 

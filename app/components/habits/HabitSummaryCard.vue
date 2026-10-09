@@ -1,9 +1,8 @@
 <!--
   Invariants:
-  Left/right arrows on a focused card browse active periods without affecting form inputs or adding a primary outline around the card.
-  Keep the compact History label beside dots/bars; no separate date/navigation header.
-  History dots/bars share a seven-period window anchored by period key. Keep selection across refresh/extension; keep the window steady while the selection is visible and shift only enough to reveal a selection crossing either edge (including after older batches are prepended).
-  Load earlier history on demand with retry feedback; never navigate beyond the habit's lifetime.
+  Left/right arrows on a focused card browse active periods; the handler ignores modifier keys and events from inputs/selects/contenteditable/menus/listboxes/dialogs, adds no primary outline, and is off for examples.
+  Compact History label beside dots/bars; no separate date/navigation header.
+  Seven-period window anchored by period key, shifted only enough to reveal a selection crossing an edge (utils/habitHistoryNavigation.ts, HabitHistoryRow.vue). After an older batch loads, the adjacent older period is selected; an inactive selection is cleared. Earlier history loads on demand with retry feedback and never beyond the habit's lifetime.
 -->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'

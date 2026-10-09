@@ -1,6 +1,8 @@
 <!--
   Invariants:
-  Preserves the launching page, date-window navigation (MobileHabitPeriodNavigator), progress/chart structure and the return path. Its log sheet follows the Today logging flow rather than forking it.
+  Preserves the launching page, date-window navigation (MobileHabitPeriodNavigator), progress/chart structure and return path. Logging emits `log`; the page opens the shared HabitDayModal used by Today.
+  Header actions wait one frame so the menu portal releases focus before the fullscreen editor opens. Example mode blocks logging and header actions.
+  Resolution-motion tokens are consumed once per habit and only for dates inside the selected period; the tide fill is held while the log overlay is open.
 -->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'

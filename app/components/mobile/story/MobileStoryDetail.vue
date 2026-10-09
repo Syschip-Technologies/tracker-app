@@ -1,9 +1,10 @@
 <!--
   Invariants:
-  Title centered in the full header, intrinsic height up to two lines, then ellipsis. Categorized items extend the category color through header and status bar with contrast-safe chrome; uncategorized items use the secondary-page palette. Period, type, category and duration sit in a wrapping context band.
-  Share card, Edit and Delete live in the overflow menu. Media: two-column aspect-aware masonry with the Journal tile treatment; show four, then one View more/View less disclosure. Notes are an independent overflow-safe section.
-  Sparse editable records offer targeted Add notes/media actions that scroll to the editor without forcing keyboard or picker; dismissing that prompt lasts for the current visit only. Read-only examples stay quiet.
-  Share opens a preview-first raised page with one scrolling body and separate equal-height Save and Share actions.
+  Header shows the type label (Memory / Life Phase); the item title is a centered body h1 that wraps freely. A context band holds period, duration (phases only) and category ("Uncategorized" fallback).
+  Categorized items extend the category color through header and status bar; the previous status-bar color is saved and restored on close/unmount.
+  Share card, Edit and Delete live in the overflow menu; menu actions wait for the dropdown to close plus one frame, and a pending action blocks repeats.
+  Media gallery (four first, then View more/less) is MobileStoryDetailGallery. Sparse editable records offer Add notes/media prompts that scroll to the editor without opening keyboard or picker (MobileStoryEditor); dismissing persists on the record as detailPromptDismissed. Examples are made read-only by MobileStoryView.
+  Share opens a preview-first raised page with one scrolling body and equal-height Save and Share actions.
 -->
 <script setup lang="ts">
 import { Share } from '@capacitor/share'

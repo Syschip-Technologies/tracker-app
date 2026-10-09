@@ -1,12 +1,9 @@
 /**
  * Invariants:
- * Habit resolution motion contract:
- * - A successful log drives one calm sequence on existing progress UI: fill, brief semantic outline, then any section movement. No separate completion badge; the progress state carries the result.
- * - The outline follows the full rounded perimeter through intermediate wrappers; decorative habit/action glyphs stay outside it, progress indicators may animate.
- * - Web keeps the calmer pace, mobile quicker fills; gradual symmetric fill, not front-loaded ease-out.
- * - When logging in a dialog or sheet, hold the underlying fill until the final queued save and leave transition finish, then start once.
- * - Finish from the real animation event (scoped keyframe names); timers are delayed fallbacks only. Keep list parents mounted through the last item's exit.
- * - Never trigger from mount, refresh or historical navigation. Web keeps the full sequence regardless of reduced motion; mobile honors reduced motion with the final state and no spatial effects.
+ * Constants and types for habit resolution motion. A successful log drives one calm sequence on existing progress UI: fill, brief semantic outline, then section movement; no completion badge.
+ * Motions are created only on mutation (never mount, refresh or history navigation); the monotonic token is the outline :key and is checked on finish so stale runs are ignored. Fill is held until queued saves and dialog/sheet exits settle (useHabitResolutionSaveGate).
+ * Outline (HabitResolutionOutline.vue) follows the full rounded perimeter and finishes from the real animationend; web outline 600ms, mobile 900ms with quicker fills. Mobile Today section movement finishes by timer.
+ * Web keeps the full sequence under reduced motion; mobile shows the final state without spatial effects.
  */
 export type HabitResolutionOutcome = 'completed' | 'behind' | 'progress'
 

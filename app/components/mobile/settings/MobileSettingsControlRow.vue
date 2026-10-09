@@ -1,6 +1,7 @@
 <!--
   Invariants:
-  Label and control sit side by side when they fit, and stack within the row's own container before narrowing either. Explanatory help goes behind the tap-accessible info action; tooltip copy uses a viewport-bounded content slot that wraps normal and unbroken text, never Nuxt UI's single-line text slot.
+  Grid is minmax(0,1fr) auto: the control keeps its natural width while the label wraps; the two stack when the row container is <= 17.5rem.
+  Explanatory help goes behind MobileSettingsInfoButton (tap-to-open, viewport-bounded wrapping tooltip slot), never Nuxt UI's single-line text slot.
 -->
 <script setup lang="ts">
 defineProps<{

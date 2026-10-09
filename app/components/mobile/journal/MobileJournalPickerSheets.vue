@@ -1,6 +1,8 @@
 <!--
   Invariants:
-  Drawer and Today metadata share the same dot, selected/unselected and empty-state language. Use sheets for dense selection/editing and keep topmost-sheet dismissal.
+  Status/tag picking and editing sheets. Picking a status closes the sheet immediately; tags toggle and the sheet stays open. The picker closes while the editor sheet is open, so they never stack; the editor cannot be dismissed while saving.
+  Deleting a saved status option or tag first runs server metadata-cleanup and clears local references, then saves preferences; the usage check treats any error as "used".
+  Shared dot and selected/unselected styling comes from MobileJournalMetadataOption/Trigger (also used by Today).
 -->
 <script setup lang="ts">
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'

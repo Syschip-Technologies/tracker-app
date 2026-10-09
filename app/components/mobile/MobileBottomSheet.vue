@@ -1,6 +1,8 @@
 <!--
   Invariants:
-  Use for quick selection, filtering, status/tag editing and compact logging. Owns top border/radius (--mobile-sheet-radius), outside-dismiss capture, the down gesture, keyboard bounds and the safe-area footer. Outside interaction dismisses only the topmost dismissible overlay before content beneath receives the event.
+  For quick selection, filtering, status/tag editing and compact logging. Owns top border/radius (--mobile-sheet-radius), keyboard bounds, the safe-area footer and registration with useMobileOverlayBack for hardware Back.
+  Outside dismissal waits for and swallows the next click (350ms fallback) to prevent ghost clicks; only the topmost sheet reacts, and a topmost non-dismissible sheet swallows it and emits close:prevent.
+  avoidTabBar defaults to true. The drag-down gesture is disabled while the keyboard is visible and ignores inputs, sliders and reorder handles.
 -->
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })

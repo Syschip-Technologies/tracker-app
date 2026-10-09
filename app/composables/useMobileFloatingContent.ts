@@ -1,6 +1,7 @@
 /**
  * Invariants:
- * Portaled floating content collides with the usable viewport including native safe-area insets. Large mobile popovers use compact control density, stable internal geometry, abbreviated trigger labels where needed and a viewport-bounded width. Internal state changes must never flip an open overlay to the opposite side.
+ * Supplies collision padding from the --native-safe-area-* variables (read via a probe element, not env()), re-measured on window and visualViewport resize (keyboard). The mobile flag is read at mount.
+ * It does not disable collision flipping: consumers keep stable geometry (e.g. DateCalendarPanel) so an open overlay never flips side.
  */
 type FloatingSide = 'top' | 'right' | 'bottom' | 'left'
 type FloatingAlign = 'start' | 'center' | 'end'

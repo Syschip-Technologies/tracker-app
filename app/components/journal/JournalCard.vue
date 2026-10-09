@@ -1,8 +1,8 @@
 <!--
   Invariants:
-  The live today-dated first-use example is embedded in today's web calendar cell; it is never persisted and never counted in month totals.
-  Example hover is dedicated to its guide (readable width, edge-aware alignment in every layout) and must not hide the preview content.
-  Resolve status accents through journalUi/homeAccent; never flatten them to a palette color.
+  The live today-dated first-use example is built client-side in pages/app/journal.vue outside day data, so it is never persisted or counted in month totals; this card only renders it.
+  Example hover is dedicated to its guide (16rem; callers pass 'end' alignment for right-edge columns, otherwise 'center') and must not hide the preview content.
+  Status accents come from journalUi / lib/domain/journal resolvers; never flatten them to a palette color.
 -->
 <script setup lang="ts">
 import type { DayEntry } from '~~/lib/domain/appData';

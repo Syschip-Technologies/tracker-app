@@ -1,9 +1,7 @@
 <!--
   Invariants:
-  First-use example guide (web; mirrors MobileExampleGuide):
-  - Concise title/subtext on the left, right action column with a centered three-quarter-height divider, sized by its widest action; all actions share that width and a lone action is not stretched vertically.
-  - The relevant create action sits above a compact Hide action, including inside opened read-only example modals. A preview that already offers exploration may show only Hide.
-  - Each feature keeps its own web placement and reveal behavior; My Story guides attach immediately above their memory or phase card.
+  Web first-use guide (mirrors MobileExampleGuide): concise title/subtext left; right action column with a centered three-quarter-height divider, sized by its widest action; equal action widths; a lone action is not stretched. Create action above a compact Hide; Hide alone when the preview already offers exploration.
+  Placement/reveal belongs to callers (StoryCanvas attaches it above the card, habits.vue, JournalCard). Opened read-only example modals use ExampleReadonlyNotice instead.
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
