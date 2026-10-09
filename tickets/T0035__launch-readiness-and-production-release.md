@@ -64,7 +64,7 @@ Reconcile later changes without undoing them.
 | Account lifecycle | `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`, `accountDeletionSecurity.ts`, `accountStorageProducers.ts`; `docs/account-data-operations.md`, `docs/account-data-ownership.json` |
 | Billing/AI/reminders | `server/utils/billingConfig.ts`, `entitlements.ts`, `revenueCat.ts`, `storyExtraction.ts`, `reminderScheduler.ts`, `fcm.ts`; T0034 and `docs/notification-retention-runbook.md` |
 | Cron/storage/schema | `server/plugins/scheduled-work.ts`, `server/utils/scheduledWork.ts`, `server/db/client.ts`, `schema.ts`, `migrations/`; `docs/cloudflare-resource-strategy.md` |
-| Privacy/observability | `lib/observability/sentry-scrub.ts`, `server/api/bridge/envelope.post.ts`, `server/error.ts`, `lib/domain/analytics.ts`, `analyticsTransport.ts`; `docs/production-security-review.md`, `production-security-operations.md`, `lean-analytics.md` |
+| Privacy/observability | `lib/observability/sentry-scrub.ts`, `server/api/bridge/envelope.post.ts`, `server/error.ts`, `lib/domain/analytics.ts`, `analyticsTransport.ts`; `docs/archive/production-security-review.md`, `production-security-operations.md`, `lean-analytics.md` |
 
 Important starting gaps to resolve, not assume away:
 
@@ -203,7 +203,7 @@ deletion when qualified; sign out. Include one relevant failure path. Real provi
 purchase/restore/reminder tests belong to their existing owner qualification and are
 referenced, not duplicated. Optional features off must also behave truthfully.
 
-For UI corrections preserve `DESIGN.md`, `DESIGN_WEB.md`, `DESIGN_MOBILE.md` and
+For UI corrections preserve `DESIGN.md` and the owning components' `Invariants:` comments and
 canonical owners in `STRUCTURE.md`. This is not a visual redesign; no new mockup is
 required. Check web/mobile semantic parity without removing intentional native options.
 

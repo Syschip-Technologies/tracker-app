@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Use when detail/create/edit UI must cover but preserve the launching page and return to it without route or page flash. Nested portaled controls stay within this single fullscreen ownership model.
+  MobileFullscreenModal is only for flows needing protected dialog semantics that do not sit over another fullscreen surface; never mix modal and surface ownership within one flow.
+  Back returns to the exact launching surface. Every rendered footer has the shared theme-aware top rule and bottom-inset clearance; paired previous/next actions share one visible height.
+-->
 <script setup lang="ts">
 import type { StyleValue } from 'vue'
 import { FocusScope } from 'reka-ui'

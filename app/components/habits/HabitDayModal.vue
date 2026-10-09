@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Binary logging uses explicit Done/Not done (or Avoided/Not avoided) choices shared with mobile; an unreported day has no selected choice.
+  Web keeps Confirm to save, including an empty state after Reset; never turn an untouched empty state into a zero-count outcome. Disable Confirm only while a save/reset is pending.
+  On open, focus the first entry input without selecting its contents (caret at end where supported); do not scroll the backdrop or automatically raise the mobile keyboard.
+-->
 <script setup lang="ts">
 			import { useToast } from '@nuxt/ui/composables/useToast';
 			import { useTodayKeyState } from '~/composables/useTodayState';

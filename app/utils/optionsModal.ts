@@ -1,3 +1,10 @@
+/**
+ * Invariants:
+ * Settings parity: web sidebar tabs and mobile settings rows share section labels, icons, grouping and order; equivalent option rows keep the same relative order.
+ * Account owns identity, birth date, life span, account time zone, export/delete and sign out. My Story owns date-display time zone and presentation. Privacy owns optional analytics.
+ * Keep intentional platform-only controls, option variants, independent defaults/storage (journal coloring and writing size, habit grouping, Story progress) and platform-appropriate editing.
+ * Copy is sentence case for sections, labels, choices and actions (keep product names, proper nouns, acronyms).
+ */
 import { appIcons } from './appIcons';
 
 export type OptionsSectionId = 'appearance' | 'journal' | 'habits' | 'story' | 'account' | 'reminders' | 'billing' | 'privacy';

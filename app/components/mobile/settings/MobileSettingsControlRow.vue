@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Label and control sit side by side when they fit, and stack within the row's own container before narrowing either. Explanatory help goes behind the tap-accessible info action; tooltip copy uses a viewport-bounded content slot that wraps normal and unbroken text, never Nuxt UI's single-line text slot.
+-->
 <script setup lang="ts">
 defineProps<{
   title: string

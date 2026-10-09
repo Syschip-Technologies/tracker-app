@@ -1,3 +1,11 @@
+<!--
+  Invariants:
+  One flow-positioned card per memory/phase. All ribbons share one monotonic date map so boundaries and overlaps stay accurate; dates and duration labels carry exact scale.
+  Spacing uses preferred date-anchor distances with measured card heights and a 10px collision floor; elapsed time adds bounded rhythm (cap ordinary empty intervals, no padding after every card). Offscreen active phases stay available as compact context.
+  Equal outer gutters; Bootstrap filled carets align to the card anchor, centered in the internal gap. Unused time is a neutral pipe; skipped-year dots share its axis and interrupt only that pipe (rounded ends, clear gaps), never active phases. No ordinary year headings: compact rows only for decade boundaries and one Birth boundary (Birth replaces a same-year decade marker).
+  Density persists per account/device. Expanded cards: aspect-aware one-to-three image mosaic, then a three-line description; compact cards keep a neutral Memory/Phase marker. Category accents use Dots/Tint/None with the dot before the title.
+  Search is a direct header action that preserves the parent; the icon-and-title trigger opens Life Arc as a focused overlay (not a second timeline). Life/Year/None controls header progress (default None). Only the scroll assist shows position; native scrollbars are suppressed on page scrollers, while dragging shows subdued checkpoints and fills the aligned one.
+-->
 <script setup lang="ts">
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { storyCategoryColorKey } from '~~/lib/domain/story'

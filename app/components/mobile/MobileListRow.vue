@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Pass `to` for ordinary navigation so the row renders as a Nuxt link; use button rows (MobileActionRow) for actions, selection or destructive commands.
+-->
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 

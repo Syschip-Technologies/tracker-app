@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Mobile day flow: a day tap opens the quick drawer; Journal/Media or an upward gesture on the drawer header opens the route-backed Summary/Journal/Media page, and the same header-only gesture returns to the drawer. Journal content never expands or collapses the drawer.
+  While the drawer is open, tapping a visible day switches it immediately and other outside taps dismiss it. Search and resurfacing open the full page at the matching tab; Back returns to the exact launching surface.
+  A stale example URL must never become an editable real day.
+-->
 <script setup lang="ts">
 import type { DayEntry } from '~~/lib/domain/appData';
 import { buildJournalExample, buildJournalExampleDayEntry } from '~~/lib/domain/firstLoadExamples';

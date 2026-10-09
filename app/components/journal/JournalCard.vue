@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  The live today-dated first-use example is embedded in today's web calendar cell; it is never persisted and never counted in month totals.
+  Example hover is dedicated to its guide (readable width, edge-aware alignment in every layout) and must not hide the preview content.
+  Resolve status accents through journalUi/homeAccent; never flatten them to a palette color.
+-->
 <script setup lang="ts">
 import type { DayEntry } from '~~/lib/domain/appData';
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal';

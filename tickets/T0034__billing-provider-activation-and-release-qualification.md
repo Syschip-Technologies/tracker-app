@@ -4,7 +4,7 @@ Status: Open — pending payment-provider integration, deletion completion and r
 Type: ui+api+operations
 Created: 2026-10-01
 Parent: [T0029](T0029__billing-entitlements-and-usage-limits.md), including [Part 2](T0029_part2__billing-completion-corrections.md).
-Related implementation: [T0030](T0030__data-portability-account-deletion-and-media-lifecycle.md), including [Part 2](T0030_PART2__production-completion.md).
+Related implementation: [T0030](archive/T0030__data-portability-account-deletion-and-media-lifecycle.md), including [Part 2](archive/T0030_PART2__production-completion.md).
 Review baseline: `e8a0bd3a`; repository review, not a new sandbox or live billing qualification.
 Scope extension (2026-10-05): complete account deletion, provider cancellation and recovery of remaining paid access end to end. The behavior below supersedes the existing blanket "deletion does not cancel subscriptions" copy and the original-account-only restore rule specifically for permanently deleted accounts. This is planned work, not evidence that deletion has been enabled or qualified.
 

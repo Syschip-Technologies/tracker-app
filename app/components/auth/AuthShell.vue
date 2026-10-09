@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Outfit throughout, low color load, one clear primary action, and shared semantic action/error/success styling on every auth route (both platforms).
+  Web session resolution uses the full-viewport branded splash; sign-out keeps the current shell visible with the initiating action's loading state until navigation completes.
+  Phone: one-step tighter type hierarchy than tablet/desktop while keeping 16px input text and touch-safe controls; start the logo/title block near the top safe area (not vertically centered); lighter dedicated placeholder tone. Password requirements stay quiet until a failed Create account attempt, then remain until the password qualifies.
+-->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
   title: string

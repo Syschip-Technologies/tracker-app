@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Show the setup invitation and guided-entry options only while the canonical timeline has no saved memories or phases (illustrative examples do not count). Offer Continue only when a valid active draft exists and the timeline is still empty. Same rule on web and mobile.
+-->
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { defineAsyncComponent } from 'vue';

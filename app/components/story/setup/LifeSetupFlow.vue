@@ -1,3 +1,11 @@
+<!--
+  Invariants:
+  Guided capture is one focused Share -> Review flow; proposals stay editable and selected before the single canonical commit action.
+  Proposal pills order Kind, optional Category, then Date last (respects day/month precision; two-digit apostrophe year so it fits mobile widths).
+  Saved proposal edits replace the local review item immediately; persistence continues through the draft flow.
+  Web edits a proposal in a compact modal so the review list keeps its geometry. Mobile reuses MobileStoryEditor in draft mode on a raised fullscreen surface over the review; Done validates and returns to review without canonical persistence or media actions.
+  Mobile Share and Review share one scroll owner and a safe-area footer. Native Back runs the editor's discard protection first, then the setup's save/discard protection; never autosave an unfinished item on exit.
+-->
 <script setup lang="ts">
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import {

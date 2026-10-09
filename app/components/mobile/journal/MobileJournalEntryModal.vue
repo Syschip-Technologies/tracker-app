@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Writing font and size apply to the whole long-form entry: size 10-24px, default 16px, mobile line height 1.5. Keep normal padding after the document (incl. safe area) and use the editor scroll inset to keep the active line above the lower edge.
+  Font menu is one plain list ordered body, title, then other families; both typography triggers are sized from their longest label.
+  The whole formatting bar (including font and size) is one horizontally touch-scrollable surface with a transient scrollbar; never split its controls vertically. Portaled controls layer above the journal surface. Preserve keyboard behavior and status-derived accents.
+-->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
 import type { EditorToolbarItem } from '@nuxt/ui'

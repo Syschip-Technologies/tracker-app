@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Drawer and Today metadata share the same dot, selected/unselected and empty-state language. Use sheets for dense selection/editing and keep topmost-sheet dismissal.
+-->
 <script setup lang="ts">
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
 import {

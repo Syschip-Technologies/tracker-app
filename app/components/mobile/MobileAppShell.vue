@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Owns safe areas, the app frame, bottom navigation and content clearance, and runtime system-bar contrast. The header surface continues through the status-bar inset with the shared header boundary; dark surfaces get light system icons and vice versa.
+  System bars stay visible on ordinary screens. Pages must not simulate native insets, set system-bar styles, or add their own bottom-tab/Android-nav/home-indicator/keyboard padding.
+-->
 <script setup lang="ts">
 const route = useRoute()
 const router = useRouter()

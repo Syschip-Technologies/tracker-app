@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Shared mobile choice/tab control (callers pass aria-label, which falls through to the root group). Quiet inset rail with a stable filled selected segment; full-width use has equal tracks and selection never changes geometry. Reuse it for settings choices and content tabs; Today habit-status filters keep their purpose-built control. Optional help sits inside its segment as a tap-accessible, background-free info action whose portal clears fullscreen layers.
+-->
 <script setup lang="ts" generic="T extends string | number">
 type SegmentedItem = {
   label: string
@@ -63,7 +67,6 @@ function itemRole() {
     :style="equalTrackStyle"
     :role="props.kind === 'tabs' ? 'tablist' : 'radiogroup'"
   >
-    <!-- Callers pass `aria-label`; it falls through to this root group. -->
     <template v-for="item in props.items" :key="item.value">
       <div
         v-if="item.info"

@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Responsive two-action dialog for persisted destructive settings/actions and other compact mobile confirmations. Name the consequence; history-impact copy is conditional on actual usage. Confirmations stay above parent modals, fullscreen surfaces, nested editors and their floating controls.
+-->
 <script setup lang="ts">
 withDefaults(defineProps<{
   title: string

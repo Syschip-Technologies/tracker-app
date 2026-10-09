@@ -1,3 +1,10 @@
+<!--
+  Invariants:
+  The canvas is primary; panels and editors stay subordinate.
+  Category accents follow the shared Dots/Tint/None preference without recoloring structural ribbons or markers; Dots and None share the neutral card surface.
+  Mark true decade boundaries and one Birth boundary; Birth replaces the first partial-decade marker.
+  Card titles are the keyboard activation path; never wrap media or example-guide controls in an interactive parent. Example cards may open their normal modal, but the shared example notice and disabled mutation controls make it strictly view-only.
+-->
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';

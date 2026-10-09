@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Use for quick selection, filtering, status/tag editing and compact logging. Owns top border/radius (--mobile-sheet-radius), outside-dismiss capture, the down gesture, keyboard bounds and the safe-area footer. Outside interaction dismisses only the topmost dismissible overlay before content beneath receives the event.
+-->
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
 

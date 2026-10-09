@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Current-month future dates stay selectable unless the field has a real domain maximum. Render them dimmed: quieter than ordinary current-month dates, clearer than adjacent-month dates; selection overrides the dimming.
+  The month grid spells out full month names; compact mobile day-calendar triggers may abbreviate.
+  Reuse DateCalendarPanel for date state. Floating content stays inside the usable viewport (incl. safe areas) and never flips side on internal state changes (useMobileFloatingContent).
+-->
 <script setup lang="ts">
 type PickerSize = 'sm' | 'md'
 type PickerInputVariant = 'outline' | 'ghost'

@@ -105,6 +105,13 @@ echo "NUXT_WORKSPACE_DIR=${NUXT_WORKSPACE_DIR:-}"
 echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
+# Soft budget for the agent default reading surface (warning only).
+DOC_WORD_BUDGET=3500
+doc_words=$(cat AGENTS.override.md STRUCTURE.md DESIGN.md docs/README.md 2>/dev/null | wc -w)
+if (( doc_words > DOC_WORD_BUDGET )); then
+  echo "WARN: agent default docs are ${doc_words} words (budget ${DOC_WORD_BUDGET}). Move feature behavior into owners' Invariants: comments or remove superseded guidance."
+fi
+
 GATE_STARTED_AT=$(date +%s)
 LOG_DIR=$(mktemp -d "$CACHE_ROOT/gate.XXXXXX")
 mkdir -p "$CACHE_ROOT/eslint"
