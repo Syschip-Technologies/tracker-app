@@ -16,4 +16,4 @@ node_modules/.bin/esbuild tests/story-life-setup.test.ts \
   --outfile="$test_bundle" \
   --log-level=error
 NODE_ENV=test NODE_PATH="$project_root/node_modules" node --test "$test_bundle"
-node tools/eval-life-setup-models.mjs --help >/dev/null
+node scripts/eval-life-setup-models.mjs --help >/dev/null

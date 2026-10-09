@@ -25,7 +25,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 * Dev landing uses `pnpm -s gate --dev` plus already-run focused tests; add a build for build/config/dependency/native changes. A requested production release follows `docs/release-standard.md` and `docs/releasing.md`; “release this” authorizes the verified PR/merge/deploy/observation sequence, never skipping blockers. Routine dev landing is not production qualification.
 
 For D1 inspection:
-`node tools/sql_helper.mjs "<SQL>" --json`
+`node scripts/sql_helper.mjs "<SQL>" --json`
 
 For explicitly requested UI verification:
 `./scripts/agent pw-open <root|wN>` and `./scripts/agent pw <target> snapshot`

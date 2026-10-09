@@ -9,7 +9,7 @@ For local dev against the remote preview D1/KV, set `NUXT_HUB_CLOUDFLARE_ACCOUNT
 For Cloudflare deploys, set Supabase values as Worker secrets (they are read at runtime).
 Guided Story Life Setup is disabled by default. To enable it, configure server-only `NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY` and set `NUXT_STORY_LIFE_SETUP_ENABLED=true`. Enabling this switch certifies completion of the rollout checklist (dedicated paid Google project with billing alerts, audience/terms compliance, and optional request logging/data sharing disabled). The model is pinned to the `gemini-3.8-flash` baseline with structured output and low thinking. Quotas and byte limits are centralized code defaults. Native audio capture uses `@capgo/capacitor-audio-recorder`; run `npx cap sync` after dependency installation before building iOS or Android. Review and discard of existing drafts remain available while extraction is disabled.
 
-Run the ticket-scoped offline verification with `pnpm -s test:life-setup`. Paid model qualification is separate and opt-in: inspect `node tools/eval-life-setup-models.mjs --help`; never pass credentials as command-line arguments.
+Run the ticket-scoped offline verification with `pnpm -s test:life-setup`. Paid model qualification is separate and opt-in: inspect `node scripts/eval-life-setup-models.mjs --help`; never pass credentials as command-line arguments.
 
 The synthetic evaluator prints a private temporary report directory containing `report.md` and `report.json`, saved after every case. Reports include the exact generation request/schema, provider response, normalized draft, expectations and failure reasons; HTTP headers/API keys are excluded. Copy reports you want to retain before temporary-directory cleanup. Run all 12 cases with `--run-paid-eval --max-spend=0.75`; optionally pass `--thinking-level=medium`. Recheck a saved result without further charges using `--replay-report=/path/to/report.json`. Scores count unmatched expectations and forbidden phrases, not a comprehensive hallucination audit. The fixed corpus does not certify audio/device behavior or unseen histories.
 
@@ -49,6 +49,10 @@ Recommended Sentry alerts (dashboard-side):
 - `pnpm preview` — temporary remote Cloudflare dev session (preview bindings).
 - `pnpm deploy:staging` — deploy the preview Worker (updates preview backend).
 - `pnpm deploy:prod` — deploy the production Worker (updates prod backend).
+- `pnpm db:migrate <preview|production>` — remote D1 migration status/apply (never `wrangler d1 migrations apply`).
+- `./scripts/agent …` — agent slots, planner/worker launch, Playwright, Astra (shared kit in `~/projects/agent-kit`; project settings in `scripts/agent.d/`).
+
+Orientation for contributors and agents: `STRUCTURE.md` (code map), `DESIGN.md` (UI standard), `docs/README.md` (operational docs).
 
 ## Releases
 

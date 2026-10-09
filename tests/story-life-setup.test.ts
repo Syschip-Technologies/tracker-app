@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { PLAN_LIMITS } from '../lib/domain/billing';
-import { evaluateNormalized } from '../tools/life-setup-eval-scoring';
+import { evaluateNormalized } from '../scripts/life-setup-eval-scoring';
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
 import { computed, nextTick, reactive, ref } from 'vue';

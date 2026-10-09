@@ -22,7 +22,7 @@ Sync verification: isolated notification/retention (47), account-data (45), bill
 
 ## Safe diagnostics
 
-Run read-only statements with `node tools/sql_helper.mjs "<SQL>" --json` against the intentionally configured environment. Use opaque IDs only; do not select `payload`, tokens, notes, or content.
+Run read-only statements with `node scripts/sql_helper.mjs "<SQL>" --json` against the intentionally configured environment. Use opaque IDs only; do not select `payload`, tokens, notes, or content.
 
 ```sql
 SELECT kind,status,count(*) AS total FROM reminder_delivery_outbox

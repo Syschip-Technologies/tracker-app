@@ -4,7 +4,7 @@
  *
  * Standalone by design:
  * - No package.json scripts required.
- * - Configure via env vars (optional) and run with `node tools/sql_helper.mjs ...`.
+ * - Configure via env vars (optional) and run with `node scripts/sql_helper.mjs ...`.
  *
  * Requirements:
  * - The dev server must be running (`pnpm dev`) because this calls the app's
@@ -14,10 +14,10 @@
  * - SQL_HELPER_URL: base URL (default: http://localhost:3000)
  *
  * Usage:
- *   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
- *   node tools/sql_helper.mjs --file ./query.sql
- *   node tools/sql_helper.mjs "select * from habits where user_id = :userId limit 5" --user <uuid>
- *   node tools/sql_helper.mjs "update habits set title='X' where id=?" --params "[\"...\"]" --write
+ *   node scripts/sql_helper.mjs "select name from sqlite_master where type='table'" --json
+ *   node scripts/sql_helper.mjs --file ./query.sql
+ *   node scripts/sql_helper.mjs "select * from habits where user_id = :userId limit 5" --user <uuid>
+ *   node scripts/sql_helper.mjs "update habits set title='X' where id=?" --params "[\"...\"]" --write
  */
 
 import { readFile } from 'node:fs/promises';
@@ -48,8 +48,8 @@ const usage = () => {
   console.log(
     [
       'Usage:',
-      '  node tools/sql_helper.mjs "<SQL>" [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
-      '  node tools/sql_helper.mjs --file <path.sql> [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
+      '  node scripts/sql_helper.mjs "<SQL>" [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
+      '  node scripts/sql_helper.mjs --file <path.sql> [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
       '',
       'Env:',
       `  SQL_HELPER_URL=${ENV_URL ? stripTrailingSlash(ENV_URL) : FALLBACK_URL}`,
