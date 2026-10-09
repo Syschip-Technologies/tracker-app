@@ -1,9 +1,9 @@
 <!--
   Invariants:
-  The canvas is primary; panels and editors stay subordinate.
-  Category accents follow the shared Dots/Tint/None preference without recoloring structural ribbons or markers; Dots and None share the neutral card surface.
-  Mark true decade boundaries and one Birth boundary; Birth replaces the first partial-decade marker.
-  Card titles are the keyboard activation path; never wrap media or example-guide controls in an interactive parent. Example cards may open their normal modal, but the shared example notice and disabled mutation controls make it strictly view-only.
+  One global px/day scale: content pressure may raise it but never inserts non-time space inside a section.
+  Phase connectors take their side from the routing model's connectorSide, not lane geometry, so they never cross; decade and Birth markers block card placement (Birth replaces the first partial-decade marker).
+  Category accents follow Dots/Tint/None without recoloring ribbons or markers; Dots and None use --ui-bg-elevated, and None alone adds a 1px border (plus a resting shadow on phase cards).
+  Card titles are the keyboard activation path; never wrap media or guide controls in an interactive parent. Example cards open their normal modal, made view-only by EventModal/PhaseModal (isReadonlyExample).
 -->
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';

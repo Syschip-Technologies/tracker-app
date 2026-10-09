@@ -1,11 +1,7 @@
 <!--
   Invariants:
-  First-use example guide (mobile; mirrors ExampleGuide):
-  - Place the guide immediately above a preview that stays faithful to the real card. Left context, right action column with a centered three-quarter-height divider sized by the widest action; equal action widths; a lone action keeps its normal touch-safe height. Create above Hide; Hide only when the preview already offers exploration.
-  - Examples are read-only and local: sample history/chart data never changes account data or preferences. Creating from an open example detail raises the editor over it; cancel returns to the example, save reveals the new item.
-  - Journal: a divider separates guide and preview; a full day row above the current list month and a date-and-indicators squircle above the current calendar year; neither enters real records or totals.
-  - Display dates follow today (including return/midnight); resurfacing keeps a one-year-old source behind today's date. Story guides join measured row height while connectors stay on the cards; Hide on either card dismisses the pair.
-  - Dismissal is account-level, and examples disappear automatically once real content exists.
+  Mobile first-use guide (mirrors ExampleGuide): sits immediately above a preview faithful to the real card. Left context; right action column with a centered three-quarter-height divider sized by the widest action; equal widths; Create above Hide; Hide alone when the preview already offers exploration.
+  Behavior owned elsewhere: dismissal is account-level (examplesDismissed in useUserPreferences) and examples vanish once real content exists; read-only/local example data, raised editors over example details, Journal divider/squircle placement, today-following dates and Story pair dismissal live in the feature owners (MobileJournalView, MobileJournalEntryModal, MobileTodayResurfacing, MobileStory*, MobileHabitDetail, pages/app/*).
 -->
 <script setup lang="ts">
 const props = defineProps<{

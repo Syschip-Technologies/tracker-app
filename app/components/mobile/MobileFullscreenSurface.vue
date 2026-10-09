@@ -1,8 +1,9 @@
 <!--
   Invariants:
-  Use when detail/create/edit UI must cover but preserve the launching page and return to it without route or page flash. Nested portaled controls stay within this single fullscreen ownership model.
-  MobileFullscreenModal is only for flows needing protected dialog semantics that do not sit over another fullscreen surface; never mix modal and surface ownership within one flow.
-  Back returns to the exact launching surface. Every rendered footer has the shared theme-aware top rule and bottom-inset clearance; paired previous/next actions share one visible height.
+  Covers but preserves the launching page and returns without route/page flash; nested portaled controls stay inside this ownership. Back goes through useMobileOverlayBack plus the caller's nativeBack.
+  Modal semantics (role=dialog, aria-modal, trapped FocusScope): focus moves to the surface itself, never an input, so the keyboard does not open; focus returns on close.
+  Layers: default z-50, raised z-70, billing z-130; sheets (100+), info tooltips (90) and confirm (160) are stacked relative to these. Content gets bottom safe-area padding only when no footer renders; footers carry the shared top rule and inset clearance.
+  Do not mix this with MobileFullscreenModal inside one flow.
 -->
 <script setup lang="ts">
 import type { StyleValue } from 'vue'

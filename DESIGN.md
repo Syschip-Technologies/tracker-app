@@ -1,6 +1,6 @@
 # Design System
 
-The design standard lives in code. This file holds what code cannot: principles, cross-owner contracts, and a lookup index. Feature-specific behavior lives in an `Invariants:` comment at the top of its owning file (`rg -n "Invariants:" app lib`).
+The design standard lives in code. This file holds what code cannot: principles, cross-owner contracts, and a lookup index. Feature-specific behavior lives in an `Invariants:` comment at the top of its owning file (`git grep -n "Invariants:" -- app lib`).
 
 ## Authority and lookup
 
@@ -18,7 +18,7 @@ To build or change UI: find the pattern below → open its owner → read its `I
 - **Accent preferences:** My Story card accents use Dots/Tint/None (default Tint) on both platforms; None keeps a distinct neutral card surface, and structure (rails, markers, editors) keeps category identity. Journal status display is a separate per-platform preference: mobile defaults to tint (dots/tint/none), web to dots (with a combined option).
 - **Shape:** grouped cards use the medium radius; pills only for compact controls, tags, counters and icon actions.
 - **Controls:** Nuxt UI defaults for ordinary controls. Circular checkboxes; check glyphs at most 70% of a badge. Geometry and variant never change with selected/disabled/loading/historical state.
-- **Icons:** shared through `appIcons`. Book Marked = Journal destination; Pen = long-form writing; Camera = memory/event; Image = media everywhere. Keep the custom Today mark, Solar streak/backspace, Bootstrap timeline carets and user-chosen icons; otherwise Lucide. Icon-only controls need an accessible name (enforced by lint).
+- **Icons:** use `appIcons` keys for shared meanings: `journal` (Journal destination), `journalEntry` (long-form writing and saved entries), `memory`/`event` (memories), `phase`, `media` (media everywhere: counts, galleries, add/select), `habits`, `story`, `settings`, `more`. Keep the custom Today mark, Solar streak/backspace, Bootstrap timeline carets and user-chosen icons; other actions use Lucide, unchanged by selected/disabled state. Icon-only controls need an accessible name (enforced by lint).
 - **Loading:** keep the eventual layout and never flash an empty state first. Use `USkeleton`/`.app-skeleton` only; no feature shimmer variants. A lazy modal may show one brief launcher indicator, then appear without a second entrance.
 - **First paint:** SSR renders navigation, selected controls, theme/palette and typography in their final state; no post-mount measurement for essential selection.
 - **Overlays:** true modal backdrops cover the viewport (including the web scrollbar gutter) without layout shift; safe outside clicks dismiss the top modal; only explicitly non-modal sheets allow interaction beneath. Close X uses error color (web unfilled, mobile soft pill; dark media viewers may use light). Never pair an X with "Not now". Finish one modal's exit before opening the next surface.

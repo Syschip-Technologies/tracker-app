@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Shared calendar for every date picker. Current-month future dates stay selectable unless the field has a real maximum and render dimmed (quieter than current-month dates, clearer than adjacent-month dates); selection overrides the dimming.
+  The month grid spells out full month names; compact mobile triggers may abbreviate. Fixed weeks and a fixed viewport-bounded mobile width keep the open popover from resizing or flipping; compact control density on mobile.
+-->
 <script setup lang="ts">
 import { CalendarDate } from '@internationalized/date'
 

@@ -1,7 +1,8 @@
 <!--
   Invariants:
-  Owns safe areas, the app frame, bottom navigation and content clearance, and runtime system-bar contrast. The header surface continues through the status-bar inset with the shared header boundary; dark surfaces get light system icons and vice versa.
-  System bars stay visible on ordinary screens. Pages must not simulate native insets, set system-bar styles, or add their own bottom-tab/Android-nav/home-indicator/keyboard padding.
+  Owns the app frame, bottom tabs (hidden on /app/settings/* subpages) and content clearance. Android hardware Back closes the topmost useMobileOverlayBackStack entry before router.back().
+  Header surface continues through the status-bar inset (main.css); system-bar contrast is set by useNativeCapabilities / plugins/capacitor-native.client.ts (dark surfaces -> light icons).
+  Pages never add their own tab, Android-nav, home-indicator or keyboard padding. Sanctioned system-bar overrides that must restore on exit: AuthShell (light style), MobileStoryDetail (category status-bar color), AppPhotoSlideshowModal (hidden bar).
 -->
 <script setup lang="ts">
 const route = useRoute()

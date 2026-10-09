@@ -1,8 +1,8 @@
 /**
  * Invariants:
- * Check expanding actions at their entry point, and keep the user's draft when a concurrent server-side quota check rejects the save.
- * Show one contextual limit surface with a clear Free alternative before subscription details. Web and mobile use centered modals; the mobile body scrolls inside the dialog on short screens.
- * When one modal leads to another surface, finish its exit before opening the next.
+ * Expanding actions are admitted at their entry point; callers (story.vue, AddHabitModal, ...) keep the user's draft when a concurrent server-side quota check rejects the save.
+ * Everything is dismissed when the user or route changes; admit/retry/upgrade re-check owner and path after each await. A failed status fetch goes to 'unavailable' with retry. completeUpgrade re-checks the quota even after becoming Pro.
+ * One contextual limit surface with a clear Free alternative comes first (LimitReachedModal: centered, mobile body scrolls on short screens); Pro details follow (PaywallModal, fullscreen on mobile). Finish one surface's exit before opening the next.
  */
 import { computed, watch } from 'vue';
 import { billingMutationProblem, type BillingMutationProblem } from '~~/lib/domain/billingErrors';

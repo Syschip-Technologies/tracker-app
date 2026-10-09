@@ -1,7 +1,8 @@
 <!--
   Invariants:
-  Habit creation is the guided Details -> Tracking -> Goal -> Schedule -> Review flow. Creation advances sequentially; editing opens at Review and can jump to any section.
-  Every supported habit configuration must stay editable and round-trip across web and mobile.
+  Guided Details -> Tracking -> Goal -> Schedule -> Review. Create mode moves forward sequentially but may jump back to any visited step; edit mode opens at Review and jumps to any section.
+  Changing the config of a habit with entries shows the edit-scope selector; once-per-day can only be enabled after entry stats load; save is blocked (returning to Schedule) if the start date is after the earliest entry.
+  Every supported configuration must round-trip with mobile's MobileHabitCreateFlow.
 -->
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';

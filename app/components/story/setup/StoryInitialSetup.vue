@@ -1,6 +1,7 @@
 <!--
   Invariants:
-  One radial setup card above the example timeline, on web and mobile. Keep the birth-date row visible in the same composition and prefill it when known; Start, manual entry and dismissal explicitly save it before continuing.
+  Radial setup card (.home-dashboard-card) above the example timeline. Offers Start/Continue Setup when guided setup is available, otherwise Add manually, plus Not now; each delegates to complete(path). Birth date is collected and saved inside LifeSetupFlow, not here.
+  A single-flight activePath guard disables all actions and shows errors inline.
 -->
 <script setup lang="ts">
 type InitialSetupPath = 'guided' | 'manual' | 'dismiss'

@@ -1,7 +1,7 @@
 <!--
   Invariants:
-  Story date editors lead with the compact, non-stretching shared popover picker and put the Day/Month specificity control to its right, wrapping below when narrow. Year-only specificity is not supported.
-  Mark currently required date labels; do not offer a separate Clear date action.
+  Compact, non-stretching shared popover picker first, with the Day/Month specificity control to its right (wrapping below when narrow). Year-only is not supported. Required labels are marked; no separate Clear date action.
+  data-story-invalid on the fieldset is the hook focusStoryInvalidField uses.
 -->
 <script setup lang="ts">
 import type { StoryDateInput, StoryDatePrecision } from '~~/lib/domain/storyDates';

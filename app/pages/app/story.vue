@@ -1,6 +1,8 @@
 <!--
   Invariants:
-  Show the setup invitation and guided-entry options only while the canonical timeline has no saved memories or phases (illustrative examples do not count). Offer Continue only when a valid active draft exists and the timeline is still empty. Same rule on web and mobile.
+  Setup invitation shows only while there are no saved memories/phases (examples excluded) and (!birthDateReady || !lifeSetupDismissed); loading waits for capabilities while the user is a setup candidate to avoid flicker. openLifeSetup re-checks hasSavedStoryItems. Continue requires a valid active draft and an empty timeline.
+  Known divergence: web gets initialLifeSetupAvailable (respects dismissal) while mobile gets canStartLifeSetup, so after dismissal mobile can still show Start Setup where web shows Add manually.
+  Example editors open read-only (isReadonlyExample); callers keep drafts when a plan limit rejects a save (useBillingPaywall).
 -->
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';

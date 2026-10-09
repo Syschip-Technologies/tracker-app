@@ -1,6 +1,9 @@
 <!--
   Invariants:
-  Existing fullscreen ownership, question-first hierarchy, numbered/swipe step navigation and safe-area footer. Native Back moves to the previous step before leaving the flow. Group related fields on the form-card surface and compose target controls as a readable sentence. Every supported configuration must round-trip with web.
+  Fullscreen flow with question-first hierarchy, numbered/swipe step navigation and safe-area footer; native Back goes to the previous step before leaving.
+  Moving forward (Next, dots or swipe) and saving re-validate every earlier step and jump to the first invalid one; swipe ignores non-touch input and interactive targets. Save errors map back to step 1 or 4.
+  After create: open the habit detail, close the manager, navigate to /app/habits keeping mobileShell=1 (warning toast if navigation fails).
+  Every supported configuration must round-trip with web's AddHabitModal.
 -->
 <script setup lang="ts">
 import type { ModalHabit } from '~/composables/useHabitsApi'
