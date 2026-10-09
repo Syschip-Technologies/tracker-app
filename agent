@@ -6,6 +6,5 @@ set -euo pipefail
 AGENT_KIT_DIR="${AGENT_KIT_DIR:-$HOME/projects/agent-kit}"
 [[ -x "$AGENT_KIT_DIR/bin/agent" ]] || { echo "ERROR: agent-kit not found at $AGENT_KIT_DIR (clone it or set AGENT_KIT_DIR)." >&2; exit 1; }
 AGENT_CALLER_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AGENT_ENTRY=agent
-export AGENT_CALLER_ROOT AGENT_KIT_DIR AGENT_ENTRY
+export AGENT_CALLER_ROOT AGENT_KIT_DIR
 exec "$AGENT_KIT_DIR/bin/agent" "$@"
