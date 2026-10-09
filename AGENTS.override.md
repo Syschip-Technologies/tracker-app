@@ -30,6 +30,14 @@ For D1 inspection:
 For explicitly requested UI verification:
 `./scripts/agent pw-open <root|wN>` and `./scripts/agent pw <target> snapshot`
 
+## Consult Astra
+
+When the user says "Consult Astra", get a read-only second opinion from Astra (`gpt-6-astra`, always high reasoning effort) before deciding; you still own the decision.
+
+* After your own investigation, brief it (file or stdin): goal, key context/constraints, where to look, your current position, 2–5 specific questions. Don't lead it or omit inconvenient evidence.
+* `./scripts/agent astra ask <brief|->` prints `ASTRA_SESSION=<id>` and the reply; `./scripts/agent astra reply <id> <msg|->` for up to 3 follow-ups, only to resolve disagreement or verify claims.
+* Verify its claims in code, then tell the user its view, where you differ, and your decision.
+
 ## Backend reliability
 
 Whenever backend behavior is introduced or extended — including APIs, DB state, uploads, auth, caching, synchronization, retries, concurrency, migrations, or failure recovery — trace the affected flow end-to-end before implementing.
