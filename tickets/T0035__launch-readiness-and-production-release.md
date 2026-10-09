@@ -57,7 +57,7 @@ Reconcile later changes without undoing them.
 | Boundary | Authoritative owners / existing evidence |
 | --- | --- |
 | Release | `scripts/release.mjs`, `scripts/lib/release.mjs`, `.github/workflows/release.yml`, `release/main-protection.json`, `tests/release.test.mjs` |
-| Config/build | `nuxt.config.ts`, `wrangler.jsonc`, `wrangler.staging.jsonc`, `capacitor.config.ts`, `package.json`, `setup/guides/mobile-capacitor.md` |
+| Config/build | `nuxt.config.ts`, `wrangler.jsonc`, `wrangler.staging.jsonc`, `capacitor.config.ts`, `package.json`, `docs/mobile-capacitor.md` |
 | Auth/API/abuse | `server/utils/auth.ts`, `mutationOrigin.ts`, `burstRateLimit.ts`, `server/middleware/02.public-mutation-origin.ts`, `app/composables/useAppApi.ts`, `useAuthBootstrap.ts`, `useAuthFlow.ts` |
 | Journal/habits/Story/preferences | `server/api/day/`, `habits/`, `story/`, `preferences/`; corresponding `server/db/repositories/` and `lib/domain/` owners; `STRUCTURE.md` indexes client owners |
 | Media/QR | `server/api/media/`, `server/utils/blobMedia.ts`, `privateMediaResponse.ts`, `mediaUploadSession.ts`, `mediaCleanup.ts`, `server/db/repositories/media.ts`, `usage.ts` |

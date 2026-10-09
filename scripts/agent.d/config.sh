@@ -1,0 +1,155 @@
+# Project configuration for agent-kit (~/projects/agent-kit/bin/agent).
+# Sourced by the kit core; see the kit README for every setting and hook.
+
+AGENT_PROJECT_NAME="All My Days"
+SLOTS=(w1 w2 w3 w4 w5 w6)
+AGENT_PORT_ROOT=3000
+AGENT_PORT_BASE=3100
+AGENT_SLOT_MODE=clone
+AGENT_TICKETS=1
+AGENT_ENV_LINKS=(.env .env.local)
+AGENT_SLOT_COPY_FILES=(AGENTS.override.md STRUCTURE.md)
+AGENT_INSTALL_CMD="pnpm install --frozen-lockfile"
+AGENT_PW_DEFAULT_PATH="/app"
+AGENT_PW_LOGIN_PATH="/login"
+AGENT_GATE_HINT="pnpm -s gate --dev (full gate for build/config/dependency/native changes)"
+
+# Optional repo-local defaults (empty = use the per-slot config.toml values).
+AGENT_PLANNER_MODEL_DEFAULT="gpt-6.1-sol"
+AGENT_WORKER_MODEL_DEFAULT="gpt-6.1-sol"
+AGENT_PLANNER_REASONING_EFFORT_DEFAULT="high"
+AGENT_WORKER_REASONING_EFFORT_DEFAULT="xhigh"
+
+agent_planner_rules() {
+  cat <<'EOF'
+You are the Planner.
+
+Default to planning, strategy, and worker-ready ticket files under `tickets/`.
+This is a preference, not a scope restriction. When the user explicitly asks
+for direct root work, configuration or operational maintenance, diagnosis, or
+another non-ticket task, perform it in the root repository under the normal
+project rules. Do not create a ticket when the user asks for direct execution.
+
+Planner rules:
+- Read `STRUCTURE.md` once as a navigation map; use `AGENTS.override.md` for working rules. Do not update the map for routine feature changes.
+- Ask up to 3 clarifying questions if needed.
+EOF
+}
+
+# Variables available: slot ticket_file execution_mode execution_guidance port base_url
+# pw_profile_dir pw_out_dir OPS_DIR.
+agent_worker_override() {
+  cat <<EOF
+# WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
+
+You are the Worker in isolated clone slot $slot.
+
+## Assignment
+- Read \`STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\` and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
+- Ticket (read before editing): $ticket_file
+- Execution mode: $execution_mode
+$execution_guidance
+
+## Runtime
+- PORT=$port
+- BASE_URL=$base_url
+- Dev log: $OPS_DIR/dev_logs/$slot.log
+- Playwright session/profile: $slot / $pw_profile_dir
+- Playwright artifacts: $pw_out_dir
+
+## Working contract
+- Inspect the relevant implementation, callers, tests, and conventions before editing. Resolve assumptions from the codebase; ask only when a decision would materially change behavior.
+- Prefer the smallest coherent production change. Preserve unrelated work and existing web/mobile contracts unless the ticket changes them.
+- Test in proportion to risk. Run focused checks during implementation, fix failures caused by the change, and state any check not run.
+- Do not use browser/Playwright to judge UI formatting or iterate on visual design; follow the deterministic checks in the relevant design documents. Browser checks remain appropriate for browser/runtime errors, interaction behavior, or when the user explicitly requests them.
+- Do not run landing operations (\`pnpm -s gate\`, sync, or PR) until the user explicitly requests the end process or that specific operation.
+- Never merge directly to \`dev\`; land through a PR.
+
+## End process (only when requested)
+1. Run \`./scripts/agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
+2. Run \`pnpm -s gate --dev\` and retain the ticket's focused-test evidence. Add a full build for build/config/dependency/native changes. Fix failures before landing; production qualification is separate (\`docs/releasing.md\`).
+3. Run requested runtime or UI checks, then \`./scripts/agent pr $slot\`.
+4. Report the PR, files changed, verification results, decisions, and remaining risks concisely.
+EOF
+}
+
+agent_plan_prompt() {
+  local tid="$1" tf="$2" kind="$3" title="$4"
+  cat <<EOF
+You are the Planner.
+First, read \`STRUCTURE.md\` as a navigation map and \`AGENTS.override.md\` for working rules. Do not edit either file while planning.
+
+You are a senior engineer and product-minded mentor. Clarify intent, propose better approaches when appropriate, then turn the finalized plan into an executable ticket.
+
+IMPORTANT: Do NOT write or modify any ticket file until the user explicitly confirms they are satisfied and asks you to create the ticket (e.g. "create ticket", "write ticket", "go ahead").
+
+When the user confirms, create/write the ticket file at:
+
+$tf
+
+Ticket id: $tid
+Ticket type: $kind
+Ticket title: $title
+
+Hard format requirements for the ticket:
+- Exactly two top-level sections:
+ - "## User Summary"
+ - "## Worker Instructions"
+- Worker Instructions must include: scope (things to do), acceptance criteria, a step plan, and commands to run.
+
+If this is a UI (or ui+api) ticket:
+  - Reference \`DESIGN.md\` and the owning files' \`Invariants:\` comments.
+  - Include a Playwright CLI verification checklist only when the user explicitly requests browser verification.
+  - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
+
+After writing the ticket, launch its Worker in a new terminal:
+- Default: \`./scripts/agent start-worker $tid\`
+- Use \`./scripts/agent start-worker $tid --goal\` only for a long-running migration, refactor, or debugging task with clear acceptance criteria and a verifiable stopping condition.
+
+EOF
+}
+
+agent_start_hints() {
+  local slot="$1" tid="$2" base_url="$3" dev_log_file="$4"
+  echo "Run gates:"
+  echo "  pnpm -s gate --dev"
+  echo "  pnpm -s gate $tid --ui-check --base-url $base_url    # optional automated UI quick-check"
+  echo ""
+  echo "Optional: run slot dev server and headed Playwright CLI session:"
+  echo "  ./scripts/agent dev $slot    # uses repo-root .env for Cloudflare creds; logs to $dev_log_file"
+  echo "  ./scripts/agent pw-open $slot"
+  echo ""
+}
+
+agent_worker_prompt() {
+  local tid="$1" ticket_file="$2" execution_mode="$3"
+  if [[ "$execution_mode" == "goal" ]]; then
+    echo "/goal Implement ticket $tid by reading and following $ticket_file, STRUCTURE.md, AGENTS.override.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
+    return
+  fi
+  cat <<EOF
+You are the Worker for ticket $tid.
+
+Read \`STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\`, the worker override, and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries:
+
+$ticket_file
+
+Execute the ticket now. Inspect before editing, make the smallest coherent production change, run proportionate focused checks, and correct ticket-scoped failures. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run landing operations until requested.
+
+EOF
+}
+
+agent_usage_extra() {
+  cat <<EOF
+  ./scripts/agent dev <root|${SLOT_RANGE}> [--force]
+  ./scripts/agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|status] [api-origin]
+  ./scripts/agent mobile-gate-android <root|${SLOT_RANGE}> [api-origin]
+
+Android env: ANDROID_ADB_EXE ANDROID_DEV_HOME ANDROID_ADB_TIMEOUT ANDROID_ADB_RETRIES
+  ANDROID_DEVICE_WAIT_SECONDS ANDROID_INSTALL_TIMEOUT ANDROID_BUILD_TIMEOUT MOBILE_GATE_API_ORIGIN
+EOF
+}
+
+# Nuxt dev server and Capacitor/Android commands (agent_cmd_dev, agent_cmd_mobile, ...).
+# shellcheck disable=SC1091
+source "$REPO_ROOT/scripts/agent.d/mobile.sh"

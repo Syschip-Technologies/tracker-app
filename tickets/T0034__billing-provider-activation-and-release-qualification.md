@@ -44,7 +44,7 @@ In scope: provider configuration alignment, integration corrections, focused pur
 | Deletion admission and cleanup | `server/api/account/deletion/**`, `server/db/repositories/accountLifecycle.ts`, `server/utils/accountDeletionSecurity.ts`, `accountDeletionJobs.ts`, `accountStorageProducers.ts`, `server/api/internal/account-data/**` |
 | Deletion UX and ownership | `app/components/account/AccountDataModal.vue`, `app/composables/useAccountData.ts`, `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-data-operations.md`, `tests/account-data.test.ts` |
 | Deployment | `nuxt.config.ts`, `wrangler.staging.jsonc`, `wrangler.jsonc`, native projects, T0029 section 16 |
-| Native delivery | `server/utils/reminderScheduler.ts`, `fcm.ts`, reminder repositories, `app/composables/useNativeCapabilities.ts`, `ios/App/App/AppDelegate.swift`, `setup/guides/mobile-capacitor.md` |
+| Native delivery | `server/utils/reminderScheduler.ts`, `fcm.ts`, reminder repositories, `app/composables/useNativeCapabilities.ts`, `ios/App/App/AppDelegate.swift`, `docs/mobile-capacitor.md` |
 | Existing evidence | `tests/billing.test.ts`, `tests/story-life-setup.test.ts`, `docs/notification-retention-runbook.md`, `docs/account-data-operations.md` |
 
 Use existing web/mobile modal and control patterns. Read the relevant design documents only when correcting UI. Follow current notification scope if another landed ticket retires Weekly Review or other reminder types; reconcile T0029's acceptance wording explicitly rather than restoring removed features.
