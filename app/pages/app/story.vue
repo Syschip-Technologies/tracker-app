@@ -1,7 +1,7 @@
 <!--
   Invariants:
   Setup invitation shows only while there are no saved memories/phases (examples excluded) and (!birthDateReady || !lifeSetupDismissed); loading waits for capabilities while the user is a setup candidate to avoid flicker. openLifeSetup re-checks hasSavedStoryItems. Continue requires a valid active draft and an empty timeline.
-  Known divergence: web gets initialLifeSetupAvailable (respects dismissal) while mobile gets canStartLifeSetup, so after dismissal mobile can still show Start Setup where web shows Add manually.
+  Both platforms' invitation card uses initialLifeSetupAvailable, so "Not now" stops it offering guided setup (Add manually remains). Deliberate entry points (web right panel, mobile Add sheet) use canStartLifeSetup and stay available.
   Example editors open read-only (isReadonlyExample); callers keep drafts when a plan limit rejects a save (useBillingPaywall).
 -->
 <script setup lang="ts">
@@ -1139,6 +1139,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :card-accent-mode="storyCardAccentMode"
         :timeline-birth-date="birthDateForCanvas"
         :life-setup-available="canStartLifeSetup"
+        :invitation-life-setup-available="initialLifeSetupAvailable"
         :life-setup-resume="canResumeLifeSetup"
         :show-life-setup-invitation="showLifeSetupInvitation"
         :development-reset-available="developmentResetAvailable"

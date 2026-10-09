@@ -24,6 +24,8 @@ const props = withDefaults(defineProps<{
   progressMode?: MobileStoryProgressMode
   cardAccentMode?: StoryCardAccentMode
   lifeSetupAvailable?: boolean
+  // Invitation card only: respects "Not now"; the Add sheet keeps using lifeSetupAvailable.
+  invitationLifeSetupAvailable?: boolean
   lifeSetupResume?: boolean
   showLifeSetupInvitation?: boolean
   developmentResetAvailable?: boolean
@@ -46,6 +48,7 @@ const props = withDefaults(defineProps<{
   progressMode: 'none',
   cardAccentMode: 'tint',
   lifeSetupAvailable: false,
+  invitationLifeSetupAvailable: false,
   lifeSetupResume: false,
   showLifeSetupInvitation: false,
   developmentResetAvailable: false,
@@ -438,7 +441,7 @@ onBeforeUnmount(() => {
       <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && headerProgress != null ? 'pt-3' : ''">
         <div v-if="showLifeSetupInvitation" class="px-[var(--mobile-page-x)] pt-3">
           <StoryInitialSetup
-            :life-setup-available="lifeSetupAvailable"
+            :life-setup-available="invitationLifeSetupAvailable"
             :life-setup-resume="lifeSetupResume"
             :example-visible="example"
             :complete="completeInitialSetup"
