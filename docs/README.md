@@ -16,6 +16,6 @@ Read a doc only when its trigger applies. Code, `DESIGN.md`, `STRUCTURE.md` and 
 | [notification-retention-analytics.md](notification-retention-analytics.md) | Changing notification/retention analytics |
 | [notification-retention-runbook.md](notification-retention-runbook.md) | Deploying or operating reminders and retention |
 | [legal-launch.md](legal-launch.md) | Legal pages, consent, data inventory or store privacy forms |
-| [agent-cli-routing.md](agent-cli-routing.md) | Changing `scripts/agent` slot/CLI/quota routing |
+| [mobile-capacitor.md](mobile-capacitor.md) | Native (Capacitor) environment, Firebase setup, iOS/Android builds |
 
-`archive/` holds superseded specs and dated reviews (export formats v1–v4, the September 2026 security review). Read them only for historical compatibility questions. Do not add new docs for feature behavior; put it in the owner's `Invariants:` comment.
+`archive/` holds superseded specs and dated reviews (export formats v1–v4, the September 2026 security review). Read them only for historical compatibility questions. Do not add new docs for feature behavior; put it in the owner's `Invariants:` comment. Agent tooling (`scripts/agent`, `agent-commit.sh`) is the shared kit in `~/projects/agent-kit` (see its README and `docs/agent-cli-routing.md`); this repo's settings and Capacitor hooks are in `scripts/agent.d/`.

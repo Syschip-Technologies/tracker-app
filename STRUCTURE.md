@@ -28,3 +28,4 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 - Notifications: `server/utils/reminderScheduler.ts`, `server/utils/fcm.ts`, `lib/domain/reminders.ts`; native wiring `app/plugins/capacitor-native.client.ts`.
 - Scheduled work: `server/plugins/scheduled-work.ts` → `server/utils/scheduledWork.ts`; domain repositories own claims and retries.
 - Release: `scripts/release.mjs`, `wrangler.jsonc` (production), `wrangler.staging.jsonc` (preview).
+- Agent tooling: `scripts/agent` and `agent-commit.sh` wrap the shared kit (`~/projects/agent-kit`); project settings, override text and dev/Capacitor hooks live in `scripts/agent.d/`.
