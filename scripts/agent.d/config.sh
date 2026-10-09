@@ -2,6 +2,7 @@
 # Sourced by the kit core; see the kit README for every setting and hook.
 
 AGENT_PROJECT_NAME="All My Days"
+AGENT_LAYOUT=nested             # legacy layout for this pre-existing project (_slots/_ops inside the repo)
 SLOTS=(w1 w2 w3 w4 w5 w6)
 AGENT_PORT_ROOT=3000
 AGENT_PORT_BASE=3100
