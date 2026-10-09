@@ -59,7 +59,6 @@ android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
 
 # Custom
-CLAUDE.md
 /extras
 /LLM
 .roo
