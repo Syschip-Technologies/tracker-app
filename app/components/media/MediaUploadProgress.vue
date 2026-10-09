@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Single shared progress primitive for journal, memory and phase media editors. Render it as a compact centered surface inside the media workspace directly below its header, never in an item's details or writing area.
+  Animated dashed loading icon, an honest monotonic determinate bar, and a completed/total counter (e.g. 0/2) in the header for multi-item uploads. Reserve 100% for confirmed completion. Feature owners may add per-file recovery details beneath it.
+-->
 <script setup lang="ts">
 import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 

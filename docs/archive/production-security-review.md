@@ -1,6 +1,6 @@
 # Production security review
 
-This is the T0032 launch-baseline review, not a certification. It records source evidence and focused isolated regressions as of 2026-09-14. Deployed provider settings, edge behavior, and recovery exercises still require the human qualification in [`production-security-operations.md`](./production-security-operations.md).
+This is the T0032 launch-baseline review, not a certification. It records source evidence and focused isolated regressions as of 2026-09-14. Deployed provider settings, edge behavior, and recovery exercises still require the human qualification in [`production-security-operations.md`](../production-security-operations.md).
 
 ## Common boundaries
 

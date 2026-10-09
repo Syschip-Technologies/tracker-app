@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Habit creation is the guided Details -> Tracking -> Goal -> Schedule -> Review flow. Creation advances sequentially; editing opens at Review and can jump to any section.
+  Every supported habit configuration must stay editable and round-trip across web and mobile.
+-->
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { useTodayKeyState } from '~/composables/useTodayState';

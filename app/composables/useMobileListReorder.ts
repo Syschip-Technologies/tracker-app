@@ -1,3 +1,7 @@
+/**
+ * Invariants:
+ * One-axis lists: hold-to-activate, live reflow, edge autoscroll, haptics, cancel/rollback and keyboard arrows; the active row uses --mobile-reorder-active-bg. Two-dimensional media layouts use grid mode or their established grid owner, never a one-axis approximation.
+ */
 type MobileListReorderOptions<T> = {
   items: () => readonly T[]
   setItems: (items: T[]) => void

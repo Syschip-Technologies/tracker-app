@@ -146,11 +146,11 @@ Model at least idle, requesting permission, starting, listening, settling, recov
 
 ## Design contract
 
-Read `DESIGN.md` and `DESIGN_MOBILE.md`; follow canonical Today journal, Journal toolbar, Story editor, bottom sheet, fullscreen, confirmation and icon-action patterns. `design/mockups/journal.html`, `design/mockups/story.html` and `design/mockups/today.html` are contextual references, not authority to redesign accepted screens. There is no approved voice-specific mockup; the placement/state requirements above are the design directive.
+Read `DESIGN.md` and the `Invariants:` comments of the owners you touch; follow canonical Today journal, Journal toolbar, Story editor, bottom sheet, fullscreen, confirmation and icon-action patterns. `design/mockups/journal.html`, `design/mockups/story.html` and `design/mockups/today.html` are contextual references, not authority to redesign accepted screens. There is no approved voice-specific mockup; the placement/state requirements above are the design directive.
 
 Use Nuxt UI controls, existing mobile semantic surface/divider/text tokens and app Lucide icon conventions. Add shared microphone/stop identifiers to `app/utils/appIcons.ts` if reused; never use hover-only controls. Minimum 44px effective targets, visible focus, explicit Start dictation / Stop dictation / Cancel dictation accessible names, non-color state indication, and a polite status live region. Announce transitions and completion, not every interim word. Preview text is selectable/readable private content and wraps; no fixed-height clipping, new full-screen recording UI, permanent large explanatory card, or competing scroll owner.
 
-Keep Stop/Cancel reachable with large text, narrow width, landscape/short height and keyboard present. Preserve safe-area ownership. Haptics supplement visible state. Add one concise reusable pattern row to `DESIGN_MOBILE.md` after implementation; update `STRUCTURE.md` only for the new capability/microphone ownership boundary, not per-field changes.
+Keep Stop/Cancel reachable with large text, narrow width, landscape/short height and keyboard present. Preserve safe-area ownership. Haptics supplement visible state. Record durable behavior in the new owner's `Invariants:` comment and add one `DESIGN.md` index line for it; update `STRUCTURE.md` only for the new capability/microphone ownership boundary, not per-field changes.
 
 ## Ordered implementation
 

@@ -1,3 +1,9 @@
+/**
+ * Invariants:
+ * Check expanding actions at their entry point, and keep the user's draft when a concurrent server-side quota check rejects the save.
+ * Show one contextual limit surface with a clear Free alternative before subscription details. Web and mobile use centered modals; the mobile body scrolls inside the dialog on short screens.
+ * When one modal leads to another surface, finish its exit before opening the next.
+ */
 import { computed, watch } from 'vue';
 import { billingMutationProblem, type BillingMutationProblem } from '~~/lib/domain/billingErrors';
 import type { BillingStatusResponse, QuotaResource } from '~~/lib/domain/billing';

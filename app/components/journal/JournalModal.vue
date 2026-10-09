@@ -1,3 +1,10 @@
+<!--
+  Invariants:
+  Search and resurfacing links open the matching overview, journal or media panel, never an inferred default.
+  Writing font and size apply to the whole long-form entry: size 10-24px, default 16px, web line height 1.6. Keep normal padding after the document and use the editor scroll inset to keep the active line above the modal edge.
+  Font menu is one plain list ordered body, title, then other families; both typography triggers are sized from their longest label.
+  An opened first-use example is read-only with the shared example notice; its Today action opens the real entry.
+-->
 <script setup lang="ts">
 import type { EditorToolbarItem } from '@nuxt/ui';
 import { useToast } from '@nuxt/ui/composables/useToast';

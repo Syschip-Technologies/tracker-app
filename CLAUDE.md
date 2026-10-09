@@ -8,7 +8,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 
 ## Working rules
 
-* Read `STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a navigation map, not policy. Verify relevant paths before editing and update it only when architectural ownership, routing, or persistence boundaries change.
+* Read `STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a short orientation, not policy. Update it only when a runtime boundary or a listed owner changes. Operational docs are indexed in `docs/README.md`; read one only when its trigger applies.
 * Use the narrowest reliable workflow; do not use multiple tools to rediscover the same fact.
   1. Start with the request, named files/errors and the nearest analogous code. Use `rg --files`, scoped `rg` matches and bounded file reads; use targeted `git log -S/-G`, `show` or `blame` for regressions. Filter large output at source.
   2. Use `codebase-memory-mcp` only for unfamiliar or cross-layer architecture, flow and impact; use Serena once likely symbols are known for precise bodies and references. 
@@ -77,14 +77,12 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 
 ## Frontend design
 
-- For frontend work, read `DESIGN.md` and only the relevant `DESIGN_WEB.md` or `DESIGN_MOBILE.md` when their applicable rules are not already in context.
-- Use the platform pattern index to open the canonical owner, then reuse its component, tokens, control family, and spacing before creating a variant. After implementation, apply the risk-based review policy in `DESIGN.md`; do not turn routine frontend edits into a ritual audit.
-- For mobile work involving variable text, fixed geometry, dense controls, headers, sheets, or responsive layout, apply `DESIGN_MOBILE.md`'s responsive-resilience rules. Decide fitting and overflow behavior up front; do not add arbitrary breakpoints, truncation, or smaller type merely to hide an overflow.
-- Treat visual requests such as “make this smaller” as desired outcomes, not permission to break responsive behavior. Adapt the implementation to preserve fitting, readability, and accessibility unless the user explicitly changes that contract.
-- Do not achieve alignment by fixing or clamping a variable-text region. Use intrinsic/equal-height layout and anchor secondary content; if space is constrained, preserve the full primary label before perfect alignment.
+- For frontend work, use `DESIGN.md` (read it if not already in context): find the pattern's owner in its index, read that owner's `Invariants:` comment, and reuse its component, tokens, control family and spacing before creating a variant.
+- Decide fitting and overflow up front with `DESIGN.md`'s responsive fitting order. Do not add arbitrary breakpoints, truncation, or smaller type merely to hide an overflow, and never fix or clamp a variable-text region to force alignment.
+- Treat visual requests such as “make this smaller” as desired outcomes, not permission to break responsive behavior, readability, or accessibility unless the user explicitly changes that contract.
 - Follow the styling-ownership order in `DESIGN.md`; prefer existing ownership over duplicating it in local classes or CSS.
-- Apply the design ratchet: when user feedback establishes a durable reusable standard, encode it minimally in the strongest shared component/token and update the relevant design document. Do not document one-off adjustments or infer acceptance from silence.
-- Web and mobile share semantics but may use separate composition where touch, safe areas, keyboards, drawers, responsive density, or platform navigation genuinely differ.
+- Standards live in code: encode a durable, user-confirmed standard in the strongest shared component/token. Update an `Invariants:` comment only when intended behavior changes, and `DESIGN.md` only for a cross-owner contract or a new pattern owner. Never document one-off adjustments or infer acceptance from silence.
+- Web and mobile share semantics but may compose separately where touch, safe areas, keyboards, drawers, density, or platform navigation genuinely differ.
 
 ## Claude Code specific
 

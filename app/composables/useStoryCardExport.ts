@@ -1,3 +1,10 @@
+/**
+ * Invariants:
+ * Story and resurfacing image exports share the vertically centered "Made with · icon · All My Days" signature (AppExportBrand).
+ * Previews mirror the fixed-width file card, use thumbnails for responsive selection, and keep category-aware color, bounded crop/stretch cover layouts and original photo media in the generated file.
+ * Story notes use a word-safe 420-character excerpt; the share-only notes editor appears only when the source exceeds it, offers small/medium/large sizes, and edits a draft shared by preview and export without changing saved notes.
+ * Saved event/phase editors keep the download preview disabled while fields or media are pending so exports never contradict canonical data.
+ */
 import type { Ref } from 'vue'
 import { renderElementToPngBlob } from '~/utils/exportElementImage'
 

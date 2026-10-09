@@ -1,8 +1,8 @@
-# All My Days export format v2 (historical)
+# All My Days export format v4 (historical)
 
-Current exports use [version 5](account-export-v5.md). This document describes previously generated archives.
+Current exports use [version 5](../account-export-v5.md). This document describes the superseded Weekly Review removal contract.
 
-An All My Days export is a private ZIP archive named `AllMyDays-Export-YYYY-MM-DD.zip`. Version 2 is a stable product contract, not a database dump:
+An All My Days export is a private ZIP archive named `AllMyDays-Export-YYYY-MM-DD.zip`. Version 4 is a stable product contract, not a database dump:
 
 ```text
 manifest.json
@@ -15,9 +15,10 @@ media/
 
 ## Identity, time and ordering
 
-- Both JSON files identify `format: "all-my-days-export"` and `schemaVersion: 2`.
+- Both JSON files identify `format: "all-my-days-export"` and `schemaVersion: 4`.
 - `snapshotAt` is the revision-verified snapshot time. `generatedAt` is when the package manifest was generated.
 - Dates use `YYYY-MM-DD`; timestamps are ISO 8601 strings with an offset.
+- Story dates retain their declared day or month precision. The stored date is the canonical projection of that period; readers must use its precision rather than present a projected day as user-supplied.
 - IDs are opaque stable identifiers within the archive. Relationships use these IDs rather than filenames or array positions.
 - Arrays have deterministic product ordering: journal entries are chronological; nested media IDs preserve their saved order; other collections are ordered by their stable product keys.
 - `null`, zero and an empty array are distinct and must be preserved.
@@ -33,14 +34,14 @@ The root contains:
 - `profile`: user-created display name and My Story life-span inputs.
 - `privacy` (optional for forward compatibility): the account's optional-usage-analytics decision and revision plus bounded `activation_v1` observation timestamps, eligibility and allowlisted acquisition codes when present. It contains no journal/Story content, URLs, email, device identifiers or vendor payloads. The preference is exported for portability but is not imported through the generic settings/snapshot contract, so an older archive cannot grant consent or overwrite a newer refusal.
 - `settings`: portable appearance, journal, habit, My Story and reminder settings. Device registrations, billing state and analytics preferences are not included.
-- `weeklyReflections`: user-saved Weekly Review note, selected source reference, completed-week range, timezone, revision and timestamps. Review views and computed review content are excluded.
 - `metadata`: journal status groups/options, journal tags and My Story categories, including disabled user-created definitions.
 - `journalEntries`: day identity/date, summary, journal text, color, status/tag relationships, unresolved historical references, legacy completed-habit IDs, media IDs and timestamps.
 - `habits`: each habit definition plus all configuration versions and recorded entries. Unlogged values remain `null`; recorded zero remains zero.
-- `story`: phases, events and plans, including date precision/approximation, open-ended dates, categories and media relationships.
+  An optional `archivePeriods` array records each user-visible pause with start/end local day keys and timestamps; a null end denotes a currently archived habit. Older archives without this field remain valid.
+- `story`: phases, events and plans, including date precision, open-ended dates, categories and media relationships.
 - `media`: one record per saved media object referenced by journal or My Story content, with its archive path, original filename when known, MIME type, byte length, dimensions/duration when known, creation time, relationship links and fidelity marker.
 
-The v2 producer schema is preserved in Git history. The current executable schema describes v5 and must not be used to validate historical v2 archives. Unknown persistence fields, internal table names, auth/provider identifiers, billing projections, drafts, queues, caches and telemetry are never part of v2.
+The v4 producer schema is preserved in Git history. The current executable schema describes v5 and must not be used to validate historical v4 archives. Unknown persistence fields, internal table names, auth/provider identifiers, billing projections, drafts, queues, caches and telemetry are never part of v4.
 
 ## Media and fidelity
 
@@ -57,4 +58,4 @@ The Markdown file renders saved journal entries chronologically with date headin
 
 ## Compatibility and future import
 
-Version 2 adds `weeklyReflections` and the reactivation/contextual-offer reminder settings to version 1. Readers must reject a different `format` and may reject unsupported schema versions. They may ignore future additive fields, but must not reinterpret an existing field. Removing a field, changing its type or semantics, changing relationship identity, or changing null/zero behavior requires a new schema version and an explicit migration/import mapper. Internal schema changes must be absorbed by the export mapper without altering v2.
+Version 4 removes Weekly Review reflections and its reminder kind/destination from version 3. It preserves v3 Story date rules, privacy preferences, habit archive periods and all surviving saved history. Previously downloaded v2/v3 archives remain valid historical exports. Consumers must select the matching schema version and must not silently discard historical reflection notes when importing. The app currently provides no import endpoint. Readers must reject a different `format` and may reject unsupported schema versions. They may ignore future additive fields, but must not reinterpret an existing field. Removing a field, changing its type or semantics, changing relationship identity, or changing null/zero behavior requires a new schema version and an explicit migration/import mapper. Internal schema changes must be absorbed by the export mapper without altering v4.

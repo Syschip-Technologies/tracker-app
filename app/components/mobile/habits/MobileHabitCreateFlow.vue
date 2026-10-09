@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Existing fullscreen ownership, question-first hierarchy, numbered/swipe step navigation and safe-area footer. Native Back moves to the previous step before leaving the flow. Group related fields on the form-card surface and compose target controls as a readable sentence. Every supported configuration must round-trip with web.
+-->
 <script setup lang="ts">
 import type { ModalHabit } from '~/composables/useHabitsApi'
 import { habitCountPresetCatalog, habitMeasuredUnitCatalog, type Habit } from '~~/lib/domain/habits'

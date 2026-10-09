@@ -1,3 +1,7 @@
+/**
+ * Invariants:
+ * Portaled floating content collides with the usable viewport including native safe-area insets. Large mobile popovers use compact control density, stable internal geometry, abbreviated trigger labels where needed and a viewport-bounded width. Internal state changes must never flip an open overlay to the opposite side.
+ */
 type FloatingSide = 'top' | 'right' | 'bottom' | 'left'
 type FloatingAlign = 'start' | 'center' | 'end'
 

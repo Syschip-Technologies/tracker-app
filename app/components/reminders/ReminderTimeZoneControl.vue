@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  The reminder-scheduling (account) time zone lives in Account/Profile settings. Notifications owns delivery permission and schedules, not account-local time. My Story keeps its separate date-display time zone.
+  Searchable settings selects keep the menu attached to and the same width as their trigger, with search first.
+-->
 <script setup lang="ts">
 import { buildTimeZoneOptions, detectBrowserTimeZone, isValidTimeZone } from '~/utils/timeZone'
 

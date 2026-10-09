@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Prompt only inside the signed-in app after account consent has loaded; never on auth screens.
+  Choices are Accept / Deny / Not now. Not now hides the prompt for the current sign-in and increments a per-account count; the third Not now becomes Deny. Privacy settings can change a final decision.
+  The bottom banner keeps full, touch-safe labels and clears mobile tabs and safe areas.
+-->
 <script setup lang="ts">
 const route = useRoute()
 const user = useSupabaseUser()

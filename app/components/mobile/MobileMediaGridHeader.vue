@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Editable media wraps into a two-column grid inside the owning page or sheet scroll; never a nested gallery scroller. Add and the count/limit live in this section header, which stays available while a long gallery passes beneath it (no final Add tile). Empty state is quiet and non-interactive. Grid reordering follows both pointer axes.
+-->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
   title?: string

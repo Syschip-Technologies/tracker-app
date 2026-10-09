@@ -1,3 +1,13 @@
+/**
+ * Invariants:
+ * Habit resolution motion contract:
+ * - A successful log drives one calm sequence on existing progress UI: fill, brief semantic outline, then any section movement. No separate completion badge; the progress state carries the result.
+ * - The outline follows the full rounded perimeter through intermediate wrappers; decorative habit/action glyphs stay outside it, progress indicators may animate.
+ * - Web keeps the calmer pace, mobile quicker fills; gradual symmetric fill, not front-loaded ease-out.
+ * - When logging in a dialog or sheet, hold the underlying fill until the final queued save and leave transition finish, then start once.
+ * - Finish from the real animation event (scoped keyframe names); timers are delayed fallbacks only. Keep list parents mounted through the last item's exit.
+ * - Never trigger from mount, refresh or historical navigation. Web keeps the full sequence regardless of reduced motion; mobile honors reduced motion with the final state and no spatial effects.
+ */
 export type HabitResolutionOutcome = 'completed' | 'behind' | 'progress'
 
 export type HabitResolutionTone = 'success' | 'warning' | 'error' | 'neutral'

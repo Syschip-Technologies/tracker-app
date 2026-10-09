@@ -1,6 +1,7 @@
 // @ts-check
 
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
+import iconButtonName from './eslint/icon-button-name.mjs'
 
 export default createConfigForNuxt(
   {
@@ -40,6 +41,12 @@ export default createConfigForNuxt(
       'LLM/**',
       'design/mockups/**',
     ],
+  },
+  {
+    name: 'local/a11y',
+    files: ['**/*.vue'],
+    plugins: { local: { rules: { 'icon-button-name': iconButtonName } } },
+    rules: { 'local/icon-button-name': 'error' },
   },
   {
     name: 'local/overrides',

@@ -298,6 +298,7 @@ alloc_ticket() {
   last="$(
     {
       ls "$TICKETS_DIR" 2>/dev/null || true
+      ls "$TICKETS_DIR/archive" 2>/dev/null || true
       ls "$TICKETS_DIR/.reservations" 2>/dev/null || true
     } | grep -Eo '^T[0-9]{4}' | sort | tail -n 1 || true
   )"
@@ -313,6 +314,10 @@ resolve_ticket_file() {
   local tid="$1"
   local matches=()
   while IFS= read -r f; do matches+=("$f"); done < <(ls -1 "$TICKETS_DIR"/"${tid}"* 2>/dev/null || true)
+  if [[ ${#matches[@]} -eq 0 ]]; then
+    # Completed tickets live in tickets/archive/.
+    while IFS= read -r f; do matches+=("$f"); done < <(ls -1 "$TICKETS_DIR"/archive/"${tid}"* 2>/dev/null || true)
+  fi
   if [[ ${#matches[@]} -eq 0 ]]; then
     die "Ticket file not found for $tid in $TICKETS_DIR"
   fi
@@ -850,7 +855,7 @@ Hard format requirements for the ticket:
 - Worker Instructions must include: scope (things to do), acceptance criteria, a step plan, and commands to run.
 
 If this is a UI (or ui+api) ticket:
-  - Reference \`DESIGN.md\` and the relevant platform supplement.
+  - Reference \`DESIGN.md\` and the owning files' \`Invariants:\` comments.
   - Include a Playwright CLI verification checklist only when the user explicitly requests browser verification.
   - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
 

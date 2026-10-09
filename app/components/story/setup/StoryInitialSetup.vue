@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  One radial setup card above the example timeline, on web and mobile. Keep the birth-date row visible in the same composition and prefill it when known; Start, manual entry and dismissal explicitly save it before continuing.
+-->
 <script setup lang="ts">
 type InitialSetupPath = 'guided' | 'manual' | 'dismiss'
 

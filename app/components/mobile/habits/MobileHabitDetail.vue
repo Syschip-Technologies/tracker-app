@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Preserves the launching page, date-window navigation (MobileHabitPeriodNavigator), progress/chart structure and the return path. Its log sheet follows the Today logging flow rather than forking it.
+-->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
 import type { HabitEntry } from '~~/lib/domain/habits'

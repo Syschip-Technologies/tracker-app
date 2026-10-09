@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Canonical habit identity, progress indicator, cadence metric, divider alignment and semantic state color; reuse it wherever the same record is listed. Unreported binary entries show "-"; recorded outcomes use Done/Not done or Avoided/Not avoided so wording and color agree.
+-->
 <script setup lang="ts">
 import type { HabitCardSummary } from '~/components/habits/habitCardModels'
 import { getMobileHabitPieSlicePath, presentMobileHabitRow } from './mobileHabitRowPresentation'

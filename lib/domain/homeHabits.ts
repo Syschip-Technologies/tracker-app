@@ -1,3 +1,10 @@
+/**
+ * Invariants:
+ * Home and habit lists share exactly four statuses: Due today / Ongoing / Completed / Goal missed (HABIT_STATUS_LABELS).
+ * Due today = remaining action or a required report today. Ongoing includes unstarted flexible goals and reported limit goals while their window is open.
+ * A once-daily minimum goal is missed when the remaining eligible days cannot reach it, even after partial progress; limit goals complete only after their window closes.
+ * Reporting stays available and corrections may change the result. Progress amounts and recorded daily outcomes are not additional status categories.
+ */
 import { isSingleDayBinaryHabit, type Habit, type HabitEntry } from './habits';
 import { formatSingleDayBinaryProgressLabel, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from './habitProgress';
 import { habitPausedOnDate, latestHabitResumeDate } from './habitArchive';

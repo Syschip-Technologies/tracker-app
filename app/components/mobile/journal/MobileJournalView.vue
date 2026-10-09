@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Month chevrons disclose only the summary card, never the calendar. Current month opens by default, historical months closed; remember per user/device overrides locally. The period label opens the shared date picker.
+  List and calendar keep separate, session-only browsing cursors; a new session starts at the current period. Reuse current-day, loading, metadata, row and summary semantics across modes.
+  Expanded list rows: clearly wide first-media previews fill the content pane with a bottom-readable caption; portrait/square/unknown previews use a narrow right tile flush to the row's top, bottom and right edges with subtle left rounding. The date/status rail stays distinct; status dots sit before the date pill.
+-->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'

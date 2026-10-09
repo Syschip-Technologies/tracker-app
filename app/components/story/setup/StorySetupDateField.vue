@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Story date editors lead with the compact, non-stretching shared popover picker and put the Day/Month specificity control to its right, wrapping below when narrow. Year-only specificity is not supported.
+  Mark currently required date labels; do not offer a separate Clear date action.
+-->
 <script setup lang="ts">
 import type { StoryDateInput, StoryDatePrecision } from '~~/lib/domain/storyDates';
 import { createStorySetupDateFieldController } from '~/utils/storySetupDateField';

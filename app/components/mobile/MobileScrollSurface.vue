@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  One scroll owner per surface. Scrollbars reserve no gutter and appear only while scrollable content is actively scrolling.
+-->
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false })
 
