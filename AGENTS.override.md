@@ -15,27 +15,34 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
   3. Use `apply_patch` for targeted content edits, Serena for whole-symbol changes, and shell commands for whole-file copy, move, rename, or deletion. Before editing, identify the authoritative owner and affected callers in proportion to risk; afterwards inspect only the changed hunks and impacted contracts.
 * For unclear or version-sensitive library behavior, inspect local versions/types first, then use Nuxt/Nuxt UI MCP or Context7; use web search only if those are insufficient. 
 * Read relevant skills selectively, only when they significantly improve a non-trivial judgment or provide expert knowledge.
-* Use Playwright CLI when UI checks, interaction, screenshots or browser errors are needed. 
-    - launch via `./scripts/agent pw-open <root|wN>`.
-    - and use the short wrappers for control: `./scripts/agent pw <target> snapshot`
+* Use Playwright CLI (see Commands) when UI checks, interaction, screenshots or browser errors are needed.
 * Do not start `pnpm dev`, lint, typecheck, broad verification, or browser/Playwright verification unless the user explicitly requests it. Diagnostic commands needed to understand an active problem are fine.
 * Run tests only for important or large changes, keeping them to the minimal critical checks. For smaller, low-risk changes, rely on targeted code inspection rather than routine test runs. Expand testing only when specifically asked.
 * Treat pre-existing or concurrent worktree changes as valid work owned by others. Never revert, overwrite, stash, move, or temporarily edit them merely to isolate your own changes; inspect and preserve overlapping work when needed. Before `./agent-commit.sh`, inspect the current slot server log for new relevant errors or warnings. Finish every completed turn with `./agent-commit.sh "<concise descriptive summary>"`. It is acceptable for this atomic commit to include preserved concurrent changes; separate them only through a supported non-destructive workflow. Do not use `git add` or perform ritual final status/diff checks.
 * Never merge directly to `dev`. When explicitly asked to land work, follow the slot/PR workflow and required landing gates.
 * Dev landing uses `pnpm -s gate --dev` plus already-run focused tests; add a build for build/config/dependency/native changes. A requested production release follows `docs/release-standard.md` and `docs/releasing.md`; “release this” authorizes the verified PR/merge/deploy/observation sequence, never skipping blockers. Routine dev landing is not production qualification.
 
-For D1 inspection:
-`node scripts/sql_helper.mjs "<SQL>" --json`
+## Commands
 
-For explicitly requested UI verification:
-`./scripts/agent pw-open <root|wN>` and `./scripts/agent pw <target> snapshot`
+Agent tooling is the shared kit in `~/projects/agent-kit` (plain-language guide: `GUIDE.md` there). Always call it through these project entry points:
+
+| Need | Command |
+| --- | --- |
+| Commit finished work (every completed turn) | `./agent-commit.sh "<summary>"` |
+| Second opinion (see Consult Astra) | `./scripts/agent astra ask <brief\|->`, `./scripts/agent astra reply <id> <msg\|->` |
+| Browser checks (only when requested) | `./scripts/agent pw-open <root\|wN> [path]`, then `./scripts/agent pw <target> snapshot` |
+| Dev server (only when requested) | `./scripts/agent dev <root\|wN>` |
+| Slots and landing | `./scripts/agent status`, `./scripts/agent sync <wN>`, `./scripts/agent pr <wN>` |
+| Files still committed but now gitignored | `./scripts/agent untrack-ignored` (review), then `--apply` |
+| D1 query / remote migrations | `node scripts/sql_helper.mjs "<SQL>" --json`, `pnpm db:migrate <preview\|production>` |
+| Anything else | `./scripts/agent --help` |
 
 ## Consult Astra
 
 On "Consult Astra", get a read-only second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision.
 
 * Brief it after your own investigation: goal, context, where to look, your position, 2–5 questions; include inconvenient evidence.
-* `./scripts/agent astra ask <brief|->`; up to 3 follow-ups via `./scripts/agent astra reply <id> <msg|->`.
+* Ask with `./scripts/agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands).
 * Verify its claims, then report its view, your disagreements and your decision.
 
 ## Backend reliability
