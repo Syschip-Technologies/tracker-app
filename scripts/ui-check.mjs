@@ -6,7 +6,7 @@ import process from 'node:process';
 
 function usage() {
   console.log(`Usage:
-  node tools/ui-check.mjs --base-url <url> --state-file <file> --out-dir <dir> [--headed]
+  node scripts/ui-check.mjs --base-url <url> --state-file <file> --out-dir <dir> [--headed]
 
 Options:
   --base-url      Base URL for the running dev server (e.g. http://127.0.0.1:3000)

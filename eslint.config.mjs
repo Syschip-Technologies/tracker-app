@@ -1,7 +1,7 @@
 // @ts-check
 
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
-import iconButtonName from './eslint/icon-button-name.mjs'
+import iconButtonName from './scripts/eslint/icon-button-name.mjs'
 
 export default createConfigForNuxt(
   {

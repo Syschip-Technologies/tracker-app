@@ -13,7 +13,7 @@ const temporaryDirectory = mkdtempSync(join(tmpdir(), 'life-setup-eval-'));
 const output = join(temporaryDirectory, 'runner.cjs');
 try {
   execFileSync(esbuildBinary, [
-    'tools/eval-life-setup-models-runner.ts', '--bundle', '--platform=node', '--format=cjs', '--target=node20',
+    'scripts/eval-life-setup-models-runner.ts', '--bundle', '--platform=node', '--format=cjs', '--target=node20',
     `--outfile=${output}`, '--log-level=error'
   ], { cwd: root, stdio: 'inherit' });
   const completed = spawnSync(process.execPath, [output, ...process.argv.slice(2)], { cwd: root, stdio: 'inherit', env: process.env });

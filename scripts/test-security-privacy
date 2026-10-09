@@ -52,7 +52,7 @@ NODE_ENV=test NODE_PATH="$node_path" node --test "$billing_bundle"
 
 "$esbuild" tests/story-life-setup.test.ts "${common[@]}" --outfile="$life_setup_bundle"
 NODE_ENV=test NODE_PATH="$node_path" node --test "$life_setup_bundle"
-ALL_MY_DAYS_ESBUILD_BINARY="$esbuild" node tools/eval-life-setup-models.mjs --help >/dev/null
+ALL_MY_DAYS_ESBUILD_BINARY="$esbuild" node scripts/eval-life-setup-models.mjs --help >/dev/null
 
 "$esbuild" tests/notification-retention.test.ts "${common[@]}" \
   --external:vue/compiler-sfc --external:vue --external:typescript \

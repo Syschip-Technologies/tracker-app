@@ -324,7 +324,7 @@ if [[ -n "$HEADED_ARG" ]]; then
   UI_ARGS+=("$HEADED_ARG")
 fi
 
-if ! run_required_stage ui-check node tools/ui-check.mjs "${UI_ARGS[@]}"; then
+if ! run_required_stage ui-check node scripts/ui-check.mjs "${UI_ARGS[@]}"; then
   echo "Gate failed after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
   exit 1
 fi
