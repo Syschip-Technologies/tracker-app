@@ -446,8 +446,8 @@ Usage:
   ./scripts/agent pw-auth --status [root|w1..w6|all]
   ./scripts/agent pw-install [chromium|firefox|webkit]
   ./scripts/agent status
-  ./scripts/agent astra ask [--effort E] <brief-file|->
-  ./scripts/agent astra reply <session-id> [--effort E] <file|->
+  ./scripts/agent astra ask <brief-file|->
+  ./scripts/agent astra reply <session-id> <file|->
 
 Worker modes:
   Standard is the default. Add --goal for a long-running ticket with clear,

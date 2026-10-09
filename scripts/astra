@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read-only Astra (Codex) advisor for the "Consult Astra" protocol in CLAUDE.md.
-#   astra ask [--effort E] <brief-file|->            start a consultation; prints ASTRA_SESSION=<id> and the reply
-#   astra reply <session-id> [--effort E] <file|->   follow-up in the same consultation (capped)
+#   astra ask <brief-file|->                start a consultation; prints ASTRA_SESSION=<id> and the reply
+#   astra reply <session-id> <file|->       follow-up in the same consultation (capped)
 set -euo pipefail
 
 REPO_ROOT="${REPO_ROOT:?REPO_ROOT required}"
@@ -9,7 +9,7 @@ WORKDIR="${ASTRA_WORKDIR:-$REPO_ROOT}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 STATE_DIR="$OPS_DIR/astra"
 MODEL="${ASTRA_MODEL:-gpt-6-astra}"
-EFFORT="${ASTRA_EFFORT:-high}"
+EFFORT="high" # always high: consultations exist to improve consequential decisions
 MAX_FOLLOWUPS="${ASTRA_MAX_FOLLOWUPS:-3}"
 TIMEOUT_SECS="${ASTRA_TIMEOUT_SECS:-900}"
 CODEX_BIN="$REPO_ROOT/scripts/tcodex"
@@ -50,11 +50,10 @@ run_codex() {
   fi
 }
 
-parse_effort() {
+parse_args() {
   ARGS=()
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --effort) EFFORT="${2:?--effort needs a value}"; shift 2 ;;
       -h|--help) usage ;;
       *) ARGS+=("$1"); shift ;;
     esac
@@ -65,7 +64,7 @@ mkdir -p "$STATE_DIR"
 sub="${1:-}"; shift || true
 case "$sub" in
   ask)
-    parse_effort "$@"; set -- "${ARGS[@]}"
+    parse_args "$@"; set -- "${ARGS[@]}"
     brief="$(read_input "${1:-}")"
     tmp_log="$(mktemp "$STATE_DIR/new.XXXXXX.log")"
     tmp_out="$(mktemp "$STATE_DIR/new.XXXXXX.md")"
@@ -80,11 +79,11 @@ case "$sub" in
     ;;
   reply)
     sid="${1:-}"; shift || true
-    [[ "$sid" =~ ^[0-9a-f-]{36}$ ]] || die "usage: astra reply <session-id> [--effort E] <file|->"
+    [[ "$sid" =~ ^[0-9a-f-]{36}$ ]] || die "usage: astra reply <session-id> <file|->"
     [[ -f "$STATE_DIR/$sid.followups" ]] || die "unknown session: $sid"
     count="$(cat "$STATE_DIR/$sid.followups")"
     (( count < MAX_FOLLOWUPS )) || die "follow-up limit ($MAX_FOLLOWUPS) reached for $sid; conclude or start a new consultation"
-    parse_effort "$@"; set -- "${ARGS[@]}"
+    parse_args "$@"; set -- "${ARGS[@]}"
     msg="$(read_input "${1:-}")"
     tmp_out="$(mktemp "$STATE_DIR/$sid.XXXXXX.md")"
     printf '%s\n' "$msg" | (cd "$WORKDIR" && run_codex "$STATE_DIR/$sid.log" "$tmp_out" resume "$sid")
