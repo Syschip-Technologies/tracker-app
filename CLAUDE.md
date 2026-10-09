@@ -18,7 +18,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 * Use Playwright CLI (see Commands) when UI checks, interaction, screenshots or browser errors are needed.
 * Do not start `pnpm dev`, lint, typecheck, broad verification, or browser/Playwright verification unless the user explicitly requests it. Diagnostic commands needed to understand an active problem are fine.
 * Run tests only for important or large changes, keeping them to the minimal critical checks. For smaller, low-risk changes, rely on targeted code inspection rather than routine test runs. Expand testing only when specifically asked.
-* Treat pre-existing or concurrent worktree changes as valid work owned by others. Never revert, overwrite, stash, move, or temporarily edit them merely to isolate your own changes; inspect and preserve overlapping work when needed. Before `./agent-commit.sh`, inspect the current slot server log for new relevant errors or warnings. Finish every completed turn with `./agent-commit.sh "<concise descriptive summary>"`. It is acceptable for this atomic commit to include preserved concurrent changes; separate them only through a supported non-destructive workflow. Do not use `git add` or perform ritual final status/diff checks.
+* Treat pre-existing or concurrent worktree changes as valid work owned by others. Never revert, overwrite, stash, move, or temporarily edit them merely to isolate your own changes; inspect and preserve overlapping work when needed. Before `./agent commit`, inspect the current slot server log for new relevant errors or warnings. Finish every completed turn with `./agent commit "<concise descriptive summary>"`. It is acceptable for this atomic commit to include preserved concurrent changes; separate them only through a supported non-destructive workflow. Do not use `git add` or perform ritual final status/diff checks.
 * Never merge directly to `dev`. When explicitly asked to land work, follow the slot/PR workflow and required landing gates.
 * Dev landing uses `pnpm -s gate --dev` plus already-run focused tests; add a build for build/config/dependency/native changes. A requested production release follows `docs/release-standard.md` and `docs/releasing.md`; “release this” authorizes the verified PR/merge/deploy/observation sequence, never skipping blockers. Routine dev landing is not production qualification.
 
@@ -28,21 +28,21 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (plain-language guide:
 
 | Need | Command |
 | --- | --- |
-| Commit finished work (every completed turn) | `./agent-commit.sh "<summary>"` |
-| Second opinion (see Consult Astra) | `./scripts/agent astra ask <brief\|->`, `./scripts/agent astra reply <id> <msg\|->` |
-| Browser checks (only when requested) | `./scripts/agent pw-open <root\|wN> [path]`, then `./scripts/agent pw <target> snapshot` |
-| Dev server (only when requested) | `./scripts/agent dev <root\|wN>` |
-| Slots and landing | `./scripts/agent status`, `./scripts/agent sync <wN>`, `./scripts/agent pr <wN>` |
-| Files still committed but now gitignored | `./scripts/agent untrack-ignored` (review), then `--apply` |
+| Commit finished work (every completed turn) | `./agent commit "<summary>"` |
+| Second opinion (see Consult Astra) | `./agent astra ask <brief\|->`, `./agent astra reply <id> <msg\|->` |
+| Browser checks (only when requested) | `./agent pw-open <root\|wN> [path]`, then `./agent pw <target> snapshot` |
+| Dev server (only when requested) | `./agent dev <root\|wN>` |
+| Slots and landing | `./agent status`, `./agent sync <wN>`, `./agent pr <wN>` |
+| Files still committed but now gitignored | `./agent untrack-ignored` (review), then `--apply` |
 | D1 query / remote migrations | `node scripts/sql_helper.mjs "<SQL>" --json`, `pnpm db:migrate <preview\|production>` |
-| Anything else | `./scripts/agent --help` |
+| Anything else | `./agent --help` |
 
 ## Consult Astra
 
 On "Consult Astra", get a read-only second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision.
 
 * Brief it after your own investigation: goal, context, where to look, your position, 2–5 questions; include inconvenient evidence.
-* Ask with `./scripts/agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands).
+* Ask with `./agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands).
 * Verify its claims, then report its view, your disagreements and your decision.
 
 ## Backend reliability

@@ -50,7 +50,7 @@ Recommended Sentry alerts (dashboard-side):
 - `pnpm deploy:staging` — deploy the preview Worker (updates preview backend).
 - `pnpm deploy:prod` — deploy the production Worker (updates prod backend).
 - `pnpm db:migrate <preview|production>` — remote D1 migration status/apply (never `wrangler d1 migrations apply`).
-- `./scripts/agent …` — agent slots, planner/worker launch, Playwright, Astra (shared kit in `~/projects/agent-kit`; project settings in `scripts/agent.d/`).
+- `./agent …` — commits, agent slots, planner/worker launch, Playwright, Astra (shared kit; plain-language guide in `~/projects/agent-kit/GUIDE.md`; project settings in `scripts/agent.d/`).
 
 Orientation for contributors and agents: `STRUCTURE.md` (code map), `DESIGN.md` (UI standard), `docs/README.md` (operational docs).
 

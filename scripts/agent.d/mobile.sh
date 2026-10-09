@@ -9,13 +9,13 @@ agent_cmd_dev() {
     case "$1" in
       --force|-f) force=1 ;;
       *)
-        [[ -z "$target" ]] || die "Usage: ./scripts/agent dev <root|${SLOT_RANGE}> [--force]"
+        [[ -z "$target" ]] || die "Usage: ./agent dev <root|${SLOT_RANGE}> [--force]"
         target="$1"
         ;;
     esac
     shift
   done
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent dev <root|${SLOT_RANGE}> [--force]"
+  [[ -n "$target" ]] || die "Usage: ./agent dev <root|${SLOT_RANGE}> [--force]"
 
   local wt_path port base_url dev_log_file title
   if [[ "$target" == "root" ]]; then
@@ -39,7 +39,7 @@ agent_cmd_dev() {
 
   if [[ "$force" -ne 1 ]] && dev_server_running "$port" "$base_url"; then
     echo "Dev server already running for $target at $base_url."
-    echo "Use './scripts/agent dev $target --force' to launch another anyway."
+    echo "Use './agent dev $target --force' to launch another anyway."
     return 0
   fi
 
@@ -461,7 +461,7 @@ mobile_android_status() {
   if [[ -z "$package_path" ]]; then
     echo "  State: off/inactive"
     echo "  Reason: app is not installed on the connected device."
-    echo "  Hint: install with ./scripts/agent mobile $slot android-live or ./scripts/agent mobile $slot android-bundled"
+    echo "  Hint: install with ./agent mobile $slot android-live or ./agent mobile $slot android-bundled"
     return 0
   fi
 
@@ -548,7 +548,7 @@ mobile_android_connect() {
   local package_name="co.allmydays.app"
 
   if ! dev_server_running "$port" "$base_url"; then
-    die "Nuxt is not reachable at $base_url. Run './scripts/agent mobile $slot android-live' to start the server and install the live app."
+    die "Nuxt is not reachable at $base_url. Run './agent mobile $slot android-live' to start the server and install the live app."
   fi
 
   need unzip
@@ -560,20 +560,20 @@ mobile_android_connect() {
 
   local package_path
   package_path="$(android_adb_quick "$adb" -s "$serial" shell pm path "$package_name" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n 1 || true)"
-  [[ -n "$package_path" ]] || die "The live app is not installed on ${model:-the connected device}. Run './scripts/agent mobile $slot android-live' once."
+  [[ -n "$package_path" ]] || die "The live app is not installed on ${model:-the connected device}. Run './agent mobile $slot android-live' once."
 
   local tmp_apk config_json server_url
   tmp_apk="$(mktemp -t allmydays-connect.XXXXXX.apk)"
   if ! android_adb_quick "$adb" -s "$serial" pull "$package_path" "$tmp_apk" >/dev/null 2>&1; then
     rm -f "$tmp_apk" >/dev/null 2>&1 || true
-    die "Could not inspect the installed app. Run './scripts/agent mobile $slot android-live' to refresh it."
+    die "Could not inspect the installed app. Run './agent mobile $slot android-live' to refresh it."
   fi
   config_json="$(unzip -p "$tmp_apk" assets/capacitor.config.json 2>/dev/null || true)"
   rm -f "$tmp_apk" >/dev/null 2>&1 || true
   server_url="$(printf '%s' "$config_json" | sed -nE 's/.*"url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)"
 
   if [[ "$server_url" != "$phone_base_url"* ]]; then
-    die "Installed app is not the $slot live build (configured URL: ${server_url:-bundled assets}). Run './scripts/agent mobile $slot android-live' once."
+    die "Installed app is not the $slot live build (configured URL: ${server_url:-bundled assets}). Run './agent mobile $slot android-live' once."
   fi
 
   echo "Using Android device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
@@ -724,7 +724,7 @@ agent_cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|status] [api-origin]"
+  [[ -n "$slot" ]] || die "Usage: ./agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|status] [api-origin]"
   [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, status)"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
 
@@ -872,7 +872,7 @@ agent_cmd_mobile_gate_android() {
   local target="${1:-}"
   local api_origin="${2:-${MOBILE_GATE_API_ORIGIN:-https://preview.allmydays.co}}"
   local package_name="co.allmydays.app"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent mobile-gate-android <root|${SLOT_RANGE}> [api-origin]"
+  [[ -n "$target" ]] || die "Usage: ./agent mobile-gate-android <root|${SLOT_RANGE}> [api-origin]"
   [[ "$target" == "root" || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: root or ${SLOTS[*]}"
 
   api_origin="${api_origin%/}"

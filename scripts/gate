@@ -263,7 +263,7 @@ if [[ "$MOBILE_ANDROID" == "1" ]]; then
     GATE_TARGET="$(basename "$ROOT")"
   fi
 
-  if ! run_required_stage mobile-android "$ROOT/scripts/agent" mobile-gate-android "$GATE_TARGET"; then
+  if ! run_required_stage mobile-android "$ROOT/agent" mobile-gate-android "$GATE_TARGET"; then
     echo "Gate failed after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
     exit 1
   fi
