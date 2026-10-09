@@ -1,87 +1,78 @@
-# Nuxt dev/build outputs
+# Dependencies and package caches
+node_modules
+.pnpm-store
+.npm-cache
+
+# Nuxt / Nitro / Wrangler build and runtime output
 .output
-.data
 .nuxt
 .nitro
+.data
 .cache
 dist
 .wrangler
+*.tsbuildinfo
+coverage
+
+# Stray directories created when a CLI flag was parsed as a path (e.g. `--host/`)
+/--*/
+
+# Sandboxed HOME/XDG used by scripts (see package.json "preview")
+.home
 .xdg-config
---host
---port
---remote=preview
-
-# Node dependencies
-node_modules
-
-# pnpm local store/cache (can appear in sandboxed environments)
-.pnpm-store
-.npm-cache
 
 # Logs
 logs
 *.log
 
-# Agent artifacts
-artifacts
+# Environment and native secrets (provide locally / via CI)
+.env
+.env.*
+!.env.example
+.env.sentry-build-plugin
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+
+# Agent orchestration state (slots, codex homes, auth profiles, artifacts)
 _slots
 _ops
-playwright/.auth
+artifacts
 .agent-commit.lock
-/.serena/
-/.codebase-memory/
-.cursor
-.omp
+/tickets/.reservations
 
-# Playwright output
+# Agent and editor tool state (configs worth sharing are re-included)
+.claude
+.codex
+.impeccable
+.serena
+.codebase-memory
+.roo
+.cursor/*
+!.cursor/cursor.mdc
+.omp/*
+!.omp/lsp.json
+.vscode
+.idea
+.fleet
+
+# Playwright output and local auth
 playwright-report
 test-results
+playwright/.auth
 .playwright-cli/
 
 # Generated design captures
 /design/screenshots/
 
-# Misc
-.DS_Store
-.fleet
-.idea
-.home
-*.tsbuildinfo
-coverage
-
-# Local env files
-.env
-.env.*
-!.env.example
-
-# Native Firebase app config files (provide locally/CI; do not commit by default)
-android/app/google-services.json
-ios/App/App/GoogleService-Info.plist
-
-# Custom
-/extras
+# Personal / scratch material kept outside version control
 /LLM
-.roo
-.claude
-.vscode
+/extras
+/markdowner
+hpmp.txt
+/*.png
 build-state-diff.patch
 database.sql
-/markdowner
-/*.png
 
-# Slot reservations (local state)
-/tickets/.reservations
-
-_slots/w1/.data
-
-_slots/w2/.data
-
-_slots/w3/.data
-# Sentry Config File
-.env.sentry-build-plugin
-
-# Extras
-hpmp.txt
-_slots/w4/.data
-
-_slots/w5/.data
+# OS noise
+.DS_Store
+*:Zone.Identifier
