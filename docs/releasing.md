@@ -163,16 +163,11 @@ never run it (or a reset) against preview or production. Use the explicit runner
 - `--mark <name>` records a migration already executed by hand. Use it only after
   verifying the migration's effects in the database.
 
-State on 2026-10-08: preview is reconciled through `0046` (`0043`, `0044` and
-`0046` were executed directly, then marked after verification). Preview's ledger
-also holds `0049_retire_custom_reminders`/`0050_single_checkin_schedule` from the
-unmerged `agent/T0031` branch; their reminder trigger/limit changes are live in
-preview but absent from dev source. Merge or supersede that work deliberately and
-don't reuse those names. `0027_story_record_revisions` is a historical name for
-`0033`. Production holds 2025 test data migrated only to `0006`. Before
-first launch, the owner decides between migrating it forward (42 pending) and
-recreating it empty. Either way, run the plan in a preview-identical rehearsal
-first, and apply schema before deploying the Worker that needs it.
+Ledger names are permanent: never reuse a recorded name. Known orphan entries in
+preview (`0027_story_record_revisions` = historical name of `0033`; `0049`/`0050`
+from unmerged T0031 work) are tracked in tickets/README.md (Keep in mind), as is
+production's first-launch database decision. Rehearse any production plan on a
+preview-identical copy first, and apply schema before deploying the Worker that needs it.
 
 Local `pnpm dev` slots read/write the shared preview database. Do not run
 migrations from slot branches against preview; migrate preview only from dev.
@@ -180,7 +175,6 @@ migrations from slot branches against preview; migrate preview only from dev.
 Follow [notification-retention-runbook.md](./notification-retention-runbook.md) for
 `0043`/`0044`, including drain/backup/destructive-change requirements, and
 [account-data-operations.md](./account-data-operations.md) for storage obligations.
-Production has not been qualified by this setup task.
 
 Record a D1 Time Travel bookmark before migration. First-launch recovery rehearsal
 uses synthetic preview data and a separate restore target, verifies representative

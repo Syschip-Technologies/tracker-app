@@ -1,6 +1,8 @@
 # Story Life Setup (guided AI extraction)
 
-Disabled by default. To enable it, configure the server-only `NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY` and set `NUXT_STORY_LIFE_SETUP_ENABLED=true`. Enabling the switch certifies the rollout checklist: a dedicated paid Google project with billing alerts, audience/terms compliance, and optional request logging/data sharing disabled. Review and discard of existing drafts remain available while extraction is disabled.
+Purpose: enable, configure and evaluate guided Life Setup. Owners: `lib/domain/storyIngestionConfig.ts` (enablement), `server/utils/storyExtraction.ts`, `server/db/repositories/storyIngestion.ts`.
+
+Disabled by default. It runs only when all hold: server-only `NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY` is set, `NUXT_STORY_LIFE_SETUP_ENABLED=true`, and, on preview and production, `NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED=true`. Setting the attestation certifies the rollout checklist: a dedicated paid Google project with billing alerts, audience/terms compliance, and optional request logging/data sharing disabled. Review and discard of existing drafts remain available while extraction is disabled.
 
 - Model: pinned to the `gemini-3.8-flash` baseline with structured output and low thinking. Quotas and byte limits are centralized code defaults.
 - Native audio capture uses `@capgo/capacitor-audio-recorder`; run `npx cap sync` after installing dependencies, before building iOS or Android.

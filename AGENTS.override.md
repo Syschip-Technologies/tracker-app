@@ -9,6 +9,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 ## Working rules
 
 * Read `docs/STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a short orientation, not policy. Update it only when a runtime boundary or a listed owner changes. Operational docs are indexed in `docs/README.md`; read one only when its trigger applies.
+* Docs: follow the writing rules in `docs/README.md` (only what code cannot hold; same commit as the behavior change; code wins on conflict). Deferred work and latent risks go in the ticket or the Keep in mind table in `tickets/README.md`, never into docs. Keep each active ticket's Status block (≤200 words) current; it is what the human reads.
 * Use the narrowest reliable workflow; do not use multiple tools to rediscover the same fact.
   1. Start with the request, named files/errors and the nearest analogous code. Use `rg --files`, scoped `rg` matches and bounded file reads; use targeted `git log -S/-G`, `show` or `blame` for regressions. Filter large output at source.
   2. Use `codebase-memory-mcp` only for unfamiliar or cross-layer architecture, flow and impact; use Serena once likely symbols are known for precise bodies and references. 

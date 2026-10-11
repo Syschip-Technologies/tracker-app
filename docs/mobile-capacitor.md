@@ -1,6 +1,6 @@
-# Mobile Capacitor Tracer
+# Mobile (Capacitor)
 
-This repo has a narrow Capacitor spine for proving the native Today path on iOS and Android.
+Purpose: native environment, Firebase/push setup and native builds. Owners: `capacitor.config.ts`, `app/composables/useNativeCapabilities.ts`, `app/plugins/capacitor-native.client.ts`, `server/middleware/01.native-cors.ts`, `scripts/agent.d/mobile.sh` (`./agent mobile`). Read before mobile builds, native auth/push changes, or store releases. Local iOS needs Xcode/simulator; Android needs the SDK and a device or emulator.
 
 ## Required Environment
 
@@ -42,22 +42,11 @@ ${NUXT_PUBLIC_MOBILE_API_ORIGIN}/api/day/[date]
 
 Native requests attach `Authorization: Bearer <supabase access token>`. The server validates that token with Supabase before accepting the request. The deployed API allows CORS only for the Capacitor localhost origins needed by the native WebView.
 
-## Native Foundation
+## Native rules
 
-The app has web-safe wrappers for native runtime capabilities:
-
-- status bar and splash screen readiness;
-- safe-area variables with `viewport-fit=cover`;
-- keyboard and network state;
-- haptics;
-- camera/photo permission checks;
-- local-notification permission checks;
-- push-notification registration and sign-out revocation;
-- native secure storage for app-owned native identifiers.
-
-Native-only calls no-op in normal browser mode. Notification permission is never requested on first launch; call `useNativeCapabilities().requestAndRegisterPushDevice()` only from an explicit user action such as a reminder/settings control.
-
-Supabase session persistence now relies on the Supabase client storage path in the native WebView. The previous plain `tracker.auth.native.session.v1` localStorage fallback has been removed, so app-owned secure storage is not duplicating Supabase access/refresh tokens.
+- Native-only calls no-op in the browser. Notification permission is never requested on first launch; call `useNativeCapabilities().requestAndRegisterPushDevice()` only from an explicit user action.
+- Feature code uses the native composables in `app/composables/useMobileNativeContracts.ts` (`useNativeNetworkState`, `useNativeKeyboardState`, `useNativeHaptics`, `usePushRegistration`, `useNativeLifecycle`, `useOfflineCaptureQueue`, `useNotificationPreferences`) instead of importing Capacitor plugins, unless its ticket owns that platform integration.
+- Supabase sessions persist through the Supabase client storage in the WebView; app-owned secure storage must not duplicate access/refresh tokens.
 
 ## Push Setup
 
@@ -98,14 +87,8 @@ Useful checks:
 
 - The app launches portrait-only on phone.
 - The first screen accounts for notches/status bars.
-- Login/session persists across app restart without `tracker.auth.native.session.v1`.
+- Login/session persists across app restart.
 - Camera/photo and notification permission prompts appear only after user-initiated actions.
 - Sign-out revokes the current device token where available.
 - Reminder taps open their validated journal, habit, Story, or home destination while signed in.
 - Background and terminated-app FCM delivery is qualified on both platforms before enabling server dispatch.
-
-## Deferred Risks
-
-- App icons, final splash art, signing, TestFlight, Play Store setup, and full mobile navigation remain separate release work.
-- The current mobile bundle still includes broad app code; later passes should reduce native bundle size and convert mobile screens deliberately.
-- Native verification requires local Xcode/iOS simulator and Android SDK/emulator/device availability.

@@ -4,6 +4,15 @@ Status: Complete locally; external provider and signed-device qualification rema
 Parent: [T0029](T0029__billing-entitlements-and-usage-limits.md).
 Review baseline: `8beb3502`, 2026-09-08. Review only; application code was not changed and tests/builds were not rerun.
 
+
+## Status
+
+_As of 2026-10-11._
+- **Outcome so far:** All five corrections are done in the existing owners: Life Setup quota selection and recovery, iOS messaging integration, trial history and returning-customer offers, order-independent lifecycle analytics, and quota feedback at mutation callers. The ticket's own status is "Complete locally".
+- **Verified evidence:** 4 of 4 completion boxes checked. It lives in the PR #49/#51 history merged to dev. Recorded results are billing 42/42 and life-setup 55/55.
+- **Remaining:** Nothing locally. External sandbox and device qualification stays a release gate owned by T0034.
+- **Decisions needed from the human:** Move to tickets/archive/ now, or keep active until T0029 closes? Recommendation: archive with T0029, since T0029 links to it.
+
 ## Decision and boundaries
 
 The implementation has a useful, substantially complete foundation. Retain server-authoritative RevenueCat identity/access, fenced reconciliation, atomic database quota guards, media reservations/accounting, durable reminder submission, paginated export, and the existing web/native adapters. The defects below cross several acceptance flows and require a continuation, but do not justify replacing these owners or reopening product strategy.

@@ -5,6 +5,15 @@ Type: api+operations
 Created: 2026-10-08
 Related: T0035 (launch qualification consumes this evidence), T0030 (account-data lifecycle), `docs/account-data-operations.md`, `docs/releasing.md`.
 
+
+## Status
+
+_As of 2026-10-11._
+- **Outcome so far:** Ticket written (Astra-reviewed, `62f44777f`, 2026-10-08) but not started. There is no `docs/backup-recovery.md`, backup script, or workflow on dev, and no T0036 branch exists. The only other "T0036" commits in history are the unrelated w5-T0031 notification-cadence work.
+- **Verified evidence:** The ticket commit only. 0 of 9 acceptance boxes are checked. No slot carries this work.
+- **Remaining:** Everything: the store inventory, KV/CACHE classification, D1 export proven with FTS5 and the migrations ledger, the scheduled encrypted backup with a stale alert, a deletion-intent ledger that survives restores, the media protection decision, billing and auth recovery docs, and a timed preview rehearsal. It feeds T0035.
+- **Decisions needed from the human:** The five owner decisions: RPO/RTO targets, retention and legal basis, media recovery choice (copy, delayed deletion, or accepted gap), backup location and key custody (must be off-platform), and Supabase backup tier. Assign a slot.
+
 ## User Summary
 
 - Every store that holds user data has a documented authority, recovery mechanism, target (RPO/RTO) and owner, including what cannot be recovered.

@@ -3,18 +3,25 @@
 Type: ui|api|ui+api
 Created: YYYY-MM-DD HH:MM
 
+## Status
+
+<≤200 words, kept current: outcome so far · verified evidence · remaining risks · decisions needed from the human>
+
 ## User Summary
 
-- <1–4 bullets describing intent and expected UX/behavior>
+- <1–4 bullets: intent and expected behavior>
 
 ## Worker Instructions
 
 ### Acceptance criteria
 
-- [ ] <objective behavior check>
-- [ ] <objective behavior check>
-- [ ] UI: interactivity checks to perform via Playwright CLI (if UI; launch headed at 1536×768 with `./agent pw-open <slot>`; if the slot lands on `/login`, authenticate it once with `./agent pw-login <slot>`)
-- [ ] Optional: automated UI quick-check to run (only if explicitly required)
+- [ ] <objective, observable behavior check>
+- [ ] <objective, observable behavior check>
+
+### Minimal tests
+
+- <the focused check(s) that prove the critical behavior, or "inspection only" with the reason>
+- Browser checks only for runtime errors or interaction behavior, or when the user asks (`./agent pw-open <slot>`).
 
 ### Development Plan
 
@@ -23,19 +30,6 @@ Created: YYYY-MM-DD HH:MM
 
 ### Critical Notes
 
-- Add any information here that can save time and guide the worker agent. You can be detailed here. 
+- <owners, contracts, invariants, traps; link docs/ or `Invariants:` comments instead of restating them>
 
-### Commands and Recursive Development
-
-- Default gate: `pnpm -s gate`. If failed, ENSURE that you work on the solution till the command passes. ONLY give up if you've failed after 2 loops and share a detailed bug report.
-- Optional (only if explicitly required by the ticket): `pnpm -s gate T____ --ui-check --base-url http://127.0.0.1:31XX`
-
-### Landing process (PR-only)
-
-- When the user says the ticket is ready to land:
-  - `./agent sync <slot>`
-  - Run/keep slot dev server running (for user review): `./agent dev <slot>` (do not close dev terminal)
-  - Run `pnpm -s gate` (optional quick UI check when needed: `pnpm -s gate T____ --ui-check --base-url http://127.0.0.1:31XX`)
-  - Use Playwright CLI + dev logs/console checks and iterate until resolved/accepted
-  - `./agent sync <slot>` again, resolve conflicts if any, then `./agent pr <slot>`
-  - Report concise summary + important updates + PR link, and ask user to review/merge
+Landing (sync, `pnpm -s gate --dev`, PR) runs only when the user asks; the worker override defines it.

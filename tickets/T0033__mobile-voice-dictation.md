@@ -4,6 +4,15 @@ Type: ui
 Created: 2026-09-23
 Status: Ready for implementation
 
+
+## Status
+
+_As of 2026-10-11._
+- **Outcome so far:** The ticket header says "Ready for implementation", but the work exists in slot w4 (branch agent/T0033, 3 commits dated 2026-09-23, "Implement native mobile voice dictation across writing surfaces", 32 files, plus a review-fix commit). The branch is ahead of origin/dev by 3 and is not in the root dev or main history, and no T0033 branch is on origin. Its slot working tree has only a `scripts/agent` modification.
+- **Verified evidence:** Slot w4 contains `docs/mobile-dictation.md`, `tests/mobile-dictation.test.ts` and `scripts/test-mobile-dictation`. These files are absent from root dev. No acceptance box is checked (0/9).
+- **Remaining:** Land the branch via the slot/PR flow and tick the boxes. The doc says no native compilation or device recognition was verified. Real Android and iPhone checks are required (iOS needs macOS/Xcode) along with a newly synced native binary. Store privacy disclosures need review.
+- **Decisions needed from the human:** Land the unlanded w4 branch now? Accept iOS pending until Xcode access? Update the ticket status to "Implemented, awaiting device verification"?
+
 ## User summary
 
 Add optional speech-to-text to the native Android/iOS writing surfaces where speaking materially reduces effort. Tap a microphone, see a live transcript, stop, then edit the inserted text normally. Existing writing must never be replaced or damaged.

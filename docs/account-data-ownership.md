@@ -1,10 +1,8 @@
 # Account data ownership
 
-The machine-checked inventory is [`account-data-ownership.json`](./account-data-ownership.json). The current stable public archive format is documented in [`account-export-v5.md`](./account-export-v5.md); v1–v4 remain historical contracts for existing readers. This document explains the ownership contract and deletion order.
-
 ## Ownership boundary
 
-Saved journal days, habit definitions/configurations/history/archive periods, My Story phases/events, selected preferences and reminder configuration are represented by the product-level `all-my-days-export` schema v5. Retired plans remain in persistence and the separate legacy recovery export, but are not in the canonical v5 archive. Join rows become stable relationships; they are not exposed as tables. Original media bytes are stored once under a generated `media/` path and referenced by ID. `journal.md` is a readable projection of the same revision-verified snapshot.
+Purpose: which account data is exported, excluded or deleted, and in what order. Owners: `docs/account-data-ownership.json` (machine-checked by `tests/account-data.test.ts`; update it with every user-scoped table or storage producer), `server/utils/accountDeletionJobs.ts`, `accountStorageProducers.ts`. Exported content and its shape: [account-export-v5.md](account-export-v5.md).
 
 Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. The account's optional-analytics choice is retained under `privacy`; activation measurement/acquisition and contextual-reminder-offer state are operational, excluded from v5 and still deleted with the account. Global policy/runtime tables are neither exported nor deleted.
 
@@ -38,4 +36,4 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 5. Delete the captured, non-shared RevenueCat customer.
 6. Verify no owned rows, object keys, active work or unresolved provider task remains; only then mark complete.
 
-Canonical exports v1–v4 are historical; v5 is the current stable contract. Additive optional fields may be ignored by future readers; shape or semantic changes require a new schema version and mapper. The legacy `/api/account/export` endpoint (live-paginated version 4, including retired plans) and `/api/app-data` are separate contracts, not v5 ZIP archives.
+Export versioning: additive optional fields may be ignored by readers; shape or semantic changes need a new schema version and mapper. The legacy `/api/account/export` (live-paginated v4, including retired plans) and `/api/app-data` are separate contracts, not v5 archives.

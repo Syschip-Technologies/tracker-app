@@ -1,28 +1,21 @@
 # Notification and retention runbook
 
+Purpose: deploy and operate reminders/retention safely. Owners: `server/utils/reminderScheduler.ts`, `server/utils/scheduledWork.ts`, `server/utils/fcm.ts`, reminder and retention repositories. Event semantics: [lean-analytics.md](lean-analytics.md).
+
 ## Deployment order
 
-1. Keep `NUXT_REMINDERS_ENABLED=false` for an initial release. Confirm the target's actual schema and migration history before running only missing files in order. The current history ends with `0041_habit_archive_periods.sql`, `0042_scheduled_work_indexes.sql`, `0043_remove_weekly_review.sql`, then `0044_account_export_v5_reset.sql`. Earlier applied migrations are immutable.
-2. A fresh database must apply the complete checked-in sequence through `0044`. Staging already has all four migrations' effects. Do **not** replay `0042`: its `ALTER TABLE ... ADD COLUMN unattached_expires_at` is not idempotent. Staging has no `d1_migrations` ledger; confirm effects with `sqlite_master`/`PRAGMA table_info`, rather than treating an empty migration list as proof that files are unapplied. For a target with only `0041`/`0042` effects and retired review tables still present, establish the deployment pause below and run:
+1. Keep `NUXT_REMINDERS_ENABLED=false` for an initial release.
+2. Migrations only through `pnpm db:migrate <preview|production>` ([releasing.md](releasing.md)); never `wrangler d1 execute --file` or `wrangler d1 migrations apply`. Earlier applied migrations are immutable. If a migration was ever run by hand, confirm its effects (`sqlite_master` / `PRAGMA table_info`) and record it with `--mark` instead of re-applying; never replay `0042` (its `ADD COLUMN` is not idempotent). Production's first-launch database plan is pending (tickets/README.md, Keep in mind).
+3. `0043_remove_weekly_review` is destructive. Before it: back up saved reflection notes, capture a D1 Time Travel bookmark (the runner prints one), stop app writes and scheduled workers and let executions drain, and deploy matching code before resuming them. It deletes Weekly Review notes, schedules, queued occurrences, review exposures and derived activity-day records, rebuilds surviving tables and recreates the reminder guards and cleanup indexes. Its guard refuses removal if a Weekly Review was submitted in the last 48 hours; keep sends disabled and retry after that window. `0044` restarts in-progress exports as v5; completed archives stay downloadable until normal expiry. Rollback = restore the backup together with the previous application version.
+4. Deploy and confirm the Worker config keeps both `* * * * *` and `0 * * * *` triggers.
+5. Configure `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`; set `NUXT_BILLING_ENVIRONMENT` for the environment, enable the billing projection, then set `NUXT_REMINDERS_ENABLED=true` (staging: controlled test accounts first). The minute cron is the only writer that reconciles these settings into `billing_runtime_state`; requests and local dev only read it. After the cron runs, confirm `quota_enforcement_enabled` and `reminder_dispatch_enabled` are as intended.
+6. Production: after physical-device and data checks, under a deployment pause and explicit authorization. Sends stay off until both `NUXT_REMINDERS_ENABLED=true` and the runtime projection gate are enabled; either is a kill switch.
 
-   `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0043_remove_weekly_review.sql`
-
-   `pnpm exec wrangler d1 execute tracker-app-preview --remote --config wrangler.staging.jsonc --file server/db/migrations/0044_account_export_v5_reset.sql`
-
-   Before `0043`, back up saved reflection notes and capture a fresh D1 Time Travel bookmark. The migration deletes Weekly Review notes, schedules, queued occurrences, review exposures and derived activity-day records. It rebuilds surviving tables and recreates all reminder guards plus `idx_reminder_outbox_expiry`, `idx_reminder_outbox_lease`, `idx_reminder_outbox_cleanup` and `idx_retention_source_exposures_cleanup`. Stop app writes and scheduled workers and let active executions drain before migrating; deploy matching code before resuming them. Its early guard refuses removal if a Weekly Review was submitted in the last 48 hours, preserving the remaining categories' daily budget and spacing. Keep sends disabled until that window passes and retry if needed. `0044` restarts in-progress exports through the existing cleanup protocol as v5; completed historical archives remain downloadable until their normal expiry. Rollback requires restoring the backup together with the previous application version.
-3. Deploy staging and confirm `wrangler.staging.jsonc` retains both `* * * * *` and `0 * * * *` scheduled triggers.
-4. Configure staging secrets `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY`; set `NUXT_BILLING_ENVIRONMENT=staging`, enable the existing billing projection, then deliberately set `NUXT_REMINDERS_ENABLED=true` only for controlled test accounts. The minute cron is the sole production owner that reconciles these deployment settings into `billing_runtime_state`; request and local-development paths only read that shared state. Confirm the projection has the intended `quota_enforcement_enabled` and `reminder_dispatch_enabled` values for the same environment after the cron runs.
-5. After physical-device and data checks, inspect production's actual schema and apply its missing migrations in order through `0044`, under the same deployment pause and explicit authorization. Use `tracker-app` and `wrangler.jsonc` for production commands. Production sends remain off until `NUXT_REMINDERS_ENABLED=true` and the runtime projection gate are both deliberately enabled. Either is a kill switch.
-
-Existing analytics configuration is `NUXT_PUBLIC_ANALYTICS_ENABLED`, `NUXT_PUBLIC_POSTHOG_KEY`, and optional `NUXT_PUBLIC_POSTHOG_HOST`. Analytics may stay disabled during notification qualification.
-
-Staging migration (2026-10-01): `0043` and `0044` were applied under a maintenance deployment with cron triggers removed and export admission closed. An eight-table SQL backup and a D1 Time Travel bookmark were captured beforehand. The retired tables are gone; all four cleanup indexes and checked reminder guards survive, with no foreign-key violations. Saved-domain counts, surviving schedule rows and both READY historical export rows are unchanged. The v5 application was deployed as Worker version `0524fe73-d4b3-4887-9aa4-a113ef609d36`; both original cron triggers and export admission were restored. Production was not migrated or deployed.
-
-Sync verification: isolated notification/retention (47), account-data (45), billing (57), scheduled-resource (8), and security-core (18) tests passed. The full historical migration chain through `0043` retains surviving records, reminder quota/lifecycle guards and the four cleanup indexes; it rejects recent review submissions and resets an in-progress archive export to the v4 snapshot cleanup protocol while preserving ready exports. These checks do not qualify live deployment or physical-device delivery.
+Analytics can stay disabled during notification qualification (`NUXT_PUBLIC_ANALYTICS_ENABLED`, `NUXT_PUBLIC_POSTHOG_KEY`, optional `NUXT_PUBLIC_POSTHOG_HOST`).
 
 ## Safe diagnostics
 
-Run read-only statements with `node scripts/sql_helper.mjs "<SQL>" --json` against the intentionally configured environment. Use opaque IDs only; do not select `payload`, tokens, notes, or content.
+Read-only, against the intended environment: `node scripts/sql_helper.mjs "<SQL>" --json`. Opaque IDs only; never select `payload`, tokens, notes or content.
 
 ```sql
 SELECT kind,status,count(*) AS total FROM reminder_delivery_outbox
@@ -43,5 +36,7 @@ SELECT event_name,status,count(*) AS total FROM billing_analytics_outbox
 WHERE event_name LIKE 'notification_%' GROUP BY event_name,status;
 ```
 
-Provider acceptance, observed receipt, and open are separate. Validate iOS/APNs signing and Android/iOS background behavior on physical devices; those external checks are not established by unit tests.
-Consent, lifecycle, schedule/cycle revision, and token ownership are rechecked immediately before submission. A deletion or opt-out racing after that irreversible boundary can still leave one already-accepted system notification; it cannot be recalled and is not retried.
+## Limits to remember
+
+- Provider acceptance, observed receipt and open are separate signals. iOS/APNs signing and background behavior need physical-device checks; unit tests do not establish them.
+- Consent, lifecycle, schedule revision and token ownership are rechecked just before submission. A deletion or opt-out racing after that point can still leave one accepted notification; it cannot be recalled and is not retried.
