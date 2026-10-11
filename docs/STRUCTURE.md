@@ -7,7 +7,7 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 - `app/`: Nuxt client/SSR. `server/api/`: HTTP handlers (validation, auth, response contract). `server/db/repositories/`: all database access. `lib/domain/`: framework-free rules and zod schemas shared by client and server.
 - Schema: `server/db/schema.ts`. Migrations: `server/db/migrations/`, applied remotely only via `pnpm db:migrate <env>` (NuxtHub `_hub_migrations` ledger; never `wrangler d1 migrations apply`).
 - Authenticated routes are nested under `/app`; `app/pages/app.vue` owns auth middleware and app-wide overlays. Web and mobile (Capacitor) share pages and data; `useMobileShellRuntime()` picks mobile composition (`app/components/mobile/`).
-- Behavior contracts live in `Invariants:` comments at the top of owning files; design rules in `DESIGN.md`; operations in `docs/README.md`.
+- Behavior contracts live in `Invariants:` comments at the top of owning files; design rules in `docs/DESIGN.md`; operations in `docs/README.md`.
 
 ## Feature data chains (names do not match)
 

@@ -9,7 +9,7 @@ AGENT_PORT_BASE=3100
 AGENT_SLOT_MODE=clone
 AGENT_TICKETS=1
 AGENT_ENV_LINKS=(.env .env.local)
-AGENT_SLOT_COPY_FILES=(AGENTS.override.md STRUCTURE.md)
+AGENT_SLOT_COPY_FILES=(AGENTS.override.md docs/STRUCTURE.md)
 AGENT_INSTALL_CMD="pnpm install --frozen-lockfile"
 AGENT_PW_DEFAULT_PATH="/app"
 AGENT_PW_LOGIN_PATH="/login"
@@ -32,7 +32,7 @@ another non-ticket task, perform it in the root repository under the normal
 project rules. Do not create a ticket when the user asks for direct execution.
 
 Planner rules:
-- Read `STRUCTURE.md` once as a navigation map; use `AGENTS.override.md` for working rules. Do not update the map for routine feature changes.
+- Read `docs/STRUCTURE.md` once as a navigation map; use `AGENTS.override.md` for working rules. Do not update the map for routine feature changes.
 - Ask up to 3 clarifying questions if needed.
 EOF
 }
@@ -46,7 +46,7 @@ agent_worker_override() {
 You are the Worker in isolated clone slot $slot.
 
 ## Assignment
-- Read \`STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\` and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
+- Read \`docs/STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\` and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
 - Ticket (read before editing): $ticket_file
 - Execution mode: $execution_mode
 $execution_guidance
@@ -78,7 +78,7 @@ agent_plan_prompt() {
   local tid="$1" tf="$2" kind="$3" title="$4"
   cat <<EOF
 You are the Planner.
-First, read \`STRUCTURE.md\` as a navigation map and \`AGENTS.override.md\` for working rules. Do not edit either file while planning.
+First, read \`docs/STRUCTURE.md\` as a navigation map and \`AGENTS.override.md\` for working rules. Do not edit either file while planning.
 
 You are a senior engineer and product-minded mentor. Clarify intent, propose better approaches when appropriate, then turn the finalized plan into an executable ticket.
 
@@ -99,7 +99,7 @@ Hard format requirements for the ticket:
 - Worker Instructions must include: scope (things to do), acceptance criteria, a step plan, and commands to run.
 
 If this is a UI (or ui+api) ticket:
-  - Reference \`DESIGN.md\` and the owning files' \`Invariants:\` comments.
+  - Reference \`docs/DESIGN.md\` and the owning files' \`Invariants:\` comments.
   - Include a Playwright CLI verification checklist only when the user explicitly requests browser verification.
   - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
 
@@ -125,13 +125,13 @@ agent_start_hints() {
 agent_worker_prompt() {
   local tid="$1" ticket_file="$2" execution_mode="$3"
   if [[ "$execution_mode" == "goal" ]]; then
-    echo "/goal Implement ticket $tid by reading and following $ticket_file, STRUCTURE.md, AGENTS.override.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
+    echo "/goal Implement ticket $tid by reading and following $ticket_file, docs/STRUCTURE.md, AGENTS.override.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
     return
   fi
   cat <<EOF
 You are the Worker for ticket $tid.
 
-Read \`STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\`, the worker override, and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries:
+Read \`docs/STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\`, the worker override, and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries:
 
 $ticket_file
 
