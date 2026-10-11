@@ -1,6 +1,6 @@
 # Production security and privacy operations
 
-This runbook separates repository-enforced controls from external launch work. Do not turn on analytics, account-data acceptance, or Life Setup merely because a deploy succeeds.
+Purpose: provider settings, access policy, gated rollout order and incident defaults that code cannot enforce. Read before production configuration, enabling a gated feature, provider dashboard reviews, analytics erasure follow-up, or an incident. Do not turn on analytics, account-data acceptance or Life Setup merely because a deploy succeeds.
 
 ## Access and environment policy
 
@@ -11,12 +11,12 @@ This runbook separates repository-enforced controls from external launch work. D
 
 ## Deploy order
 
-1. In an isolated preview environment, record a D1 Time Travel bookmark and apply migration `0038_security_privacy_analytics.sql`. Verify reset-schema parity locally; do not apply migrations to production from this ticket run.
+1. Apply pending migrations to preview first through `pnpm db:migrate preview --apply` (it records a Time Travel bookmark); production only under release authorization ([releasing.md](releasing.md)).
 2. Keep the preview canonical `NUXT_PUBLIC_WEB_ORIGIN` set to the reviewed `https://preview.allmydays.co` origin in `wrangler.staging.jsonc`. Production is `https://allmydays.co`; missing or mismatched configuration fails cookie mutations closed.
 3. Confirm separate preview/production bindings `RATE_LIMIT_PUBLIC`, `RATE_LIMIT_AI`, `RATE_LIMIT_ACCOUNT`, `RATE_LIMIT_UPLOAD`, `RATE_LIMIT_QR_INVALID`, and `RATE_LIMIT_SENTRY`. Wrangler config sets 60-second limits of 12, 20, 12, 600, 30, and 60. Keep namespace IDs different between environments.
 4. Set required server-only credentials already documented by each owner: Supabase, billing/webhook/operator, account deletion/export, media capability, FCM, Sentry source-map upload, and Gemini. Never add values to source, output, analytics, or support tickets.
 5. Deploy code with `NUXT_PUBLIC_ANALYTICS_ENABLED=false`, `NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED=false`, `NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED=false`, `NUXT_STORY_LIFE_SETUP_ENABLED=false`, and `NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED=false`. Confirm ordinary reads work and expensive work fails safe if a binding is deliberately absent.
-6. Perform the two-account, cookie/native, QR/media, synthetic Sentry/PostHog, and D1 restore staging qualification from the ticket. Inspect final vendor/edge bytes for synthetic canaries. Never use real personal content.
+6. Qualify on staging with synthetic accounts and canary content: two accounts (no cross-account access), cookie and native bearer paths, QR/media, a synthetic Sentry exception and PostHog event (inspect final vendor/edge bytes for canaries), and a D1 restore drill. Never use real personal content.
 7. Enable one feature at a time only after its checklist is recorded. Analytics additionally needs `NUXT_PUBLIC_POSTHOG_KEY`, `NUXT_PUBLIC_POSTHOG_HOST`, and reviewed allowlists: `NUXT_PUBLIC_ANALYTICS_SOURCES`, `NUXT_PUBLIC_ANALYTICS_MEDIA`, `NUXT_PUBLIC_ANALYTICS_CAMPAIGNS`, `NUXT_PUBLIC_ANALYTICS_REFERRER_MAP`, `NUXT_PUBLIC_ANALYTICS_PRODUCT_IDS`, and `NUXT_PUBLIC_ANALYTICS_OFFERING_IDS`. Unknown codes are discarded.
 8. Enable Life Setup only after the paid Gemini project has been reviewed for no training, optional request logging/data sharing disabled, correct key/billing project, and current retention terms; then set both Life Setup switches true. The attestation is an operator assertion, not code verification and not a zero-retention claim.
 9. Apply the same reviewed migration/configuration to production, deploy with feature switches still off, run synthetic smoke checks, then enable gates in the documented order. Preserve the pre-migration bookmark and accepted deletion intents during any rollback.

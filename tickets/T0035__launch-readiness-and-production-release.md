@@ -6,6 +6,15 @@ Created: 2026-10-05
 Policy: [Lean Production Readiness Standard](../docs/release-standard.md).
 Execution owner: [All My Days releases](../docs/releasing.md).
 
+
+## Status
+
+_As of 2026-10-11._
+- **Outcome so far:** Section 1 (first-launch baseline) and Section 2 (repeatable release) are defined, and groundwork exists on dev: release env contract tightened (`bb70b2fd1`: refuse unconfirmed or stray public build inputs, explicit `_hub_migrations` runner `scripts/db-migrate.mjs`, `docs/releasing.md` update, `tests/release.test.mjs` change), plus `2d2f9b09c` and `b161f126c` (readiness framework and release standard). Production (main) has no recent release; its last commit is January 2026.
+- **Verified evidence:** Those dev commits. 0 of 9 acceptance boxes are checked, and no live qualification evidence is recorded in the ticket.
+- **Remaining:** All of Section 1 (live settings and secret presence, D1 migration order and restore rehearsal, security and privacy review, performance baseline, export/deletion qualification), and the baseline for T0034 and T0036 dependencies.
+- **Decisions needed from the human:** Confirm launch scope (channels, free versus paid). Give GitHub/Cloudflare permissions and domain/SMTP/auth settings. Give an explicit release instruction when ready; none is implied.
+
 ## Objective
 
 Establish an evidence-backed first-public-launch baseline for All My Days, close

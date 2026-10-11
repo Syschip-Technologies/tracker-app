@@ -8,6 +8,15 @@ Related implementation: [T0030](archive/T0030__data-portability-account-deletion
 Review baseline: `e8a0bd3a`; repository review, not a new sandbox or live billing qualification.
 Scope extension (2026-10-05): complete account deletion, provider cancellation and recovery of remaining paid access end to end. The behavior below supersedes the existing blanket "deletion does not cancel subscriptions" copy and the original-account-only restore rule specifically for permanently deleted accounts. This is planned work, not evidence that deletion has been enabled or qualified.
 
+
+## Status
+
+_As of 2026-10-11._
+- **Outcome so far:** Planning only. It owns T0029's remaining provider/device qualification, plus the added 2026-10-05 scope: deletion with provider cancellation and returning-purchaser recovery of paid time. The ticket notes no subscription cancellation exists yet, billing rows are erased before the provider phase, and both deletion gates are off in preview.
+- **Verified evidence:** Commits `899c21509` (scope extension) and `01a26ad96` (creation). The ticket's own review baseline is `e8a0bd3a`. 0 of 11 acceptance boxes are checked. No implementation branch or T0034 commits were found.
+- **Remaining:** All 11 criteria: real purchase/restore/manage on each channel, cross-device Pro, lifecycle and wrong-account cases, deletion credentials and gates, provider cancellation outcomes, returning-purchaser recovery, and the evidence table. Code work (cancellation durability, recovery) is also open.
+- **Decisions needed from the human:** Which channels are in the first launch (web only, or iOS/Android too)? Provide merchant/store approvals, scoped deletion/cancellation credentials, signed sandbox builds and disposable subscribed accounts. Authorize deletion-gate enablement for qualification.
+
 ## Objective
 
 Once the providers are connected, complete the real purchase-to-access journey, correct integration issues found with actual provider responses, and qualify release on web, iOS and Android. Close T0029 only when its remaining purchase and reminder acceptance criteria have evidence, or an explicit owner-approved scope change records a deferred platform/feature.
