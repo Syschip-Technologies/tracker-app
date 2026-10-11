@@ -15,8 +15,8 @@ Prioritize visual consistency, excellent UX, and simple production-quality imple
 
 For frontend work:
 
-* Read `DESIGN.md`, find the pattern's owner in its index, and read that owner's `Invariants:` comment.
-* Treat `DESIGN.md`, `Invariants:` comments and the canonical components as the design source of truth.
+* Read `docs/DESIGN.md`, find the pattern's owner in its index, and read that owner's `Invariants:` comment.
+* Treat `docs/DESIGN.md`, `Invariants:` comments and the canonical components as the design source of truth.
 * Before inventing styling or components, find the nearest analogous existing UI and reuse its component family, tokens, spacing, typography, and interaction patterns.
 * Prefer shared tokens/components over arbitrary local values or duplicated CSS.
 

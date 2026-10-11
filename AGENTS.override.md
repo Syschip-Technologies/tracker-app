@@ -8,7 +8,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 
 ## Working rules
 
-* Read `STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a short orientation, not policy. Update it only when a runtime boundary or a listed owner changes. Operational docs are indexed in `docs/README.md`; read one only when its trigger applies.
+* Read `docs/STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a short orientation, not policy. Update it only when a runtime boundary or a listed owner changes. Operational docs are indexed in `docs/README.md`; read one only when its trigger applies.
 * Use the narrowest reliable workflow; do not use multiple tools to rediscover the same fact.
   1. Start with the request, named files/errors and the nearest analogous code. Use `rg --files`, scoped `rg` matches and bounded file reads; use targeted `git log -S/-G`, `show` or `blame` for regressions. Filter large output at source.
   2. Use `codebase-memory-mcp` only for unfamiliar or cross-layer architecture, flow and impact; use Serena once likely symbols are known for precise bodies and references. 
@@ -84,9 +84,9 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 
 ## Frontend design
 
-- For frontend work, use `DESIGN.md` (read it if not already in context): find the pattern's owner in its index, read that owner's `Invariants:` comment, and reuse its component, tokens, control family and spacing before creating a variant.
-- Decide fitting and overflow up front with `DESIGN.md`'s responsive fitting order. Do not add arbitrary breakpoints, truncation, or smaller type merely to hide an overflow, and never fix or clamp a variable-text region to force alignment.
+- For frontend work, use `docs/DESIGN.md` (read it if not already in context): find the pattern's owner in its index, read that owner's `Invariants:` comment, and reuse its component, tokens, control family and spacing before creating a variant.
+- Decide fitting and overflow up front with `docs/DESIGN.md`'s responsive fitting order. Do not add arbitrary breakpoints, truncation, or smaller type merely to hide an overflow, and never fix or clamp a variable-text region to force alignment.
 - Treat visual requests such as “make this smaller” as desired outcomes, not permission to break responsive behavior, readability, or accessibility unless the user explicitly changes that contract.
-- Follow the styling-ownership order in `DESIGN.md`; prefer existing ownership over duplicating it in local classes or CSS.
-- Standards live in code: encode a durable, user-confirmed standard in the strongest shared component/token. Update an `Invariants:` comment only when intended behavior changes, and `DESIGN.md` only for a cross-owner contract or a new pattern owner. Never document one-off adjustments or infer acceptance from silence.
+- Follow the styling-ownership order in `docs/DESIGN.md`; prefer existing ownership over duplicating it in local classes or CSS.
+- Standards live in code: encode a durable, user-confirmed standard in the strongest shared component/token. Update an `Invariants:` comment only when intended behavior changes, and `docs/DESIGN.md` only for a cross-owner contract or a new pattern owner. Never document one-off adjustments or infer acceptance from silence.
 - Web and mobile share semantics but may compose separately where touch, safe areas, keyboards, drawers, density, or platform navigation genuinely differ.

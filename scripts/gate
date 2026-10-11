@@ -107,7 +107,7 @@ echo "JITI_CACHE=${JITI_CACHE:-}"
 
 # Soft budget for the agent default reading surface (warning only).
 DOC_WORD_BUDGET=3500
-doc_words=$(cat AGENTS.override.md STRUCTURE.md DESIGN.md docs/README.md 2>/dev/null | wc -w)
+doc_words=$(cat AGENTS.override.md docs/STRUCTURE.md docs/DESIGN.md docs/README.md 2>/dev/null | wc -w)
 if (( doc_words > DOC_WORD_BUDGET )); then
   echo "WARN: agent default docs are ${doc_words} words (budget ${DOC_WORD_BUDGET}). Move feature behavior into owners' Invariants: comments or remove superseded guidance."
 fi
