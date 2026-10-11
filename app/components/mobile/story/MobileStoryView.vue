@@ -409,7 +409,7 @@ onBeforeUnmount(() => {
             aria-label="Open Life Arc"
             :aria-expanded="lifeArcOpen"
           >
-            <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+            <h1 class="mobile-header-title mobile-root-title min-w-0 truncate">My Story</h1>
             <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)] transition-colors group-active:text-[color:var(--mobile-ledger-header-text)]" aria-hidden="true" />
           </button>
         </MobileStoryLifeArc>
@@ -418,7 +418,7 @@ onBeforeUnmount(() => {
           type="button"
           class="group flex min-w-0 items-center gap-0.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
-          <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+          <h1 class="mobile-header-title mobile-root-title min-w-0 truncate">My Story</h1>
         </button>
       </template>
     </MobileStoryHeader>

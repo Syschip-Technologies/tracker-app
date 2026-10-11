@@ -14,17 +14,34 @@
 @theme {
   --ui-radius: 0.1rem;
   --font-display: var(--font-display);
+  /* Type roles (docs/DESIGN.md "Roles"): uppercase section eyebrows, chips/meta captions, counters. */
+  --text-eyebrow: 0.625rem;
+  --text-eyebrow--line-height: 1.2;
+  --text-eyebrow--letter-spacing: 0.12em;
+  --text-eyebrow--font-weight: 600;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 1.35;
+  --text-micro: 0.625rem;
+  --text-micro--line-height: 1.2;
+  --tracking-eyebrow: 0.12em;
+  /* Grouped cards and sheets: web stays crisp; the mobile shell switches below. */
+  --radius-card: calc(var(--ui-radius) * 1.5);
+  --radius-sheet: calc(var(--ui-radius) * 4);
+}
+
+html.is-capacitor-native,
+html.is-mobile-shell-preview {
+  --radius-card: var(--mobile-surface-radius);
+  --radius-sheet: 22px;
 }
 
 :root {
   /* Font family defaults; actual values are injected pre-paint */
   --font-sans-default: 'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-display-default: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  --font-title-default: var(--font-display-default);
   /* Tailwind preflight uses --font-sans/--font-mono; set defaults so landing routes render correctly. */
   --font-sans: var(--font-sans-default);
   --font-display: var(--font-display-default);
-  --font-title: var(--font-title-default);
   --app-header-h: 57px;
   --mobile-page-header-height: 60px;
   --mobile-native-status-bar-bg: var(--mobile-ledger-header-solid);
@@ -40,23 +57,23 @@
   --mobile-surface-radius: 13px;
   --mobile-sheet-radius: 22px;
   --mobile-press-bg: color-mix(in srgb, var(--ui-text-muted) 8%, transparent);
-  --mobile-tab-inactive: var(--color-slate-400);
+  --mobile-tab-inactive: var(--light-palette-400);
   --mobile-dim-overlay: rgb(15 23 42 / 0.44);
-  --mobile-ledger-page: color-mix(in srgb, var(--color-slate-100) 78%, white);
+  --mobile-ledger-page: color-mix(in srgb, var(--light-palette-100) 78%, white);
   --mobile-ledger-card: white;
-  --mobile-ledger-border: color-mix(in srgb, var(--color-slate-300) 44%, transparent);
-  --mobile-ledger-divider: color-mix(in srgb, var(--color-slate-200) 80%, transparent);
+  --mobile-ledger-border: color-mix(in srgb, var(--light-palette-300) 44%, transparent);
+  --mobile-ledger-divider: color-mix(in srgb, var(--light-palette-200) 80%, transparent);
   --mobile-ledger-shadow: 0 1px 4px rgb(15 23 42 / 0.06), 0 6px 16px -12px rgb(15 23 42 / 0.25);
   --mobile-ledger-heading: var(--color-slate-900);
   --mobile-ledger-text: var(--color-slate-700);
   --mobile-ledger-muted: var(--color-slate-600);
   --mobile-ledger-faint: var(--color-slate-500);
   --mobile-ledger-placeholder: color-mix(in srgb, var(--mobile-ledger-faint) 58%, var(--mobile-ledger-card));
-  --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
+  --mobile-ledger-field: color-mix(in srgb, var(--light-palette-100) 60%, white);
   /* Shared primary family: the accepted mobile chrome is the large-surface
      base; --ui-primary remains the contrast-safe action/accent companion. */
-  --app-primary-surface-light: color-mix(in srgb, var(--ui-primary) 32%, var(--color-slate-100));
-  --app-primary-surface-light-hover: color-mix(in srgb, var(--ui-primary) 38%, var(--color-slate-100));
+  --app-primary-surface-light: color-mix(in srgb, var(--ui-primary) 32%, var(--light-palette-100));
+  --app-primary-surface-light-hover: color-mix(in srgb, var(--ui-primary) 38%, var(--light-palette-100));
   --app-primary-surface-light-border: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --app-primary-surface-light-text: #172b4b;
   --app-primary-surface-light-muted: #5c759b;
@@ -65,10 +82,8 @@
   --app-primary-surface-border: var(--app-primary-surface-light-border);
   --app-primary-surface-text: var(--app-primary-surface-light-text);
   --app-primary-surface-muted: var(--app-primary-surface-light-muted);
-  --app-primary-action-hover: color-mix(in srgb, var(--ui-primary) 88%, black 12%);
   --mobile-reorder-active-bg: color-mix(in srgb, var(--app-primary-surface) 72%, var(--mobile-ledger-card));
   --mobile-surface-boundary: color-mix(in srgb, color-mix(in srgb, var(--mobile-ledger-border) 72%, var(--mobile-ledger-heading) 28%) 50%, color-mix(in srgb, var(--mobile-ledger-divider) 62%, transparent) 50%);
-  --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: var(--app-primary-surface);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: var(--app-primary-surface-border);
@@ -87,18 +102,16 @@
   --home-habit-accent-done: var(--home-habit-dot-success);
   --home-habit-accent-behind: var(--home-habit-dot-error);
   --mobile-ledger-due-bg: var(--habit-count-attention-bg);
-  --mobile-ledger-due-border: var(--habit-count-attention-border);
   --mobile-ledger-due-text: var(--habit-count-attention-text);
   --mobile-ledger-progress-bg: var(--habit-in-progress-bg);
   --mobile-ledger-progress-border: var(--habit-in-progress-border);
   --mobile-ledger-progress-text: var(--habit-in-progress-text);
   --mobile-ledger-done-bg: var(--habit-tile-success-bg);
-  --mobile-ledger-done-border: color-mix(in srgb, var(--habit-tile-success-bg) 54%, var(--ui-border));
   --mobile-ledger-done-text: var(--journal-green-text);
   --mobile-ledger-behind-bg: var(--habit-tile-error-bg);
   --mobile-ledger-behind-border: color-mix(in srgb, var(--habit-tile-error-bg) 54%, var(--ui-border));
   --mobile-ledger-behind-text: var(--journal-red-text);
-  --mobile-ledger-habit-track: color-mix(in srgb, var(--color-slate-200) 60%, var(--mobile-ledger-card));
+  --mobile-ledger-habit-track: color-mix(in srgb, var(--light-palette-200) 60%, var(--mobile-ledger-card));
   --mobile-habit-progress-fill: color-mix(in srgb, var(--ui-primary) 68%, var(--mobile-ledger-card));
   --mobile-habit-detail-fill-neutral: var(--habit-tile-muted-bg);
   --mobile-habit-detail-fill-success: var(--habit-history-fill-success);
@@ -106,33 +119,31 @@
   --mobile-habit-detail-fill-error: var(--habit-history-fill-error);
   --mobile-habit-streak-bg-source: var(--habit-fill-warning-bg);
   --mobile-habit-streak-bg-strength: 40%;
-  --mobile-today-journal-field: var(--mobile-ledger-field);
   --mobile-today-journal-accent: transparent;
   --home-resurfacing-accent-journal: var(--resurface-journal-accent);
   --home-resurfacing-accent-story: var(--resurface-story-accent);
   --home-resurfacing-accent-phase: var(--story-phase-violet-500);
   --home-resurfacing-accent-habit: var(--resurface-habit-accent);
-  --home-resurfacing-panel-bg: color-mix(in srgb, var(--color-slate-100) 52%, var(--color-slate-200) 48%);
-  --home-resurfacing-panel-elevated-bg: color-mix(in srgb, white 26%, var(--color-slate-100) 74%);
+  --home-resurfacing-panel-bg: color-mix(in srgb, var(--light-palette-100) 52%, var(--light-palette-200) 48%);
+  --home-resurfacing-panel-elevated-bg: color-mix(in srgb, white 26%, var(--light-palette-100) 74%);
   --home-resurfacing-journal-surface: var(--app-primary-surface);
   --home-resurfacing-journal-elevated-surface: color-mix(in srgb, white 22%, var(--home-resurfacing-journal-surface));
-  --home-resurfacing-story-surface: color-mix(in srgb, var(--home-resurfacing-accent-story) 32%, var(--color-slate-100));
+  --home-resurfacing-story-surface: color-mix(in srgb, var(--home-resurfacing-accent-story) 32%, var(--light-palette-100));
   --home-resurfacing-story-elevated-surface: color-mix(in srgb, white 22%, var(--home-resurfacing-story-surface));
-  --home-resurfacing-phase-surface: color-mix(in srgb, var(--home-resurfacing-accent-phase) 32%, var(--color-slate-100));
+  --home-resurfacing-phase-surface: color-mix(in srgb, var(--home-resurfacing-accent-phase) 32%, var(--light-palette-100));
   --home-resurfacing-phase-elevated-surface: color-mix(in srgb, white 22%, var(--home-resurfacing-phase-surface));
-  --home-resurfacing-habit-surface: color-mix(in srgb, var(--home-resurfacing-accent-habit) 32%, var(--color-slate-100));
+  --home-resurfacing-habit-surface: color-mix(in srgb, var(--home-resurfacing-accent-habit) 32%, var(--light-palette-100));
   --home-resurfacing-habit-elevated-surface: color-mix(in srgb, white 22%, var(--home-resurfacing-habit-surface));
   --home-resurfacing-panel-shadow: 0 20px 34px -26px rgb(15 23 42 / 0.14), 0 8px 16px -18px rgb(15 23 42 / 0.06);
   --home-resurfacing-panel-highlight: rgb(255 255 255 / 0.16);
-  --home-resurfacing-panel-glass-top: color-mix(in srgb, var(--color-slate-300) 13%, transparent);
-  --home-resurfacing-panel-glass-mid: color-mix(in srgb, var(--color-slate-300) 6%, transparent);
-  --home-resurfacing-panel-glass-bottom: color-mix(in srgb, var(--color-slate-300) 18%, transparent);
+  --home-resurfacing-panel-glass-top: color-mix(in srgb, var(--light-palette-300) 13%, transparent);
+  --home-resurfacing-panel-glass-mid: color-mix(in srgb, var(--light-palette-300) 6%, transparent);
+  --home-resurfacing-panel-glass-bottom: color-mix(in srgb, var(--light-palette-300) 18%, transparent);
   /* Solid equivalent of the journal resurfacing card's strongest blue wash. */
-  --home-resurfacing-journal-solid: color-mix(in srgb, var(--home-resurfacing-accent-journal) var(--home-resurfacing-card-accent-top-strength), var(--home-resurfacing-panel-bg));
   --mobile-today-sheet-bg: white;
   --mobile-today-sheet-text: var(--color-slate-900);
   --mobile-today-sheet-muted: var(--color-slate-500);
-  --mobile-today-sheet-border: var(--color-slate-200);
+  --mobile-today-sheet-border: var(--light-palette-200);
 
   /* Color scheme */
   color-scheme: light;
@@ -161,21 +172,16 @@
   --app-modal-overlay-bg: color-mix(in srgb, var(--ui-color-neutral-900) 48%, transparent);
   --app-modal-overlay-blur: 6px;
   --app-header-bg: var(--ui-bg);
-  --app-header-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
   --app-sidebar-shell-bg: var(--ui-card-bg);
   --app-sidebar-shell-frost-bg: var(--ui-card-bg);
   --app-sidebar-shell-border: color-mix(in srgb, var(--light-palette-300) 44%, white 56%);
   --app-sidebar-shell-shadow: 0 18px 34px -26px rgb(15 23 42 / 0.18), 0 8px 18px -18px rgb(15 23 42 / 0.08);
-  --sidebar-view-bg: color-mix(in srgb, white 38%, var(--light-palette-100) 62%);
-  --sidebar-view-border: color-mix(in srgb, var(--light-palette-300) 40%, white 60%);
   --sidebar-view-hover-bg: color-mix(in srgb, var(--app-primary-surface) 68%, white 32%);
   --sidebar-view-hover-border: var(--app-primary-surface-border);
   --sidebar-view-hover-text: var(--app-primary-surface-text);
-  --sidebar-view-hover-shadow: 0 10px 20px rgb(15 23 42 / 0.06);
   --sidebar-view-active-bg: var(--app-primary-surface);
   --sidebar-view-active-border: var(--app-primary-surface-border);
   --sidebar-view-active-text: var(--app-primary-surface-text);
-  --sidebar-view-active-shadow: none;
   --sidebar-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
   --ui-selected-soft-bg: var(--sidebar-view-active-bg);
   --ui-selected-soft-border: var(--sidebar-view-active-border);
@@ -192,13 +198,8 @@
   --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 15%, white);
   --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
   --auth-surface: white;
-  --auth-form-surface: color-mix(in srgb, white 72%, var(--color-blue-50) 28%);
   --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
   --auth-border: color-mix(in srgb, var(--color-slate-300) 72%, white);
-  --auth-control-fill: color-mix(in srgb, var(--color-slate-200) 72%, white);
-  --auth-control-fill-hover: color-mix(in srgb, var(--color-slate-300) 72%, white);
-  --auth-tab-active-bg: var(--auth-primary);
-  --auth-tab-active-text: var(--auth-primary-text);
   --auth-text: var(--color-slate-950);
   --auth-text-muted: var(--color-slate-600);
   --auth-text-faint: var(--color-slate-500);
@@ -223,7 +224,6 @@
   --app-modal-shell-bg: var(--habit-modal-flat-bg);
   --app-modal-shell-border: var(--habit-modal-divider);
   --app-modal-shell-shadow: 0 28px 44px -30px rgb(15 23 42 / 0.3), 0 14px 26px -18px rgb(15 23 42 / 0.14);
-  --journal-panel-header-bg: var(--app-soft-primary-bg);
   --journal-modal-fill-base-strength: 14%;
   --journal-modal-fill-core-strength: 20%;
   --journal-modal-fill-mid-strength: 12%;
@@ -233,15 +233,10 @@
   --journal-modal-fill-border-strength: 52%;
   --journal-modal-fill-text-strength: 78%;
   --state-neutral-surface: color-mix(in srgb, white 36%, var(--light-palette-100) 64%);
-  --state-neutral-border: color-mix(in srgb, var(--light-palette-300) 36%, white 64%);
-  --state-neutral-fill: color-mix(in srgb, white 30%, var(--light-palette-100) 70%);
-  --state-neutral-ink: var(--ui-text-muted);
 
   /* App sidebar tokens */
   --app-sidebar-bg: var(--ui-card-bg);
-  --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: color-mix(in srgb, var(--light-palette-200) 62%, white 38%);
-  --app-sidebar-dark-toggle-bg: var(--color-slate-600);
 
   /* Journal mood tokens (light) */
   --journal-amber-bg: var(--color-orange-200);
@@ -255,7 +250,6 @@
   --journal-green-fg: var(--color-green-900); /* Original: for accordion counters */
   --journal-green-text: var(--ui-color-neutral-950); /* Card text: darkest token */
   --journal-neutral-bg: var(--ui-bg-muted);
-  --journal-neutral-fg: var(--ui-text);
 
   /* Journal badge tokens (light) */
   --journal-amber-badge: var(--color-orange-300);
@@ -263,49 +257,26 @@
   --journal-green-badge: var(--color-green-300);
 
   /* Habits timeline period bands */
-  --habit-period-neutral: var(--ui-color-neutral-300);
-  --habit-period-success-bg: color-mix(in srgb, var(--journal-green-bg) 20%, transparent);
-  --habit-period-warning-bg: color-mix(in srgb, var(--journal-amber-opaque-bg) 50%, transparent);
-  --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 20%, transparent);
-  --habit-band-progress-alpha: 90%;
-  --habit-banner-bg: color-mix(in srgb, var(--tracker-card-bg) 96%, var(--ui-bg));
-  --habit-banner-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
   --habit-banner-divider: color-mix(in srgb, var(--ui-border) 88%, var(--ui-text-muted) 12%);
-  --habit-banner-track: color-mix(in srgb, var(--ui-border) 80%, transparent);
   --habit-banner-connector: color-mix(in srgb, var(--ui-border) 86%, transparent);
-  --habit-banner-dot-border: color-mix(in srgb, var(--ui-color-neutral-500) 58%, var(--ui-border));
-  --habit-banner-neutral-outline: color-mix(in srgb, var(--ui-color-neutral-500) 60%, var(--ui-border));
-  --habit-warning-accent: var(--journal-amber-badge);
-  --habit-warning-surface: color-mix(in srgb, var(--journal-amber-badge) 84%, white 16%);
-  --habit-warning-outline: color-mix(in srgb, var(--journal-amber-badge) 54%, var(--color-orange-700) 46%);
   --habit-warning-bar-bg: color-mix(in srgb, var(--journal-amber-badge) 78%, var(--journal-amber-opaque-bg) 22%);
-  --habit-warning-ink: var(--journal-amber-fg);
   --habit-attention-bg: color-mix(in srgb, var(--ui-primary) 28%, white 72%);
   --habit-attention-border: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-border));
   --habit-attention-text: color-mix(in srgb, var(--ui-primary) 68%, var(--ui-text));
-  --habit-card-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 58%, var(--ui-bg));
-  --habit-glass-neutral-bg: color-mix(in srgb, var(--ui-bg) 92%, rgb(255 255 255 / 0.6));
-  --habit-glass-neutral-border: color-mix(in srgb, var(--ui-border) 72%, rgb(255 255 255 / 0.55));
   --habit-in-progress-bg: color-mix(in srgb, white 82%, var(--ui-color-neutral-200) 18%);
   --habit-in-progress-border: color-mix(in srgb, var(--ui-color-neutral-500) 54%, var(--ui-border));
   --habit-in-progress-text: color-mix(in srgb, var(--ui-color-neutral-900) 82%, var(--ui-text));
   --habit-glass-success-bg: color-mix(in srgb, var(--habit-history-fill-success) 78%, var(--ui-bg));
   --habit-glass-attention-bg: color-mix(in srgb, var(--ui-primary) 40%, white);
   --habit-glass-error-bg: color-mix(in srgb, var(--habit-history-fill-error) 78%, var(--ui-bg));
-  --habit-section-success-accent: color-mix(in srgb, var(--journal-green-bg) 88%, var(--color-green-500));
   --habit-section-neutral-accent: color-mix(in srgb, var(--ui-color-neutral-500) 68%, var(--ui-border));
-  --habit-section-attention-accent: color-mix(in srgb, var(--ui-primary) 48%, white 52%);
   --habit-topline-attention-accent: color-mix(in srgb, var(--ui-primary) 40%, white);
   --habit-current-marker-border: color-mix(in srgb, var(--ui-color-neutral-700) 58%, var(--ui-border));
-  --habit-section-error-accent: color-mix(in srgb, var(--journal-red-bg) 92%, var(--color-red-500));
   --habit-count-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, var(--ui-bg));
-  --habit-count-neutral-border: color-mix(in srgb, var(--ui-border) 78%, var(--ui-bg));
   --habit-count-neutral-text: var(--ui-text-muted);
   --habit-count-attention-bg: var(--habit-attention-bg);
   --habit-count-attention-border: var(--habit-attention-border);
   --habit-count-attention-text: var(--habit-attention-text);
-  --habit-count-error-bg: color-mix(in srgb, var(--journal-red-bg) 90%, var(--color-red-100));
-  --habit-count-error-border: color-mix(in srgb, var(--journal-red-bg) 100%, var(--color-red-500));
   --habit-count-error-text: var(--ui-color-neutral-950);
   --habit-state-success-surface: color-mix(in srgb, var(--journal-green-bg) 90%, var(--ui-bg));
   --habit-state-success-border: color-mix(in srgb, var(--journal-green-bg) 34%, var(--ui-border));
@@ -325,13 +296,10 @@
   --habit-tile-warning-bg: color-mix(in srgb, var(--habit-warning-bar-bg) 44%, var(--journal-amber-opaque-bg));
   --habit-tile-error-bg: color-mix(in srgb, var(--journal-red-bg) 38%, var(--color-red-400));
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
-  --habit-fill-success-bg: color-mix(in srgb, var(--habit-tile-success-bg) 32%, var(--ui-bg));
   --habit-fill-success-edge: var(--habit-tile-success-bg);
   --habit-fill-warning-bg: color-mix(in srgb, var(--habit-tile-warning-bg) 46%, var(--ui-bg));
   --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 74%, var(--ui-border));
-  --habit-fill-error-bg: color-mix(in srgb, var(--habit-tile-error-bg) 40%, var(--ui-bg));
   --habit-fill-error-edge: var(--habit-tile-error-bg);
-  --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-border) 11%, transparent);
   --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-border) 24%, transparent);
   --habit-center-success: color-mix(in srgb, var(--color-green-800) 84%, var(--ui-text));
   --habit-center-warning: color-mix(in srgb, var(--color-amber-800) 84%, var(--ui-text));
@@ -344,52 +312,30 @@
   --habit-tile-idle-border: color-mix(in srgb, var(--ui-text-muted) 26%, var(--ui-border));
   --habit-tile-muted-bg: color-mix(in srgb, var(--ui-bg) 34%, var(--ui-bg-elevated) 66%);
   --habit-tile-muted-border: color-mix(in srgb, var(--ui-text-muted) 32%, var(--ui-border));
-  --habit-tile-active-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
   --habit-ring-track: color-mix(in srgb, var(--ui-border) 55%, transparent);
   --habit-history-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
   --habit-chart-neutral-bar: color-mix(in srgb, var(--ui-color-neutral-500) 62%, var(--habit-tile-neutral-bg) 38%);
-  --habit-action-bg: color-mix(in srgb, var(--ui-primary) 92%, black 6%);
-  --habit-action-hover-bg: color-mix(in srgb, var(--ui-primary) 42%, black 10%);
-  --habit-action-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 20%, transparent);
   --habit-ring-success-overflow: var(--color-green-600);
 
   /* Habit tile mark text colors (light) */
   --habit-mark-success: var(--color-green-700);
   --habit-mark-warning: var(--color-amber-700);
   --habit-mark-error: var(--color-red-700);
-  --habit-mark-neutral: var(--ui-color-neutral-600);
   --tracker-card-bg: color-mix(in srgb, var(--light-palette-100) 66%, var(--light-palette-200) 34%);
-  --tracker-card-tile-bg: color-mix(in srgb, white 36%, var(--light-palette-100) 64%);
-  --tracker-card-shadow: 0 18px 32px -24px rgb(15 23 42 / 0.14), 0 8px 16px -16px rgb(15 23 42 / 0.07);
-  --tracker-card-tile-shadow: 0 10px 18px -18px rgb(15 23 42 / 0.08), 0 3px 8px -12px rgb(15 23 42 / 0.04);
-  --tracker-card-highlight: rgb(255 255 255 / 0.16);
-  --tracker-card-top-wash: rgb(255 255 255 / 0.12);
-  --tracker-card-tile-top-wash: rgb(255 255 255 / 0.08);
-  --tracker-card-bottom-wash: color-mix(in srgb, var(--light-palette-200) 16%, transparent);
   --tracker-card-border: color-mix(in srgb, var(--light-palette-300) 54%, white 46%);
   --tracker-card-inner-ring: color-mix(in srgb, var(--light-palette-200) 18%, white 82%);
-  --tracker-card-neutral-glow: transparent;
-  --tracker-card-neutral-sheen: transparent;
-  --tracker-card-accent-top-strength: 10%;
-  --tracker-card-accent-bottom-strength: 7%;
-  --tracker-card-accent-top-target: rgb(255 255 255 / 0.44);
-  --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.18);
   --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 52%, var(--light-palette-200) 48%);
   --home-panel-elevated-bg: color-mix(in srgb, white 26%, var(--light-palette-100) 74%);
   --home-panel-divider: color-mix(in srgb, var(--light-palette-300) 62%, var(--home-panel-bg) 38%);
   --home-panel-shadow: 0 20px 34px -26px rgb(15 23 42 / 0.14), 0 8px 16px -18px rgb(15 23 42 / 0.06);
   --home-panel-highlight: rgb(255 255 255 / 0.16);
-  --home-panel-muted: color-mix(in srgb, white 38%, var(--light-palette-100) 62%);
   --home-panel-input-bg: color-mix(in srgb, white 34%, var(--light-palette-50) 66%);
   --home-panel-tile-shadow: 0 10px 18px -18px rgb(15 23 42 / 0.06);
   --home-panel-glass-top: color-mix(in srgb, var(--light-palette-300) 13%, transparent);
   --home-panel-glass-mid: color-mix(in srgb, var(--light-palette-300) 6%, transparent);
   --home-panel-glass-bottom: color-mix(in srgb, var(--light-palette-300) 18%, transparent);
   --home-panel-secondary-action-bg: var(--home-panel-elevated-bg);
-  --home-panel-secondary-action-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
   --home-panel-secondary-action-hover: color-mix(in srgb, white 28%, var(--light-palette-200) 72%);
-  --home-panel-secondary-action-hover-border: color-mix(in srgb, var(--light-palette-400) 44%, var(--light-palette-200) 56%);
-  --home-panel-tile-hover-bg: color-mix(in srgb, white 32%, var(--light-palette-100) 68%);
   --home-card-accent-top-strength: 19%;
   --home-card-accent-bottom-strength: 17%;
   --home-card-accent-radial-x: 158%;
@@ -402,8 +348,6 @@
   --journal-card-tint-strength: 22%;
   --home-story-tile-bg: var(--ui-bg);
   --home-story-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 88%, var(--light-palette-100) 12%);
-  --home-habit-tile-bg: var(--ui-bg);
-  --home-habit-tile-hover-bg: color-mix(in srgb, var(--home-panel-bg) 80%, var(--light-palette-200) 20%);
   --home-habit-progress-track-bg: color-mix(in srgb, var(--light-palette-300) 34%, white 66%);
   --home-habit-progress-neutral-fill: color-mix(in srgb, var(--light-palette-400) 44%, var(--light-palette-200) 56%);
   --home-habit-dot-warning: color-mix(in srgb, var(--habit-tile-warning-bg) 82%, var(--color-amber-500) 18%);
@@ -426,36 +370,21 @@
   --journal-card-entry-icon: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-text-muted));
   --story-phase-fill-strength: 34%;
   --story-phase-stroke-strength: 72%;
-  --story-active-chip-fill-strength: 18%;
-  --story-active-chip-border-strength: 35%;
-  --story-active-chip-text-strength: 72%;
   --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 72%, var(--ui-text-highlighted));
   --resurface-journal-accent: var(--ui-primary);
   --resurface-story-accent: var(--color-amber-500);
   --resurface-habit-accent: var(--color-green-500);
   --resurface-habit-surface: color-mix(in srgb, var(--resurface-habit-accent) 7%, var(--ui-bg));
   --resurface-habit-surface-soft: color-mix(in srgb, var(--resurface-habit-accent) 4%, var(--ui-bg));
-  --resurface-accent-glow: color-mix(in srgb, var(--resurface-accent) 8%, transparent);
-  --resurface-accent-surface: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));
-  --resurface-accent-border: color-mix(in srgb, var(--resurface-accent) 18%, var(--ui-border));
-  --resurface-accent-decoration: color-mix(in srgb, var(--resurface-accent) 46%, transparent);
-  --resurface-accent-rule: color-mix(in srgb, var(--resurface-accent) 18%, transparent);
-  --resurface-accent-dot: color-mix(in srgb, var(--resurface-accent) 54%, var(--ui-border));
-  --resurface-accent-strong-dot: color-mix(in srgb, var(--resurface-accent) 84%, var(--ui-border));
-  --resurface-accent-line: color-mix(in srgb, var(--resurface-accent) 24%, var(--ui-border));
   --resurface-quote: color-mix(in srgb, var(--resurface-accent) 18%, transparent);
-  --resurface-accent-highlight: color-mix(in srgb, white 14%, transparent);
 
   /* My Story canvas (light) */
-  --story-divider: color-mix(in srgb, var(--ui-border) 86%, var(--ui-text-muted) 14%);
   --story-connector-line: color-mix(in srgb, var(--ui-color-neutral-800) 78%, transparent);
   --story-connector-line-active: var(--ui-color-neutral-950);
   --story-connector-arrow-color: var(--ui-color-neutral-950);
   --story-connector-arrow-active-color: var(--ui-color-neutral-950);
   --story-connector-arrow-opacity: 0.86;
-  --story-connector-arrow-stroke-opacity: 0.9;
   --story-connector-arrow-active-opacity: 0.94;
-  --story-connector-arrow-active-stroke-opacity: 1;
   --story-phase-marker-bg-base: color-mix(in srgb, white 24%, var(--light-palette-100) 76%);
   --story-phase-marker-bg-strong: color-mix(in srgb, white 16%, var(--light-palette-200) 84%);
   --story-phase-marker-text: var(--ui-text-highlighted);
@@ -467,25 +396,14 @@
   --story-phase-target-fill-active: color-mix(in srgb, var(--ui-primary) 44%, var(--ui-text-highlighted) 56%);
   --story-phase-hover-filter: saturate(1.32) contrast(1.24) brightness(0.96);
   --story-event-target-fill: oklch(18% 0 0);
-  --story-pipe-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
-  --story-pipe-past: color-mix(in srgb, var(--ui-border) 74%, transparent);
-  --story-pipe-current: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
-  --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
   --story-default-time-phase: oklch(89% 0 0);
   --story-decade-marker-text: color-mix(in srgb, var(--ui-text) 78%, var(--ui-bg));
   --story-decade-marker-line: color-mix(in srgb, var(--ui-text-muted) 62%, transparent);
-  --story-month-past: color-mix(in srgb, var(--ui-border) 10%, transparent);
-  --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-  --story-month-future: color-mix(in srgb, var(--ui-border) 6%, transparent);
   --story-right-panel-bg: var(--app-sidebar-shell-frost-bg);
   --story-right-panel-block-bg: color-mix(in srgb, white 72%, var(--light-palette-100) 28%);
   --story-right-panel-block-bg-hover: color-mix(in srgb, white 62%, var(--light-palette-200) 38%);
-  --story-right-panel-mini-card-hover-bg: color-mix(in srgb, white 40%, var(--light-palette-200) 60%);
-  --story-right-panel-tile-bg: color-mix(in srgb, var(--light-palette-100) 74%, white 26%);
   --story-right-panel-divider: var(--ui-border);
   --story-right-panel-progress-track: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
-  --story-right-panel-progress-fill: color-mix(in srgb, var(--story-action-phase-text) 42%, var(--story-action-phase-bg) 58%);
-  --story-right-panel-progress-pin: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-primary) 24%);
   --story-right-panel-tooltip-bg: color-mix(in srgb, var(--ui-color-neutral-950) 94%, var(--ui-primary) 6%);
   --story-right-panel-tooltip-text: color-mix(in srgb, white 92%, var(--ui-primary) 8%);
   --story-right-panel-timeline-rail: color-mix(in srgb, var(--ui-text-highlighted) 42%, transparent);
@@ -604,14 +522,11 @@
   --story-event-card-divider: color-mix(in srgb, var(--light-palette-400) 34%, white 66%);
   --story-event-card-media-bg: color-mix(in srgb, var(--light-palette-200) 80%, white 20%);
   --story-event-card-media-bleed-opacity: 0.28;
-  --story-event-card-overlay: rgba(0 0 0 / 0.38);
   --story-event-media-control-bg: color-mix(in srgb, var(--light-palette-50) 72%, transparent);
   --story-event-media-control-fg: var(--ui-text-highlighted);
   --story-event-media-control-shadow:
     0 0 0 1px rgba(255 255 255 / 0.2),
     0 10px 24px rgba(15 23 42 / 0.24);
-  --story-event-card-pill-bg: color-mix(in srgb, var(--light-palette-50) 62%, white 38%);
-  --story-event-card-pill-border: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
   --story-event-card-shadow:
     0 32px 78px -34px rgb(15 23 42 / 0.34),
     0 16px 34px -20px rgb(15 23 42 / 0.20),
@@ -889,12 +804,10 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   --mobile-today-card: color-mix(in srgb, white 88%, var(--ui-bg-elevated) 12%);
   --mobile-today-card-header: var(--mobile-ledger-header);
   --mobile-today-field: color-mix(in srgb, var(--ui-primary) 10%, var(--light-palette-100));
-  --mobile-today-journal-field: var(--mobile-today-card);
   --mobile-today-border: color-mix(in srgb, var(--light-palette-300) 72%, var(--ui-border));
   --mobile-today-ink: var(--ui-text-highlighted);
   --mobile-today-copy: var(--ui-text-toned);
   --mobile-today-muted: var(--ui-text-muted);
-  --mobile-today-journal-field-border: color-mix(in srgb, var(--mobile-today-muted) 26%, var(--mobile-today-border));
   --mobile-today-accent: var(--ui-primary);
   --mobile-today-journal-header-text: var(--mobile-ledger-header-text);
   --mobile-today-journal-header-surface-anchor: var(--mobile-today-card);
@@ -912,12 +825,10 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   --mobile-today-card: color-mix(in srgb, var(--mobile-ledger-card) 92%, var(--ui-bg));
   --mobile-today-card-header: var(--mobile-ledger-header);
   --mobile-today-field: var(--mobile-ledger-field);
-  --mobile-today-journal-field: var(--mobile-today-card);
   --mobile-today-border: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-border));
   --mobile-today-ink: var(--ui-text-highlighted);
   --mobile-today-copy: var(--ui-text);
   --mobile-today-muted: var(--ui-text-muted);
-  --mobile-today-journal-field-border: color-mix(in srgb, var(--ui-text-muted) 30%, var(--ui-border));
   --mobile-today-accent: color-mix(in srgb, var(--ui-primary) 82%, white);
   --mobile-today-journal-header-text: var(--mobile-ledger-header-text);
   --mobile-today-journal-header-surface-anchor: var(--mobile-today-card);
@@ -976,6 +887,14 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-header-title {
   line-height: 1.25;
   padding-bottom: 2px;
+}
+
+/* Root tab titles (Journal, Habits, My Story, Settings). */
+.mobile-root-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: -0.025em;
 }
 
 /* Shared shell boundary — secondary header bottoms, footer tops, drawer tops. */
@@ -1064,9 +983,13 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   margin: 0 !important;
 }
 
-.mobile-icon-button--compact { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
-.mobile-icon-button--small { width: 28px; height: 28px; min-width: 28px; min-height: 28px; border-radius: 999px; }
+/* Disclosure-sized glyph on the standard 28px control. */
 .mobile-icon-button--small :is(svg, .iconify) { width: 13px; height: 13px; }
+/* Destructive row actions (delete/remove); dismiss uses --close. */
+.mobile-icon-button--danger {
+  background: color-mix(in srgb, var(--ui-error) 12%, var(--mobile-ledger-card)) !important;
+  color: var(--ui-error) !important;
+}
 /* Primary page-header actions remain visually larger than compact modal controls. */
 .mobile-icon-button--page-header { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
 .mobile-icon-button--page-header :is(svg, .iconify) { width: 18px; height: 18px; }
@@ -1369,9 +1292,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --app-primary-surface-border: color-mix(in srgb, var(--app-primary-surface-text) 11%, var(--app-primary-surface));
   --app-primary-surface-text: color-mix(in srgb, var(--color-slate-50) 94%, var(--color-blue-500));
   --app-primary-surface-muted: color-mix(in srgb, var(--app-primary-surface-text) 66%, var(--app-primary-surface));
-  --app-primary-action-hover: color-mix(in srgb, var(--ui-primary) 88%, white 12%);
   --mobile-reorder-active-bg: color-mix(in srgb, var(--app-primary-surface) 76%, var(--mobile-ledger-card));
-  --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: var(--app-primary-surface);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: var(--app-primary-surface-border);
@@ -1415,7 +1336,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --home-resurfacing-panel-glass-top: rgb(255 255 255 / 0.06);
   --home-resurfacing-panel-glass-mid: rgb(255 255 255 / 0.018);
   --home-resurfacing-panel-glass-bottom: rgb(255 255 255 / 0.008);
-  --home-resurfacing-journal-solid: var(--app-primary-surface);
 
   /* background and surface tokens (dark) */
   --ui-bg: var(--ui-color-neutral-900);
@@ -1435,21 +1355,16 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --app-modal-overlay-bg: color-mix(in srgb, var(--ui-color-neutral-600) 38%, transparent);
   --app-modal-overlay-blur: 6px;
   --app-header-bg: var(--ui-bg);
-  --app-header-border: color-mix(in srgb, white 8%, var(--ui-border) 92%);
   --app-sidebar-shell-bg: var(--app-sidebar-bg);
   --app-sidebar-shell-frost-bg: color-mix(in srgb, var(--app-sidebar-bg) 92%, transparent);
   --app-sidebar-shell-border: color-mix(in srgb, var(--ui-color-neutral-600) 42%, var(--ui-border));
   --app-sidebar-shell-shadow: 0 20px 34px -24px rgb(0 0 0 / 0.56), 0 10px 18px -14px rgb(0 0 0 / 0.32);
-  --sidebar-view-bg: color-mix(in srgb, var(--ui-bg) 70%, var(--ui-bg-muted));
-  --sidebar-view-border: color-mix(in srgb, var(--ui-border) 80%, transparent);
   --sidebar-view-hover-bg: color-mix(in srgb, var(--app-primary-surface) 72%, var(--ui-bg));
   --sidebar-view-hover-border: var(--app-primary-surface-border);
   --sidebar-view-hover-text: var(--app-primary-surface-text);
-  --sidebar-view-hover-shadow: 0 10px 20px rgb(0 0 0 / 0.22);
   --sidebar-view-active-bg: var(--app-primary-surface);
   --sidebar-view-active-border: var(--app-primary-surface-border);
   --sidebar-view-active-text: var(--app-primary-surface-text);
-  --sidebar-view-active-shadow: none;
   --sidebar-divider: color-mix(in srgb, var(--ui-color-neutral-600) 55%, transparent);
   --ui-selected-soft-bg: var(--app-primary-surface);
   --ui-selected-soft-border: var(--app-primary-surface-border);
@@ -1474,7 +1389,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --app-modal-shell-bg: var(--habit-modal-flat-bg);
   --app-modal-shell-border: var(--habit-modal-divider);
   --app-modal-shell-shadow: 0 32px 54px -34px rgb(0 0 0 / 0.72), 0 18px 30px -22px rgb(0 0 0 / 0.44);
-  --journal-panel-header-bg: var(--app-soft-primary-bg);
   --journal-modal-fill-base-strength: 10%;
   --journal-modal-fill-core-strength: 12%;
   --journal-modal-fill-mid-strength: 7%;
@@ -1484,15 +1398,10 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --journal-modal-fill-border-strength: 42%;
   --journal-modal-fill-text-strength: 72%;
   --state-neutral-surface: color-mix(in srgb, var(--ui-bg-muted) 72%, black 28%);
-  --state-neutral-border: color-mix(in srgb, var(--ui-text-muted) 18%, var(--ui-border));
-  --state-neutral-fill: color-mix(in srgb, var(--ui-color-neutral-300) 10%, transparent);
-  --state-neutral-ink: var(--ui-text-muted);
 
   /* App sidebar tokens */
   --app-sidebar-bg: var(--ui-color-neutral-800);
-  --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--ui-color-neutral-600);
-  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 
   /* Journal mood tokens (dark) */
   --journal-amber-bg: rgb(255 137 4 / 0.6); /* orange-400 */
@@ -1506,7 +1415,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --journal-green-fg: var(--color-green-100); /* Original: for accordion counters */
   --journal-green-text: var(--color-white); /* Card text: whitest token */
   --journal-neutral-bg: var(--ui-bg-muted);
-  --journal-neutral-fg: var(--ui-text);
   --app-skeleton-base: color-mix(in srgb, var(--ui-bg-muted) 84%, var(--ui-bg));
   --app-skeleton-edge: color-mix(in srgb, var(--ui-border) 90%, rgb(255 255 255 / 0.04));
   --app-skeleton-highlight: rgb(255 255 255 / 0.08);
@@ -1514,49 +1422,26 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --app-skeleton-wash: rgb(255 255 255 / 0.06);
 
   /* Habits timeline period bands */
-  --habit-period-neutral: color-mix(in srgb, var(--ui-color-neutral-700) 50%, transparent);
-  --habit-period-success-bg: color-mix(in srgb, var(--journal-green-bg) 15%, transparent);
-  --habit-period-warning-bg: color-mix(in srgb, var(--journal-amber-opaque-bg) 15%, transparent);
-  --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 15%, transparent);
-  --habit-band-progress-alpha: 70%;
-  --habit-banner-bg: color-mix(in srgb, var(--tracker-card-bg) 96%, var(--ui-bg));
-  --habit-banner-border: color-mix(in srgb, var(--tracker-card-border) 92%, var(--ui-border));
   --habit-banner-divider: color-mix(in srgb, white 18%, var(--tracker-card-inner-ring) 82%);
-  --habit-banner-track: color-mix(in srgb, var(--ui-border) 88%, transparent);
   --habit-banner-connector: color-mix(in srgb, var(--ui-color-neutral-500) 64%, transparent);
-  --habit-banner-dot-border: color-mix(in srgb, var(--ui-color-neutral-400) 68%, var(--ui-border));
-  --habit-banner-neutral-outline: color-mix(in srgb, var(--ui-color-neutral-300) 50%, var(--ui-border));
-  --habit-warning-accent: var(--journal-amber-badge);
-  --habit-warning-surface: var(--journal-amber-badge);
-  --habit-warning-outline: color-mix(in srgb, var(--journal-amber-badge) 36%, var(--ui-border));
   --habit-warning-bar-bg: color-mix(in srgb, var(--journal-amber-badge) 72%, var(--journal-amber-opaque-bg));
-  --habit-warning-ink: var(--journal-amber-fg);
   --habit-attention-bg: color-mix(in srgb, var(--ui-primary) 35%, var(--ui-bg));
   --habit-attention-border: color-mix(in srgb, var(--ui-primary) 36%, var(--ui-border));
   --habit-attention-text: color-mix(in srgb, white 86%, var(--ui-primary) 14%);
-  --habit-card-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 44%, var(--ui-bg));
-  --habit-glass-neutral-bg: color-mix(in srgb, var(--ui-bg) 92%, rgb(255 255 255 / 0.03));
-  --habit-glass-neutral-border: color-mix(in srgb, var(--ui-border) 78%, rgb(255 255 255 / 0.04));
   --habit-in-progress-bg: color-mix(in srgb, var(--ui-bg) 64%, var(--ui-color-neutral-400) 36%);
   --habit-in-progress-border: color-mix(in srgb, var(--ui-color-neutral-300) 52%, var(--ui-border));
   --habit-in-progress-text: color-mix(in srgb, white 92%, var(--ui-color-neutral-200) 8%);
   --habit-glass-success-bg: color-mix(in srgb, var(--habit-history-fill-success) 88%, var(--ui-bg));
   --habit-glass-attention-bg: color-mix(in srgb, var(--ui-primary) 52%, var(--ui-bg));
   --habit-glass-error-bg: color-mix(in srgb, var(--habit-history-fill-error) 88%, var(--ui-bg));
-  --habit-section-success-accent: color-mix(in srgb, var(--journal-green-bg) 76%, var(--color-green-300));
   --habit-section-neutral-accent: color-mix(in srgb, var(--ui-color-neutral-400) 70%, var(--ui-border));
-  --habit-section-attention-accent: color-mix(in srgb, var(--ui-primary) 78%, white 22%);
   --habit-topline-attention-accent: color-mix(in srgb, var(--ui-primary) 90%, var(--ui-bg));
   --habit-current-marker-border: color-mix(in srgb, var(--ui-color-neutral-300) 54%, var(--ui-border));
-  --habit-section-error-accent: color-mix(in srgb, var(--journal-red-bg) 84%, var(--color-red-300));
   --habit-count-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 72%, var(--ui-bg));
-  --habit-count-neutral-border: color-mix(in srgb, var(--ui-color-neutral-500) 52%, var(--ui-border));
   --habit-count-neutral-text: var(--ui-text-muted);
   --habit-count-attention-bg: var(--ui-primary);
   --habit-count-attention-border: var(--habit-attention-border);
   --habit-count-attention-text: var(--habit-attention-text);
-  --habit-count-error-bg: color-mix(in srgb, var(--journal-red-bg) 88%, var(--color-red-300));
-  --habit-count-error-border: color-mix(in srgb, var(--color-red-300) 62%, var(--journal-red-bg));
   --habit-count-error-text: var(--color-neutral-50);
   --habit-state-success-surface: color-mix(in srgb, var(--color-green-300) 35%, var(--ui-bg));
   --habit-state-success-border: color-mix(in srgb, var(--color-green-300) 38%, var(--ui-border));
@@ -1576,13 +1461,10 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --habit-tile-warning-bg: var(--habit-warning-bar-bg);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
-  --habit-fill-success-bg: color-mix(in srgb, var(--color-green-300) 38%, var(--ui-bg));
   --habit-fill-success-edge: color-mix(in srgb, var(--color-green-300) 98%, var(--ui-bg));
   --habit-fill-warning-bg: color-mix(in srgb, var(--color-amber-300) 38%, var(--ui-bg));
   --habit-fill-warning-edge: color-mix(in srgb, var(--color-amber-300) 98%, var(--ui-bg));
-  --habit-fill-error-bg: color-mix(in srgb, var(--color-red-300) 46%, var(--ui-bg));
   --habit-fill-error-edge: color-mix(in srgb, var(--color-red-200) 88%, var(--ui-bg));
-  --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-color-neutral-300) 10%, transparent);
   --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-color-neutral-300) 24%, var(--ui-border));
   --habit-center-success: var(--habit-mark-success);
   --habit-center-warning: var(--habit-mark-warning);
@@ -1595,52 +1477,30 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --habit-tile-idle-border: color-mix(in srgb, var(--ui-text-muted) 16%, var(--ui-border));
   --habit-tile-muted-bg: color-mix(in srgb, var(--ui-bg-elevated) 74%, transparent);
   --habit-tile-muted-border: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-border));
-  --habit-tile-active-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
   --habit-ring-track: color-mix(in srgb, var(--ui-border) 55%, transparent);
   --habit-history-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
   --habit-chart-neutral-bar: color-mix(in srgb, var(--ui-color-neutral-300) 28%, var(--habit-tile-neutral-bg));
-  --habit-action-bg: color-mix(in srgb, var(--ui-primary) 70%, black 34%);
-  --habit-action-hover-bg: color-mix(in srgb, var(--ui-primary) 74%, black 30%);
-  --habit-action-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 20%, transparent);
   --habit-ring-success-overflow: var(--color-green-900);
 
   /* Habit tile mark text colors (dark) */
   --habit-mark-success: color-mix(in srgb, var(--color-green-300) 84%, black 16%);
   --habit-mark-warning: color-mix(in srgb, var(--color-amber-300) 84%, black 16%);
   --habit-mark-error: color-mix(in srgb, var(--color-red-300) 84%, black 16%);
-  --habit-mark-neutral: var(--ui-color-neutral-300);
   --tracker-card-bg: var(--ui-card-bg);
-  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg) 72%, black 28%);
-  --tracker-card-shadow: 0 24px 40px -28px rgb(0 0 0 / 0.62), 0 12px 18px -16px rgb(0 0 0 / 0.34);
-  --tracker-card-tile-shadow: 0 18px 30px -24px rgb(0 0 0 / 0.48), 0 8px 14px -12px rgb(0 0 0 / 0.28);
-  --tracker-card-highlight: rgb(255 255 255 / 0.04);
-  --tracker-card-top-wash: color-mix(in srgb, var(--ui-color-neutral-500) 14%, transparent);
-  --tracker-card-tile-top-wash: color-mix(in srgb, var(--ui-color-neutral-500) 12%, transparent);
-  --tracker-card-bottom-wash: color-mix(in srgb, black 48%, transparent);
   --tracker-card-border: var(--ui-card-border);
   --tracker-card-inner-ring: rgb(255 255 255 / 0.05);
-  --tracker-card-neutral-glow: transparent;
-  --tracker-card-neutral-sheen: transparent;
-  --tracker-card-accent-top-strength: 10%;
-  --tracker-card-accent-bottom-strength: 7%;
-  --tracker-card-accent-top-target: rgb(255 255 255 / 0.03);
-  --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.01);
   --home-panel-bg: color-mix(in srgb, var(--ui-color-neutral-800) 92%, black 8%);
   --home-panel-elevated-bg: color-mix(in srgb, var(--ui-bg) 94%, var(--ui-color-neutral-700) 6%);
   --home-panel-divider: rgb(255 255 255 / 0.13);
   --home-panel-shadow: 0 26px 36px -24px rgb(0 0 0 / 0.58), 0 12px 18px -14px rgb(0 0 0 / 0.34);
   --home-panel-highlight: rgb(255 255 255 / 0.035);
-  --home-panel-muted: color-mix(in srgb, var(--ui-bg-muted) 72%, black 28%);
   --home-panel-input-bg: var(--ui-bg);
   --home-panel-tile-shadow: 0 16px 24px -18px rgb(0 0 0 / 0.42);
   --home-panel-glass-top: rgb(255 255 255 / 0.06);
   --home-panel-glass-mid: rgb(255 255 255 / 0.018);
   --home-panel-glass-bottom: rgb(255 255 255 / 0.008);
   --home-panel-secondary-action-bg: var(--ui-bg);
-  --home-panel-secondary-action-border: color-mix(in srgb, white 8%, var(--ui-border) 92%);
   --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 92%, var(--ui-color-neutral-700) 8%);
-  --home-panel-secondary-action-hover-border: color-mix(in srgb, white 18%, var(--ui-border) 82%);
-  --home-panel-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --home-card-accent-top-strength: 38%;
   --home-card-accent-bottom-strength: 22%;
   --home-card-accent-radial-x: 166%;
@@ -1653,8 +1513,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --journal-card-tint-strength: 22%;
   --home-story-tile-bg: var(--home-panel-elevated-bg);
   --home-story-tile-hover-bg: var(--home-panel-elevated-bg);
-  --home-habit-tile-bg: var(--ui-bg);
-  --home-habit-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --home-habit-progress-track-bg: color-mix(in srgb, var(--ui-color-neutral-300) 18%, var(--ui-bg));
   --home-habit-progress-neutral-fill: color-mix(in srgb, var(--ui-color-neutral-300) 42%, var(--ui-color-neutral-600));
   --home-habit-dot-warning: var(--habit-mark-warning);
@@ -1672,36 +1530,21 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --journal-card-entry-icon: color-mix(in srgb, white 82%, var(--ui-text-muted) 18%);
   --story-phase-fill-strength: 34%;
   --story-phase-stroke-strength: 72%;
-  --story-active-chip-fill-strength: 18%;
-  --story-active-chip-border-strength: 35%;
-  --story-active-chip-text-strength: 72%;
   --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 70%, var(--ui-text-muted));
   --resurface-journal-accent: var(--color-blue-500);
   --resurface-story-accent: var(--color-amber-500);
   --resurface-habit-accent: var(--color-green-500);
   --resurface-habit-surface: color-mix(in srgb, var(--resurface-habit-accent) 14%, var(--ui-bg));
   --resurface-habit-surface-soft: color-mix(in srgb, var(--resurface-habit-accent) 9%, var(--ui-bg));
-  --resurface-accent-glow: color-mix(in srgb, var(--resurface-accent) 8%, transparent);
-  --resurface-accent-surface: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));
-  --resurface-accent-border: color-mix(in srgb, var(--resurface-accent) 18%, var(--ui-border));
-  --resurface-accent-decoration: color-mix(in srgb, var(--resurface-accent) 46%, transparent);
-  --resurface-accent-rule: color-mix(in srgb, var(--resurface-accent) 18%, transparent);
-  --resurface-accent-dot: color-mix(in srgb, var(--resurface-accent) 54%, var(--ui-border));
-  --resurface-accent-strong-dot: color-mix(in srgb, var(--resurface-accent) 84%, var(--ui-border));
-  --resurface-accent-line: color-mix(in srgb, var(--resurface-accent) 24%, var(--ui-border));
   --resurface-quote: color-mix(in srgb, var(--resurface-accent) 18%, transparent);
-  --resurface-accent-highlight: color-mix(in srgb, white 14%, transparent);
 
   /* My Story canvas (dark) */
-  --story-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
   --story-connector-line: color-mix(in srgb, var(--ui-color-neutral-300) 80%, transparent);
   --story-connector-line-active: var(--ui-color-neutral-50);
   --story-connector-arrow-color: var(--ui-color-neutral-50);
   --story-connector-arrow-active-color: var(--ui-color-neutral-50);
   --story-connector-arrow-opacity: 0.88;
-  --story-connector-arrow-stroke-opacity: 0.92;
   --story-connector-arrow-active-opacity: 0.96;
-  --story-connector-arrow-active-stroke-opacity: 1;
   --story-phase-marker-bg-base: color-mix(in srgb, var(--ui-bg-elevated) 88%, black 12%);
   --story-phase-marker-bg-strong: color-mix(in srgb, var(--ui-bg-muted) 84%, black 16%);
   --story-phase-marker-text: var(--color-white);
@@ -1713,25 +1556,14 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --story-phase-target-fill-active: color-mix(in srgb, white 62%, var(--ui-primary) 38%);
   --story-phase-hover-filter: saturate(1.3) contrast(1.24) brightness(1.12);
   --story-event-target-fill: oklch(92% 0 0);
-  --story-pipe-future: color-mix(in srgb, var(--ui-border) 14%, transparent);
-  --story-pipe-past: color-mix(in srgb, var(--ui-border) 90%, transparent);
-  --story-pipe-current: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
-  --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
   --story-default-time-phase: var(--ui-color-neutral-700);
   --story-decade-marker-text: color-mix(in srgb, var(--ui-text) 82%, var(--ui-bg));
   --story-decade-marker-line: color-mix(in srgb, var(--ui-text-muted) 70%, transparent);
-  --story-month-past: color-mix(in srgb, var(--ui-border) 22%, transparent);
-  --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-  --story-month-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-right-panel-bg: var(--app-sidebar-shell-frost-bg);
   --story-right-panel-block-bg: color-mix(in srgb, var(--ui-bg-elevated) 70%, var(--ui-color-neutral-600) 30%);
   --story-right-panel-block-bg-hover: color-mix(in srgb, var(--ui-bg-elevated) 62%, var(--ui-color-neutral-500) 38%);
-  --story-right-panel-mini-card-hover-bg: var(--story-right-panel-block-bg-hover);
-  --story-right-panel-tile-bg: color-mix(in srgb, var(--ui-bg) 60%, var(--ui-color-neutral-600) 40%);
   --story-right-panel-divider: color-mix(in srgb, white 18%, var(--ui-border) 82%);
   --story-right-panel-progress-track: color-mix(in srgb, var(--ui-color-neutral-500) 34%, var(--ui-bg) 66%);
-  --story-right-panel-progress-fill: color-mix(in srgb, var(--ui-primary) 82%, var(--ui-text-highlighted));
-  --story-right-panel-progress-pin: color-mix(in srgb, white 80%, var(--ui-primary) 20%);
   --story-right-panel-tooltip-bg: color-mix(in srgb, black 74%, var(--ui-color-neutral-800) 26%);
   --story-right-panel-tooltip-text: color-mix(in srgb, white 90%, var(--ui-primary) 10%);
   --story-right-panel-timeline-rail: color-mix(in srgb, white 38%, transparent);
@@ -1853,14 +1685,11 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 24%, var(--story-event-card-body-bg) 76%);
   --story-event-card-media-bg: color-mix(in srgb, black 58%, var(--ui-bg) 42%);
   --story-event-card-media-bleed-opacity: 0.45;
-  --story-event-card-overlay: rgba(0 0 0 / 0.52);
   --story-event-media-control-bg: color-mix(in srgb, var(--ui-color-neutral-200) 68%, transparent);
   --story-event-media-control-fg: var(--ui-color-neutral-950);
   --story-event-media-control-shadow:
     0 0 0 1px rgba(255 255 255 / 0.18),
     0 12px 28px rgba(0 0 0 / 0.5);
-  --story-event-card-pill-bg: color-mix(in srgb, black 32%, var(--ui-bg-muted) 68%);
-  --story-event-card-pill-border: color-mix(in srgb, var(--ui-text-muted) 12%, var(--ui-border) 88%);
   --story-event-card-shadow:
     0 34px 82px -32px rgb(0 0 0 / 0.82),
     0 16px 34px -18px rgb(0 0 0 / 0.56),
@@ -1937,7 +1766,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --light-palette-200: var(--color-slate-200);
   --light-palette-300: var(--color-slate-300);
   --light-palette-400: var(--color-slate-400);
-  --app-sidebar-dark-toggle-bg: var(--color-slate-600);
 }
 :root[data-neutral="gray"] {
   --light-palette-50: var(--color-gray-50);
@@ -1945,7 +1773,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --light-palette-200: var(--color-gray-200);
   --light-palette-300: var(--color-gray-300);
   --light-palette-400: var(--color-gray-400);
-  --app-sidebar-dark-toggle-bg: var(--color-gray-600);
 }
 :root[data-neutral="zinc"] {
   --light-palette-50: var(--color-zinc-50);
@@ -1953,7 +1780,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --light-palette-200: var(--color-zinc-200);
   --light-palette-300: var(--color-zinc-300);
   --light-palette-400: var(--color-zinc-400);
-  --app-sidebar-dark-toggle-bg: var(--color-zinc-600);
 }
 :root[data-neutral="stone"] {
   --light-palette-50: var(--color-stone-50);
@@ -1961,7 +1787,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --light-palette-200: var(--color-stone-200);
   --light-palette-300: var(--color-stone-300);
   --light-palette-400: var(--color-stone-400);
-  --app-sidebar-dark-toggle-bg: var(--color-stone-600);
 }
 
 /* Dark mode */
@@ -1971,9 +1796,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --ui-bg-elevated: var(--color-slate-800);
   --ui-border: var(--color-slate-800);
   --app-sidebar-bg: var(--color-slate-800);
-  --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-slate-600);
-  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 }
 .dark[data-neutral="gray"] {
   --ui-bg: var(--color-gray-900);
@@ -1981,9 +1804,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --ui-bg-elevated: var(--color-gray-800);
   --ui-border: var(--color-gray-800);
   --app-sidebar-bg: var(--color-gray-800);
-  --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-gray-600);
-  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 }
 .dark[data-neutral="zinc"] {
   --ui-bg: var(--color-zinc-900);
@@ -1991,9 +1812,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --ui-bg-elevated: var(--color-zinc-800);
   --ui-border: var(--color-zinc-800);
   --app-sidebar-bg: var(--color-zinc-800);
-  --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-zinc-600);
-  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 }
 .dark[data-neutral="stone"] {
   --ui-bg: var(--color-stone-900);
@@ -2001,9 +1820,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --ui-bg-elevated: var(--color-stone-800);
   --ui-border: var(--color-stone-800);
   --app-sidebar-bg: var(--color-stone-800);
-  --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-stone-600);
-  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 }
 
 /* ==========================================================================
@@ -2152,9 +1969,9 @@ body.app-fullscreen-viewport-lock {
 }
 
 html:not(.is-capacitor-native):not(.is-mobile-shell-preview) [role="dialog"] [data-slot="close"],
-.web-close-x,
-.web-close-x:hover,
-.web-close-x:active {
+html:not(.is-capacitor-native):not(.is-mobile-shell-preview) .web-close-x,
+html:not(.is-capacitor-native):not(.is-mobile-shell-preview) .web-close-x:hover,
+html:not(.is-capacitor-native):not(.is-mobile-shell-preview) .web-close-x:active {
   background-color: transparent !important;
 }
 

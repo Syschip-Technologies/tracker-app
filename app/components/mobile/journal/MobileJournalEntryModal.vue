@@ -1154,7 +1154,7 @@ watch(exampleGuide, (element) => {
           size="xs"
           color="neutral"
           variant="soft"
-          :class="['mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-journal-entry-toggle mobile-vertical-chevron-button justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
+          :class="['mobile-icon-button mobile-icon-button--header mobile-journal-entry-toggle mobile-vertical-chevron-button justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
           :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
@@ -1199,7 +1199,7 @@ watch(exampleGuide, (element) => {
           size="xs"
           color="error"
           variant="soft"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-icon-button--close justify-self-end"
+          class="mobile-icon-button mobile-icon-button--header mobile-icon-button--close justify-self-end"
           :loading="uploading"
           aria-label="Close journal entry"
           @click="close"

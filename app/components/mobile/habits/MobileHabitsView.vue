@@ -211,7 +211,7 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
       <MobileErrorState
         v-else-if="error && (!total || example)"
         title="Habits could not be loaded"
-        description="Check your connection and try again."
+        message="Check your connection and try again."
       />
 
       <div v-else-if="example && ungroupedCards[0]" class="mt-2 overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)]">

@@ -42,7 +42,7 @@ const nextDisabled = computed(() => props.dateKey >= props.today)
       <template v-else>
         <div class="flex min-w-0 flex-1 items-center gap-0.5">
           <UButton
-            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
             color="neutral"
             variant="ghost"
             size="xs"
@@ -74,13 +74,13 @@ const nextDisabled = computed(() => props.dateKey >= props.today)
                 :aria-expanded="open"
                 aria-haspopup="dialog"
               >
-                <span class="mobile-header-title block min-w-0 truncate text-center font-display text-xl font-black tracking-tight">{{ label }}</span>
+                <span class="mobile-header-title mobile-root-title block min-w-0 truncate text-center">{{ label }}</span>
                 <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)]" aria-hidden="true" />
               </button>
             </template>
           </DatePopoverPicker>
           <UButton
-            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
             color="neutral"
             variant="ghost"
             size="xs"

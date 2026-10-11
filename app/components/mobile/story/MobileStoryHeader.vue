@@ -41,7 +41,7 @@ const normalizedProgress = computed(() => props.progress == null
               aria-label="Open Life Arc"
               @click="emit('life')"
             >
-              <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+              <h1 class="mobile-header-title mobile-root-title min-w-0 truncate">My Story</h1>
               <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)] transition-colors group-active:text-[color:var(--mobile-ledger-header-text)]" aria-hidden="true" />
             </button>
           </slot>

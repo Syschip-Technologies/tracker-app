@@ -29,7 +29,8 @@ export default defineAppConfig({
       slots: {
         overlay: 'app-modal-backdrop-anchor',
         content: 'bg-[color:var(--app-modal-bg)]',
-        close: '!text-error'
+        // Close X: error color; web-close-x keeps it unfilled on web (mobile keeps its soft pill).
+        close: '!text-error web-close-x'
       }
     },
     icons: {
