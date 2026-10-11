@@ -24,7 +24,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 
 ## Commands
 
-Agent tooling is the shared kit in `~/projects/agent-kit` (plain-language guide: `GUIDE.md` there). Always call it through these project entry points:
+Agent tooling is the shared kit in `~/projects/agent-kit` (human docs there: `HUMAN_GUIDE.md`, `HUMAN_COMMANDS.md`). Always call it through these project entry points:
 
 | Need | Command |
 | --- | --- |
