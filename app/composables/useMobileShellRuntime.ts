@@ -1,4 +1,3 @@
-const MOBILE_SHELL_PREVIEW_ROUTE = '/app/mobile-shell-preview'
 const LEGACY_MOBILE_SHELL_PREVIEW_KEY = 'tracker.mobile.shell.preview.v1'
 
 function queryToPreview(value: unknown): boolean | null {
@@ -11,10 +10,9 @@ function queryToPreview(value: unknown): boolean | null {
   return null
 }
 
-export function isMobileShellPreviewRoute(path: string, queryValue: unknown): boolean {
-  const queryPreference = queryToPreview(queryValue)
-  if (queryPreference !== null) return queryPreference
-  return path === MOBILE_SHELL_PREVIEW_ROUTE
+// Browser preview of the mobile shell on any route: `?mobileShell=1`.
+export function isMobileShellPreviewRoute(_path: string, queryValue: unknown): boolean {
+  return queryToPreview(queryValue) === true
 }
 
 export function useMobileShellRuntime() {

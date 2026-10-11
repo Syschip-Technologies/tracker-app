@@ -353,8 +353,7 @@ export function useUserPreferences() {
       'data-neutral': computed(() => resolveNeutralPalette(state.value.neutralPalette) as unknown as string),
       style: computed(() => ({
         '--font-sans': fontFamily(state.value.bodyFont),
-        '--font-display': fontFamily(state.value.titleFont),
-        '--font-title': fontFamily(state.value.titleFont)
+        '--font-display': fontFamily(state.value.titleFont)
       }))
     }
   });
@@ -389,7 +388,6 @@ export function useUserPreferences() {
 
     document.documentElement.style.setProperty('--font-sans', bodyFontFamily);
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
-    document.documentElement.style.setProperty('--font-title', titleFontFamily);
     ensureFontsLoaded(bodyFont, titleFont);
 
     // Persist as cookies for SSR pre-paint

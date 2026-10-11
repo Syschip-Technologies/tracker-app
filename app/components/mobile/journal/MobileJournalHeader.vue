@@ -81,7 +81,7 @@ onBeforeUnmount(() => {
           size="xs"
           color="neutral"
           variant="ghost"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
+          class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
           aria-label="Previous period"
           @click="emit('previous')"
         />
@@ -109,7 +109,7 @@ onBeforeUnmount(() => {
               <span ref="periodLabelSlot" class="min-w-0 shrink overflow-visible">
                 <span
                   ref="periodLabelElement"
-                  class="mobile-header-title block max-w-none whitespace-nowrap text-center font-display text-xl font-black tracking-tight"
+                  class="mobile-header-title mobile-root-title block max-w-none whitespace-nowrap text-center"
                 >
                   {{ props.label }}
                 </span>
@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
           size="xs"
           color="neutral"
           variant="ghost"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
+          class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"

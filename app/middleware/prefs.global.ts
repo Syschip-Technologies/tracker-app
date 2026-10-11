@@ -67,7 +67,6 @@ export default defineNuxtRouteMiddleware(() => {
   if (titleKey && FONT_MAP[titleKey]) {
     const titleFamily = `'${FONT_MAP[titleKey]}','Segoe UI','Helvetica Neue',Arial,sans-serif`;
     style['--font-display'] = titleFamily;
-    style['--font-title'] = titleFamily;
   }
 
   style['--ui-radius'] = radius ?? '0.5rem';

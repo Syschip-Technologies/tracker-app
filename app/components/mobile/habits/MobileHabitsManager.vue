@@ -87,7 +87,7 @@ async function restore(habit: Habit) {
 </script>
 
 <template>
-  <MobileFullscreenModal v-model:open="open" title="Manage habits" :footer-visible="draftOrder.length > 0">
+  <MobileFullscreenSurface v-model:open="open" title="Manage habits" :footer-visible="draftOrder.length > 0">
     <template #close>
       <UButton
         color="neutral"
@@ -161,7 +161,7 @@ async function restore(habit: Habit) {
     <template #footer>
       <UButton block color="primary" variant="solid" icon="i-lucide-plus" label="Add Habit" class="min-h-11 rounded-full" @click="emit('add')" />
     </template>
-  </MobileFullscreenModal>
+  </MobileFullscreenSurface>
 
   <ArchiveHabitConfirmModal
     :open="archiving.open.value" :habit="archiving.candidate.value"
