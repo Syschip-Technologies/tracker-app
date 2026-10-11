@@ -63,7 +63,7 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 ## Execution efficiency
 
 * Minimize model turns without reducing correctness. In Code Mode, batch independent read-only searches/inspections whose inputs are already known; keep dependent or adaptive work sequential.
-* Filter potentially large tool output at source. Return relevant matches/errors/counts or targeted slices; save full raw output to a file when useful instead of flooding context.
+* Filter potentially large tool output at source: pipe through `head`, `tail` or `grep`, and never `cat` large files. Return relevant matches/errors/counts or targeted slices; save full raw output to a file when useful instead of flooding context.
 * Do not repeatedly poll background processes; use long waits and do other useful independent work where possible.
 * Avoid redundant discovery, repeated skill/doc reads, speculative architecture exploration, elaborate planning for straightforward work, and unrelated refactoring.
 
