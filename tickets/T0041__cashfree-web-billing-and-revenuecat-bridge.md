@@ -165,14 +165,16 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
     - A dispute opening marks the payment disputed and keeps access. A lost or accepted chargeback revokes access and posts a negative payment to RevenueCat.
     - Refunds are operator-initiated only, through an idempotent internal endpoint, under the refund terms in T0040. There is no self-serve refund.
 16. **Cross-channel duplicates.** Web checkout refuses when the user has verified Pro from any source. Native paywalls hide purchase for web subscribers and show the "Purchased on the website" state. If both still happen through a race, keep both, surface it in diagnostics and resolve via support; never auto-cancel a store subscription.
-17. **Customer notices and tax documents.** Generated from the ledger and queued through the [T0042](T0042__transactional-email-service.md) email outbox in the same batch as the ledger change. T0042 must land first.
-    - Needed:
-      - a receipt or tax invoice per charge, and a credit note per refund, with GST invoice numbering per financial year as the accountant specifies;
-      - cancellation confirmation;
-      - failed-payment and card-expiry re-authorisation notices (from the `SUBSCRIPTION_CARD_EXPIRY_REMINDER` webhook);
-      - annual renewal reminders 15–45 days before renewal (auto-renewal laws such as California's).
-    - Cashfree `notification_channel` EMAIL/SMS covers mandate and pre-debit notices only.
-    - Invoice data lives in the ledger and is generated from it, separate from subscription state.
+17. **Customer notices and tax documents (low-noise; owner, 2026-10-12).** Every charge and refund gets an invoice or credit note number and a stored document, generated from the ledger and separate from subscription state. Most of them are not emailed.
+    - **Settings → Subscription → Billing history:** list every invoice, with **Download** and **Email me a copy**. This is how a monthly subscriber gets an invoice.
+    - **Emailed** through the [T0042](T0042__transactional-email-service.md) outbox, queued in the same batch as the ledger change:
+      - **First purchase:** a confirmation and receipt that names the charge descriptor, so the user recognises later statement lines. This cuts "unknown charge" disputes.
+      - **Annual renewals:** the renewal reminder 15–45 days before (auto-renewal laws such as California's), plus the receipt after the charge.
+      - **Cancellation confirmation.**
+      - **Failed payment** and card-expiry re-authorisation. These recover revenue.
+      - **Refund:** the credit note.
+    - **Not emailed:** monthly renewal receipts, which stay in Billing history. RBI pre-debit notices for Indian mandates are sent by Cashfree and can't be skipped.
+    - Set a clear Cashfree statement descriptor (for example "ALLMYDAYS"), and confirm it during setup.
 18. **Retention on account deletion.** Payment, refund, dispute and invoice rows are financial records. They outlive account deletion for 8 years from the end of the financial year (this covers GST's 72 months and the Companies Act's 8 years; the accountant confirms). The account link is replaced by the opaque billing id. The fields the invoice itself requires (name, State or country) stay on the invoice, and nothing else about the account is kept. Subscription rows stay until paid-through plus the reconciliation window. Update `docs/account-data-ownership.*` accordingly.
 
 ## Implementation stages

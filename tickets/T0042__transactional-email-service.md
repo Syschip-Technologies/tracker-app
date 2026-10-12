@@ -19,11 +19,14 @@ _As of 2026-10-12._
 One server-side owner for every email the app sends, with templates and copy in the repo, consistent branding, delivery logs and bounded retries. Consumers:
 
 1. **Billing (T0041 §17):**
-   - tax invoices and receipts per charge;
-   - credit notes per refund;
+   - first-purchase confirmation and receipt;
+   - annual renewal reminder and annual receipt;
    - cancellation confirmation;
-   - failed-payment and card-expiry re-authorisation notices;
-   - annual renewal reminders 15–45 days before renewal.
+   - failed-payment and card-expiry notices;
+   - refund credit note;
+   - on-demand "email me a copy" of any invoice.
+
+   Monthly renewal receipts are not emailed; they stay downloadable in Billing history (T0041 §17).
 2. **Auth (currently Supabase's built-in mailer):**
    - signup confirmation;
    - OTP and magic link;
