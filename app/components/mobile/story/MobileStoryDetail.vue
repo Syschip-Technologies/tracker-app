@@ -224,8 +224,8 @@ async function shareCard() {
 
 <template>
   <MobileFullscreenSurface v-model:open="open" :title="surfaceTitle" header-tone="ledger" header-layout="centered-actions" :header-style="detailHeaderStyle" :footer-visible="false" @after:leave="emit('after:leave')">
-    <template #close>
-      <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to My Story" @click="open = false" />
+    <template #leading>
+      <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" square icon="i-lucide-chevron-left" aria-label="Back to My Story" @click="open = false" />
     </template>
     <template #done>
       <UDropdownMenu v-model:open="actionMenuOpen" :items="actionItems" :content="{ align: 'end', sideOffset: 6 }">
@@ -246,17 +246,17 @@ async function shareCard() {
       />
       <!-- Story Title & Metadata Banner in Body -->
       <section class="space-y-3">
-        <h1 class="font-display px-1 text-center text-lg font-bold tracking-tight text-[color:var(--mobile-ledger-heading)] text-balance [overflow-wrap:anywhere]">
+        <h1 class="px-1 text-center text-lg font-bold tracking-tight text-[color:var(--mobile-ledger-heading)] text-balance [overflow-wrap:anywhere]">
           {{ title }}
         </h1>
 
         <!-- Secondary detail header -->
-        <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[var(--mobile-ledger-header)] px-3.5 py-2.5 text-[color:var(--mobile-ledger-header-text)] shadow-xs" :style="detailHeaderStyle">
+        <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-card border border-[color:var(--mobile-ledger-border)] bg-[var(--mobile-ledger-header)] px-3.5 py-2.5 text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-shadow)]" :style="detailHeaderStyle">
           <div class="flex min-w-0 items-center gap-2.5">
             <UIcon name="i-lucide-calendar-days" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)]" aria-hidden="true" />
             <div class="flex min-w-0 flex-col gap-0.5">
-              <span class="text-xs font-bold leading-snug">{{ dateLabel }}</span>
-              <span v-if="phase && durationLabel" class="text-[11px] font-medium leading-none text-[color:var(--mobile-ledger-header-muted)]">{{ durationLabel }}</span>
+              <span class="font-display text-xs font-bold leading-snug">{{ dateLabel }}</span>
+              <span v-if="phase && durationLabel" class="text-caption font-medium leading-none text-[color:var(--mobile-ledger-header-muted)]">{{ durationLabel }}</span>
             </div>
           </div>
           <div class="ml-auto flex min-w-0 items-center text-right">
@@ -266,9 +266,9 @@ async function shareCard() {
       </section>
 
       <MobileStoryDetailGallery v-if="hasMedia" :media="media" :title="title" @activate="openMedia" />
-      <section v-if="hasDescription" class="min-w-0 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3.5 shadow-xs">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-[color:var(--mobile-ledger-muted)]">Notes</p>
-        <p class="mt-1.5 max-w-full whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[color:var(--mobile-ledger-text)] [overflow-wrap:anywhere]">{{ item.description }}</p>
+      <section v-if="hasDescription" class="min-w-0 overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3.5 shadow-[var(--mobile-ledger-shadow)]">
+        <p class="mobile-section-label !mb-0">Notes</p>
+        <p class="mt-1.5 max-w-full whitespace-pre-wrap break-words text-sm leading-relaxed text-[color:var(--mobile-ledger-text)] [overflow-wrap:anywhere]">{{ item.description }}</p>
       </section>
 
       <!-- Subtle CTA when both notes and media are empty -->
@@ -277,14 +277,13 @@ async function shareCard() {
           <hr class="border-t border-[color:var(--mobile-ledger-border)]" aria-hidden="true">
         </div>
 
-        <section class="relative rounded-md border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
+        <section class="relative rounded-card border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
           <UButton
-            color="neutral"
-            variant="ghost"
-            size="xs"
+            color="error"
+            variant="soft"
             square
             icon="i-lucide-x"
-            class="absolute right-2 top-2 rounded-full"
+            class="mobile-icon-button mobile-icon-button--close absolute right-2.5 top-2.5"
             :aria-label="`Dismiss suggestions for this ${kind}`"
             @click="emit('dismissDetailPrompt')"
           />
@@ -321,11 +320,8 @@ async function shareCard() {
       :header-style="detailHeaderStyle"
       layer="raised"
     >
-      <template #close>
-        <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to story details" @click="sharePreviewOpen = false" />
-      </template>
-      <template #done>
-        <span />
+      <template #leading>
+        <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" square icon="i-lucide-chevron-left" aria-label="Back to story details" @click="sharePreviewOpen = false" />
       </template>
 
       <div class="mobile-page mx-auto w-full max-w-lg space-y-4 py-4">
@@ -338,7 +334,7 @@ async function shareCard() {
         </div>
 
         <section v-if="media.length || hasDescription" class="space-y-3">
-          <p class="mobile-section-label px-0 text-center">Card Options</p>
+          <p class="mobile-section-label px-0 text-center">Card options</p>
 
           <div v-if="media.length" class="space-y-2.5">
             <p class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">Cover image</p>
@@ -368,12 +364,11 @@ async function shareCard() {
       <template #footer>
         <div class="grid w-full gap-2" :class="nativeShareSupported ? 'grid-cols-2' : 'grid-cols-1'">
           <UButton
-            color="neutral"
-            variant="soft"
-            size="sm"
+            :color="nativeShareSupported ? 'neutral' : 'primary'"
+            :variant="nativeShareSupported ? 'soft' : 'solid'"
             block
             icon="i-lucide-download"
-            class="min-h-10 justify-center rounded-full font-semibold"
+            class="min-h-11 justify-center rounded-full font-bold"
             :loading="savingImage"
             :disabled="exportBusy && !savingImage"
             @click="saveCardImage"
@@ -384,10 +379,9 @@ async function shareCard() {
             v-if="nativeShareSupported"
             color="primary"
             variant="solid"
-            size="sm"
             block
             icon="i-lucide-share-2"
-            class="min-h-10 justify-center rounded-full font-semibold"
+            class="min-h-11 justify-center rounded-full font-bold"
             :loading="sharing || preparingCard"
             :disabled="exportBusy && !sharing"
             @click="shareCard"

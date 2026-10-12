@@ -75,9 +75,9 @@ const optionReorder = useMobileListReorder({
 
 <template>
   <div class="mobile-settings-page flex min-h-0 flex-col">
-    <MobileSettingsHeader :title="isNew ? 'New Status Group' : 'Edit Status Group'" back-to="/app/settings/journal">
+    <MobileSettingsHeader :title="isNew ? 'New status group' : 'Edit status group'" back-to="/app/settings/journal">
       <template #actions>
-        <UButton color="primary" variant="ghost" :loading="status.saving.value" :disabled="!dirty" @click="save">Save</UButton>
+        <UButton color="primary" variant="ghost" class="min-h-11 font-bold" :loading="status.saving.value" :disabled="!dirty" @click="save">Save</UButton>
       </template>
     </MobileSettingsHeader>
     <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
@@ -96,7 +96,7 @@ const optionReorder = useMobileListReorder({
         <section class="space-y-1.5">
           <div class="relative flex items-end justify-center">
             <p class="mobile-section-label !mb-0">Options</p>
-            <span class="absolute right-0 text-[11px] text-muted">{{ status.draft.value.options.length }} of {{ status.maxOptions }}</span>
+            <span class="absolute right-0 text-caption text-muted">{{ status.draft.value.options.length }} of {{ status.maxOptions }}</span>
           </div>
           <div ref="optionListEl" class="mobile-group">
             <div
@@ -108,7 +108,8 @@ const optionReorder = useMobileListReorder({
             >
               <button
                 type="button"
-                class="inline-flex min-h-10 w-7 shrink-0 touch-none items-center justify-center rounded-[7px] text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+                data-reorder-handle
+                class="inline-flex min-h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-[color:var(--mobile-ledger-muted)] active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
                 :aria-label="`Drag ${option.label} to reorder`"
                 @pointerdown="optionReorder.start($event, option.id)"
                 @keydown.up.prevent="optionReorder.move(option.id, -1)"
@@ -117,14 +118,14 @@ const optionReorder = useMobileListReorder({
                 <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
               </button>
               <JournalSwatchPicker v-model="option.swatch" />
-              <UInput v-model="option.label" maxlength="40" class="min-w-0 flex-1" size="md" autocomplete="off" :aria-label="`Status option ${index + 1}`" />
-              <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-x" class="mobile-icon-button" :disabled="status.draft.value.options.length <= 2" :aria-label="`Delete ${option.label}`" @click="status.requestOptionDelete(option.id)" />
+              <UInput v-model="option.label" maxlength="40" class="min-w-0 flex-1" size="md" autocomplete="off" :ui="{ base: 'text-base' }" :aria-label="`Status option ${index + 1}`" />
+              <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--danger" :disabled="status.draft.value.options.length <= 2" :aria-label="`Delete ${option.label}`" @click="status.requestOptionDelete(option.id)" />
             </div>
             <UButton color="primary" variant="ghost" icon="i-lucide-plus" class="min-h-12 w-full justify-center rounded-none" :disabled="status.draft.value.options.length >= status.maxOptions" @click="status.addDraftOption">Add option</UButton>
           </div>
         </section>
 
-        <UAlert v-if="status.error.value" color="error" variant="soft" :title="status.error.value" />
+        <MobileErrorState v-if="status.error.value" title="Status group not saved" :message="status.error.value" />
       </template>
 
       <MobileErrorState v-else title="Status group unavailable" message="It may have been removed on another device.">

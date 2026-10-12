@@ -33,7 +33,7 @@ const nextDisabled = computed(() => props.dateKey >= props.today)
   <header
     class="mobile-root-tab-header mobile-root-tab-header--edge relative z-20 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]"
   >
-    <div class="mobile-root-tab-header-inner -mx-1 flex items-center gap-2 px-[var(--mobile-page-x)]">
+    <div class="mobile-root-tab-header-inner flex items-center gap-2">
       <template v-if="props.loading">
         <USkeleton class="h-5 flex-1 rounded" />
         <USkeleton class="size-[38px] rounded-full" />

@@ -44,15 +44,15 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
 </script>
 
 <template>
-  <section class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+  <section class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
     <div class="grid grid-cols-3 divide-x divide-[color:var(--mobile-ledger-divider)] border-b border-[color:var(--mobile-ledger-divider)]">
       <div v-for="metric in [
         { label: 'Entries', value: props.overview.entries },
         { label: 'Journaled', value: props.overview.journaled },
         { label: 'Captures', value: props.overview.captures }
       ]" :key="metric.label" class="px-2 py-3 text-center">
-        <strong class="block font-display text-[17px] font-extrabold leading-none text-[color:var(--mobile-ledger-heading)]">{{ metric.value }}</strong>
-        <span class="mt-1 block text-[10px] font-bold uppercase tracking-[0.13em] text-[color:var(--mobile-ledger-muted)]">{{ metric.label }}</span>
+        <strong class="block font-display text-lg font-extrabold leading-none text-[color:var(--mobile-ledger-heading)]">{{ metric.value }}</strong>
+        <span class="mobile-section-label !mb-0 mt-1 block">{{ metric.label }}</span>
       </div>
     </div>
 
@@ -61,7 +61,7 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
         <div v-for="series in visibleStatuses" :key="series.id" class="min-w-0">
           <div class="flex min-w-0 items-baseline gap-2">
             <span class="shrink-0 text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ series.label }}</span>
-            <span class="min-w-0 truncate text-[10px] text-[color:var(--mobile-ledger-muted)]">
+            <span class="min-w-0 truncate text-micro text-[color:var(--mobile-ledger-muted)]">
               <template v-for="(option, index) in series.options.filter(item => item.count > 0)" :key="option.id">
                 <span v-if="index" aria-hidden="true" class="px-1.5">·</span>
                 <span :style="{ color: summaryStatusTextColor(option.swatch) }">{{ option.label }} {{ option.count }}</span>
@@ -94,7 +94,7 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
 
     <div v-if="props.overview.topTags.length" class="border-t border-[color:var(--mobile-ledger-divider)] px-3.5 pb-3 pt-3">
       <div class="mb-2 flex items-center justify-between gap-3">
-        <p class="text-[10px] font-extrabold uppercase tracking-[0.15em] text-[color:var(--mobile-ledger-muted)]">Tags</p>
+        <p class="mobile-section-label !mb-0">Tags</p>
       </div>
       <div class="relative">
         <div
@@ -105,7 +105,7 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
           <span
             v-for="tag in props.overview.topTags"
             :key="tag.id"
-            class="inline-flex h-7 items-center gap-1.5 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 text-[11px] font-bold text-[color:var(--mobile-ledger-text)]"
+            class="inline-flex h-7 items-center gap-1.5 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 text-caption font-bold text-[color:var(--mobile-ledger-text)]"
           >
             <span class="size-1.5 rounded-full" :style="{ backgroundColor: summaryStatusLineColor(tag.swatch) }" />
             {{ tag.label }}

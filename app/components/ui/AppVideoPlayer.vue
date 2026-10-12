@@ -296,7 +296,7 @@ watch(
         class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#020203]"
         aria-hidden="true"
       >
-        <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-[color:var(--ui-primary)]" />
+        <UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-[color:var(--ui-primary)]" />
       </div>
       <div v-if="runtimeError" class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black p-4 text-center text-sm text-white" role="alert">
         <p>Video controls could not load.</p>

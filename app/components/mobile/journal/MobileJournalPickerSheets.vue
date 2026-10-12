@@ -61,7 +61,7 @@ const activeSeries = computed(() => {
   if (picker?.type !== 'status') return null
   return enabledSeries.value.find(series => series.id === picker.seriesId) ?? null
 })
-const pickerEditButtonClass = 'mobile-icon-button--header h-8 min-h-0 justify-center rounded-lg border-transparent px-3 py-1 text-xs font-bold'
+const pickerEditButtonClass = 'mobile-icon-button--header relative h-8 min-h-0 justify-center rounded-full border-transparent px-3 py-1 text-xs font-bold before:absolute before:-inset-1.5'
 const withoutStatusSelection = (selections: JournalStatusSelections, seriesId: string) => Object.fromEntries(
   Object.entries(selections).filter(([key]) => key !== seriesId)
 ) as JournalStatusSelections
@@ -346,15 +346,9 @@ watch(manager, (value) => {
           @click="toggleTag(tag.id)"
         />
       </div>
-      <button
-        v-else
-        type="button"
-        class="flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-sm font-bold text-[color:var(--mobile-ledger-text)]"
-        @click="openTagManager"
-      >
-        <UIcon name="i-lucide-tag" class="size-5 text-primary" />
-        Create your first tag
-      </button>
+      <MobileEmptyState v-else title="No tags yet" :show-icon="false">
+        <UButton color="primary" variant="solid" icon="i-lucide-plus" label="Create tag" class="min-h-11 rounded-full font-bold" @click="openTagManager" />
+      </MobileEmptyState>
     </div>
 
   </MobileBottomSheet>
@@ -369,39 +363,36 @@ watch(manager, (value) => {
     :dismissible="!saving"
     @update:open="value => { if (!value && !saving) manager = null }"
   >
-    <div v-if="manager === 'status' && statusDraft" ref="reorderListEl" class="relative space-y-2 pt-2">
+    <div v-if="manager === 'status' && statusDraft" ref="reorderListEl" class="mobile-group relative mt-2">
       <div
         v-for="(option, index) in statusDraft.options"
         :key="option.id"
-        class="mobile-reorder-row flex items-center gap-2 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2"
+        class="mobile-reorder-row grid min-h-[62px] grid-cols-[28px_auto_minmax(0,1fr)_28px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0"
         :data-mobile-reorder-id="option.id"
         :data-dragging="metadataReorder.activeId.value === option.id"
       >
-        <UButton
-          square
-          icon="i-lucide-grip-vertical"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          class="size-9 touch-none cursor-grab justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)] active:cursor-grabbing"
-          :ui="{ leadingIcon: 'size-4 shrink-0' }"
+        <button
+          type="button"
           data-reorder-handle
+          class="inline-flex min-h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-[color:var(--mobile-ledger-muted)] active:cursor-grabbing disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           :disabled="saving"
           :aria-label="`Drag ${option.label || 'option'} to reorder`"
           aria-describedby="metadata-reorder-instructions"
           @pointerdown="metadataReorder.start($event, option.id)"
           @keydown.up.prevent="metadataReorder.move(option.id, -1)"
           @keydown.down.prevent="metadataReorder.move(option.id, 1)"
-        />
+        >
+          <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
+        </button>
         <button
           type="button"
-          class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-transparent outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="inline-flex h-9 w-11 items-center justify-center rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] outline-none transition-colors disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/35"
           :disabled="saving"
           :aria-label="`Change ${option.label || 'option'} color`"
           @click="option.swatch = cycleSwatch(option.swatch)"
         >
           <span
-            class="size-4 rounded-full border border-black/10 shadow-sm dark:border-white/15"
+            class="size-3 rounded-full border border-black/10 dark:border-white/15"
             :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }"
           />
         </button>
@@ -410,50 +401,45 @@ watch(manager, (value) => {
           maxlength="40"
           :disabled="saving"
           size="md"
-          color="neutral"
-          variant="outline"
           autocomplete="off"
           class="min-w-0 flex-1"
-          :ui="{ base: 'h-11 rounded-md bg-[color:var(--mobile-ledger-card)] text-sm font-semibold text-[color:var(--mobile-ledger-heading)]' }"
+          :ui="{ base: 'text-base' }"
           :aria-label="`${statusDraft.label} option ${index + 1}`"
         />
-        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="requestMetadataDelete({ kind: 'status', seriesId: statusDraft.id, optionId: option.id, label: option.label })" />
+        <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--danger" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="requestMetadataDelete({ kind: 'status', seriesId: statusDraft.id, optionId: option.id, label: option.label })" />
       </div>
     </div>
 
-    <div v-else-if="manager === 'tags'" ref="reorderListEl" class="relative space-y-2 pt-2">
+    <div v-else-if="manager === 'tags'" ref="reorderListEl" class="mobile-group relative mt-2">
       <div
         v-for="(tag, index) in tagDraft"
         :key="tag.id"
-        class="mobile-reorder-row flex items-center gap-2 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2"
+        class="mobile-reorder-row grid min-h-[62px] grid-cols-[28px_auto_minmax(0,1fr)_28px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0"
         :data-mobile-reorder-id="tag.id"
         :data-dragging="metadataReorder.activeId.value === tag.id"
       >
-        <UButton
-          square
-          icon="i-lucide-grip-vertical"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          class="size-9 touch-none cursor-grab justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)] active:cursor-grabbing"
-          :ui="{ leadingIcon: 'size-4 shrink-0' }"
+        <button
+          type="button"
           data-reorder-handle
+          class="inline-flex min-h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-[color:var(--mobile-ledger-muted)] active:cursor-grabbing disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           :disabled="saving"
           :aria-label="`Drag ${tag.label || 'tag'} to reorder`"
           aria-describedby="metadata-reorder-instructions"
           @pointerdown="metadataReorder.start($event, tag.id)"
           @keydown.up.prevent="metadataReorder.move(tag.id, -1)"
           @keydown.down.prevent="metadataReorder.move(tag.id, 1)"
-        />
+        >
+          <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
+        </button>
         <button
           type="button"
-          class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-transparent outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="inline-flex h-9 w-11 items-center justify-center rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] outline-none transition-colors disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/35"
           :disabled="saving"
           :aria-label="`Change ${tag.label || 'tag'} color`"
           @click="tag.swatch = cycleSwatch(tag.swatch)"
         >
           <span
-            class="size-4 rounded-full border border-black/10 shadow-sm dark:border-white/15"
+            class="size-3 rounded-full border border-black/10 dark:border-white/15"
             :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }"
           />
         </button>
@@ -462,38 +448,34 @@ watch(manager, (value) => {
           maxlength="40"
           :disabled="saving"
           size="md"
-          color="neutral"
-          variant="outline"
           autocomplete="off"
           class="min-w-0 flex-1"
-          :ui="{ base: 'h-11 rounded-md bg-[color:var(--mobile-ledger-card)] text-sm font-semibold text-[color:var(--mobile-ledger-heading)]' }"
+          :ui="{ base: 'text-base' }"
           :aria-label="`Tag ${index + 1}`"
         />
-        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="requestMetadataDelete({ kind: 'tag', tagId: tag.id, label: tag.label })" />
+        <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--danger" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="requestMetadataDelete({ kind: 'tag', tagId: tag.id, label: tag.label })" />
       </div>
     </div>
 
     <p id="metadata-reorder-instructions" class="sr-only">Drag the reorder handle to move an item. When the handle is focused, use the up and down arrow keys.</p>
 
-    <p v-if="error" class="mt-3 text-sm font-semibold text-error">{{ error }}</p>
+    <MobileErrorState v-if="error" class="mt-3" title="Changes not saved" :message="error" />
     <template #footer>
       <div class="grid w-full grid-cols-2 gap-2">
         <UButton
           icon="i-lucide-plus"
           :label="manager === 'tags' ? 'Add tag' : 'Add option'"
-          size="lg"
           color="neutral"
-          variant="outline"
+          variant="soft"
           block
           class="min-h-11 justify-center rounded-full font-bold"
           :disabled="saving || metadataReorder.dragging.value || (manager === 'status' && (!statusDraft || statusDraft.options.length >= JOURNAL_STATUS_MAX_OPTIONS))"
           @click="manager === 'tags' ? addTag() : addStatusOption()"
         />
         <UButton
-          size="lg"
           label="Done"
           color="primary"
-          variant="outline"
+          variant="solid"
           block
           class="min-h-11 justify-center rounded-full font-bold"
           :loading="saving"

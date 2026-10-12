@@ -1128,21 +1128,21 @@ watch(total, (value, previous) => {
 	    <template #content>
 	      <UCard :ui="{ root: 'border-0 ring-0 shadow-none', body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
-	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
+	        <div class="flex items-start justify-between gap-3 border-b border-default/70 pb-4">
 	          <div class="flex items-center gap-4 min-w-0">
 	            <div class="flex flex-col items-center justify-center shrink-0 self-stretch">
-	              <div class="inline-flex h-full flex-col items-center justify-center rounded-lg border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] px-4 py-4 font-semibold tracking-tight text-[color:var(--app-soft-primary-text)] shadow-none">
+	              <div class="inline-flex h-full flex-col items-center justify-center rounded-card border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] px-4 py-4 font-display font-semibold tracking-tight text-[color:var(--app-soft-primary-text)] shadow-none">
 	                <div class="text-lg sm:text-xl leading-none">
 	                  {{ dayMonthPillLabel || '--' }}
 	                </div>
-	                <div v-if="props.date === today" class="mt-1 text-[10px] sm:text-[11px] font-semibold tracking-[0.18em] opacity-90 leading-none">
+	                <div v-if="props.date === today" class="mt-1 text-eyebrow uppercase opacity-90 leading-none">
 	                  TODAY
 	                </div>
 	              </div>
 	            </div>
 	            <div class="min-w-0">
 	              <div class="flex items-center gap-2 min-w-0">
-	                <h3 class="text-lg font-semibold text-default leading-tight truncate">
+	                <h3 class="text-base font-semibold text-highlighted leading-tight truncate">
 	                  {{ props.habit?.title || 'Habit' }}
 	                </h3>
 	              </div>
@@ -1157,7 +1157,6 @@ watch(total, (value, previous) => {
               icon="i-lucide-x"
               color="error"
               variant="ghost"
-              size="sm"
               class="web-close-x"
               aria-label="Close habit day"
               @click="emit('update:open', false)"
@@ -1166,12 +1165,12 @@ watch(total, (value, previous) => {
         </div>
 	
 	        <div
-            class="rounded-lg border border-transparent bg-[color:var(--habit-modal-flat-bg)] overflow-hidden shadow-none"
+            class="rounded-card border border-transparent bg-[color:var(--habit-modal-flat-bg)] overflow-hidden shadow-none"
           >
 	          <div class="grid grid-cols-1 divide-y divide-[color:var(--habit-modal-divider)]">
 			            <!-- Summary -->
 			            <div class="p-7 flex flex-col items-center justify-center text-center">
-			              <p class="font-semibold tracking-[2px] text-md text-left">
+			              <p class="font-semibold tracking-[2px] text-base text-left">
 			                <span>{{ recordedSentenceParts.pre }}</span><span class="underline underline-offset-6 decoration-dotted decoration-primary/50">{{ recordedSentenceParts.title }}</span><span>{{ recordedSentenceParts.post }}</span>
 			              </p>
 			            </div>
@@ -1188,7 +1187,7 @@ watch(total, (value, previous) => {
 				                v-if="trackingMode !== 'boolean' || !isOncePerDay"
 				                class="flex items-center gap-2"
 				              >
-				                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+				                <div class="text-eyebrow uppercase text-muted">
 				                  Entries
 				                </div>
 				              </div>
@@ -1204,7 +1203,7 @@ watch(total, (value, previous) => {
 			                    </div>
 
 		                    <div v-else class="flex-1 flex items-center justify-center">
-		                      <div class="w-fit space-y-2 text-md">
+		                      <div class="w-fit space-y-2 text-base">
 		                        <div
 		                          v-for="idx in entryIndices"
 		                          :key="idx"
@@ -1258,7 +1257,7 @@ watch(total, (value, previous) => {
 
 				              <template v-else>
 				                <div class="flex-1 flex items-center justify-center">
-				                  <div class="w-fit space-y-2 text-md">
+				                  <div class="w-fit space-y-2 text-base">
 				                    <div
 				                      v-for="idx in entryIndices"
 			                      :key="idx"

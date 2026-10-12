@@ -37,7 +37,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="auth-surface native-safe-area-inset flex min-h-dvh flex-col overflow-x-hidden bg-[var(--auth-canvas)] font-['Outfit',var(--font-display),sans-serif] text-[var(--auth-text)]">
-    <header v-if="props.backLabel" class="mx-auto flex min-h-14 w-[min(100%,30rem)] items-center gap-0.5 px-[max(1rem,var(--native-safe-area-left))] py-2 font-display text-[14px] font-semibold text-[var(--auth-text)] sm:text-[15px]">
+    <header v-if="props.backLabel" class="mx-auto flex min-h-14 w-[min(100%,30rem)] items-center gap-0.5 px-[max(1rem,var(--native-safe-area-left))] py-2 font-display text-sm font-semibold text-[var(--auth-text)] sm:text-[15px]">
       <UButton
         color="neutral"
         variant="ghost"
@@ -60,7 +60,7 @@ onBeforeUnmount(() => {
         </div>
         <slot name="leading" />
         <h1 v-if="!props.showBrand" class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">{{ props.title }}</h1>
-        <p v-if="props.description" class="mx-auto mt-2 max-w-[23rem] text-[14px] leading-[1.45] text-[var(--auth-text-muted)] sm:text-[15px]">{{ props.description }}</p>
+        <p v-if="props.description" class="mx-auto mt-2 max-w-[23rem] text-sm leading-[1.45] text-[var(--auth-text-muted)] sm:text-[15px]">{{ props.description }}</p>
       </div>
 
       <slot />

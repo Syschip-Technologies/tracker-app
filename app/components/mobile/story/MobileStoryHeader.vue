@@ -25,7 +25,7 @@ const normalizedProgress = computed(() => props.progress == null
 
 <template>
   <header class="mobile-root-tab-header mobile-root-tab-header--edge relative z-20 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]">
-    <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
+    <div class="mobile-root-tab-header-inner flex items-center gap-2">
       <template v-if="loading">
         <USkeleton class="h-5 w-24 flex-1 rounded" />
         <USkeleton class="size-[38px] rounded-full" />
@@ -78,7 +78,7 @@ const normalizedProgress = computed(() => props.progress == null
         :style="{ left: `clamp(3px, ${normalizedProgress}%, calc(100% - 3px))` }"
       />
       <span
-        class="absolute top-2 -translate-x-1/2 text-[9px] font-extrabold tabular-nums leading-none text-[color:var(--mobile-ledger-heading)]"
+        class="absolute top-2 -translate-x-1/2 text-micro font-extrabold tabular-nums leading-none text-[color:var(--mobile-ledger-heading)]"
         :style="{ left: `clamp(18px, ${normalizedProgress}%, calc(100% - 18px))` }"
       >{{ normalizedProgress }}%</span>
     </div>

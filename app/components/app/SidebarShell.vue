@@ -585,7 +585,7 @@ watch(sidebarWidth, () => {
               @click="openAddHabitFromSidebar"
             >
               <UIcon name="i-lucide-plus-circle" class="h-4.5 w-4.5 shrink-0" />
-              <span class="text-sm font-medium">Add Habit</span>
+              <span class="text-sm font-medium">Add habit</span>
             </UButton>
           </div>
         </template>
@@ -650,7 +650,7 @@ watch(sidebarWidth, () => {
             @click="handleSignOut"
           >
             <UIcon name="i-lucide-log-out" class="h-4.5 w-4.5 shrink-0" />
-            <span class="text-sm font-medium">Sign Out</span>
+            <span class="text-sm font-medium">Sign out</span>
           </UButton>
         </div>
 

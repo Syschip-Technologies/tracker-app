@@ -191,14 +191,14 @@ const armTooltips = () => {
     v-model:open="customModalOpen"
     title="Custom color"
     description="Pick a color for this item."
-    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg' }"
+    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm' }"
   >
     <template #content>
-      <UCard :ui="{ root: 'w-full', header: 'p-3', body: 'space-y-3 p-3', footer: 'p-3' }">
+      <UCard :ui="{ root: 'w-full', body: 'space-y-3' }">
         <template #header>
           <div class="relative flex items-center justify-center">
-            <h3 class="text-base font-semibold">Custom color</h3>
-            <UButton color="error" variant="ghost" icon="i-lucide-x" size="xs" class="web-close-x absolute right-0 top-1/2 -translate-y-1/2" aria-label="Close color picker" @click="closeCustomPicker" />
+            <h3 class="text-base font-semibold text-highlighted">Custom color</h3>
+            <UButton color="error" variant="ghost" icon="i-lucide-x" class="web-close-x absolute right-0 top-1/2 -translate-y-1/2" aria-label="Close color picker" @click="closeCustomPicker" />
           </div>
         </template>
 

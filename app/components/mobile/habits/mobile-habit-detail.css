@@ -19,7 +19,7 @@
 .mobile-habit-detail-metric-goal,
 .mobile-habit-detail-metric-separator { flex: 0 1 auto; font-family: var(--font-display); font-variant-numeric: tabular-nums; line-height: 1; transition: font-size 180ms cubic-bezier(.2,.8,.2,1), transform 180ms cubic-bezier(.2,.8,.2,1); }
 .mobile-habit-detail-metric-actual { min-width: 0; overflow: visible; padding-inline: 0.06em; font-size: clamp(34px, 11cqi, 40px); font-weight: 900; letter-spacing: -.035em; transform: translateY(-3px); }
-.mobile-habit-detail-metric-separator { font-size: clamp(27px, 8.5cqi, 31px); font-weight: 650; color: var(--mobile-ledger-faint); }
+.mobile-habit-detail-metric-separator { font-size: clamp(27px, 8.5cqi, 31px); font-weight: 600; color: var(--mobile-ledger-faint); }
 .mobile-habit-detail-metric-goal { min-width: 0; overflow: visible; padding-inline: 0.05em; font-size: clamp(30px, 9.5cqi, 35px); font-weight: 800; letter-spacing: -.025em; color: var(--mobile-ledger-muted); transform: translateY(4px); }
 .mobile-habit-detail-metric[data-size="md"] .mobile-habit-detail-metric-actual { font-size: clamp(31px, 10cqi, 37px); }
 .mobile-habit-detail-metric[data-size="md"] .mobile-habit-detail-metric-goal { font-size: clamp(28px, 8.7cqi, 33px); }
@@ -39,7 +39,7 @@
 .mobile-habit-detail-context-streak { margin-left: auto; flex: 0 0 auto; font-weight: 800; color: var(--habit-mark-warning); }
 .mobile-habit-day-detail { margin-top: 10px; padding: 12px; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
 .mobile-habit-day-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
-.mobile-habit-day-detail-heading h3 { margin: 0; font-size: 10px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; color: var(--mobile-ledger-muted); }
+.mobile-habit-day-detail-heading h3 { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--mobile-ledger-muted); }
 .mobile-habit-day-heading-selection { min-width: 0; display: flex; align-items: baseline; justify-content: flex-end; text-align: right; }
 .mobile-habit-day-heading-selection strong { min-width: 0; overflow: hidden; font-family: var(--font-display); font-size: 9.5px; font-weight: 800; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; }
 .mobile-habit-day-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -50,11 +50,11 @@
 .mobile-habit-day-cell[data-reported="true"] { background: var(--mobile-habit-day-fill); color: var(--mobile-ledger-heading); }
 .mobile-habit-day-cell[data-selected="true"] { outline: 1px solid var(--ui-primary); outline-offset: 1px; }
 .mobile-habit-day-cell:disabled { opacity: .35; }
-.mobile-habit-day-cell small { font-size: 7.5px; font-weight: 750; line-height: 1; text-transform: uppercase; }
-.mobile-habit-day-cell strong { font-family: var(--font-display); font-size: 11px; font-weight: 850; line-height: 1; }
-.mobile-habit-history-error { margin: 8px 2px 0; font-size: 10.5px; color: var(--mobile-ledger-behind-text); text-align: center; }
+.mobile-habit-day-cell small { font-size: 7.5px; font-weight: 700; line-height: 1; text-transform: uppercase; }
+.mobile-habit-day-cell strong { font-family: var(--font-display); font-size: 11px; font-weight: 800; line-height: 1; }
 .mobile-habit-detail-section { margin-top: 20px; }
-.mobile-habit-detail-section > h3 { margin: 0 3px 9px; font-size: 10px; font-weight: 800; letter-spacing: .09em; text-align: center; text-transform: uppercase; color: var(--mobile-ledger-muted); }
+/* Section eyebrows use the .mobile-section-label scale. */
+.mobile-habit-detail-section > h3 { margin: 0 3px 7px; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-align: center; text-transform: uppercase; color: var(--mobile-ledger-muted); }
 .mobile-habit-recent-list { display: grid; gap: 7px; }
 .mobile-habit-detail-chart { width: 100%; min-width: 0; box-sizing: border-box; overflow-x: clip; padding: 12px var(--mobile-page-x); }
 @media (prefers-reduced-motion: reduce) {

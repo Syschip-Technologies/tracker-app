@@ -401,7 +401,7 @@ function finishResolutionFeedback(token: number) {
     @after:enter="emit('after:enter')"
     @after:leave="emit('after:leave')"
   >
-    <template #close>
+    <template #leading>
       <UButton
         class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
         color="neutral"
@@ -500,7 +500,7 @@ function finishResolutionFeedback(token: number) {
       <section class="mobile-habit-detail-section">
         <h3>Recent periods</h3>
         <div v-if="historyPreparing" class="mobile-habit-recent-list" aria-label="Loading period history">
-          <USkeleton v-for="index in 5" :key="index" class="h-[43px] w-full rounded-[var(--mobile-surface-radius)]" />
+          <USkeleton v-for="index in 5" :key="index" class="h-[43px] w-full rounded-card" />
         </div>
         <div v-else-if="recentRows.length" class="mobile-habit-recent-list">
           <MobileHabitRow
@@ -521,7 +521,7 @@ function finishResolutionFeedback(token: number) {
           />
         </div>
         <MobileEmptyState v-else icon="i-lucide-calendar-days" title="No recent periods" description="Logged periods will appear here." />
-        <p v-if="historyError" class="mobile-habit-history-error">{{ historyError }}</p>
+        <MobileErrorState v-if="historyError" class="mt-2" title="History could not load" :message="historyError" />
         <UButton
           v-if="hasMoreRecentPeriods || historyLoading"
           block
@@ -530,8 +530,8 @@ function finishResolutionFeedback(token: number) {
           size="sm"
           icon="i-lucide-arrow-down"
           :loading="historyLoading"
-          label="Load More"
-          class="mt-2 min-h-11"
+          label="Load more"
+          class="mt-2 min-h-11 rounded-full font-bold"
           @click="emit('loadOlder')"
         />
       </section>
@@ -542,7 +542,7 @@ function finishResolutionFeedback(token: number) {
     </div>
 
     <template #footer>
-      <UButton block color="primary" variant="solid" :icon="selectedActionIcon" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
+      <UButton block color="primary" variant="solid" :icon="selectedActionIcon" :label="selectedLogLabel" class="min-h-11 rounded-full font-bold" @click="logSelected" />
     </template>
   </MobileFullscreenSurface>
 </template>

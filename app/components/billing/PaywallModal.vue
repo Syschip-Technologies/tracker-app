@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core';
+import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
 import { formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
@@ -42,19 +43,19 @@ const usageLimits = computed(() => {
   return [
     {
       label: 'Active habits',
-      icon: 'i-lucide-circle-check-big',
+      icon: appIcons.habits,
       used: `${usage.activeHabits.used} / ${usage.activeHabits.limit}`,
       isAtOrNear: habitsAtLimit || usage.activeHabits.isApproachingQuota || props.reason === 'active_habits',
     },
     {
       label: guidedStoryDelta ? 'Story items if added' : 'Story items',
-      icon: 'i-lucide-milestone',
+      icon: appIcons.story,
       used: `${storyIfAdded} / ${usage.storyItems.limit}`,
       isAtOrNear: storyAtLimit || usage.storyItems.isApproachingQuota || props.reason === 'story_items',
     },
     {
       label: 'Media storage',
-      icon: 'i-lucide-image',
+      icon: appIcons.media,
       used: `${formatStorageValue(usage.storageBytes.totalChargedBytes)} / ${formatStorageLimit(usage.storageBytes.limitBytes)}`,
       isAtOrNear: storageAtLimit || usage.storageBytes.isApproachingQuota || props.reason === 'storage_bytes',
     },
@@ -123,11 +124,11 @@ async function complete(action: () => Promise<unknown>) {
             <span>Free plan limits</span>
           </span>
         </div>
-        <div class="grid grid-cols-2 gap-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5">
+        <div class="grid grid-cols-2 gap-2 rounded-card border border-default/60 bg-elevated/70 p-3.5">
           <div
             v-for="item in usageLimits"
             :key="item.label"
-            class="rounded-lg border px-2.5 py-2 text-sm flex"
+            class="rounded-md border px-2.5 py-2 text-sm flex"
             :class="[
               useMobileShell
                 ? 'flex-col items-center justify-center gap-1.5 p-3 text-center'
@@ -167,14 +168,14 @@ async function complete(action: () => Promise<unknown>) {
 
       <!-- Subsection: Subscription Plans -->
       <div v-if="isCatalogLoading || (!status && isLoading)" class="space-y-3" role="status" aria-label="Loading subscription prices">
-        <USkeleton class="h-20 w-full rounded-xl" /><USkeleton class="h-20 w-full rounded-xl" />
+        <USkeleton class="app-skeleton app-skeleton-card h-20 w-full rounded-card" /><USkeleton class="app-skeleton app-skeleton-card h-20 w-full rounded-card" />
       </div>
       <p v-else-if="!status" class="text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
       <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
         <legend class="sr-only">Choose a subscription</legend>
         <label
           v-for="offer in offers" :key="offer.cadence"
-          class="flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border border-default p-3.5 transition-colors"
+          class="flex min-h-14 cursor-pointer items-start gap-3 rounded-card border border-default p-3.5 transition-colors"
           :class="cadence === offer.cadence ? 'border-primary/50 bg-elevated shadow-xs' : 'bg-default/50 hover:bg-default'">
           <input v-model="cadence" type="radio" name="billing-cadence" :value="offer.cadence" class="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--ui-primary)]">
           <span class="min-w-0 flex-1 space-y-0.5">
@@ -194,7 +195,7 @@ async function complete(action: () => Promise<unknown>) {
           <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
           <span>Included with Pro</span>
         </div>
-        <div class="space-y-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5 text-sm text-muted">
+        <div class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-3.5 text-sm text-muted">
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
             <span class="min-w-0 break-words">Unlimited active habits, memories, and phases</span>
@@ -212,7 +213,7 @@ async function complete(action: () => Promise<unknown>) {
 
       <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
-        <p v-if="selected && !isPro" class="text-[11px] text-muted">
+        <p v-if="selected && !isPro" class="text-caption text-muted">
           {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.
         </p>
         <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
@@ -256,7 +257,6 @@ async function complete(action: () => Promise<unknown>) {
   <MobileFullscreenSurface
     v-if="useMobileShell" :open="open" title="All My Days Pro" layer="billing"
     content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
-    <template #close><span class="size-7" aria-hidden="true" /></template>
     <template #done>
       <UButton
         color="error"
@@ -271,7 +271,7 @@ async function complete(action: () => Promise<unknown>) {
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
   <UModal
-    v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-[36rem]', body: 'p-5', footer: 'p-4' }"
+    v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-xl' }"
     @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
     <template #header>
       <div class="relative flex w-full items-center justify-center gap-2 px-10 text-highlighted">

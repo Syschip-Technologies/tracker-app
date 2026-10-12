@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons';
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { formatStoryDate, formatStoryPhaseRange } from '~~/lib/domain/storyDates';
@@ -80,21 +81,21 @@ watch(open, isOpen => { if (isOpen) query.value = ''; });
           class="w-full text-sm"
           :ui="{ base: '!text-sm placeholder:!text-sm h-9' }"
         />
-        <div class="mt-2.5 flex items-center justify-center px-1 text-[11px]" aria-live="polite">
+        <div class="mt-2.5 flex items-center justify-center px-1 text-caption" aria-live="polite">
           <div v-if="normalizedQuery" class="flex items-center gap-1.5 font-medium text-muted">
-            <span class="font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(results.length) }}</span>
+            <span class="font-display font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(results.length) }}</span>
             <span>{{ results.length === 1 ? 'match found' : 'matches found' }}</span>
           </div>
           <div v-else class="inline-flex items-center rounded-md border border-default/50 bg-default/40 px-2.5 py-1 text-xs font-medium text-muted">
             <span class="inline-flex items-center gap-1.5">
-              <span class="size-2 rounded-full border border-white" aria-hidden="true" />
-              <span class="font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(props.events.length) }}</span>
+              <span class="size-2 rounded-full border border-current" aria-hidden="true" />
+              <span class="font-display font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(props.events.length) }}</span>
               <span>{{ props.events.length === 1 ? 'Memory' : 'Memories' }}</span>
             </span>
             <span class="mx-2.5 h-3.5 w-px bg-default/60" aria-hidden="true" />
             <span class="inline-flex items-center gap-1.5">
-              <UIcon name="i-ph-intersection-duotone" class="size-3.5 text-white" aria-hidden="true" />
-              <span class="font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(props.phases.length) }}</span>
+              <UIcon :name="appIcons.phase" class="size-3.5" aria-hidden="true" />
+              <span class="font-display font-semibold text-highlighted tabular-nums">{{ numberFormatter.format(props.phases.length) }}</span>
               <span>{{ props.phases.length === 1 ? 'Phase' : 'Phases' }}</span>
             </span>
           </div>
@@ -102,7 +103,7 @@ watch(open, isOpen => { if (isOpen) query.value = ''; });
       </div>
 
       <div class="max-h-[min(18rem,55dvh)] overflow-y-auto overscroll-contain p-2">
-        <p v-if="!results.length" class="px-2 py-4 text-center text-xs font-medium text-muted">
+        <p v-if="!results.length" class="rounded-card border border-dashed border-default/60 bg-default/40 px-4 py-6 text-center text-sm text-muted">
           {{ normalizedQuery ? 'No matching titles. Try another search.' : 'No memories or phases yet.' }}
         </p>
         <button
@@ -114,12 +115,12 @@ watch(open, isOpen => { if (isOpen) query.value = ''; });
           @click="selectResult(result)"
         >
           <span class="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
-            <UIcon v-if="result.kind === 'phase'" name="i-ph-intersection-duotone" class="size-4 text-[color:var(--timeline-item-color)]" />
+            <UIcon v-if="result.kind === 'phase'" :name="appIcons.phase" class="size-4 text-[color:var(--timeline-item-color)]" />
             <span v-else class="size-3 rounded-full border-2 border-[color:var(--timeline-item-color)]" />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ result.item.title }}</span>
-            <span class="mt-1 block truncate text-[11px] font-semibold italic leading-snug text-muted">{{ result.kind === 'phase' ? 'Phase' : 'Memory' }} · {{ resultDate(result) }}</span>
+            <span class="mt-1 block truncate text-caption font-semibold italic leading-snug text-muted">{{ result.kind === 'phase' ? 'Phase' : 'Memory' }} · {{ resultDate(result) }}</span>
           </span>
         </button>
       </div>

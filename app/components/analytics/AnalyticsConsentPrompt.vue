@@ -41,7 +41,7 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
 <template>
   <aside
     v-if="visible"
-    class="analytics-consent-banner fixed z-[400] mx-auto flex max-w-3xl flex-col gap-3 overflow-y-auto rounded-lg border border-default bg-default p-4 shadow-lg sm:flex-row sm:items-center sm:justify-between"
+    class="analytics-consent-banner fixed z-[400] mx-auto flex max-w-3xl flex-col gap-3 overflow-y-auto rounded-card border border-default bg-default p-4 shadow-lg sm:flex-row sm:items-center sm:justify-between"
     :class="{ 'analytics-consent-banner-mobile': useMobileShell, 'analytics-consent-banner-tabs': hasBottomTabs }"
     aria-label="Optional analytics preference"
   >
@@ -53,8 +53,8 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
       <p v-if="consent.error.value" role="alert" class="mt-2 text-sm text-error">{{ consent.error.value }}</p>
     </div>
     <div class="analytics-consent-actions grid shrink-0 gap-2" :aria-busy="Boolean(choosing) || consent.saving.value">
-      <UButton color="primary" variant="solid" size="md" class="min-h-11 justify-center" :disabled="Boolean(choosing) || consent.saving.value" :loading="choosing === 'allowed'" @click="choose('allowed')">Accept</UButton>
-      <UButton color="neutral" variant="outline" size="md" class="min-h-11 justify-center" :disabled="Boolean(choosing) || consent.saving.value" :loading="choosing === 'denied'" @click="choose('denied')">Deny</UButton>
+      <AppButton size="md" class="min-h-11 justify-center" :disabled="Boolean(choosing) || consent.saving.value" :loading="choosing === 'allowed'" @click="choose('allowed')">Accept</AppButton>
+      <AppButton tone="secondary" size="md" class="min-h-11 justify-center" :disabled="Boolean(choosing) || consent.saving.value" :loading="choosing === 'denied'" @click="choose('denied')">Deny</AppButton>
       <UButton color="neutral" variant="ghost" size="md" class="min-h-11 justify-center" :disabled="Boolean(choosing) || consent.saving.value || consent.denialPending.value" :loading="choosing === 'deferred'" @click="choose('deferred')">Not now</UButton>
     </div>
   </aside>

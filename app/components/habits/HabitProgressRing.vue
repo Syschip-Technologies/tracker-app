@@ -98,7 +98,7 @@ const textToneClass = computed(() => {
         <div
           v-if="ring.centerHint"
           class="mt-0.5 max-w-full whitespace-normal break-words tracking-[0.02em]"
-          :class="[props.ring.textTone ? textToneClass : 'text-muted', large ? 'text-[11px] leading-3' : 'text-[10px] leading-3']"
+          :class="[props.ring.textTone ? textToneClass : 'text-muted', large ? 'text-caption leading-3' : 'text-micro leading-3']"
         >
           {{ ring.centerHint }}
         </div>

@@ -608,7 +608,7 @@ const openAccountData = (view: AccountDataView) => {
               :key="group.label"
               :class="groupIndex > 0 ? 'pt-6' : 'pt-2'"
             >
-              <div class="px-3 pb-2.5 text-xs font-semibold uppercase tracking-widest text-muted">
+              <div class="px-3 pb-2.5 text-eyebrow uppercase text-muted">
                 {{ group.label }}
               </div>
               <div class="space-y-1">
@@ -618,7 +618,7 @@ const openAccountData = (view: AccountDataView) => {
                   type="button"
                   :aria-pressed="activeSection === item.id"
                   :class="[
-                    'flex w-full items-center gap-2.5 rounded-lg px-4 py-2 text-left text-xs font-semibold uppercase tracking-widest transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 whitespace-nowrap',
+                    'flex w-full items-center gap-2.5 rounded-lg px-4 py-2 text-left text-xs font-semibold uppercase tracking-eyebrow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 whitespace-nowrap',
                     activeSection === item.id
                       ? 'bg-muted text-default font-medium'
                       : 'text-muted hover:bg-muted/60 hover:text-default'
@@ -825,7 +825,7 @@ const openAccountData = (view: AccountDataView) => {
                     <div
                       v-for="(series, seriesIndex) in displayedJournalStatusSeries"
                       :key="series.id"
-                      class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
+                      class="overflow-hidden rounded-card border border-default/70 bg-default/40"
                       @dragover.prevent
                       @drop.prevent="dropStatusGroup(seriesIndex)"
                     >
@@ -1192,7 +1192,7 @@ const openAccountData = (view: AccountDataView) => {
                     </div>
 
                     <div v-if="isConfirmingStoryDob" class="space-y-2">
-                      <div class="rounded-lg bg-muted/40 p-3 text-xs text-muted border border-default/60">
+                      <div class="rounded-card bg-muted/40 p-3 text-xs text-muted border border-default/60">
                         This will re-anchor the life-weeks grid and age calculations. Existing story events and phases are not deleted.
                       </div>
                       <div class="flex items-center gap-2">
@@ -1300,7 +1300,7 @@ const openAccountData = (view: AccountDataView) => {
     :title="pendingStatusDelete?.kind === 'group' ? 'Delete status group?' : 'Delete journal option?'"
     :description="pendingStatusDelete?.kind === 'group' ? 'Confirm status group deletion.' : 'Confirm journal option deletion.'"
     :ui="{
-      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-xl',
+      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none',
       header: 'p-4',
       body: 'p-4',
       footer: 'p-4'
@@ -1326,10 +1326,10 @@ const openAccountData = (view: AccountDataView) => {
 
     <template #footer>
       <div class="flex w-full items-center justify-end gap-2">
-        <AppButton tone="secondary" size="sm" @click="dismissStatusDelete">
+        <AppButton tone="secondary" @click="dismissStatusDelete">
           Cancel
         </AppButton>
-        <AppButton tone="danger" size="sm" icon="i-lucide-trash-2" @click="confirmDeleteStatusTarget">
+        <AppButton tone="danger" icon="i-lucide-trash-2" @click="confirmDeleteStatusTarget">
           Delete
         </AppButton>
       </div>
@@ -1341,7 +1341,7 @@ const openAccountData = (view: AccountDataView) => {
     v-model:open="resetJournalMetadataOpen"
     title="Reset status groups"
     :ui="{
-      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-xl',
+      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none',
       header: 'p-4',
       body: 'p-4',
       footer: 'p-4'
@@ -1355,10 +1355,10 @@ const openAccountData = (view: AccountDataView) => {
 
     <template #footer>
       <div class="flex w-full items-center justify-end gap-2">
-        <AppButton tone="secondary" size="sm" @click="resetJournalMetadataOpen = false">
+        <AppButton tone="secondary" @click="resetJournalMetadataOpen = false">
           Cancel
         </AppButton>
-        <AppButton size="sm" @click="resetJournalMetadataDefaults">
+        <AppButton @click="resetJournalMetadataDefaults">
           Confirm
         </AppButton>
       </div>

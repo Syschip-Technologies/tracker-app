@@ -402,18 +402,18 @@ function handleRailDragOver(event: DragEvent) {
 <template>
   <section :class="panelClass">
     <div class="relative flex h-16 items-center justify-between gap-3 bg-default/95 px-4 sm:px-5">
-      <div class="flex min-w-[8rem]" />
+      <div class="flex min-w-32" />
 
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
+        <h3 class="inline-flex items-center gap-2 text-base font-semibold text-highlighted">
           <span>{{ title }}</span>
-          <span class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary">
+          <span class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 font-display text-caption font-semibold text-primary">
             {{ mediaCount }}
           </span>
-        </div>
+        </h3>
       </div>
 
-      <div class="flex min-w-[8rem] justify-end">
+      <div class="flex min-w-32 justify-end">
         <UPopover v-if="!props.readonly" v-model:open="addMediaPopoverOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
           <AppButton
             trailing-icon="i-lucide-chevron-down"
@@ -540,7 +540,7 @@ function handleRailDragOver(event: DragEvent) {
                 </div>
                 <div
                   v-if="item.mediaKind === 'video' && isLoaded(item) && durationLabel(item)"
-                  class="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/72 px-2 py-0.5 text-[11px] font-medium text-white"
+                  class="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/72 px-2 py-0.5 font-display text-caption font-medium text-white"
                 >
                   {{ durationLabel(item) }}
                 </div>
@@ -568,7 +568,7 @@ function handleRailDragOver(event: DragEvent) {
           </div>
         </div>
       </div>
-      <div v-else class="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-default/70 bg-default/70 text-sm text-muted">
+      <div v-else class="flex min-h-0 flex-1 items-center justify-center rounded-card border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
         No media yet.
       </div>
     </div>

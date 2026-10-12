@@ -25,6 +25,23 @@ To build or change UI: find the pattern below → open its owner → read its `I
 - **Destructive actions:** confirm deletion of persisted data; stronger copy when history references are removed; unsaved draft items may be removed directly. Confirmations sit above every other layer.
 - **Settings:** sentence case; web/mobile parity and section ownership are in `app/utils/optionsModal.ts`.
 
+## Roles
+
+Same role, same treatment. Tokens live in `main.css` `@theme`; `lint` warns on hard-coded type and radius (`scripts/eslint/no-arbitrary-design-values.mjs`).
+
+| Role | Web | Mobile |
+|---|---|---|
+| Page title | `h1` (Outfit) | `.mobile-root-title` in the root tab header |
+| Modal / card title | `text-base font-semibold text-highlighted` heading; large surfaces use the OptionsModal 64px bar | `MobileFullscreenHeader` (15px, centred); sheets match it |
+| Eyebrow | `text-eyebrow uppercase text-muted`; Home card headers `text-xs font-semibold uppercase tracking-eyebrow` | `.mobile-section-label` |
+| Meta / caption / counter | `text-xs text-muted` / `text-caption` / `text-micro` | 12.5px row description / `text-caption` / `text-micro` |
+| Form | label `text-sm font-medium text-highlighted`, helper `text-xs text-muted`, error `text-xs text-error`; `USelect` | `MobileSettingsField`; inputs ≥16px |
+| Actions | `AppButton` tones (primary, secondary, danger); `UButton` only for ghost/icon controls | footer primary: block solid `min-h-11 rounded-full` in `.mobile-surface-footer` |
+| Close X | modal `close` slot (error, unfilled via `web-close-x`) | `.mobile-icon-button--close`, right side of the header |
+| Destructive | confirm `max-w-sm`: secondary + danger with trash icon | `MobileConfirmDialog`; row delete `.mobile-icon-button--danger` + trash |
+| Card | `rounded-card` (≈2.4px web, 13px in the mobile shell), `border-default/60`; skeletons use the real shape | `rounded-card` + `--mobile-ledger-shadow`, gutter `--mobile-page-x` |
+| States | dashed empty box, `UAlert` for page errors | `MobileEmptyState`, `MobileErrorState`, `USkeleton` |
+
 ## Responsive fitting
 
 Design for the space a component receives. When content does not fit: (1) let flexible regions contract, wrap or reflow; (2) reduce optional gaps; (3) recompose; (4) use a shorter semantic format (e.g. abbreviated date); (5) truncate only secondary content available elsewhere; (6) shrink type only for bounded display metrics.
@@ -48,14 +65,15 @@ Web (`app/components/...`):
 - Story: `story/StoryCanvas.vue`, `StoryRightPanel.vue`, `EventModal.vue`, `PhaseModal.vue`; setup `story/setup/StoryInitialSetup.vue`, `LifeSetupFlow.vue`
 - Settings/forms: `app/OptionsModal.vue` (label/control grids stack when narrow; sentence-like groups wrap)
 
-Mobile (`app/components/mobile/...`):
+Mobile (`app/components/mobile/...`; preview any route with `?mobileShell=1`):
 - Frame/tabs: `MobileAppShell.vue`, `MobileBottomTabs.vue` · Root tab headers: `.mobile-root-tab-header` (60px) · Secondary headers: `MobileFullscreenHeader.vue`, `.mobile-secondary-header*`
 - Surfaces: `MobileFullscreenSurface.vue`, `MobileFullscreenModal.vue`, `MobileBottomSheet.vue`, `MobileScrollSurface.vue`, `MobileLedgerCard.vue` (`--mobile-ledger-*`), `.mobile-surface-footer`
-- Controls: `MobileSegmentedControl.vue`, `.mobile-icon-button*` (28px, 38px in root headers), `.mobile-date-chevron-button` (always ghost), `.mobile-vertical-chevron-button`, `MobileListRow.vue`/`MobileActionRow.vue`, `MobileConfirmDialog.vue`, `useMobileListReorder.ts`, gutters `--mobile-page-x`
+- Controls: `MobileSegmentedControl.vue`, `.mobile-icon-button*` (28px, 38px in root headers; `--close`, `--danger`), `.mobile-date-chevron-button` (always ghost), `.mobile-vertical-chevron-button`, `MobileListRow.vue`/`MobileActionRow.vue`, `MobileConfirmDialog.vue`, `useMobileListReorder.ts`, gutters `--mobile-page-x`
 - Today: `today/MobileTodayJournal.vue`, `MobileTodayHabits.vue`, `MobileTodayStory.vue`, `MobileTodayResurfacing.vue` (canonical compact versions; align related sheets with them)
 - Journal: `journal/MobileJournalView.vue`, `MobileJournalEntryModal.vue`, `MobileJournalPickerSheets.vue`; flow in `app/pages/app/journal.vue`
 - Habits: `habits/MobileHabitRow.vue`, `MobileHabitDetail.vue`, `MobileHabitCreateFlow.vue`, `MobileHabitsManager.vue`
 - Story: `story/MobileStoryTimeline.vue`, `MobileStoryDetail.vue`, `MobileStoryEditor.vue`
+- States: `MobileEmptyState.vue`, `MobileErrorState.vue`, `MobileConfirmDialog.vue`
 - Settings: `settings/MobileSettingsControlRow.vue`, `MobileSettingsField.vue`; toasts centered in the mobile shell
 
 Shared: auth `auth/AuthShell.vue`; dates `ui/DatePopoverPicker.vue`, `DateCalendarPanel.vue`; media `media/MediaUploadProgress.vue`, `mobile/MobileMediaGridHeader.vue`; examples `example/ExampleGuide.vue`, `mobile/MobileExampleGuide.vue`; account data `account/AccountDataModal.vue`; plan limits `useBillingPaywall.ts`; consent `analytics/AnalyticsConsentPrompt.vue`; exports `useStoryCardExport.ts`; habit motion `app/types/habitMotion.ts`; habit statuses `lib/domain/homeHabits.ts`.

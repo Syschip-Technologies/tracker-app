@@ -6,6 +6,7 @@
   Card titles are the keyboard activation path; never wrap media or guide controls in an interactive parent. Example cards open their normal modal, made view-only by EventModal/PhaseModal (isReadonlyExample).
 -->
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons';
 import type { CSSProperties } from 'vue';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
@@ -2283,7 +2284,7 @@ watch(viewportDateKey, (dateKey) => {
             class="h-4 w-4 shrink-0 text-[color:var(--story-decade-marker-text)]"
             aria-hidden="true"
           />
-          <span class="font-display text-[14px] font-semibold leading-none tracking-[0.035em] text-[color:var(--story-decade-marker-text)]">
+          <span class="font-display text-sm font-semibold leading-none tracking-[0.035em] text-[color:var(--story-decade-marker-text)]">
             {{ marker.label }}
           </span>
         </div>
@@ -2406,7 +2407,7 @@ watch(viewportDateKey, (dateKey) => {
         />
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el as Element | null)"
-          class="group/card pointer-events-auto absolute overflow-hidden rounded-[14px]"
+          class="group/card pointer-events-auto absolute overflow-hidden rounded-card"
           :class="props.exampleMode ? 'rounded-t-none' : ''"
           :style="{
             left: `${layout.cardLeft}px`,
@@ -2481,7 +2482,7 @@ watch(viewportDateKey, (dateKey) => {
             </button>
             <div
               v-if="eventMediaCanNavigate(layout)"
-              class="flex flex-col justify-center items-center pointer-events-none absolute bottom-2 right-3 z-20 rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md aspect-square transition-opacity duration-150 group-hover/card:opacity-100"
+              class="flex flex-col justify-center items-center pointer-events-none absolute bottom-2 right-3 z-20 rounded-full p-1.5 font-display text-micro font-semibold leading-none opacity-0 backdrop-blur-md aspect-square transition-opacity duration-150 group-hover/card:opacity-100"
               :style="mediaCounterStyle"
             >
               {{ eventMediaStripIndex(layout.entry.event.id, layout.previewPlan.mediaItems.length) + 1 }} / {{ layout.previewPlan.mediaItems.length }}
@@ -2491,7 +2492,7 @@ watch(viewportDateKey, (dateKey) => {
           <!-- Text body: distinct surface bg -->
           <div
             class="px-4 pb-4 pt-3"
-            :class="props.exampleMode ? 'rounded-b-[14px]' : ''"
+            :class="props.exampleMode ? 'rounded-b-card' : ''"
             :style="eventCardTextSurfaceStyle(layout.entry.event)"
           >
             <div
@@ -2529,7 +2530,7 @@ watch(viewportDateKey, (dateKey) => {
                   </template>
                 </button>
               </h3>
-              <span class="shrink-0 text-[12px] font-semibold uppercase tracking-widest tabular-nums text-[color:var(--story-event-card-local-title)]">
+              <span class="shrink-0 font-display text-xs font-semibold uppercase tracking-widest tabular-nums text-[color:var(--story-event-card-local-title)]">
                 {{ eventDateLabel(layout.entry.event) }}
               </span>
             </div>
@@ -2552,7 +2553,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="!props.exampleMode && eventDescriptionCanExpand(layout)"
               type="button"
-              class="ml-auto mt-2 block text-right text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-75 transition-opacity hover:opacity-100"
+              class="ml-auto mt-2 block text-right text-caption font-semibold uppercase tracking-eyebrow text-[color:var(--story-event-card-local-title)] opacity-75 transition-opacity hover:opacity-100"
               @click.stop="setEventDescriptionExpanded(layout.entry.event.id, !eventDescriptionExpanded(layout.entry.event.id))"
             >
               {{ eventDescriptionExpanded(layout.entry.event.id) ? 'See less' : 'See more' }}
@@ -2611,7 +2612,7 @@ watch(viewportDateKey, (dateKey) => {
         />
         <div
           :ref="(el) => setPhaseMarkerRef(marker.phase.id, el as Element | null)"
-          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-card text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
           :class="props.exampleMode ? 'rounded-t-none' : ''"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
@@ -2620,7 +2621,7 @@ watch(viewportDateKey, (dateKey) => {
         >
           <div
             class="relative flex min-w-0 flex-col gap-2.5 overflow-hidden px-4 py-4.5 text-center"
-            :class="props.exampleMode && !marker.previewPlan.mediaItems.length ? 'rounded-b-md' : ''"
+            :class="props.exampleMode && !marker.previewPlan.mediaItems.length ? 'rounded-b-card' : ''"
             :style="{
               ...phaseMarkerColorSurfaceStyle(marker),
               color: 'var(--story-phase-marker-text)',
@@ -2644,7 +2645,7 @@ watch(viewportDateKey, (dateKey) => {
               >
                 <UIcon
                   v-if="showCardDots"
-                  name="i-ph-intersection-duotone"
+                  :name="appIcons.phase"
                   class="me-1.5 inline-block size-3.5 shrink-0 align-middle"
                   :style="{ color: phaseDisplayColor(marker.phase.id) }"
                   aria-hidden="true"
@@ -2663,14 +2664,14 @@ watch(viewportDateKey, (dateKey) => {
                 </template>
               </button>
             </div>
-            <div class="relative self-center whitespace-nowrap text-[12px] font-semibold uppercase leading-none tracking-widest tabular-nums text-[color:var(--story-category-card-title)]">
+            <div class="relative self-center whitespace-nowrap font-display text-xs font-semibold uppercase leading-none tracking-widest tabular-nums text-[color:var(--story-category-card-title)]">
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
           <div
             v-if="marker.previewPlan.mediaItems.length"
             class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
-            :class="props.exampleMode ? 'rounded-b-md' : ''"
+            :class="props.exampleMode ? 'rounded-b-card' : ''"
             :style="{ height: `${marker.previewPlan.mediaHeight}px` }"
           >
             <img
@@ -2721,7 +2722,7 @@ watch(viewportDateKey, (dateKey) => {
             </button>
             <div
               v-if="mediaStripCanNavigate(phaseMediaStripModel(marker))"
-              class="pointer-events-none absolute bottom-2 right-3 z-20 flex aspect-square items-center justify-center rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              class="pointer-events-none absolute bottom-2 right-3 z-20 flex aspect-square items-center justify-center rounded-full p-1.5 font-display text-micro font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
               :style="mediaCounterStyle"
             >
               {{ phaseMediaStripIndex(marker) + 1 }} / {{ marker.previewPlan.mediaItems.length }}
@@ -2752,7 +2753,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="phaseDescriptionCanExpand(marker)"
               type="button"
-              class="relative ml-auto mt-2 block text-right text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-phase-marker-text)] opacity-75 transition-opacity hover:opacity-100"
+              class="relative ml-auto mt-2 block text-right text-caption font-semibold uppercase tracking-eyebrow text-[color:var(--story-phase-marker-text)] opacity-75 transition-opacity hover:opacity-100"
               @click.stop="setPhaseDescriptionExpanded(marker.phase.id, !phaseDescriptionExpanded(marker.phase.id))"
             >
               {{ phaseDescriptionExpanded(marker.phase.id) ? 'See less' : 'See more' }}

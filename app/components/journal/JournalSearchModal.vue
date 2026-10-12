@@ -129,12 +129,12 @@ const handleSelect = (result: JournalSearchResult) => {
     }"
   >
     <template #body>
-      <div class="flex h-[520px] flex-col">
+      <div class="flex h-130 flex-col">
         <div class="flex items-center gap-2">
           <UInput
             ref="journal-search-input"
             v-model="searchField"
-            placeholder="Search Entries..."
+            placeholder="Search entries..."
             class="min-w-0 flex-1"
             :ui="{ root: 'min-w-0 flex-1', base: 'min-w-0' }"
             autofocus
@@ -143,7 +143,6 @@ const handleSelect = (result: JournalSearchResult) => {
             icon="i-lucide-x"
             color="error"
             variant="ghost"
-            size="xs"
             class="web-close-x shrink-0"
             aria-label="Close journal search"
             @click="open = false"
@@ -152,9 +151,9 @@ const handleSelect = (result: JournalSearchResult) => {
 
         <div class="mt-4 flex-1 min-h-0 overflow-y-auto border-t border-default pt-3 pr-1">
           <div v-if="loading" class="space-y-3 px-1">
-            <USkeleton class="app-skeleton h-10 w-full rounded-lg" />
+            <USkeleton class="app-skeleton h-3 w-24 rounded-md" />
             <div class="space-y-2">
-              <USkeleton v-for="n in 4" :key="`sr-${n}`" class="app-skeleton app-skeleton-card h-16 w-full rounded-xl" />
+              <USkeleton v-for="n in 4" :key="`sr-${n}`" class="app-skeleton app-skeleton-card h-16 w-full rounded-md" />
             </div>
           </div>
 
@@ -165,18 +164,18 @@ const handleSelect = (result: JournalSearchResult) => {
           <template v-else>
             <div
               v-if="decoratedResults.length === 0 && hasMinChars"
-              class="flex flex-1 items-center justify-center rounded-md border border-dashed border-default/60 bg-default/40 px-3 py-6 text-center"
+              class="flex flex-1 items-center justify-center rounded-card border border-dashed border-default/60 bg-default/40 px-4 py-6 text-center text-sm text-muted"
             >
               <div>
-                <div class="text-[13px] font-medium text-default">No matches found</div>
+                <div class="font-medium text-default">No matches found</div>
                 <div class="text-xs text-muted mt-1">Try another keyword or widen your search.</div>
               </div>
             </div>
 
             <div v-else-if="decoratedResults.length > 0" class="flex flex-col gap-2">
-              <div class="text-xs text-muted px-1 uppercase tracking-wide flex items-center gap-2">
+              <div class="flex items-center gap-2 px-1 text-eyebrow uppercase text-muted">
                 <span>{{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}</span>
-                <span v-if="hitsCapReached" class="text-[11px] text-muted/80 normal-case">
+                <span v-if="hitsCapReached" class="text-caption font-normal tracking-normal text-muted normal-case">
                   Showing top {{ JOURNAL_SEARCH_DEFAULT_LIMIT }} — refine to narrow.
                 </span>
               </div>
@@ -188,14 +187,14 @@ const handleSelect = (result: JournalSearchResult) => {
                   class="w-full text-left rounded-md border border-transparent hover:border-primary/30 hover:bg-muted/40 transition-colors p-3"
                   @click="handleSelect(result)"
                 >
-                  <div class="flex items-center justify-between text-xs font-medium text-default">
+                  <div class="flex items-center justify-between font-display text-xs font-medium text-default">
                     <span>{{ formatDate(result.date) }}</span>
                   </div>
                   <p class="mt-1 text-sm text-muted leading-snug">
                     <template v-for="(segment, segmentIndex) in result.snippetSegments" :key="`${result.date}-${segmentIndex}`">
                       <span
                         v-if="segment.match"
-                        class="snippet-match bg-primary/15 text-default rounded-sm px-1 py-[1px]"
+                        class="snippet-match bg-primary/15 text-default rounded-sm px-1 py-px"
                       >
                         {{ segment.text }}
                       </span>
@@ -206,7 +205,7 @@ const handleSelect = (result: JournalSearchResult) => {
                     <span
                       v-for="tag in result.tags"
                       :key="`${result.date}-${tag.id}`"
-                      class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none"
+                      class="inline-flex items-center rounded-full border px-2 py-0.5 text-caption font-medium leading-none"
                       :class="tag.match
                         ? 'border-primary/40 bg-primary/15 text-default'
                         : 'border-default/70 bg-default/50 text-muted'"
