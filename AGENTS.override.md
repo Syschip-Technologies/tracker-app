@@ -8,6 +8,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 
 ## Working rules
 
+* **⚠️ Destructive or production-affecting changes (deletes, migrations, deploys, secrets, provider settings): read the current state first and get the user's explicit approval for each step. Prefer reversible changes; when in doubt, stop and ask.**
 * Read `docs/STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a short orientation, not policy. Update it only when a runtime boundary or a listed owner changes. Operational docs are indexed in `docs/README.md`; read one only when its trigger applies.
 * Docs: follow the writing rules in `docs/README.md` (only what code cannot hold; same commit as the behavior change; code wins on conflict). Deferred work and latent risks go in the ticket or the Keep in mind table in `tickets/README.md`, never into docs. Keep each active ticket's Status block (≤200 words) current; it is what the human reads.
 * Use the narrowest reliable workflow; do not use multiple tools to rediscover the same fact.
@@ -36,12 +37,8 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 | Slots and landing | `./agent status`, `./agent sync <wN>`, `./agent pr <wN>` |
 | Files still committed but now gitignored | `./agent untrack-ignored` (review), then `--apply` |
 | D1 query / remote migrations | `node scripts/sql_helper.mjs "<SQL>" --json`, `pnpm db:migrate <preview\|production>` |
+| Cloudflare changes / live provider state | `wrangler` and project scripts; read-only provider MCPs where configured (`supabase-dev`, `cloudflare-builds`, `cloudflare-observability`, `sentry`, `posthog`) |
 | Anything else | `./agent --help` |
-
-## Provider tools
-
-* Cloudflare changes (D1, deploys, secrets) go through `wrangler` and the project scripts. Where configured, read live provider state with the provider MCPs: in Claude Code, `supabase-dev` (read-only, dev/preview project), `cloudflare-builds`, `cloudflare-observability`, `sentry` (org/project-scoped) and `posthog`.
-* **⚠️ SAFETY FIRST: be extra cautious with anything destructive or production-affecting.** Read the current state first. **Never** make a provider write (project creation, auth settings, deletes, secret changes, migrations, deploys) **without the user's explicit approval for that step.** Prefer additive, reversible changes with a recorded restore point; when in doubt, stop and ask.
 
 ## Consult Astra
 
