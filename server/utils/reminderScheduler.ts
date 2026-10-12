@@ -418,49 +418,65 @@ async function enqueueDueReminders(now: Date) {
       WHEN ${reminderSchedules.kind}='resurfacing' THEN 2
       ELSE 3 END`, asc(reminderSchedules.nextDueUtc))
     .limit(DUE_BATCH_LIMIT).all();
-  const result = { evaluated: rows.length, enqueued: 0, suppressed: 0, skipped: 0 };
+  const result = { evaluated: rows.length, enqueued: 0, suppressed: 0, skipped: 0, failed: 0 };
   const analyticsTasks: Promise<unknown>[] = [];
 
   for (const unit of groupDueSchedules(rows)) {
-    const dueMs = Math.min(...unit.map((schedule) => Date.parse(schedule.nextDueUtc)));
-    if (!Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS) {
-      for (const schedule of unit) await advanceSchedule(schedule, now);
-      result.skipped += unit.length;
-      continue;
-    }
-    const eligibleSchedules: ScheduleRow[] = [];
-    let evaluation: Evaluation = { eligible: false, code: 'not_eligible' };
-    for (const schedule of unit) {
-      const occurrenceDate = localDateKey(now, schedule.timezone);
-      if (await habitMemberConsumed(schedule, occurrenceDate)) continue;
-      const current = await evaluateSchedule(schedule, now).catch((): Evaluation => ({
-        eligible: false,
-        code: 'evaluation_unavailable'
-      }));
-      analyticsTasks.push(enqueueBillingAnalytics(schedule.userId, 'notification_eligibility',
-        `notification-eligibility:${schedule.id}:${schedule.revision}:${schedule.nextDueUtc}`, {
-          category: schedule.kind,
-          reason: current.eligible ? 'eligible' : current.code ?? 'not_eligible',
-          source_kind: current.sourceKind ?? undefined
-        }).catch(() => undefined));
-      if (current.eligible) {
-        eligibleSchedules.push(schedule);
-        evaluation = current;
-      }
-    }
-    if (!eligibleSchedules.length) {
-      for (const schedule of unit) await advanceSchedule(schedule, now);
-      result.suppressed += unit.length;
-      continue;
-    }
-    if (await enqueueOccurrence(eligibleSchedules, unit, evaluation, now)) result.enqueued += 1;
-    else {
-      result.skipped += eligibleSchedules.length;
-      for (const schedule of unit) await advanceSchedule(schedule, now);
+    // One failing unit must not stop the rest of the tick. It is not advanced, so a
+    // transient failure retries next minute; MAX_STALE_MS eventually skips a stuck one.
+    try {
+      await enqueueDueUnit(unit, now, result, analyticsTasks);
+    } catch {
+      result.failed += 1;
+      console.error('[reminders] enqueue_unit_failed', { code: 'unit_failed' });
     }
   }
   await Promise.allSettled(analyticsTasks);
   return result;
+}
+
+async function enqueueDueUnit(
+  unit: ScheduleRow[],
+  now: Date,
+  result: { evaluated: number; enqueued: number; suppressed: number; skipped: number; failed: number },
+  analyticsTasks: Promise<unknown>[]
+) {
+  const dueMs = Math.min(...unit.map((schedule) => Date.parse(schedule.nextDueUtc)));
+  if (!Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS) {
+    for (const schedule of unit) await advanceSchedule(schedule, now);
+    result.skipped += unit.length;
+    return;
+  }
+  const eligibleSchedules: ScheduleRow[] = [];
+  let evaluation: Evaluation = { eligible: false, code: 'not_eligible' };
+  for (const schedule of unit) {
+    const occurrenceDate = localDateKey(now, schedule.timezone);
+    if (await habitMemberConsumed(schedule, occurrenceDate)) continue;
+    const current = await evaluateSchedule(schedule, now).catch((): Evaluation => ({
+      eligible: false,
+      code: 'evaluation_unavailable'
+    }));
+    analyticsTasks.push(enqueueBillingAnalytics(schedule.userId, 'notification_eligibility',
+      `notification-eligibility:${schedule.id}:${schedule.revision}:${schedule.nextDueUtc}`, {
+        category: schedule.kind,
+        reason: current.eligible ? 'eligible' : current.code ?? 'not_eligible',
+        source_kind: current.sourceKind ?? undefined
+      }).catch(() => undefined));
+    if (current.eligible) {
+      eligibleSchedules.push(schedule);
+      evaluation = current;
+    }
+  }
+  if (!eligibleSchedules.length) {
+    for (const schedule of unit) await advanceSchedule(schedule, now);
+    result.suppressed += unit.length;
+    return;
+  }
+  if (await enqueueOccurrence(eligibleSchedules, unit, evaluation, now)) result.enqueued += 1;
+  else {
+    result.skipped += eligibleSchedules.length;
+    for (const schedule of unit) await advanceSchedule(schedule, now);
+  }
 }
 
 async function enqueueDueReactivations(now: Date) {
@@ -968,6 +984,7 @@ export async function evaluateAndDispatchReminders(_event?: H3Event, clock = new
     evaluated: enqueue.evaluated + reactivation.evaluated,
     enqueued: enqueue.enqueued + reactivation.enqueued,
     ...dispatch,
+    failed: enqueue.failed + dispatch.failed,
     suppressed: enqueue.suppressed + reactivation.suppressed + dispatch.suppressed
   };
 }

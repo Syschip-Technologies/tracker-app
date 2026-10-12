@@ -46,7 +46,7 @@ export function checkConfigs(prod, preview) {
       || JSON.stringify(prod.compatibility_flags) !== JSON.stringify(preview.compatibility_flags)) fail('Worker identities or compatibility settings are inconsistent');
   for (const [section, expected, identity] of [
     ['d1_databases', ['DB'], 'database_id'], ['kv_namespaces', ['CACHE', 'KV'], 'id'], ['r2_buckets', ['BLOB'], 'bucket_name'],
-    ['ratelimits', ['RATE_LIMIT_ACCOUNT', 'RATE_LIMIT_AI', 'RATE_LIMIT_PUBLIC', 'RATE_LIMIT_QR_INVALID', 'RATE_LIMIT_SENTRY', 'RATE_LIMIT_UPLOAD'], 'namespace_id'],
+    ['ratelimits', ['RATE_LIMIT_ACCOUNT', 'RATE_LIMIT_AI', 'RATE_LIMIT_PUBLIC', 'RATE_LIMIT_QR_INVALID', 'RATE_LIMIT_SEARCH', 'RATE_LIMIT_SENTRY', 'RATE_LIMIT_UPLOAD'], 'namespace_id'],
   ]) {
     const key = section === 'ratelimits' ? 'name' : 'binding';
     const a = prod[section] || [], b = preview[section] || [];

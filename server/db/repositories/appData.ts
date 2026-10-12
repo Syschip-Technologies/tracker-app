@@ -456,20 +456,22 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
   const now = nowIso();
   const db = getDb();
 
-  const existingDayResult = await db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all();
+  const [existingDayResult, habitLinkResult, existingMediaLink] = await Promise.all([
+    db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all(),
+    db
+      .select({ habitId: dayHabits.habitId })
+      .from(dayHabits)
+      .where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId)))
+      .all(),
+    db
+      .select({ mediaId: dayMedia.mediaId })
+      .from(dayMedia)
+      .where(and(eq(dayMedia.dayDate, dateKey), eq(dayMedia.userId, userId)))
+      .limit(1)
+      .get()
+  ]);
   const existingDay = unwrapRows<DayRow>(existingDayResult)[0];
-  const habitLinkResult = await db
-    .select({ habitId: dayHabits.habitId })
-    .from(dayHabits)
-    .where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId)))
-    .all();
   const existingHabitLinks = unwrapRows<{ habitId: string }>(habitLinkResult);
-  const existingMediaLink = await db
-    .select({ mediaId: dayMedia.mediaId })
-    .from(dayMedia)
-    .where(and(eq(dayMedia.dayDate, dateKey), eq(dayMedia.userId, userId)))
-    .limit(1)
-    .get();
   const typedExistingMediaLink = existingMediaLink as { mediaId: string } | undefined;
   const hasExistingMedia = !!typedExistingMediaLink?.mediaId;
 
@@ -526,50 +528,51 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
     hasExistingMedia;
 
   if (!hasContent) {
-    await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();
-    await db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).run();
+    await executeD1Batch([
+      db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
+      db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).toSQL()
+    ]);
     invalidateAppDataCache(userId);
     invalidateJournalMetaCache(userId);
-    return { value: null, meaningfulJournalChanged: false };
+    return { value: null, meaningfulJournalChanged: false, existed: !!existingDay };
   }
 
   const createdAtValue = existingDay?.createdAt ?? now;
   const updatedAtValue = patch.updatedAt ?? now;
 
-  await db.insert(days)
-    .values({
-      date: dateKey,
-      text: textValue,
-      journalEntry: journalValue || null,
-      color: metadata.color,
-      statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
-      tagIdsJson: serializeTagIds(metadata.tagIds),
-      createdAt: createdAtValue,
-      updatedAt: updatedAtValue,
-      userId
-    })
-    .onConflictDoUpdate({
-      target: [days.userId, days.date],
-      set: {
+  // One batch: the day row and its habit links commit together, and one INSERT per
+  // link keeps every statement under D1's bound-parameter limit.
+  await executeD1Batch([
+    db.insert(days)
+      .values({
+        date: dateKey,
         text: textValue,
         journalEntry: journalValue || null,
         color: metadata.color,
         statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
         tagIdsJson: serializeTagIds(metadata.tagIds),
-        updatedAt: updatedAtValue
-      }
-    })
-    .run();
-
-  await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();
-
-  if (completedHabitsFinal.length > 0) {
-    const links = completedHabitsFinal.map((habitId) => ({ dayDate: dateKey, habitId, userId }));
-    await db.insert(dayHabits)
-      .values(links)
+        createdAt: createdAtValue,
+        updatedAt: updatedAtValue,
+        userId
+      })
+      .onConflictDoUpdate({
+        target: [days.userId, days.date],
+        set: {
+          text: textValue,
+          journalEntry: journalValue || null,
+          color: metadata.color,
+          statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
+          tagIdsJson: serializeTagIds(metadata.tagIds),
+          updatedAt: updatedAtValue
+        }
+      })
+      .toSQL(),
+    db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
+    ...completedHabitsFinal.map((habitId) => db.insert(dayHabits)
+      .values({ dayDate: dateKey, habitId, userId })
       .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
-      .run();
-  }
+      .toSQL())
+  ]);
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
@@ -590,7 +593,7 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
     mediaThumbDurationMs: mediaSummary.mediaThumbDurationMs,
     createdAt: createdAtValue,
     updatedAt: updatedAtValue
-  }), meaningfulJournalChanged };
+  }), meaningfulJournalChanged, existed: !!existingDay };
 }
 
 export async function removeJournalMetadataReferences(
