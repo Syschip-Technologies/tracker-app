@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '../client';
 import { BILLING_POLICY_VERSION, PLAN_LIMITS } from '~~/lib/domain/billing';
 import type { BillingConfig } from '~~/server/utils/billingConfig';
+import { getEmailConfig } from '~~/server/utils/email/config';
 
 /** Admission hints only: domain workers still own claims, leases and retries.
  * One read on an idle minute; no per-account queries and no idle writes.
@@ -61,6 +62,9 @@ export async function getScheduledWork(config: BillingConfig, now = new Date(), 
     analytics: sql<number>`EXISTS (SELECT 1 FROM billing_analytics_outbox WHERE environment=${config.environment}
       AND ((status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at<=${timestamp}))
         OR (status='processing' AND lease_expires_at<=${timestamp})))`,
+    email: getEmailConfig().enabled ? sql<number>`EXISTS (SELECT 1 FROM email_outbox
+      WHERE (status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at<=${timestamp}))
+        OR (status='processing' AND lease_expires_at<=${timestamp}))` : sql<number>`0`,
     media: maintenance ? sql<number>`
       EXISTS (SELECT 1 FROM media_storage_objects WHERE status IN ('pending_delete','cleanup_pending'))
       OR EXISTS (SELECT 1 FROM media_storage_objects WHERE status='stored' AND unattached_expires_at<=${timestamp})

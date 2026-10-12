@@ -723,6 +723,32 @@ export const expectedSchema = {
         CHECK (habit_reminder_mode IN ('selected_days','when_due') AND (kind='habit' OR habit_reminder_mode='selected_days'))
     )`
   },
+  email_outbox: {
+    columns: [
+      'id', 'user_id', 'category', 'template', 'idempotency_key', 'to_email', 'data_json', 'status', 'attempts',
+      'next_attempt_at', 'lease_token', 'lease_expires_at', 'provider_message_id', 'diagnostic_code', 'sent_at',
+      'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE email_outbox (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      category TEXT NOT NULL CHECK (category IN ('billing','account')),
+      template TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      to_email TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','sent','failed','discarded')),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT,
+      lease_token TEXT,
+      lease_expires_at TEXT,
+      provider_message_id TEXT,
+      diagnostic_code TEXT,
+      sent_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
   reminder_delivery_outbox: {
     columns: [
       'id', 'occurrence_key', 'schedule_id', 'schedule_revision', 'user_id', 'kind', 'local_day',
@@ -1030,6 +1056,9 @@ const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table)
 ));
 
 export const expectedTriggersAndIndexes: string[] = [
+  `CREATE INDEX IF NOT EXISTS idx_email_outbox_due ON email_outbox(status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_email_outbox_user ON email_outbox(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_email_outbox_cleanup ON email_outbox(status, updated_at)`,
   `CREATE TRIGGER IF NOT EXISTS habit_entries_no_archived_insert BEFORE INSERT ON habit_entries
    WHEN EXISTS (SELECT 1 FROM habits h WHERE h.user_id=NEW.user_id AND h.id=NEW.habit_id
      AND (h.archived_at IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(h.archive_periods_json) p
@@ -1627,6 +1656,7 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS retention_source_exposures',
   'DROP TABLE IF EXISTS retention_activity_intents',
   'DROP TABLE IF EXISTS retention_activity_state',
+  'DROP TABLE IF EXISTS email_outbox',
   'DROP TABLE IF EXISTS reminder_delivery_outbox',
   'DROP TABLE IF EXISTS reminder_schedules',
   'DROP TABLE IF EXISTS push_device_tokens',

@@ -50,7 +50,8 @@
     "account_export_parts": "delete-export-state",
     "account_export_media_pins": "delete-export-state",
     "account_deletion_challenges": "delete-temporary",
-    "account_deletion_jobs": "retain-until-tombstone-retirement"
+    "account_deletion_jobs": "retain-until-tombstone-retirement",
+    "email_outbox": "delete-temporary"
   },
   "globalTables": [
     "billing_plan_limits",

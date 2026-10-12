@@ -5,14 +5,19 @@ Created: 2026-10-12
 
 ## Status
 
-_As of 2026-10-12._
-- **Outcome so far:** Planned. Not implemented. Owner decision, 2026-10-12: send app email from our own stack using Cloudflare Email Service, and bring auth email (verification, OTP, password reset, email change) under the same owner.
-- **Verified evidence:** none. Provider facts are from Cloudflare docs: Email Sending is in public beta on Workers Paid, uses the `EMAIL` binding (`env.EMAIL.send()`), the REST API or SMTP (`smtp.mx.cloudflare.net:465`), signs with DKIM automatically, and needs the domain on Cloudflare DNS.
-- **Remaining:** everything below.
-- **Decisions needed from the human:**
-  - Auth delivery: Supabase Send Email Hook (recommended) vs Supabase custom SMTP.
-  - The sending domain and addresses (for example `no-reply@` and `billing@`, with `support@` as reply-to).
-  - Accountant sign-off on the invoice format, which T0041 consumes.
+_As of 2026-10-13._
+- **Outcome so far:** Implemented and off by default (`NUXT_EMAIL_ENABLED=false`); not yet pushed or deployed.
+  - The Supabase Send Email Hook endpoint renders every auth email (signup, invite, OTP/deletion code, recovery, email change including the reversed secure-change mapping, reauthentication, security notices) and sends it through the `EMAIL` binding.
+  - A durable `email_outbox` (migration `0052`) with leases, backoff, scrubbing and retention is drained by scheduled work and purged on account deletion.
+  - Sender vars and the binding are in both wrangler configs; the operations runbook is `docs/email-operations.md`.
+- **Decided (agent, 2026-10-13):** auth delivery uses the hook (templates in the repo). Deviation from the design below: auth emails are sent synchronously and **never queued**, so links and codes are never stored. On failure Supabase shows an error and the user retries.
+- **Verified evidence:** `pnpm test:email` 9/9; account-data 50/50, billing 61/61, notification-retention 95/95, cloudflare-resources 8/8, release tests 6/6; `release:config` passes.
+- **Remaining (human):**
+  - Onboard `notify.allmydays.co` (keep the root Purelymail records) **before pushing**, because the binding is in the config.
+  - Apply `0052` on preview.
+  - Set the Supabase hook and `SEND_EMAIL_HOOK_SECRET`, then enable and verify (runbook steps 1–5).
+- **Remaining (code):** billing templates arrive with T0041; there are no account notices, because no flow promises one.
+- **Decisions needed from the human:** confirm the sender addresses (`no-reply@` and `billing@notify.allmydays.co`, reply-to `support@allmydays.co`).
 
 ## Objective
 
