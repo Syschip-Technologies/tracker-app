@@ -7,7 +7,7 @@ import { getVerifiedAccountEmail } from '~~/server/utils/auth';
 import { configuredWebOrigin } from '~~/server/utils/mutationOrigin';
 import { normalizePhone, type WebCheckoutRequest, type WebOffersResponse } from '~~/lib/domain/webBilling';
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
-import { cancelMandate, createCheckout } from './providers/cashfree';
+import { cancelMandate, CashfreeError, createCheckout } from './providers/cashfree';
 
 export function requestCountry(event: H3Event) {
   const country = String(getHeader(event, 'cf-ipcountry') || '').trim().toUpperCase();
@@ -45,12 +45,17 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
     // Restarting checkout: confirm the old session was not paid, then kill its mandate so it can
     // never be paid later without a matching open ledger row.
     const { syncWebSubscription } = await import('./webSync');
-    await syncWebSubscription(open.id);
-    open = await getOpenWebSubscription(userId, config.environment);
+    if (await syncWebSubscription(open.id) === 'synced') {
+      open = await getOpenWebSubscription(userId, config.environment);
+      if (open?.state === 'checkout') {
+        await cancelMandate(config.cashfree, open.id);
+        // Abandon only when a fresh provider read confirms the old mandate is dead.
+        await syncWebSubscription(open.id);
+        open = await getOpenWebSubscription(userId, config.environment);
+      }
+    }
     if (open?.state === 'checkout') {
-      await cancelMandate(config.cashfree, open.id);
-      await abandonCheckoutRow(open.id);
-      open = null;
+      throw createError({ statusCode: 409, statusMessage: 'Your previous checkout is still settling. Try again in a minute.' });
     }
   }
   if (open) throw createError({ statusCode: 409, statusMessage: 'A web subscription already exists for this account' });
@@ -86,7 +91,9 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
     await setWebProviderRef(id, result.providerRef);
     return { subscriptionId: id, sessionId: result.sessionId, mode: config.cashfree.mode };
   } catch (error) {
-    await abandonCheckoutRow(id).catch(() => undefined);
+    // Only a definite rejection proves no provider subscription exists. A timeout may have created
+    // one, so the row stays in checkout and the scheduler cancels and abandons it after its TTL.
+    if (error instanceof CashfreeError && !error.retryable) await abandonCheckoutRow(id).catch(() => undefined);
     console.error('[billing] web_checkout_failed', { code: (error as { code?: string })?.code ?? 'unexpected' });
     throw createError({ statusCode: 502, statusMessage: 'Checkout could not start. Try again shortly.' });
   }

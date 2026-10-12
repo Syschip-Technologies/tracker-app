@@ -1,7 +1,9 @@
 import type { BillingCadence } from '~~/lib/domain/billing';
-import { addCadence, addDays, minorToMajor, WEB_GRACE_DAYS, WEB_RETRY_DAYS } from './webCatalog';
+import { addCadence, addDays, minorToMajor, WEB_GRACE_DAYS, WEB_RENEWAL_LEAD_DAYS, WEB_RETRY_LIMIT, providerScheduleDate } from './webCatalog';
 
-/** Pure web-billing ledger transition. Every sync (webhook, checkout return, poll) fetches the
+/** Pure web-billing ledger transition. Mandates are ON_DEMAND: the authorisation charge pays the
+ * first period and this function decides when to raise each renewal (a day before the period
+ * ends) and each retry, because Cashfree only accepts charge dates 2–14 days ahead. Every sync (webhook, checkout return, poll) fetches the
  * provider's authoritative state and runs this function, so duplicate and out-of-order provider
  * events cannot reorder state.
  * Invariants:
@@ -78,10 +80,14 @@ export interface RcCommand {
   paymentKeys: string[];
 }
 
-export type LedgerAction = { kind: 'retry'; providerPaymentId: string } | { kind: 'cancel_mandate'; reason: string };
+export type LedgerAction =
+  | { kind: 'raise_charge'; paymentId: string; amountMinor: number; scheduleDate: string }
+  | { kind: 'cancel_mandate'; reason: string };
 
 export interface LedgerContext {
   now: Date;
+  /** Price of one period in minor units (fixed for the life of the mandate). */
+  amountMinor: number;
   environment: 'sandbox' | 'production';
   productId: string;
 }
@@ -94,6 +100,7 @@ export interface LedgerResult {
 }
 
 const ON_HOLD_GIVE_UP_DAYS = 30;
+const DAY = 24 * 60 * 60_000;
 const paymentKey = (payment: Pick<LedgerPayment, 'providerPaymentId' | 'kind'>) => `${payment.kind}:${payment.providerPaymentId}`;
 const iso = (ms: number) => new Date(ms).toISOString();
 const ms = (value: string) => Date.parse(value);
@@ -142,14 +149,13 @@ export function deriveWebLedger(
     if (!payment.coversFrom || !payment.coversUntil) {
       let from: number;
       let until: number;
-      if (payment.kind === 'auth') {
+      if (payment.kind === 'auth' || previousUntil === null || ms(payment.processedAt!) > previousUntil + ON_HOLD_GIVE_UP_DAYS * DAY) {
         from = ms(payment.processedAt!);
-        const firstCharge = snapshot?.firstChargeAt ?? row.firstChargeAt;
-        until = firstCharge && ms(firstCharge) > from ? ms(firstCharge) : ms(addCadence(iso(from), row.cadence));
       } else {
-        from = Math.max(ms(payment.scheduleAt ?? payment.processedAt!), previousUntil ?? -Infinity);
-        until = ms(addCadence(iso(from), row.cadence));
+        // Renewals (raised a day early) and grace-period retries continue the previous period.
+        from = previousUntil;
       }
+      until = ms(addCadence(iso(from), row.cadence));
       payment.coversFrom = iso(from);
       payment.coversUntil = iso(until);
       changed.add(paymentKey(payment));
@@ -169,8 +175,13 @@ export function deriveWebLedger(
   let graceEndsAt: string | null = null;
   if (paidThrough === null) {
     if (revokedFrom.size) state = 'expired';
-    else if (mandate === 'dead' || (row.checkoutExpiresAt && now > ms(row.checkoutExpiresAt))) state = 'abandoned';
-    else state = 'checkout';
+    else if (mandate === 'dead') state = 'abandoned';
+    else {
+      state = 'checkout';
+      // An expired checkout is abandoned only once its mandate is confirmed dead, so a late
+      // authorisation can never land on an abandoned row.
+      if (row.checkoutExpiresAt && now > ms(row.checkoutExpiresAt)) actions.push({ kind: 'cancel_mandate', reason: 'checkout_expired' });
+    }
   } else if (now < paidThrough) {
     state = 'active';
   } else if (autoRenew) {
@@ -190,28 +201,25 @@ export function deriveWebLedger(
     actions.push({ kind: 'cancel_mandate', reason: 'user_cancel' });
   }
 
-  // Card renewals are not retried by the provider: retry the latest failed charge inside grace.
-  const advanced = paidThrough !== null && row.paidThroughAt !== null && paidThrough > ms(row.paidThroughAt);
-  let retriesInCycle = advanced ? 0 : row.retriesInCycle;
-  let lastRetryAt = advanced ? null : row.lastRetryAt;
-  let nextRetryAt: number | null = null;
-  if (state === 'grace' && paidThrough !== null && mandate === 'on_hold') {
-    const failed = payments
-      .filter(payment => payment.kind === 'charge' && payment.status === 'failed'
-        && ms(payment.scheduleAt ?? payment.processedAt ?? iso(0)) >= paidThrough - 24 * 60 * 60_000)
-      .sort((a, b) => ms(b.processedAt ?? b.scheduleAt ?? iso(0)) - ms(a.processedAt ?? a.scheduleAt ?? iso(0)))[0];
-    const due = WEB_RETRY_DAYS[retriesInCycle];
-    if (failed && due !== undefined) {
-      const dueAt = ms(addDays(iso(paidThrough), due));
-      if (now >= dueAt) {
-        actions.push({ kind: 'retry', providerPaymentId: failed.providerPaymentId });
-        retriesInCycle += 1;
-        lastRetryAt = iso(now);
-        const next = WEB_RETRY_DAYS[retriesInCycle];
-        nextRetryAt = next === undefined ? null : ms(addDays(iso(paidThrough), next));
-      } else {
-        nextRetryAt = dueAt;
-      }
+  // Renewals and retries are raised by us. Payment ids are deterministic per cycle, so a repeated
+  // sync re-raises the same id and the provider deduplicates it.
+  const cycleBase = paidThrough === null ? null : `${row.id}-${iso(paidThrough).slice(0, 10).replace(/-/g, '')}`;
+  const cycleCharges = cycleBase ? payments.filter(payment => payment.kind === 'charge' && payment.providerPaymentId.startsWith(cycleBase)) : [];
+  const inFlight = cycleCharges.some(payment => payment.status === 'pending');
+  const failedInCycle = cycleCharges.filter(payment => payment.status === 'failed' || payment.status === 'cancelled').length;
+  const retriesInCycle = failedInCycle;
+  const lastRetryAt = actions.some(action => action.kind === 'raise_charge' && action.paymentId.includes('-r')) ? iso(now) : row.lastRetryAt;
+  let raiseAt: number | null = null;
+  if (autoRenew && paidThrough !== null && cycleBase && !inFlight && !actions.some(action => action.kind === 'cancel_mandate')) {
+    const renewalDue = paidThrough - WEB_RENEWAL_LEAD_DAYS * DAY;
+    if ((state === 'active' || state === 'grace') && !cycleCharges.length) {
+      if (now >= renewalDue) {
+        actions.push({ kind: 'raise_charge', paymentId: cycleBase, amountMinor: context.amountMinor,
+          scheduleDate: providerScheduleDate(Math.max(paidThrough - DAY, now), now) });
+      } else raiseAt = renewalDue;
+    } else if ((state === 'active' || state === 'grace') && failedInCycle > 0 && failedInCycle <= WEB_RETRY_LIMIT) {
+      actions.push({ kind: 'raise_charge', paymentId: `${cycleBase}-r${failedInCycle}`, amountMinor: context.amountMinor,
+        scheduleDate: providerScheduleDate(now, now) });
     }
   }
 
@@ -284,11 +292,10 @@ export function deriveWebLedger(
     }
   }
 
-  const DAY = 24 * 60 * 60_000;
   const candidates: number[] = [];
   if (state === 'checkout') candidates.push(now + 5 * 60_000);
-  if (state === 'active' && paidThrough !== null) candidates.push(paidThrough + 15 * 60_000, now + DAY);
-  if (state === 'grace') candidates.push(nextRetryAt ?? now + 6 * 60 * 60_000, ms(graceEndsAt!), now + 6 * 60 * 60_000);
+  if (state === 'active' && paidThrough !== null) candidates.push(raiseAt ?? paidThrough + 15 * 60_000, now + DAY);
+  if (state === 'grace') candidates.push(ms(graceEndsAt!), now + 6 * 60 * 60_000);
   if (state === 'on_hold') candidates.push(now + DAY);
   const nextSyncAt = candidates.length ? iso(Math.max(now + 60_000, Math.min(...candidates))) : null;
 

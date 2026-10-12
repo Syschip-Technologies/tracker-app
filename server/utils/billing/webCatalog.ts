@@ -13,8 +13,10 @@ export const WEB_PRICES: Record<WebCurrency, Record<BillingCadence, number>> = {
 
 export const WEB_CURRENCIES = Object.keys(WEB_PRICES) as WebCurrency[];
 export const WEB_GRACE_DAYS = 7;
-/** Days after the missed renewal on which a failed card charge is retried (Cashfree allows 3 per cycle). */
-export const WEB_RETRY_DAYS = [1, 3, 6] as const;
+/** Renewal charges are raised this many days before the period ends and scheduled for the day before. */
+export const WEB_RENEWAL_LEAD_DAYS = 4;
+/** Retries after a failed renewal; each is scheduled two days out, inside the grace period. */
+export const WEB_RETRY_LIMIT = 3;
 /** Checkout sessions are valid for 2 hours at Cashfree; keep a margin before abandoning. */
 export const WEB_CHECKOUT_TTL_MS = 2 * 60 * 60_000 + 30 * 60_000;
 
@@ -32,6 +34,15 @@ export function addCadence(iso: string, cadence: BillingCadence, count = 1) {
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
   target.setUTCDate(Math.min(day, lastDay));
   return target.toISOString();
+}
+
+/** Cashfree charge dates are IST calendar dates and must be 2–14 days ahead; T+1 is refused after
+ * 21:00 IST. Returns the IST date of `target`, moved forward to at least two days from now. */
+export function providerScheduleDate(targetMs: number, nowMs: number) {
+  const IST_OFFSET_MS = 5.5 * 60 * 60_000;
+  const istDay = (value: number) => Math.floor((value + IST_OFFSET_MS) / 86_400_000);
+  const day = Math.max(istDay(targetMs), istDay(nowMs) + 2);
+  return new Date(day * 86_400_000).toISOString().slice(0, 10);
 }
 
 export function addDays(iso: string, days: number) {

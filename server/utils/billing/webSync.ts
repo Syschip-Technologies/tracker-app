@@ -4,7 +4,7 @@ import {
   releaseWebSync, type WebSubscriptionRow
 } from '~~/server/db/repositories/webBilling';
 import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type ProviderSnapshot, type WebState } from './webLedger';
-import { cancelMandate, fetchSnapshot, retryPayment } from './providers/cashfree';
+import { cancelMandate, CashfreeError, fetchSnapshot, raiseCharge } from './providers/cashfree';
 import { postExternalPurchase, RevenueCatExternalError } from './revenueCatExternal';
 
 /** One owner for web-subscription state changes. Webhooks, checkout returns, user actions and
@@ -14,7 +14,7 @@ import { postExternalPurchase, RevenueCatExternalError } from './revenueCatExter
 export type ProviderGateway = {
   fetchSnapshot: (subscriptionId: string) => Promise<ProviderSnapshot | null>;
   cancel: (subscriptionId: string) => Promise<void>;
-  retry: (subscriptionId: string, providerPaymentId: string, attempt: number) => Promise<void>;
+  charge: (subscriptionId: string, paymentId: string, amountMinor: number, scheduleDate: string) => Promise<void>;
 };
 
 let gatewayOverride: ProviderGateway | null = null;
@@ -29,7 +29,7 @@ function gateway(provider: string): ProviderGateway {
   return {
     fetchSnapshot: id => fetchSnapshot(config, id),
     cancel: id => cancelMandate(config, id),
-    retry: (id, paymentId, attempt) => retryPayment(config, id, paymentId, attempt)
+    charge: (id, paymentId, amountMinor, scheduleDate) => raiseCharge(config, { subscriptionId: id, paymentId, amountMinor, scheduleDate })
   };
 }
 
@@ -61,17 +61,31 @@ export async function syncWebSubscription(id: string, options: { skipProvider?: 
   let committed = false;
   try {
     const provider = gateway(row.provider);
-    const snapshot = options.skipProvider ? null : await provider.fetchSnapshot(row.id);
+    let snapshot = options.skipProvider ? null : await provider.fetchSnapshot(row.id);
+    if (!options.skipProvider && !snapshot) {
+      // The provider has no such subscription. That is only a safe "dead mandate" for a checkout
+      // whose creation never completed; anything else is an inconsistency to retry, not to act on.
+      if (row.state !== 'checkout' || row.providerRef) throw new Error('provider_subscription_missing');
+      snapshot = { ref: '', status: 'NOT_FOUND', mandate: 'dead', firstChargeAt: null, instrumentCountry: null, payments: [] };
+    }
     const result = deriveWebLedger(toLedger(row), (await listWebPayments(row.id)).map(toLedgerPayment), snapshot, {
       now: new Date(),
+      amountMinor: row.amountMinor,
       environment: config.environment === 'production' ? 'production' : 'sandbox',
       productId: config.catalog.products.web[row.cadence as 'monthly' | 'annual']
     });
     // Provider actions run before the commit: a failed action leaves the lease to expire and the
     // next sync re-derives and retries it, so an action is never recorded without being attempted.
     for (const action of result.actions) {
-      if (action.kind === 'retry') await provider.retry(row.id, action.providerPaymentId, result.patch.retriesInCycle ?? 0);
-      else await provider.cancel(row.id);
+      try {
+        if (action.kind === 'raise_charge') await provider.charge(row.id, action.paymentId, action.amountMinor, action.scheduleDate);
+        else await provider.cancel(row.id);
+      } catch (error) {
+        // A permanent rejection must not block every later state change; the next sync re-derives
+        // the action from fresh provider state. Transient failures abort and retry the whole sync.
+        if (!(error instanceof CashfreeError) || error.retryable) throw error;
+        console.error('[billing] web_action_rejected', { action: action.kind, code: error.code });
+      }
     }
     committed = await commitWebSync(row, row.syncLeaseToken!, result);
     if (!committed) return 'conflict';

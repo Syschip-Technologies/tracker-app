@@ -37,11 +37,13 @@ const originOf = (value: string | undefined) => {
 }
 const supabaseOrigin = originOf(process.env.SUPABASE_URL) ?? 'https://*.supabase.co'
 const posthogOrigin = originOf(posthogHost)
+const cashfreeOrigins = ['https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://api.cashfree.com']
 const cspConnectSources = [
   "'self'",
   supabaseOrigin,
   ...(analyticsEnabled && posthogOrigin ? [posthogOrigin, posthogOrigin.replace('.i.posthog.com', '-assets.i.posthog.com')] : []),
-  'https://api.revenuecat.com',
+  // Cashfree hosted subscription checkout (cashfree.js) for web billing.
+  ...cashfreeOrigins,
   ...(isLocalDev ? ['ws:', 'wss:', 'http://localhost:*'] : [])
 ]
 const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
@@ -527,7 +529,7 @@ export default defineNuxtConfig({
         'frame-src': ["'self'", 'https:'],
         'base-uri': ["'none'"],
         'font-src': ["'self'", 'https:', 'data:'],
-        'form-action': ["'self'"],
+        'form-action': ["'self'", ...cashfreeOrigins],
         'frame-ancestors': ["'self'"],
         'img-src': ["'self'", 'data:', 'blob:'],
         'object-src': ["'none'"],

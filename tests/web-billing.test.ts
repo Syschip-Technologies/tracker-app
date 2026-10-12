@@ -8,15 +8,15 @@ import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/sche
 import { runNativeD1Batch } from '../lib/database/d1Batch';
 import * as schema from '../server/db/schema';
 import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
-import { addCadence } from '../server/utils/billing/webCatalog';
+import { addCadence, providerScheduleDate } from '../server/utils/billing/webCatalog';
 import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type ProviderPayment, type ProviderSnapshot } from '../server/utils/billing/webLedger';
-import { createCheckoutRow, getWebSubscription, listWebPayments, OpenWebSubscriptionExists } from '../server/db/repositories/webBilling';
+import { claimWebSync, commitWebSync, createCheckoutRow, getWebSubscription, listWebPayments, OpenWebSubscriptionExists } from '../server/db/repositories/webBilling';
 import { processRcOutbox, setWebProviderGatewayForTesting, syncWebSubscription } from '../server/utils/billing/webSync';
 import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/revenueCatExternal';
 import { normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
 
-const context = (now: string) => ({ now: new Date(now), environment: 'sandbox' as const, productId: 'pro_monthly' });
+const context = (now: string) => ({ now: new Date(now), amountMinor: 799, environment: 'sandbox' as const, productId: 'pro_monthly' });
 
 function baseRow(overrides: Partial<LedgerSubscription> = {}): LedgerSubscription {
   return {
@@ -48,6 +48,12 @@ test('calendar cadence clamps month ends and never overflows into the next month
   assert.equal(addCadence('2028-02-29T10:00:00.000Z', 'annual'), '2029-02-28T10:00:00.000Z');
 });
 
+test('charge dates are IST dates at least two days out', () => {
+  const now = Date.parse('2026-01-10T16:00:00.000Z'); // 21:30 IST on the 10th
+  assert.equal(providerScheduleDate(now, now), '2026-01-12');
+  assert.equal(providerScheduleDate(Date.parse('2026-01-20T20:00:00.000Z'), now), '2026-01-21', 'IST date of the target');
+});
+
 test('checkout waits for a settled payment, then the authorisation pays the first period', () => {
   const pending = deriveWebLedger(baseRow(), [], snapshot('INITIALIZED', [], 'pending'), context('2026-01-01T00:05:00.000Z'));
   assert.equal(pending.patch.state, 'checkout');
@@ -55,12 +61,12 @@ test('checkout waits for a settled payment, then the authorisation pays the firs
 
   const paid = deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z'));
   assert.equal(paid.patch.state, 'active');
-  assert.equal(paid.patch.paidThroughAt, '2026-02-01T00:00:00.000Z');
+  assert.equal(paid.patch.paidThroughAt, '2026-02-01T00:10:00.000Z');
   assert.equal(paid.commands.length, 1);
   const purchase = paid.commands[0]!.payload.purchase!;
   assert.deepEqual([purchase.customer_id, purchase.source_subscription_identifier, purchase.current_period_starts_at,
     purchase.current_period_ends_at, purchase.gives_access, purchase.status, purchase.environment],
-  ['app-1', 'sub-1', '2026-01-01T00:10:00.000Z', '2026-02-01T00:00:00.000Z', true, 'active', 'sandbox']);
+  ['app-1', 'sub-1', '2026-01-01T00:10:00.000Z', '2026-02-01T00:10:00.000Z', true, 'active', 'sandbox']);
   assert.deepEqual(paid.commands[0]!.payload.payment!.amount_in_local_currency, { gross: 7.99, currency: 'USD' });
   assert.equal(paid.payments[0]!.rcPosted, 1, 'queued payments are never queued twice');
 });
@@ -76,35 +82,47 @@ test('duplicate or regressing provider data produces no new commands', () => {
   assert.equal(regressed.patch.state, 'active', 'a settled payment never moves back');
 });
 
-test('renewal opens a contiguous next period; a failed card renewal enters grace, retries and recovers', () => {
+test('we raise the renewal a day early; a failed renewal enters grace, retries and recovers on the same boundary', () => {
   let state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z')));
-  const failed: ProviderPayment = { providerPaymentId: 'p-2', kind: 'charge', status: 'failed', amountMinor: 799, currency: 'USD',
-    processedAt: '2026-02-01T06:00:00.000Z', scheduleAt: '2026-02-01T00:00:00.000Z' };
-  const grace = deriveWebLedger(state.row, state.payments, snapshot('ON_HOLD', [auth, failed], 'on_hold'), context('2026-02-01T07:00:00.000Z'));
+  assert.equal(state.row.paidThroughAt, '2026-02-01T00:10:00.000Z');
+  const early = deriveWebLedger(state.row, state.payments, snapshot('ACTIVE', [auth]), context('2026-01-20T00:00:00.000Z'));
+  assert.equal(early.actions.length, 0);
+  assert.equal(early.patch.nextSyncAt, '2026-01-21T00:00:00.000Z', 'daily poll until the renewal is due');
+
+  const due = deriveWebLedger(state.row, state.payments, snapshot('ACTIVE', [auth]), context('2026-01-28T01:00:00.000Z'));
+  assert.deepEqual(due.actions, [{ kind: 'raise_charge', paymentId: 'sub-1-20260201', amountMinor: 799, scheduleDate: '2026-01-31' }]);
+
+  const pending: ProviderPayment = { providerPaymentId: 'sub-1-20260201', kind: 'charge', status: 'pending', amountMinor: 799, currency: 'USD',
+    processedAt: null, scheduleAt: '2026-01-31T03:30:00.000Z' };
+  const inFlight = deriveWebLedger(state.row, state.payments, snapshot('ACTIVE', [auth, pending]), context('2026-01-29T00:00:00.000Z'));
+  assert.equal(inFlight.actions.length, 0, 'never raise twice while a charge is in flight');
+  state = apply(state.row, state.payments, inFlight);
+
+  const failed: ProviderPayment = { ...pending, status: 'failed', processedAt: '2026-01-31T04:00:00.000Z' };
+  const retry = deriveWebLedger(state.row, state.payments, snapshot('ACTIVE', [auth, failed]), context('2026-01-31T05:00:00.000Z'));
+  assert.equal(retry.patch.state, 'active', 'still inside the paid period');
+  assert.deepEqual(retry.actions.map(action => action.kind === 'raise_charge' && action.paymentId), ['sub-1-20260201-r1']);
+  state = apply(state.row, state.payments, retry);
+
+  const grace = deriveWebLedger(state.row, state.payments,
+    snapshot('ACTIVE', [auth, failed, { ...pending, providerPaymentId: 'sub-1-20260201-r1' }]), context('2026-02-01T07:00:00.000Z'));
   assert.equal(grace.patch.state, 'grace');
-  assert.equal(grace.patch.graceEndsAt, '2026-02-08T00:00:00.000Z');
-  assert.equal(grace.actions.length, 0, 'first retry waits until day 1');
+  assert.equal(grace.patch.graceEndsAt, '2026-02-08T00:10:00.000Z');
   assert.equal(grace.commands[0]!.payload.purchase!.status, 'in_grace_period');
   assert.equal(grace.commands[0]!.payload.purchase!.current_period_starts_at, '2026-01-01T00:10:00.000Z', 'edit matches the stored start');
   state = apply(state.row, state.payments, grace);
 
-  const retry = deriveWebLedger(state.row, state.payments, snapshot('ON_HOLD', [auth, failed], 'on_hold'), context('2026-02-02T01:00:00.000Z'));
-  assert.deepEqual(retry.actions, [{ kind: 'retry', providerPaymentId: 'p-2' }]);
-  assert.equal(retry.patch.retriesInCycle, 1);
-  state = apply(state.row, state.payments, retry);
-
-  const recovered = deriveWebLedger(state.row, state.payments,
-    snapshot('ACTIVE', [auth, { ...failed, status: 'success', processedAt: '2026-02-03T00:00:00.000Z' }]), context('2026-02-03T00:05:00.000Z'));
+  const recovered = deriveWebLedger(state.row, state.payments, snapshot('ACTIVE', [auth, failed,
+    { ...pending, providerPaymentId: 'sub-1-20260201-r1', status: 'success', processedAt: '2026-02-02T04:00:00.000Z' }]), context('2026-02-02T05:00:00.000Z'));
   assert.equal(recovered.patch.state, 'active');
-  assert.equal(recovered.patch.paidThroughAt, '2026-03-01T00:00:00.000Z', 'retried renewal keeps the original boundary');
-  assert.equal(recovered.patch.retriesInCycle, 0);
+  assert.equal(recovered.patch.paidThroughAt, '2026-03-01T00:10:00.000Z', 'retried renewal keeps the original boundary');
   const period = recovered.commands.find(command => command.kind === 'period')!;
-  assert.equal(period.payload.purchase!.current_period_starts_at, '2026-02-01T00:00:00.000Z');
+  assert.equal(period.payload.purchase!.current_period_starts_at, '2026-02-01T00:10:00.000Z');
 });
 
 test('grace exhaustion suspends access, cancellation keeps access to period end, then expiry is posted explicitly', () => {
   let state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z')));
-  const onHold = deriveWebLedger(state.row, state.payments, snapshot('ON_HOLD', [auth], 'on_hold'), context('2026-02-09T00:00:00.000Z'));
+  const onHold = deriveWebLedger(state.row, state.payments, snapshot('ON_HOLD', [auth], 'on_hold'), context('2026-02-09T01:00:00.000Z'));
   assert.equal(onHold.patch.state, 'on_hold');
   assert.equal(onHold.commands[0]!.priority, 1, 'revocations jump the queue');
   assert.equal(onHold.commands[0]!.payload.purchase!.gives_access, false);
@@ -117,7 +135,7 @@ test('grace exhaustion suspends access, cancellation keeps access to period end,
   assert.equal(cancelled.commands[0]!.payload.purchase!.gives_access, true);
   state = apply({ ...state.row, cancelRequestedAt: '2026-01-10T00:00:00.000Z' }, state.payments, cancelled);
 
-  const expired = deriveWebLedger(state.row, state.payments, snapshot('CANCELLED', [auth], 'dead'), context('2026-02-01T00:20:00.000Z'));
+  const expired = deriveWebLedger(state.row, state.payments, snapshot('CANCELLED', [auth], 'dead'), context('2026-02-01T00:30:00.000Z'));
   assert.equal(expired.patch.state, 'expired');
   const update = expired.commands[0]!.payload.purchase!;
   assert.deepEqual([update.status, update.gives_access, update.current_period_starts_at], ['expired', false, '2026-01-01T00:10:00.000Z']);
@@ -128,7 +146,7 @@ test('grace exhaustion suspends access, cancellation keeps access to period end,
 test('a refund recorded against the current period revokes access and reports a negative payment', () => {
   const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z')));
   const refund: LedgerPayment = { providerPaymentId: 'r-1', kind: 'refund', status: 'success', amountMinor: 799, currency: 'USD',
-    processedAt: '2026-01-05T00:00:00.000Z', scheduleAt: null, coversFrom: '2026-01-01T00:10:00.000Z', coversUntil: '2026-02-01T00:00:00.000Z', rcPosted: 0 };
+    processedAt: '2026-01-05T00:00:00.000Z', scheduleAt: null, coversFrom: '2026-01-01T00:10:00.000Z', coversUntil: '2026-02-01T00:10:00.000Z', rcPosted: 0 };
   const result = deriveWebLedger(state.row, [...state.payments, refund], snapshot('CANCELLED', [auth], 'dead'), context('2026-01-05T00:01:00.000Z'));
   assert.equal(result.patch.state, 'expired');
   const payment = result.commands.find(command => command.kind === 'payment')!;
@@ -148,10 +166,13 @@ test('a recorded cancellation keeps asking the provider until the mandate is dea
   assert.equal(done.actions.length, 0);
 });
 
-test('abandoned checkouts and dead mandates without payment never grant access', () => {
+test('expired checkouts cancel their mandate before being abandoned; dead mandates never grant access', () => {
   const late = deriveWebLedger(baseRow(), [], snapshot('INITIALIZED', [], 'pending'), context('2026-01-01T03:00:00.000Z'));
-  assert.equal(late.patch.state, 'abandoned');
-  assert.equal(late.patch.nextSyncAt, null);
+  assert.equal(late.patch.state, 'checkout');
+  assert.deepEqual(late.actions, [{ kind: 'cancel_mandate', reason: 'checkout_expired' }]);
+  const confirmed = deriveWebLedger(baseRow(), [], snapshot('CANCELLED', [], 'dead'), context('2026-01-01T03:05:00.000Z'));
+  assert.equal(confirmed.patch.state, 'abandoned');
+  assert.equal(confirmed.patch.nextSyncAt, null);
   const dead = deriveWebLedger(baseRow(), [], snapshot('LINK_EXPIRED', [{ ...auth, status: 'failed' }], 'dead'), context('2026-01-01T00:30:00.000Z'));
   assert.equal(dead.patch.state, 'abandoned');
   assert.equal(dead.commands.length, 0);
@@ -221,7 +242,7 @@ test('one open web subscription per account; sync commits once and posts Revenue
     setWebProviderGatewayForTesting({
       fetchSnapshot: async () => ({ ...snapshot('ACTIVE', [authPaid]), firstChargeAt: new Date(now + 30 * 86_400_000).toISOString() }),
       cancel: async () => undefined,
-      retry: async () => undefined
+      charge: async () => undefined
     });
     const posted: any[] = [];
     let fail = true;
@@ -248,6 +269,27 @@ test('one open web subscription per account; sync commits once and posts Revenue
     row = await getWebSubscription('sub-a');
     assert.equal(row!.revision, 2);
     assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_rc_outbox')).rows[0]!.n, 1, 'no duplicate commands');
+  } finally {
+    db.close();
+  }
+});
+
+test('a stale sync worker cannot commit payments or commands after another worker won', async () => {
+  const db = await setupDb();
+  try {
+    await createCheckoutRow(checkout('sub-fence'));
+    const stale = await claimWebSync('sub-fence', -1); // lease already expired
+    const fresh = await claimWebSync('sub-fence');
+    assert.ok(stale && fresh);
+    const result = (row: typeof stale) => deriveWebLedger({
+      ...baseRow({ id: row!.id, appUserId: row!.appUserId, checkoutExpiresAt: row!.checkoutExpiresAt })
+    }, [], snapshot('ACTIVE', [{ ...auth, processedAt: new Date(Date.now() - 60_000).toISOString() }]),
+    { now: new Date(), amountMinor: 799, environment: 'sandbox', productId: 'pro_monthly' });
+    assert.equal(await commitWebSync(fresh!, fresh!.syncLeaseToken!, result(fresh)), true);
+    assert.equal(await commitWebSync(stale!, stale!.syncLeaseToken!, result(stale)), false);
+    assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_web_payments')).rows[0]!.n, 1);
+    assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_rc_outbox')).rows[0]!.n, 1);
+    assert.equal((await getWebSubscription('sub-fence'))!.revision, 1);
   } finally {
     db.close();
   }
