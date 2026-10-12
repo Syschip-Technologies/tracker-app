@@ -15,7 +15,7 @@ _As of 2026-10-12._
   - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
   - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
 - **Decisions needed from the human:**
-  - Whether production gets its own Supabase project. Preview and production currently share one. Recommended: separate.
+  - Supabase split, Astra-reviewed. Recommended: B, a new production project (the existing one stays dev/preview/slots). Choose B after a successful rehearsal of the owner's auth move; fall back to C (promote the existing project, move dev/preview to a new one, retire test users selectively) if the Google identity can't be preserved. Do not keep one shared project: account deletion's `admin.deleteUser` would then act on production auth from any environment. Production plan tier (Pro?) is the owner's cost decision.
   - An explicit release instruction when ready; none is implied.
 
 ## Objective
@@ -56,7 +56,9 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - **Owner account move (once, at launch, not an ongoing sync).**
     - Write a one-off, reviewed, idempotent script that copies one user ID's rows from preview D1 into the fresh production D1. It uses the `docs/account-data-ownership.json` inventory, parents before children, and excludes operational/ledger tables that production must rebuild.
     - It also copies that user's R2 objects (`users/<id>/` keys) together with their `media_storage_objects` rows, and verifies counts and object hashes.
-    - The user ID must match: copy as-is if production keeps the shared Supabase project; otherwise migrate the auth user with its UUID preserved first.
+    - Auth first (option B): create the owner in the production project with `auth.admin.createUser` using the explicit `id` and `password_hash`. Relink Google if its identity can't be carried over.
+    - Before any data copy, both password and Google login must return the original UUID, with a verified email, working refresh/recovery and no duplicate identity. Quiesce owner writes during the copy.
+    - Exclude environment-scoped billing rows (RevenueCat `app_user_id` is generated per environment); production rebuilds billing identity.
     - Dry-run it against a scratch D1 first. Afterwards the owner uses production; preview keeps a separate test account.
   - Retire K2 when done.
 
@@ -67,8 +69,12 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
 - **A4 Live configuration.**
   - Extend `release:config` narrowly with a `--live <env>` mode. It compares Worker secret **names** (`wrangler secret list`) against the required set for that environment and its enabled features, kept in `scripts/lib/release.mjs`.
   - It also checks the emitted public config of a built artifact (`.output`) for the expected Supabase project, origin, app environment and Sentry DSN, without printing values.
+  - It also confirms the runtime and admin clients target the same Supabase project as the artifact (the service-role key belongs to `SUPABASE_URL`), and that a token from the other environment is rejected. `00.cloudflare-env.ts` only fills missing values, so a stale value would otherwise survive.
   - The credential-free `release:config` stays as is.
-  - Dashboard-only settings go in a short One-Time Setup checklist in `releasing.md`: Supabase redirect URLs, SMTP and email templates; the domain and TLS; Workers Builds environment variables and `RELEASE_BUILD_ENVIRONMENT`; the Workers Paid plan; error alerts reaching an operator.
+  - Dashboard-only settings go in a short One-Time Setup checklist in `releasing.md`:
+    - Supabase Site URL and redirect allowlist, covering `/confirm`, `/update-password`, OAuth query variants and native deep links; verify the matching behaviour before tightening.
+    - SMTP delivery and templates; email confirmation; auth rate limits; password and bot protection; MFA for dashboard members; signing-key rotation policy. Local JWKS verification accepts revoked but unexpired tokens until expiry; record that limit.
+    - The domain and TLS; Workers Builds environment variables and `RELEASE_BUILD_ENVIRONMENT`; the Workers Paid plan; error alerts reaching an operator.
   - Record timestamped results in this ticket, never values.
 - **A5 Security baseline.**
   - Run the `codex-security` standard workflow once (`~/.agents/skills/codex-security/SKILL.md`), seeded with the T0032 and T0038 findings and coverage. Spend fresh effort on code changed since those reviews and on gaps they name.
