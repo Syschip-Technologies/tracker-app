@@ -8,8 +8,10 @@ import {
   toZoned
 } from '@internationalized/date';
 
-export const REMINDER_KINDS = ['checkin', 'custom', 'habit', 'resurfacing'] as const;
+export const REMINDER_KINDS = ['checkin', 'habit', 'resurfacing'] as const;
 export type ReminderKind = typeof REMINDER_KINDS[number];
+export const HABIT_REMINDER_MODES = ['selected_days', 'when_due'] as const;
+export type HabitReminderMode = typeof HABIT_REMINDER_MODES[number];
 export const NOTIFICATION_KINDS = [...REMINDER_KINDS, 'reactivation'] as const;
 export type NotificationKind = typeof NOTIFICATION_KINDS[number];
 export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story'] as const;
@@ -17,8 +19,8 @@ export type ReminderDestination = typeof REMINDER_DESTINATIONS[number];
 
 export const QUIET_HOURS_START_HOUR = 22; // 10:00 PM
 export const QUIET_HOURS_END_HOUR = 8;    // 8:00 AM
-export const MAX_DAILY_DELIVERIES_BUDGET = 3;
-export const MIN_DELIVERY_SPACING_MS = 60 * 60 * 1000; // 60 minutes
+export const MIN_DELIVERY_SPACING_MS = 60 * 60 * 1000; // Automatic engagement yields near explicit schedules.
+export const MAX_GROUPED_HABIT_REMINDERS = 200;
 
 export const reminderScheduleSchema = z.object({
   id: z.string().min(1),
@@ -29,6 +31,7 @@ export const reminderScheduleSchema = z.object({
   destination: z.enum(REMINDER_DESTINATIONS),
   time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
   daysOfWeek: z.array(z.number().int().min(0).max(6)),
+  habitReminderMode: z.enum(HABIT_REMINDER_MODES).default('selected_days'),
   timezone: z.string().min(1),
   enabled: z.boolean(),
   pausedDueToDowngrade: z.boolean(),
@@ -41,14 +44,26 @@ export const reminderScheduleSchema = z.object({
 
 export type ReminderSchedule = z.infer<typeof reminderScheduleSchema>;
 
+/** The due filter never expands the weekdays explicitly selected by the user. */
+export function reminderRecurrenceDays(schedule: {
+  kind: string; habitReminderMode?: string; daysOfWeek: readonly number[];
+}): number[] {
+  return [...schedule.daysOfWeek];
+}
+
 export const reminderAccountSettingsSchema = z.object({
   deliveryOptIn: z.boolean(),
   timezone: z.string().min(1),
   legacyMigratedAt: z.string().nullable(),
   reactivationEnabled: z.boolean().default(false),
+  photoPreviewsEnabled: z.boolean().default(true),
   contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']).default('unseen')
 });
 export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
+
+export function isAutomaticNotification(kind: string): boolean {
+  return kind === 'resurfacing' || kind === 'reactivation';
+}
 
 export const reminderOutboxPayloadSchema = z.object({
   version: z.union([z.literal(1), z.literal(2)]),
@@ -62,14 +77,70 @@ export const reminderOutboxPayloadSchema = z.object({
   scheduleRefs: z.array(z.object({
     id: z.string().min(1),
     revision: z.number().int().positive()
-  })).max(20),
-  memberIdentities: z.array(z.string().min(1).max(220)).max(20).default([]),
+  })).max(MAX_GROUPED_HABIT_REMINDERS),
+  memberIdentities: z.array(z.string().min(1).max(220)).max(MAX_GROUPED_HABIT_REMINDERS).default([]),
   resurfacingKey: z.string().min(1).max(500).nullable(),
   sourceIdentity: z.string().min(1).max(300).nullable().default(null),
   categoryRef: z.enum(['reactivation']).nullable().default(null),
-  activityGeneration: z.number().int().positive().nullable().default(null)
+  activityGeneration: z.number().int().positive().nullable().default(null),
+  reactivationStage: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(5), z.literal(7), z.literal(14), z.literal(30)]).nullable().default(null)
 });
 export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
+
+export type HabitNotificationPrompt = 'practice' | 'due' | 'progress' | 'report';
+
+/** Habit names are intentional previews; other saved text and progress counts stay private. */
+export function reminderNotificationBody(
+  payload: Pick<ReminderOutboxPayload, 'kind' | 'sourceKind' | 'destination' | 'reactivationStage'>,
+  context: { habitPrompts?: HabitNotificationPrompt[]; habitNames?: string[]; localHour?: number } = {}
+): string {
+  switch (payload.kind) {
+    case 'checkin':
+      return context.localHour !== undefined && context.localHour < 17
+        ? 'Take a moment for your day. Save a thought or check in on your habits.'
+        : 'How was your day? Save a thought or check in on your habits.';
+    case 'habit': {
+      const prompts = context.habitPrompts ?? [];
+      const names = (context.habitNames ?? []).map(name => {
+        const normalized = name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim();
+        const characters = Array.from(normalized);
+        return characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : normalized;
+      }).filter(Boolean);
+      if (prompts.length > 1 && names.length) {
+        return `Habit reminders: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ', and more' : ''}. Open your habits to log an update.`;
+      }
+      if (prompts.length !== 1) return 'Time to check in on your habits. Open your reminders to log an update.';
+      const habit = names[0] || 'your habit';
+      switch (prompts[0]) {
+        case 'report': return `Time to log ${habit}. Record how today went.`;
+        case 'progress': return `Time for ${habit}. Log your progress when you’re ready.`;
+        case 'due': return `${names[0] ? habit : 'Your habit'} is due today. Open it to log an update.`;
+        case 'practice': return `Time for ${habit}. Take a small step toward your goal.`;
+      }
+      return 'Time to check in on your habit. Open it to log an update.';
+    }
+    case 'resurfacing':
+      switch (payload.sourceKind) {
+        case 'journal-day': return 'On this day: revisit a day from your journal.';
+        case 'media-day': return 'On this day: revisit a moment you captured.';
+        case 'story-event': return 'An anniversary from your story. Revisit the moment.';
+        case 'phase-start': return 'A chapter of your life began on this day. Look back at its beginning.';
+        case 'habit-milestone': return 'A habit achievement worth celebrating. Look back at your progress.';
+        default: return 'A memory to revisit. Take a moment to look back.';
+      }
+    case 'reactivation':
+      switch (payload.reactivationStage) {
+        case 0: return 'Start your story with a thought or memory.';
+        case 1: return 'A small moment today can become a memory tomorrow. Save one.';
+        case 3: return 'Pick up where you left off. Save a thought or memory.';
+        case 5: return 'What would you like to remember about today? Save a small moment.';
+        case 7: return 'Your story is here whenever you’re ready to add to it.';
+        case 14: return 'A photo or a few words is enough to capture today.';
+        case 30: return 'Start again with one small moment. Your story is still here.';
+        default: return 'Make room for a small moment today. Save a thought or memory.';
+      }
+  }
+}
 
 export const reminderNotificationDataSchema = z.object({
   destination: z.enum(REMINDER_DESTINATIONS),
@@ -101,18 +172,16 @@ export function isTimeInQuietHours(timeStr: string): boolean {
   return hour >= QUIET_HOURS_START_HOUR || hour < QUIET_HOURS_END_HOUR;
 }
 
-/**
- * Validates whether a time string is allowed for reminder configuration.
- */
-export function validateScheduleTime(timeStr: string): { valid: boolean; error?: string } {
+/** Only automatic engagement needs an overnight safeguard; chosen reminders honor their time. */
+export function usesReminderQuietHours(kind: string): boolean {
+  return isAutomaticNotification(kind);
+}
+
+/** Validates schedule input without restricting user-selected times. */
+export function validateScheduleTime(timeStr: string, kind: ReminderKind = 'checkin'): { valid: boolean; error?: string } {
+  if (!REMINDER_KINDS.includes(kind)) return { valid: false, error: 'Unsupported reminder category.' };
   if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr)) {
     return { valid: false, error: 'Time must be in HH:mm 24-hour format.' };
-  }
-  if (isTimeInQuietHours(timeStr)) {
-    return {
-      valid: false,
-      error: 'Quiet hours are 22:00 to 08:00. Please select a time between 08:00 and 21:59.'
-    };
   }
   return { valid: true };
 }
@@ -181,32 +250,4 @@ export function reminderOccurrenceKey(
   const members = [...new Set(scheduleIds)].sort();
   if (!members.length || members.some(id => !id)) throw new RangeError('Reminder occurrence requires schedule identity');
   return `${kind}:${userId}:${occurrenceDate}:${members.join(',')}`;
-}
-
-/**
- * Evaluates whether a new notification can be delivered according to the account-wide budget.
- */
-export function canDeliverNotification(
-  lastDeliveredAt: string | null | undefined,
-  deliveriesTodayCount: number,
-  now = new Date()
-): { allowed: boolean; reason?: string } {
-  if (deliveriesTodayCount >= MAX_DAILY_DELIVERIES_BUDGET) {
-    return {
-      allowed: false,
-      reason: `Daily delivery budget of ${MAX_DAILY_DELIVERIES_BUDGET} reached.`
-    };
-  }
-
-  if (lastDeliveredAt) {
-    const lastDeliveredTime = new Date(lastDeliveredAt).getTime();
-    if (now.getTime() - lastDeliveredTime < MIN_DELIVERY_SPACING_MS) {
-      return {
-        allowed: false,
-        reason: 'Minimum 60-minute spacing between notifications required.'
-      };
-    }
-  }
-
-  return { allowed: true };
 }

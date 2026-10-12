@@ -16,20 +16,21 @@ const ready = ref(false)
 const userId = computed(() => user.value?.id || (user.value as { sub?: string } | null)?.sub || null)
 const visible = computed(() => ready.value && authReady.value && Boolean(userId.value)
   && (route.path === '/app' || route.path.startsWith('/app/'))
-  && consent.ownerId.value === userId.value && consent.accountReady.value && !consent.loading.value
+  && (!useMobileShell.value || route.path === '/app/settings')
+  && consent.ownerId.value === userId.value && consent.accountReady.value
   && !consent.promptDismissed.value
   && (consent.state.value === 'unknown' || consent.denialPending.value))
 const hasBottomTabs = computed(() => useMobileShell.value
   && (route.path === '/app/settings' || !route.path.startsWith('/app/settings/')))
 const choosing = ref<'allowed' | 'denied' | 'deferred' | null>(null)
+const busy = computed(() => Boolean(choosing.value) || consent.saving.value || consent.loading.value)
 
-onMounted(async () => {
-  await waitUntilReady()
-  ready.value = true
+onMounted(() => {
+  void waitUntilReady().then(() => { ready.value = true })
 })
 
 const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
-  if (choosing.value || consent.saving.value) return
+  if (busy.value) return
   choosing.value = state
   try {
     if (state === 'deferred') await consent.deferAccountConsent()
@@ -41,21 +42,25 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
 <template>
   <aside
     v-if="visible"
-    class="analytics-consent-banner fixed z-[400] mx-auto flex max-w-3xl flex-col gap-3 overflow-y-auto rounded-card border border-default bg-default p-4 shadow-lg sm:flex-row sm:items-center sm:justify-between"
-    :class="{ 'analytics-consent-banner-mobile': useMobileShell, 'analytics-consent-banner-tabs': hasBottomTabs }"
+    class="analytics-consent-banner fixed z-[400] flex flex-col overflow-y-auto border bg-muted shadow-lg"
+    :class="[
+      useMobileShell
+        ? 'gap-1.5 p-2.5 rounded-card border-[var(--mobile-ledger-border)]'
+        : 'gap-3 p-4 rounded-card border-default sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+      { 'analytics-consent-banner-mobile': useMobileShell, 'analytics-consent-banner-tabs': hasBottomTabs }
+    ]"
     aria-label="Optional analytics preference"
   >
     <div class="min-w-0">
-      <p class="max-w-[65ch] text-sm leading-relaxed text-muted">
-      Help improve All My Days with optional, content-free usage analytics. No advertising, session replay, or automatic page tracking.
-      <NuxtLink to="/privacy" class="font-medium text-primary underline decoration-primary/40 underline-offset-4">Privacy details</NuxtLink>
+      <p class="leading-relaxed text-muted" :class="useMobileShell ? 'text-xs' : 'text-sm'">
+        Help improve All My Days by sharing basic usage data.
       </p>
-      <p v-if="consent.error.value" role="alert" class="mt-2 text-sm text-error">{{ consent.error.value }}</p>
+      <p v-if="consent.error.value" role="alert" class="mt-1 text-xs text-error">{{ consent.error.value }}</p>
     </div>
-    <div class="analytics-consent-actions grid shrink-0 gap-2" :aria-busy="Boolean(choosing) || consent.saving.value">
-      <AppButton size="md" class="min-h-11 justify-center" :disabled="Boolean(choosing) || consent.saving.value" :loading="choosing === 'allowed'" @click="choose('allowed')">Accept</AppButton>
-      <AppButton tone="secondary" size="md" class="min-h-11 justify-center" :disabled="Boolean(choosing) || consent.saving.value" :loading="choosing === 'denied'" @click="choose('denied')">Deny</AppButton>
-      <UButton color="neutral" variant="ghost" size="md" class="min-h-11 justify-center" :disabled="Boolean(choosing) || consent.saving.value || consent.denialPending.value" :loading="choosing === 'deferred'" @click="choose('deferred')">Not now</UButton>
+    <div class="analytics-consent-actions grid shrink-0 gap-1.5" :class="{ 'analytics-consent-actions-mobile': useMobileShell }" :aria-busy="busy">
+      <UButton color="primary" variant="solid" :size="useMobileShell ? 'xs' : 'sm'" class="justify-center" :class="useMobileShell ? '!py-1.5 !text-xs font-semibold' : undefined" :disabled="busy" :loading="choosing === 'allowed'" @click="choose('allowed')">Accept</UButton>
+      <UButton color="error" variant="soft" :size="useMobileShell ? 'xs' : 'sm'" class="justify-center" :class="useMobileShell ? '!py-1.5 !text-xs font-semibold' : undefined" :disabled="busy" :loading="choosing === 'denied'" @click="choose('denied')">Deny</UButton>
+      <UButton color="neutral" variant="outline" :size="useMobileShell ? 'xs' : 'sm'" class="justify-center" :class="useMobileShell ? '!py-1.5 !text-xs font-semibold' : undefined" :disabled="busy || consent.denialPending.value" :loading="choosing === 'deferred'" @click="choose('deferred')">Not now</UButton>
     </div>
   </aside>
 </template>
@@ -63,12 +68,16 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
 <style scoped>
 .analytics-consent-banner {
   --consent-bottom: max(0.75rem, var(--native-safe-area-bottom));
-  inset-inline: max(0.75rem, var(--native-safe-area-left)) max(0.75rem, var(--native-safe-area-right));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - max(1.5rem, calc(var(--native-safe-area-left) + var(--native-safe-area-right))));
   bottom: var(--consent-bottom);
   max-height: calc(100dvh - var(--consent-bottom) - var(--native-safe-area-top) - 0.75rem);
 }
 .analytics-consent-banner-mobile {
-  inset-inline: max(var(--mobile-page-x), var(--native-safe-area-left)) max(var(--mobile-page-x), var(--native-safe-area-right));
+  width: calc(100vw - max(1rem, calc(var(--native-safe-area-left) + var(--native-safe-area-right))));
+  max-width: calc(100vw - max(1rem, calc(var(--native-safe-area-left) + var(--native-safe-area-right))));
 }
 .analytics-consent-banner-tabs {
   --consent-bottom: calc(var(--mobile-tabbar-height) + var(--mobile-tabbar-overhang) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
@@ -77,6 +86,6 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
 }
 @media (min-width: 640px) {
-  .analytics-consent-actions { width: 17rem; }
+  .analytics-consent-actions:not(.analytics-consent-actions-mobile) { width: 17rem; }
 }
 </style>

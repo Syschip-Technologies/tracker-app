@@ -52,14 +52,14 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
   if (props.example) {
     return [[
       { label: 'Chart', icon: 'i-lucide-bar-chart-3', disabled: true },
-      { label: 'Edit', icon: 'i-lucide-pencil', disabled: true },
+      { label: 'Edit', icon: appIcons.edit, disabled: true },
       { label: 'Hide Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
     ]];
   }
   return [
     [
       { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
-      { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) }
+      { label: 'Edit', icon: appIcons.edit, onSelect: () => emit('edit', props.summary.habit.id) }
     ],
     [
       { label: 'Archive', icon: 'i-lucide-archive', disabled: !!props.archiving, onSelect: () => emit('archive', props.summary.habit.id) },

@@ -36,7 +36,7 @@ import {
 import { normalizeCustomerInfo, verifyWebhookSignature, type NormalizedEntitlementSnapshot } from '../server/utils/revenueCat';
 import { getBillingConfig } from '../server/utils/billingConfig';
 import { getAccountBillingStatus } from '../server/utils/entitlements';
-import { calculateNextDueUtc, reminderNotificationDataSchema, validateScheduleTime } from '../lib/domain/reminders';
+import { calculateNextDueUtc, usesReminderQuietHours, reminderNotificationDataSchema, validateScheduleTime } from '../lib/domain/reminders';
 import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '../server/db/repositories/reminderDelivery';
 import { accountExportStream } from '../server/db/repositories/accountExport';
 import { createBillingSession, billingPurchaseFailure } from '../lib/domain/billingClient';
@@ -59,6 +59,17 @@ import { setRuntimeConfigForTesting } from './support/nuxt-imports';
 import { formatBytes, PLAN_LIMITS } from '../lib/domain/billing';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES } from '../lib/domain/media';
+
+// Every account owns one check-in (created with its reminder settings), so tests
+// configure that row rather than creating a second one.
+async function configureSchedule(userId: string, input: Parameters<typeof createReminderSchedule>[1]) {
+  await ensureReminderAccountSettings(userId);
+  const existing = input.kind === 'habit' ? null
+    : (await listReminderSchedules(userId)).find(row => row.kind === input.kind);
+  return existing
+    ? await updateReminderSchedule(userId, existing.id, input)
+    : await createReminderSchedule(userId, input);
+}
 
 async function setup() {
   setRuntimeConfigForTesting({
@@ -191,7 +202,7 @@ test('production migration and reset definitions expose the same billing, media,
     const limits = await client.execute('SELECT plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules FROM billing_plan_limits ORDER BY plan');
     assert.deepEqual(limits.rows, [
       { plan: 'free', max_active_habits: 3, max_story_items: 8, max_storage_bytes: 250000000, max_account_schedules: 1, max_habit_schedules: 0 },
-      { plan: 'pro', max_active_habits: 200, max_story_items: 5000, max_storage_bytes: 10000000000, max_account_schedules: 5, max_habit_schedules: 20 }
+      { plan: 'pro', max_active_habits: 200, max_story_items: 5000, max_storage_bytes: 10000000000, max_account_schedules: 1, max_habit_schedules: 20 }
     ]);
   } finally {
     client.close();
@@ -1017,38 +1028,35 @@ test('downgrade keeps one daily check-in, pauses Pro reminders, and requires exp
   const db = await setup();
   try {
     await grant('u', true);
+    await grant('v', true);
     const habitRecord = await createHabit('u', habit('Exercise'));
-    const checkin = await createReminderSchedule('u', {
+    const daily = await configureSchedule('v', {
       kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
     });
-    const custom = await createReminderSchedule('u', {
-      kind: 'custom', title: 'Call family', time: '18:00', daysOfWeek: [0], timezone: 'UTC', enabled: true
+    // A check-in on selected days is the Pro-only variant; retired custom reminders no longer exist.
+    const weekly = await configureSchedule('u', {
+      kind: 'checkin', time: '18:00', daysOfWeek: [0], timezone: 'UTC', enabled: true
     });
     const habitSchedule = await createReminderSchedule('u', {
       kind: 'habit', habitId: habitRecord.id, time: '08:00', daysOfWeek: [1, 3, 5], timezone: 'UTC', enabled: true
     });
 
     await grant('u', false);
+    await grant('v', false);
     let schedules = await listReminderSchedules('u');
-    assert.deepEqual(
-      schedules.map((schedule) => [schedule.id, schedule.enabled, schedule.pausedDueToDowngrade]),
-      [
-        [checkin.id, true, false],
-        [custom.id, false, true],
-        [habitSchedule.id, false, true]
-      ]
-    );
+    const pausedWeekly = schedules.find(row => row.id === weekly.id)!;
+    assert.equal(pausedWeekly.enabled, false);
+    assert.equal(pausedWeekly.pausedDueToDowngrade, true);
+    assert.equal(schedules.find(row => row.id === habitSchedule.id)!.enabled, true);
+    assert.equal((await listReminderSchedules('v')).find(row => row.id === daily.id)!.enabled, true);
 
     await grant('u', true);
     schedules = await listReminderSchedules('u');
-    assert.equal(schedules.find((schedule) => schedule.id === custom.id)?.enabled, false);
-    const pausedCustom = schedules.find((schedule) => schedule.id === custom.id)!;
-    const enabledCustom = await updateReminderSchedule('u', custom.id, {
-      expectedRevision: pausedCustom.revision,
-      enabled: true
-    });
-    assert.equal(enabledCustom.enabled, true);
-    assert.equal(enabledCustom.pausedDueToDowngrade, false);
+    const paused = schedules.find((schedule) => schedule.id === weekly.id)!;
+    assert.equal(paused.enabled, false);
+    const reenabled = await updateReminderSchedule('u', weekly.id, { expectedRevision: paused.revision, enabled: true });
+    assert.equal(reenabled.enabled, true);
+    assert.equal(reenabled.pausedDueToDowngrade, false);
   } finally { db.close(); }
 });
 
@@ -1700,10 +1708,12 @@ test('new reminder configuration requires explicit consent and cannot bypass Fre
     assert.equal(settings.deliveryOptIn, false);
     assert.equal(settings.timezone, 'Asia/Kolkata');
     const input = { kind: 'checkin' as const, time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' };
-    const schedule = await createReminderSchedule('u', input);
+    // Settings create the account's single check-in disabled; nothing grants delivery implicitly.
+    const schedule = (await listReminderSchedules('u')).find(row => row.kind === 'checkin')!;
     assert.equal(schedule.enabled, false);
     await assert.rejects(createReminderSchedule('u', input), (e: any) => e.statusCode === 409);
-    await assert.rejects(createReminderSchedule('u', { ...input, kind: 'custom', title: 'Custom' }), (e: any) => e.statusCode === 409);
+    await assert.rejects(createReminderSchedule('u', { ...input, kind: 'custom' as any, title: 'Custom' }),
+      (e: any) => [400, 409].includes(e.statusCode));
   } finally { db.close(); }
 });
 
@@ -1788,16 +1798,21 @@ test('timezone primitives choose one repeated occurrence and preserve quiet hour
   assert.equal(first, '2026-11-01T05:30:00.000Z');
   const next = calculateNextDueUtc('01:30', [0], 'America/New_York', new Date('2026-11-01T05:31:00Z'));
   assert.equal(next, '2026-11-08T06:30:00.000Z');
-  assert.equal(validateScheduleTime('07:59').valid, false);
-  assert.equal(validateScheduleTime('08:00').valid, true);
+  // Chosen reminders honor their time; only automatic notifications keep quiet hours.
+  assert.equal(validateScheduleTime('07:59').valid, true);
+  assert.equal(validateScheduleTime('07:59', 'habit').valid, true);
+  assert.equal(validateScheduleTime('7:59').valid, false);
+  assert.equal(validateScheduleTime('23:59', 'custom' as any).valid, false);
+  assert.equal(usesReminderQuietHours('checkin'), false);
+  assert.equal(usesReminderQuietHours('resurfacing'), true);
 });
 
-test('concurrent reminder submissions reserve one account slot; lost sender becomes unknown', async () => {
+test('chosen reminder submissions reserve once each, skip automatic spacing, and a lost sender becomes unknown', async () => {
   const db = await setup();
   try {
     await ensureReminderAccountSettings('u');
     await db.client.execute("UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id='u'");
-    const schedule = await createReminderSchedule('u', {
+    const schedule = await configureSchedule('u', {
       kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
     });
     const now = new Date('2026-09-08T20:00:00.000Z');
@@ -1806,20 +1821,21 @@ test('concurrent reminder submissions reserve one account slot; lost sender beco
         sql: `INSERT INTO reminder_delivery_outbox
           (id, occurrence_key, schedule_id, schedule_revision, user_id, kind, local_day,
            due_utc, expires_at, status, lease_token, lease_expires_at, payload, created_at, updated_at)
-          VALUES (?, ?, ?, 1, 'u', 'checkin', '2026-09-08', ?, ?, 'processing', ?, ?, ?, ?, ?)`,
-        args: [id, id, schedule.id, now.toISOString(), '2026-09-08T20:15:00.000Z', id,
-          '2026-09-08T20:01:00.000Z', JSON.stringify({ scheduleRefs: [{ id: schedule.id, revision: 1 }] }), now.toISOString(), now.toISOString()]
+          VALUES (?, ?, ?, ?, 'u', 'checkin', '2026-09-08', ?, ?, 'processing', ?, ?, ?, ?, ?)`,
+        args: [id, id, schedule.id, schedule.revision, now.toISOString(), '2026-09-08T20:15:00.000Z', id,
+          '2026-09-08T20:01:00.000Z', JSON.stringify({ scheduleRefs: [{ id: schedule.id, revision: schedule.revision }] }), now.toISOString(), now.toISOString()]
       });
     }
     const results = await Promise.all([
       reserveReminderSubmission('first', 'first', now), reserveReminderSubmission('second', 'second', now)
     ]);
-    assert.equal(results.filter(Boolean).length, 1);
-    assert.equal(await reserveReminderSubmission(results[0] ? 'first' : 'second', results[0] ? 'first' : 'second', now), false);
+    // Chosen check-ins are exempt from the automatic-notification spacing slot.
+    assert.deepEqual(results, [true, true]);
+    assert.equal(await reserveReminderSubmission('first', 'first', now), false);
     await recoverUnknownReminderSubmissions(new Date('2026-09-08T20:02:00.000Z'));
     const rows = await db.client.execute("SELECT status FROM reminder_delivery_outbox WHERE submitted_at IS NOT NULL");
-    assert.equal(rows.rows[0]!.status, 'unknown');
-    assert.equal(await reserveReminderSubmission(results[0] ? 'first' : 'second', results[0] ? 'first' : 'second', now), false);
+    assert.deepEqual(rows.rows.map(row => row.status), ['unknown', 'unknown']);
+    assert.equal(await reserveReminderSubmission('second', 'second', now), false);
   } finally { db.close(); }
 });
 
@@ -1830,7 +1846,7 @@ test('production scheduler atomically enqueues and delivers one concurrent occur
   try {
     await ensureReminderAccountSettings('scheduler');
     await db.client.execute("UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id='scheduler'");
-    const schedule = await createReminderSchedule('scheduler', {
+    const schedule = await configureSchedule('scheduler', {
       kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
     });
     const now = new Date('2026-09-08T20:00:00.000Z');
@@ -1869,7 +1885,7 @@ test('production scheduler suppresses content and opt-out before provider submis
         await db.client.execute({ sql: 'INSERT INTO days (user_id,date,summary,color,created_at,updated_at) VALUES (?,?,?,?,?,?)',
           args: [userId, '2026-09-08', 'Already checked in', 'none', now.toISOString(), now.toISOString()] });
       }
-      const schedule = await createReminderSchedule(userId, {
+      const schedule = await configureSchedule(userId, {
         kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
       });
       await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?',
@@ -1897,7 +1913,7 @@ test('production scheduler falls back from invalid tokens and records ambiguous 
     const prepare = async (userId: string, now: Date) => {
       await ensureReminderAccountSettings(userId);
       await db.client.execute({ sql: 'UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id=?', args: [userId] });
-      const schedule = await createReminderSchedule(userId, {
+      const schedule = await configureSchedule(userId, {
         kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
       });
       await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?', args: [now.toISOString(), schedule.id] });
@@ -1943,10 +1959,12 @@ test('legacy reminder migration is atomic, once-only and never grants delivery c
     await Promise.all([ensureReminderAccountSettings('u'), ensureReminderAccountSettings('u')]);
     const settings = await ensureReminderAccountSettings('u');
     assert.equal(settings.deliveryOptIn, false);
+    // Settings own one migrated check-in plus the default memories schedule.
     const schedules = await listReminderSchedules('u');
-    assert.equal(schedules.length, 1);
-    assert.equal(schedules[0]!.enabled, false);
-    assert.equal(schedules[0]!.time, '19:30');
+    assert.deepEqual(schedules.map(row => row.kind).sort(), ['checkin', 'resurfacing']);
+    const checkin = schedules.find(row => row.kind === 'checkin')!;
+    assert.equal(checkin.enabled, false);
+    assert.equal(checkin.time, '19:30');
     assert.equal(settings.timezone, 'Asia/Kolkata');
   } finally { db.close(); }
 });
@@ -1954,7 +1972,7 @@ test('legacy reminder migration is atomic, once-only and never grants delivery c
 test('concurrent schedule edits cannot silently overwrite each other; confirmed timezone recalculates work', async () => {
   const db = await setup();
   try {
-    const schedule = await createReminderSchedule('u', { kind: 'checkin', time: '20:00',
+    const schedule = await configureSchedule('u', { kind: 'checkin', time: '20:00',
       daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' });
     const edits = await Promise.allSettled([
       updateReminderSchedule('u', schedule.id, { time: '19:00' }),
@@ -1962,14 +1980,14 @@ test('concurrent schedule edits cannot silently overwrite each other; confirmed 
     ]);
     assert.equal(edits.filter((edit) => edit.status === 'fulfilled').length, 1);
     await updateReminderAccountSettings('u', { timezone: 'Asia/Kolkata', deliveryOptIn: true });
-    const revised = (await listReminderSchedules('u'))[0]!;
+    const revised = (await listReminderSchedules('u')).find(row => row.id === schedule.id)!;
     assert.equal(revised.timezone, 'Asia/Kolkata');
-    assert.equal(revised.revision, 3);
+    assert.equal(revised.revision, schedule.revision + 2);
     assert.equal(revised.enabled, false);
   } finally { db.close(); }
 });
 
-test('per-habit quota counts enabled schedules, and final enable slot is atomic', async () => {
+test('every retained habit can have one enabled reminder, with no independent paid quota', async () => {
   const db = await setup();
   try {
     await grant('u', true);
@@ -1979,10 +1997,14 @@ test('per-habit quota counts enabled schedules, and final enable slot is atomic'
       schedules.push(await createReminderSchedule('u', { kind: 'habit', habitId: created.id,
         time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: index < 19 }));
     }
+    await grant('u', false);
     const enabled = await Promise.allSettled(schedules.slice(19).map((schedule) =>
       updateReminderSchedule('u', schedule.id, { enabled: true })));
-    assert.equal(enabled.filter((result) => result.status === 'fulfilled').length, 1);
-    assert.equal((await listReminderSchedules('u')).filter((schedule) => schedule.enabled).length, 20);
+    assert.equal(enabled.filter((result) => result.status === 'fulfilled').length, 2);
+    assert.equal((await listReminderSchedules('u')).filter((schedule) => schedule.kind === 'habit' && schedule.enabled).length, 21);
+    const status = await getAccountBillingStatus('u');
+    assert.equal(status.usage.reminderSchedules.habitSchedulesLimit, 21);
+    assert.equal(status.usage.reminderSchedules.habitSchedulesUsed, 21);
   } finally { db.close(); }
 });
 

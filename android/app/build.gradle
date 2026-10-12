@@ -3,12 +3,15 @@ apply plugin: 'com.android.application'
 android {
     namespace = "co.allmydays.app"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId "co.allmydays.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // Enable only after signed-device qualification; OTA cannot change this.
+        buildConfigField "int", "NOTIFICATION_MEDIA_VERSION", project.findProperty('reminderMediaQualified') == 'true' ? "1" : "0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

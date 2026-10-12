@@ -9,5 +9,6 @@ export const appIcons = {
   memory: 'i-lucide-camera',
   event: 'i-lucide-camera',
   media: 'i-lucide-image',
-  more: 'i-lucide-ellipsis-vertical'
+  more: 'i-lucide-ellipsis-vertical',
+  edit: 'i-lucide-square-pen'
 } as const

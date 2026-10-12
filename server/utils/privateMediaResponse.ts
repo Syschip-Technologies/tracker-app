@@ -58,7 +58,10 @@ export async function privateMediaResponse(event: H3Event, input: {
   mediaId: string;
   userId: string;
   attachment: boolean;
+  authorize?: () => Promise<boolean>;
 }) {
+  const isActive = input.authorize ?? (async () => (await getAccountLifecycle(input.userId))?.state === 'active');
+  if (input.authorize && !await isActive()) throw createError({ statusCode: 404, statusMessage: 'Not found' });
   const knownSize = Number.isSafeInteger(input.knownBytes) && Number(input.knownBytes) > 0
     ? Number(input.knownBytes)
     : null;
@@ -110,14 +113,13 @@ export async function privateMediaResponse(event: H3Event, input: {
   });
   if (!result) throw createError({ statusCode: 404, statusMessage: 'Not found' });
   try {
-    if (Date.now() - requestedAt >= RECHECK_MS && (await getAccountLifecycle(input.userId))?.state !== 'active') {
+    if ((input.authorize || Date.now() - requestedAt >= RECHECK_MS) && !await isActive()) {
       throw createError({ statusCode: 410, statusMessage: 'Media access revoked' });
     }
   } catch (error) {
     await new Response(result.body).body?.cancel().catch(() => undefined);
     throw error;
   }
-  const stream = guardPrivateMediaStream(result.body, length,
-    async () => (await getAccountLifecycle(input.userId))?.state === 'active');
+  const stream = guardPrivateMediaStream(result.body, length, isActive);
   return new Response(stream, { status: parsed.partial ? 206 : 200, headers });
 }

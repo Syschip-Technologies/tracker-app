@@ -65,6 +65,7 @@
     "r2:multipart-uploads": "abort-and-delete",
     "supabase:identity-and-sessions": "delete",
     "signed-phone-upload-capabilities": "expire-and-account-gate",
+    "signed-notification-thumbnail-capabilities": "expire-and-account-consent-source-device-gate",
     "client-private-caches-and-drafts": "delete-on-confirmation-or-410"
   }
 }

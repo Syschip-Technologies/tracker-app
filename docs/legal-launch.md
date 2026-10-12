@@ -1,6 +1,6 @@
 # Legal launch plan and factual inventory
 
-Status: internal reference, not a published policy or legal sign-off. Pending decisions and the launch work are in [T0037](../tickets/T0037__legal-launch-pending-decisions.md).
+Status: internal reference, not a published policy or legal sign-off. Pending decisions and the launch work are in [T0040](../tickets/T0040__legal-launch-pending-decisions.md).
 Reviewed: 2026-10-07. Repository findings below do not verify live vendor settings.
 
 ## Confirmed product decisions
@@ -15,7 +15,7 @@ Reviewed: 2026-10-07. Repository findings below do not verify live vendor settin
 
 ## Minimal maintainable setup
 
-Proposed; acceptance pending (T0037).
+Proposed; acceptance pending (T0040).
 
 Keep four short public pages and this internal inventory. No legal SaaS subscription, separate per-platform policies, or general consent-management platform is needed for the current design.
 

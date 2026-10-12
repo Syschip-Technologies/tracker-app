@@ -1,4 +1,6 @@
-# Ticket T0036 — Backup and restore readiness (preview first)
+# Ticket T0037 — Backup and restore readiness (preview first)
+
+Renumbered on 2026-10-12 from T0036 to preserve T0036 for the earlier notification/photo-preview work. Later root tickets advance by one.
 
 Status: Open — ready for implementation.
 Type: api+operations
@@ -9,7 +11,7 @@ Related: T0035 (launch qualification consumes this evidence), T0030 (account-dat
 ## Status
 
 _As of 2026-10-11._
-- **Outcome so far:** Ticket written (Astra-reviewed, `62f44777f`, 2026-10-08) but not started. There is no `docs/backup-recovery.md`, backup script, or workflow on dev, and no T0036 branch exists. The only other "T0036" commits in history are the unrelated w5-T0031 notification-cadence work.
+- **Outcome so far:** Ticket written (Astra-reviewed, `62f44777f`, 2026-10-08, originally numbered T0036) but not started. There is no `docs/backup-recovery.md`, backup script, or workflow on dev, and no implementation branch exists. Historical notification-cadence commits labelled T0036 belong to the separate w5-T0031 follow-up.
 - **Verified evidence:** The ticket commit only. 0 of 9 acceptance boxes are checked. No slot carries this work.
 - **Remaining:** Everything: the store inventory, KV/CACHE classification, D1 export proven with FTS5 and the migrations ledger, the scheduled encrypted backup with a stale alert, a deletion-intent ledger that survives restores, the media protection decision, billing and auth recovery docs, and a timed preview rehearsal. It feeds T0035.
 - **Decisions needed from the human:** The five owner decisions: RPO/RTO targets, retention and legal basis, media recovery choice (copy, delayed deletion, or accepted gap), backup location and key custody (must be off-platform), and Supabase backup tier. Assign a slot.

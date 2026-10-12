@@ -1096,7 +1096,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   try {
     await upsertDay(dateKey, patch);
     clearJournalDetailsDraft();
-    void contextualReminderOffer.checkAfterMeaningfulAction();
+    void contextualReminderOffer.checkAfterMeaningfulAction('journal');
   } catch {
     console.error('[journal] save_failed');
   }
@@ -1106,7 +1106,7 @@ const saveMobileEntry = async (patch: Partial<DayEntry>) => {
   if (!selectedEntry.value || isSelectedEntryExample.value) return;
   await upsertDay(selectedEntry.value, patch);
   clearJournalDetailsDraft();
-  void contextualReminderOffer.checkAfterMeaningfulAction();
+  void contextualReminderOffer.checkAfterMeaningfulAction('journal');
 };
 
 const navigateMobileEntry = async (direction: -1 | 1) => {

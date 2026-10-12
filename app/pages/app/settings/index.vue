@@ -8,6 +8,9 @@ definePageMeta({
 const route = useRoute()
 const user = useSupabaseUser()
 const { displayName } = useUserPreferences()
+const { signOut, signingOut } = useSignOut()
+const signOutConfirmOpen = ref(false)
+useMobileOverlayBack(signOutConfirmOpen, () => { signOutConfirmOpen.value = false })
 
 const destination = (path: string) => route.query.mobileShell === '1'
   ? { path, query: { mobileShell: '1' } }
@@ -19,6 +22,11 @@ const accountName = computed(() => {
   return resolveAccountDisplayName(user.value, 'Your profile')
 })
 const initial = computed(() => accountName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
+
+const confirmSignOut = async () => {
+  await signOut()
+  signOutConfirmOpen.value = false
+}
 </script>
 
 <template>
@@ -47,7 +55,29 @@ const initial = computed(() => accountName.value.trim().charAt(0).toLocaleUpperC
           :to="destination(mobileSettingsSectionPath(item.id))"
         />
       </MobileRowGroup>
+
+      <MobileRowGroup label="Session">
+        <MobileListRow
+          title="Sign out"
+          icon="i-lucide-log-out"
+          icon-style="plain"
+          destructive
+          :disabled="signingOut"
+          :trailing-icon="false"
+          @click="signOutConfirmOpen = true"
+        />
+      </MobileRowGroup>
       </div>
     </MobileScrollSurface>
+    <MobileConfirmDialog
+      v-model:open="signOutConfirmOpen"
+      title="Sign out?"
+      description="You will need to sign in again to access All My Days."
+      confirm-label="Sign out"
+      confirm-icon="i-lucide-log-out"
+      confirm-color="error"
+      :loading="signingOut"
+      @confirm="confirmSignOut"
+    />
   </div>
 </template>

@@ -1,4 +1,6 @@
-# Ticket T0038 — Backend production hardening (2026-10-12 review follow-up)
+# Ticket T0039 — Backend production hardening (2026-10-12 review follow-up)
+
+Renumbered on 2026-10-12 from T0038 after resolving root's duplicate T0036; historical implementation commits retain T0038.
 
 Type: api
 Created: 2026-10-12 11:40

@@ -2,9 +2,9 @@
 
 ## Ownership boundary
 
-Purpose: which account data is exported, excluded or deleted, and in what order. Owners: `docs/account-data-ownership.json` (machine-checked by `tests/account-data.test.ts`; update it with every user-scoped table or storage producer), `server/utils/accountDeletionJobs.ts`, `accountStorageProducers.ts`. Exported content and its shape: [account-export-v5.md](account-export-v5.md).
+Purpose: which account data is exported, excluded or deleted, and in what order. Owners: `docs/account-data-ownership.json` (machine-checked by `tests/account-data.test.ts`; update it with every user-scoped table or storage producer), `server/utils/accountDeletionJobs.ts`, `accountStorageProducers.ts`. Exported content and its shape: [account-export-v8.md](account-export-v8.md) (current; builds on v5–v7). Reminder configuration includes the habit reminder mode and photo-preview choice.
 
-Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. The account's optional-analytics choice is retained under `privacy`; activation measurement/acquisition and contextual-reminder-offer state are operational, excluded from v5 and still deleted with the account. Global policy/runtime tables are neither exported nor deleted.
+Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. The account's optional-analytics choice is retained under `privacy`; activation measurement/acquisition and contextual-reminder-offer state are operational, excluded since v5 and still deleted with the account. Global policy/runtime tables are neither exported nor deleted.
 
 Current-device cleanup uses account-scoped cache/state owners. Offline captures are persisted with an explicit account ID; legacy ownerless or malformed queue entries are quarantined and never replayed into a later account. New temporary Guided Life Setup recordings and generated share files are likewise account-tagged/scoped. Account deletion removes only the selected account's files; legacy ownerless recordings remain subject to the existing bounded stale-file cleanup, and files deliberately saved to Documents/Files are never removed.
 
@@ -36,4 +36,4 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 5. Delete the captured, non-shared RevenueCat customer.
 6. Verify no owned rows, object keys, active work or unresolved provider task remains; only then mark complete.
 
-Export versioning: additive optional fields may be ignored by readers; shape or semantic changes need a new schema version and mapper. The legacy `/api/account/export` (live-paginated v4, including retired plans) and `/api/app-data` are separate contracts, not v5 archives.
+Export versioning: additive optional fields may be ignored by readers; shape or semantic changes need a new schema version and mapper. The legacy `/api/account/export` (live-paginated v4, including retired plans) and `/api/app-data` are separate contracts, not canonical archives.

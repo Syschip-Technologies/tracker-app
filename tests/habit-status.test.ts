@@ -45,7 +45,7 @@ test('unreachable once-daily goals remain missed after partial progress and refr
       const status = classify(h, entries, date)
       assert.equal(status.bucket, 'behind')
       const item = toHomeHabitSummaryItem(h, entries, date, 'Weekly', status)
-      assert.equal(item.statusLabel, 'Goal missed')
+      assert.equal(item.statusLabel, 'Missed')
       assert.equal(item.progressTone, 'error')
       assert.equal(classify(h, structuredClone(entries), date).bucket, 'behind')
     }

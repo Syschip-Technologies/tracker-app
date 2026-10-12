@@ -4,8 +4,10 @@ const ANONYMOUS_CONSENT_KEY = 'all-my-days:analytics-consent:v1'
 const ACCOUNT_DENIAL_PREFIX = 'all-my-days:analytics-account-denied:v1:'
 const PROMPT_DISMISSAL_PREFIX = 'all-my-days:analytics-prompt-dismissed:v1:'
 const PENDING_DEFERRAL_PREFIX = 'all-my-days:analytics-prompt-pending:v1:'
+const PENDING_CHOICE_PREFIX = 'all-my-days:analytics-choice-pending:v1:'
 
 type StoredAnonymousChoice = { state: 'allowed' | 'denied'; decidedAt: string; consumed: boolean }
+type PendingChoice = { userId: string; state: 'allowed' | 'denied'; expectedRevision: number; source: 'account' | 'anonymous' }
 type ConsentResponse = { consent: { state: AnalyticsConsentChoice; revision: number; decidedAt: string | null; deferralCount?: number; source: 'account' | 'anonymous' | null } }
 
 function control() {
@@ -60,6 +62,26 @@ export function useAnalyticsConsent() {
   const operationGeneration = useState<number>('analytics-consent.generation', () => 0)
   const anonymousConsumed = useState<boolean>('analytics-consent.anonymous-consumed', () => false)
   const pendingDenials = useState<string[]>('analytics-consent.pending-denials', () => [])
+  const pendingChoice = useState<PendingChoice | null>('analytics-consent.pending-choice', () => null)
+  const setPendingChoice = (userId: string, choice: PendingChoice | null) => {
+    if (ownerId.value === userId) pendingChoice.value = choice
+    if (!import.meta.client) return
+    try {
+      if (choice) localStorage.setItem(`${PENDING_CHOICE_PREFIX}${userId}`, JSON.stringify(choice))
+      else localStorage.removeItem(`${PENDING_CHOICE_PREFIX}${userId}`)
+    } catch { /* retain the current account's choice in memory */ }
+  }
+  const loadPendingChoice = (userId: string) => {
+    if (pendingChoice.value?.userId === userId) return
+    pendingChoice.value = null
+    if (!import.meta.client) return
+    try {
+      const choice = JSON.parse(localStorage.getItem(`${PENDING_CHOICE_PREFIX}${userId}`) || 'null')
+      if (choice?.userId === userId && ['allowed', 'denied'].includes(choice.state)
+        && ['account', 'anonymous'].includes(choice.source) && Number.isSafeInteger(choice.expectedRevision)
+        && choice.expectedRevision >= 0 && choice.expectedRevision <= 1_000_000) pendingChoice.value = choice
+    } catch { /* optional storage; analytics stays fail-closed */ }
+  }
   const isLocallyDenied = (userId: string) => pendingDenials.value.includes(userId) || hasLocalAccountDenial(userId)
   const rememberDenial = (userId: string, denied: boolean) => {
     pendingDenials.value = pendingDenials.value.filter(id => id !== userId)
@@ -89,6 +111,10 @@ export function useAnalyticsConsent() {
       if (count === null) sessionStorage.removeItem(`${PENDING_DEFERRAL_PREFIX}${userId}`)
       else sessionStorage.setItem(`${PENDING_DEFERRAL_PREFIX}${userId}`, String(count))
     } catch { /* preserve the in-memory uncertain-response fence */ }
+  }
+
+  const dismissPromptForSession = () => {
+    if (ownerId.value) setPromptDismissed(ownerId.value, true)
   }
 
   const endpoint = () => isCapacitorNativeRuntime()
@@ -133,6 +159,7 @@ export function useAnalyticsConsent() {
     const headers = accountHeaders(userId)
     const locallyDenied = isLocallyDenied(userId)
     const previousOwner = ownerId.value
+    const hasConfirmedAccount = previousOwner === userId && accountReady.value
     if (previousOwner && previousOwner !== userId) {
       setPromptDismissed(previousOwner, false)
       setPendingDeferral(previousOwner, null)
@@ -140,6 +167,8 @@ export function useAnalyticsConsent() {
       useAnalyticsAcquisition().clear()
     }
     ownerId.value = userId
+    loadPendingChoice(userId)
+    if (pendingChoice.value?.state === 'denied') rememberDenial(userId, true)
     if (previousOwner !== userId) {
       promptDismissed.value = false
       try { promptDismissed.value = sessionStorage.getItem(`${PROMPT_DISMISSAL_PREFIX}${userId}`) === '1' } catch { /* storage is optional */ }
@@ -149,10 +178,12 @@ export function useAnalyticsConsent() {
         if (Number.isInteger(count) && count >= 1 && count <= 3) pendingDeferral.value = { userId, count }
       } catch { /* storage is optional */ }
     }
-    accountReady.value = false
-    deferralCount.value = 0
+    if (!hasConfirmedAccount) {
+      accountReady.value = false
+      deferralCount.value = 0
+      state.value = 'unknown'
+    }
     saving.value = false
-    state.value = 'unknown'
     loading.value = true
     error.value = null
     control()?.suspend(!previousOwner || previousOwner === userId)
@@ -170,12 +201,30 @@ export function useAnalyticsConsent() {
         setPendingDeferral(userId, null)
       }
       if (response.consent.state !== 'unknown') consumeAnonymousChoice()
+      const queued = pendingChoice.value
+      if (queued?.userId === userId) {
+        setPromptDismissed(userId, true)
+        if (response.consent.state === queued.state) {
+          // Includes a successful write whose response was lost.
+          setPendingChoice(userId, null)
+          rememberDenial(userId, false)
+        } else if (response.consent.revision === queued.expectedRevision) {
+          loading.value = false
+          return await setAccountConsent(queued.state, queued.source)
+        } else if (queued.state === 'allowed') {
+          setPendingChoice(userId, null)
+          error.value = 'Your analytics preference changed elsewhere. Review it before enabling.'
+        } else {
+          // Never let a remote opt-in undo a local privacy choice. Rebase the
+          // denial, but wait for the next sync opportunity rather than loop.
+          setPendingChoice(userId, { ...queued, expectedRevision: response.consent.revision })
+        }
+      }
       if (response.consent.state === 'denied') {
         rememberDenial(userId, false)
         state.value = 'denied'
-      } else if (locallyDenied) {
+      } else if (isLocallyDenied(userId)) {
         state.value = 'denied'
-        error.value = 'Analytics is off on this device, but the account preference still needs to be saved. Retry to finish.'
       } else {
         state.value = response.consent.state
       }
@@ -192,10 +241,13 @@ export function useAnalyticsConsent() {
       return true
     } catch {
       if (expected === operationGeneration.value) {
-        state.value = locallyDenied ? 'denied' : 'unknown'
+        if (!hasConfirmedAccount || state.value === 'allowed') {
+          state.value = isLocallyDenied(userId) ? 'denied' : 'unknown'
+          accountReady.value = false
+        }
         control()?.suspend(true)
-        error.value = locallyDenied
-          ? 'Analytics is off on this device, but the account preference still needs to be saved. Retry to finish.'
+        error.value = locallyDenied || pendingChoice.value?.userId === userId
+          ? null
           : 'Analytics preference could not be refreshed. It remains off.'
       }
       return false
@@ -211,10 +263,15 @@ export function useAnalyticsConsent() {
     const headers = accountHeaders(userId)
     saving.value = true
     error.value = null
+    setPendingChoice(userId, { userId, state: next, expectedRevision: revision.value, source })
+    setPromptDismissed(userId, true)
     if (next === 'denied') {
       rememberDenial(userId, true)
       state.value = 'denied'
       control()?.suspend()
+    } else {
+      state.value = 'unknown'
+      control()?.suspend(true)
     }
     try {
       if (!headers) throw new Error('account_session_unavailable')
@@ -226,6 +283,7 @@ export function useAnalyticsConsent() {
       state.value = response.consent.state
       revision.value = response.consent.revision
       deferralCount.value = response.consent.deferralCount ?? 0
+      setPendingChoice(userId, null)
       consumeAnonymousChoice()
       if (next === 'allowed') {
         rememberDenial(userId, false)
@@ -243,9 +301,19 @@ export function useAnalyticsConsent() {
         if (Number.isSafeInteger(current?.revision) && current.revision >= revision.value) revision.value = current.revision
         control()?.suspend()
         if (next === 'allowed') state.value = isLocallyDenied(userId) ? 'denied' : 'unknown'
-        error.value = next === 'denied'
-          ? 'Analytics is off on this device, but the account preference could not be saved. Retry to finish.'
-          : 'Analytics could not be enabled. Retry when you are online.'
+        const status = Number(failure?.statusCode ?? failure?.status ?? failure?.response?.status ?? 0)
+        if (status === 409 && current?.state === next) {
+          // Reconcile on the next foreground read before activating analytics.
+          error.value = null
+        } else if (status === 409 && next === 'allowed') {
+          setPendingChoice(userId, null)
+          error.value = 'Your analytics preference changed elsewhere. Review it before enabling.'
+        } else if (status >= 400 && status < 500 && ![401, 408, 409, 429].includes(status)) {
+          setPendingChoice(userId, null)
+          error.value = 'Your analytics preference could not be saved. Please try again.'
+        } else {
+          error.value = null
+        }
       }
       return false
     } finally {
@@ -323,7 +391,7 @@ export function useAnalyticsConsent() {
   }
 
   const adoptAnonymousChoiceForSignup = async () => {
-    if (!ownerId.value || state.value !== 'unknown' || revision.value !== 0 || loading.value || anonymousConsumed.value) return false
+    if (!ownerId.value || state.value !== 'unknown' || revision.value !== 0 || loading.value || anonymousConsumed.value || pendingChoice.value) return false
     const userId = ownerId.value
     const choice = readAnonymousChoice()
     if (!choice || choice.consumed) return false
@@ -351,6 +419,7 @@ export function useAnalyticsConsent() {
     setPendingDeferral(ownerId.value!, null)
     consumeAnonymousChoice()
     ownerId.value = null
+    pendingChoice.value = null
     state.value = 'unknown'
     revision.value = 0
     deferralCount.value = 0
@@ -369,8 +438,9 @@ export function useAnalyticsConsent() {
     loading: readonly(loading), saving: readonly(saving), error: readonly(error),
     deferralCount: readonly(deferralCount), accountReady: readonly(accountReady), promptDismissed: readonly(promptDismissed),
     enabled: computed(() => state.value === 'allowed'),
+    pendingChoice: computed(() => pendingChoice.value?.userId === ownerId.value ? pendingChoice.value?.state ?? null : null),
     denialPending: computed(() => Boolean(ownerId.value && state.value === 'denied' && isLocallyDenied(ownerId.value))),
     initializeAnonymous, refreshAccount, setAccountConsent, deferAccountConsent, setAnonymousConsent,
-    adoptAnonymousChoiceForSignup, clearIdentity, pauseForSessionResolution
+    adoptAnonymousChoiceForSignup, clearIdentity, pauseForSessionResolution, dismissPromptForSession
   }
 }

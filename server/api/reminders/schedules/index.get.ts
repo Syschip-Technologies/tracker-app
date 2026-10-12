@@ -8,10 +8,8 @@ export default defineEventHandler(async (event) => {
   const suggestedTimezone = typeof requestedTimezone === 'string' && requestedTimezone.length <= 64
     ? requestedTimezone
     : undefined;
-  const [settings, schedules] = await Promise.all([
-    ensureReminderAccountSettings(userId, suggestedTimezone),
-    listReminderSchedules(userId)
-  ]);
+  const settings = await ensureReminderAccountSettings(userId, suggestedTimezone);
+  const schedules = await listReminderSchedules(userId);
   disableCache(event);
   return { settings, schedules };
 });

@@ -15,11 +15,11 @@ export function useHabitsManager() {
   const archivedHabits = computed(() => (api.items.value || []).filter(h => !!h.archivedAt))
 
   const addHabit = async (habit: any) => {
-    await api.createFromModal(habit)
+    return await api.createFromModal(habit)
   }
 
   const updateHabit = async (habitId: string, modalHabit: any, opts: { applyScope?: 'future'|'history', original?: any } = {}) => {
-    await api.updateHabitFromModal(habitId, modalHabit, opts)
+    return await api.updateHabitFromModal(habitId, modalHabit, opts)
   }
 
   const reorderHabits = async (fromIndex: number, toIndex: number) => {

@@ -1,4 +1,6 @@
-# Ticket T0037 — Legal launch: pending decisions and launch work
+# Ticket T0040 — Legal launch: pending decisions and launch work
+
+Renumbered on 2026-10-12: originally T0037, then T0039 to avoid the mobile/backend collisions; now T0040 after resolving root's duplicate T0036 and advancing subsequent tickets.
 
 Type: ui+api
 Created: 2026-10-11 17:00

@@ -30,6 +30,8 @@ import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
 import { cloneJournalStatusSeries, cloneJournalTags } from '~~/lib/domain/journal';
 import type { StoryCategory } from '~~/lib/domain/story';
 import { cloneStoryCategories } from '~~/lib/domain/story';
+import { readPendingPreferences, remainingPreferencePatch, writePendingPreferences } from '~/utils/pendingPreferenceWrites';
+import { currentAccountClientEpoch } from '~/utils/accountDeletionClient';
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
 const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
@@ -366,13 +368,22 @@ export function useUserPreferences() {
   const isDirty = useState<boolean>('user.preferences.dirty', () => false);
   const pendingServerPush = useState<boolean>('user.preferences.pendingServerPush', () => false);
   const pendingPatch = useState<Partial<UserPreferences>>('user.preferences.pendingPatch', () => ({}));
+  const unsyncedPatch = useState<Partial<UserPreferences>>('user.preferences.unsyncedPatch', () => ({}));
+  const pendingDurable = useState<boolean>('user.preferences.pendingDurable', () => false);
   const pendingWriteCount = useState<number>('user.preferences.pendingWriteCount', () => 0);
   // Monotonic sequence to guard against out-of-order server responses
   const writeSeq = useState<number>('user.preferences.writeSeq', () => 0);
+  const ownerGeneration = useState<number>('user.preferences.ownerGeneration', () => 0);
+  const preferenceOwnerEpoch = () => `${ownerGeneration.value}:${currentAccountClientEpoch()}`;
 
   const mergePendingPatch = (patch: Partial<UserPreferences>) => {
     if (!Object.keys(patch).length) return;
     pendingPatch.value = { ...pendingPatch.value, ...patch };
+    unsyncedPatch.value = { ...unsyncedPatch.value, ...patch };
+    const uid = authUserId.value;
+    if (import.meta.client && uid) {
+      pendingDurable.value = writePendingPreferences(uid, unsyncedPatch.value);
+    }
   };
   const takePendingPatch = () => {
     const patch = pendingPatch.value;
@@ -553,9 +564,9 @@ export function useUserPreferences() {
 
   let fetchPromise: Promise<void> | null = null;
 
-  const performPreferencePush = async (prefs: Partial<UserPreferences>, expectedUserId: string) => {
+  const performPreferencePush = async (prefs: Partial<UserPreferences>, expectedUserId: string, expectedOwnerGeneration: string) => {
     const uid = authUserId.value;
-    if (!uid || uid !== expectedUserId) {
+    if (!uid || uid !== expectedUserId || preferenceOwnerEpoch() !== expectedOwnerGeneration) {
       return false;
     }
     // Capture sequence for this request and mark saving state for the latest write
@@ -566,7 +577,11 @@ export function useUserPreferences() {
         method: 'PUT',
         body: prefs
       });
-      if (authUserId.value !== uid) return true;
+      if (authUserId.value !== uid || preferenceOwnerEpoch() !== expectedOwnerGeneration) return false;
+      pendingPatch.value = remainingPreferencePatch(pendingPatch.value, prefs);
+      unsyncedPatch.value = remainingPreferencePatch(unsyncedPatch.value, prefs);
+      const durable = remainingPreferencePatch(readPendingPreferences(uid), prefs);
+      pendingDurable.value = writePendingPreferences(uid, { ...durable, ...unsyncedPatch.value });
       // Ignore stale/out-of-order responses
       if (seq !== writeSeq.value) {
         // The request still reached the server successfully. A newer write now owns
@@ -589,11 +604,20 @@ export function useUserPreferences() {
       }
       return true;
     } catch (error) {
+      if (authUserId.value !== uid || preferenceOwnerEpoch() !== expectedOwnerGeneration) return false;
       // A newer local value wins when the failed patch and pending patch touch
       // the same field.
-      pendingPatch.value = { ...prefs, ...pendingPatch.value };
-      isDirty.value = true;
-      pendingServerPush.value = true;
+      const status = extractStatusCode(error);
+      const retryable = !status || status >= 500 || status === 408 || status === 429;
+      if (retryable) {
+        pendingPatch.value = { ...prefs, ...pendingPatch.value, ...unsyncedPatch.value };
+      } else {
+        pendingPatch.value = remainingPreferencePatch(pendingPatch.value, prefs);
+        unsyncedPatch.value = remainingPreferencePatch(unsyncedPatch.value, prefs);
+      }
+      isDirty.value = Object.keys(pendingPatch.value).length > 0 || pendingWriteCount.value > 1;
+      pendingServerPush.value = isDirty.value;
+      pendingDurable.value = writePendingPreferences(uid, unsyncedPatch.value);
       console.error('[useUserPreferences] persist_failed');
       captureHandledError(error, {
         feature: 'preferences',
@@ -604,7 +628,7 @@ export function useUserPreferences() {
       return false;
     } finally {
       // Only clear saving if this was the latest write
-      if (seq === writeSeq.value) {
+      if (authUserId.value === uid && preferenceOwnerEpoch() === expectedOwnerGeneration && seq === writeSeq.value) {
         isSaving.value = false;
       }
     }
@@ -614,14 +638,17 @@ export function useUserPreferences() {
   const pushPreferences = (prefs: Partial<UserPreferences>) => {
     const uid = authUserId.value;
     if (!uid) return Promise.resolve(false);
+    const generation = preferenceOwnerEpoch();
+    unsyncedPatch.value = { ...unsyncedPatch.value, ...prefs };
+    pendingDurable.value = writePendingPreferences(uid, unsyncedPatch.value);
     const app = nuxtApp as unknown as Record<string, unknown>;
     const previous = (app[preferenceWriteQueueKey] as Promise<void> | undefined) ?? Promise.resolve();
     pendingWriteCount.value += 1;
     const result = previous
       .catch(() => undefined)
-      .then(() => performPreferencePush(prefs, uid))
+      .then(() => performPreferencePush(prefs, uid, generation))
       .finally(() => {
-        pendingWriteCount.value = Math.max(0, pendingWriteCount.value - 1);
+        if (authUserId.value === uid && preferenceOwnerEpoch() === generation) pendingWriteCount.value = Math.max(0, pendingWriteCount.value - 1);
       });
     app[preferenceWriteQueueKey] = result.then(() => undefined, () => undefined);
     return result;
@@ -647,12 +674,14 @@ export function useUserPreferences() {
     }
 
     isFetching.value = true;
+    const generation = preferenceOwnerEpoch();
     const localSnapshot = import.meta.client ? readLocalCache(uid) : null;
     const localUpdatedAtAtStart = manualUpdatedAt.value;
 
     fetchPromise = (async () => {
       try {
         const response = await appApi.fetchApi<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
+        if (authUserId.value !== uid || preferenceOwnerEpoch() !== generation) return;
 
         // If local state changed while this request was in-flight, never apply the
         // fetched snapshot over the user's latest in-memory preferences.
@@ -756,8 +785,10 @@ export function useUserPreferences() {
           statusCode: extractStatusCode(error)
         })
       } finally {
-        isFetching.value = false;
-        fetchPromise = null;
+        if (authUserId.value === uid && preferenceOwnerEpoch() === generation) {
+          isFetching.value = false;
+          fetchPromise = null;
+        }
       }
     })();
 
@@ -810,6 +841,7 @@ export function useUserPreferences() {
         const loggedOut = !!prevUid && !uid;
 
         if (switchedUsers || loggedOut) {
+          ownerGeneration.value += 1;
           // Reset per-user state so timestamps and dirty flags never leak across logins.
           isApplying.value = true;
           isDirty.value = false;
@@ -818,6 +850,8 @@ export function useUserPreferences() {
           isSaving.value = false;
           writeSeq.value = 0;
           pendingPatch.value = {};
+          unsyncedPatch.value = {};
+          pendingDurable.value = false;
           pendingWriteCount.value = 0;
           manualUpdatedAt.value = null;
           fetchPromise = null;
@@ -831,6 +865,14 @@ export function useUserPreferences() {
         }
 
         if (!uid) return;
+        const durable = readPendingPreferences(uid);
+        if (Object.keys(durable).length) {
+          const cached = readLocalCache(uid);
+          applyPreferences({ ...(cached?.prefs ?? state.value), ...durable }, { updatedAt: cached?.updatedAt ?? null });
+          mergePendingPatch(durable);
+          isDirty.value = true;
+          pendingServerPush.value = true;
+        }
 
         // If we had changes while the user wasn't available,
         // persist the current in-memory state first. This avoids overwriting it
@@ -850,6 +892,7 @@ export function useUserPreferences() {
           applyStorySetupCache(uid);
         }
 
+        if (authUserId.value !== uid) return;
         await loadFromServer();
         await persistDetectedStoryTimeZone();
       },
@@ -889,6 +932,13 @@ export function useUserPreferences() {
       window.removeEventListener('storage', syncFromAnotherTab);
     };
     import.meta.hot?.dispose(removeBrowserSyncListeners);
+    let disposed = false;
+    let removeResume: (() => void) | undefined;
+    void useNativeLifecycle().onResume(retryPendingPreferences).then(remove => {
+      if (disposed) remove();
+      else removeResume = remove;
+    }).catch(() => undefined);
+    import.meta.hot?.dispose(() => { disposed = true; removeResume?.(); });
   }
 
   if (shouldAttachSideEffects) {
@@ -1321,6 +1371,7 @@ export function useUserPreferences() {
     if (!import.meta.client) return false;
     cancelScheduledPersist();
     const uid = authUserId.value;
+    const generation = preferenceOwnerEpoch();
     const stamp = new Date().toISOString();
     manualUpdatedAt.value = stamp;
     if (patch) mergePendingPatch(patch);
@@ -1334,7 +1385,12 @@ export function useUserPreferences() {
     writeLocalCache(uid, state.value, stamp);
     const pending = takePendingPatch();
     if (!Object.keys(pending).length) return true;
-    return await pushPreferences(pending);
+    const saved = await pushPreferences(pending);
+    // Callers may close an editor once the choice is durably accepted locally;
+    // pendingSync distinguishes that from server confirmation.
+    return saved || (authUserId.value === uid && preferenceOwnerEpoch() === generation && pendingDurable.value
+      && Object.keys(pending).every(key => JSON.stringify(unsyncedPatch.value[key as keyof UserPreferences])
+        === JSON.stringify(pending[key as keyof UserPreferences])));
   };
 
   // removed setNeutralColor
@@ -1397,6 +1453,7 @@ export function useUserPreferences() {
     applying: computed(() => isApplying.value),
     loading: computed(() => isFetching.value),
     saving: computed(() => isSaving.value),
+    pendingSync: computed(() => Object.keys(unsyncedPatch.value).length > 0),
     lastSyncedAt: computed(() => manualUpdatedAt.value),
     refresh: loadFromServer,
     persistNow,

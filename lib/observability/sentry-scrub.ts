@@ -71,6 +71,7 @@ export function sentryRouteTemplate(value?: string | null) {
     return asset ? `/_nuxt/${asset.slice(0, 120)}` : '/_nuxt/[asset]'
   }
   if (/^\/u\/[^/]+/.test(pathname)) return '/u/[capability]'
+  if (pathname.startsWith('/api/notifications/preview/')) return '/api/notifications/preview/[capability]'
   if (/^\/api\/media\/upload-session\/[^/]+/.test(pathname)) {
     pathname = pathname.replace(/^\/api\/media\/upload-session\/[^/]+/, '/api/media/upload-session/[capability]')
   }
