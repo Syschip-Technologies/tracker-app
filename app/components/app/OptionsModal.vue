@@ -915,7 +915,7 @@ const openAccountData = (view: AccountDataView) => {
                                     color="error"
                                     variant="ghost"
                                     size="xs"
-                                    icon="i-lucide-x"
+                                    icon="i-lucide-trash-2"
                                     aria-label="Delete option"
                                     :disabled="statusGroupDraft.options.length <= 2"
                                     @click="deleteDraftStatusOption(series.id, option.id)"

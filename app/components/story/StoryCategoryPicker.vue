@@ -253,7 +253,7 @@ function handleOpenChange(value: boolean) {
                 size="xs"
                 color="error"
                 variant="ghost"
-                icon="i-lucide-x"
+                icon="i-lucide-trash-2"
                 aria-label="Delete category"
                 @click="removeCategory(category.id)"
               />

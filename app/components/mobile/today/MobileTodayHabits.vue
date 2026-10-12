@@ -376,11 +376,11 @@ const openHabit = (habitId: string) => {
           Add habit
         </AppButton>
         <UButton
-          color="error"
-          variant="soft"
+          color="neutral"
+          variant="ghost"
           square
           icon="i-lucide-x"
-          class="mobile-icon-button mobile-icon-button--close shrink-0"
+          class="mobile-icon-button mobile-icon-button--plain shrink-0"
           aria-label="Dismiss habits prompt"
           @click="emit('dismissEmpty')"
         />

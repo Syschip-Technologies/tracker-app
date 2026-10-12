@@ -37,7 +37,7 @@ Same role, same treatment. Tokens live in `main.css` `@theme`; `lint` warns on h
 | Meta / caption / counter | `text-xs text-muted` / `text-caption` / `text-micro` | 12.5px row description / `text-caption` / `text-micro` |
 | Form | label `text-sm font-medium text-highlighted`, helper `text-xs text-muted`, error `text-xs text-error`; `USelect` | `MobileSettingsField`; inputs ≥16px |
 | Actions | `AppButton` tones (primary, secondary, danger); `UButton` only for ghost/icon controls | footer primary: block solid `min-h-11 rounded-full` in `.mobile-surface-footer` |
-| Close X | modal `close` slot (error, unfilled via `web-close-x`) | `.mobile-icon-button--close`, right side of the header |
+| Close X (X glyph only closes/dismisses; deletes use trash) | modal `close` slot or `web-close-x`: error, never filled, including on hover | modal/sheet/surface close: `.mobile-icon-button--close`, right side of the header; in-card dismiss: `--plain` (no fill) |
 | Destructive | confirm `max-w-sm`: secondary + danger with trash icon | `MobileConfirmDialog`; row delete `.mobile-icon-button--danger` + trash |
 | Card | `rounded-card` (≈2.4px web, 13px in the mobile shell), `border-default/60`; skeletons use the real shape | `rounded-card` + `--mobile-ledger-shadow`, gutter `--mobile-page-x` |
 | States | dashed empty box, `UAlert` for page errors | `MobileEmptyState`, `MobileErrorState`, `USkeleton` |
@@ -68,7 +68,7 @@ Web (`app/components/...`):
 Mobile (`app/components/mobile/...`; preview any route with `?mobileShell=1`):
 - Frame/tabs: `MobileAppShell.vue`, `MobileBottomTabs.vue` · Root tab headers: `.mobile-root-tab-header` (60px) · Secondary headers: `MobileFullscreenHeader.vue`, `.mobile-secondary-header*`
 - Surfaces: `MobileFullscreenSurface.vue`, `MobileFullscreenModal.vue`, `MobileBottomSheet.vue`, `MobileScrollSurface.vue`, `MobileLedgerCard.vue` (`--mobile-ledger-*`), `.mobile-surface-footer`
-- Controls: `MobileSegmentedControl.vue`, `.mobile-icon-button*` (28px, 38px in root headers; `--close`, `--danger`), `.mobile-date-chevron-button` (always ghost), `.mobile-vertical-chevron-button`, `MobileListRow.vue`/`MobileActionRow.vue`, `MobileConfirmDialog.vue`, `useMobileListReorder.ts`, gutters `--mobile-page-x`
+- Controls: `MobileSegmentedControl.vue`, `.mobile-icon-button*` (28px, 38px in root headers; `--close`, `--plain`, `--danger`), `.mobile-date-chevron-button` (always ghost), `.mobile-vertical-chevron-button`, `MobileListRow.vue`/`MobileActionRow.vue`, `MobileConfirmDialog.vue`, `useMobileListReorder.ts`, gutters `--mobile-page-x`
 - Today: `today/MobileTodayJournal.vue`, `MobileTodayHabits.vue`, `MobileTodayStory.vue`, `MobileTodayResurfacing.vue` (canonical compact versions; align related sheets with them)
 - Journal: `journal/MobileJournalView.vue`, `MobileJournalEntryModal.vue`, `MobileJournalPickerSheets.vue`; flow in `app/pages/app/journal.vue`
 - Habits: `habits/MobileHabitRow.vue`, `MobileHabitDetail.vue`, `MobileHabitCreateFlow.vue`, `MobileHabitsManager.vue`

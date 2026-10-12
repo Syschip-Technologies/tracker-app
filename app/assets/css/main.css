@@ -991,7 +991,13 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 
 /* Disclosure-sized glyph on the standard 28px control. */
 .mobile-icon-button--small :is(svg, .iconify) { width: 13px; height: 13px; }
-/* Destructive row actions (delete/remove); dismiss uses --close. */
+/* In-card dismiss (prompts, resurfacing, inline errors): no fill, like the card's other actions.
+   The red --close pill is reserved for closing modals, sheets and fullscreen surfaces. */
+.mobile-icon-button--plain {
+  background: transparent !important;
+  color: var(--mobile-ledger-text) !important;
+}
+/* Destructive row actions (delete/remove). */
 .mobile-icon-button--danger {
   background: color-mix(in srgb, var(--ui-error) 12%, var(--mobile-ledger-card)) !important;
   color: var(--ui-error) !important;
