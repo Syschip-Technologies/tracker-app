@@ -142,18 +142,21 @@ const ledgerKey = (payment: Pick<LedgerPayment, 'kind' | 'providerPaymentId'>) =
 export async function commitWebSync(row: WebSubscriptionRow, leaseToken: string, result: LedgerResult) {
   const now = nowIso();
   const next = row.revision + 1;
-  const guard = `EXISTS (SELECT 1 FROM billing_web_subscriptions WHERE id=? AND revision=?)`;
+  // A unique commit token (left in sync_lease_token with no expiry) fences every statement of this
+  // batch: a stale worker whose first UPDATE fails can never satisfy a later guard.
+  const commitToken = `commit:${crypto.randomUUID()}`;
+  const guard = `EXISTS (SELECT 1 FROM billing_web_subscriptions WHERE id=? AND revision=? AND sync_lease_token=?)`;
   const patch = result.patch;
   const statements: D1BatchStatement[] = [{
     sql: `UPDATE billing_web_subscriptions SET state=?, auto_renew=?, mandate_status=?, first_charge_at=?, paid_through_at=?,
       grace_ends_at=?, retries_in_cycle=?, last_retry_at=?, rc_status=?, rc_gives_access=?, rc_auto_renew=?, rc_period_starts_at=?,
       rc_period_ends_at=?, rc_updated_at=?, next_sync_at=?, instrument_country=COALESCE(?, instrument_country),
-      revision=?, sync_lease_token=NULL, sync_lease_expires_at=NULL, updated_at=?
+      revision=?, sync_lease_token=?, sync_lease_expires_at=NULL, updated_at=?
       WHERE id=? AND revision=? AND sync_lease_token=?`,
     params: [patch.state, patch.autoRenew, patch.mandateStatus ?? null, patch.firstChargeAt ?? null, patch.paidThroughAt ?? null,
       patch.graceEndsAt ?? null, patch.retriesInCycle ?? 0, patch.lastRetryAt ?? null, patch.rcStatus ?? null,
       patch.rcGivesAccess ?? null, patch.rcAutoRenew ?? null, patch.rcPeriodStartsAt ?? null, patch.rcPeriodEndsAt ?? null,
-      patch.rcUpdatedAt ?? null, patch.nextSyncAt, patch.instrumentCountry ?? null, next, now, row.id, row.revision, leaseToken]
+      patch.rcUpdatedAt ?? null, patch.nextSyncAt, patch.instrumentCountry ?? null, next, commitToken, now, row.id, row.revision, leaseToken]
   }];
   for (const payment of result.payments) {
     statements.push({
@@ -169,7 +172,7 @@ export async function commitWebSync(row: WebSubscriptionRow, leaseToken: string,
           updated_at=excluded.updated_at`,
       params: [crypto.randomUUID(), row.id, row.userId, row.environment, row.provider, payment.providerPaymentId, payment.kind,
         payment.status, payment.amountMinor, payment.currency, payment.processedAt, payment.scheduleAt, payment.coversFrom,
-        payment.coversUntil, payment.rcPosted, now, now, row.id, next]
+        payment.coversUntil, payment.rcPosted, now, now, row.id, next, commitToken]
     });
   }
   result.commands.forEach((command: RcCommand, index) => {
@@ -179,13 +182,13 @@ export async function commitWebSync(row: WebSubscriptionRow, leaseToken: string,
         SELECT ?,?,?,COALESCE((SELECT MAX(sequence) FROM billing_rc_outbox WHERE subscription_id=?),0)+1,?,?,?,'pending',0,?,?,?
         WHERE ${guard}`,
       params: [crypto.randomUUID(), row.id, row.environment, row.id, command.priority, command.kind,
-        JSON.stringify({ payload: command.payload, paymentKeys: command.paymentKeys, order: index }), now, now, now, row.id, next]
+        JSON.stringify({ payload: command.payload, paymentKeys: command.paymentKeys, order: index }), now, now, now, row.id, next, commitToken]
     });
   });
   await executeD1Batch(statements);
-  const after = await getDb().select({ revision: billingWebSubscriptions.revision }).from(billingWebSubscriptions)
+  const after = await getDb().select({ token: billingWebSubscriptions.syncLeaseToken }).from(billingWebSubscriptions)
     .where(eq(billingWebSubscriptions.id, row.id)).get();
-  return after?.revision === next;
+  return after?.token === commitToken;
 }
 
 export type RcCommandRow = typeof billingRcOutbox.$inferSelect;

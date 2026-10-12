@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { BillingCadence } from '~~/lib/domain/billing';
 import type { BillingConfig, WebCurrency } from '~~/server/utils/billingConfig';
 import { mandateFromCashfreeStatus, type PaymentStatus, type ProviderPayment, type ProviderSnapshot } from '../webLedger';
-import { addCadence, minorToMajor } from '../webCatalog';
+import { minorToMajor } from '../webCatalog';
 
 /** Cashfree Subscriptions adapter: HTTP, signatures and status mapping only. Nothing outside
  * this file knows Cashfree field names. A second provider is a sibling file with the same shape. */
@@ -67,31 +67,28 @@ export interface CreateCheckoutInput {
   now: Date;
 }
 
-/** Hosted checkout. The authorisation charge is the first period's full price (not refunded) and
- * the first scheduled charge falls one period later, so the subscriber pays and gets access
- * immediately. The mandate maximum equals the price (owner decision). */
+/** Hosted checkout for an ON_DEMAND mandate. The authorisation charge is the first period's full
+ * price (not refunded), so the subscriber pays once and gets access immediately; AMD raises each
+ * renewal (Cashfree's periodic first charge must fall within 14 days, which cannot express "first
+ * charge one period after a paid authorisation"). The mandate maximum equals the price. */
 export async function createCheckout(config: CashfreeConfig, input: CreateCheckoutInput) {
   const amount = minorToMajor(input.amountMinor);
-  const firstCharge = new Date(addCadence(input.now.toISOString(), input.cadence));
   const result = await request<Record<string, any>>(config, 'POST', '/subscriptions', {
     subscription_id: input.subscriptionId,
     customer_details: { customer_email: input.email, customer_phone: input.phone },
     plan_details: {
       plan_name: `All My Days Pro ${input.cadence}`,
-      plan_type: 'PERIODIC',
+      plan_type: 'ON_DEMAND',
       plan_currency: input.currency,
-      plan_amount: amount,
       plan_max_amount: amount,
-      plan_intervals: 1,
-      plan_interval_type: input.cadence === 'annual' ? 'YEAR' : 'MONTH'
+      plan_note: input.cadence === 'annual' ? 'Billed yearly' : 'Billed monthly'
     },
     authorization_details: {
       authorization_amount: amount,
       authorization_amount_refund: false,
       payment_methods: input.currency === 'INR' ? ['upi', 'card'] : ['card']
     },
-    subscription_meta: { return_url: input.returnUrl, notification_channel: ['EMAIL', 'SMS'] },
-    subscription_first_charge_time: firstCharge.toISOString().replace(/\.\d{3}Z$/, 'Z')
+    subscription_meta: { return_url: input.returnUrl, notification_channel: ['EMAIL', 'SMS'] }
   }, input.subscriptionId);
   const sessionId = typeof result?.subscription_session_id === 'string' ? result.subscription_session_id : '';
   if (!sessionId) throw new CashfreeError('cashfree_missing_session', true);
@@ -120,7 +117,8 @@ export function normalizePayments(raw: unknown, currency: string): ProviderPayme
   return list.flatMap((item: Record<string, any>) => {
     const type = String(item?.payment_type || '').toUpperCase();
     if (type !== 'AUTH' && type !== 'CHARGE') return [];
-    const id = String(item?.cf_payment_id ?? item?.payment_id ?? '');
+    // The merchant payment_id: ours for renewals (deterministic), Cashfree's for the authorisation.
+    const id = String(item?.payment_id ?? item?.cf_payment_id ?? '');
     if (!id) return [];
     const amount = Number(item?.payment_amount);
     return [{
@@ -169,9 +167,23 @@ export async function cancelMandate(config: CashfreeConfig, subscriptionId: stri
   }
 }
 
-export async function retryPayment(config: CashfreeConfig, subscriptionId: string, providerPaymentId: string, attempt: number) {
-  await request(config, 'POST', `/subscriptions/${encodeURIComponent(subscriptionId)}/payments/${encodeURIComponent(providerPaymentId)}/manage`,
-    { subscription_id: subscriptionId, payment_id: providerPaymentId, action: 'RETRY' }, `retry-${providerPaymentId}-${attempt}`);
+/** Raises one renewal/retry charge for an ON_DEMAND mandate. `paymentId` is deterministic per
+ * cycle, so a repeated request is treated as already raised. Cashfree sends the pre-debit notice. */
+export async function raiseCharge(config: CashfreeConfig, input: { subscriptionId: string; paymentId: string; amountMinor: number; scheduleDate: string }) {
+  try {
+    await request(config, 'POST', '/subscriptions/pay', {
+      subscription_id: input.subscriptionId,
+      payment_id: input.paymentId,
+      payment_type: 'CHARGE',
+      payment_amount: minorToMajor(input.amountMinor),
+      payment_schedule_date: `${input.scheduleDate}T09:00:00+05:30`,
+      payment_remarks: 'All My Days Pro renewal'
+    }, input.paymentId);
+  } catch (error) {
+    // A duplicate payment_id means this charge already exists; the snapshot shows its status.
+    if (error instanceof CashfreeError && (error.status === 409 || /duplicate|already/i.test(error.code))) return;
+    throw error;
+  }
 }
 
 export async function refundPayment(config: CashfreeConfig, input: { subscriptionId: string; providerPaymentId: string; refundId: string; amountMinor: number; note: string }) {

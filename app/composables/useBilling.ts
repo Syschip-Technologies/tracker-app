@@ -4,6 +4,7 @@ import { getCapacitorNativePlatform, isCapacitorNativeRuntime } from '~~/app/uti
 import { createBillingSdk, type PurchaseChannel } from '~~/app/utils/billingSdk';
 import { createBillingSession, billingPurchaseFailure, type BillingOffer } from '~~/lib/domain/billingClient';
 import type { BillingStatusResponse, BillingCadence } from '~~/lib/domain/billing';
+import type { WebCurrencyCode, WebOffersResponse, WebSubscriptionSummary } from '~~/lib/domain/webBilling';
 
 type BillingStatusRequest = { forceRefresh: boolean; pending: boolean; promise: Promise<BillingStatusResponse> };
 type BillingRuntime = {
@@ -31,6 +32,10 @@ export function useBilling() {
   const pendingPurchase = useState('billing_pending_purchase', () => false);
   const error = useState<string | null>('billing_error', () => null);
   const offers = useState<BillingOffer[]>('billing_offers', () => []);
+  const webOffers = useState<WebOffersResponse | null>('billing_web_offers', () => null);
+  const webCurrency = useState<WebCurrencyCode | null>('billing_web_currency', () => null);
+  const webDetails = useState<{ billingState: string | null; phone: string }>('billing_web_details', () => ({ billingState: null, phone: '' }));
+  const webSubscription = useState<WebSubscriptionSummary | null>('billing_web_subscription', () => null);
   const channel: PurchaseChannel = isCapacitorNativeRuntime()
     ? getCapacitorNativePlatform() === 'ios' ? 'apple' : 'google' : 'web';
   const isPro = computed(() => Boolean(status.value?.isPro));
@@ -47,6 +52,10 @@ export function useBilling() {
     runtime.statusRequest = undefined;
     status.value = null;
     offers.value = [];
+    webOffers.value = null;
+    webCurrency.value = null;
+    webDetails.value = { billingState: null, phone: '' };
+    webSubscription.value = null;
     isLoading.value = false;
     isPurchasing.value = false;
     isRestoring.value = false;
@@ -138,6 +147,50 @@ export function useBilling() {
     return customer;
   }
 
+  function formatWebPrice(amountMinor: number, currency: string) {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: currency === 'INR' ? 0 : 2 })
+      .format(amountMinor / 100);
+  }
+
+  function applyWebCurrency(currency: WebCurrencyCode) {
+    webCurrency.value = currency;
+    offers.value = (webOffers.value?.offers ?? []).filter(offer => offer.currency === currency).map(offer => ({
+      cadence: offer.cadence, productId: `web_${offer.cadence}`, offeringId: 'web', currency,
+      price: formatWebPrice(offer.amountMinor, currency), amount: offer.amountMinor / 100, trial: null
+    }));
+  }
+
+  async function loadWebSubscription() {
+    if (channel !== 'web') return null;
+    const current = guard();
+    const result = await api.fetchApi<{ subscription: WebSubscriptionSummary | null }>('/api/billing/web/subscription');
+    current();
+    webSubscription.value = result.subscription;
+    return result.subscription;
+  }
+
+  async function cancelWebSubscription() {
+    const current = guard();
+    error.value = null;
+    try {
+      await api.fetchApi('/api/billing/web/cancel', { method: 'POST' });
+      current();
+      await Promise.all([loadWebSubscription(), fetchStatus(true).catch(() => undefined)]);
+    } catch (cause) {
+      current();
+      error.value = (cause as { data?: { statusMessage?: string } })?.data?.statusMessage
+        ?? 'Renewal could not be stopped. Check your connection and try again.';
+    }
+  }
+
+  /** After Cashfree's hosted checkout returns: poll verified status without allowing a second charge. */
+  async function confirmWebReturn() {
+    if (!import.meta.client || channel !== 'web') return;
+    const current = guard();
+    await reconcilePurchase(current).catch(() => undefined);
+    await loadWebSubscription().catch(() => undefined);
+  }
+
   async function loadOffers() {
     if (!import.meta.client || busy.value) return;
     const current = guard();
@@ -149,6 +202,12 @@ export function useBilling() {
         const latest = await fetchStatus();
         current();
         if (!latest.purchaseChannels[channel].enabled) throw new Error('Subscriptions are not available on this platform yet. Your history remains available.');
+        if (channel === 'web') {
+          webOffers.value = await api.fetchApi<WebOffersResponse>('/api/billing/web/offers');
+          current();
+          applyWebCurrency(webCurrency.value ?? webOffers.value.suggestedCurrency);
+          return offers.value;
+        }
         const customer = await configureSdk(current);
         const loaded = await runtime.sdk.loadOffers(customer.products[channel], { hasUsedTrial: customer.hasUsedTrial });
         current();
@@ -193,6 +252,7 @@ export function useBilling() {
     try {
       return await runtime.session.serial(async () => {
         current();
+        if (channel === 'web') return await transactWeb(current, cadence, () => { submitted = true; });
         await configureSdk(current);
         current();
         if (cadence) {
@@ -218,6 +278,14 @@ export function useBilling() {
       });
     } catch (cause) {
       current();
+      if (channel === 'web') {
+        // Nothing is charged before Cashfree's page opens; a failed start is safe to retry.
+        pendingPurchase.value = false;
+        error.value = (cause as { data?: { statusMessage?: string } })?.data?.statusMessage
+          ?? (cause instanceof Error ? cause.message : 'Checkout could not start. Try again.');
+        analytics.capture('purchase_failed', { platform: channel, cadence: cadence ?? null, reason: 'failed' });
+        return null;
+      }
       const kind = billingPurchaseFailure(cause);
       if (kind === 'cancelled') { pendingPurchase.value = false; return null; }
       if (kind === 'pending') {
@@ -236,6 +304,37 @@ export function useBilling() {
     } finally {
       try { current(); loading.value = false; } catch { /* old account */ }
     }
+  }
+
+  async function transactWeb(current: () => void, cadence: BillingCadence | undefined, markSubmitted: () => void) {
+    if (!cadence) {
+      const restored = await fetchStatus(true);
+      current();
+      if (!restored.isPro) error.value = 'No active purchase is verified for this account yet. If you just paid, wait a minute and refresh; do not pay again.';
+      return restored;
+    }
+    const latest = await fetchStatus(true);
+    current();
+    if (latest.accessStatus !== 'confirmed_free') return latest;
+    const currency = webCurrency.value ?? 'USD';
+    const suggested = webOffers.value?.suggestedCountry ?? null;
+    const offer = offers.value.find((item) => item.cadence === cadence);
+    analytics.capture('purchase_started', { platform: channel, cadence, product_id: offer?.productId, offering_id: 'web', eligible_trial: false });
+    const checkout = await api.fetchApi<{ sessionId: string; mode: 'sandbox' | 'production' }>('/api/billing/web/checkout', {
+      method: 'POST',
+      body: {
+        cadence, currency,
+        billingCountry: currency === 'INR' ? 'IN' : suggested && suggested !== 'IN' ? suggested : 'ZZ',
+        billingState: currency === 'INR' ? webDetails.value.billingState : null,
+        phone: webDetails.value.phone.trim() || null
+      }
+    });
+    current();
+    markSubmitted();
+    pendingPurchase.value = true;
+    const { openCashfreeSubscriptionCheckout } = await import('~~/app/utils/cashfreeCheckout');
+    await openCashfreeSubscriptionCheckout(checkout.sessionId, checkout.mode);
+    return null;
   }
 
   async function manageSubscription(source: PurchaseChannel) {
@@ -260,5 +359,6 @@ export function useBilling() {
   return { status, isLoading, isPurchasing, isRestoring, isCatalogLoading, pendingPurchase, error, offers, canPurchase, channel,
     isPro, usage: computed(() => status.value?.usage ?? null), capabilities: computed(() => status.value?.capabilities ?? null),
     fetchStatus, loadOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
-    restorePurchases: () => transact(), manageSubscription, resetBillingState };
+    restorePurchases: () => transact(), manageSubscription, resetBillingState,
+    webOffers, webCurrency, webDetails, webSubscription, applyWebCurrency, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
 }
