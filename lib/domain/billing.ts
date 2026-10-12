@@ -59,9 +59,8 @@ export const PLAN_LIMITS = {
     maxStoryItems: 8,
     maxStorageBytes: 250_000_000, // 250 MB
     maxAccountSchedules: 1,
-    maxHabitSchedules: 0,
-    allowCustomSchedules: false,
-    allowHabitSchedules: false,
+    maxHabitSchedules: 3, // one per habit; retained habits remain eligible after downgrade
+    allowHabitSchedules: true,
     maxDailyResurfacingNotifications: 1,
     maxWeeklyResurfacingNotifications: 3
   },
@@ -69,9 +68,8 @@ export const PLAN_LIMITS = {
     maxActiveHabits: 200, // safety cap
     maxStoryItems: 5_000, // safety cap
     maxStorageBytes: 20_000_000_000, // 20 GB (decimal, including originals and previews)
-    maxAccountSchedules: 5,
-    maxHabitSchedules: 20,
-    allowCustomSchedules: true,
+    maxAccountSchedules: 1,
+    maxHabitSchedules: 200, // follows the active-habit safety cap, not a separate quota
     allowHabitSchedules: true,
     maxDailyResurfacingNotifications: 1,
     maxWeeklyResurfacingNotifications: 3

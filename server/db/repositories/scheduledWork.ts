@@ -38,7 +38,7 @@ export async function getScheduledWork(config: BillingConfig, now = new Date(), 
         AND NOT EXISTS (SELECT 1 FROM account_lifecycle lifecycle
           WHERE lifecycle.user_id=retention_activity_intents.user_id AND lifecycle.state!='active'))`,
     reminders: config.reminders.enabled ? sql<number>`
-      EXISTS (SELECT 1 FROM reminder_schedules WHERE enabled=1 AND next_due_utc<=${timestamp})
+      EXISTS (SELECT 1 FROM reminder_schedules WHERE kind IN ('checkin','habit','resurfacing') AND enabled=1 AND next_due_utc<=${timestamp})
       OR EXISTS (SELECT 1 FROM retention_activity_state WHERE next_due_utc<=${timestamp})
       OR EXISTS (SELECT 1 FROM reminder_delivery_outbox WHERE status='pending'
         AND next_attempt_at<=${timestamp})

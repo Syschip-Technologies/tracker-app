@@ -398,7 +398,9 @@ export default defineNuxtConfig({
       privateKey: process.env.FCM_PRIVATE_KEY || ''
     },
     reminders: {
-      enabled: process.env.NUXT_REMINDERS_ENABLED === 'true'
+      enabled: process.env.NUXT_REMINDERS_ENABLED === 'true',
+      richMediaEnabled: process.env.NUXT_REMINDERS_RICH_MEDIA_ENABLED === 'true',
+      mediaSigningSecret: process.env.REMINDER_MEDIA_SIGNING_SECRET || ''
     },
     accountData: {
       ...ACCOUNT_DATA_RUNTIME_DEFAULTS,

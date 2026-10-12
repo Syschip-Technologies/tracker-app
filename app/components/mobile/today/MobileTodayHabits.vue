@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { appIcons } from '~/utils/appIcons'
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home'
 import { HABIT_STATUS_LABELS } from '~~/lib/domain/homeHabits'
 import { getHabitResolutionTiming, MOBILE_HABIT_PROGRESS_FILL_MS, MOBILE_HABIT_RESOLUTION_MOVE_MS, type HabitResolutionMotion } from '~/types/habitMotion'
@@ -178,8 +177,11 @@ const chooseFilter = async (filter: Filter) => {
     return
   }
 
+  const emptyState = nextPanel.querySelector<HTMLElement>('.mobile-today-habits-empty-state')
   const content = nextPanel.firstElementChild as HTMLElement | null
-  const targetHeight = Math.ceil(content?.getBoundingClientRect().height ?? nextPanel.scrollHeight)
+  const targetHeight = emptyState
+    ? Math.ceil(emptyState.getBoundingClientRect().bottom - nextPanel.getBoundingClientRect().top)
+    : Math.ceil(content?.getBoundingClientRect().height ?? nextPanel.scrollHeight)
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   if (transitionToken !== filterTransitionToken) return
   animatedPanelHeight.value = targetHeight
@@ -286,7 +288,7 @@ const openHabit = (habitId: string) => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" :icon="appIcons.habits" context="today" class="home-dashboard-card mobile-today-habits-card">
+  <MobileLedgerCard label="Habits" context="today" class="home-dashboard-card mobile-today-habits-card">
     <template #action>
       <NuxtLink
         :to="habitsDestination"
@@ -333,7 +335,8 @@ const openHabit = (habitId: string) => {
           name="mobile-habit-list"
           :css="!isSwitchingFilter"
           tag="div"
-          class="mobile-today-habits-grid grid grid-cols-2 gap-1.5 px-2 pb-2 pt-2.5"
+          class="mobile-today-habits-grid grid grid-cols-2 gap-1.5"
+          :class="visibleItems.length ? 'px-2 pb-2 pt-2.5' : undefined"
           :style="{ '--habit-resolution-move-duration': `${MOBILE_HABIT_RESOLUTION_MOVE_MS}ms` }"
           :data-direct="!props.showStatusFilters"
         >
@@ -355,7 +358,7 @@ const openHabit = (habitId: string) => {
           />
         </TransitionGroup>
 
-        <div v-if="!visibleItems.length" class="flex min-h-[70px] items-center justify-center gap-2 text-sm text-[var(--mobile-ledger-muted)]">
+        <div v-if="!visibleItems.length" class="mobile-today-habits-empty-state flex min-h-[70px] items-center justify-center gap-2 text-sm text-[var(--mobile-ledger-muted)]">
           <UIcon name="i-lucide-circle-dashed" class="size-5" aria-hidden="true" />
           <span>No habits in {{ activeConfig.label.toLowerCase() }}.</span>
         </div>

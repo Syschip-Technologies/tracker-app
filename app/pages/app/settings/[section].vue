@@ -55,10 +55,8 @@ const { commit } = useSettingsPersistence()
 const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
 const user = useSupabaseUser()
-const { signOut, signingOut } = useSignOut()
+const { signingOut } = useSignOut()
 const accountData = useAccountDataModal()
-const signOutConfirmOpen = ref(false)
-useMobileOverlayBack(signOutConfirmOpen, () => { signOutConfirmOpen.value = false })
 const { isNative, isPreview, useMobileShell } = useMobileShellRuntime()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
 const todayKey = useTodayKeyState()
@@ -203,12 +201,6 @@ const saveProfile = async (birthDateChangeConfirmed = false) => {
   else profileError.value = 'Could not save your profile. Try again.'
 }
 
-const confirmSignOut = async () => {
-  if (profileSaving.value) return
-  await signOut()
-  signOutConfirmOpen.value = false
-}
-
 const resetConfirmOpen = ref(false)
 const deleteConfirmOpen = computed({
   get: () => !!statusSettings.pendingDelete.value,
@@ -242,52 +234,107 @@ watch(statusSettings.series, (items) => {
   if (!statusReorder.dragging.value && !statusReorder.committing.value) statusSeriesOrder.value = items.slice()
 }, { immediate: true, deep: true })
 
-// Native push controls are intentionally isolated from the unused daily reminder fields.
 const push = usePushRegistration()
 const nativeCapabilities = useNativeCapabilities()
+const nativeLifecycle = useNativeLifecycle()
+const reminders = useReminders()
 const pushAvailable = ref<boolean | null>(null)
 const pushPermission = ref<'prompt' | 'granted' | 'denied' | 'unknown'>('unknown')
+const pushPermissionReady = ref(false)
+const pushEnabling = ref(false)
+const pushSetupFailed = ref(false)
 const pushMessage = ref<string | null>(null)
-const pushTone = ref<'neutral' | 'success' | 'error'>('neutral')
+const toast = useToast()
+const pushAccountId = computed(() => {
+  const current = user.value as { id?: string; sub?: string } | null
+  return current?.id || current?.sub || null
+})
+const showPushSetup = computed(() => (isNative.value || isPreview.value) && pushPermissionReady.value
+  && (pushPermission.value !== 'granted' || pushSetupFailed.value))
+let pushPermissionRequest = 0
+let pushDisposed = false
+let removePushResume: (() => void) | undefined
 
 const refreshPushPermission = async () => {
+  if (pushEnabling.value || pushDisposed) return
+  const request = ++pushPermissionRequest
   if (!isNative.value) {
     pushAvailable.value = isPreview.value ? true : null
     pushPermission.value = isPreview.value ? 'prompt' : 'unknown'
+    pushPermissionReady.value = true
     return
   }
-  pushAvailable.value = await nativeCapabilities.isPushNotificationsConfigured()
-  if (!pushAvailable.value) {
+  try {
+    const available = await nativeCapabilities.isPushNotificationsConfigured()
+    const result = available ? await push.refreshPermission() : null
+    if (request !== pushPermissionRequest || pushDisposed) return
+    pushAvailable.value = available
+    pushPermission.value = result?.receive === 'granted' || result?.receive === 'denied' || result?.receive === 'prompt'
+      ? result.receive
+      : 'unknown'
+  } catch {
+    if (request !== pushPermissionRequest || pushDisposed) return
     pushPermission.value = 'unknown'
-    return
+  } finally {
+    if (request === pushPermissionRequest && !pushDisposed) pushPermissionReady.value = true
   }
-  const result = await push.refreshPermission()
-  pushPermission.value = result.receive === 'granted' || result.receive === 'denied' || result.receive === 'prompt'
-    ? result.receive
-    : 'unknown'
 }
 
 const registerPush = async () => {
+  if (pushEnabling.value) return
+  const accountId = pushAccountId.value
+  pushEnabling.value = true
+  pushPermissionRequest += 1
   pushMessage.value = null
-  const result = await push.register()
-  if (result?.ok) {
+  try {
+    const result = await push.register()
+    if (pushDisposed || accountId !== pushAccountId.value) return
+    if (!result?.ok) {
+      if (result?.reason === 'permission-denied') pushPermission.value = 'denied'
+      pushMessage.value = result?.reason === 'not-native'
+        ? 'Push registration is available in the installed mobile app.'
+        : result?.reason === 'permission-denied'
+          ? 'Notifications are blocked in system settings.'
+          : (result?.message || 'Could not register this device.')
+      void haptics.error()
+      return
+    }
+    pushSetupFailed.value = true
+    await reminders.updateSettings({ deliveryOptIn: true })
+    if (pushDisposed || accountId !== pushAccountId.value) return
+    pushSetupFailed.value = false
     pushPermission.value = 'granted'
-    pushTone.value = 'success'
-    pushMessage.value = 'This device is ready for push notifications.'
+    // Account consent advances schedule revisions; refresh before the next edit.
+    void reminders.fetchSchedules().catch(() => undefined)
+    toast.add({ title: 'Notifications enabled', color: 'success' })
     void haptics.success()
-  } else {
-    pushTone.value = 'error'
-    pushMessage.value = result?.reason === 'not-native'
-      ? 'Push registration is available in the installed mobile app.'
-      : result?.reason === 'permission-denied'
-        ? 'Notifications are blocked in system settings.'
-        : (result?.message || 'Could not register this device.')
+  } catch {
+    if (pushDisposed || accountId !== pushAccountId.value) return
+    pushMessage.value = 'Could not enable notifications. Try again.'
     void haptics.error()
+  } finally {
+    pushEnabling.value = false
   }
 }
 
-onMounted(() => {
-  if (section.value === 'notifications') void refreshPushPermission()
+watch(pushAccountId, () => {
+  pushMessage.value = null
+  pushSetupFailed.value = false
+})
+watch(section, value => {
+  if (value === 'notifications') void refreshPushPermission()
+}, { immediate: import.meta.client })
+onMounted(async () => {
+  const remove = await nativeLifecycle.onResume(() => {
+    if (section.value === 'notifications') void refreshPushPermission()
+  })
+  if (pushDisposed) remove()
+  else removePushResume = remove
+})
+onBeforeUnmount(() => {
+  pushDisposed = true
+  pushPermissionRequest += 1
+  removePushResume?.()
 })
 </script>
 
@@ -300,6 +347,7 @@ onMounted(() => {
     </MobileSettingsHeader>
     <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
       <div class="flex min-h-full flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
+      <SettingsSyncStatus :pending="preferences.pendingSync.value && !preferences.saving.value" />
 
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
@@ -409,9 +457,6 @@ onMounted(() => {
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
-          <MobileSettingsControlRow title="Time zone" description="Used to interpret and display dates in My Story.">
-            <StoryTimeZoneControl />
-          </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
             <USelect :model-value="preferences.storyCardAccentMode.value" :items="STORY_ACCENT_OPTIONS" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
           </MobileSettingsControlRow>
@@ -432,7 +477,7 @@ onMounted(() => {
           <MobileSettingsField label="Display name" for-id="settings-display-name">
             <UInput id="settings-display-name" v-model="profileDraft.displayName" maxlength="80" autocomplete="name" size="lg" />
           </MobileSettingsField>
-          <MobileSettingsField label="Birth date" for-id="settings-birth-date" description="Changing this shifts the My Story timeline without deleting any memories.">
+          <MobileSettingsField label="Birth date" for-id="settings-birth-date">
             <DatePopoverPicker
               id="settings-birth-date"
               v-model="profileDraft.birthDate"
@@ -464,9 +509,6 @@ onMounted(() => {
           <MobileListRow title="Export data" icon="i-lucide-download" icon-style="plain" :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'export')" />
           <MobileListRow title="Delete account" icon="i-lucide-trash-2" icon-style="plain" destructive :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'delete')" />
         </MobileRowGroup>
-        <MobileRowGroup label="Session">
-          <MobileListRow title="Sign out" icon="i-lucide-log-out" icon-style="plain" destructive :disabled="profileSaving || signingOut" :trailing-icon="false" @click="signOutConfirmOpen = true" />
-        </MobileRowGroup>
       </template>
 
       <template v-else-if="section === 'billing'">
@@ -480,43 +522,36 @@ onMounted(() => {
       </template>
 
       <template v-else-if="section === 'notifications'">
-        <RemindersSettingsCard>
+        <RemindersSettingsCard :device-ready="pushPermissionReady">
           <template #device>
-            <div v-if="!isNative && !isPreview" class="grid justify-items-center gap-2 rounded-card border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]">
-              <UIcon name="i-lucide-smartphone" class="size-8" />
-              <strong>Available in the mobile app</strong>
-              <p>Push notifications are registered per installed device.</p>
-            </div>
-            <template v-else>
-              <div class="grid justify-items-center gap-2 rounded-card border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]" :data-permission="pushPermission">
-                <UIcon :name="pushAvailable === false ? 'i-lucide-bell-off' : pushPermission === 'granted' ? 'i-lucide-bell-ring' : pushPermission === 'denied' ? 'i-lucide-bell-off' : 'i-lucide-bell'" class="size-8" />
-                <strong>{{ pushAvailable === false ? 'Unavailable in this build' : pushPermission === 'granted' ? 'Notifications enabled' : pushPermission === 'denied' ? 'Permission blocked' : 'Permission needed' }}</strong>
-                <p>{{ pushAvailable === false ? 'This installed build is not configured for push notifications.' : pushPermission === 'granted' ? 'This device can receive All My Days notifications.' : pushPermission === 'denied' ? 'Allow notifications in your device settings, then return here.' : 'Allow this device to receive All My Days notifications.' }}</p>
-              </div>
-              <MobileRowGroup label="This device">
-                <MobileSettingsControlRow title="Push permission" :detail="pushAvailable === false ? 'Unavailable in this build' : pushPermission === 'granted' ? 'Granted by the system' : 'Not granted'">
-                  <UButton color="primary" :variant="pushPermission === 'granted' ? 'soft' : 'solid'" :loading="push.registering.value" :disabled="pushAvailable === false" @click="registerPush">
-                    {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
-                  </UButton>
-                </MobileSettingsControlRow>
-              </MobileRowGroup>
-              <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
-            </template>
+            <MobileRowGroup v-if="showPushSetup" label="This device">
+              <MobileSettingsControlRow
+                title="Push notifications"
+                :detail="pushSetupFailed
+                  ? 'Reminder setup needs retrying'
+                  : pushAvailable === false
+                  ? 'Unavailable in this build'
+                  : pushPermission === 'denied'
+                    ? 'Blocked in system settings'
+                    : 'Permission needed'"
+              >
+                <UButton
+                  color="primary"
+                  variant="solid"
+                  :loading="pushEnabling"
+                  :disabled="pushAvailable === false"
+                  @click="registerPush"
+                >
+                  Enable
+                </UButton>
+              </MobileSettingsControlRow>
+            </MobileRowGroup>
+            <UAlert v-if="showPushSetup && pushMessage" color="error" variant="soft" :title="pushMessage" />
           </template>
         </RemindersSettingsCard>
       </template>
       </div>
     </MobileScrollSurface>
-    <MobileConfirmDialog
-      v-model:open="signOutConfirmOpen"
-      title="Sign out?"
-      :description="profileDirty ? 'Your unsaved account changes will be discarded.' : 'You will need to sign in again to access All My Days.'"
-      confirm-label="Sign out"
-      confirm-icon="i-lucide-log-out"
-      confirm-color="error"
-      :loading="signingOut"
-      @confirm="confirmSignOut"
-    />
     <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />
     <MobileConfirmDialog v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" :description="statusDeleteDescription" @confirm="statusSettings.confirmDelete()" />
     <MobileConfirmDialog v-model:open="birthDateConfirmOpen" title="Change birth date?" description="This re-anchors your My Story timeline without deleting existing memories." confirm-label="Save changes" confirm-icon="i-lucide-check" confirm-color="primary" :loading="profileSaving" @confirm="saveProfile(true)" />

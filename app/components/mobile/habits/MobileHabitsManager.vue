@@ -119,7 +119,7 @@ async function restore(habit: Habit) {
               <UButton color="neutral" variant="soft" square icon="i-lucide-arrow-up" class="mobile-icon-button" :disabled="index === 0" :aria-label="`Move ${habit.title} up`" @click="reorder.move(habit.id, -1)" />
               <UButton color="neutral" variant="soft" square icon="i-lucide-arrow-down" class="mobile-icon-button" :disabled="index === draftOrder.length - 1" :aria-label="`Move ${habit.title} down`" @click="reorder.move(habit.id, 1)" />
               <UDropdownMenu :items="[[
-                { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => edit(habit) },
+                { label: 'Edit', icon: 'i-lucide-square-pen', onSelect: () => edit(habit) },
                 { label: 'Archive', icon: 'i-lucide-archive', onSelect: () => archiving.request(habit) },
                 { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => confirmDelete(habit) }
               ]]">

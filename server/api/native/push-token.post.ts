@@ -11,7 +11,8 @@ const bodySchema = z.object({
   platform: z.enum(['ios', 'android', 'unknown']).default('unknown'),
   provider: z.literal('fcm').default('fcm'),
   appVersion: z.string().min(1).max(64).nullable().optional(),
-  routingVersion: z.number().int().min(1).max(10).default(1)
+  routingVersion: z.number().int().min(1).max(10).default(1),
+  notificationMediaVersion: z.union([z.literal(0), z.literal(1)]).default(0)
 });
 
 export default defineEventHandler(async (event) => {

@@ -1,5 +1,8 @@
 package co.allmydays.app;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.ColorDrawable;
@@ -35,9 +38,22 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeConfigPlugin.class);
         super.onCreate(savedInstanceState);
+        ensureReminderNotificationChannel();
         applySurfaceFallbacks(true);
         configureWebViewHardening();
         ensureResumeSnapshotOverlay();
+    }
+
+    private void ensureReminderNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        NotificationChannel channel = new NotificationChannel(
+            getString(R.string.default_notification_channel_id), "Reminders", NotificationManager.IMPORTANCE_HIGH);
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        // Creating an existing channel preserves the user's OS notification settings.
+        manager.createNotificationChannel(channel);
     }
 
     @Override

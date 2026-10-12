@@ -682,7 +682,7 @@ export const expectedSchema = {
     )`
   },
   reminder_account_settings: {
-    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state'],
+    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state', 'photo_previews_enabled', 'notification_defaults_version'],
     createSql: `CREATE TABLE reminder_account_settings (
       user_id TEXT PRIMARY KEY NOT NULL,
       delivery_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (delivery_opt_in IN (0,1)),
@@ -691,14 +691,16 @@ export const expectedSchema = {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
-      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed'))
+      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed')),
+      photo_previews_enabled INTEGER NOT NULL DEFAULT 0 CHECK (photo_previews_enabled IN (0,1)),
+      notification_defaults_version INTEGER NOT NULL DEFAULT 0 CHECK (notification_defaults_version IN (0,1))
     )`
   },
   reminder_schedules: {
     columns: [
       'id', 'user_id', 'kind', 'habit_id', 'title', 'destination', 'time',
       'days_of_week', 'timezone', 'enabled', 'paused_due_to_downgrade',
-      'revision', 'next_due_utc', 'last_delivered_at', 'created_at', 'updated_at'
+      'revision', 'next_due_utc', 'last_delivered_at', 'created_at', 'updated_at', 'habit_reminder_mode'
     ],
     createSql: `CREATE TABLE reminder_schedules (
       id TEXT PRIMARY KEY NOT NULL,
@@ -716,7 +718,9 @@ export const expectedSchema = {
       next_due_utc TEXT NOT NULL,
       last_delivered_at TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      habit_reminder_mode TEXT NOT NULL DEFAULT 'selected_days'
+        CHECK (habit_reminder_mode IN ('selected_days','when_due') AND (kind='habit' OR habit_reminder_mode='selected_days'))
     )`
   },
   reminder_delivery_outbox: {
@@ -758,12 +762,14 @@ export const expectedSchema = {
     )`
   },
   retention_activity_state: {
-    columns: ['user_id','last_foreground_at','last_today_foreground_at','last_action_at','baseline_at','cycle_generation','completed_stage','next_due_utc','created_at','updated_at'],
+    columns: ['user_id','last_foreground_at','last_today_foreground_at','last_action_at','baseline_at','cycle_generation','completed_stage','next_due_utc','created_at','updated_at','first_native_seen_at','day_zero_handled_at','policy_version'],
     createSql: `CREATE TABLE retention_activity_state (
       user_id TEXT PRIMARY KEY NOT NULL, last_foreground_at TEXT, last_today_foreground_at TEXT, last_action_at TEXT,
       baseline_at TEXT NOT NULL, cycle_generation INTEGER NOT NULL DEFAULT 1 CHECK (cycle_generation > 0),
-      completed_stage INTEGER NOT NULL DEFAULT 0 CHECK (completed_stage IN (0,3,7)), next_due_utc TEXT,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      completed_stage INTEGER NOT NULL DEFAULT 0 CHECK (completed_stage IN (0,1,3,5,7,14,30)), next_due_utc TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      first_native_seen_at TEXT, day_zero_handled_at TEXT,
+      policy_version INTEGER NOT NULL DEFAULT 1 CHECK (policy_version IN (0,1))
     )`
   },
   retention_activity_intents: {
@@ -950,7 +956,7 @@ export const expectedSchema = {
     columns: [
       'user_id', 'device_id', 'fcm_token', 'platform', 'provider',
       'app_version', 'enabled', 'created_at', 'updated_at',
-      'last_seen_at', 'revoked_at', 'routing_version'
+      'last_seen_at', 'revoked_at', 'routing_version', 'notification_media_version'
     ],
     createSql: `CREATE TABLE push_device_tokens (
       user_id TEXT NOT NULL,
@@ -965,6 +971,7 @@ export const expectedSchema = {
       last_seen_at TEXT NOT NULL,
       revoked_at TEXT,
       routing_version INTEGER NOT NULL DEFAULT 1 CHECK (routing_version BETWEEN 1 AND 10),
+      notification_media_version INTEGER NOT NULL DEFAULT 0 CHECK (notification_media_version IN (0,1)),
       PRIMARY KEY (user_id, device_id)
     )`
   }
@@ -1255,6 +1262,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_day_media_media ON day_media(user_id, media_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_entries_user_habit_date_unique ON habit_entries(user_id, habit_id, entry_date)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_user_kind ON reminder_schedules(user_id, kind, enabled)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_schedules_builtin_unique ON reminder_schedules(user_id,kind) WHERE kind IN ('checkin','resurfacing')`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_habit_once ON reminder_schedules(user_id, habit_id) WHERE kind = 'habit'`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_due ON reminder_schedules(enabled, next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_due ON reminder_delivery_outbox(status, next_attempt_at, due_utc)`,
@@ -1265,9 +1273,12 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_outbox_resurfacing_once ON reminder_delivery_outbox(user_id, resurfacing_key) WHERE resurfacing_key IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_occurrence_owner ON reminder_delivery_outbox(user_id, id)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_due ON retention_activity_state(next_due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_retention_activity_policy ON retention_activity_state(policy_version,next_due_utc)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_activity_intents_due ON retention_activity_intents(next_attempt_at,lease_expires_at,created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_recent ON retention_source_exposures(user_id, exposed_on)`,
   `CREATE INDEX IF NOT EXISTS idx_retention_source_exposures_cleanup ON retention_source_exposures(exposed_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_push_device_tokens_user_enabled ON push_device_tokens(user_id,enabled)`,
+  `CREATE INDEX IF NOT EXISTS idx_push_device_tokens_token ON push_device_tokens(fcm_token)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_date ON home_resurfacing_suppressions(user_id,for_date)`,
   `CREATE INDEX IF NOT EXISTS idx_home_resurfacing_suppressions_source ON home_resurfacing_suppressions(user_id,source_kind,source_id)`,
 
@@ -1349,52 +1360,46 @@ export const expectedTriggersAndIndexes: string[] = [
   WHEN OLD.user_id != NEW.user_id OR OLD.kind != NEW.kind OR OLD.habit_id IS NOT NEW.habit_id
   BEGIN SELECT RAISE(ABORT, 'reminder_schedule_allocation_immutable'); END`,
 
+  // Legacy kinds remain readable in historical exports, not available for new delivery.
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedule_supported_insert BEFORE INSERT ON reminder_schedules
+   WHEN NEW.kind NOT IN ('checkin','habit','resurfacing')
+   BEGIN SELECT RAISE(ABORT, 'unsupported_reminder_category'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedule_supported_enable BEFORE UPDATE OF enabled ON reminder_schedules
+   WHEN NEW.enabled=1 AND NEW.kind NOT IN ('checkin','habit','resurfacing')
+   BEGIN SELECT RAISE(ABORT, 'unsupported_reminder_category'); END`,
+
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_insert_guard BEFORE INSERT ON reminder_schedules
   WHEN
     (NEW.kind = 'resurfacing' AND EXISTS (
       SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'resurfacing'
     ))
-    OR (NEW.kind = 'habit' AND COALESCE((
-      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 0)
-    OR (NEW.kind = 'habit' AND NEW.enabled = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'habit' AND enabled = 1) >=
-      COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
-    OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
-      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
-      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind NOT IN ('habit', 'resurfacing')
-    )))
-    OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
-      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind NOT IN ('habit', 'resurfacing')) >=
-      COALESCE((SELECT max_account_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
+    OR (NEW.kind = 'checkin' AND EXISTS (
+      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'checkin'
+    ))
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
   WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND (
-    (NEW.kind != 'resurfacing' AND COALESCE((
-      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
+    (NEW.kind = 'checkin' AND EXISTS (
       SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
-        AND kind NOT IN ('habit', 'resurfacing') AND enabled=1
-    )))
-    OR (NEW.kind='habit' AND (SELECT count(*) FROM reminder_schedules
-      WHERE user_id=NEW.user_id AND kind='habit' AND enabled=1) >=
-      COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan='pro'), 0))
+        AND kind = 'checkin' AND enabled=1
+    ))
   )
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS reminder_habit_active_insert BEFORE INSERT ON reminder_schedules
+   WHEN NEW.kind='habit' AND NOT EXISTS (SELECT 1 FROM habits
+     WHERE user_id=NEW.user_id AND id=NEW.habit_id AND archived_at IS NULL)
+   BEGIN SELECT RAISE(ABORT, 'habit_reminder_unavailable'); END`,
+
+  // Account-wide timezone/consent recalculation must retain archived schedules.
+  // Individual reminder mutations also write enabled, so remain fenced here.
+  `CREATE TRIGGER IF NOT EXISTS reminder_habit_active_update
+   BEFORE UPDATE OF enabled,time,days_of_week,habit_reminder_mode ON reminder_schedules
+   WHEN NEW.kind='habit' AND NEW.enabled=1 AND NOT EXISTS (SELECT 1 FROM habits
+     WHERE user_id=NEW.user_id AND id=NEW.habit_id AND archived_at IS NULL)
+   BEGIN SELECT RAISE(ABORT, 'habit_reminder_unavailable'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS habits_active_quota_insert
   BEFORE INSERT ON habits
@@ -1587,12 +1592,13 @@ export const expectedTriggersAndIndexes: string[] = [
      AND NOT (OLD.enabled=1 AND NEW.enabled=0
        AND OLD.kind=NEW.kind AND OLD.habit_id IS NEW.habit_id AND OLD.title IS NEW.title
        AND OLD.destination=NEW.destination AND OLD.time=NEW.time AND OLD.days_of_week=NEW.days_of_week
+       AND OLD.habit_reminder_mode=NEW.habit_reminder_mode
        AND OLD.timezone=NEW.timezone AND OLD.paused_due_to_downgrade=NEW.paused_due_to_downgrade)
    BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
   `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_revision_insert AFTER INSERT ON reminder_schedules
    BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
   `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_revision_update
-   AFTER UPDATE OF kind,habit_id,title,destination,time,days_of_week,timezone,enabled,paused_due_to_downgrade ON reminder_schedules
+   AFTER UPDATE OF kind,habit_id,title,destination,time,days_of_week,habit_reminder_mode,timezone,enabled,paused_due_to_downgrade ON reminder_schedules
    BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
   `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_revision_delete AFTER DELETE ON reminder_schedules
    BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=OLD.user_id; END`,

@@ -1,6 +1,6 @@
 # Account data operations
 
-Purpose: enable, operate and recover account export and deletion. Owners: `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`, `accountDeletionSecurity.ts`, `accountStorageProducers.ts`, `accountArchiveStorage.ts`. Contracts: [account-export-v5.md](account-export-v5.md), [account-data-ownership.md](account-data-ownership.md). Read before enabling either feature in an environment, migrating account-data tables, restoring D1, or handling a stuck job.
+Purpose: enable, operate and recover account export and deletion. Owners: `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`, `accountDeletionSecurity.ts`, `accountStorageProducers.ts`, `accountArchiveStorage.ts`. Contracts: [account-export-v8.md](account-export-v8.md) (current; v5–v7 underneath), [account-data-ownership.md](account-data-ownership.md). Read before enabling either feature in an environment, migrating account-data tables, restoring D1, or handling a stuck job.
 
 ## Enabling in an environment
 
@@ -24,7 +24,7 @@ Purpose: enable, operate and recover account export and deletion. Owners: `serve
 
 ## D1 Time Travel and restore
 
-Time Travel restores D1 in place (30 days on Workers Paid, 7 on free; record the actual plan per environment in release evidence). It does not restore R2 objects, Supabase identities or provider records, and it is not a media backup (backup work: T0036). `pnpm db:migrate --apply` prints a restore bookmark. Restore only in an incident-approved window:
+Time Travel restores D1 in place (30 days on Workers Paid, 7 on free; record the actual plan per environment in release evidence). It does not restore R2 objects, Supabase identities or provider records, and it is not a media backup (backup work: T0037). `pnpm db:migrate --apply` prints a restore bookmark. Restore only in an incident-approved window:
 
 ```sh
 pnpm exec wrangler d1 time-travel info <db> --config <wrangler config> --timestamp '<RFC3339>' --json

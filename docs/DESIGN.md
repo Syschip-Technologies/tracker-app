@@ -24,6 +24,7 @@ To build or change UI: find the pattern below → open its owner → read its `I
 - **Overlays:** true modal backdrops cover the viewport (including the web scrollbar gutter) without layout shift; safe outside clicks dismiss the top modal; only explicitly non-modal sheets allow interaction beneath. Close X uses error color (web unfilled, mobile soft pill; dark media viewers may use light). Never pair an X with "Not now". Finish one modal's exit before opening the next surface.
 - **Destructive actions:** confirm deletion of persisted data; stronger copy when history references are removed; unsaved draft items may be removed directly. Confirmations sit above every other layer.
 - **Settings:** sentence case; web/mobile parity and section ownership are in `app/utils/optionsModal.ts`.
+- **Notifications:** settings expose photo previews, daily check-in, memory and habit schedules (account delivery, return and custom reminders stay internal); on mobile, permission setup comes first and disappears once granted. Habit create/edit puts Reminder in its own section (default Off; enabling suggests 20:30, every weekday) using the same control as settings; times use the account time zone (set in Account) and weekdays follow the account week start. Owners: `reminders/RemindersSettingsCard.vue`, `reminders/HabitReminderControl.vue`.
 
 ## Roles
 

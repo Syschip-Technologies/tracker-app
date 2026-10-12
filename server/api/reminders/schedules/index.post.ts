@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { requireUserId, disableCache } from '~~/server/utils/auth';
 import { createReminderSchedule } from '~~/server/db/repositories/reminders';
-import { REMINDER_DESTINATIONS, REMINDER_KINDS } from '~~/lib/domain/reminders';
+import { HABIT_REMINDER_MODES, REMINDER_DESTINATIONS, REMINDER_KINDS } from '~~/lib/domain/reminders';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const CreateSchema = z.object({
@@ -11,6 +11,7 @@ const CreateSchema = z.object({
   destination: z.enum(REMINDER_DESTINATIONS).optional(),
   time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
   daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1),
+  habitReminderMode: z.enum(HABIT_REMINDER_MODES).optional(),
   timezone: z.string().min(1),
   enabled: z.boolean().optional()
 });

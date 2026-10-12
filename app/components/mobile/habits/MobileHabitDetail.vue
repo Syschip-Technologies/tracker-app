@@ -163,7 +163,7 @@ const selectedDateLabel = computed(() => selectedDateKey.value === todayKey.valu
 const selectedDateHasReport = computed(() => selectedMarker.value?.hasReport
   ?? (selectedMarkers.value.length ? false : selectedItem.value?.hasReports ?? false))
 const selectedLogLabel = computed(() => `${selectedDateHasReport.value ? 'Edit' : 'Log'} ${selectedDateLabel.value}`)
-const selectedActionIcon = computed(() => selectedDateHasReport.value ? 'i-lucide-pencil' : 'i-lucide-plus')
+const selectedActionIcon = computed(() => selectedDateHasReport.value ? 'i-lucide-square-pen' : 'i-lucide-plus')
 const metricAriaLabel = computed(() => [
   `${selectedActualLabel.value}${selectedGoalLabel.value ? ` of ${selectedGoalLabel.value}` : ''}`,
   props.example ? '' : selectedLogLabel.value
@@ -277,7 +277,7 @@ async function dispatchHeaderAction(action: 'edit' | 'archive' | 'delete') {
 const headerActionItems = computed(() => [[
   {
     label: 'Edit habit',
-    icon: 'i-lucide-pencil',
+    icon: 'i-lucide-square-pen',
     onSelect: () => { void dispatchHeaderAction('edit') }
   },
   {

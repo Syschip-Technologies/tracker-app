@@ -3,7 +3,7 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb, executeD1Batch } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
-import { D1_IN_LIST_CHUNK, selectInChunks, unwrapFirstRow, unwrapRows } from '../utils';
+import { D1_IN_LIST_CHUNK, selectInChunks, unwrapFirstRow } from '../utils';
 import { invalidateAppDataCache } from './appData';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import {
@@ -523,7 +523,16 @@ export async function listHabitEntriesBulk(
   habitIds: string[],
   opts: { from?: string; to?: string; limit?: number } = {}
 ) {
-  if (!habitIds.length) return [];
+  return (await listHabitEntriesBulkPage(userId, habitIds, opts)).entries;
+}
+
+/** Exposes raw-row truncation so eligibility never guesses from incomplete history. */
+export async function listHabitEntriesBulkPage(
+  userId: string,
+  habitIds: string[],
+  opts: { from?: string; to?: string; limit?: number } = {}
+) {
+  if (!habitIds.length) return { entries: [], truncated: false };
   const db = getDb();
   const chunked = habitIds.length > D1_IN_LIST_CHUNK;
   let rows = await selectInChunks(habitIds, chunk => db
@@ -565,7 +574,24 @@ export async function listHabitEntriesBulk(
     seen.add(key);
     deduped.push(row);
   }
-  return deduped.map(mapEntry);
+  return { entries: deduped.map(mapEntry), truncated: opts.limit != null && opts.limit > 0 && rows.length >= opts.limit };
+}
+
+/** One configuration per owned habit, with the same date/tie rules as the domain resolver. */
+export async function listHabitsForReminderDate(userId: string, habitIds: string[], date: string) {
+  if (!habitIds.length) return [];
+  const rows = await getDb().select({ habit: habits, config: habitConfigVersions }).from(habits)
+    .leftJoin(habitConfigVersions, sql`${habitConfigVersions.userId}=${userId}
+      AND ${habitConfigVersions.habitId}=${habits.id} AND ${habitConfigVersions.id} = COALESCE(
+      (SELECT c.id FROM habit_config_versions c
+        WHERE c.user_id=${userId} AND c.habit_id=${habits.id} AND c.effective_from<=${date}
+        ORDER BY c.effective_from DESC, c.created_at DESC, c.id DESC LIMIT 1),
+      (SELECT c.id FROM habit_config_versions c
+        WHERE c.user_id=${userId} AND c.habit_id=${habits.id}
+        ORDER BY c.effective_from ASC, c.created_at DESC, c.id DESC LIMIT 1),
+      ${habits.currentConfigId})`)
+    .where(and(eq(habits.userId, userId), inArray(habits.id, habitIds))).all();
+  return rows.map(row => mapHabit(row.habit, row.config));
 }
 
 export async function listHabitConfigVersions(userId: string, habitId: string) {

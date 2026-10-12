@@ -553,7 +553,7 @@ const persistQuickJournal = async (next: { text: string; statusSelections: Journ
       journalEntry: current.journalEntry,
       statusSelections: metadata.statusSelections
     });
-    void contextualReminderOffer.checkAfterMeaningfulAction();
+    void contextualReminderOffer.checkAfterMeaningfulAction('journal');
     patchHomeJournal({
       summary: next.text,
       journalEntry: current.journalEntry,

@@ -15,10 +15,12 @@ export type FcmMessage = {
     ttl?: string;
     collapseKey?: string;
     priority?: 'NORMAL' | 'HIGH';
+    notification?: { image?: string; channelId?: string };
   };
   apns?: {
     headers?: Record<string, string>;
     payload?: { aps?: Record<string, unknown> };
+    fcm_options?: { image?: string };
   };
 };
 

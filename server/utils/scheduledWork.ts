@@ -1,11 +1,13 @@
 import { getScheduledWork } from '../db/repositories/scheduledWork';
 import { getBillingConfig } from './billingConfig';
+import { scheduledWorkFailureDiagnostic } from './scheduledWorkFailure';
 
 async function isolated(task: string, run: () => Promise<unknown>) {
   try { await run(); }
-  catch {
-    // Fixed task names only. Never log payloads, user IDs or provider errors.
-    console.error('[scheduled-work] task_failed', { task });
+  catch (error) {
+    // Fixed task/stage names and closed failure categories only. Never log
+    // payloads, user IDs, SQL, provider messages, or the original Error object.
+    console.error('[scheduled-work] task_failed', { task, ...scheduledWorkFailureDiagnostic(error) });
   }
 }
 

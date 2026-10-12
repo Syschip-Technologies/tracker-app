@@ -18,7 +18,7 @@ export const HABIT_STATUS_LABELS: Record<HomeHabitBucket, string> = {
   'due-today': 'Due today',
   'in-progress': 'Ongoing',
   completed: 'Completed',
-  behind: 'Goal missed'
+  behind: 'Missed'
 };
 
 type HabitStatusKey =
