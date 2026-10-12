@@ -17,7 +17,7 @@ _As of 2026-10-12._
 - **Verified evidence:** none.
 - **Remaining:** Stages 1–6, plus Human setup (credentials, plans, six Cashfree support questions).
 - **Decisions needed from the human:**
-  - Accountant: GST, LUT, invoice format and numbering, retention.
+  - GST registration status and the accountant's sign-off on §12 and §18.
 - **Decided 2026-10-12:** notices and invoices are generated in-app and sent through [T0042](T0042__transactional-email-service.md) (Cloudflare Email Service). The mandate maximum equals the price.
 
 ## Objective
@@ -137,7 +137,15 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
     - **On accepted deletion:** persist the cancellation work before any billing row is erased. Then call Cashfree `CANCEL`, post `will_not_renew`, and keep the subscription in the ledger until paid-through plus the reconciliation window, unless a refund resolves it first.
     - **Ordering:** don't delete the RevenueCat customer while web cancellation, recovery or an outstanding obligation still needs it (the current deletion job deletes it at `accountDeletionJobs.ts` ~323).
     - **Recovery** of the remaining paid time onto a new account is support-assisted for v1. The operator endpoint checks ownership through Cashfree, moves ledger ownership (fenced), and uses RC v2 transfer. Qualify the transfer's scope and the EPA updates that follow before promising it.
-12. **Tax and finance evidence.** Store transaction currency, amounts, the declared billing country, instrument country, IP country and catalog version: only what the accountant requires. Invoicing and GST stay separate from subscription state, so a tax provider can be added later.
+12. **Tax and invoices (minimal, common practice; the accountant confirms).**
+    - **If GST-registered:**
+      - **INR:** price includes 18% GST. One emailed tax invoice per charge. Checkout collects the customer's **State** (one dropdown; for online services to unregistered customers the invoice needs it, and it decides CGST+SGST vs IGST). No name or address is needed below ₹50,000. No GSTIN field at launch.
+      - **USD:** export, zero-rated under an annual LUT (no IGST charged). The invoice carries the LUT endorsement, the USD amount, and the customer's name and country.
+      - **Accepted risk (owner, 2026-10-12):** export invoices omit a street address for less checkout friction. Collect a billing address only if the accountant insists.
+    - **If not registered:** a simple receipt per charge with no GST lines, until turnover nears the ₹20 lakh threshold.
+    - **Numbering:** one invoice series per financial year (≤16 characters, for example `AMD/2627/000123`) and credit notes for refunds, generated from the ledger, separate from subscription state.
+    - **Evidence stored per payment:** currency, amounts, State (INR), declared country, card country, IP country, catalog version. Cashfree FIRA/FIRS covers the foreign-currency receipt.
+    - **Foreign VAT/GST** (EU, UK and others): not handled at launch; see Keep in mind K10.
 13. **Provider portability (drain migration).** Software can be portable even though card and UPI mandates can't be moved between providers.
     - Every subscription permanently records its owning provider. Config chooses the provider for *new* checkouts only (`BILLING_WEB_CHECKOUT_PROVIDER`). Existing subscriptions keep renewing on their owner, and the adapter, reconciliation and webhooks stay active for every provider that still owns a subscription. There is no global switch that assumes subscriptions move.
     - **Mandate maximum (`plan_max_amount`) equals the price** (owner, 2026-10-12). A later price increase goes through the replace-mandate flow, with the customer re-authorising.
@@ -165,7 +173,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
       - annual renewal reminders 15–45 days before renewal (auto-renewal laws such as California's).
     - Cashfree `notification_channel` EMAIL/SMS covers mandate and pre-debit notices only.
     - Invoice data lives in the ledger and is generated from it, separate from subscription state.
-18. **Retention on account deletion.** Payment, refund, dispute and invoice rows are financial records. They outlive account deletion for the statutory period the accountant confirms (Indian GST records are generally kept 72 months). They are pseudonymised (the user link is replaced by the opaque billing id), and nothing else about the account is kept. Subscription rows stay until paid-through plus the reconciliation window. Update `docs/account-data-ownership.*` accordingly.
+18. **Retention on account deletion.** Payment, refund, dispute and invoice rows are financial records. They outlive account deletion for 8 years from the end of the financial year (this covers GST's 72 months and the Companies Act's 8 years; the accountant confirms). The account link is replaced by the opaque billing id. The fields the invoice itself requires (name, State or country) stay on the invoice, and nothing else about the account is kept. Subscription rows stay until paid-through plus the reconciliation window. Update `docs/account-data-ownership.*` accordingly.
 
 ## Implementation stages
 
@@ -204,7 +212,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
 
 **Stores:** set the App Store and Play prices to the nearest tier to $7.99/$49.99, with India set to the tier nearest ₹299/₹1,999. No intro offers.
 
-**Accountant:** GST for Indian consumers (price includes 18%), export of services and LUT for foreign customers, invoices and credit notes, and the place-of-supply evidence required.
+**Accountant:** confirm the minimal approach in Architecture §12 and the retention period in §18. The short question list is kept by the owner.
 
 ## Environment variables and secrets
 
