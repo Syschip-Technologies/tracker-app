@@ -68,7 +68,7 @@ async function applyDevelopmentPlan() {
               :color="isPro ? 'primary' : 'neutral'"
               :variant="isPro ? 'solid' : 'subtle'"
               size="sm"
-              class="font-bold uppercase tracking-wider text-[11px]"
+              class="text-caption font-bold uppercase tracking-eyebrow"
             >
               {{ !status ? 'Loading' : status.accessStatus === 'verification_unavailable' ? 'Unverified' : status.accessStatus === 'purchase_pending' ? 'Syncing' : isPro ? 'Pro' : 'Free' }}
             </UBadge>
@@ -151,7 +151,7 @@ async function applyDevelopmentPlan() {
       <div class="space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <!-- Active Habits -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Active Habits</span>
               <span class="text-muted">
@@ -169,7 +169,7 @@ async function applyDevelopmentPlan() {
           </div>
 
           <!-- Story Items -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Story Items</span>
               <span class="text-muted">
@@ -187,7 +187,7 @@ async function applyDevelopmentPlan() {
           </div>
 
           <!-- Media Storage -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Media Storage</span>
               <span class="text-muted">
@@ -205,7 +205,7 @@ async function applyDevelopmentPlan() {
           </div>
 
           <!-- Journal Entries -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between gap-3 text-xs">
               <span class="font-medium text-highlighted">Journal entries</span>
               <span class="text-highlighted">Unlimited</span>

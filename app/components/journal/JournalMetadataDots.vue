@@ -29,14 +29,14 @@ const metadataDotStyle = (item: JournalMetadataItem) => ({
       :aria-label="item.label"
     >
       <span
-        class="inline-flex size-[10px] shrink-0 rounded-full shadow-sm"
+        class="inline-flex size-2.5 shrink-0 rounded-full shadow-sm"
         :style="metadataDotStyle(item)"
       />
     </span>
 
     <span
       v-if="hiddenItems.length > 0"
-      class="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full border border-default/70 px-1 text-[9px] font-semibold leading-none text-muted"
+      class="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full border border-default/70 px-1 font-display text-micro font-semibold leading-none text-muted"
       :title="overflowLabel"
       :aria-label="overflowLabel"
     >

@@ -45,7 +45,7 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
 
 <template>
   <fieldset class="min-w-0" :data-story-invalid="props.invalid || undefined" :class="props.labelClass ? 'space-y-2' : ''">
-    <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-semibold text-highlighted'), props.invalid ? '!text-error' : '']">
+    <legend :class="[props.labelClass ?? (props.mobile ? 'mb-2 block text-[13px] font-semibold text-[color:var(--mobile-ledger-heading)]' : 'mb-2 block text-sm font-medium text-highlighted'), props.invalid ? '!text-error' : '']">
       {{ props.label }}
       <span v-if="props.required" class="text-error" aria-hidden="true">*</span>
       <span v-if="props.required" class="sr-only">(Required)</span>
@@ -83,7 +83,7 @@ const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision
           :aria-checked="selectedPrecision === option.value"
           class="min-w-12 rounded-md px-2 font-semibold transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           :class="[
-            props.mobile ? 'min-h-9 text-[11px]' : 'min-h-7 text-xs',
+            props.mobile ? 'min-h-9 text-caption' : 'min-h-7 text-xs',
             selectedPrecision === option.value
               ? props.mobile
                 ? 'bg-[var(--mobile-segmented-selected-bg)] text-[var(--mobile-segmented-selected-text)] shadow-xs'

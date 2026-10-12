@@ -37,19 +37,19 @@ function onConfirm() {
     :description="`This permanently removes this ${kindLabel}.`"
     :ui="{
       overlay: 'z-[100]',
-      content: 'app-modal-content z-[105] w-[calc(100vw-2rem)] max-w-md'
+      content: 'app-modal-content z-[105] w-[calc(100vw-2rem)] max-w-sm'
     }"
   >
     <template #content>
       <UCard :ui="{ root: 'app-modal-card' }">
         <template #header>
           <div class="flex items-start gap-3 py-2">
-            <div class="mt-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-error/10 text-error">
-              <UIcon name="i-lucide-trash-2" class="h-4 w-4" />
+            <div class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-error/10 text-error">
+              <UIcon name="i-lucide-trash-2" class="size-4" />
             </div>
             <div class="min-w-0">
-              <h3 class="text-base font-semibold tracking-tight text-default">
-                Delete <span class="font-medium text-default">{{ targetLabel }}</span>?
+              <h3 class="text-base font-semibold text-highlighted">
+                Delete {{ targetLabel }}?
               </h3>
               <p class="mt-0.5 text-sm text-muted">
                 This will permanently delete this {{ kindLabel }}. This action cannot be undone.
@@ -59,25 +59,23 @@ function onConfirm() {
         </template>
 
         <template #footer>
-          <div class="flex justify-end gap-2 py-0">
+          <div class="flex justify-end gap-2">
             <AppButton
               tone="secondary"
-              size="sm"
               :disabled="loading"
               @click="modalOpen = false"
             >
               Cancel
             </AppButton>
-            <UButton
-              color="error"
-              size="sm"
-              variant="solid"
+            <AppButton
+              tone="danger"
+              icon="i-lucide-trash-2"
               :loading="loading"
               :disabled="!target"
               @click="onConfirm"
             >
               Delete
-            </UButton>
+            </AppButton>
           </div>
         </template>
       </UCard>

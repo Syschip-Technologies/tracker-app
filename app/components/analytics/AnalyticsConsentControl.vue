@@ -19,7 +19,7 @@ const update = (value: boolean) => { void consent.setAccountConsent(value ? 'all
     </MobileSettingsControlRow>
     <UAlert v-if="consent.error.value" color="error" variant="soft" :title="consent.error.value" class="m-3">
       <template v-if="consent.denialPending.value" #actions>
-        <UButton color="error" variant="outline" size="xs" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
+        <UButton color="neutral" variant="outline" size="sm" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
       </template>
     </UAlert>
   </div>
@@ -37,7 +37,7 @@ const update = (value: boolean) => { void consent.setAccountConsent(value ? 'all
     </div>
     <UAlert v-if="consent.error.value" color="error" variant="soft" :title="consent.error.value">
       <template v-if="consent.denialPending.value" #actions>
-        <UButton color="error" variant="outline" size="xs" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
+        <UButton color="neutral" variant="outline" size="sm" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
       </template>
     </UAlert>
   </div>

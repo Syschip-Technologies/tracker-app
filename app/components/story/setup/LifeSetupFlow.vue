@@ -6,6 +6,7 @@
   Web edits a proposal in a compact modal; mobile uses MobileStoryEditor in draft mode on a raised surface, whose native Back (with discard protection) runs before this flow's handler; never autosave an unfinished item on exit.
 -->
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons';
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import {
   STORY_INGESTION_BLOCKING_ISSUES,
@@ -271,13 +272,17 @@ const exitDescription = computed(() => {
     ? `Your draft stays available until ${expiryLabel.value}, but this recording is only on this device and will be removed when you leave.`
     : `You can return to this draft until ${expiryLabel.value}.`;
 });
-const lifeSetupDecisionDialogUi = {
-  overlay: 'z-[150]',
-  content: 'z-[151] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)]',
-  header: 'p-4 pb-2',
-  body: 'px-4 py-2 text-sm leading-relaxed',
-  footer: 'p-4 pt-3'
-};
+const lifeSetupDecisionDialogUi = computed(() => (props.mobile
+  ? {
+      overlay: 'z-[150]',
+      content: 'z-[151] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-card',
+      header: 'p-4 pb-2',
+      body: 'px-4 py-2 text-sm leading-relaxed',
+      footer: 'p-4 pt-3'
+    }
+  : { overlay: 'z-[150]', content: 'z-[151] w-[calc(100vw-2rem)] max-w-sm' }));
+const discardConfirmTitle = 'Discard this draft?';
+const discardConfirmDescription = 'Your proposals and saved text will be removed. Nothing already in My Story will be changed.';
 const editorModalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const editorModalUi = {
   overlay: 'z-[80]',
@@ -622,17 +627,16 @@ watch(sourceKind, async (kind) => {
     data-private="life-setup"
   >
     <div v-if="!props.mobile" class="relative shrink-0 overflow-hidden">
-      <header class="relative flex h-16 items-center justify-center border-b border-default bg-default px-5">
-        <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Story View Setup</h2>
+      <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-5">
+        <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">Story view setup</h2>
         <div class="absolute right-5 top-1/2 -translate-y-1/2">
           <UButton
-            class="web-close-x shrink-0 rounded-full"
+            class="web-close-x shrink-0"
             color="error"
             variant="ghost"
-            size="sm"
             square
             icon="i-lucide-x"
-            aria-label="Close Story View Setup"
+            aria-label="Close story view setup"
             :disabled="props.committing"
             @click="closeRequested"
           />
@@ -653,7 +657,7 @@ watch(sourceKind, async (kind) => {
               @click="goToShare"
             >
               <span
-                class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
+                class="grid size-6 shrink-0 place-items-center rounded-full border text-caption font-bold transition-colors"
                 :class="step === 'review'
                   ? 'border-primary bg-primary text-inverted shadow-xs'
                   : 'border-primary bg-transparent text-primary'"
@@ -675,7 +679,7 @@ watch(sourceKind, async (kind) => {
               @click="goToReview"
             >
               <span
-                class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
+                class="grid size-6 shrink-0 place-items-center rounded-full border text-caption font-bold transition-colors"
                 :class="step === 'review'
                   ? 'border-primary bg-transparent text-primary'
                   : 'border-default bg-default text-muted'"
@@ -706,7 +710,7 @@ watch(sourceKind, async (kind) => {
               @click="goToShare"
             >
               <span
-                class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
+                class="grid size-6 shrink-0 place-items-center rounded-full border text-caption font-bold transition-colors"
                 :class="step === 'review'
                   ? 'border-primary bg-primary text-inverted shadow-xs'
                   : 'border-primary bg-transparent text-primary'"
@@ -728,7 +732,7 @@ watch(sourceKind, async (kind) => {
               @click="goToReview"
             >
               <span
-                class="grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors"
+                class="grid size-6 shrink-0 place-items-center rounded-full border text-caption font-bold transition-colors"
                 :class="step === 'review'
                   ? 'border-primary bg-transparent text-primary'
                   : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-muted)]'"
@@ -745,7 +749,7 @@ watch(sourceKind, async (kind) => {
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
-          <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
+          <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
           <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">Analyzing key moments and timeframes…</p>
         </div>
         <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>
@@ -753,7 +757,7 @@ watch(sourceKind, async (kind) => {
 
       <div v-else-if="step === 'share'" class="mx-auto flex w-full max-w-xl flex-col gap-0">
         <div class="space-y-2" :class="props.mobile ? 'pb-4' : 'pb-5'">
-          <label class="block font-semibold text-highlighted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
+          <label class="block text-highlighted" :class="props.mobile ? 'text-[13px] font-semibold' : 'text-sm font-medium'">Birth date <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span></label>
           <div :class="props.mobile ? 'w-full' : 'w-56 max-w-full'">
             <DatePopoverPicker
               v-model="birthDateDraft"
@@ -773,7 +777,7 @@ watch(sourceKind, async (kind) => {
 
         <div class="space-y-3" :class="props.mobile ? 'pt-4' : 'pt-5'">
           <div class="space-y-1.5">
-            <h3 class="font-display font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
+            <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
             <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
           </div>
 
@@ -877,7 +881,7 @@ watch(sourceKind, async (kind) => {
 
         <div
           v-if="quotaBlocksCommit"
-          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-warning/30 bg-warning/5 p-4 text-start"
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-card border border-warning/30 bg-warning/5 p-4 text-start"
           role="alert"
         >
           <div class="flex items-center gap-3.5 min-w-0">
@@ -906,7 +910,7 @@ watch(sourceKind, async (kind) => {
 
         <div
           v-else-if="remainingCapacity === 0"
-          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-default/70 bg-elevated/70 p-4 text-start"
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-card border border-default/70 bg-elevated/70 p-4 text-start"
           role="status"
         >
           <div class="flex items-center gap-3.5 min-w-0">
@@ -949,13 +953,11 @@ watch(sourceKind, async (kind) => {
             </span>
           </div>
 
-          <UButton
-            color="neutral"
-            variant="soft"
+          <AppButton
             icon="i-lucide-plus"
             label="My Story"
-            class="justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
-            :class="props.mobile ? 'min-h-10 px-4 text-xs font-semibold' : 'px-3.5 py-1.5 text-xs font-medium'"
+            :size="props.mobile ? 'md' : 'sm'"
+            :class="props.mobile ? 'min-h-10 justify-center px-4 text-xs font-semibold' : ''"
             :disabled="items.length >= 40 || !!props.addingKind || props.committing || props.conflict"
             :loading="!!props.addingKind"
             @click="emit('add-item', 'memory')"
@@ -966,7 +968,7 @@ watch(sourceKind, async (kind) => {
           <article
             v-for="item in sortedItems"
             :key="item.id"
-            class="group relative rounded-md border transition-[border-color,background-color] duration-150"
+            class="group relative rounded-card border transition-[border-color,background-color] duration-150"
             :class="[
               props.mobile
                 ? 'overflow-hidden border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]'
@@ -981,13 +983,13 @@ watch(sourceKind, async (kind) => {
               <!-- Proposal metadata & selection toggle eyebrow row -->
               <div class="mb-2.5 flex items-center justify-between gap-3">
                 <div
-                  class="inline-flex max-w-full flex-wrap items-center overflow-visible rounded-md border px-2.5 py-1 text-[11px] font-medium"
+                  class="inline-flex max-w-full flex-wrap items-center overflow-visible rounded-md border px-2.5 py-1 text-caption font-medium"
                   :class="props.mobile
                     ? 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-muted)]'
                     : 'border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-default'"
                 >
                   <span class="inline-flex min-w-0 items-center gap-1 pr-1.5">
-                    <UIcon :name="item.kind === 'phase' ? 'i-lucide-split' : 'i-lucide-camera'" class="size-3 shrink-0 opacity-80" />
+                    <UIcon :name="item.kind === 'phase' ? appIcons.phase : appIcons.memory" class="size-3 shrink-0 opacity-80" />
                     <span class="truncate">{{ item.kind === 'phase' ? 'Phase' : 'Memory' }}</span>
                   </span>
                   <template v-if="itemCategory(item.categoryId)">
@@ -1041,7 +1043,7 @@ watch(sourceKind, async (kind) => {
                   color="error"
                   size="xs"
                   icon="i-lucide-trash-2"
-                  :class="props.mobile ? 'min-h-8 px-2.5 text-[11px] font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
+                  :class="props.mobile ? 'min-h-8 px-2.5 text-caption font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
                   aria-label="Delete proposal"
                   @click.stop="removeItem(item.id)"
                 >
@@ -1052,7 +1054,7 @@ watch(sourceKind, async (kind) => {
                   color="neutral"
                   size="xs"
                   icon="i-lucide-square-pen"
-                  :class="props.mobile ? 'min-h-8 px-2.5 text-[11px] font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
+                  :class="props.mobile ? 'min-h-8 px-2.5 text-caption font-medium' : '!py-1.5 px-2.5 text-xs font-medium'"
                   aria-label="Edit proposal"
                   @click="editingId = item.id"
                 >
@@ -1064,10 +1066,10 @@ watch(sourceKind, async (kind) => {
             <div
               v-if="itemHasIssues(item)"
               :id="`issues-${item.id}`"
-              class="-mx-px -mb-px flex items-center gap-2 rounded-b-md border-x border-b border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-400"
+              class="-mx-px -mb-px flex items-center gap-2 rounded-b-md border-x border-b border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-warning"
               :title="itemIssuesText(item)"
             >
-              <UIcon name="i-lucide-alert-triangle" class="size-3.5 shrink-0 text-amber-500" />
+              <UIcon name="i-lucide-alert-triangle" class="size-3.5 shrink-0 text-warning" />
               <p class="min-w-0 flex-1" :class="props.mobile ? 'whitespace-normal' : 'truncate'">
                 {{ itemIssuesText(item) }}
               </p>
@@ -1086,11 +1088,11 @@ watch(sourceKind, async (kind) => {
       >
         <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
         <p class="min-w-0 flex-1">{{ props.error }}</p>
-        <UButton v-if="props.statusCheckAvailable" size="xs" color="error" variant="outline" @click="emit('check-status')">Check status</UButton>
-        <UButton v-else-if="step === 'share' && !props.conflict && sourceReady" size="xs" color="error" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
-        <UButton v-else-if="step === 'share' && !props.conflict" size="xs" color="error" variant="outline" :disabled="props.processing" @click="emit('check-status')">Check latest draft</UButton>
-        <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="xs" color="error" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
-        <UButton v-else-if="!props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
+        <UButton v-if="props.statusCheckAvailable" size="sm" color="neutral" variant="outline" @click="emit('check-status')">Check status</UButton>
+        <UButton v-else-if="step === 'share' && !props.conflict && sourceReady" size="sm" color="neutral" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
+        <UButton v-else-if="step === 'share' && !props.conflict" size="sm" color="neutral" variant="outline" :disabled="props.processing" @click="emit('check-status')">Check latest draft</UButton>
+        <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="sm" color="neutral" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
+        <UButton v-else-if="!props.conflict" size="sm" color="neutral" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
       </div>
     </main>
 
@@ -1192,6 +1194,20 @@ watch(sourceKind, async (kind) => {
         </div>
       </template>
     </UModal>
-    <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
+    <MobileConfirmDialog v-if="props.mobile" v-model:open="discardConfirmOpen" :title="discardConfirmTitle" :description="discardConfirmDescription" confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
+    <UModal
+      v-else
+      v-model:open="discardConfirmOpen"
+      :title="discardConfirmTitle"
+      :description="discardConfirmDescription"
+      :ui="{ overlay: 'z-[160]', content: 'z-[161] w-[calc(100vw-2rem)] max-w-sm' }"
+    >
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <AppButton tone="secondary" @click="discardConfirmOpen = false">Cancel</AppButton>
+          <AppButton tone="danger" icon="i-lucide-trash-2" @click="discardRequested">Discard draft</AppButton>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>

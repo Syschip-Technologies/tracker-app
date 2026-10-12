@@ -251,7 +251,7 @@ const handleClick = () => {
     :style="cardStyle"
     :class="[
       'journal-card group relative p-3 box-border shadow-none',
-      props.example ? 'journal-card--example rounded-md' : 'rounded-md',
+      props.example ? 'journal-card--example rounded-card' : 'rounded-card',
       props.example ? 'overflow-visible' : 'overflow-hidden',
       cardSurfaceClass,
       cardInteractionClass,
@@ -263,7 +263,7 @@ const handleClick = () => {
   >
     <div
       v-if="hasMediaPreview"
-      class="pointer-events-none absolute -inset-px overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900"
+      class="pointer-events-none absolute -inset-px overflow-hidden rounded-card bg-muted"
     >
       <img
         :src="cardMediaSrc!"
@@ -287,7 +287,7 @@ const handleClick = () => {
     >
     <!-- Card header -->
       <div class="flex items-center justify-between gap-2 pb-2">
-        <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{{ headerLabel }}</span>
+        <span class="text-eyebrow uppercase text-muted">{{ headerLabel }}</span>
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots v-if="visibleMetadataItems.length > 0" :items="visibleMetadataItems" />
           <span v-if="hasJournalEntry" class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">

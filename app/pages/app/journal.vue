@@ -1351,7 +1351,7 @@ const handleModalMediaCountChange = (payload: {
             />
 
             <template v-if="isMonthExpanded(monthSummary.year, monthSummary.month)">
-              <div class="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center -ml-4 pr-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+              <div class="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center -ml-4 pr-1 text-eyebrow uppercase text-muted">
                 <div />
                 <div class="grid grid-cols-7 gap-x-2">
                   <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
@@ -1367,7 +1367,7 @@ const handleModalMediaCountChange = (payload: {
                   class="grid grid-cols-[3.5rem_minmax(0,1fr)] items-stretch -ml-4 pr-1"
                 >
                   <div class="flex w-8 flex-shrink-0 items-center justify-center">
-                    <span class="text-[11px] uppercase tracking-wide text-muted">{{ week.weekLabel }}</span>
+                    <span class="text-eyebrow uppercase text-muted">{{ week.weekLabel }}</span>
                   </div>
                   <div class="grid grid-cols-7 gap-x-2">
                     <template v-for="(slot, slotIdx) in week.slots" :key="`${week.id}-${slotIdx}`">

@@ -1167,13 +1167,13 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 
       <MobileFullscreenSurface
         v-model:open="lifeSetup.open.value"
-        title="Story View Setup"
+        title="Story view setup"
         :footer-visible="false"
         content-class="!overflow-hidden !pb-0"
         :native-back="requestLifeSetupBack"
       >
         <template #header>
-          <MobileFullscreenHeader title="Story View Setup" layout="centered-actions">
+          <MobileFullscreenHeader title="Story view setup" layout="centered-actions">
             <template #actions>
               <UButton
                 class="mobile-icon-button mobile-icon-button--close"
@@ -1181,7 +1181,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
                 variant="soft"
                 square
                 icon="i-lucide-x"
-                aria-label="Close Story View Setup"
+                aria-label="Close Story view setup"
                 :disabled="lifeSetup.committing.value"
                 @click="lifeSetupFlowRef?.requestClose()"
               />
@@ -1239,9 +1239,9 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
               <USkeleton class="app-skeleton h-6 w-36" />
               <USkeleton class="app-skeleton h-6 w-20" />
             </div>
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-card" />
           </div>
         </div>
       </template>
@@ -1250,9 +1250,9 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         <div v-if="storyPageLoading" class="px-4 sm:px-6 lg:px-8 py-8">
           <div class="space-y-4">
             <USkeleton class="app-skeleton h-6 w-44" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-card" />
           </div>
         </div>
 
@@ -1401,7 +1401,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 
       <UModal
         :open="lifeSetup.open.value"
-        title="Story View Setup"
+        title="Story view setup"
         description="Share key moments and chapters to draft your story timeline."
         :close="false"
         :dismissible="false"
@@ -1461,7 +1461,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         description="This development-only action cannot be undone."
         :dismissible="!developmentResetLoading"
         :ui="{
-          content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg',
+          content: 'w-[calc(100vw-2rem)] max-w-sm',
           header: 'p-4',
           body: 'p-4',
           footer: 'p-4'
@@ -1478,12 +1478,12 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 
         <template #footer>
           <div class="flex w-full justify-end gap-2">
-            <UButton color="neutral" variant="outline" :disabled="developmentResetLoading" @click="developmentResetOpen = false">
+            <AppButton tone="secondary" :disabled="developmentResetLoading" @click="developmentResetOpen = false">
               Cancel
-            </UButton>
-            <UButton color="error" variant="solid" icon="i-lucide-trash-2" :loading="developmentResetLoading" @click="confirmDevelopmentReset">
+            </AppButton>
+            <AppButton tone="danger" icon="i-lucide-trash-2" :loading="developmentResetLoading" @click="confirmDevelopmentReset">
               Reset My Story
-            </UButton>
+            </AppButton>
           </div>
         </template>
       </UModal>

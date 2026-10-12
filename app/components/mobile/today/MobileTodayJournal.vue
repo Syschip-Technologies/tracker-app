@@ -131,7 +131,7 @@ const chooseOption = (optionId: string) => {
       <div class="flex min-h-10 items-center justify-end gap-1">
         <button
           type="button"
-          class="inline-flex size-10 items-center justify-center rounded-lg text-[color:var(--mobile-today-journal-header-icon,var(--mobile-today-accent))] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+          class="relative inline-flex size-10 items-center justify-center rounded-lg before:absolute before:-inset-0.5 text-[color:var(--mobile-today-journal-header-icon,var(--mobile-today-accent))] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           aria-label="Add journal details"
           title="Add journal details"
           @click="emit('openDetails')"
@@ -145,7 +145,7 @@ const chooseOption = (optionId: string) => {
       <textarea
         ref="summary-textarea"
         :value="props.summary"
-        class="mobile-day-summary-input block w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2.5 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+        class="mobile-day-summary-input block w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2.5 text-base font-medium leading-6 text-[color:var(--mobile-ledger-heading)] outline-none"
         rows="1"
         maxlength="500"
         placeholder="How was your day?"

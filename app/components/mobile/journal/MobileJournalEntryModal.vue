@@ -1167,14 +1167,14 @@ watch(exampleGuide, (element) => {
             size="xs"
             color="neutral"
             variant="ghost"
-            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
           <div class="mobile-journal-entry-header-date flex h-[var(--mobile-page-header-height)] min-w-0 shrink-0 flex-col text-center">
             <span class="min-h-0 flex-1" aria-hidden="true" />
-            <p class="mobile-journal-entry-weekday whitespace-nowrap text-[10px] font-bold uppercase leading-none text-[color:var(--mobile-ledger-header-muted)]"><span>{{ weekdayLabel }}</span></p>
+            <p class="mobile-journal-entry-weekday whitespace-nowrap text-micro font-bold uppercase leading-none text-[color:var(--mobile-ledger-header-muted)]"><span>{{ weekdayLabel }}</span></p>
             <span class="min-h-0 flex-[0.5] shrink-0" aria-hidden="true" />
             <h2 class="font-display text-[15px] font-extrabold leading-none text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
               <span class="mobile-journal-entry-date-long" aria-hidden="true">{{ calendarDateLabel }}</span>
@@ -1188,7 +1188,7 @@ watch(exampleGuide, (element) => {
             size="xs"
             color="neutral"
             variant="ghost"
-            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -1196,9 +1196,9 @@ watch(exampleGuide, (element) => {
         </div>
         <UButton
           icon="i-lucide-x"
-          size="xs"
           color="error"
           variant="soft"
+          square
           class="mobile-icon-button mobile-icon-button--header mobile-icon-button--close justify-self-end"
           :loading="uploading"
           aria-label="Close journal entry"
@@ -1235,7 +1235,7 @@ watch(exampleGuide, (element) => {
             </span>
             <span
               v-else-if="option.value === 'media' && mediaItems.length"
-              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-black/15 px-1 text-[9px] font-extrabold leading-none text-current tabular-nums ring-1 ring-inset ring-black/10"
+              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-black/15 px-1 text-micro font-extrabold leading-none text-current tabular-nums ring-1 ring-inset ring-black/10"
               aria-hidden="true"
             >
               {{ mediaItems.length }}
@@ -1245,7 +1245,7 @@ watch(exampleGuide, (element) => {
         </MobileSegmentedControl>
       </div>
 
-    <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
+    <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-[var(--mobile-page-x)] py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>
       <UButton
@@ -1253,15 +1253,15 @@ watch(exampleGuide, (element) => {
         size="xs"
         color="error"
         variant="ghost"
-        class="font-extrabold"
+        class="-my-2 min-h-11 font-bold"
         @click="persistDraft().catch(() => undefined)"
       />
     </div>
     <div v-if="props.loading" class="flex min-h-0 flex-1 flex-col gap-3 px-[var(--mobile-page-x)] py-4" role="status" aria-live="polite">
       <span class="sr-only">Loading this journal day</span>
-      <USkeleton class="app-skeleton h-20 w-full rounded-md" />
-      <USkeleton class="app-skeleton h-11 w-full rounded-md" />
-      <USkeleton class="app-skeleton h-16 w-full rounded-md" />
+      <USkeleton class="app-skeleton h-20 w-full rounded-card" />
+      <USkeleton class="app-skeleton h-11 w-full rounded-card" />
+      <USkeleton class="app-skeleton h-16 w-full rounded-card" />
     </div>
     <div
       v-else-if="!composerExpanded || activeWorkspace === 'summary'"
@@ -1285,7 +1285,7 @@ watch(exampleGuide, (element) => {
         </div>
         <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
           <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
-            <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Day summary</h3>
+            <h3 class="mobile-section-label !mb-0">Day summary</h3>
           </div>
           <textarea
             ref="summaryInput"
@@ -1293,7 +1293,7 @@ watch(exampleGuide, (element) => {
             :readonly="props.example"
             rows="1"
             maxlength="500"
-            class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+            class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-base font-medium leading-6 text-[color:var(--mobile-ledger-heading)] outline-none"
             placeholder="How was your day?"
           />
         </section>
@@ -1326,18 +1326,18 @@ watch(exampleGuide, (element) => {
 
       <section v-if="!composerExpanded" class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
         <div
-          class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
+          class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
         >
           <button
             type="button"
-            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-2 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
             <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
               <span
                 v-if="mediaItems.length"
-                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
+                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-micro font-extrabold leading-none text-primary"
                 aria-hidden="true"
               >
                 {{ mediaItems.length }}
@@ -1345,12 +1345,12 @@ watch(exampleGuide, (element) => {
               <UIcon v-else :name="appIcons.media" class="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
-            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span class="block w-full line-clamp-2 text-balance text-center text-caption text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
 
           <button
             type="button"
-            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-2 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
             @click="openWorkspace('journal')"
           >
@@ -1365,7 +1365,7 @@ watch(exampleGuide, (element) => {
               </span>
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
             </span>
-            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span class="block w-full line-clamp-2 text-balance text-center text-caption text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
         </div>
       </section>
@@ -1436,29 +1436,27 @@ watch(exampleGuide, (element) => {
           @add="openMediaPicker"
         />
         <h3 v-else class="mb-3 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">Photos and videos · {{ mediaItems.length }}</h3>
-        <div v-if="uploading" class="mb-3 rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
+        <div v-if="uploading" class="mb-3 rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
           <MediaUploadProgress :progress="mediaUploadProgress" />
         </div>
-        <div v-if="failedUploadFiles.length" class="mb-3 flex items-start gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="status" aria-live="polite">
-          <UIcon name="i-lucide-alert-circle" class="mt-0.5 size-4 shrink-0" />
-          <div class="min-w-0 flex-1">
-            <p>{{ uploadFailureSummary }}</p>
-            <ul class="mt-1 space-y-0.5 font-medium">
+        <MobileErrorState v-if="failedUploadFiles.length" class="mb-3" title="Some uploads failed" :message="uploadFailureSummary" role="status" aria-live="polite">
+          <div class="col-start-2 min-w-0 text-xs text-error">
+            <ul class="space-y-0.5 font-medium">
               <li v-for="(failure, index) in failedUploadFiles" :key="`${failure.file.name}-${failure.stage}-${index}`" class="break-words">
                 {{ failure.file.name || 'Unnamed file' }}: {{ failure.reason }}
               </li>
             </ul>
+            <div class="mt-1 flex items-center gap-1">
+              <UButton label="Retry" size="xs" color="error" variant="ghost" class="min-h-11 font-bold" @click="retryFailedUploads" />
+              <UButton label="Clear" size="xs" color="error" variant="ghost" class="min-h-11 font-bold" aria-label="Clear failed uploads" @click="clearUploadFailures" />
+            </div>
           </div>
-          <div class="flex shrink-0 items-center gap-1">
-            <UButton label="Retry" size="xs" color="error" variant="ghost" class="font-extrabold" @click="retryFailedUploads" />
-            <UButton label="Clear" size="xs" color="error" variant="ghost" class="font-extrabold" aria-label="Clear failed uploads" @click="clearUploadFailures" />
-          </div>
-        </div>
+        </MobileErrorState>
         <div v-if="mediaLoading" class="grid grid-cols-2 gap-2.5">
-          <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
+          <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-card" />
         </div>
         <TransitionGroup v-else tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid grid-cols-2 gap-2.5">
-          <div v-for="(item, index) in mediaItems" :key="item.id" :data-media-id="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]" :class="mediaDragId === item.id ? 'scale-[0.96] opacity-35 ring-2 ring-primary' : ''">
+          <div v-for="(item, index) in mediaItems" :key="item.id" :data-media-id="item.id" class="relative aspect-square overflow-hidden rounded-card bg-[color:var(--mobile-ledger-field)]" :class="mediaDragId === item.id ? 'scale-[0.96] opacity-35 ring-2 ring-primary' : ''">
             <button
               type="button"
               class="h-full w-full touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
@@ -1476,7 +1474,7 @@ watch(exampleGuide, (element) => {
               <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
                 <UIcon name="i-lucide-play" class="size-6 fill-white text-white" />
               </span>
-              <span v-if="item.durationMs" class="absolute bottom-1 left-1 rounded bg-black/65 px-1 py-0.5 text-[8px] font-bold text-white">
+              <span v-if="item.durationMs" class="absolute bottom-1 left-1 rounded bg-black/65 px-1 py-0.5 text-micro font-bold text-white">
                 {{ formatMediaDuration(item.durationMs) }}
               </span>
             </button>
@@ -1486,27 +1484,25 @@ watch(exampleGuide, (element) => {
               size="xs"
               color="neutral"
               variant="ghost"
-              class="absolute right-1 top-1 size-6 rounded-full bg-black/65 p-0 text-white hover:bg-black/75 active:bg-black/80"
+              class="absolute right-1 top-1 size-6 justify-center rounded-full bg-black/65 p-0 text-white before:absolute before:-inset-2.5 hover:bg-black/75"
               :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3.5 shrink-0' }"
               :aria-label="`Remove media ${index + 1}`"
               @click.stop="removeMedia(item)"
             />
           </div>
         </TransitionGroup>
-        <div v-if="!mediaLoading && !mediaItems.length" class="flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
+        <div v-if="!mediaLoading && !mediaItems.length" class="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
           <UIcon :name="appIcons.media" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
           <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
           <p class="text-xs text-[color:var(--mobile-ledger-muted)]">Use Add to choose photos or videos.</p>
         </div>
         <p v-if="!props.example && mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
-        <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-md border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
+        <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-card border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
           <img :src="mediaDragPreview.item.thumbUrl" alt="" class="h-full w-full object-cover">
         </div>
-        <div v-if="mediaError" class="mt-3 flex items-center gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="alert">
-          <UIcon name="i-lucide-alert-circle" class="size-4 shrink-0" />
-          <span class="min-w-0 flex-1">{{ mediaError }}</span>
-          <UButton icon="i-lucide-x" size="xs" color="error" variant="ghost" class="size-11" aria-label="Dismiss media error" @click="mediaError = ''" />
-        </div>
+        <MobileErrorState v-if="mediaError" class="relative mt-3 pr-12" title="Media not updated" :message="mediaError" role="alert">
+          <UButton icon="i-lucide-x" color="error" variant="soft" square class="mobile-icon-button mobile-icon-button--close absolute right-3 top-3" aria-label="Dismiss media error" @click="mediaError = ''" />
+        </MobileErrorState>
       </section>
     </div>
     </div>

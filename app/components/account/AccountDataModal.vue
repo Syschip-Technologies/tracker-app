@@ -311,12 +311,12 @@ watch(
         : 'max-w-2xl space-y-6 px-5 py-5 sm:px-6 sm:py-6'"
     >
       <template v-if="view === 'export'">
-        <section v-if="!account.exportsUiEnabled.value" class="flex items-start gap-3 rounded-lg border border-default/60 bg-elevated/40 p-4 sm:p-5" aria-labelledby="account-export-coming-soon-title">
-          <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+        <section v-if="!account.exportsUiEnabled.value" class="flex items-start gap-3 rounded-card border border-default/60 bg-elevated/40 p-4 sm:p-5" aria-labelledby="account-export-coming-soon-title">
+          <div class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
             <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
           </div>
           <div class="min-w-0">
-            <h3 id="account-export-coming-soon-title" class="font-display text-base font-semibold text-highlighted">Export is coming soon</h3>
+            <h3 id="account-export-coming-soon-title" class="text-base font-semibold text-highlighted">Export is coming soon</h3>
             <p class="mt-1 text-sm leading-relaxed text-muted">Download a private copy of your journal, habits, life story, and original media. We’re getting this ready for you.</p>
           </div>
         </section>
@@ -324,11 +324,11 @@ watch(
           <div class="grid grid-cols-1 gap-y-6 @lg:grid-cols-[minmax(0,1fr)_auto] @lg:gap-x-6">
             <section class="col-span-full grid grid-cols-subgrid items-center gap-y-4" aria-labelledby="account-export-title">
               <div class="flex items-start gap-3">
-                <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <div class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
                   <UIcon name="i-lucide-package-open" class="size-4.5" aria-hidden="true" />
                 </div>
                 <div class="min-w-0 flex-1">
-                  <h3 id="account-export-title" class="font-display text-base font-semibold text-highlighted">Export your data</h3>
+                  <h3 id="account-export-title" class="text-base font-semibold text-highlighted">Export your data</h3>
                   <p class="mt-1 text-sm leading-relaxed text-muted">
                     Download one ZIP with portable JSON, a readable journal, and your original stored media.
                   </p>
@@ -337,12 +337,12 @@ watch(
               </div>
 
               <div class="flex justify-end">
-                <UButton
-                  color="primary" icon="i-lucide-package-plus"
+                <AppButton
+                  icon="i-lucide-package-plus"
                   :loading="account.operation.value === 'request-export'"
                   :disabled="account.busy.value || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable || Boolean(account.exportStatus.value?.retryable)"
                   @click="account.requestExport"
-                >Create export</UButton>
+                >Create export</AppButton>
               </div>
             </section>
 
@@ -373,14 +373,14 @@ watch(
                   </span>
                 </span>
                 <div class="min-w-0 flex-1">
-                  <h3 id="account-export-status-title" class="font-display text-base font-semibold leading-snug text-highlighted">
+                  <h3 id="account-export-status-title" class="text-base font-semibold leading-snug text-highlighted">
                     {{ exportStatusPresentation.title }}
                   </h3>
                   <p v-if="account.exportStatus.value?.state !== 'ready'" class="mt-1 text-sm leading-relaxed text-muted">{{ exportStatusPresentation.description }}</p>
                   <p v-if="account.exportStatus.value?.state !== 'ready' && exportStatusMetadata.length" class="mt-1.5 text-sm leading-relaxed text-muted">
                     {{ exportStatusMetadata.join(' · ') }}
                   </p>
-                  <div v-if="readyExportMetadata.length" class="mt-2 flex max-w-full items-center gap-2.5 rounded-lg border border-default/70 bg-elevated px-3 py-2 text-sm leading-relaxed text-muted">
+                  <div v-if="readyExportMetadata.length" class="mt-2 flex max-w-full items-center gap-2.5 rounded-card border border-default/60 bg-elevated px-3 py-2 text-sm leading-relaxed text-muted">
                     <UIcon name="i-lucide-info" class="size-4 shrink-0 text-muted" aria-hidden="true" />
                     <div class="flex min-w-0 flex-col">
                       <span v-for="item in readyExportMetadata" :key="item" class="break-words">{{ item }}</span>
@@ -396,19 +396,19 @@ watch(
                 aria-label="Export preparation progress"
               />
               <div v-if="account.exportStatus.value?.state === 'ready' || account.exportStatus.value?.retryable || exportStatusUnavailable" class="flex justify-end">
-                <UButton
+                <AppButton
                   v-if="account.exportStatus.value?.state === 'ready'"
-                  color="primary" icon="i-lucide-download"
+                  icon="i-lucide-download"
                   :disabled="account.busy.value"
                   @click="account.downloadExport"
-                >{{ isNative ? 'Download on web' : 'Download ZIP' }}</UButton>
-                <UButton
+                >{{ isNative ? 'Download on web' : 'Download ZIP' }}</AppButton>
+                <AppButton
                   v-else-if="account.exportStatus.value?.retryable"
-                  color="primary" variant="solid" icon="i-lucide-refresh-cw"
+                  icon="i-lucide-refresh-cw"
                   :loading="account.operation.value === 'retry-export'"
                   :disabled="account.busy.value"
                   @click="account.retryExport"
-                >Try again</UButton>
+                >Try again</AppButton>
                 <UButton
                   v-else
                   color="neutral" variant="outline" icon="i-lucide-refresh-cw"
@@ -420,11 +420,11 @@ watch(
 
             <section v-if="account.availableExport.value" class="col-span-full grid grid-cols-subgrid items-center gap-y-4 border-t border-default/60 pt-5" aria-labelledby="account-previous-export-title">
               <div class="flex items-start gap-3">
-                <div class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted">
+                <div class="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted">
                   <UIcon name="i-lucide-archive" class="size-4" aria-hidden="true" />
                 </div>
                 <div class="min-w-0 flex-1">
-                  <h3 id="account-previous-export-title" class="font-display text-base font-semibold text-highlighted">Previous export available</h3>
+                  <h3 id="account-previous-export-title" class="text-base font-semibold text-highlighted">Previous export available</h3>
                   <p class="mt-1 text-sm leading-relaxed text-muted">
                     Your earlier copy is still available<span v-if="formatExportDate(account.availableExport.value.expiresAt)"> until {{ formatExportDate(account.availableExport.value.expiresAt) }}</span>.
                   </p>
@@ -450,18 +450,18 @@ watch(
       <template v-else>
         <section v-if="deletionStage === 'explain'" class="space-y-5" aria-labelledby="delete-explanation-title">
           <div class="flex items-start gap-3">
-            <div class="grid size-8 shrink-0 place-items-center rounded-full bg-error/10 text-error">
+            <div class="grid size-9 shrink-0 place-items-center rounded-full bg-error/10 text-error">
               <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
             </div>
             <div class="min-w-0 flex-1">
-              <h3 id="delete-explanation-title" class="font-display text-base font-semibold text-error">Delete your account</h3>
+              <h3 id="delete-explanation-title" class="text-base font-semibold text-error">Delete your account</h3>
               <p class="mt-2 text-sm leading-relaxed text-muted">
                 Permanently deletes your account and all saved data. This cannot be undone.
               </p>
             </div>
           </div>
 
-          <div class="flex items-start gap-3 rounded-lg bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
+          <div class="flex items-start gap-3 rounded-card bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
             <UIcon name="i-lucide-download" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p v-if="!account.exportsUiEnabled.value">Export is not available yet. Only delete your account if you no longer need your saved data.</p>
             <p v-else-if="exportInProgress">Wait for your export and download it first. Deletion cancels unfinished exports.</p>
@@ -471,7 +471,7 @@ watch(
 
           <div class="space-y-3 border-y border-default/60 py-4">
             <div>
-              <h4 class="font-display text-base font-semibold text-highlighted">Subscriptions</h4>
+              <h4 class="text-base font-semibold text-highlighted">Subscriptions</h4>
               <p class="mt-1 text-sm leading-relaxed text-muted">
                 Account deletion does not cancel subscriptions or issue refunds.
               </p>
@@ -498,22 +498,22 @@ watch(
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
 
           <div class="flex justify-end">
-            <UButton
-              color="error" icon="i-lucide-mail-check"
+            <AppButton
+              tone="danger" icon="i-lucide-mail-check"
               :loading="account.operation.value === 'request-deletion-code'"
               :disabled="account.busy.value || !subscriptionAcknowledged"
               @click="startDeletionVerification"
-            >Email verification code</UButton>
+            >Email verification code</AppButton>
           </div>
         </section>
 
         <section v-else-if="deletionStage === 'verify'" class="space-y-5" aria-labelledby="delete-verify-title">
           <div class="flex items-start gap-3">
-            <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-error/10 text-error">
+            <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-error/10 text-error">
               <UIcon name="i-lucide-mail-check" class="size-4.5" aria-hidden="true" />
             </div>
             <div class="min-w-0">
-              <h3 id="delete-verify-title" class="font-display text-base font-semibold text-highlighted">Check your email</h3>
+              <h3 id="delete-verify-title" class="text-base font-semibold text-highlighted">Check your email</h3>
               <p class="mt-1 text-sm leading-relaxed text-muted">Enter the code sent to your verified account email.</p>
             </div>
           </div>
@@ -522,31 +522,31 @@ watch(
           </UFormField>
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
           <div class="flex flex-wrap items-center gap-2">
-            <UButton
-              color="error"
+            <AppButton
+              tone="danger"
               :loading="account.operation.value === 'verify-deletion-code'"
               :disabled="account.busy.value || otp.trim().length < 6"
               @click="verifyCode"
-            >Verify code</UButton>
+            >Verify code</AppButton>
             <UButton color="neutral" variant="outline" :disabled="account.busy.value" :loading="account.operation.value === 'request-deletion-code'" @click="resendCode">Send a new code</UButton>
           </div>
         </section>
 
         <section v-else class="space-y-5" aria-labelledby="delete-confirm-title">
           <div>
-            <h3 id="delete-confirm-title" class="font-display text-base font-semibold text-error">Permanently delete your account?</h3>
+            <h3 id="delete-confirm-title" class="text-base font-semibold text-error">Permanently delete your account?</h3>
             <p class="mt-2 text-sm leading-relaxed text-muted">Type DELETE to confirm. Your data cannot be recovered and export links will stop working.</p>
           </div>
           <UFormField label="Type DELETE to confirm" class="max-w-sm">
             <UInput v-model="confirmation" autocomplete="off" class="w-full" @keydown.enter.prevent="account.permanentlyDelete(confirmation)" />
           </UFormField>
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
-          <UButton
-            color="error" icon="i-lucide-trash-2"
+          <AppButton
+            tone="danger" icon="i-lucide-trash-2"
             :loading="account.operation.value === 'delete-account'"
             :disabled="account.busy.value || confirmation !== 'DELETE'"
             @click="account.permanentlyDelete(confirmation)"
-          >Permanently delete account</UButton>
+          >Permanently delete account</AppButton>
         </section>
       </template>
     </div>
@@ -600,7 +600,7 @@ watch(
     :ui="{
       overlay: 'z-[130]',
       content: 'z-[131] w-[calc(100vw-2rem)] max-w-2xl max-h-[min(85dvh,52rem)] overflow-hidden',
-      header: 'border-b border-default/60 px-5 py-4 sm:px-6',
+      header: 'h-16 min-h-16 border-b border-default/70 bg-default/95 px-4 py-0 sm:px-5',
       body: 'min-h-0 overflow-y-auto overscroll-contain p-0'
     }"
     @update:open="value => { if (!value) requestClose() }"
@@ -617,7 +617,7 @@ watch(
               :disabled="account.busy.value" @click="restartDeletion"
             />
           </div>
-          <h2 class="text-balance text-center font-display text-lg font-semibold text-highlighted">{{ title }}</h2>
+          <h2 class="text-balance text-center text-lg font-semibold text-highlighted sm:text-xl">{{ title }}</h2>
           <UButton
             color="error" variant="ghost" square icon="i-lucide-x"
             class="web-close-x justify-self-end" aria-label="Close account data"

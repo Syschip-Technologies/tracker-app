@@ -339,8 +339,7 @@ function save() {
 
 <template>
   <MobileFullscreenSurface v-model:open="open" :title="headerTitle" header-tone="surface" layer="raised" :footer-visible="true" :native-back="requestClose">
-    <template #close><span class="size-7" aria-hidden="true" /></template>
-    <template #done>
+    <template #close>
       <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" square icon="i-lucide-x" aria-label="Close editor" @click="requestClose" />
     </template>
 
@@ -367,7 +366,7 @@ function save() {
           >
             <template #after-label>
               <div class="mb-2 flex items-center justify-start">
-                <label class="flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[color:var(--mobile-ledger-muted)]">
+                <label class="flex min-h-11 items-center gap-2 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">
                   <UCheckbox :model-value="phaseEndState === 'ongoing'" @update:model-value="setPhaseOngoing(Boolean($event))" />
                   Ongoing
                 </label>
@@ -377,7 +376,7 @@ function save() {
         </div>
       </div>
 
-      <UAlert v-if="visibleDateBlockingMessage" color="error" variant="soft" :title="visibleDateBlockingMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
+      <MobileErrorState v-if="visibleDateBlockingMessage" title="Check the dates" :message="visibleDateBlockingMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
       <UAlert v-else-if="phaseRules?.advisoryMessage" color="warning" variant="soft" :title="phaseRules.advisoryMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
 
       <div class="mobile-story-editor-form-card">
@@ -402,31 +401,31 @@ function save() {
           :loading="selectingMedia"
           @add="openMediaPicker"
         />
-        <div v-if="saving && progress" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
+        <div v-if="saving && progress" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
           <MediaUploadProgress :progress="progress" />
         </div>
-        <UAlert v-if="mediaPickerError" color="error" variant="soft" title="Could not open media" :description="mediaPickerError" />
+        <MobileErrorState v-if="mediaPickerError" title="Could not open media" :message="mediaPickerError" />
         <div ref="mediaGrid" class="contents">
           <TransitionGroup tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid min-w-0 grid-cols-2 gap-2.5">
-            <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative aspect-square min-w-0 select-none overflow-hidden rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[0.96] opacity-40 ring-2 ring-primary' : ''" @pointerdown="mediaReorder.start($event, entry.key)">
+            <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative aspect-square min-w-0 select-none overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[0.96] opacity-40 ring-2 ring-primary' : ''" @pointerdown="mediaReorder.start($event, entry.key)">
               <img :src="entry.previewUrl" alt="" class="pointer-events-none size-full object-cover" draggable="false">
-              <span v-if="index === 0" class="absolute bottom-1 left-1 rounded-full bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white">Cover</span>
-              <span v-if="entry.file && failedMediaIds.has(entry.key.replace(/^file:/, ''))" class="absolute inset-x-1 bottom-1 rounded-full bg-error px-1.5 py-0.5 text-center text-[9px] font-bold text-white">Failed</span>
-              <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-x" class="absolute right-1 top-1 rounded-full bg-black/60 text-white" :aria-label="`Remove media ${index + 1}`" @pointerdown.stop @click.stop="removeMedia(index)" />
+              <span v-if="index === 0" class="absolute bottom-1 left-1 rounded-full bg-black/65 px-1.5 py-0.5 text-micro font-bold text-white">Cover</span>
+              <span v-if="entry.file && failedMediaIds.has(entry.key.replace(/^file:/, ''))" class="absolute inset-x-1 bottom-1 rounded-full bg-error px-1.5 py-0.5 text-center text-micro font-bold text-white">Failed</span>
+              <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-x" class="absolute right-1 top-1 size-6 justify-center rounded-full bg-black/65 p-0 text-white before:absolute before:-inset-2.5 hover:bg-black/75" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :aria-label="`Remove media ${index + 1}`" @pointerdown.stop @click.stop="removeMedia(index)" />
             </article>
           </TransitionGroup>
         </div>
-        <div v-if="!media.length" class="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-sm border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
+        <div v-if="!media.length" class="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
           <UIcon :name="appIcons.media" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
           <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
         </div>
       </div>
 
-      <UAlert v-if="error" color="error" variant="soft" title="Some changes were not saved" :description="error" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
+      <MobileErrorState v-if="error" title="Some changes were not saved" :message="error" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
     </form>
 
     <template #footer>
-      <UButton color="primary" variant="solid" size="lg" block class="min-h-11 justify-center rounded-full" icon="i-lucide-check" :loading="saving" :disabled="saving" @click="save">{{ isDraft ? 'Done' : `Save ${kind === 'memory' ? 'memory' : 'phase'}` }}</UButton>
+      <UButton color="primary" variant="solid" block class="min-h-11 justify-center rounded-full font-bold" icon="i-lucide-check" :loading="saving" :disabled="saving" @click="save">{{ isDraft ? 'Done' : `Save ${kind === 'memory' ? 'memory' : 'phase'}` }}</UButton>
     </template>
   </MobileFullscreenSurface>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core';
+import { appIcons } from '~/utils/appIcons';
 import { formatBytes, PLAN_LIMITS } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
 
@@ -48,7 +49,7 @@ const resourceInfo = computed(() => {
   if (resource === 'active_habits') {
     const isAbove = used > limit;
     return {
-      icon: 'i-lucide-circle-check-big',
+      icon: appIcons.habits,
       title: 'Active habits',
       allowance: `Free plan includes ${limit}`,
       ratio: `${used} / ${limit}`,
@@ -62,7 +63,7 @@ const resourceInfo = computed(() => {
     const displayedTotal = used + (ifAdded ? requestedDelta : 0);
     const isAbove = displayedTotal > limit;
     return {
-      icon: 'i-lucide-milestone',
+      icon: appIcons.story,
       title: 'Story items (Memories + Phases)',
       allowance: `Free plan includes ${limit}`,
       ratio: `${displayedTotal} / ${limit}`,
@@ -82,7 +83,7 @@ const resourceInfo = computed(() => {
     };
     const isAbove = used > limit;
     return {
-      icon: 'i-lucide-image',
+      icon: appIcons.media,
       title: 'Media storage',
       allowance: `Free plan includes ${formatBytes(limit)}`,
       ratio: `${formatValueOnly(used)} / ${formatBytes(limit)}`,
@@ -189,7 +190,7 @@ function afterLeave() {
   <DefineBody>
     <div class="space-y-4">
       <!-- Unavailable state banner -->
-      <div v-if="unavailable" class="flex items-center gap-3 rounded-xl border border-default/70 bg-elevated/70 p-4">
+      <div v-if="unavailable" class="flex items-center gap-3 rounded-card border border-default/60 bg-elevated/70 p-4">
         <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
           <UIcon name="i-lucide-circle-alert" class="size-4.5" />
         </div>
@@ -200,7 +201,7 @@ function afterLeave() {
       </div>
 
       <!-- Resource Limit Status Card -->
-      <div v-else-if="context" class="flex items-stretch justify-between gap-3.5 rounded-xl border border-default/70 bg-elevated/70 p-3.5">
+      <div v-else-if="context" class="flex items-stretch justify-between gap-3.5 rounded-card border border-default/60 bg-elevated/70 p-3.5">
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <UIcon :name="resourceInfo.icon" class="size-5" />
@@ -214,7 +215,7 @@ function afterLeave() {
           <div class="font-display text-base sm:text-lg font-bold text-warning tabular-nums leading-none">
             {{ resourceInfo.ratio }}
           </div>
-          <span class="mt-1 text-[11px] font-semibold tracking-wide text-warning leading-none">
+          <span class="mt-1 text-caption font-semibold text-warning leading-none">
             {{ resourceInfo.statusLabel }}
           </span>
         </div>
@@ -227,7 +228,7 @@ function afterLeave() {
       </p>
 
       <!-- Media cleanup helper -->
-      <div v-if="isMedia && !unavailable" class="space-y-1.5 rounded-xl border border-default/70 bg-elevated/70 p-3.5">
+      <div v-if="isMedia && !unavailable" class="space-y-1.5 rounded-card border border-default/60 bg-elevated/70 p-3.5">
         <button
           type="button"
           class="flex w-full items-center justify-between gap-2 text-sm font-semibold text-highlighted transition-colors hover:text-primary"
@@ -249,13 +250,13 @@ function afterLeave() {
     </div>
   </DefineBody>
   <DefineActions>
-    <div class="flex w-full gap-2" :class="useMobileShell ? 'flex-col items-stretch' : 'flex-wrap items-center justify-end'">
+    <div v-if="useMobileShell" class="flex w-full flex-col items-stretch gap-2">
       <UButton
         v-if="context && !unavailable && !context.isPro"
         color="neutral"
         variant="outline"
-        :block="useMobileShell"
-        :class="useMobileShell ? 'min-h-11 rounded-full' : ''"
+        block
+        class="min-h-11 rounded-full"
         @click="emit('free')"
       >
         {{ freeLabel }}
@@ -264,8 +265,8 @@ function afterLeave() {
         v-if="unavailable"
         icon="i-lucide-refresh-cw"
         variant="solid"
-        :block="useMobileShell"
-        :class="useMobileShell ? 'min-h-11 rounded-full' : ''"
+        block
+        class="min-h-11 rounded-full"
         @click="emit('retry')"
       >
         Try again
@@ -274,20 +275,42 @@ function afterLeave() {
         v-else-if="context && !context.isPro"
         icon="i-lucide-crown"
         variant="solid"
-        :block="useMobileShell"
-        :class="useMobileShell ? 'min-h-11 rounded-full' : ''"
+        block
+        class="min-h-11 rounded-full"
         @click="emit('details')"
       >
         View Pro
       </UButton>
-      <UButton
-        v-if="context?.isPro && !useMobileShell"
-        color="neutral"
-        variant="outline"
+    </div>
+    <div v-else class="flex w-full flex-wrap items-center justify-end gap-2">
+      <AppButton
+        v-if="context && !unavailable && !context.isPro"
+        tone="secondary"
+        @click="emit('free')"
+      >
+        {{ freeLabel }}
+      </AppButton>
+      <AppButton
+        v-if="unavailable"
+        icon="i-lucide-refresh-cw"
+        @click="emit('retry')"
+      >
+        Try again
+      </AppButton>
+      <AppButton
+        v-else-if="context && !context.isPro"
+        icon="i-lucide-crown"
+        @click="emit('details')"
+      >
+        View Pro
+      </AppButton>
+      <AppButton
+        v-if="context?.isPro"
+        tone="secondary"
         @click="emit('close')"
       >
         Close
-      </UButton>
+      </AppButton>
     </div>
   </DefineActions>
   <UModal
@@ -323,9 +346,7 @@ function afterLeave() {
     :ui="{
       overlay: 'z-[130]',
       content: 'z-[131] w-[calc(100vw-2rem)] max-w-lg',
-      title: 'flex items-center gap-2 font-display text-base font-semibold text-highlighted',
-      body: 'p-5',
-      footer: 'p-4'
+      title: 'flex items-center gap-2 text-base font-semibold text-highlighted'
     }"
     @update:open="(value) => { if (!value) emit('close'); }"
     @after:leave="afterLeave"

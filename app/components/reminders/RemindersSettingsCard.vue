@@ -32,6 +32,24 @@ const availableHabits = computed(() => activeHabits.value.filter((habit) => {
   const occupied = reminders.schedules.value.find(schedule => schedule.kind === 'habit' && schedule.habitId === habit.id)
   return !occupied || occupied.id === editingSchedule.value?.id
 }))
+const reminderKindItems = [
+  [
+    { label: 'Daily check-in', value: 'checkin' as ReminderKind },
+    { label: 'Meaningful memory', value: 'resurfacing' as ReminderKind }
+  ],
+  [
+    { type: 'label' as const, label: 'Pro only' },
+    { label: 'Habit', value: 'habit' as ReminderKind },
+    { label: 'Custom', value: 'custom' as ReminderKind }
+  ]
+]
+const reminderHabitItems = computed(() => availableHabits.value.map(habit => ({ label: habit.title, value: habit.id })))
+const reminderDestinationItems = [
+  { label: 'Today', value: 'home' as ReminderDestination },
+  { label: 'Journal', value: 'journal' as ReminderDestination },
+  { label: 'Habits', value: 'habits' as ReminderDestination },
+  { label: 'My Story', value: 'story' as ReminderDestination }
+]
 const isFormTimeQuiet = computed(() => isTimeInQuietHours(formTime.value))
 const immutableDays = computed(() => formKind.value === 'checkin' || formKind.value === 'resurfacing')
 const canSave = computed(() => !isFormTimeQuiet.value
@@ -301,7 +319,7 @@ async function setReactivationEnabled(enabled: boolean) {
           <div
             v-for="schedule in reminders.schedules.value"
             :key="schedule.id"
-            class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
+            class="overflow-hidden rounded-card border border-default/60 bg-default/40"
           >
             <div class="flex min-h-12 items-center gap-2 px-3 py-2">
               <USwitch
@@ -337,7 +355,7 @@ async function setReactivationEnabled(enabled: boolean) {
           </div>
         </div>
 
-        <div v-else-if="!reminders.isLoading.value" class="text-sm text-muted py-1">
+        <div v-else-if="!reminders.isLoading.value" class="rounded-card border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
           No notification schedules configured yet.
         </div>
 
@@ -365,7 +383,7 @@ async function setReactivationEnabled(enabled: boolean) {
       :title="editingSchedule ? 'Edit reminder' : 'New reminder'"
       description="Configure reminder kind, time, and days of the week."
       :ui="{
-        content: 'w-[calc(100vw-2rem)] max-w-md border-0 ring-0 shadow-2xl rounded-xl bg-[color:var(--habit-modal-flat-bg)] overflow-hidden',
+        content: 'w-[calc(100vw-2rem)] max-w-md border-0 ring-0 shadow-2xl bg-[color:var(--habit-modal-flat-bg)] overflow-hidden',
         header: 'p-0',
         body: 'p-0',
         footer: 'p-0'
@@ -374,8 +392,8 @@ async function setReactivationEnabled(enabled: boolean) {
       <template #content>
         <div class="flex flex-col">
           <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
-            <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">
-              {{ editingSchedule ? 'Edit Reminder' : 'New Reminder' }}
+            <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">
+              {{ editingSchedule ? 'Edit reminder' : 'New reminder' }}
             </h2>
             <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
               <UButton
@@ -390,40 +408,34 @@ async function setReactivationEnabled(enabled: boolean) {
             </div>
           </header>
 
-          <div class="space-y-4 p-5">
+          <div class="space-y-4 p-4 sm:p-6">
             <div class="space-y-1.5">
-              <label for="reminder-kind" class="text-xs font-semibold text-highlighted">Type</label>
-              <select
+              <label for="reminder-kind" class="block text-sm font-medium text-highlighted">Type</label>
+              <USelect
                 id="reminder-kind"
                 v-model="formKind"
+                :items="reminderKindItems"
                 :disabled="Boolean(editingSchedule)"
-                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-              >
-                <option value="checkin">Daily check-in</option>
-                <option value="resurfacing">Meaningful memory</option>
-                <optgroup label="Pro only">
-                  <option value="habit">Habit</option>
-                  <option value="custom">Custom</option>
-                </optgroup>
-              </select>
+                class="w-full"
+              />
               <p v-if="!billing.isPro.value && !editingSchedule" class="text-xs text-muted">Habit and Custom reminders require Pro.</p>
             </div>
 
             <div v-if="formKind === 'habit'" class="space-y-1.5">
-              <label for="reminder-habit" class="text-xs font-semibold text-highlighted">Habit</label>
-              <select
+              <label for="reminder-habit" class="block text-sm font-medium text-highlighted">Habit</label>
+              <USelect
                 id="reminder-habit"
-                v-model="formHabitId"
+                :model-value="formHabitId ?? undefined"
+                @update:model-value="(value) => { formHabitId = value ? String(value) : null }"
+                :items="reminderHabitItems"
+                placeholder="Choose a habit"
                 :disabled="Boolean(editingSchedule)"
-                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-              >
-                <option :value="null" disabled>Choose a habit</option>
-                <option v-for="habit in availableHabits" :key="habit.id" :value="habit.id">{{ habit.title }}</option>
-              </select>
+                class="w-full"
+              />
             </div>
 
             <div v-if="formKind === 'custom'" class="space-y-1.5">
-              <label for="reminder-label" class="text-xs font-semibold text-highlighted">Label</label>
+              <label for="reminder-label" class="block text-sm font-medium text-highlighted">Label</label>
               <UInput
                 id="reminder-label"
                 v-model="formTitle"
@@ -434,21 +446,17 @@ async function setReactivationEnabled(enabled: boolean) {
             </div>
 
             <div v-if="formKind === 'custom'" class="space-y-1.5">
-              <label for="reminder-destination" class="text-xs font-semibold text-highlighted">Open</label>
-              <select
+              <label for="reminder-destination" class="block text-sm font-medium text-highlighted">Open</label>
+              <USelect
                 id="reminder-destination"
                 v-model="formDestination"
-                class="min-h-10 w-full rounded-lg border-0 bg-[color:var(--mobile-ledger-field,#1f1f23)] px-3 text-sm text-highlighted focus:ring-2 focus:ring-primary"
-              >
-                <option value="home">Today</option>
-                <option value="journal">Journal</option>
-                <option value="habits">Habits</option>
-                <option value="story">My Story</option>
-              </select>
+                :items="reminderDestinationItems"
+                class="w-full"
+              />
             </div>
 
             <div class="space-y-1.5">
-              <label for="reminder-time" class="text-xs font-semibold text-highlighted">Local time</label>
+              <label for="reminder-time" class="block text-sm font-medium text-highlighted">Local time</label>
               <UInput
                 id="reminder-time"
                 v-model="formTime"
@@ -458,7 +466,7 @@ async function setReactivationEnabled(enabled: boolean) {
             </div>
 
             <fieldset class="space-y-2">
-              <legend class="text-xs font-semibold text-highlighted">Days</legend>
+              <legend class="text-sm font-medium text-highlighted">Days</legend>
               <div class="flex flex-wrap gap-1.5">
                 <button
                   v-for="(label, day) in weekdayLabels"
@@ -481,9 +489,9 @@ async function setReactivationEnabled(enabled: boolean) {
             <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
           </div>
 
-          <div class="flex items-center justify-end gap-2 border-t border-default/70 px-5 py-3.5">
-            <AppButton tone="secondary" size="sm" @click="editorOpen = false">Cancel</AppButton>
-            <AppButton size="sm" :loading="saving" :disabled="!canSave" @click="saveSchedule">Save reminder</AppButton>
+          <div class="flex items-center justify-end gap-2 border-t border-default/70 p-4 sm:px-6">
+            <AppButton tone="secondary" @click="editorOpen = false">Cancel</AppButton>
+            <AppButton :loading="saving" :disabled="!canSave" @click="saveSchedule">Save reminder</AppButton>
           </div>
         </div>
       </template>

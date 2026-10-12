@@ -108,9 +108,9 @@ const dayAriaLabel = (dateKey: string) => {
 
     <MobileJournalMonthSummary v-if="props.summaryOpen" :overview="props.month.overview" />
 
-    <div class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-2.5 shadow-[var(--mobile-ledger-shadow)]">
+    <div class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-2.5 shadow-[var(--mobile-ledger-shadow)]">
       <div class="grid grid-cols-7 pb-1.5">
-        <span v-for="weekday in weekdays" :key="weekday" class="text-center text-[9px] font-extrabold uppercase text-[color:var(--mobile-ledger-faint)]">{{ weekday }}</span>
+        <span v-for="weekday in weekdays" :key="weekday" class="text-center text-micro font-extrabold uppercase text-[color:var(--mobile-ledger-faint)]">{{ weekday }}</span>
       </div>
       <div class="grid grid-cols-7 gap-1">
         <template v-for="(dateKey, index) in cells" :key="dateKey || `blank-${index}`">

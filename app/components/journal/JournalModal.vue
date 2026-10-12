@@ -293,8 +293,8 @@ const modalShellClass = computed(() => (
 const corePaneClass = computed(() => 'relative w-full md:self-start');
 const coreSurfaceClass = computed(() => (
   panelShellActive.value
-    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
-    : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    ? 'relative z-10 overflow-hidden rounded-l-card rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+    : 'overflow-hidden rounded-card bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const coreBodyClass = computed(() => (
   'flex flex-col px-4 py-3.5 sm:px-5'
@@ -303,7 +303,7 @@ const extensionPaneClass = computed(() => (
   'min-h-0 w-full self-start md:min-w-0 md:w-full md:self-start'
 ));
 const extensionPanelClass = computed(() => (
-  'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:rounded-tl-none md:h-[78dvh] md:max-h-[78dvh] md:shadow-none'
+  'flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:rounded-tl-none md:h-[78dvh] md:max-h-[78dvh] md:shadow-none'
 ));
 const CAPTURE_GRID_GAP_PX = 12;
 const CAPTURE_MODAL_EXPANDED_WIDTH_REM = 76;
@@ -2442,12 +2442,12 @@ onBeforeUnmount(() => {
               <div class="relative overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="flex min-w-0 items-center gap-3">
-                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-base font-semibold text-[color:var(--app-soft-primary-text)] shadow-none">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] font-display text-base font-semibold text-[color:var(--app-soft-primary-text)] shadow-none">
                       {{ dateInfo.dayNum }}
                     </div>
                     <div class="min-w-0">
-                      <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{{ dateInfo.weekday }}</p>
-                      <h3 class="truncate text-base font-semibold text-default">
+                      <p class="text-eyebrow uppercase text-muted">{{ dateInfo.weekday }}</p>
+                      <h3 class="truncate text-base font-semibold text-highlighted">
                         {{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}
                       </h3>
                     </div>
@@ -2478,7 +2478,7 @@ onBeforeUnmount(() => {
               <div :class="coreBodyClass">
                 <section class="space-y-3">
                   <div class="space-y-2">
-                    <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
+                    <div class="text-eyebrow uppercase text-muted">Summary</div>
                     <UTextarea
                       v-model="summary"
                       placeholder="How was your day?"
@@ -2493,7 +2493,7 @@ onBeforeUnmount(() => {
 
                   <div class="grid gap-3" :class="hasStatusSeries ? 'md:grid-cols-2' : 'grid-cols-1'">
                     <div v-if="hasStatusSeries" class="space-y-2">
-                      <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
+                      <div class="text-eyebrow uppercase text-muted">Status</div>
                       <div class="grid gap-2">
                         <div
                           v-for="series in enabledStatusSeries"
@@ -2560,7 +2560,7 @@ onBeforeUnmount(() => {
                                         class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
                                         :style="journalDotStyle(option.swatch)"
                                       />
-                                      <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ option.label }}</span>
+                                      <span class="max-w-72 flex-1 truncate whitespace-nowrap">{{ option.label }}</span>
                                       <UIcon v-if="statusSelections[series.id] === option.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
                                     </button>
                                     <button
@@ -2570,19 +2570,16 @@ onBeforeUnmount(() => {
                                       @click="selectStatus(series.id, STATUS_NONE_VALUE); setStatusPickerOpen(series.id, false)"
                                     >
                                       <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-dashed border-[color:var(--ui-text-muted)] bg-transparent" />
-                                      <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
+                                      <span class="max-w-72 flex-1 truncate whitespace-nowrap">None</span>
                                     </button>
                                   </div>
                                   <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
-                                    <UButton
-                                      color="primary"
-                                      variant="soft"
+                                    <AppButton
                                       size="xs"
-                                      class="justify-start text-sm px-3"
                                       @click.stop="beginStatusEdit(series)"
                                     >
                                       Edit
-                                    </UButton>
+                                    </AppButton>
                                   </div>
                                 </template>
 
@@ -2601,7 +2598,7 @@ onBeforeUnmount(() => {
                                       <UInput
                                         v-model="option.label"
                                         placeholder="Status name"
-                                        class="w-[12rem] min-w-0 flex-1"
+                                        class="w-48 min-w-0 flex-1"
                                         :ui="{ base: 'h-9' }"
                                       />
                                       <UButton
@@ -2629,25 +2626,23 @@ onBeforeUnmount(() => {
                                       :content="{ side: 'top' }"
                                     >
                                       <span class="inline-flex">
-                                        <UButton
-                                          color="primary"
-                                          variant="subtle"
-                                          size="sm"
-                                          class="text-sm"
+                                        <AppButton
+                                          tone="secondary"
+                                          size="xs"
                                           :disabled="(statusSeriesDraft?.options.length ?? 0) >= INLINE_STATUS_MAX_OPTIONS"
                                           @click.stop="addStatusDraftOption"
                                         >
                                           Add option
-                                        </UButton>
+                                        </AppButton>
                                       </span>
                                     </UTooltip>
-                                    <div class="flex items-center gap-1.5">
-                                      <UButton color="neutral" variant="ghost" size="sm" class="text-sm" @click.stop="resetInlineStatusEdit">
+                                    <div class="flex items-center gap-2">
+                                      <AppButton tone="secondary" size="xs" @click.stop="resetInlineStatusEdit">
                                         Cancel
-                                      </UButton>
-                                      <UButton color="primary" variant="solid" size="sm" class="text-sm" :loading="inlineEditorSaving" @click.stop="saveStatusEditor">
+                                      </AppButton>
+                                      <AppButton size="xs" :loading="inlineEditorSaving" @click.stop="saveStatusEditor">
                                         Save
-                                      </UButton>
+                                      </AppButton>
                                     </div>
                                   </div>
                                 </template>
@@ -2659,7 +2654,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div class="space-y-2">
-                      <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
+                      <div class="text-eyebrow uppercase text-muted">Tags</div>
 
                       <UPopover
                         :open="tagPickerOpen"
@@ -2693,7 +2688,7 @@ onBeforeUnmount(() => {
                                     class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
                                     :style="journalDotStyle(tag.swatch)"
                                   />
-                                  <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ tag.label }}</span>
+                                  <span class="max-w-72 flex-1 truncate whitespace-nowrap">{{ tag.label }}</span>
                                   <UIcon v-if="tagIds.includes(tag.id)" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
                                 </button>
                                 <div v-if="tagMenuItems.length === 0" class="px-2.5 py-2 text-sm text-muted">
@@ -2701,15 +2696,12 @@ onBeforeUnmount(() => {
                                 </div>
                               </div>
                               <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
-                                <UButton
-                                  color="primary"
-                                  variant="soft"
+                                <AppButton
                                   size="xs"
-                                  class="justify-start text-sm px-3"
                                   @click.stop="beginTagEdit"
                                 >
                                   Edit
-                                </UButton>
+                                </AppButton>
                               </div>
                             </template>
 
@@ -2728,7 +2720,7 @@ onBeforeUnmount(() => {
                                   <UInput
                                     v-model="tag.label"
                                     placeholder="Tag name"
-                                    class="w-[12rem] min-w-0 flex-1"
+                                    class="w-48 min-w-0 flex-1"
                                     :ui="{ base: 'h-9' }"
                                   />
                                   <UButton
@@ -2750,16 +2742,16 @@ onBeforeUnmount(() => {
                               </div>
                               <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
                               <div class="mt-2 flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
-                                <UButton color="primary" variant="subtle" size="sm" class="text-sm" @click.stop="addTagDraft">
+                                <AppButton tone="secondary" size="xs" @click.stop="addTagDraft">
                                   Add tag
-                                </UButton>
-                                <div class="flex items-center gap-1.5">
-                                  <UButton color="neutral" variant="ghost" size="sm" class="text-sm" @click.stop="resetInlineTagEdit">
+                                </AppButton>
+                                <div class="flex items-center gap-2">
+                                  <AppButton tone="secondary" size="xs" @click.stop="resetInlineTagEdit">
                                     Cancel
-                                  </UButton>
-                                  <UButton color="primary" variant="solid" size="sm" class="text-sm" :loading="inlineEditorSaving" @click.stop="saveTagEditor">
+                                  </AppButton>
+                                  <AppButton size="xs" :loading="inlineEditorSaving" @click.stop="saveTagEditor">
                                     Save
-                                  </UButton>
+                                  </AppButton>
                                 </div>
                               </div>
                             </template>
@@ -2772,7 +2764,7 @@ onBeforeUnmount(() => {
                           v-for="tag in selectedTagItems"
                           :key="tag.id"
                           type="button"
-                          class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
+                          class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-medium transition-colors hover:opacity-90"
                           :style="journalModalSelectedStyle(tag.swatch)"
                           @click="tagIds = tagIds.filter((value) => value !== tag.id)"
                         >
@@ -2797,7 +2789,7 @@ onBeforeUnmount(() => {
                         <span>Media</span>
                         <span
                           v-if="expectedMediaCount > 0"
-                          class="flex size-5 items-center justify-center rounded-full border text-[10px] font-semibold"
+                          class="flex size-5 items-center justify-center rounded-full border font-display text-micro font-semibold"
                           :class="footerActivePanel === 'memories' ? 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface-hover)] text-[var(--app-primary-surface-text)]' : 'border-default/70 text-muted'"
                         >
                           {{ expectedMediaCount }}
@@ -2844,7 +2836,7 @@ onBeforeUnmount(() => {
             <div v-if="panelShellOpen" :class="extensionPaneClass">
               <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
                 <div class="relative flex h-16 items-center justify-center bg-default/95 px-4 sm:px-5">
-                  <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
+                  <h3 class="inline-flex items-center gap-2 text-base font-semibold text-highlighted">
                     <span>{{ selectedPanelLabel }}</span>
                     <span
                       v-if="hasJournalContent"
@@ -2852,7 +2844,7 @@ onBeforeUnmount(() => {
                     >
                       <UIcon :name="appIcons.journalEntry" />
                     </span>
-                  </div>
+                  </h3>
                 </div>
                 <ClientOnly>
                   <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :style="journalEditorStyle">
@@ -2902,28 +2894,28 @@ onBeforeUnmount(() => {
                     </UEditor>
                   </div>
                   <template #fallback>
-                    <div class="app-skeleton app-skeleton-card min-h-0 flex-1 rounded-lg" />
+                    <div class="app-skeleton app-skeleton-card min-h-0 flex-1 rounded-card" />
                   </template>
                 </ClientOnly>
               </section>
 
             <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
               <div class="relative flex h-16 items-center justify-between gap-3 bg-default/95 px-4 sm:px-5">
-                <div class="flex min-w-[8rem]" />
+                <div class="flex min-w-32" />
 
                 <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
+                  <h3 class="inline-flex items-center gap-2 text-base font-semibold text-highlighted">
                     <span>{{ selectedPanelLabel }}</span>
                     <span
                       v-if="expectedMediaCount > 0"
-                      class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
+                      class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 font-display text-caption font-semibold text-primary"
                     >
                       {{ expectedMediaCount }}
                     </span>
-                  </div>
+                  </h3>
                 </div>
 
-                <div class="flex min-w-[8rem] justify-end">
+                <div class="flex min-w-32 justify-end">
                   <UPopover v-model:open="addMediaPopoverOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
                     <AppButton
                       trailing-icon="i-lucide-chevron-down"
@@ -2965,15 +2957,15 @@ onBeforeUnmount(() => {
                       : mediaItemLimitMessage('journal entry') }}
                 </div>
 
-                <div v-if="uploadItems.length > 0" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full space-y-3 rounded-md border border-default bg-default/90 p-3">
+                <div v-if="uploadItems.length > 0" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full space-y-3 rounded-card border border-default/60 bg-default/90 p-3">
                   <MediaUploadProgress :progress="journalMediaUploadProgress">
                     <template #actions>
                       <div class="flex items-center gap-1">
                         <UButton
                           v-if="uploadCounters.failed > 0"
-                          size="xs"
+                          size="sm"
                           color="neutral"
-                          variant="soft"
+                          variant="outline"
                           icon="i-lucide-rotate-cw"
                           aria-label="Retry all failed uploads"
                           @click="retryFailedUploads"
@@ -2982,7 +2974,7 @@ onBeforeUnmount(() => {
                         </UButton>
                         <UButton
                           v-if="uploadCounters.done > 0 && uploadCounters.active === 0"
-                          size="xs"
+                          size="sm"
                           color="neutral"
                           variant="ghost"
                           icon="i-lucide-check-check"
@@ -3008,9 +3000,9 @@ onBeforeUnmount(() => {
                       </div>
                       <div class="flex shrink-0 items-center gap-1">
                         <UButton
-                          size="xs"
+                          size="sm"
                           color="neutral"
-                          variant="soft"
+                          variant="outline"
                           icon="i-lucide-rotate-cw"
                           aria-label="Retry upload"
                           @click="retryUpload(u)"
@@ -3108,7 +3100,7 @@ onBeforeUnmount(() => {
                           </div>
                           <div
                             v-if="isVideoMediaItem(m) && isMemoryOriginalResolved(m) && mediaDurationLabel(m.durationMs)"
-                            class="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/72 px-2 py-0.5 text-[11px] font-medium text-white"
+                            class="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/72 px-2 py-0.5 font-display text-caption font-medium text-white"
                           >
                             {{ mediaDurationLabel(m.durationMs) }}
                           </div>
@@ -3136,7 +3128,7 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                 </div>
-                <div v-else-if="!mediaLoading && !mediaError" class="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-default/70 bg-default/70 text-sm text-muted">
+                <div v-else-if="!mediaLoading && !mediaError" class="flex min-h-0 flex-1 items-center justify-center rounded-card border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
                   No media yet.
                 </div>
               </div>
@@ -3234,15 +3226,15 @@ onBeforeUnmount(() => {
     :open="!!pendingMetadataDelete"
     title="Delete journal metadata"
     description="Confirm journal metadata deletion."
-    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-lg' }"
+    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none' }"
     @update:open="(value) => { if (!value) pendingMetadataDelete = null }"
   >
     <template #content>
       <UCard :ui="{ root: 'border-0 ring-0 shadow-none', header: 'p-4', body: 'p-4', footer: 'p-4' }">
         <template #header>
           <div class="flex items-center justify-between gap-3">
-            <h3 class="text-sm font-semibold text-default">Delete {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}?</h3>
-            <UButton color="error" variant="ghost" size="xs" icon="i-lucide-x" class="web-close-x" aria-label="Close delete confirmation" @click="pendingMetadataDelete = null" />
+            <h3 class="text-base font-semibold text-highlighted">Delete {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}?</h3>
+            <UButton color="error" variant="ghost" icon="i-lucide-x" class="web-close-x" aria-label="Close delete confirmation" @click="pendingMetadataDelete = null" />
           </div>
         </template>
 
@@ -3260,9 +3252,9 @@ onBeforeUnmount(() => {
             <AppButton tone="secondary" @click="pendingMetadataDelete = null">
               Cancel
             </AppButton>
-            <UButton color="error" variant="soft" icon="i-lucide-trash-2" @click="confirmDeleteMetadata">
+            <AppButton tone="danger" icon="i-lucide-trash-2" @click="confirmDeleteMetadata">
               Delete
-            </UButton>
+            </AppButton>
           </div>
         </template>
       </UCard>

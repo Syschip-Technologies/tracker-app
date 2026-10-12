@@ -98,7 +98,7 @@ async function download() {
           </button>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <span class="text-sm font-semibold text-default">Cover layout</span>
+          <span class="text-sm font-medium text-highlighted">Cover layout</span>
           <div class="inline-flex rounded-lg bg-elevated p-1">
             <UButton color="neutral" :variant="coverMode === 'fill' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'fill'">Crop</UButton>
             <UButton color="neutral" :variant="coverMode === 'full' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'full'">Stretch</UButton>
@@ -121,8 +121,8 @@ async function download() {
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="open = false">Cancel</UButton>
-        <UButton color="primary" icon="i-lucide-download" :loading="downloading || preparing" @click="download">Download image</UButton>
+        <AppButton tone="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton icon="i-lucide-download" :loading="downloading || preparing" @click="download">Download image</AppButton>
       </div>
     </template>
   </UModal>

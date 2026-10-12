@@ -1194,7 +1194,7 @@ onMounted(() => {
     :description="isEditMode ? 'Review and update this habit.' : 'Set up a habit step by step.'"
     :ui="{
       overlay: 'z-[80]',
-      content: 'z-[90] w-[min(48rem,calc(100vw-2rem))] max-w-[48rem] overflow-hidden rounded-2xl border-0 bg-default ring-1 ring-default shadow-xl'
+      content: 'z-[90] w-[min(48rem,calc(100vw-2rem))] max-w-3xl overflow-hidden rounded-card border-0 bg-default ring-0 shadow-xl'
     }"
   >
     <template #content>
@@ -1251,9 +1251,9 @@ onMounted(() => {
         </nav>
 
         <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <header class="flex shrink-0 items-center justify-between gap-4 border-b border-default px-5 py-4 sm:px-7 sm:py-5">
+          <header class="flex shrink-0 items-center justify-between gap-4 border-b border-default/70 px-5 py-4 sm:px-7 sm:py-5">
             <div class="min-w-0">
-              <h3 class="text-xl font-semibold text-highlighted text-balance">
+              <h3 class="text-base font-semibold text-highlighted text-balance">
                 {{ stepCopy.title }}
               </h3>
               <p class="mt-1 max-w-prose text-sm leading-6 text-muted">
@@ -1265,10 +1265,9 @@ onMounted(() => {
               type="button"
               color="error"
               variant="ghost"
-              size="sm"
               square
               icon="i-lucide-x"
-              class="web-close-x shrink-0 rounded-full"
+              class="web-close-x shrink-0"
               aria-label="Close habit editor"
               :disabled="saving"
               @click="requestClose"
@@ -1281,10 +1280,10 @@ onMounted(() => {
                 <div class="space-y-5 rounded-md bg-elevated p-5 ring-1 ring-default">
                   <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                      <label for="habit-name-input" class="text-sm font-semibold text-highlighted after:ms-0.5 after:text-error after:content-['*']">
-                        Habit name
+                      <label for="habit-name-input" class="text-sm font-medium text-highlighted">
+                        Habit name <span class="text-error" aria-hidden="true">*</span><span class="sr-only">(Required)</span>
                       </label>
-                      <span class="text-xs tabular-nums text-dimmed">{{ title.length }}/60</span>
+                      <span class="text-xs tabular-nums text-muted">{{ title.length }}/60</span>
                     </div>
                     <UInput
                       id="habit-name-input"
@@ -1306,10 +1305,10 @@ onMounted(() => {
 
                   <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                      <label for="habit-description-input" class="text-sm font-semibold text-highlighted">
+                      <label for="habit-description-input" class="text-sm font-medium text-highlighted">
                         Description
                       </label>
-                      <span class="text-xs text-dimmed">Optional</span>
+                      <span class="text-xs text-muted">Optional</span>
                     </div>
                     <UTextarea
                       id="habit-description-input"
@@ -1361,7 +1360,7 @@ onMounted(() => {
                         Tap when you do it. You can count repeats too.
                       </p>
 
-                      <p class="mt-3 text-xs text-dimmed">
+                      <p class="mt-3 text-xs text-muted">
                         e.g. Sleep by 11
                       </p>
                     </button>
@@ -1370,7 +1369,7 @@ onMounted(() => {
                   <!-- Center divider with OR text -->
                   <div class="pointer-events-none absolute -bottom-5 -top-5 left-1/2 hidden -translate-x-1/2 flex-col items-center justify-center md:flex" aria-hidden="true">
                     <div class="w-0 flex-1 border-r border-dotted border-default" />
-                    <span class="my-2 bg-default px-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted">OR</span>
+                    <span class="my-2 bg-default px-1.5 text-eyebrow uppercase text-muted">OR</span>
                     <div class="w-0 flex-1 border-r border-dotted border-default" />
                   </div>
 
@@ -1410,7 +1409,7 @@ onMounted(() => {
                         Enter time, steps, distance, or another amount.
                       </p>
 
-                      <p class="mt-3 text-xs text-dimmed">
+                      <p class="mt-3 text-xs text-muted">
                         e.g. 10,000 steps
                       </p>
                     </button>
@@ -1425,7 +1424,7 @@ onMounted(() => {
                       <div class="min-w-0">
                         <p class="font-semibold text-highlighted">{{ oncePerDayCopy.title }}</p>
                         <p class="mt-1 text-sm leading-5 text-muted">{{ oncePerDayCopy.description }}</p>
-                        <p class="mt-1 text-xs text-dimmed">{{ oncePerDayCopy.example }}</p>
+                        <p class="mt-1 text-xs text-muted">{{ oncePerDayCopy.example }}</p>
                       </div>
                       <USwitch
                         v-model="booleanOncePerDay"
@@ -1496,7 +1495,7 @@ onMounted(() => {
                       />
                     </div>
                   </div>
-                  <p v-if="showValidation && goalStepInvalid" class="text-sm text-error">
+                  <p v-if="showValidation && goalStepInvalid" class="text-xs text-error">
                     Complete the target details before continuing.
                   </p>
                 </template>
@@ -1506,7 +1505,7 @@ onMounted(() => {
                   <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
                       <p class="font-semibold text-highlighted">Measure</p>
-                      <p class="mt-0.5 text-xs text-dimmed">What will you enter?</p>
+                      <p class="mt-0.5 text-xs text-muted">What will you enter?</p>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2">
                       <USelectMenu
@@ -1545,7 +1544,7 @@ onMounted(() => {
                   <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
                       <p class="font-semibold text-highlighted">Target</p>
-                      <p class="mt-0.5 text-xs text-dimmed">The amount to aim for or limit.</p>
+                      <p class="mt-0.5 text-xs text-muted">The amount to aim for or limit.</p>
                     </div>
                     <div class="space-y-3">
                       <UFormField v-if="measurementCategory === 'time'" label="Time format">
@@ -1642,7 +1641,7 @@ onMounted(() => {
                   <div class="space-y-3 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
                       <p class="font-semibold text-highlighted">Schedule</p>
-                      <p class="mt-0.5 text-xs text-dimmed">When the target starts again.</p>
+                      <p class="mt-0.5 text-xs text-muted">When the target starts again.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-sm text-default">
                       <span>Every</span>
@@ -1666,7 +1665,7 @@ onMounted(() => {
                       />
                     </div>
                   </div>
-                  <p v-if="showValidation && goalStepInvalid" class="text-sm text-error">
+                  <p v-if="showValidation && goalStepInvalid" class="text-xs text-error">
                     Complete the target details before continuing.
                   </p>
                 </template>
@@ -1700,7 +1699,7 @@ onMounted(() => {
                         />
 
                         <strong class="text-sm font-semibold text-highlighted pr-6">Leave it neutral</strong>
-                        <p class="mt-1 text-xs text-dimmed leading-relaxed">
+                        <p class="mt-1 text-xs text-muted leading-relaxed">
                           A blank day stays unmarked until you log it.
                         </p>
                       </button>
@@ -1709,7 +1708,7 @@ onMounted(() => {
                     <!-- Center divider with OR text -->
                     <div class="pointer-events-none absolute -bottom-2.5 -top-2.5 left-1/2 hidden -translate-x-1/2 flex-col items-center justify-center md:flex" aria-hidden="true">
                       <div class="w-0 flex-1 border-r border-dotted border-default" />
-                      <span class="my-1 bg-default px-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted">OR</span>
+                      <span class="my-1 bg-default px-1.5 text-eyebrow uppercase text-muted">OR</span>
                       <div class="w-0 flex-1 border-r border-dotted border-default" />
                     </div>
 
@@ -1737,7 +1736,7 @@ onMounted(() => {
                         />
 
                         <strong class="text-sm font-semibold text-highlighted pr-6">Count it as not done</strong>
-                        <p class="mt-1 text-xs text-dimmed leading-relaxed">
+                        <p class="mt-1 text-xs text-muted leading-relaxed">
                           A blank day counts against the goal.
                         </p>
                       </button>
@@ -1759,7 +1758,7 @@ onMounted(() => {
                       :invalid="showValidation && startDateInvalid"
                     />
                   </UFormField>
-                  <UFormField label="End date" hint="Optional" :ui="{ hint: 'text-dimmed' }">
+                  <UFormField label="End date" hint="Optional">
                     <DatePopoverPicker
                       v-model="endDateModel"
                       :week-starts-on="weekStartsOn"
@@ -1791,7 +1790,7 @@ onMounted(() => {
                       <h4 class="font-display text-lg font-bold text-highlighted break-words">{{ title }}</h4>
                       <p v-if="description" class="mt-0.5 text-xs leading-relaxed text-muted break-words">{{ description }}</p>
                     </div>
-                    <span class="absolute right-5 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-dimmed group-hover:text-primary transition-colors">
+                    <span class="absolute right-5 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted group-hover:text-primary transition-colors">
                       Edit
                       <UIcon name="i-lucide-chevron-right" class="size-3.5" />
                     </span>
@@ -1807,7 +1806,7 @@ onMounted(() => {
                     >
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Goal</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ trackingSummary }}</span>
-                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-muted opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
                     <!-- Blank days -->
@@ -1818,7 +1817,7 @@ onMounted(() => {
                     >
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Blank days</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ blankDaySummary }}</span>
-                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-muted opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
                     <!-- Schedule -->
@@ -1829,7 +1828,7 @@ onMounted(() => {
                     >
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Schedule</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ scheduleSummary }}</span>
-                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-muted opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
                     <!-- Apply changes (when applicable) -->
@@ -1841,7 +1840,7 @@ onMounted(() => {
                     >
                       <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Apply changes</span>
                       <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ applyScope === 'history' ? 'All existing entries' : 'From today onward' }}</span>
-                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-muted opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
                   </div>
                 </div>
@@ -1892,12 +1891,12 @@ onMounted(() => {
     v-model:open="discardOpen"
     :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'"
     :description="isEditMode ? 'Your unsaved changes will be lost.' : 'Your unfinished habit will not be saved.'"
-    :ui="{ overlay: 'z-[100]', content: 'z-[110] max-w-sm rounded-xl' }"
+    :ui="{ overlay: 'z-[100]', content: 'z-[110] max-w-sm' }"
   >
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" label="Keep editing" @click="() => { discardOpen = false; }" />
-        <UButton color="error" variant="solid" label="Discard" @click="discardChanges" />
+        <AppButton tone="secondary" label="Keep editing" @click="() => { discardOpen = false; }" />
+        <AppButton tone="danger" icon="i-lucide-trash-2" label="Discard" @click="discardChanges" />
       </div>
     </template>
   </UModal>

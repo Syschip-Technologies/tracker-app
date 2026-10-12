@@ -643,7 +643,7 @@ const activeSingleDayChipClass = computed(() => {
   <UCard
     :style="cardStyle"
     :ui="{
-      root: `relative overflow-hidden rounded-md border border-transparent ${cardClass} ring-0 shadow-none`,
+      root: `relative overflow-hidden rounded-card border border-transparent ${cardClass} ring-0 shadow-none`,
       body: 'p-0 -m-1 rounded-[inherit]',
     }"
   >
@@ -687,11 +687,11 @@ const activeSingleDayChipClass = computed(() => {
                   :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
                 >
                   <span class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
-                    <UIcon :name="summary.iconName" class="size-[1.05rem]" />
+                    <UIcon :name="summary.iconName" class="size-4.5" />
                   </span>
                 </UTooltip>
                 <span v-else class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
-                  <UIcon :name="summary.iconName" class="size-[1.15rem]" />
+                  <UIcon :name="summary.iconName" class="size-4.5" />
                 </span>
 		          </div>
 
@@ -741,8 +741,8 @@ const activeSingleDayChipClass = computed(() => {
 	            aria-label="Streak"
 	          >
             <span class="flex items-center justify-center gap-0.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="i-solar-flame-bold-duotone" class="size-[1.05rem] text-orange-400 dark:text-orange-400" />
-              <span class="text-sm font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
+              <UIcon name="i-solar-flame-bold-duotone" class="size-4.5 text-warning" />
+              <span class="font-display text-sm font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
 
@@ -809,7 +809,7 @@ const activeSingleDayChipClass = computed(() => {
 	                <span class="block text-[0.95rem] leading-none">
 	                  Log
 	                </span>
-	                <span class="block text-[11px] font-semibold leading-none opacity-95 tabular-nums">
+	                <span class="block text-caption font-semibold leading-none opacity-95 tabular-nums">
 	                  {{ actionDateLabel }}
 	                </span>
 	              </AppButton>
@@ -820,7 +820,7 @@ const activeSingleDayChipClass = computed(() => {
         <div v-if="activeProgress.layout === 'single-day'" class="flex justify-center py-2">
           <button
             type="button"
-            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border-2 px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.35rem] border-2 px-3 text-caption font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="activeSingleDayChipClass"
             style="border-color: var(--habit-current-marker-border);"
             @click="openActiveDate"
@@ -832,7 +832,7 @@ const activeSingleDayChipClass = computed(() => {
         <div v-else class="py-2">
           <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
             <div class="shrink-0 text-center">
-              <p class="whitespace-pre-line text-[11px] font-semibold leading-[1.15] text-muted tabular-nums">
+              <p class="whitespace-pre-line text-caption font-semibold leading-[1.15] text-muted tabular-nums">
                 {{ currentRangeShort }}
               </p>
             </div>
@@ -864,7 +864,7 @@ const activeSingleDayChipClass = computed(() => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-eyebrow uppercase transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="cycleTileClass(marker)"
                     @click="handleHistoryMarkerClick(marker.key)"
                   >
@@ -895,7 +895,7 @@ const activeSingleDayChipClass = computed(() => {
 
 	                  <div
 	                    v-else
-	                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
+	                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-eyebrow uppercase opacity-80"
 	                    :class="cycleTileClass(marker)"
 	                  >
                     <div

@@ -21,7 +21,7 @@
   gap: 18px;
   padding: 16px;
   border: 1px solid var(--mobile-ledger-border);
-  border-radius: 12px;
+  border-radius: var(--mobile-surface-radius);
   background: var(--mobile-ledger-card);
   box-shadow: var(--mobile-ledger-shadow);
 }
@@ -40,7 +40,7 @@
 
 .mobile-story-editor-form-card :deep([data-slot="label"]) {
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -58,7 +58,14 @@
   overflow-wrap: anywhere;
 }
 
-.mobile-story-editor-form-card :deep(input[data-slot="base"]),
+/* Typed fields stay at 16px so iOS never zooms; select triggers keep 14px. */
+.mobile-story-editor-form-card :deep(input[data-slot="base"]) {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
 .mobile-story-editor-form-card :deep(button[data-slot="base"]) {
   font-family: inherit;
   font-size: 14px;
@@ -68,7 +75,7 @@
 
 .mobile-story-editor-form-card :deep(textarea[data-slot="base"]) {
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.25;
   padding-block: 0.5rem;

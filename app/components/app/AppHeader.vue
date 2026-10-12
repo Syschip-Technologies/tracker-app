@@ -280,7 +280,7 @@ const darkThemeButtonClasses = computed(() => [
 
 const menuActionRowClass = 'w-full justify-start gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left text-muted transition-colors duration-150 hover:border-transparent hover:bg-[var(--sidebar-view-hover-bg)] hover:text-[var(--sidebar-view-hover-text)]';
 const menuStaticRowClass = 'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-muted';
-const menuIconClass = 'h-4.5 w-4.5 shrink-0';
+const menuIconClass = 'size-4.5 shrink-0';
 
 const journalControlsStyle = computed(() => ({
   transform: pinned.value ? `translateX(${sidebarWidth.value / 2}px)` : 'translateX(0px)'
@@ -319,7 +319,7 @@ const journalControlsStyle = computed(() => ({
           :ui="{ root: 'min-w-0', list: 'flex min-w-0 items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight min-w-0', linkLabel: 'truncate text-base leading-tight' }"
         >
           <template #separator>
-            <UIcon name="i-lucide-chevron-right" class="mx-1 h-3.5 w-3.5 text-muted" />
+            <UIcon name="i-lucide-chevron-right" class="mx-1 size-3.5 text-muted" />
           </template>
         </UBreadcrumb>
       </div>
@@ -333,9 +333,10 @@ const journalControlsStyle = computed(() => ({
           <UButton
             aria-label="Previous"
             icon="i-lucide-chevron-left"
-            variant="soft"
+            variant="ghost"
             color="neutral"
-            size="xs"
+            size="sm"
+            square
             :disabled="prevDisabled"
             @click="handlePrev"
           />
@@ -370,9 +371,10 @@ const journalControlsStyle = computed(() => ({
           <UButton
             aria-label="Next"
             icon="i-lucide-chevron-right"
-            variant="soft"
+            variant="ghost"
             color="neutral"
-            size="xs"
+            size="sm"
+            square
             :disabled="nextDisabled"
             @click="handleNext"
           />
@@ -380,15 +382,16 @@ const journalControlsStyle = computed(() => ({
             <UButton
               aria-label="Choose month"
               icon="i-lucide-chevron-down"
-              variant="soft"
+              variant="ghost"
               color="neutral"
-              size="xs"
+              size="sm"
+              square
               :aria-expanded="showMonthsPopover"
             />
             <template #content>
               <div class="mt-2 w-fit space-y-3 p-3">
                 <div class="flex items-center justify-between gap-3">
-                  <span class="text-sm font-medium">Show Entire Year</span>
+                  <span class="text-sm font-medium">Show entire year</span>
                   <USwitch v-model="showEntireYearModel" />
                 </div>
               </div>
@@ -465,7 +468,7 @@ const journalControlsStyle = computed(() => ({
                 @click="handleSignOut"
               >
                 <UIcon name="i-lucide-log-out" :class="menuIconClass" />
-                <span class="text-sm font-medium">Sign Out</span>
+                <span class="text-sm font-medium">Sign out</span>
               </UButton>
             </div>
           </template>

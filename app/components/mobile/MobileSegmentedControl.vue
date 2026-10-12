@@ -42,9 +42,9 @@ function segmentButtonClass(value: T) {
     'rounded-md transition-[background-color,color,box-shadow] duration-200 motion-reduce:transition-none',
     props.block
       ? 'min-h-9 min-w-0 flex-1 justify-center whitespace-normal px-2.5 py-2 text-center leading-snug'
-      : 'min-h-8 min-w-0 whitespace-normal px-2.5 py-1.5 text-center text-[11px] leading-tight',
+      : 'min-h-8 min-w-0 whitespace-normal px-2.5 py-1.5 text-center text-caption leading-tight',
     selected
-      ? 'bg-[var(--mobile-segmented-selected-bg)] text-[var(--mobile-segmented-selected-text)] shadow-xs hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'
+      ? '!bg-[var(--mobile-segmented-selected-bg)] !text-[var(--mobile-segmented-selected-text)] shadow-xs hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'
       : '!bg-transparent text-[color:var(--mobile-ledger-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)]'
   ]
 }
@@ -108,8 +108,8 @@ function itemRole() {
       <UButton
         v-else
         type="button"
-        :color="isSelected(item.value) ? 'primary' : 'neutral'"
-        :variant="isSelected(item.value) ? 'solid' : 'ghost'"
+        color="neutral"
+        variant="ghost"
         :size="segmentButtonSize()"
         :aria-checked="props.kind === 'choice' ? isSelected(item.value) : undefined"
         :aria-selected="props.kind === 'tabs' ? isSelected(item.value) : undefined"

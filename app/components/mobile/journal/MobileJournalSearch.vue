@@ -39,55 +39,55 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
 
 <template>
   <section class="fixed inset-0 z-[90] flex min-h-dvh w-full min-w-0 max-w-none flex-col bg-[color:var(--mobile-ledger-page)] pb-[var(--native-safe-area-bottom)] text-[color:var(--mobile-ledger-text)]">
-    <header class="mobile-secondary-header mobile-secondary-header-inner mobile-journal-search-header grid w-full min-w-0 max-w-none grid-cols-[28px_minmax(0,1fr)] items-center gap-x-5">
-      <UButton
-        icon="i-lucide-arrow-left"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        class="mobile-icon-button shrink-0"
-        :ui="{ leadingIcon: 'size-[18px]' }"
-        aria-label="Back to journal"
-        @click="emit('close')"
-      />
-      <div class="flex min-h-[38px] w-full min-w-0 max-w-none flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
-        <UIcon v-if="!searchField" name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
-        <input
-          ref="searchInput"
-          v-model="searchField"
-          type="text"
-          autocomplete="off"
-          class="min-w-0 flex-1 appearance-none bg-transparent text-[15px] font-medium outline-none placeholder:text-[color:var(--mobile-ledger-faint)]"
-          placeholder="Search your journal"
-        />
+    <MobileFullscreenHeader title="Search journal" layout="title-leading">
+      <template #leading>
         <UButton
-          v-if="searchField"
-          icon="i-lucide-circle-x"
-          size="xs"
+          icon="i-lucide-chevron-left"
           color="neutral"
-          variant="ghost"
-          class="size-7 shrink-0 rounded-full text-[color:var(--mobile-ledger-muted)]"
-          aria-label="Clear search"
-          @click="searchField = ''"
+          variant="soft"
+          square
+          class="mobile-icon-button directional-chevron-button shrink-0"
+          aria-label="Back to journal"
+          @click="emit('close')"
         />
-      </div>
-    </header>
+      </template>
+      <template #title>
+        <div class="flex min-h-[38px] w-full min-w-0 max-w-none flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
+          <UIcon v-if="!searchField" name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
+          <input
+            ref="searchInput"
+            v-model="searchField"
+            type="text"
+            autocomplete="off"
+            class="min-w-0 flex-1 appearance-none bg-transparent text-base font-medium outline-none placeholder:text-[color:var(--mobile-ledger-faint)]"
+            placeholder="Search your journal"
+            aria-label="Search your journal"
+          >
+          <UButton
+            v-if="searchField"
+            icon="i-lucide-circle-x"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="relative size-7 shrink-0 rounded-full text-[color:var(--mobile-ledger-muted)] before:absolute before:-inset-2"
+            aria-label="Clear search"
+            @click="searchField = ''"
+          />
+        </div>
+      </template>
+    </MobileFullscreenHeader>
 
     <div class="relative min-h-0 w-full min-w-0 max-w-none flex-1">
       <div class="mobile-journal-search-scroll h-full min-h-0 overscroll-contain overflow-y-auto px-[var(--mobile-page-x)] py-4">
-        <div v-if="searchField.trim().length < JOURNAL_SEARCH_MIN_CHARS" class="flex min-h-[45vh] flex-col items-center justify-center text-center">
-          <div class="flex size-12 items-center justify-center rounded-2xl bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)]"><UIcon name="i-lucide-search" class="size-5" /></div>
-          <p class="mt-3 text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Find a moment</p>
-          <p class="mt-1 max-w-56 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">Search journal text, daily summaries, or tags.</p>
-        </div>
+        <MobileEmptyState v-if="searchField.trim().length < JOURNAL_SEARCH_MIN_CHARS" icon="i-lucide-search" title="Find a moment" description="Search journal text, daily summaries, or tags." />
         <div v-else-if="loading" class="space-y-2">
-          <USkeleton v-for="index in 5" :key="index" class="h-20 rounded-md" />
+          <USkeleton v-for="index in 5" :key="index" class="h-20 rounded-card" />
         </div>
         <MobileErrorState v-else-if="error" title="Search unavailable" :message="error" />
         <MobileEmptyState v-else-if="!decoratedResults.length" icon="i-lucide-search-x" title="No matches" description="Try another word or a tag name." />
         <div v-else class="w-full min-w-0 max-w-none">
-          <p class="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-muted)]">{{ decoratedResults.length }} results</p>
-          <div class="w-full min-w-0 max-w-none overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+          <p class="mobile-section-label px-1">{{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'result' : 'results' }}</p>
+          <div class="w-full min-w-0 max-w-none overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
             <button
               v-for="result in decoratedResults"
               :key="`${result.date}-${result.snippet}`"
@@ -96,21 +96,21 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
               @click="emit('select', result)"
             >
               <div class="flex min-w-0 items-center gap-2">
-                <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>
+                <time class="font-display text-micro font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>
                 <UIcon
                   v-if="(result.mediaCount ?? 0) > 0"
                   :name="appIcons.media"
-                  class="size-3 shrink-0 text-primary"
+                  class="size-3.5 shrink-0 text-primary"
                   aria-hidden="true"
                 />
                 <UIcon
                   v-if="result.hasJournalEntry"
                   :name="appIcons.journalEntry"
-                  class="size-3 shrink-0 text-primary"
+                  class="size-3.5 shrink-0 text-primary"
                   aria-hidden="true"
                 />
               </div>
-              <p class="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-[color:var(--mobile-ledger-text)]">
+              <p class="mt-1 line-clamp-2 text-sm leading-[1.45] text-[color:var(--mobile-ledger-text)]">
                 <template v-for="(segment, index) in result.segments" :key="index"><mark v-if="segment.match" class="rounded bg-primary/15 px-0.5 text-inherit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
               </p>
             </button>

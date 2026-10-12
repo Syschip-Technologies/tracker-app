@@ -35,6 +35,12 @@ html.is-mobile-shell-preview {
   --radius-sheet: 22px;
 }
 
+/* Mobile text entry is never below 16px (iOS zooms smaller fields on focus). */
+html.is-capacitor-native :is(input, textarea, select),
+html.is-mobile-shell-preview :is(input, textarea, select) {
+  font-size: max(16px, 1em);
+}
+
 :root {
   /* Font family defaults; actual values are injected pre-paint */
   --font-sans-default: 'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
