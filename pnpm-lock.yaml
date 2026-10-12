@@ -82,9 +82,6 @@ importers:
       '@revenuecat/purchases-capacitor':
         specifier: 13.5.0
         version: 13.5.0(@capacitor/core@8.4.1)
-      '@revenuecat/purchases-js':
-        specifier: 1.58.0
-        version: 1.58.0
       '@sentry/browser':
         specifier: ^10.46.0
         version: 10.46.0
@@ -2517,9 +2514,6 @@ packages:
     resolution: {integrity: sha512-m+5lockasPY9bhK989nXNUBtpoSwr6Kd8AqIhBDsq0scspJPV9QSLE1H08rFx41l3t60DNnJLtFTbFWhJyg0ZQ==}
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
-
-  '@revenuecat/purchases-js@1.58.0':
-    resolution: {integrity: sha512-IHnicw4RnyK3w2VCxfOiFUiH6oMP9sNAury6cuyoQlUYu/Fx+hSsEXCGEnFwmRpKdpF3kiPWOIQ+qK/EX/6JYw==}
 
   '@revenuecat/purchases-typescript-internal-esm@18.33.1':
     resolution: {integrity: sha512-X83gP4VXX4j98tZ+WW6daD40IHkPAoUUap5/rrdihLZUBeeHdWUIQlm59Syx06LwBbsvalMc1eSfMib7M5vAjA==}
@@ -11397,8 +11391,6 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.4.1
       '@revenuecat/purchases-typescript-internal-esm': 18.33.1
-
-  '@revenuecat/purchases-js@1.58.0': {}
 
   '@revenuecat/purchases-typescript-internal-esm@18.33.1': {}
 

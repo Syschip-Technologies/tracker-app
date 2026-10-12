@@ -17,7 +17,7 @@ definePageMeta({ layout: 'landing', ssr: true })
           </section>
           <section id="essential-services" class="scroll-mt-24 space-y-2">
             <h2 class="font-display text-lg font-semibold text-highlighted">Essential services and diagnostics</h2>
-            <p>Authentication, private storage and delivery use Supabase and Cloudflare. Payments and subscription access use Apple, Google, Paddle, and RevenueCat as applicable. These essential security, billing, export/deletion, and notification records continue to work when optional analytics is off.</p>
+            <p>Authentication, private storage and delivery use Supabase and Cloudflare. Payments and subscription access use Apple, Google, Cashfree, and RevenueCat as applicable. These essential security, billing, export/deletion, and notification records continue to work when optional analytics is off.</p>
             <p>Sentry receives narrowly sanitized error reports needed to diagnose failures. Reports use stable error types, safe route templates and source locations, and may use an opaque account identifier; request bodies, headers, cookies, query values, journal or Story content, filenames, raw URLs, console output, replay, tracing, and profiling are removed or disabled before collection.</p>
           </section>
           <section id="life-setup" class="scroll-mt-24 space-y-2">

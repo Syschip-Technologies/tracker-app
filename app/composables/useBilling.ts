@@ -32,7 +32,7 @@ export function useBilling() {
   const error = useState<string | null>('billing_error', () => null);
   const offers = useState<BillingOffer[]>('billing_offers', () => []);
   const channel: PurchaseChannel = isCapacitorNativeRuntime()
-    ? getCapacitorNativePlatform() === 'ios' ? 'apple' : 'google' : 'paddle';
+    ? getCapacitorNativePlatform() === 'ios' ? 'apple' : 'google' : 'web';
   const isPro = computed(() => Boolean(status.value?.isPro));
   const busy = computed(() => isPurchasing.value || isRestoring.value || isCatalogLoading.value);
   const canPurchase = computed(() => status.value?.accessStatus === 'confirmed_free'
@@ -126,11 +126,11 @@ export function useBilling() {
       appUserId: string;
       hasUsedTrial: boolean;
       products: Record<PurchaseChannel, Record<BillingCadence, string>>;
-      returningPaddleProducts: Record<BillingCadence, string>;
     }>('/api/billing/customer');
     current();
+    if (channel === 'web') throw new Error('Web checkout does not use the store SDK.');
     const keys = config.public.billing;
-    const apiKey = channel === 'paddle' ? keys.revenueCatWebKey : channel === 'apple' ? keys.revenueCatIosKey : keys.revenueCatAndroidKey;
+    const apiKey = channel === 'apple' ? keys.revenueCatIosKey : keys.revenueCatAndroidKey;
     await runtime.sdk.configure(channel, apiKey, customer.appUserId, () => {
       try { current(); void fetchStatus(true).catch(() => undefined); } catch { /* old listener */ }
     });
@@ -150,10 +150,7 @@ export function useBilling() {
         current();
         if (!latest.purchaseChannels[channel].enabled) throw new Error('Subscriptions are not available on this platform yet. Your history remains available.');
         const customer = await configureSdk(current);
-        const loaded = await runtime.sdk.loadOffers(customer.products[channel], {
-          hasUsedTrial: customer.hasUsedTrial,
-          returningPaddleCatalog: customer.returningPaddleProducts
-        });
+        const loaded = await runtime.sdk.loadOffers(customer.products[channel], { hasUsedTrial: customer.hasUsedTrial });
         current();
         offers.value = loaded;
         return loaded;
@@ -245,17 +242,15 @@ export function useBilling() {
     const current = guard();
     error.value = null;
     if (!status.value?.subscriptions.some((subscription) => subscription.source === source)) return;
-    if (channel !== 'paddle' && source !== channel) {
-      error.value = `This subscription is managed through ${source === 'paddle' ? 'your Paddle receipt on the web' : source === 'apple' ? 'Apple subscription settings' : 'Google Play subscriptions'}. Use that source to change or cancel it.`;
+    if (source !== channel) {
+      error.value = `This subscription is managed through ${source === 'web' ? 'Settings on the All My Days website' : source === 'apple' ? 'Apple subscription settings' : 'Google Play subscriptions'}. Use that source to change or cancel it.`;
       return;
     }
     try {
-      const url = source === 'apple' ? 'https://apps.apple.com/account/subscriptions'
-        : source === 'google' ? 'https://play.google.com/store/account/subscriptions'
-          : await runtime.session.serial(async () => { await configureSdk(current); return runtime.sdk.webManagementUrl(); });
+      if (source === 'web') return;
+      const url = source === 'apple' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions';
       current();
-      if (channel === 'paddle') window.open(url, '_blank', 'noopener,noreferrer');
-      else await (await import('@capacitor/browser')).Browser.open({ url });
+      await (await import('@capacitor/browser')).Browser.open({ url });
     } catch (cause) {
       current();
       error.value = cause instanceof Error ? cause.message : 'Open the subscription settings for the purchasing source.';

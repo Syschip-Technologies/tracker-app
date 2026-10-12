@@ -1,18 +1,16 @@
 
+export type PurchaseChannel = 'web' | 'apple' | 'google';
+export type WebCurrency = 'USD' | 'INR';
+
 export interface BillingConfig {
   enabled: boolean;
   operationsSecret: string;
   acquisitionRolloutAt: string | null;
   quotaEnforcementEnabled: boolean;
   environment: 'development' | 'staging' | 'production' | 'test';
-  channels: {
-    paddle: boolean;
-    apple: boolean;
-    google: boolean;
-  };
+  channels: Record<PurchaseChannel, boolean>;
   revenueCat: {
     publicKeys: {
-      paddle: string;
       apple: string;
       google: string;
     };
@@ -20,20 +18,30 @@ export interface BillingConfig {
     projectId: string;
     webhookAuthSecret: string;
     webhookSignatureSecret: string;
+    /** External Source app that receives Cashfree subscriptions (External Purchases API). */
+    external: {
+      secretKey: string;
+      appId: string;
+    };
+  };
+  cashfree: {
+    clientId: string;
+    clientSecret: string;
+    /** Signs subscription webhooks. Docs disagree; defaults to the client secret. */
+    webhookSecret: string;
+    mode: 'sandbox' | 'production';
+    /** Cashfree requires customer_phone; collect it for USD unless support allows a default. */
+    requirePhoneInternational: boolean;
   };
   reminders: {
     enabled: boolean;
   };
   catalog: {
     entitlementId: string;
-    products: Record<'paddle' | 'apple' | 'google', {
+    products: Record<PurchaseChannel, {
       monthly: string;
       annual: string;
     }>;
-    returningPaddleProducts: {
-      monthly: string;
-      annual: string;
-    };
     basePricesUsd: {
       free: number;
       proMonthly: number;
@@ -43,7 +51,7 @@ export interface BillingConfig {
 }
 
 const DEFAULT_PRODUCTS = {
-  paddle: { monthly: 'allmydays_pro_monthly', annual: 'allmydays_pro_annual' },
+  web: { monthly: 'pro_monthly', annual: 'pro_annual' },
   apple: { monthly: 'co.allmydays.pro.monthly', annual: 'co.allmydays.pro.annual' },
   google: { monthly: 'pro_subscription:monthly', annual: 'pro_subscription:annual' }
 } as const;
@@ -93,20 +101,30 @@ export function getBillingConfig(): BillingConfig {
     quotaEnforcementEnabled: envBoolean('NUXT_BILLING_QUOTA_ENFORCEMENT', billingRuntime.quotaEnforcementEnabled ?? false),
     environment: env,
     channels: {
-      paddle: envBoolean('NUXT_BILLING_PADDLE_ENABLED', billingRuntime.paddleEnabled ?? false),
+      web: envBoolean('NUXT_BILLING_WEB_ENABLED', billingRuntime.webEnabled ?? false),
       apple: envBoolean('NUXT_BILLING_APPLE_ENABLED', billingRuntime.appleEnabled ?? false),
       google: envBoolean('NUXT_BILLING_GOOGLE_ENABLED', billingRuntime.googleEnabled ?? false)
     },
     revenueCat: {
       publicKeys: {
-        paddle: publicBilling.revenueCatWebKey || envValue('NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY'),
         apple: publicBilling.revenueCatIosKey || envValue('NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY'),
         google: publicBilling.revenueCatAndroidKey || envValue('NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY')
       },
       secretKey: billingRuntime.revenueCatSecretKey || process.env.REVENUECAT_SECRET_KEY || '',
       projectId: billingRuntime.revenueCatProjectId || process.env.REVENUECAT_PROJECT_ID || '',
       webhookAuthSecret: billingRuntime.revenueCatWebhookAuthSecret || envValue('REVENUECAT_WEBHOOK_AUTH_SECRET'),
-      webhookSignatureSecret: billingRuntime.revenueCatWebhookSecret || envValue('REVENUECAT_WEBHOOK_SECRET')
+      webhookSignatureSecret: billingRuntime.revenueCatWebhookSecret || envValue('REVENUECAT_WEBHOOK_SECRET'),
+      external: {
+        secretKey: envValue('REVENUECAT_EXTERNAL_SECRET_API_KEY'),
+        appId: envValue('REVENUECAT_EXTERNAL_APP_ID')
+      }
+    },
+    cashfree: {
+      clientId: envValue('CASHFREE_CLIENT_ID'),
+      clientSecret: envValue('CASHFREE_CLIENT_SECRET'),
+      webhookSecret: envValue('CASHFREE_WEBHOOK_SECRET') || envValue('CASHFREE_CLIENT_SECRET'),
+      mode: env === 'production' ? 'production' : 'sandbox',
+      requirePhoneInternational: envBoolean('CASHFREE_INTERNATIONAL_PHONE_REQUIRED', true)
     },
     reminders: {
       enabled: envBoolean('NUXT_REMINDERS_ENABLED', runtimeConfig.reminders?.enabled ?? false)
@@ -114,39 +132,35 @@ export function getBillingConfig(): BillingConfig {
     catalog: {
       entitlementId: 'pro',
       products: {
-        paddle: { monthly: product('paddle', 'monthly'), annual: product('paddle', 'annual') },
+        web: { monthly: product('web', 'monthly'), annual: product('web', 'annual') },
         apple: { monthly: product('apple', 'monthly'), annual: product('apple', 'annual') },
         google: { monthly: product('google', 'monthly'), annual: product('google', 'annual') }
-      },
-      returningPaddleProducts: {
-        monthly: envValue('BILLING_PRODUCT_PADDLE_PRO_MONTHLY_RETURNING'),
-        annual: envValue('BILLING_PRODUCT_PADDLE_PRO_ANNUAL_RETURNING')
       },
       basePricesUsd: DEFAULT_BASE_PRICES
     }
   };
 }
 
-export function getPurchaseChannelStatus(config = getBillingConfig(), options: { hasUsedTrial?: boolean } = {}) {
+export function isWebBillingConfigured(config: BillingConfig) {
+  return Boolean(config.cashfree.clientId && config.cashfree.clientSecret
+    && config.revenueCat.external.secretKey && config.revenueCat.secretKey && config.revenueCat.projectId);
+}
+
+export function getPurchaseChannelStatus(config = getBillingConfig()) {
   const serverConfigured = Boolean(
     config.enabled
     && config.revenueCat.secretKey
     && config.revenueCat.projectId
   );
-  const statusFor = (channel: 'paddle' | 'apple' | 'google') => {
+  const statusFor = (channel: PurchaseChannel) => {
     if (!config.enabled) return { enabled: false, reason: 'billing_disabled' } as const;
     if (!config.channels[channel]) return { enabled: false, reason: 'channel_disabled' } as const;
-    if (!serverConfigured || !config.revenueCat.publicKeys[channel]) {
-      return { enabled: false, reason: 'channel_misconfigured' } as const;
-    }
-    if (channel === 'paddle' && options.hasUsedTrial
-      && (!config.catalog.returningPaddleProducts.monthly || !config.catalog.returningPaddleProducts.annual)) {
-      return { enabled: false, reason: 'returning_offer_misconfigured' } as const;
-    }
+    const channelConfigured = channel === 'web' ? isWebBillingConfigured(config) : Boolean(config.revenueCat.publicKeys[channel]);
+    if (!serverConfigured || !channelConfigured) return { enabled: false, reason: 'channel_misconfigured' } as const;
     return { enabled: true, reason: null } as const;
   };
   return {
-    paddle: statusFor('paddle'),
+    web: statusFor('web'),
     apple: statusFor('apple'),
     google: statusFor('google')
   };

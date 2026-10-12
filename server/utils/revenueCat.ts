@@ -80,7 +80,6 @@ function sourceForStore(store: unknown): Exclude<BillingSource, 'multiple'> | nu
   const normalized = String(store || '').toLowerCase();
   if (normalized === 'app_store' || normalized === 'mac_app_store') return 'apple';
   if (normalized === 'play_store') return 'google';
-  if (normalized === 'paddle') return 'paddle';
   return null;
 }
 
@@ -91,7 +90,6 @@ function configuredProduct(
   productPlanIdentifier?: unknown
 ): BillingCadence | null {
   const products = config.catalog.products[source];
-  const returningProducts = source === 'paddle' ? config.catalog.returningPaddleProducts : null;
   const basePlan = typeof productPlanIdentifier === 'string' ? productPlanIdentifier.trim() : '';
   const identifiers = new Set([
     productId,
@@ -100,9 +98,16 @@ function configuredProduct(
   ].filter(Boolean));
   if (identifiers.has(products.monthly)) return 'monthly';
   if (identifiers.has(products.annual)) return 'annual';
-  if (returningProducts && identifiers.has(returningProducts.monthly)) return 'monthly';
-  if (returningProducts && identifiers.has(returningProducts.annual)) return 'annual';
   return null;
+}
+
+/** External Purchases (Cashfree via AMD) carry an undocumented store value; recognize them by
+ * the External Source product ids instead. */
+function sourceFor(store: unknown, productId: string, config: BillingConfig): Exclude<BillingSource, 'multiple'> | null {
+  const native = sourceForStore(store);
+  if (native) return native;
+  const web = config.catalog.products.web;
+  return productId === web.monthly || productId === web.annual ? 'web' : null;
 }
 
 function environmentMatches(isSandbox: boolean, environment: BillingConfig['environment']) {
@@ -140,7 +145,7 @@ export function normalizeCustomerInfo(
   const nowMs = now.getTime();
 
   for (const [productId, facts] of Object.entries<Record<string, any>>(subscriptions)) {
-    const source = sourceForStore(facts?.store);
+    const source = sourceFor(facts?.store, productId, config);
     if (!source || !environmentMatches(Boolean(facts?.is_sandbox), config.environment)) continue;
     const cadence = configuredProduct(productId, source, config, facts?.product_plan_identifier);
     if (!cadence) continue;
@@ -177,12 +182,13 @@ export function normalizeCustomerInfo(
   const activeSubscriptions = normalized.filter((subscription) => subscription.isActive);
   const entitlementAccessEndsAt = laterIso([validIso(entitlement?.expires_date), validIso(entitlement?.grace_period_expires_date)]);
   const entitlementFacts = entitlementProductId ? subscriptions[entitlementProductId] : null;
-  const entitlementSource = sourceForStore(entitlementFacts?.store);
+  // An active entitlement whose product we cannot map is a configuration error, not Free.
   const entitlementClaimsActiveAccess = Boolean(
     entitlementProductId
     && entitlementAccessEndsAt
     && Date.parse(entitlementAccessEndsAt) > nowMs
-    && entitlementSource
+    && entitlementFacts
+    && String(entitlementFacts.store || '').toLowerCase() !== 'promotional'
     && environmentMatches(Boolean(entitlementFacts?.is_sandbox), config.environment)
   );
   if (entitlementClaimsActiveAccess && !normalized.some(item => item.productId === entitlementProductId)) {

@@ -422,7 +422,7 @@ export default defineNuxtConfig({
       enabled: process.env.NUXT_BILLING_ENABLED === 'true',
       quotaEnforcementEnabled: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT === 'true',
       environment: billingEnvironment,
-      paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+      webEnabled: process.env.NUXT_BILLING_WEB_ENABLED === 'true',
       appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
       googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
       operationsSecret: process.env.BILLING_OPERATIONS_SECRET || '',
@@ -441,10 +441,9 @@ export default defineNuxtConfig({
         : process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true',
       billing: {
         enabled: process.env.NUXT_BILLING_ENABLED === 'true',
-        paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+        webEnabled: process.env.NUXT_BILLING_WEB_ENABLED === 'true',
         appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
         googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
-        revenueCatWebKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY || '',
         revenueCatIosKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY || '',
         revenueCatAndroidKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY || ''
       },

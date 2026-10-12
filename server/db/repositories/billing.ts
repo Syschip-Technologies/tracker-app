@@ -448,7 +448,7 @@ export async function saveBillingEntitlement(
           event.name,
           event.dedupeIdentity,
           JSON.stringify(sanitizeAnalyticsProperties(event.name as AnalyticsEventName, { provider: snapshot.source, cadence: snapshot.cadence, product_id: inbox.productId ?? snapshot.productId,
-            platform: snapshot.source === 'paddle' ? 'web' : snapshot.source,
+            platform: snapshot.source,
             attributed_touch_at: attributed ? touchAt : null,
             attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null }, analyticsPolicyFromRuntime(analyticsRuntime))),
           now,
