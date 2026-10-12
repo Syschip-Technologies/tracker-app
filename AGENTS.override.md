@@ -41,7 +41,7 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 ## Provider tools
 
 * Cloudflare changes (D1, deploys, secrets) go through `wrangler` and the project scripts. Where configured, read live provider state with the provider MCPs: in Claude Code, `supabase-dev` (read-only, dev/preview project), `cloudflare-builds`, `cloudflare-observability`, `sentry` (org/project-scoped) and `posthog`.
-* Read the current state first. Never make a provider write (project creation, auth settings, deletes, secret changes) without the user's explicit approval for that step.
+* **⚠️ SAFETY FIRST: be extra cautious with anything destructive or production-affecting.** Read the current state first. **Never** make a provider write (project creation, auth settings, deletes, secret changes, migrations, deploys) **without the user's explicit approval for that step.** Prefer additive, reversible changes with a recorded restore point; when in doubt, stop and ask.
 
 ## Consult Astra
 
