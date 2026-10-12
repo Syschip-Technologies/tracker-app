@@ -101,9 +101,20 @@ export async function listDueWebSyncs(environment: string, limit = 10) {
   )).orderBy(asc(billingWebSubscriptions.nextSyncAt)).limit(Math.max(1, Math.min(50, limit))).all();
 }
 
+/** Records the user's cancellation intent; the sync turns it into a provider cancel and keeps
+ * retrying until the mandate is dead. Access continues to the paid-through date. */
+export async function requestWebCancel(userId: string, environment: string) {
+  const now = nowIso();
+  const open = await getOpenWebSubscription(userId, environment);
+  if (!open || open.state === 'checkout') return null;
+  await getDb().update(billingWebSubscriptions).set({ cancelRequestedAt: now, nextSyncAt: now, updatedAt: now })
+    .where(and(eq(billingWebSubscriptions.id, open.id), sql`${billingWebSubscriptions.cancelRequestedAt} IS NULL`)).run();
+  return open.id;
+}
+
 export async function requestWebSync(id: string) {
   await getDb().update(billingWebSubscriptions).set({ nextSyncAt: nowIso() })
-    .where(and(eq(billingWebSubscriptions.id, id), sql`${billingWebSubscriptions.state} NOT IN ('expired','abandoned')`)).run();
+    .where(eq(billingWebSubscriptions.id, id)).run();
 }
 
 /** Leases one subscription for a sync. Syncs also fence on `revision`, so a lost lease cannot commit. */

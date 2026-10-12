@@ -131,6 +131,18 @@ export async function requireUserId(event: H3Event, options: { allowDeleting?: b
   throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
 }
 
+/** Provider-verified, confirmed email for flows that hand the address to a payment provider. */
+export async function getVerifiedAccountEmail(event: H3Event, expectedUserId: string) {
+  try {
+    const supabase = await serverSupabaseClient(event);
+    const { data, error } = await supabase.auth.getUser(getBearerToken(event) ?? undefined);
+    if (error || data.user?.id !== expectedUserId || !data.user.email || !data.user.email_confirmed_at) return null;
+    return data.user.email;
+  } catch {
+    return null;
+  }
+}
+
 /** Provider-verified account creation time for acquisition eligibility. Failure is
  * intentionally represented as null so unknown-age accounts never receive it. */
 export async function getVerifiedAccountCreatedAt(event: H3Event, expectedUserId: string) {

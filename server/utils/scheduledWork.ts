@@ -36,6 +36,11 @@ export async function runScheduledMinute(scheduledAt = new Date()) {
               await isolated('reminders', async () => (await import('./reminderScheduler')).evaluateAndDispatchReminders());
             }
           })(),
+          work.web && isolated('web-billing', async () => {
+            const webSync = await import('./billing/webSync');
+            await webSync.syncDueWebSubscriptions(10);
+            await webSync.processRcOutbox(20);
+          }),
           work.analytics && isolated('analytics', async () => (await import('./billingAnalyticsDelivery')).deliverDueBillingAnalytics(25))
         ]);
       })()
