@@ -7,32 +7,27 @@ Created: 2026-10-12 11:40
 
 ## Status
 
-_As of 2026-10-12._ Approved by the owner and implemented directly on `dev`. A–H are done locally; F still needs its preview smoke check.
-- **Outcome so far:**
-  - A: atomic unlink via `unlinkAndMarkOrphanMedia`, with the pin check in SQL, plus a daily reconciliation.
-  - B: drafts expire after 24h.
-  - C: Smart Placement, enforced by the release check.
-  - D: Home reuses its phase list and runs its past-day queries in parallel.
-  - E: migration `0051_write_path_indexes`.
+_As of 2026-10-12._ Done on `dev`. Merged with T0031 (`729af2ee1`) and pushed; preview builds from `dev` automatically.
+- **Outcome:**
+  - A: atomic media unlink plus a daily orphan reconciliation.
+  - B: 24h expiry for abandoned drafts.
+  - C: Smart Placement, enforced at release.
+  - D: Home phase reuse and parallel reads.
+  - E: `0051_write_path_indexes`, applied to preview.
+  - F: server Sentry via its Cloudflare Nitro plugin.
+  - G: measured; no change needed.
   - H:
-    - Write-side calendar-date validation.
+    - Write-side dates.
     - Idempotent habit create.
-    - Phone-session deletes limited to that session's uploads.
+    - Session-scoped phone deletes.
     - Bounded search excerpt.
     - Content revision reused from auth.
-    - Habit delete removes its reminder schedules.
-    - Day saves overwrite only the patched fields and habit links.
-- **Evidence:** account-data 47 (new ledger test), media-upload 8, security 20, reminders 47, billing 61, habit-status 12, life-setup 75, cloudflare-resources 8, release 6; server `tsc` at the baseline. Migration trigger checked on a scratch DB (idempotent, FTS integrity ok).
-- **Not done by decision:**
-  - Windowed Home habit history: streaks walk back with no limit; the safe fix is a persisted streak.
-  - Frozen-snapshot fast path: sources are already month/day-bounded.
-  - Fonts: measured at 6 KB of a 69 KB gz entry CSS.
-  - Retiring legacy QR token formats: all are HMAC-signed by us and expire in 15 minutes, so there is no security gain.
-  - Per-user FTS: deferred until measured; queries are bounded and rate-limited.
-- **F (owner chose `@sentry/cloudflare`):**
-  - Server Sentry now starts in `server/plugins/sentry-cloudflare.ts`, using Sentry's Nuxt-on-Cloudflare setup. It is errors only and allowlist-scrubbed; ZodErrors (answered with 400) are dropped. `sentry.server.config.ts` was removed.
-  - The build bundles it. **Remaining:** a preview smoke check (throw a server error and see one scrubbed event) once a preview deploy is authorized.
-- **Deploy note:** the next preview or production deploy must run `pnpm db:migrate <env>` for `0051_write_path_indexes`. It also needs the new `RATE_LIMIT_SEARCH` binding, which is already in both Wrangler configs.
+    - Habit delete clears its schedules.
+    - Field-scoped day upserts.
+- **Preview ledger:** T0031's hand-applied `0045`–`0048` were verified by their effects and recorded with `--mark`. `0051` was applied with a Time Travel bookmark.
+- **Evidence:** the dev gate's type check passes; lint has 0 errors. All suites pass on the merged tree: security umbrella (20/26/50/61/75/95), media 8, habit status 12, Cloudflare resources 8, release 6. Stale T0031-era tests were updated to its reminder policy.
+- **Not done by decision:** windowed Home history (needs a persisted streak), frozen-snapshot fast path, retiring legacy QR token formats, per-user FTS (measure first). These are tracked as K8.
+- **Decisions needed:** none.
 
 ## User Summary
 

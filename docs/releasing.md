@@ -163,10 +163,10 @@ never run it (or a reset) against preview or production. Use the explicit runner
 - `--mark <name>` records a migration already executed by hand. Use it only after
   verifying the migration's effects in the database.
 
-Ledger names are permanent: never reuse a recorded name. Known orphan entries in
-preview (`0027_story_record_revisions` = historical name of `0033`; `0049`/`0050`
-from unmerged T0031 work) are tracked in tickets/README.md (Keep in mind), as is
-production's first-launch database decision. Rehearse any production plan on a
+Ledger names are permanent: never reuse a recorded name. Preview's only orphan
+entry is `0027_story_record_revisions` (historical name of `0033`). Two files share
+each of the numbers `0045` and `0046` (dev and T0031 lines); order is by full filename.
+Production's first-launch database decision is tracked in tickets/README.md (Keep in mind). Rehearse any production plan on a
 preview-identical copy first, and apply schema before deploying the Worker that needs it.
 
 Local `pnpm dev` slots read/write the shared preview database. Do not run
