@@ -7,5 +7,5 @@
 
 ### conPACT policy
 
-Do not autonomously call conPACT queue_compaction at task/feature/phase closure.
-Only call queue_compaction when the user explicitly asks for a compaction.
+* Do not autonomously call conPACT queue_compaction at task/feature/phase closure.
+* Only call queue_compaction when the user explicitly asks for a compaction.
