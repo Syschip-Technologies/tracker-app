@@ -15,7 +15,8 @@ _As of 2026-10-12._
   - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
   - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
 - **Decisions needed from the human:**
-  - Supabase split, Astra-reviewed. Recommended: B, a new production project (the existing one stays dev/preview/slots). Choose B after a successful rehearsal of the owner's auth move; fall back to C (promote the existing project, move dev/preview to a new one, retire test users selectively) if the Google identity can't be preserved. Do not keep one shared project: account deletion's `admin.deleteUser` would then act on production auth from any environment. Production plan tier (Pro?) is the owner's cost decision.
+  - Supabase split, Astra-reviewed: owner approved B on 2026-10-12, a new production project (the existing one stays dev/preview/slots). Fall back to C (promote the existing project, retire test users selectively) only if the auth-move rehearsal can't preserve the Google identity. A shared project is rejected because account deletion's `admin.deleteUser` acts on whichever project an environment points at.
+  - Plan: Free until launch with a weekly keep-alive; Pro at launch, for no pausing and managed backups of the auth users that all data keys depend on. Confirm the official Supabase activity and backup terms before relying on them.
   - An explicit release instruction when ready; none is implied.
 
 ## Objective
@@ -50,7 +51,11 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Decided: all platforms, free and paid plans, and every feature on, so every optional feature must be qualified, not hidden.
   - Export and account deletion are required at launch.
   - Anything off must be truthfully unavailable in UI and copy. Production-off switches are not permission to enable features.
-- **A2 Production database.**
+- **A2 Production identity and database.**
+  - Sequence:
+    - Early, once Supabase tooling is connected: create and configure the production Supabase project (auth settings, SMTP, Google OAuth; A4 checklist), add the keep-alive, and rehearse the auth move with a disposable user. T0039's store builds and A4 need this project.
+    - At launch, last: the owner account move below.
+  - Keep-alive: a one-row read-only table that anonymous users can only SELECT, queried weekly by a scheduled job with the public key, so no secret leaves the provider. Supabase counts database activity only, and this app's auth verification is mostly local. Retire it once real traffic is steady.
   - Disposability is confirmed. Create a fresh production D1 (keep the old one untouched until launch is verified) and update `wrangler.jsonc`.
   - Rehearse the full migration chain on a preview-identical copy, then apply it with `pnpm db:migrate production --apply --confirm-production`. The runner builds the new ledger; never copy old ledger rows. Empty and replace production R2/KV only after the old targets are preserved or confirmed unneeded.
   - **Owner account move (once, at launch, not an ongoing sync).**
