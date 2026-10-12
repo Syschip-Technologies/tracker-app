@@ -2443,7 +2443,7 @@ test('ownership inventory classifies every user-scoped reset table', () => {
   const deletionOwned = new Set<string>(ACCOUNT_DELETION_DATABASE_TABLES);
   const separatelyOwned = new Set([
     'account_lifecycle', 'account_deletion_jobs', 'account_storage_producers', 'media_storage_objects', 'media_upload_reservations',
-    'analytics_erasure_handoffs'
+    'analytics_erasure_handoffs', 'billing_web_subscriptions', 'billing_web_payments'
   ]);
   assert.deepEqual(
     Object.keys(inventory.userScopedTables).filter(name => !deletionOwned.has(name) && !separatelyOwned.has(name)),

@@ -643,6 +643,99 @@ export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
   cleanupIdx: index('idx_billing_analytics_cleanup').on(table.status, table.updatedAt)
 }));
 
+export const billingWebSubscriptions = sqliteTable('billing_web_subscriptions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  provider: text('provider').notNull(),
+  providerRef: text('provider_ref'),
+  appUserId: text('app_user_id').notNull(),
+  cadence: text('cadence').notNull(),
+  currency: text('currency').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  catalogVersion: integer('catalog_version').notNull(),
+  state: text('state').notNull(),
+  autoRenew: integer('auto_renew').notNull().default(1),
+  mandateStatus: text('mandate_status'),
+  checkoutExpiresAt: text('checkout_expires_at'),
+  firstChargeAt: text('first_charge_at'),
+  paidThroughAt: text('paid_through_at'),
+  graceEndsAt: text('grace_ends_at'),
+  retriesInCycle: integer('retries_in_cycle').notNull().default(0),
+  lastRetryAt: text('last_retry_at'),
+  cancelRequestedAt: text('cancel_requested_at'),
+  rcStatus: text('rc_status'),
+  rcGivesAccess: integer('rc_gives_access'),
+  rcAutoRenew: integer('rc_auto_renew'),
+  rcPeriodStartsAt: text('rc_period_starts_at'),
+  rcPeriodEndsAt: text('rc_period_ends_at'),
+  rcUpdatedAt: text('rc_updated_at'),
+  revision: integer('revision').notNull().default(0),
+  nextSyncAt: text('next_sync_at'),
+  syncLeaseToken: text('sync_lease_token'),
+  syncLeaseExpiresAt: text('sync_lease_expires_at'),
+  billingCountry: text('billing_country'),
+  billingState: text('billing_state'),
+  ipCountry: text('ip_country'),
+  instrumentCountry: text('instrument_country'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  cadenceCheck: check('billing_web_subscriptions_cadence_check', sql`${table.cadence} IN ('monthly','annual')`),
+  stateCheck: check('billing_web_subscriptions_state_check', sql`${table.state} IN ('checkout','active','grace','on_hold','expired','abandoned')`),
+  userIdx: index('idx_web_subscriptions_user').on(table.userId),
+  dueIdx: index('idx_web_subscriptions_due').on(table.environment, table.nextSyncAt)
+}));
+
+export const billingWebPayments = sqliteTable('billing_web_payments', {
+  id: text('id').primaryKey(),
+  subscriptionId: text('subscription_id').notNull(),
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  provider: text('provider').notNull(),
+  providerPaymentId: text('provider_payment_id').notNull(),
+  kind: text('kind').notNull(),
+  status: text('status').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  currency: text('currency').notNull(),
+  processedAt: text('processed_at'),
+  scheduleAt: text('schedule_at'),
+  coversFrom: text('covers_from'),
+  coversUntil: text('covers_until'),
+  rcPosted: integer('rc_posted').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  kindCheck: check('billing_web_payments_kind_check', sql`${table.kind} IN ('auth','charge','refund','chargeback')`),
+  statusCheck: check('billing_web_payments_status_check', sql`${table.status} IN ('pending','success','failed','cancelled')`),
+  providerIdx: uniqueIndex('idx_web_payments_provider').on(table.environment, table.provider, table.providerPaymentId, table.kind),
+  subscriptionIdx: index('idx_web_payments_subscription').on(table.subscriptionId, table.processedAt),
+  userIdx: index('idx_web_payments_user').on(table.userId)
+}));
+
+export const billingRcOutbox = sqliteTable('billing_rc_outbox', {
+  id: text('id').primaryKey(),
+  subscriptionId: text('subscription_id').notNull(),
+  environment: text('environment').notNull(),
+  sequence: integer('sequence').notNull(),
+  priority: integer('priority').notNull().default(0),
+  kind: text('kind').notNull(),
+  payloadJson: text('payload_json').notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  diagnosticCode: text('diagnostic_code'),
+  sentAt: text('sent_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  statusCheck: check('billing_rc_outbox_status_check', sql`${table.status} IN ('pending','processing','sent','failed','blocked')`),
+  sequenceIdx: uniqueIndex('idx_rc_outbox_sequence').on(table.subscriptionId, table.sequence),
+  dueIdx: index('idx_rc_outbox_due').on(table.environment, table.status, table.priority, table.nextAttemptAt, table.createdAt)
+}));
+
 export const emailOutbox = sqliteTable('email_outbox', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),

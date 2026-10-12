@@ -1,0 +1,329 @@
+import type { BillingCadence } from '~~/lib/domain/billing';
+import { addCadence, addDays, minorToMajor, WEB_GRACE_DAYS, WEB_RETRY_DAYS } from './webCatalog';
+
+/** Pure web-billing ledger transition. Every sync (webhook, checkout return, poll) fetches the
+ * provider's authoritative state and runs this function, so duplicate and out-of-order provider
+ * events cannot reorder state.
+ * Invariants:
+ * - paid access comes only from settled payments, never from mandate status alone;
+ * - a payment's covered period is computed once and never moves, so RevenueCat period boundaries
+ *   stay identical to the millisecond across later edits;
+ * - RevenueCat commands are emitted in order with strictly increasing `updated_at`. */
+
+export type MandateState = 'pending' | 'active' | 'on_hold' | 'paused' | 'dead';
+export type WebState = 'checkout' | 'active' | 'grace' | 'on_hold' | 'expired' | 'abandoned';
+export type PaymentKind = 'auth' | 'charge' | 'refund' | 'chargeback';
+export type PaymentStatus = 'pending' | 'success' | 'failed' | 'cancelled';
+
+export interface ProviderPayment {
+  providerPaymentId: string;
+  kind: 'auth' | 'charge';
+  status: PaymentStatus;
+  amountMinor: number;
+  currency: string;
+  processedAt: string | null;
+  scheduleAt: string | null;
+}
+
+export interface ProviderSnapshot {
+  ref: string;
+  status: string;
+  mandate: MandateState;
+  firstChargeAt: string | null;
+  instrumentCountry: string | null;
+  payments: ProviderPayment[];
+}
+
+export interface LedgerSubscription {
+  id: string;
+  appUserId: string;
+  cadence: BillingCadence;
+  currency: string;
+  state: WebState;
+  mandateStatus: string | null;
+  checkoutExpiresAt: string | null;
+  firstChargeAt: string | null;
+  paidThroughAt: string | null;
+  graceEndsAt: string | null;
+  retriesInCycle: number;
+  lastRetryAt: string | null;
+  cancelRequestedAt: string | null;
+  rcStatus: string | null;
+  rcGivesAccess: number | null;
+  rcAutoRenew: number | null;
+  rcPeriodStartsAt: string | null;
+  rcPeriodEndsAt: string | null;
+  rcUpdatedAt: string | null;
+}
+
+export interface LedgerPayment {
+  providerPaymentId: string;
+  kind: PaymentKind;
+  status: PaymentStatus;
+  amountMinor: number;
+  currency: string;
+  processedAt: string | null;
+  scheduleAt: string | null;
+  coversFrom: string | null;
+  coversUntil: string | null;
+  /** 1 once queued to the RevenueCat outbox. */
+  rcPosted: number;
+}
+
+export interface RcCommand {
+  kind: 'period' | 'update' | 'payment';
+  priority: 0 | 1;
+  payload: { purchase: Record<string, unknown> | null; payment: Record<string, unknown> | null };
+  /** Payments this command reports (already marked queued in the ledger). */
+  paymentKeys: string[];
+}
+
+export type LedgerAction = { kind: 'retry'; providerPaymentId: string } | { kind: 'cancel_mandate'; reason: string };
+
+export interface LedgerContext {
+  now: Date;
+  environment: 'sandbox' | 'production';
+  productId: string;
+}
+
+export interface LedgerResult {
+  patch: Partial<LedgerSubscription> & { state: WebState; autoRenew: number; nextSyncAt: string | null; instrumentCountry?: string | null };
+  payments: LedgerPayment[];
+  commands: RcCommand[];
+  actions: LedgerAction[];
+}
+
+const ON_HOLD_GIVE_UP_DAYS = 30;
+const paymentKey = (payment: Pick<LedgerPayment, 'providerPaymentId' | 'kind'>) => `${payment.kind}:${payment.providerPaymentId}`;
+const iso = (ms: number) => new Date(ms).toISOString();
+const ms = (value: string) => Date.parse(value);
+const isPaidKind = (kind: PaymentKind) => kind === 'auth' || kind === 'charge';
+/** Lifecycle can only move forward; a provider re-read never turns a settled payment back. */
+const STATUS_RANK: Record<PaymentStatus, number> = { pending: 0, failed: 1, cancelled: 1, success: 2 };
+
+export function deriveWebLedger(
+  row: LedgerSubscription,
+  existing: LedgerPayment[],
+  snapshot: ProviderSnapshot | null,
+  context: LedgerContext
+): LedgerResult {
+  const now = context.now.getTime();
+  const byKey = new Map(existing.map(payment => [paymentKey(payment), { ...payment }]));
+  const changed = new Set<string>();
+
+  for (const incoming of snapshot?.payments ?? []) {
+    if (incoming.amountMinor <= 0) continue; // a refunded ₹1/$ authorisation is not a paid period
+    const key = paymentKey(incoming);
+    const current = byKey.get(key);
+    if (!current) {
+      byKey.set(key, { ...incoming, coversFrom: null, coversUntil: null, rcPosted: 0 });
+      changed.add(key);
+    } else if (STATUS_RANK[incoming.status] > STATUS_RANK[current.status]
+      || (incoming.processedAt && !current.processedAt)) {
+      Object.assign(current, {
+        status: STATUS_RANK[incoming.status] >= STATUS_RANK[current.status] ? incoming.status : current.status,
+        processedAt: current.processedAt ?? incoming.processedAt,
+        scheduleAt: current.scheduleAt ?? incoming.scheduleAt
+      });
+      changed.add(key);
+    }
+  }
+
+  const payments = [...byKey.values()];
+  const revokedFrom = new Set(payments
+    .filter(payment => (payment.kind === 'refund' || payment.kind === 'chargeback') && payment.status === 'success' && payment.coversFrom)
+    .map(payment => payment.coversFrom!));
+
+  // Assign covered periods once, in processing order, contiguous and never overlapping.
+  const settled = payments.filter(payment => isPaidKind(payment.kind) && payment.status === 'success' && payment.processedAt)
+    .sort((a, b) => ms(a.processedAt!) - ms(b.processedAt!));
+  let previousUntil: number | null = null;
+  for (const payment of settled) {
+    if (!payment.coversFrom || !payment.coversUntil) {
+      let from: number;
+      let until: number;
+      if (payment.kind === 'auth') {
+        from = ms(payment.processedAt!);
+        const firstCharge = snapshot?.firstChargeAt ?? row.firstChargeAt;
+        until = firstCharge && ms(firstCharge) > from ? ms(firstCharge) : ms(addCadence(iso(from), row.cadence));
+      } else {
+        from = Math.max(ms(payment.scheduleAt ?? payment.processedAt!), previousUntil ?? -Infinity);
+        until = ms(addCadence(iso(from), row.cadence));
+      }
+      payment.coversFrom = iso(from);
+      payment.coversUntil = iso(until);
+      changed.add(paymentKey(payment));
+    }
+    previousUntil = Math.max(previousUntil ?? -Infinity, ms(payment.coversUntil!));
+  }
+
+  const effective = settled.filter(payment => !revokedFrom.has(payment.coversFrom!));
+  const current = effective.reduce<LedgerPayment | null>((best, payment) =>
+    !best || ms(payment.coversUntil!) > ms(best.coversUntil!) ? payment : best, null);
+  const paidThrough = current ? ms(current.coversUntil!) : null;
+
+  const mandate: MandateState = snapshot?.mandate ?? (row.mandateStatus ? mandateFromStored(row.mandateStatus) : 'pending');
+  const autoRenew = mandate !== 'dead' && !row.cancelRequestedAt;
+  const actions: LedgerAction[] = [];
+  let state: WebState;
+  let graceEndsAt: string | null = null;
+  if (paidThrough === null) {
+    if (revokedFrom.size) state = 'expired';
+    else if (mandate === 'dead' || (row.checkoutExpiresAt && now > ms(row.checkoutExpiresAt))) state = 'abandoned';
+    else state = 'checkout';
+  } else if (now < paidThrough) {
+    state = 'active';
+  } else if (autoRenew) {
+    graceEndsAt = addDays(iso(paidThrough), WEB_GRACE_DAYS);
+    if (now < ms(graceEndsAt)) state = 'grace';
+    else if (now < ms(addDays(iso(paidThrough), ON_HOLD_GIVE_UP_DAYS))) state = 'on_hold';
+    else {
+      state = 'expired';
+      actions.push({ kind: 'cancel_mandate', reason: 'renewal_abandoned' });
+    }
+  } else {
+    state = 'expired';
+  }
+
+  // Card renewals are not retried by the provider: retry the latest failed charge inside grace.
+  const advanced = paidThrough !== null && row.paidThroughAt !== null && paidThrough > ms(row.paidThroughAt);
+  let retriesInCycle = advanced ? 0 : row.retriesInCycle;
+  let lastRetryAt = advanced ? null : row.lastRetryAt;
+  let nextRetryAt: number | null = null;
+  if (state === 'grace' && paidThrough !== null && mandate === 'on_hold') {
+    const failed = payments
+      .filter(payment => payment.kind === 'charge' && payment.status === 'failed'
+        && ms(payment.scheduleAt ?? payment.processedAt ?? iso(0)) >= paidThrough - 24 * 60 * 60_000)
+      .sort((a, b) => ms(b.processedAt ?? b.scheduleAt ?? iso(0)) - ms(a.processedAt ?? a.scheduleAt ?? iso(0)))[0];
+    const due = WEB_RETRY_DAYS[retriesInCycle];
+    if (failed && due !== undefined) {
+      const dueAt = ms(addDays(iso(paidThrough), due));
+      if (now >= dueAt) {
+        actions.push({ kind: 'retry', providerPaymentId: failed.providerPaymentId });
+        retriesInCycle += 1;
+        lastRetryAt = iso(now);
+        const next = WEB_RETRY_DAYS[retriesInCycle];
+        nextRetryAt = next === undefined ? null : ms(addDays(iso(paidThrough), next));
+      } else {
+        nextRetryAt = dueAt;
+      }
+    }
+  }
+
+  // RevenueCat commands: new periods first (each with its payment), then refunds, then one edit
+  // of the current period when its status, access, end or renewal intent changed.
+  let lastUpdated = row.rcUpdatedAt ? ms(row.rcUpdatedAt) : 0;
+  const stamp = () => { lastUpdated = Math.max(now, lastUpdated + 1); return iso(lastUpdated); };
+  const commands: RcCommand[] = [];
+  const purchase = (fields: { start: string; end: string; status: string; givesAccess: boolean; autoRenew: boolean }) => ({
+    object: 'external_subscription',
+    customer_id: row.appUserId,
+    source_subscription_identifier: row.id,
+    source_product_identifier: context.productId,
+    updated_at: stamp(),
+    current_period_starts_at: fields.start,
+    current_period_ends_at: fields.end,
+    gives_access: fields.givesAccess,
+    status: fields.status,
+    environment: context.environment,
+    auto_renewal_status: fields.autoRenew ? 'will_renew' : 'will_not_renew'
+  });
+  const paymentPayload = (payment: LedgerPayment, sign: 1 | -1) => ({
+    object: 'external_subscription_payment',
+    source_subscription_identifier: row.id,
+    payment_identifier: `${payment.kind}:${payment.providerPaymentId}`,
+    processed_at: payment.processedAt,
+    amount_in_local_currency: { gross: sign * minorToMajor(payment.amountMinor), currency: payment.currency }
+  });
+
+  let rc = {
+    start: row.rcPeriodStartsAt, end: row.rcPeriodEndsAt, status: row.rcStatus,
+    givesAccess: row.rcGivesAccess, autoRenew: row.rcAutoRenew
+  };
+  for (const payment of settled.filter(item => !item.rcPosted && effective.includes(item))) {
+    // Only the newest unposted period carries live status; older catch-up periods are history.
+    commands.push({
+      kind: 'period', priority: 0, paymentKeys: [paymentKey(payment)],
+      payload: {
+        purchase: purchase({ start: payment.coversFrom!, end: payment.coversUntil!, status: 'active', givesAccess: true, autoRenew: true }),
+        payment: paymentPayload(payment, 1)
+      }
+    });
+    rc = { start: payment.coversFrom!, end: payment.coversUntil!, status: 'active', givesAccess: 1, autoRenew: 1 };
+    payment.rcPosted = 1; // queued: the outbox is durable and ordered, so never queue it twice
+    changed.add(paymentKey(payment));
+  }
+  for (const refund of payments.filter(item => (item.kind === 'refund' || item.kind === 'chargeback') && item.status === 'success' && !item.rcPosted)) {
+    commands.push({ kind: 'payment', priority: 1, paymentKeys: [paymentKey(refund)], payload: { purchase: null, payment: paymentPayload(refund, -1) } });
+    refund.rcPosted = 1;
+    changed.add(paymentKey(refund));
+  }
+
+  if (rc.start) {
+    const rcCurrentRevoked = revokedFrom.has(rc.start);
+    const desired = rcCurrentRevoked || state === 'expired' || state === 'abandoned'
+      ? { status: 'expired', givesAccess: false, end: rc.end! }
+      : state === 'grace' ? { status: 'in_grace_period', givesAccess: true, end: graceEndsAt! }
+        : state === 'on_hold' ? { status: 'in_billing_retry', givesAccess: false, end: rc.end! }
+          : { status: 'active', givesAccess: true, end: rc.end! };
+    const desiredAutoRenew = autoRenew && !rcCurrentRevoked && state !== 'expired';
+    if (desired.status !== rc.status || Number(desired.givesAccess) !== rc.givesAccess
+      || desired.end !== rc.end || Number(desiredAutoRenew) !== rc.autoRenew) {
+      // The period start never changes, so an edit always matches the stored period even when the end moves.
+      commands.push({
+        kind: 'update', priority: desired.givesAccess ? 0 : 1, paymentKeys: [],
+        payload: { purchase: purchase({ start: rc.start, end: desired.end, status: desired.status, givesAccess: desired.givesAccess, autoRenew: desiredAutoRenew }), payment: null }
+      });
+      rc = { start: rc.start, end: desired.end, status: desired.status,
+        givesAccess: Number(desired.givesAccess), autoRenew: Number(desiredAutoRenew) };
+    }
+  }
+
+  const DAY = 24 * 60 * 60_000;
+  const candidates: number[] = [];
+  if (state === 'checkout') candidates.push(now + 5 * 60_000);
+  if (state === 'active' && paidThrough !== null) candidates.push(paidThrough + 15 * 60_000, now + DAY);
+  if (state === 'grace') candidates.push(nextRetryAt ?? now + 6 * 60 * 60_000, ms(graceEndsAt!), now + 6 * 60 * 60_000);
+  if (state === 'on_hold') candidates.push(now + DAY);
+  const nextSyncAt = candidates.length ? iso(Math.max(now + 60_000, Math.min(...candidates))) : null;
+
+  return {
+    patch: {
+      state,
+      autoRenew: Number(autoRenew),
+      mandateStatus: snapshot?.status ?? row.mandateStatus,
+      firstChargeAt: snapshot?.firstChargeAt ?? row.firstChargeAt,
+      paidThroughAt: paidThrough === null ? null : iso(paidThrough),
+      graceEndsAt,
+      retriesInCycle,
+      lastRetryAt,
+      rcStatus: rc.status,
+      rcGivesAccess: rc.givesAccess,
+      rcAutoRenew: rc.autoRenew,
+      rcPeriodStartsAt: rc.start,
+      rcPeriodEndsAt: rc.end,
+      rcUpdatedAt: lastUpdated ? iso(lastUpdated) : row.rcUpdatedAt,
+      nextSyncAt,
+      ...(snapshot?.instrumentCountry ? { instrumentCountry: snapshot.instrumentCountry } : {})
+    },
+    payments: payments.filter(payment => changed.has(paymentKey(payment))),
+    commands,
+    actions
+  };
+}
+
+function mandateFromStored(status: string): MandateState {
+  return mandateFromCashfreeStatus(status);
+}
+
+/** Cashfree subscription status → provider-neutral mandate state. Kept here (not in the adapter)
+ * only because the stored raw status needs re-mapping on syncs without a fresh snapshot. */
+export function mandateFromCashfreeStatus(status: string): MandateState {
+  switch (status.toUpperCase()) {
+    case 'ACTIVE': return 'active';
+    case 'ON_HOLD': return 'on_hold';
+    case 'PAUSED': case 'CUSTOMER_PAUSED': return 'paused';
+    case 'INITIALIZED': case 'BANK_APPROVAL_PENDING': return 'pending';
+    default: return 'dead';
+  }
+}
