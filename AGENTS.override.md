@@ -38,6 +38,11 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 | D1 query / remote migrations | `node scripts/sql_helper.mjs "<SQL>" --json`, `pnpm db:migrate <preview\|production>` |
 | Anything else | `./agent --help` |
 
+## Provider tools
+
+* Cloudflare changes (D1, deploys, secrets) go through `wrangler` and the project scripts. Where configured, read live provider state with the provider MCPs: in Claude Code, `supabase-dev` (read-only, dev/preview project), `cloudflare-builds`, `cloudflare-observability`, `sentry` (org/project-scoped) and `posthog`.
+* Read the current state first. Never make a provider write (project creation, auth settings, deletes, secret changes) without the user's explicit approval for that step.
+
 ## Consult Astra
 
 On "Consult Astra", get a read-only second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision.
