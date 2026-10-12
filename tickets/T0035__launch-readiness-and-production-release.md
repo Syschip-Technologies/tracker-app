@@ -11,7 +11,7 @@ _As of 2026-10-12._
 - **Verified evidence:** none live yet. 0 of 6 boxes checked.
 - **Remaining:** A1–A8 and B1–B3 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
 - **Decided 2026-10-12 (owner):**
-  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. This is one of the last tickets: T0034, T0037, T0039 and T0040 all block launch.
+  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. This is one of the last tickets: T0034, T0037, T0039, T0040 and T0041 all block launch.
   - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
   - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
 - **Decisions needed from the human:**
@@ -41,7 +41,7 @@ migration, destructive operations, new paid services or real transactions.
 
 Owned elsewhere and consumed here as launch dependencies (blocking only within the chosen scope):
 - T0037: backup and restore rehearsal, RPO/RTO.
-- T0034: billing activation, deletion with subscription cancellation.
+- T0041: Cashfree web billing and the RevenueCat bridge. T0034: billing qualification, deletion with subscription cancellation.
 - T0039: native signing, store setup, device qualification.
 - T0040: legal, privacy and support copy.
 
@@ -91,7 +91,7 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Run the one-time k6 baseline defined in `releasing.md` Minimum Qualification on preview with synthetic multi-year accounts. Record the achieved rate, p95, errors and CPU/D1 work.
   - Take one desktop and mobile cold-load snapshot (route load, layout shift, long tasks).
   - Fix demonstrated blockers only.
-- **A8 Launch dependencies.** For the A1 scope, record the evidence or the blocking status of T0037 (always required), T0040 (always required), T0034 (paid only) and T0039 (native only).
+- **A8 Launch dependencies.** For the A1 scope, record the evidence or the blocking status of T0037 (always required), T0040 (always required), T0041 and T0034 (paid only) and T0039 (native only).
 
 ## Part B - Pre-main gate (every release)
 
@@ -122,6 +122,6 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
 - [ ] A1 scope and the A2 database decision are recorded by the owner. Production D1 is fresh, migrated by the runner and reconciled with R2/KV/Supabase, with the old target preserved.
 - [ ] A3/A4: deploy ownership, main protection, live secret names, public artifact identity and the dashboard checklist are verified with timestamps and no values. Repository checks are never presented as live proof.
 - [ ] A5–A7: the full security workflow, secret scan, telemetry canaries and k6/cold-load baseline have recorded results, with no launch-blocking finding open.
-- [ ] A8: the dependencies for the chosen scope (T0037, T0040, and T0034/T0039 when in scope) are passed or explicitly block launch.
+- [ ] A8: the dependencies for the chosen scope (T0037, T0040, and T0041/T0034/T0039 when in scope) are passed or explicitly block launch.
 - [ ] B1/B2: `docs/releasing.md` defines a pinned-candidate gate that another agent can run with no inferred owner, secret copying or ordering; `release:verify` rejects an unattested preview version; release tests pass.
 - [ ] B3: the first candidate's gate is recorded. No merge to `main` or production deploy happens without an explicit release instruction.
