@@ -10,6 +10,7 @@ export type BurstRateLimitPolicy =
   | 'upload'
   | 'qr-invalid'
   | 'sentry'
+  | 'search'
 
 const BINDING_BY_POLICY: Record<BurstRateLimitPolicy, string> = {
   public: 'RATE_LIMIT_PUBLIC',
@@ -17,7 +18,8 @@ const BINDING_BY_POLICY: Record<BurstRateLimitPolicy, string> = {
   account: 'RATE_LIMIT_ACCOUNT',
   upload: 'RATE_LIMIT_UPLOAD',
   'qr-invalid': 'RATE_LIMIT_QR_INVALID',
-  sentry: 'RATE_LIMIT_SENTRY'
+  sentry: 'RATE_LIMIT_SENTRY',
+  search: 'RATE_LIMIT_SEARCH'
 }
 
 let testBindings: Record<string, RateLimitBinding> | null = null

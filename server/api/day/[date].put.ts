@@ -5,7 +5,6 @@ import { journalStatusSelectionsSchema, journalTagIdsSchema } from '~~/lib/domai
 import {
   captureServerAnalyticsEvent,
   countJournalEntries,
-  hasDayEntry,
   syncAnalyticsUserProperties
 } from '~~/server/utils/analytics';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
@@ -36,13 +35,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const patch = PatchSchema.parse(body);
-  let hadExistingDay = false;
-  try {
-    hadExistingDay = await hasDayEntry(userId, date);
-  } catch {
-    console.warn('[api/day] existing_check_failed', { code: 'query_failed' });
-  }
   const outcome = await upsertDayEntryWithOutcome(userId, date, patch);
+  const hadExistingDay = outcome.existed;
   const saved = outcome.value;
 
   disableCache(event);

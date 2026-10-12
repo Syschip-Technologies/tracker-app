@@ -1,7 +1,7 @@
-import { readBody } from 'h3';
 import { z } from 'zod';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { updateReminderAccountSettings } from '~~/server/db/repositories/reminders';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const UpdateSchema = z.object({
   deliveryOptIn: z.boolean().optional(),
@@ -12,7 +12,7 @@ const UpdateSchema = z.object({
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
-  const settings = await updateReminderAccountSettings(userId, UpdateSchema.parse(await readBody(event)));
+  const settings = await updateReminderAccountSettings(userId, UpdateSchema.parse(await readBoundedJsonBody(event, 32 * 1024, 'Request is too large')));
   disableCache(event);
   return { settings };
 });

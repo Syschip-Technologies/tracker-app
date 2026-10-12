@@ -37,7 +37,8 @@
     { "name": "RATE_LIMIT_ACCOUNT", "namespace_id": "2003", "simple": { "limit": 12, "period": 60 } },
     { "name": "RATE_LIMIT_UPLOAD", "namespace_id": "2004", "simple": { "limit": 600, "period": 60 } },
     { "name": "RATE_LIMIT_QR_INVALID", "namespace_id": "2005", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RATE_LIMIT_SENTRY", "namespace_id": "2006", "simple": { "limit": 60, "period": 60 } }
+    { "name": "RATE_LIMIT_SENTRY", "namespace_id": "2006", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RATE_LIMIT_SEARCH", "namespace_id": "2007", "simple": { "limit": 120, "period": 60 } }
   ],
 
   "compatibility_date": "2025-04-25",

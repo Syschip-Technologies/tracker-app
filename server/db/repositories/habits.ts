@@ -44,60 +44,6 @@ function rethrowHabitEntryError(error: unknown): never {
   throw error;
 }
 
-let habitsSortOrderEnsured = false;
-async function ensureHabitsSortOrderColumn() {
-  if (habitsSortOrderEnsured) return;
-  const database = getDb();
-
-  let hasSortOrder = false;
-  try {
-    const info = await database.run(sql.raw(`PRAGMA table_info('habits')`));
-    const columns = unwrapRows<unknown>(info);
-    hasSortOrder = columns.some((col) => {
-      if (!col) return false;
-      if (Array.isArray(col)) {
-        return col[1] === 'sort_order';
-      }
-      return (col as { name?: string }).name === 'sort_order';
-    });
-  } catch {
-    // If PRAGMA fails (proxy quirks), continue with an ALTER attempt below.
-    hasSortOrder = false;
-  }
-
-  if (!hasSortOrder) {
-    // Runtime safeguard: ensure schema is usable even if migrations haven't run yet.
-    try {
-      await database.run(sql.raw(`ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`));
-    } catch (err: any) {
-      // If the column already exists (race/mis-detection), treat as success.
-      const msg = String(err?.message ?? err ?? '');
-      if (/duplicate column name:\\s*sort_order/i.test(msg)) {
-        hasSortOrder = true;
-      } else {
-        throw err;
-      }
-    }
-
-    await database.run(sql.raw(`
-        UPDATE habits
-        SET sort_order = (
-          SELECT COUNT(*)
-          FROM habits h2
-          WHERE h2.user_id = habits.user_id
-            AND (
-              h2.created_at < habits.created_at
-              OR (h2.created_at = habits.created_at AND h2.id <= habits.id)
-            )
-        ) - 1
-      `));
-
-    await database.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order)`));
-  }
-
-  habitsSortOrderEnsured = true;
-}
-
 async function assertHabitTitleAvailable(userId: string, title: string, excludeHabitId?: string) {
   const normalizedTitle = normalizeHabitTitle(title);
   if (!normalizedTitle) return;
@@ -279,7 +225,6 @@ function resolveEffectiveFrom(
 }
 
 export async function listHabits(userId: string) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const rows = await db
     .select({
@@ -297,7 +242,6 @@ export async function listHabits(userId: string) {
 }
 
 export async function getHabit(userId: string, habitId: string) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const row = await db
     .select({
@@ -315,7 +259,6 @@ export async function getHabit(userId: string, habitId: string) {
 }
 
 export async function createHabit(userId: string, payload: HabitCreateInput) {
-  await ensureHabitsSortOrderColumn();
   const parsed = habitCreateSchema.parse(payload);
   await assertHabitTitleAvailable(userId, parsed.title);
   const habitId = parsed.id ?? crypto.randomUUID();
@@ -367,7 +310,6 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
 }
 
 export async function reorderHabits(userId: string, orderedIds: string[]) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const now = nowIso();
   const unique = Array.from(new Set((orderedIds || []).map(String).filter(Boolean)));
@@ -547,21 +489,23 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
   // effectiveFrom dates). We do this by normalizing all existing config
   // versions for the habit to the same effectiveFrom, so the most recently
   // created config wins via the (effectiveFrom desc, createdAt desc) ordering.
-  if ((parsed.applyScope ?? 'future') === 'history') {
-    await db
-      .update(habitConfigVersions)
-      .set({ effectiveFrom, updatedAt: now })
-      .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
-      .run();
-  }
-
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed, now);
 
-  await db.insert(habitConfigVersions).values(configRow).run();
-  await db.update(habits)
-    .set({ currentConfigId: configId, updatedAt: now })
-    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
-    .run();
+  // History normalization, the new version and the current pointer commit together.
+  await executeD1Batch([
+    ...((parsed.applyScope ?? 'future') === 'history'
+      ? [db
+        .update(habitConfigVersions)
+        .set({ effectiveFrom, updatedAt: now })
+        .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
+        .toSQL()]
+      : []),
+    db.insert(habitConfigVersions).values(configRow).toSQL(),
+    db.update(habits)
+      .set({ currentConfigId: configId, updatedAt: now })
+      .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+      .toSQL()
+  ]);
 
   return mapConfig({ ...configRow, createdAt: now, updatedAt: now } as HabitConfigRow);
 }

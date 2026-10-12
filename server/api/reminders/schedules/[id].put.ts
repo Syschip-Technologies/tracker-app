@@ -1,8 +1,9 @@
-import { createError, readBody } from 'h3';
+import { createError } from 'h3';
 import { z } from 'zod';
 import { requireUserId, disableCache } from '~~/server/utils/auth';
 import { updateReminderSchedule } from '~~/server/db/repositories/reminders';
 import { REMINDER_DESTINATIONS } from '~~/lib/domain/reminders';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const UpdateSchema = z.object({
   expectedRevision: z.number().int().positive(),
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Missing schedule id' });
   }
 
-  const body = await readBody(event);
+  const body = await readBoundedJsonBody(event, 8 * 1024, 'Request is too large');
   const parsed = UpdateSchema.parse(body);
 
   const schedule = await updateReminderSchedule(userId, id, parsed);

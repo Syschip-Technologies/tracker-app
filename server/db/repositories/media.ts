@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '~~/server/db/client';
 import type { D1BatchStatement } from '~~/lib/database/d1Batch';
-import { dayHabits, dayMedia, days, media } from '~~/server/db/schema';
+import { dayMedia, days, media } from '~~/server/db/schema';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media';
 import { markOrphanMediaForDeletion, recordStoredMediaItem } from '~~/server/db/repositories/usage';
@@ -246,55 +246,19 @@ export async function getMediaRow(userId: string, mediaId: string) {
   return (row as any) ?? null;
 }
 
-async function dayHasAnyMedia(userId: string, dayDate: string) {
-  const db = getDb();
-  const row = await db
-    .select({ id: dayMedia.mediaId })
-    .from(dayMedia)
-    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate)))
-    .limit(1)
-    .get();
-  const typed = row as { id: string } | undefined;
-  return !!typed?.id;
-}
-
-async function dayHasAnyHabits(userId: string, dayDate: string) {
-  const db = getDb();
-  const row = await db
-    .select({ habitId: dayHabits.habitId })
-    .from(dayHabits)
-    .where(and(eq(dayHabits.userId, userId), eq(dayHabits.dayDate, dayDate)))
-    .limit(1)
-    .get();
-  const typed = row as { habitId: string } | undefined;
-  return !!typed?.habitId;
-}
-
+// One conditional statement, so a concurrent edit that adds content (text, color,
+// statuses, tags, habits or media) is never deleted by a stale emptiness check.
 export async function maybeDeleteEmptyDay(userId: string, dayDate: string) {
-  const db = getDb();
-  const row = await db
-    .select({
-      text: days.text,
-      journalEntry: days.journalEntry,
-      color: days.color
-    })
-    .from(days)
-    .where(and(eq(days.userId, userId), eq(days.date, dayDate)))
-    .get();
-  const typedRow = row as { text: string; journalEntry: string | null; color: string } | undefined;
-
-  if (!typedRow) return;
-  if (await dayHasAnyMedia(userId, dayDate)) return;
-  if (await dayHasAnyHabits(userId, dayDate)) return;
-
-  const textValue = (typedRow.text ?? '').trim();
-  const journalValue = (typedRow.journalEntry ?? '').trim();
-  const colorValue = typedRow.color ?? 'neutral';
-
-  const hasContent = textValue.length > 0 || journalValue.length > 0 || colorValue !== 'neutral';
-  if (hasContent) return;
-
-  await db.delete(days).where(and(eq(days.userId, userId), eq(days.date, dayDate))).run();
+  await executeD1Batch([{
+    sql: `DELETE FROM days WHERE user_id=? AND date=?
+      AND trim(coalesce(summary, ''))='' AND trim(coalesce(journal_entry, ''))=''
+      AND coalesce(color, 'neutral')='neutral'
+      AND coalesce(status_selections_json, '{}') IN ('{}', 'null', '')
+      AND coalesce(tag_ids_json, '[]') IN ('[]', 'null', '')
+      AND NOT EXISTS (SELECT 1 FROM day_media WHERE user_id=? AND day_date=?)
+      AND NOT EXISTS (SELECT 1 FROM day_habits WHERE user_id=? AND day_date=?)`,
+    params: [userId, dayDate, userId, dayDate, userId, dayDate]
+  }]);
 }
 
 export async function detachMediaFromDay(userId: string, dayDate: string, mediaId: string) {

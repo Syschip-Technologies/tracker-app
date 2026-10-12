@@ -350,7 +350,8 @@ test('burst limiter uses opaque trusted keys and fails safe only for protected h
     const source = readFileSync(resolve(projectRoot, configName), 'utf8')
     for (const [binding, limit] of [
       ['RATE_LIMIT_PUBLIC', 12], ['RATE_LIMIT_AI', 20], ['RATE_LIMIT_ACCOUNT', 12],
-      ['RATE_LIMIT_UPLOAD', 600], ['RATE_LIMIT_QR_INVALID', 30], ['RATE_LIMIT_SENTRY', 60]
+      ['RATE_LIMIT_UPLOAD', 600], ['RATE_LIMIT_QR_INVALID', 30], ['RATE_LIMIT_SENTRY', 60],
+      ['RATE_LIMIT_SEARCH', 120]
     ] as const) {
       assert.match(source, new RegExp(`"name"\\s*:\\s*"${binding}"[\\s\\S]{0,180}"limit"\\s*:\\s*${limit}[\\s\\S]{0,80}"period"\\s*:\\s*60`))
     }
