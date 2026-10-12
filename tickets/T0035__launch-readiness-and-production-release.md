@@ -10,10 +10,12 @@ _As of 2026-10-12._
 - **Outcome so far:** Rescoped. Part A is the one-time first-launch checklist; Part B is the gate preview must pass before any merge to `main`. Reusable groundwork already exists: the T0032 and T0038 code reviews (no open findings), the release tooling (allowlisted build inputs, binding/placement/CPU/log checks, evidence freshness), the `_hub_migrations` runner, a reconciled preview ledger, and green suites on dev `729af2ee1`.
 - **Verified evidence:** none live yet. 0 of 6 boxes checked.
 - **Remaining:** A1–A8 and B1–B3 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
+- **Decided 2026-10-12 (owner):**
+  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. This is one of the last tickets: T0034, T0037, T0039 and T0040 all block launch.
+  - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
+  - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
 - **Decisions needed from the human:**
-  - A1: launch scope (web only or also native; free or paid; which optional features are on).
-  - A2: confirm production's current D1 (at `0006`, 2025 test data) and the production R2/KV contents are disposable, so production starts on a fresh D1 target (recommended).
-  - Grant GitHub admin and Cloudflare/Supabase access for A4.
+  - Whether production gets its own Supabase project. Preview and production currently share one. Recommended: separate.
   - An explicit release instruction when ready; none is implied.
 
 ## Objective
@@ -45,15 +47,19 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
 ## Part A - First-launch checklist (once)
 
 - **A1 Scope.**
-  - The owner records the launch channels, free or paid, and every optional feature's launch state.
+  - Decided: all platforms, free and paid plans, and every feature on, so every optional feature must be qualified, not hidden.
   - Export and account deletion are required at launch.
   - Anything off must be truthfully unavailable in UI and copy. Production-off switches are not permission to enable features.
 - **A2 Production database.**
-  - After A1 and the disposability confirmation, create a fresh production D1 (keep the old one untouched for recovery) and update `wrangler.jsonc`.
-  - Rehearse the full migration chain on a preview-identical copy, then apply it with `pnpm db:migrate production --apply --confirm-production`. The runner builds the new ledger; never copy old ledger rows.
-  - Reconcile production R2/KV and Supabase users so no data refers to removed rows.
-  - Ownership derives from Supabase user IDs; do not reuse test identities for real users.
+  - Disposability is confirmed. Create a fresh production D1 (keep the old one untouched until launch is verified) and update `wrangler.jsonc`.
+  - Rehearse the full migration chain on a preview-identical copy, then apply it with `pnpm db:migrate production --apply --confirm-production`. The runner builds the new ledger; never copy old ledger rows. Empty and replace production R2/KV only after the old targets are preserved or confirmed unneeded.
+  - **Owner account move (once, at launch, not an ongoing sync).**
+    - Write a one-off, reviewed, idempotent script that copies one user ID's rows from preview D1 into the fresh production D1. It uses the `docs/account-data-ownership.json` inventory, parents before children, and excludes operational/ledger tables that production must rebuild.
+    - It also copies that user's R2 objects (`users/<id>/` keys) together with their `media_storage_objects` rows, and verifies counts and object hashes.
+    - The user ID must match: copy as-is if production keeps the shared Supabase project; otherwise migrate the auth user with its UUID preserved first.
+    - Dry-run it against a scratch D1 first. Afterwards the owner uses production; preview keeps a separate test account.
   - Retire K2 when done.
+
 - **A3 Deploy ownership.**
   - Confirm in Cloudflare that Workers Builds maps `main` to production and `dev` to preview, and what it runs for other branches.
   - Confirm it is the only production deployer and record that in `docs/releasing.md` One-Time Setup. Correct the doc if the dashboard differs.
