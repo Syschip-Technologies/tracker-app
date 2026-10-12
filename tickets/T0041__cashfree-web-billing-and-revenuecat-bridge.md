@@ -8,19 +8,18 @@ Hands off to: T0034 for real-provider qualification, deletion/cancellation order
 ## Status
 
 _As of 2026-10-12._
-- **Outcome so far:** Planned and Astra-reviewed (3 rounds). Not implemented.
+- **Outcome so far:** Planned and Astra-reviewed. Checked against the owner's handoff: portability, disputes, notices, retention and security are added in Architecture §13–18. Not implemented.
 - **Decided by the owner, 2026-10-12:**
-  - Cashfree for web.
-  - RevenueCat as the single access authority, fed by the External Purchases API. The owner has beta access and an External Source app exists.
-  - Native stays Apple/Google IAP only.
-  - USD $7.99/month, $49.99/year; INR ₹299/₹1,999 including GST, as a test price.
-  - No trials on any channel at launch.
-  - INR plans need an Indian instrument.
-- **Verified evidence:** none. Provider facts come from the docs and Cashfree support (USD `plan_currency` supported; no Apple Pay for subscriptions).
-- **Remaining:** Stages 1–6 below. External setup, credentials and the Cashfree support questions are listed under Human setup. Phone handling, payment methods and the 7-day grace period are decided in the table below.
+  - Cashfree for web; RevenueCat is the single access authority via External Purchases (beta access granted).
+  - Native stays Apple/Google IAP.
+  - USD $7.99/$49.99; INR ₹299/₹1,999 (test price).
+  - No trials at launch.
+- **Verified evidence:** none.
+- **Remaining:** Stages 1–6, plus Human setup (credentials, plans, six Cashfree support questions).
 - **Decisions needed from the human:**
-  - Supply the credentials and dashboard settings listed under Human setup.
-  - Have an accountant confirm GST, export (LUT), invoice and place-of-supply evidence before INR or USD goes live.
+  - Customer notices and tax documents (§17).
+  - Mandate maximum headroom (§13).
+  - Accountant: GST, LUT, invoices, retention.
 
 ## Objective
 
@@ -140,6 +139,36 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
     - **Ordering:** don't delete the RevenueCat customer while web cancellation, recovery or an outstanding obligation still needs it (the current deletion job deletes it at `accountDeletionJobs.ts` ~323).
     - **Recovery** of the remaining paid time onto a new account is support-assisted for v1. The operator endpoint checks ownership through Cashfree, moves ledger ownership (fenced), and uses RC v2 transfer. Qualify the transfer's scope and the EPA updates that follow before promising it.
 12. **Tax and finance evidence.** Store transaction currency, amounts, the declared billing country, instrument country, IP country and catalog version: only what the accountant requires. Invoicing and GST stay separate from subscription state, so a tax provider can be added later.
+13. **Provider portability (drain migration).** Software can be portable even though card and UPI mandates can't be moved between providers.
+    - Every subscription permanently records its owning provider. Config chooses the provider for *new* checkouts only (`BILLING_WEB_CHECKOUT_PROVIDER`). Existing subscriptions keep renewing on their owner, and the adapter, reconciliation and webhooks stay active for every provider that still owns a subscription. There is no global switch that assumes subscriptions move.
+    - **Mandate maximum (`plan_max_amount`), pending the owner:**
+      - (a) Equal to the price. Simplest and most transparent; any later price increase goes through the replace-mandate flow.
+      - (b) Modest headroom, for example 1.25× and still under ₹15,000. A later increase within it uses `CHANGE_PLAN` with advance notice. The customer sees the higher maximum when approving.
+    - We own every identifier. The Cashfree `subscription_id` is our ledger id, plan ids are ours, and contact data comes from our auth. Nothing depends on Cashfree customer objects. RevenueCat products (`pro_monthly`/`pro_annual`) and `pro` are logical. RevenueCat credentials are keyed by provider, so each provider gets its own External Source app.
+    - **One provider-neutral "replace mandate" flow** serves card expiry, payment-method update, currency change and provider migration:
+      - create the new mandate (same or another provider) with its first charge at the current paid-through date;
+      - post the old subscription as `will_not_renew`, then cancel the old mandate only once the new one is active;
+      - the new subscription starts as a new chain in RevenueCat at that date.
+    - A migration then means: route new checkouts to the new provider, and invite existing subscribers to re-authorise through this flow before renewal. Those who don't keep renewing on Cashfree until they cancel.
+    - Prove it with a test-only dummy provider adapter that coexists with Cashfree, without touching entitlement code (verification below).
+14. **Security and data handling.**
+    - No card data, mandate references or Cashfree secrets in D1, logs, Sentry or analytics. Store only provider ids, status, amounts and the evidence fields.
+    - Checkout is rate-limited per user and IP and requires a verified email, so the ₹1 / $ authorisation can't be used to test stolen cards. Use Cashfree Risk Shield for velocity rules.
+    - Return and webhook endpoints are bounded, check signatures and timestamps, and are idempotent.
+15. **Disputes and refunds.**
+    - Disputes arrive as PG dispute webhooks (`DISPUTE_CREATED`/`UPDATED`/`CLOSED`) keyed by `cf_payment_id`, and the "get disputes by payment id" API can be polled. Map them to ledger payments.
+    - A dispute opening marks the payment disputed and keeps access. A lost or accepted chargeback revokes access and posts a negative payment to RevenueCat.
+    - Refunds are operator-initiated only, through an idempotent internal endpoint, under the refund terms in T0040. There is no self-serve refund.
+16. **Cross-channel duplicates.** Web checkout refuses when the user has verified Pro from any source. Native paywalls hide purchase for web subscribers and show the "Purchased on the website" state. If both still happen through a race, keep both, surface it in diagnostics and resolve via support; never auto-cancel a store subscription.
+17. **Customer notices and tax documents.** Pending the owner decision under Status. The app has no transactional email today: Supabase sends auth mail only.
+    - Needed:
+      - a receipt or tax invoice per charge, and a credit note per refund, with GST invoice numbering per financial year as the accountant specifies;
+      - cancellation confirmation;
+      - failed-payment and card-expiry re-authorisation notices (from the `SUBSCRIPTION_CARD_EXPIRY_REMINDER` webhook);
+      - annual renewal reminders 15–45 days before renewal (auto-renewal laws such as California's).
+    - Cashfree `notification_channel` EMAIL/SMS covers mandate and pre-debit notices only.
+    - Invoice data lives in the ledger and is generated from it, separate from subscription state.
+18. **Retention on account deletion.** Payment, refund, dispute and invoice rows are financial records. They outlive account deletion for the statutory period the accountant confirms (Indian GST records are generally kept 72 months). They are pseudonymised (the user link is replaced by the opaque billing id), and nothing else about the account is kept. Subscription rows stay until paid-through plus the reconciliation window. Update `docs/account-data-ownership.*` accordingly.
 
 ## Implementation stages
 
@@ -155,13 +184,18 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
 **Cashfree** (sandbox first, then production):
 - Enable Subscriptions and the international PG for USD subscriptions on international cards.
 - Ask support:
-  1. Can INR subscriptions be restricted to Indian cards and UPI, so international cards are blocked before authorisation?
-  2. For USD subscriptions on international cards, may we pass one agreed default phone number instead of collecting the customer's?
-  3. Do subscription webhooks use the client secret or a separate webhook secret? Does `x-idempotency-key` apply to them?
-  4. Which `redirectTarget` values does `subscriptionsCheckout` support (`_self`, modal or inline)?
-  5. How are disputes and chargebacks on subscription payments reported (webhook, API or report)?
-  6. Is any batch resend or event-list API available for missed subscription webhooks?
-  7. What are the subscription fees (per-mandate fee plus transaction rate) for domestic and international cards, and for UPI?
+  - Resolved from the docs on 2026-10-12:
+    - **Webhook signature:** HMAC of timestamp plus raw body with the PG secret (the client secret). Confirm on the first sandbox webhook.
+    - **`redirectTarget`:** PG checkout supports `_self` (default), `_blank`, `_top`, `_modal` and an inline element; the subscription docs show `_blank` and `_self`. Use `_self` and confirm in the sandbox.
+    - **Disputes:** PG dispute webhooks and APIs keyed by `cf_payment_id`.
+    - **Fees:** the standard domestic rate is 1.95%.
+  - Still open, for the owner to ask support:
+    1. Can international cards be blocked on INR subscriptions before authorisation? Do Risk Shield Smart Rules (Card Country) apply to subscription authorisations, and can a rule depend on currency or plan?
+    2. Can we pass one agreed default phone number for USD subscriptions on international cards?
+    3. Do subscription charges raise the PG dispute webhooks and appear in the get-disputes-by-payment-id API?
+    4. Does dashboard Batch Resend work for Subscriptions webhooks? The subscription FAQ says they can't be replayed.
+    5. What are our rates for international cards and for subscription mandates?
+    6. Do Cashfree's EMAIL/SMS notifications include payment receipts, or only mandate and pre-debit notices?
 - Create PERIODIC plans: USD monthly and annual, INR monthly and annual.
 - Set the subscription webhook URL in the Subscriptions tab.
 
@@ -209,7 +243,9 @@ The exact names are set in Stage 1. Expected:
   - a refund;
   - RevenueCat unavailable, then the outbox drains;
   - a web purchase that gives Pro on iOS and Android at once;
-  - deletion with a cancelled mandate.
+  - deletion with a cancelled mandate;
+  - the replace-mandate flow;
+  - a dummy second provider coexisting with Cashfree, with no change to entitlement code.
 
 ## Acceptance criteria
 
