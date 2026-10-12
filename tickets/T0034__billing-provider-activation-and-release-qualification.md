@@ -11,11 +11,25 @@ Scope extension (2026-10-05): complete account deletion, provider cancellation a
 
 ## Status
 
-_As of 2026-10-11._
-- **Outcome so far:** Planning only. It owns T0029's remaining provider/device qualification, plus the added 2026-10-05 scope: deletion with provider cancellation and returning-purchaser recovery of paid time. The ticket notes no subscription cancellation exists yet, billing rows are erased before the provider phase, and both deletion gates are off in preview.
-- **Verified evidence:** Commits `899c21509` (scope extension) and `01a26ad96` (creation). The ticket's own review baseline is `e8a0bd3a`. 0 of 11 acceptance boxes are checked. No implementation branch or T0034 commits were found.
-- **Remaining:** All 11 criteria: real purchase/restore/manage on each channel, cross-device Pro, lifecycle and wrong-account cases, deletion credentials and gates, provider cancellation outcomes, returning-purchaser recovery, and the evidence table. Code work (cancellation durability, recovery) is also open.
-- **Decisions needed from the human:** Which channels are in the first launch (web only, or iOS/Android too)? Provide merchant/store approvals, scoped deletion/cancellation credentials, signed sandbox builds and disposable subscribed accounts. Authorize deletion-gate enablement for qualification.
+_As of 2026-10-12._
+- **Outcome so far:** Planning only. The 2026-10-12 provider change moves web billing from Paddle to **Cashfree + RevenueCat External Purchases**. [T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md) now owns that implementation, including Cashfree cancellation on deletion and support-assisted recovery. T0034 keeps:
+  - real-provider qualification on every channel;
+  - deletion/cancellation ordering and the Apple/Google paths;
+  - returning-purchaser recovery;
+  - the remaining T0029 reminder evidence;
+  - the evidence table.
+- **Verified evidence:** none. 0 of 11 acceptance boxes checked.
+- **Remaining:** everything below. Read "Paddle" in the sections below as "the web provider (Cashfree, per T0041)". T0041's decisions override any Paddle-specific step here, including web restore and portal.
+- **Decided 2026-10-12 (owner):**
+  - all channels at launch;
+  - USD $7.99/$49.99 and INR ₹299/₹1,999;
+  - **no trials at launch on any channel** (no store intro offers);
+  - expiry follows the existing downgrade contract.
+- **Decisions needed from the human:** after T0041:
+  - signed sandbox builds;
+  - disposable subscribed accounts;
+  - store setup;
+  - authorization to enable the deletion gates for qualification.
 
 ## Objective
 
@@ -35,7 +49,7 @@ Also deliver a complete deletion journey: erase the account and its content, sto
 
 ## Scope and decisions to preserve
 
-Keep Paddle as the web merchant of record, Apple/Google native purchases, and RevenueCat as the common subscription integration. Keep the backend's verified entitlement and database quota projection authoritative; a checkout return, SDK entitlement or dev override must never substitute for server verification.
+Web billing is Cashfree (a payment aggregator, not a merchant of record) bridged into RevenueCat by T0041; Apple/Google native purchases; RevenueCat is the single access authority. Keep the backend's verified entitlement and database quota projection authoritative; a checkout return, SDK entitlement or dev override must never substitute for server verification.
 
 Preserve Free/Pro, annual default, USD base prices $7.99/month and $49.99/year, current limits (3 active habits, 8 Story items, 250 MB Free; 20 GB Pro), unlimited text journaling and existing internal safety caps. Show actual localized provider prices and eligible trial terms. Retain the planned 30-day web/Android and one-calendar-month iOS trial, with the provider's actual eligibility authoritative and durable account trial history respected. Preserve T0031's latest reminder scope: reminders for every eligible habit on either plan survive downgrade; custom schedules remain Pro-only and Weekly Review remains retired.
 
@@ -108,7 +122,7 @@ Use the existing web/mobile account-data flow. Before final confirmation, show e
 
 | Purchase provider | Required deletion behavior |
 | --- | --- |
-| Paddle | On confirmed deletion, request cancellation at the end of the current paid period using the supported Paddle API, and verify the scheduled cancellation/effective date. Retain the remaining paid entitlement for verified recovery. Do not substitute RevenueCat customer deletion or a refund/revoke call. Qualify trial, paused and past-due semantics against actual responses. |
+| Cashfree (web) | On confirmed deletion, cancel the mandate (Cashfree `CANCEL` stops future charges immediately; there is no period-end cancel) and post `will_not_renew` to RevenueCat, retaining access through the paid-through date for verified recovery (T0041 §11). Do not substitute RevenueCat customer deletion or a refund. Qualify ON_HOLD/pending-charge semantics against actual responses. |
 | Google Play | On confirmed deletion, use a supported server cancellation operation that stops renewal while preserving paid access. Select and verify the appropriate Google cancellation semantics; do not use a refund/revocation endpoint as a shortcut. Installment commitments, if ever offered, need explicit handling rather than a false promise that all future payments stop. |
 | Apple | Apple does not expose ordinary developer-initiated cancellation of an auto-renewing subscription. Present native Manage Subscriptions or the official Apple subscription link, ask the user to cancel, and refresh provider status on return. Opening the sheet is not cancellation. Keep immediate account deletion available with an explicit warning/acknowledgement if renewal is still active or unknown; record this as user action outstanding, never as app-confirmed cancellation. |
 
