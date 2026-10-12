@@ -185,6 +185,11 @@ export function deriveWebLedger(
     state = 'expired';
   }
 
+  // A recorded cancellation intent is durable: keep asking the provider until the mandate is dead.
+  if (row.cancelRequestedAt && mandate !== 'dead' && !actions.some(action => action.kind === 'cancel_mandate')) {
+    actions.push({ kind: 'cancel_mandate', reason: 'user_cancel' });
+  }
+
   // Card renewals are not retried by the provider: retry the latest failed charge inside grace.
   const advanced = paidThrough !== null && row.paidThroughAt !== null && paidThrough > ms(row.paidThroughAt);
   let retriesInCycle = advanced ? 0 : row.retriesInCycle;

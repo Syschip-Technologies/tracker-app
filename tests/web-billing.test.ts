@@ -137,6 +137,17 @@ test('a refund recorded against the current period revokes access and reports a 
   assert.deepEqual([revoke.payload.purchase!.status, revoke.payload.purchase!.gives_access], ['expired', false]);
 });
 
+test('a recorded cancellation keeps asking the provider until the mandate is dead', () => {
+  const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z')));
+  const pending = deriveWebLedger({ ...state.row, cancelRequestedAt: '2026-01-02T00:00:00.000Z' }, state.payments,
+    snapshot('ACTIVE', [auth]), context('2026-01-02T00:01:00.000Z'));
+  assert.deepEqual(pending.actions, [{ kind: 'cancel_mandate', reason: 'user_cancel' }]);
+  assert.equal(pending.commands[0]!.payload.purchase!.auto_renewal_status, 'will_not_renew');
+  const done = deriveWebLedger({ ...state.row, cancelRequestedAt: '2026-01-02T00:00:00.000Z' }, state.payments,
+    snapshot('CANCELLED', [auth], 'dead'), context('2026-01-02T00:02:00.000Z'));
+  assert.equal(done.actions.length, 0);
+});
+
 test('abandoned checkouts and dead mandates without payment never grant access', () => {
   const late = deriveWebLedger(baseRow(), [], snapshot('INITIALIZED', [], 'pending'), context('2026-01-01T03:00:00.000Z'));
   assert.equal(late.patch.state, 'abandoned');

@@ -1,0 +1,62 @@
+import { z } from 'zod';
+import { billingCadenceSchema } from './billing';
+
+/** Shared web (Cashfree) checkout contract. INR needs the customer's State for GST place of supply. */
+export const webCurrencySchema = z.enum(['USD', 'INR']);
+export type WebCurrencyCode = z.infer<typeof webCurrencySchema>;
+
+export const INDIAN_STATES = [
+  'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir',
+  'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
+  'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
+  'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
+] as const;
+
+export const webCheckoutRequestSchema = z.object({
+  cadence: billingCadenceSchema,
+  currency: webCurrencySchema,
+  billingCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/),
+  billingState: z.enum(INDIAN_STATES).nullable().optional(),
+  phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/).nullable().optional()
+}).superRefine((value, context) => {
+  if (value.currency === 'INR' && value.billingCountry !== 'IN') {
+    context.addIssue({ code: 'custom', path: ['billingCountry'], message: 'INR plans are available for India only' });
+  }
+  if (value.currency === 'INR' && !value.billingState) {
+    context.addIssue({ code: 'custom', path: ['billingState'], message: 'Select your State' });
+  }
+});
+export type WebCheckoutRequest = z.infer<typeof webCheckoutRequestSchema>;
+
+export interface WebOffer {
+  cadence: 'monthly' | 'annual';
+  currency: WebCurrencyCode;
+  amountMinor: number;
+}
+
+export interface WebOffersResponse {
+  enabled: boolean;
+  suggestedCurrency: WebCurrencyCode;
+  suggestedCountry: string | null;
+  offers: WebOffer[];
+  requiresPhone: Record<WebCurrencyCode, boolean>;
+}
+
+export interface WebSubscriptionSummary {
+  id: string;
+  state: 'checkout' | 'active' | 'grace' | 'on_hold' | 'expired' | 'abandoned';
+  cadence: 'monthly' | 'annual';
+  currency: WebCurrencyCode;
+  amountMinor: number;
+  autoRenew: boolean;
+  paidThroughAt: string | null;
+  graceEndsAt: string | null;
+  canCancel: boolean;
+}
+
+/** Normalises a phone for the provider: digits only, keeping a leading +. */
+export function normalizePhone(value: string) {
+  const trimmed = value.trim();
+  return (trimmed.startsWith('+') ? '+' : '') + trimmed.replace(/\D/g, '');
+}
