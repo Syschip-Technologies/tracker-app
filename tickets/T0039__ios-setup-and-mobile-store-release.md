@@ -1,6 +1,6 @@
-# T0038 - iOS setup and Android/iOS store testing and release
+# T0039 - iOS setup and Android/iOS store testing and release
 
-Renumbered on 2026-10-12 from T0037 after resolving root's duplicate T0036; T0037 now owns backup/restore readiness. Historical implementation commits still use T0037.
+Renumbered on 2026-10-12 from T0037 (T0037 now owns backup/restore readiness), then from T0038 so backend hardening keeps T0038. Historical implementation commits still use T0037.
 
 Status: Open — shared release foundations implemented in w5; integration, signed packages, iOS setup and store qualification remain pending.
 Created: 2026-10-07
