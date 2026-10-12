@@ -11,7 +11,12 @@ _As of 2026-10-11._
 - **Outcome so far:** Local billing implementation is complete: RevenueCat identity/entitlement projection, fenced webhooks and reconciliation, atomic habit/Story/storage limits, media reservations, reminder scheduler, native Firebase messaging, and runbook (section 16). Part 2 closed the review gaps. No channel is activated or production-ready.
 - **Verified evidence:** 10 of 12 acceptance boxes checked. Commits `agent:w6-T0029 ...` merged to dev via PR #49 and PR #51 (`c842b6847`, an ancestor of dev, not of main). Ticket records `pnpm test:billing` 42/42 and `pnpm test:life-setup` 55/55; Slot w6 is still on agent/T0029 at `01a26ad96`.
 - **Remaining:** Unchecked: (1) real purchase/restore/manage per channel with cross-platform Pro, (2) reminders on physical devices (iOS/Android background delivery, deep links). Also: migration/backfill state must be rechecked before using the historical runbook; build/typecheck/lint were deferred in the ticket.
-- **Decisions needed from the human:** Confirm T0029 stays open until T0034 supplies evidence, or approve a scope change that defers a platform or the reminders. Provide provider and store access (Paddle, RevenueCat, App Store, Play, Firebase/APNs).
+- **Superseded on 2026-10-12:**
+  - Web moves from Paddle to Cashfree + RevenueCat External Purchases ([T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md)).
+  - Prices are $7.99/$49.99 USD and ₹299/₹1,999 INR.
+  - There are **no trials at launch**.
+  - Paddle and trial details below are historical.
+- **Decisions needed from the human:** confirm T0029 stays open until T0034 supplies evidence. Provide store and Firebase/APNs access.
 
 ## User Summary
 
