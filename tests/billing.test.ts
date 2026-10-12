@@ -54,7 +54,7 @@ import { useBillingPaywall } from '../app/composables/useBillingPaywall';
 import { useBilling } from '../app/composables/useBilling';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { computed, ref } from 'vue';
-import { resolvePaddleOfferCatalog, visibleTrialPeriod } from '../app/utils/billingSdk';
+import { visibleTrialPeriod } from '../app/utils/billingSdk';
 import { setRuntimeConfigForTesting } from './support/nuxt-imports';
 import { formatBytes, PLAN_LIMITS } from '../lib/domain/billing';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
@@ -215,7 +215,7 @@ test('explicit deployment environment switches override build-time runtime defau
       enabled: true,
       environment: 'production',
       quotaEnforcementEnabled: false,
-      paddleEnabled: true
+      webEnabled: true
     },
     reminders: { enabled: false }
   });
@@ -224,7 +224,7 @@ test('explicit deployment environment switches override build-time runtime defau
     environment: process.env.NUXT_BILLING_ENVIRONMENT,
     enabled: process.env.NUXT_BILLING_ENABLED,
     quota: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT,
-    paddle: process.env.NUXT_BILLING_PADDLE_ENABLED,
+    web: process.env.NUXT_BILLING_WEB_ENABLED,
     reminders: process.env.NUXT_REMINDERS_ENABLED
   };
   Object.assign(process.env, {
@@ -232,7 +232,7 @@ test('explicit deployment environment switches override build-time runtime defau
     NUXT_BILLING_ENVIRONMENT: 'staging',
     NUXT_BILLING_ENABLED: 'false',
     NUXT_BILLING_QUOTA_ENFORCEMENT: 'true',
-    NUXT_BILLING_PADDLE_ENABLED: 'false',
+    NUXT_BILLING_WEB_ENABLED: 'false',
     NUXT_REMINDERS_ENABLED: 'true'
   });
 
@@ -241,7 +241,7 @@ test('explicit deployment environment switches override build-time runtime defau
     assert.equal(config.environment, 'staging');
     assert.equal(config.enabled, false);
     assert.equal(config.quotaEnforcementEnabled, true);
-    assert.equal(config.channels.paddle, false);
+    assert.equal(config.channels.web, false);
     assert.equal(config.reminders.enabled, true);
   } finally {
     for (const [name, value] of Object.entries({
@@ -249,7 +249,7 @@ test('explicit deployment environment switches override build-time runtime defau
       NUXT_BILLING_ENVIRONMENT: previous.environment,
       NUXT_BILLING_ENABLED: previous.enabled,
       NUXT_BILLING_QUOTA_ENFORCEMENT: previous.quota,
-      NUXT_BILLING_PADDLE_ENABLED: previous.paddle,
+      NUXT_BILLING_WEB_ENABLED: previous.web,
       NUXT_REMINDERS_ENABLED: previous.reminders
     })) {
       if (value === undefined) Reflect.deleteProperty(process.env, name);
@@ -262,7 +262,7 @@ test('explicit deployment environment switches override build-time runtime defau
 function snapshot(pro: boolean): NormalizedEntitlementSnapshot {
   return {
     isPro: pro, plan: pro ? 'pro' : 'free', cadence: pro ? 'annual' : null,
-    source: pro ? 'paddle' : null, status: pro ? 'active' : 'expired',
+    source: pro ? 'web' : null, status: pro ? 'active' : 'expired',
     productId: pro ? 'allmydays_pro_annual' : null, subscriptions: [],
     trialStartsAt: null, trialEndsAt: null, currentPeriodStartsAt: null,
     currentPeriodEndsAt: pro ? new Date(Date.now() + 86_400_000).toISOString() : null,
@@ -1104,12 +1104,12 @@ test('provider normalization covers lifecycle, source union, environment isolati
   const future = '2026-07-15T12:00:00.000Z';
   const past = '2026-06-14T12:00:00.000Z';
   const baseFacts = {
-    store: 'paddle',
+    store: 'external',
     is_sandbox: true,
     expires_date: future,
     purchase_date: '2026-06-01T12:00:00.000Z'
   };
-  const customer = (subscriptions: Record<string, unknown>, productId = 'allmydays_pro_monthly') => ({
+  const customer = (subscriptions: Record<string, unknown>, productId = 'pro_monthly') => ({
     subscriber: {
       entitlements: {
         pro: { product_identifier: productId, purchase_date: '2026-06-01T12:00:00.000Z', expires_date: future }
@@ -1119,25 +1119,17 @@ test('provider normalization covers lifecycle, source union, environment isolati
   });
 
   const trial = normalizeCustomerInfo(customer({
-    allmydays_pro_monthly: { ...baseFacts, period_type: 'trial' }
+    pro_monthly: { ...baseFacts, period_type: 'trial' }
   }), config, now);
-  assert.deepEqual([trial.plan, trial.status, trial.cadence, trial.source], ['pro', 'trial', 'monthly', 'paddle']);
+  assert.deepEqual([trial.plan, trial.status, trial.cadence, trial.source], ['pro', 'trial', 'monthly', 'web']);
 
   const paid = normalizeCustomerInfo(customer({
-    allmydays_pro_annual: { ...baseFacts }
-  }, 'allmydays_pro_annual'), config, now);
+    pro_annual: { ...baseFacts }
+  }, 'pro_annual'), config, now);
   assert.deepEqual([paid.plan, paid.status, paid.cadence], ['pro', 'active', 'annual']);
 
-  config.catalog.returningPaddleProducts = {
-    monthly: 'allmydays_pro_monthly_returning', annual: 'allmydays_pro_annual_returning'
-  };
-  const returning = normalizeCustomerInfo(customer({
-    allmydays_pro_annual_returning: { ...baseFacts }
-  }, 'allmydays_pro_annual_returning'), config, now);
-  assert.deepEqual([returning.plan, returning.status, returning.cadence], ['pro', 'active', 'annual']);
-
   const canceled = normalizeCustomerInfo(customer({
-    allmydays_pro_monthly: { ...baseFacts, unsubscribe_detected_at: '2026-06-10T12:00:00.000Z' }
+    pro_monthly: { ...baseFacts, unsubscribe_detected_at: '2026-06-10T12:00:00.000Z' }
   }), config, now);
   assert.equal(canceled.status, 'canceled');
   assert.equal(canceled.cancelAtPeriodEnd, true);
@@ -1145,26 +1137,26 @@ test('provider normalization covers lifecycle, source union, environment isolati
 
   const grace = normalizeCustomerInfo({
     subscriber: {
-      entitlements: { pro: { product_identifier: 'allmydays_pro_monthly', expires_date: past,
+      entitlements: { pro: { product_identifier: 'pro_monthly', expires_date: past,
         grace_period_expires_date: future } },
-      subscriptions: { allmydays_pro_monthly: { ...baseFacts, expires_date: past, grace_period_expires_date: future } }
+      subscriptions: { pro_monthly: { ...baseFacts, expires_date: past, grace_period_expires_date: future } }
     }
   }, config, now);
   assert.deepEqual([grace.isPro, grace.status, grace.currentPeriodEndsAt], [true, 'grace', future]);
 
   const refunded = normalizeCustomerInfo(customer({
-    allmydays_pro_monthly: { ...baseFacts, refunded_at: '2026-06-12T12:00:00.000Z' }
+    pro_monthly: { ...baseFacts, refunded_at: '2026-06-12T12:00:00.000Z' }
   }), config, now);
   assert.deepEqual([refunded.isPro, refunded.status], [false, 'refunded']);
 
   const multiple = normalizeCustomerInfo(customer({
-    allmydays_pro_monthly: { ...baseFacts },
+    pro_monthly: { ...baseFacts },
     'co.allmydays.pro.annual': { ...baseFacts, store: 'app_store' }
   }), config, now);
   assert.deepEqual([multiple.isPro, multiple.source, multiple.subscriptions.length], [true, 'multiple', 2]);
 
   const foreignEnvironment = normalizeCustomerInfo(customer({
-    allmydays_pro_monthly: { ...baseFacts, is_sandbox: false }
+    pro_monthly: { ...baseFacts, is_sandbox: false }
   }), config, now);
   assert.deepEqual([foreignEnvironment.isPro, foreignEnvironment.plan], [false, 'free']);
 
@@ -1191,14 +1183,7 @@ test('duplicate webhook intake retains unfinished durable work', async () => {
   } finally { db.close(); }
 });
 
-test('returning trial policy selects distinct Paddle products and suppresses cross-channel trial claims', () => {
-  const standard = { monthly: 'paddle-monthly-trial', annual: 'paddle-annual-trial' };
-  const returning = { monthly: 'paddle-monthly-returning', annual: 'paddle-annual-returning' };
-  assert.equal(resolvePaddleOfferCatalog(standard, { hasUsedTrial: false, returningPaddleCatalog: returning }), standard);
-  assert.equal(resolvePaddleOfferCatalog(standard, { hasUsedTrial: true, returningPaddleCatalog: returning }), returning);
-  assert.throws(() => resolvePaddleOfferCatalog(standard, {
-    hasUsedTrial: true, returningPaddleCatalog: { monthly: '', annual: '' }
-  }), /not configured/i);
+test('trial periods are hidden once the account has used a trial', () => {
   assert.equal(visibleTrialPeriod(false, '7 days'), '7 days');
   assert.equal(visibleTrialPeriod(true, '7 days'), null);
 });

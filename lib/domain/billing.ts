@@ -6,7 +6,7 @@ export type PlanId = z.infer<typeof planIdSchema>;
 export const billingCadenceSchema = z.enum(['monthly', 'annual']);
 export type BillingCadence = z.infer<typeof billingCadenceSchema>;
 
-export const billingSourceSchema = z.enum(['paddle', 'apple', 'google', 'multiple']);
+export const billingSourceSchema = z.enum(['web', 'apple', 'google', 'multiple']);
 export type BillingSource = z.infer<typeof billingSourceSchema>;
 
 export const billingAccessStatusSchema = z.enum([
@@ -130,7 +130,7 @@ export const billingStatusResponseSchema = z.object({
   lastVerifiedAt: z.string().nullable(),
   pendingSync: z.boolean(),
   subscriptions: z.array(z.object({
-    source: z.enum(['paddle', 'apple', 'google']),
+    source: z.enum(['web', 'apple', 'google']),
     productId: z.string(),
     cadence: billingCadenceSchema,
     state: subscriptionLifecycleStateSchema,
@@ -139,7 +139,7 @@ export const billingStatusResponseSchema = z.object({
     isActive: z.boolean()
   })),
   purchaseChannels: z.object({
-    paddle: z.object({ enabled: z.boolean(), reason: z.string().nullable() }),
+    web: z.object({ enabled: z.boolean(), reason: z.string().nullable() }),
     apple: z.object({ enabled: z.boolean(), reason: z.string().nullable() }),
     google: z.object({ enabled: z.boolean(), reason: z.string().nullable() })
   }),

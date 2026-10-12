@@ -97,7 +97,7 @@ const enums: Record<string, ReadonlySet<string>> = {
   model: new Set(['gemini-2.5-flash', 'gemini-3.8-flash']), prompt_version: new Set(['life-setup-v1']),
   trigger: new Set(['contextual', 'acquisition', 'settings']),
   resource: new Set(['active_habits', 'story_items', 'storage_bytes', 'reminder_schedules']),
-  cadence: new Set(['monthly', 'annual']), provider: new Set(['paddle', 'apple', 'google', 'multiple']),
+  cadence: new Set(['monthly', 'annual']), provider: new Set(['web', 'apple', 'google', 'multiple']),
   plan: new Set(['free', 'pro']),
   action_kind: new Set(['journal', 'habit', 'story', 'media']), stage: new Set(['0', '1', '3', '5', '7', '14', '30']),
   category: new Set(['master', 'checkin', 'habit', 'resurfacing', 'reactivation', 'photo_previews']),

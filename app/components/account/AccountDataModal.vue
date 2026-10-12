@@ -36,7 +36,7 @@ const subscriptionSources = computed(() => [...new Set(
   billing.status.value?.subscriptions.map(subscription => subscription.source) ?? []
 )])
 const subscriptionLabel = (source: string) => source === 'apple' ? 'Apple'
-  : source === 'google' ? 'Google Play' : 'Paddle'
+  : source === 'google' ? 'Google Play' : 'the website'
 const exportInProgress = computed(() => ['queued', 'preparing'].includes(account.exportStatus.value?.state || ''))
 const exportAvailable = computed(() => account.exportStatus.value?.state === 'ready' || Boolean(account.availableExport.value))
 const exportStatusUnavailable = computed(() => (

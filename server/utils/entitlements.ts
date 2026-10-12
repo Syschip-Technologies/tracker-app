@@ -197,7 +197,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     pendingSync: Boolean(entitlement?.pendingSync),
     subscriptions: parseSubscriptions(entitlement?.subscriptionsJson),
     hasUsedTrial: Boolean(entitlement?.trialEverStartedAt),
-    purchaseChannels: getPurchaseChannelStatus(config, { hasUsedTrial: Boolean(entitlement?.trialEverStartedAt) }),
+    purchaseChannels: getPurchaseChannelStatus(config),
     usage,
     capabilities: {
       canCreateHabit: !runtime.quotaEnforcementEnabled || usage.activeHabits.used < limits.maxActiveHabits,

@@ -231,7 +231,7 @@ async function complete(action: () => Promise<unknown>) {
       </UButton>
       <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center gap-2">
         <UButton v-for="source in sources" :key="source" color="neutral" variant="outline" @click="manageSubscription(source)">
-          Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'Paddle' }}
+          Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'on the website' }}
         </UButton>
         <UButton
           v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" variant="outline"
@@ -246,7 +246,7 @@ async function complete(action: () => Promise<unknown>) {
         <UButton
           v-if="purchaseEnabled || pendingPurchase || sources.length"
           color="neutral" variant="ghost" :loading="isRestoring" :disabled="busy"
-          @click="complete(restorePurchases)">{{ channel === 'paddle' ? 'Refresh purchases' : 'Restore purchases' }}</UButton>
+          @click="complete(restorePurchases)">{{ channel === 'web' ? 'Refresh purchases' : 'Restore purchases' }}</UButton>
       </div>
     </div>
   </DefineActions>

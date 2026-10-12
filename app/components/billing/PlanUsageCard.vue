@@ -103,7 +103,7 @@ async function applyDevelopmentPlan() {
             size="sm"
             @click="manageSubscription(source)"
           >
-            Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'Paddle' }}
+            Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'on the website' }}
           </AppButton>
           <UButton
             color="neutral"

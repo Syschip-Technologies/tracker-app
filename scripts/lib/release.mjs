@@ -64,7 +64,7 @@ export function checkConfigs(prod, preview) {
     if (config.vars?.NUXT_EMAIL_ENABLED === 'true' && !['EMAIL_FROM_AUTH', 'EMAIL_FROM_BILLING'].every(name => config.vars[name])) fail(`${env} email is enabled without sender addresses`);
   }
   if (prod.vars.NUXT_BILLING_ENVIRONMENT !== 'production' || prod.vars.NUXT_BILLING_QUOTA_ENFORCEMENT !== 'true') fail('production billing identity/quota enforcement must be explicit');
-  for (const name of ['NUXT_BILLING_ENABLED', 'NUXT_BILLING_PADDLE_ENABLED', 'NUXT_BILLING_APPLE_ENABLED',
+  for (const name of ['NUXT_BILLING_ENABLED', 'NUXT_BILLING_WEB_ENABLED', 'NUXT_BILLING_APPLE_ENABLED',
     'NUXT_BILLING_GOOGLE_ENABLED', 'NUXT_REMINDERS_ENABLED', 'NUXT_STORY_LIFE_SETUP_ENABLED',
     'NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED', 'NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED',
     'NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED', 'NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED', 'NUXT_PUBLIC_ANALYTICS_ENABLED', 'NUXT_EMAIL_ENABLED']) {
@@ -72,7 +72,7 @@ export function checkConfigs(prod, preview) {
   }
   if (prod.vars.NUXT_STORY_LIFE_SETUP_ENABLED === 'true' && prod.vars.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED !== 'true') fail('Life Setup needs provider attestation');
   if (prod.vars.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true' && prod.vars.NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED !== 'true') fail('export UI requires export admission');
-  if (['NUXT_BILLING_PADDLE_ENABLED', 'NUXT_BILLING_APPLE_ENABLED', 'NUXT_BILLING_GOOGLE_ENABLED']
+  if (['NUXT_BILLING_WEB_ENABLED', 'NUXT_BILLING_APPLE_ENABLED', 'NUXT_BILLING_GOOGLE_ENABLED']
     .some(key => prod.vars[key] === 'true') && prod.vars.NUXT_BILLING_ENABLED !== 'true') fail('payment providers require billing enabled');
 }
 

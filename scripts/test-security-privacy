@@ -30,7 +30,6 @@ common=(
   --format=cjs
   --external:@libsql/client
   --external:@capgo/capacitor-audio-recorder
-  --external:@revenuecat/purchases-js
   --external:@revenuecat/purchases-capacitor
   --alias:#imports=./tests/support/nuxt-imports.ts
   --alias:#supabase/server=./tests/support/supabase-server.ts

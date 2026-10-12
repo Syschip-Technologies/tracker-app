@@ -13,7 +13,6 @@ export default defineEventHandler(async (event) => {
   return {
     appUserId: customer.appUserId,
     hasUsedTrial: Boolean(entitlement?.trialEverStartedAt),
-    products: config.catalog.products,
-    returningPaddleProducts: config.catalog.returningPaddleProducts
+    products: config.catalog.products
   };
 });
