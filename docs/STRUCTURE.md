@@ -26,6 +26,7 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 - Billing and limits: server authority `server/utils/entitlements.ts`; client `useBilling.ts`, `useBillingPaywall.ts`; contracts `lib/domain/billing.ts`.
 - Account data: export `server/utils/accountExportJobs.ts`, deletion `accountDeletionJobs.ts`; ownership inventory `docs/account-data-ownership.json` (test-enforced).
 - Notifications: `server/utils/reminderScheduler.ts`, `server/utils/fcm.ts`, `lib/domain/reminders.ts`; native wiring `app/plugins/capacitor-native.client.ts`.
+- Email: `server/utils/email/` (templates, transport over the `EMAIL` binding, outbox drain); auth email arrives via the Supabase Send Email Hook at `server/api/internal/email/supabase-hook.post.ts`.
 - Scheduled work: `server/plugins/scheduled-work.ts` → `server/utils/scheduledWork.ts`; domain repositories own claims and retries.
 - Release: `scripts/release.mjs`, `wrangler.jsonc` (production), `wrangler.staging.jsonc` (preview).
 - Agent tooling: `./agent` wraps the shared kit (`~/projects/agent-kit`); project settings, override text and dev/Capacitor hooks live in `scripts/agent.d/`.

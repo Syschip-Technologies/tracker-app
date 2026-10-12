@@ -18,6 +18,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | [account-data-operations.md](account-data-operations.md) | Enabling, operating or recovering export/deletion; D1 restore |
 | [notification-retention-runbook.md](notification-retention-runbook.md) | Deploying or operating reminders and retention |
 | [mobile-capacitor.md](mobile-capacitor.md) | Native environment, Firebase/push setup, iOS/Android builds |
+| [email-operations.md](email-operations.md) | Enabling, rotating or debugging transactional email (auth hook, outbox) |
 | [observability.md](observability.md) | Configuring Sentry, source maps or alerts |
 | [story-life-setup.md](story-life-setup.md) | Enabling, configuring or evaluating Story Life Setup (Gemini) |
 

@@ -23,6 +23,7 @@ export async function runScheduledMinute(scheduledAt = new Date()) {
       work.deletion && isolated('deletion', async () => (await import('./accountDeletionJobs')).processOneAccountDeletionJob()),
       work.exports && isolated('exports', async () => (await import('./accountExportJobs')).processAccountExportJobs()),
       work.media && isolated('media', async () => (await import('./mediaCleanup')).runMediaCleanupSweep(20)),
+      work.email && isolated('email', async () => (await import('./email/outbox')).processEmailOutbox(20)),
       (async () => {
         await policy;
         await Promise.all([
@@ -49,6 +50,7 @@ export async function runScheduledHour(scheduledAt = new Date()) {
       && isolated('media-reconcile', async () => (await import('../db/repositories/usage')).reconcileUnreferencedMedia()),
     isolated('deletion-tombstones', async () => (await import('./accountDeletionJobs')).retireCompletedDeletionTombstones()),
     isolated('analytics-retention', async () => (await import('../db/repositories/billingAnalytics')).cleanupAnalyticsOutbox()),
+    isolated('email-retention', async () => (await import('../db/repositories/emailOutbox')).cleanupEmailOutbox()),
     isolated('usage', async () => (await import('./billingAnalyticsDelivery')).enqueueDailyBillingUsage(100)),
     isolated('retention', async () => (await import('../db/repositories/retentionActivity')).cleanupRetentionOperationalState()),
     isolated('story-drafts', async () => (await import('../db/repositories/storyIngestion')).expireStoryIngestionDrafts()),

@@ -643,6 +643,33 @@ export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
   cleanupIdx: index('idx_billing_analytics_cleanup').on(table.status, table.updatedAt)
 }));
 
+export const emailOutbox = sqliteTable('email_outbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  category: text('category').notNull(),
+  template: text('template').notNull(),
+  idempotencyKey: text('idempotency_key').notNull(),
+  toEmail: text('to_email').notNull(),
+  dataJson: text('data_json').notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  providerMessageId: text('provider_message_id'),
+  diagnosticCode: text('diagnostic_code'),
+  sentAt: text('sent_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  categoryCheck: check('email_outbox_category_check', sql`${table.category} IN ('billing','account')`),
+  statusCheck: check('email_outbox_status_check', sql`${table.status} IN ('pending','processing','sent','failed','discarded')`),
+  idempotencyIdx: uniqueIndex('email_outbox_idempotency_key_unique').on(table.idempotencyKey),
+  dueIdx: index('idx_email_outbox_due').on(table.status, table.nextAttemptAt, table.createdAt),
+  userIdx: index('idx_email_outbox_user').on(table.userId),
+  cleanupIdx: index('idx_email_outbox_cleanup').on(table.status, table.updatedAt)
+}));
+
 export const mediaStorageObjects = sqliteTable('media_storage_objects', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
