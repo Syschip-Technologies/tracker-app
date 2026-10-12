@@ -5,7 +5,7 @@ export default defineNitroPlugin((nitroApp) => {
     if (controller.cron === '* * * * *') {
       context.waitUntil(runScheduledMinute(new Date(controller.scheduledTime)));
     } else if (controller.cron === '0 * * * *') {
-      context.waitUntil(runScheduledHour());
+      context.waitUntil(runScheduledHour(new Date(controller.scheduledTime)));
     }
   });
 });

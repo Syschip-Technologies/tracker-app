@@ -38,7 +38,8 @@ export function invalidateJournalMetaCache(userId: string) {
  * isolates. Keys include the account content revision, which D1 triggers bump on
  * every content write, so no isolate can serve data older than the latest write.
  * Invalidation above only frees memory early. */
-async function contentRevision(userId: string): Promise<number> {
+async function contentRevision(userId: string, known?: number): Promise<number> {
+  if (known !== undefined) return known;
   const row = await getDb().select({ revision: accountLifecycle.contentRevision }).from(accountLifecycle)
     .where(eq(accountLifecycle.userId, userId)).get() as { revision: number } | undefined;
   return row?.revision ?? -1;
@@ -177,9 +178,13 @@ async function resolveDayMediaSummary(
   };
 }
 
-export async function fetchAppData(userId: string, range?: Partial<AppDataRange> | null): Promise<AppData> {
+export async function fetchAppData(
+  userId: string,
+  range?: Partial<AppDataRange> | null,
+  knownRevision?: number
+): Promise<AppData> {
   const resolvedRange = normalizeRange(range);
-  const cacheKey = cacheKeyForRange(userId, await contentRevision(userId), resolvedRange);
+  const cacheKey = cacheKeyForRange(userId, await contentRevision(userId, knownRevision), resolvedRange);
   const cached = getInternalCache<AppData>(cacheKey);
   if (cached) {
     return cached;
@@ -339,8 +344,8 @@ export type JournalMeta = {
 
 const JOURNAL_META_CACHE_TTL_MS = 60_000;
 
-export async function fetchJournalMeta(userId: string): Promise<JournalMeta> {
-  const cacheKey = `journal-meta:v1:${userId}:${await contentRevision(userId)}`;
+export async function fetchJournalMeta(userId: string, knownRevision?: number): Promise<JournalMeta> {
+  const cacheKey = `journal-meta:v1:${userId}:${await contentRevision(userId, knownRevision)}`;
   const cached = getInternalCache<JournalMeta>(cacheKey);
   if (cached) return cached;
 
@@ -555,23 +560,33 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
         updatedAt: updatedAtValue,
         userId
       })
+      // Only fields present in the patch are overwritten, so concurrent edits of
+      // different fields from two devices do not undo each other.
       .onConflictDoUpdate({
         target: [days.userId, days.date],
         set: {
-          text: textValue,
-          journalEntry: journalValue || null,
-          color: metadata.color,
-          statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
-          tagIdsJson: serializeTagIds(metadata.tagIds),
+          ...(patch.text !== undefined ? { text: textValue } : {}),
+          ...(patch.journalEntry !== undefined ? { journalEntry: journalValue || null } : {}),
+          ...(patch.color !== undefined ? { color: metadata.color } : {}),
+          ...(patch.statusSelections !== undefined
+            ? { statusSelectionsJson: serializeStatusSelections(metadata.statusSelections) }
+            : {}),
+          ...(patch.tagIds !== undefined ? { tagIdsJson: serializeTagIds(metadata.tagIds) } : {}),
           updatedAt: updatedAtValue
         }
       })
       .toSQL(),
-    db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
-    ...completedHabitsFinal.map((habitId) => db.insert(dayHabits)
-      .values({ dayDate: dateKey, habitId, userId })
-      .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
-      .toSQL())
+    // Habit links are rewritten only when the patch carries them; re-inserting the
+    // links read above would resurrect one another device just removed.
+    ...(Array.isArray(patch.completedHabits)
+      ? [
+          db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
+          ...completedHabitsFinal.map((habitId) => db.insert(dayHabits)
+            .values({ dayDate: dateKey, habitId, userId })
+            .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
+            .toSQL())
+        ]
+      : [])
   ]);
 
   invalidateAppDataCache(userId);

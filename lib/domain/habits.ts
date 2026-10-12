@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateKeySchema } from './appData';
+import { dateKeySchema, writableDateKeySchema } from './appData';
 
 const isoDateTimeSchema = z.string().datetime({ offset: true }).or(z.string().datetime());
 
@@ -180,7 +180,7 @@ export const habitCreateSchema = z.object({
   id: habitIdSchema.optional(),
   title: z.string().min(1),
   description: z.string().optional().nullable(),
-  startDate: dateKeySchema.optional(),
+  startDate: writableDateKeySchema.optional(),
   endDate: dateKeySchema.optional().nullable(),
   missedEntryMode: habitMissedEntryModeSchema.optional(),
   config: habitConfigInputSchema
@@ -189,7 +189,7 @@ export const habitCreateSchema = z.object({
 export const habitUpdateSchema = z.object({
   title: z.string().min(1).optional(),
   description: z.string().optional().nullable(),
-  startDate: dateKeySchema.optional(),
+  startDate: writableDateKeySchema.optional(),
   endDate: dateKeySchema.optional().nullable(),
   missedEntryMode: habitMissedEntryModeSchema.optional(),
   archivedAt: isoDateTimeSchema.optional().nullable(),

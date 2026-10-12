@@ -1,5 +1,5 @@
 import { fetchAppData } from '~~/server/db/repositories/appData';
-import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { disableCache, requestContentRevision, requireUserId } from '~~/server/utils/auth';
 import { createError, getQuery } from 'h3';
 
 // Clients load at most one calendar year; longer spans are unbounded work.
@@ -29,5 +29,5 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: `Date range exceeds ${MAX_RANGE_DAYS} days` });
   }
 
-  return await fetchAppData(userId, { from, to });
+  return await fetchAppData(userId, { from, to }, requestContentRevision(event));
 });

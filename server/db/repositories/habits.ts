@@ -260,6 +260,14 @@ export async function getHabit(userId: string, habitId: string) {
 
 export async function createHabit(userId: string, payload: HabitCreateInput) {
   const parsed = habitCreateSchema.parse(payload);
+  // A replayed create (lost response, same client id) returns the habit it made
+  // instead of a misleading duplicate-title conflict.
+  if (parsed.id) {
+    const existing = await getDb().select({ title: habits.title }).from(habits)
+      .where(and(eq(habits.userId, userId), eq(habits.id, parsed.id))).get();
+    if (existing?.title === parsed.title) return await getHabit(userId, parsed.id);
+    if (existing) throw createError({ statusCode: 409, statusMessage: 'This habit already exists' });
+  }
   await assertHabitTitleAvailable(userId, parsed.title);
   const habitId = parsed.id ?? crypto.randomUUID();
   const configId = crypto.randomUUID();
@@ -794,10 +802,19 @@ export async function deleteHabitEntry(userId: string, habitId: string, entryId:
 }
 
 export async function deleteHabit(userId: string, habitId: string) {
-  const db = getDb();
-  await db.delete(habits)
-    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
-    .run();
+  const now = nowIso();
+  // Habit reminder schedules have no foreign key to the habit. They go with it, and
+  // their unsent occurrences are suppressed exactly as a schedule delete does.
+  await executeD1Batch([
+    {
+      sql: `UPDATE reminder_delivery_outbox SET status='suppressed', diagnostic_code='schedule_deleted', updated_at=?
+        WHERE user_id=? AND status IN ('pending', 'processing') AND submitted_at IS NULL
+          AND schedule_id IN (SELECT id FROM reminder_schedules WHERE user_id=? AND habit_id=?)`,
+      params: [now, userId, userId, habitId]
+    },
+    { sql: 'DELETE FROM reminder_schedules WHERE user_id=? AND habit_id=?', params: [userId, habitId] },
+    { sql: 'DELETE FROM habits WHERE user_id=? AND id=?', params: [userId, habitId] }
+  ]);
 
   invalidateAppDataCache(userId);
 }

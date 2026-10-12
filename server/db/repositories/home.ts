@@ -1102,7 +1102,7 @@ async function loadPastDaySources(
   const sourceDateFilter = options.sourceMonthDays?.length
     ? sql`substr(${days.date}, 6, 5) IN (${sql.join(options.sourceMonthDays.map(value => sql`${value}`), sql`,`)})`
     : undefined;
-  const dayRows = await db
+  const dayRowsQuery = db
     .select({
       date: days.date,
       text: days.text,
@@ -1117,16 +1117,17 @@ async function loadPastDaySources(
     .groupBy(days.date, days.text, days.journalEntry, days.color, days.updatedAt)
     .orderBy(desc(days.date))
     .limit(options.limit ?? -1)
-    .all() as Array<{
+    .all() as Promise<Array<{
       date: string;
       text: string;
       journalEntry: string | null;
       color: DayColor;
       updatedAt: string;
       mediaCount: number;
-    }>;
+    }>>;
 
-  const mediaRows = await db
+  // Independent of the day rows: both run in one round trip window.
+  const mediaRowsQuery = db
     .select({
       dayDate: dayMedia.dayDate,
       mediaId: media.id,
@@ -1155,7 +1156,7 @@ async function loadPastDaySources(
     ))
     .orderBy(desc(dayMedia.dayDate), asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
     .limit(options.limit ? options.limit * HOME_RESURFACING_MAX_SOURCE_MEDIA : -1)
-    .all() as Array<{
+    .all() as Promise<Array<{
       dayDate: string;
       mediaId: string;
       mediaKind: ResurfacingMediaItem['mediaKind'];
@@ -1163,7 +1164,8 @@ async function loadPastDaySources(
       originalWidth: number | null;
       originalHeight: number | null;
       durationMs: number | null;
-    }>;
+    }>>;
+  const [dayRows, mediaRows] = await Promise.all([dayRowsQuery, mediaRowsQuery]);
 
   const mediaByDay = new Map<string, ResurfacingCardPayload['media']>();
   for (const row of mediaRows) {
@@ -2115,12 +2117,23 @@ export async function fetchResurfacingCard(userId: string, forDate: string) {
 /** Shared by Home and notifications so both freeze the same daily selection.
  * Sources are bounded to month/days that can produce a supported lookback
  * (including the two carry-forward days), never the whole account history. */
-async function selectBoundedResurfacingCard(userId: string, forDate: string, habitRows: Habit[], exclusions: Set<string>) {
+async function selectBoundedResurfacingCard(
+  userId: string,
+  forDate: string,
+  habitRows: Habit[],
+  exclusions: Set<string>,
+  allPhases?: StoryPhase[]
+) {
   const sourceMonthDays = [...new Set([0, -1, -2].flatMap(offset => resurfacingSourceMonthDays(addDays(forDate, offset))))];
+  // Home already holds every phase (in listPhases order), so it filters in memory with
+  // the same month/day predicate instead of a second phase + media query.
+  const monthDays = new Set(sourceMonthDays);
   const [daySources, events, phases, recentSources, entries] = await Promise.all([
     loadPastDaySources(userId, forDate, { sourceMonthDays, limit: 500 }),
     listEvents(userId, { sourceMonthDays, limit: 500 }),
-    listPhases(userId, { sourceMonthDays, limit: 500 }),
+    allPhases
+      ? allPhases.filter(phase => monthDays.has(phase.startDate.slice(5, 10))).slice(0, 500)
+      : listPhases(userId, { sourceMonthDays, limit: 500 }),
     listRecentRetentionSourceIdentities(userId, addDays(forDate, -6)),
     listHabitEntriesBulk(userId, habitRows.map(habit => habit.id), {
       to: forDate,
@@ -2164,7 +2177,7 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
   const activeHabits = habits.filter(habit => !habit.archivedAt);
   const [activeEntries, resurfacing, hasJournalContent, hasStoryContent] = await Promise.all([
     listHabitEntriesBulk(userId, activeHabits.map(habit => habit.id)),
-    resurfacingDismissed ? Promise.resolve(null) : selectBoundedResurfacingCard(userId, forDate, habits, resurfacingExclusions),
+    resurfacingDismissed ? Promise.resolve(null) : selectBoundedResurfacingCard(userId, forDate, habits, resurfacingExclusions, phases),
     hasJournalCardContent(journal) ? Promise.resolve(true) : hasAnyJournalContent(userId),
     phases.length > 0 ? Promise.resolve(true) : hasAnyStoryEvent(userId)
   ]);

@@ -1,10 +1,10 @@
 import { createError } from 'h3';
-import { detachMediaFromDay } from '~~/server/db/repositories/media';
+import { detachMediaFromDay, getMediaRow } from '~~/server/db/repositories/media';
 import { detachMediaFromEvent, detachMediaFromEventDraft, detachMediaFromPhase } from '~~/server/db/repositories/story';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
 import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import { disableCache } from '~~/server/utils/auth';
-import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
+import { mediaUploadSessionIssuedAt, requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
 import { removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 import { z } from 'zod';
@@ -23,6 +23,15 @@ export default defineEventHandler(async (event) => {
   }
 
   disableCache(event);
+
+  // The phone page only removes what it uploaded in this session. A leaked link must
+  // not be able to detach older media from the account.
+  const mediaRow = await getMediaRow(session.userId, mediaId) as { createdAt?: string } | null;
+  // Already gone: a replayed delete stays idempotent.
+  if (!mediaRow) return { ok: true };
+  if (!mediaRow.createdAt || Date.parse(mediaRow.createdAt) < mediaUploadSessionIssuedAt(session)) {
+    throw createError({ statusCode: 404, statusMessage: 'Media not found' });
+  }
 
   let deleted: { originalPathname: string; displayPathname: string | null; thumbPathname: string } | null = null;
 

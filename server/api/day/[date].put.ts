@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isWritableDateKey } from '~~/lib/domain/appData';
 import { upsertDayEntryWithOutcome } from '~~/server/db/repositories/appData';
 import { hasJournalLikeContent } from '~~/lib/domain/analytics';
 import { journalStatusSelectionsSchema, journalTagIdsSchema } from '~~/lib/domain/journal';
@@ -25,7 +26,7 @@ const PatchSchema = z.object({
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   const date = getRouterParam(event, 'date');
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!isWritableDateKey(date)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid date' });
   }
 

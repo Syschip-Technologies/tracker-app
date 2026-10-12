@@ -40,12 +40,16 @@ export async function runScheduledMinute(scheduledAt = new Date()) {
   });
 }
 
-export async function runScheduledHour() {
+export async function runScheduledHour(scheduledAt = new Date()) {
   await Promise.all([
+    // Daily: unlinks are atomic now, so this only repairs older leftovers.
+    scheduledAt.getUTCHours() === 3
+      && isolated('media-reconcile', async () => (await import('../db/repositories/usage')).reconcileUnreferencedMedia()),
     isolated('deletion-tombstones', async () => (await import('./accountDeletionJobs')).retireCompletedDeletionTombstones()),
     isolated('analytics-retention', async () => (await import('../db/repositories/billingAnalytics')).cleanupAnalyticsOutbox()),
     isolated('usage', async () => (await import('./billingAnalyticsDelivery')).enqueueDailyBillingUsage(100)),
     isolated('retention', async () => (await import('../db/repositories/retentionActivity')).cleanupRetentionOperationalState()),
-    isolated('story-drafts', async () => (await import('../db/repositories/storyIngestion')).expireStoryIngestionDrafts())
+    isolated('story-drafts', async () => (await import('../db/repositories/storyIngestion')).expireStoryIngestionDrafts()),
+    isolated('event-media-drafts', async () => (await import('../db/repositories/story')).expireAbandonedEventMediaDrafts())
   ]);
 }

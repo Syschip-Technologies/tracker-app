@@ -5,7 +5,7 @@ import type { D1BatchStatement } from '~~/lib/database/d1Batch';
 import { dayMedia, days, media } from '~~/server/db/schema';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media';
-import { markOrphanMediaForDeletion, recordStoredMediaItem } from '~~/server/db/repositories/usage';
+import { recordStoredMediaItem, unlinkAndMarkOrphanMedia } from '~~/server/db/repositories/usage';
 
 const nowIso = () => new Date().toISOString();
 
@@ -264,12 +264,11 @@ export async function maybeDeleteEmptyDay(userId: string, dayDate: string) {
 export async function detachMediaFromDay(userId: string, dayDate: string, mediaId: string) {
   const db = getDb();
 
-  await db
-    .delete(dayMedia)
-    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate), eq(dayMedia.mediaId, mediaId)))
-    .run();
-
-  const deleted = await markOrphanMediaForDeletion(userId, mediaId);
+  const [deleted = null] = await unlinkAndMarkOrphanMedia(userId, [mediaId], [
+    db.delete(dayMedia)
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate), eq(dayMedia.mediaId, mediaId)))
+      .toSQL()
+  ]);
 
   await maybeDeleteEmptyDay(userId, dayDate);
 

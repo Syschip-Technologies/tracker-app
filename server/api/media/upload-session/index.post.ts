@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { writableDateKeySchema } from '~~/lib/domain/appData';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { createJournalMediaUploadSession, createStoryEventDraftMediaUploadSession } from '~~/server/utils/mediaUploadSession';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
@@ -8,8 +9,8 @@ import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 const BodySchema = z.discriminatedUnion('scope', [
   z.object({
     scope: z.literal('journal').default('journal'),
-    dayDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    maxDayDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+    dayDate: writableDateKeySchema,
+    maxDayDate: writableDateKeySchema
   }).strict(),
   z.object({
     scope: z.literal('story-event-draft'),
