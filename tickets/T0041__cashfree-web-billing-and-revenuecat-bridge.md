@@ -17,7 +17,7 @@ _As of 2026-10-12._
   - No trials on any channel at launch.
   - INR plans need an Indian instrument.
 - **Verified evidence:** none. Provider facts come from the docs and Cashfree support (USD `plan_currency` supported; no Apple Pay for subscriptions).
-- **Remaining:** Stages 1–6 below. External setup and credentials are listed under Human setup.
+- **Remaining:** Stages 1–6 below. External setup, credentials and the Cashfree support questions are listed under Human setup. Phone handling, payment methods and the 7-day grace period are decided in the table below.
 - **Decisions needed from the human:**
   - Supply the credentials and dashboard settings listed under Human setup.
   - Have an accountant confirm GST, export (LUT), invoice and place-of-supply evidence before INR or USD goes live.
@@ -40,6 +40,9 @@ Sell Pro on the web through Cashfree subscriptions in USD and INR. Feed every ve
 | Prices | USD $7.99/month, $49.99/year. INR ₹299/month, ₹1,999/year, consumer price including GST. India's native store prices are set to the nearest store tier to the web INR price. One Pro tier. | Comparables: Day One Silver, Journey and Habitify Pro are all $49.99/yr. Both prices are hypotheses, to be revisited with retention and contribution data. |
 | Trials | None on any channel at launch. The first planned experiment, outside this ticket, is a 14-day annual trial offered at the first quota encounter, randomised against immediate purchase. Keep the existing trial-history code and don't create store intro offers. When access ends, the existing downgrade contract applies (T0029 §3). | The Free plan already works as the trial. A trial gives away value the user keeps, so measure it before adopting it. |
 | Currency and eligibility | Cloudflare country *suggests* INR for India, and the user can switch. Choosing INR requires a declared billing country of India and an India-only instrument (UPI AutoPay or an Indian-issued card). USD plans use international cards. Prefer a provider-side domestic-only restriction; otherwise check the instrument's country on the authorisation and cancel and refund a non-Indian instrument. Accept modest leakage. | Indian cards can't run USD subscriptions, so the split mostly enforces itself. |
+| Customer phone | Cashfree's create-subscription API requires `customer_phone` as well as email. Cashfree uses it for payment links and mandate/pre-debit notifications. Dummy numbers are blocked for card mandates. Cashfree only documents a merchant default number, agreed with the account manager, for one-time orders. **INR:** collect the phone; Indian UPI and card mandates depend on it, and Indian users expect it. **USD:** ask Cashfree whether an agreed default number is allowed for international card subscriptions. If it is, skip the field. If not, collect it as one field with country code, `autocomplete="tel"` and the reason shown ("Your bank sends renewal notices here"). Don't store the phone in D1; pass it through to Cashfree. | Asking for a phone without a reason is a well-known cause of checkout abandonment. One autofilled field with a stated reason costs little, and skipping it where Cashfree allows removes the cost entirely. |
+| Payment methods | INR: `upi` and `card` (no eNACH; it's slow, T+4, and needs bank details). USD: `card` only. Set `plan_max_amount` below ₹15,000 or its equivalent so no extra authentication (AFA) is needed and cards and UPI stay visible. | Per the Cashfree FAQ. |
+| Grace period | 7 days after a failed card renewal. The scheduler retries the charge on days 1, 3 and 6 (Cashfree allows at most 3 per cycle). Access continues during grace. After that, `in_billing_retry` without access until the mandate dies or a charge succeeds. | Routine default. UPI keeps its own automatic retries. |
 | Quick checkout | None. UPI AutoPay intent is the fast path in India. Cashfree One Click Checkout is for e-commerce, and Card Link works only on Cred/Android; neither is documented for subscriptions. Apple Pay doesn't support subscriptions. | Per the docs and Cashfree support. |
 
 ## Provider facts this design depends on (requalify on implementation)
@@ -98,7 +101,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
    - Outbox work for a subscription whose owner changed or whose account deletion was accepted is fenced off.
 4. **Checkout** (`POST /api/billing/web/checkout`, authenticated, rate-limited).
    - Refuse if the user already has verified Pro from any source, or if a checkout is already pending.
-   - Collect the phone number (Cashfree requires it) and the declared billing country. INR also needs the India eligibility above.
+   - Collect the declared billing country, and the phone number per the Customer phone decision. INR also needs the India eligibility above.
    - Create the ledger row first. Its id is the Cashfree `subscription_id`, so retries are idempotent.
    - Return the session id. The checkout return endpoint (`POST`, Cashfree origin) checks the signature and redirects (303) to the app in a "confirming" state.
    - Access appears only once the server has verified the purchase and RevenueCat has accepted it. Reuse T0029's pending, no-second-charge and recovery UX. Check whether any existing origin/CSRF guard needs a narrow exemption for the Cashfree return and webhook POSTs.
@@ -112,7 +115,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
    | --- | --- |
    | First charge settled | Generator: `active`, `will_renew` + payment |
    | Renewal settled | New period + payment |
-   | Card charge failed | `in_grace_period`, period end = grace deadline (the owner sets the days; propose 7). Retry ≤3 within the grace period from the scheduler |
+   | Card charge failed | `in_grace_period`, period end = grace deadline (7 days). The scheduler retries on days 1, 3 and 6 |
    | Grace exhausted | `in_billing_retry` with `gives_access:false` (still recoverable), or `expired` once the mandate is dead (`CANCELLED`, `CARD_EXPIRED`, `CUSTOMER_CANCELLED` after the period) |
    | User cancel | Cashfree `CANCEL`, then `will_not_renew` with access kept |
    | Period end with no renewal | `expired` |
@@ -152,10 +155,13 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
 **Cashfree** (sandbox first, then production):
 - Enable Subscriptions and the international PG for USD subscriptions on international cards.
 - Ask support:
-  - whether INR plans can be restricted to domestic instruments;
-  - which secret signs subscription webhooks;
-  - which `redirectTarget` values work;
-  - how disputes or chargebacks reach us.
+  1. Can INR subscriptions be restricted to Indian cards and UPI, so international cards are blocked before authorisation?
+  2. For USD subscriptions on international cards, may we pass one agreed default phone number instead of collecting the customer's?
+  3. Do subscription webhooks use the client secret or a separate webhook secret? Does `x-idempotency-key` apply to them?
+  4. Which `redirectTarget` values does `subscriptionsCheckout` support (`_self`, modal or inline)?
+  5. How are disputes and chargebacks on subscription payments reported (webhook, API or report)?
+  6. Is any batch resend or event-list API available for missed subscription webhooks?
+  7. What are the subscription fees (per-mandate fee plus transaction rate) for domestic and international cards, and for UPI?
 - Create PERIODIC plans: USD monthly and annual, INR monthly and annual.
 - Set the subscription webhook URL in the Subscriptions tab.
 
