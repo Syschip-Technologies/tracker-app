@@ -11,7 +11,7 @@ _As of 2026-10-12._
 - **Verified evidence:** none live yet. 0 of 6 boxes checked.
 - **Remaining:** A1–A8 and B1–B3 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
 - **Decided 2026-10-12 (owner):**
-  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. This is one of the last tickets: T0034, T0037, T0039, T0040 and T0041 all block launch.
+  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. This is one of the last tickets: T0034, T0037, T0039, T0040, T0041 and T0042 all block launch.
   - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
   - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
 - **Decisions needed from the human:**
@@ -78,7 +78,7 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - The credential-free `release:config` stays as is.
   - Dashboard-only settings go in a short One-Time Setup checklist in `releasing.md`:
     - Supabase Site URL and redirect allowlist, covering `/confirm`, `/update-password`, OAuth query variants and native deep links; verify the matching behaviour before tightening.
-    - SMTP delivery and templates; email confirmation; auth rate limits; password and bot protection; MFA for dashboard members; signing-key rotation policy. Local JWKS verification accepts revoked but unexpired tokens until expiry; record that limit.
+    - Auth email delivery and templates per [T0042](T0042__transactional-email-service.md); email confirmation; auth rate limits; password and bot protection; MFA for dashboard members; signing-key rotation policy. Local JWKS verification accepts revoked but unexpired tokens until expiry; record that limit.
     - The domain and TLS; Workers Builds environment variables and `RELEASE_BUILD_ENVIRONMENT`; the Workers Paid plan; error alerts reaching an operator.
   - Record timestamped results in this ticket, never values.
 - **A5 Security baseline.**

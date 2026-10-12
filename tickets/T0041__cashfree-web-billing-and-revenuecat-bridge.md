@@ -17,9 +17,8 @@ _As of 2026-10-12._
 - **Verified evidence:** none.
 - **Remaining:** Stages 1–6, plus Human setup (credentials, plans, six Cashfree support questions).
 - **Decisions needed from the human:**
-  - Customer notices and tax documents (§17).
-  - Mandate maximum headroom (§13).
-  - Accountant: GST, LUT, invoices, retention.
+  - Accountant: GST, LUT, invoice format and numbering, retention.
+- **Decided 2026-10-12:** notices and invoices are generated in-app and sent through [T0042](T0042__transactional-email-service.md) (Cloudflare Email Service). The mandate maximum equals the price.
 
 ## Objective
 
@@ -141,9 +140,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
 12. **Tax and finance evidence.** Store transaction currency, amounts, the declared billing country, instrument country, IP country and catalog version: only what the accountant requires. Invoicing and GST stay separate from subscription state, so a tax provider can be added later.
 13. **Provider portability (drain migration).** Software can be portable even though card and UPI mandates can't be moved between providers.
     - Every subscription permanently records its owning provider. Config chooses the provider for *new* checkouts only (`BILLING_WEB_CHECKOUT_PROVIDER`). Existing subscriptions keep renewing on their owner, and the adapter, reconciliation and webhooks stay active for every provider that still owns a subscription. There is no global switch that assumes subscriptions move.
-    - **Mandate maximum (`plan_max_amount`), pending the owner:**
-      - (a) Equal to the price. Simplest and most transparent; any later price increase goes through the replace-mandate flow.
-      - (b) Modest headroom, for example 1.25× and still under ₹15,000. A later increase within it uses `CHANGE_PLAN` with advance notice. The customer sees the higher maximum when approving.
+    - **Mandate maximum (`plan_max_amount`) equals the price** (owner, 2026-10-12). A later price increase goes through the replace-mandate flow, with the customer re-authorising.
     - We own every identifier. The Cashfree `subscription_id` is our ledger id, plan ids are ours, and contact data comes from our auth. Nothing depends on Cashfree customer objects. RevenueCat products (`pro_monthly`/`pro_annual`) and `pro` are logical. RevenueCat credentials are keyed by provider, so each provider gets its own External Source app.
     - **One provider-neutral "replace mandate" flow** serves card expiry, payment-method update, currency change and provider migration:
       - create the new mandate (same or another provider) with its first charge at the current paid-through date;
@@ -160,7 +157,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
     - A dispute opening marks the payment disputed and keeps access. A lost or accepted chargeback revokes access and posts a negative payment to RevenueCat.
     - Refunds are operator-initiated only, through an idempotent internal endpoint, under the refund terms in T0040. There is no self-serve refund.
 16. **Cross-channel duplicates.** Web checkout refuses when the user has verified Pro from any source. Native paywalls hide purchase for web subscribers and show the "Purchased on the website" state. If both still happen through a race, keep both, surface it in diagnostics and resolve via support; never auto-cancel a store subscription.
-17. **Customer notices and tax documents.** Pending the owner decision under Status. The app has no transactional email today: Supabase sends auth mail only.
+17. **Customer notices and tax documents.** Generated from the ledger and queued through the [T0042](T0042__transactional-email-service.md) email outbox in the same batch as the ledger change. T0042 must land first.
     - Needed:
       - a receipt or tax invoice per charge, and a credit note per refund, with GST invoice numbering per financial year as the accountant specifies;
       - cancellation confirmation;
