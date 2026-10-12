@@ -2605,7 +2605,7 @@ onBeforeUnmount(() => {
                                         color="error"
                                         variant="ghost"
                                         size="xs"
-                                        icon="i-lucide-x"
+                                        icon="i-lucide-trash-2"
                                         aria-label="Delete status"
                                         @click.stop="requestDeleteStatusOption(option)"
                                       />
@@ -2727,7 +2727,7 @@ onBeforeUnmount(() => {
                                     color="error"
                                     variant="ghost"
                                     size="xs"
-                                    icon="i-lucide-x"
+                                    icon="i-lucide-trash-2"
                                     aria-label="Delete tag"
                                     @click.stop="requestDeleteTag(tag)"
                                   />

@@ -1501,7 +1501,7 @@ watch(exampleGuide, (element) => {
           <img :src="mediaDragPreview.item.thumbUrl" alt="" class="h-full w-full object-cover">
         </div>
         <MobileErrorState v-if="mediaError" class="relative mt-3 pr-12" title="Media not updated" :message="mediaError" role="alert">
-          <UButton icon="i-lucide-x" color="error" variant="soft" square class="mobile-icon-button mobile-icon-button--close absolute right-3 top-3" aria-label="Dismiss media error" @click="mediaError = ''" />
+          <UButton icon="i-lucide-x" color="neutral" variant="ghost" square class="mobile-icon-button mobile-icon-button--plain absolute right-3 top-3" aria-label="Dismiss media error" @click="mediaError = ''" />
         </MobileErrorState>
       </section>
     </div>

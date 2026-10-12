@@ -405,17 +405,15 @@ onBeforeUnmount(() => {
             :items="suppressionMenuItems"
             :content="{ align: 'center', side: 'bottom', sideOffset: 6, collisionPadding: 18 }"
           >
-            <UButton
-              color="error"
-              variant="soft"
-              square
-              :icon="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-x'"
-              class="mobile-icon-button mobile-icon-button--close mx-1"
-              :ui="{ leadingIcon: props.suppressing ? 'animate-spin' : '' }"
+            <button
+              type="button"
+              class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
               :disabled="props.suppressing"
               aria-label="Resurfacing options"
               title="Resurfacing options"
-            />
+            >
+              <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-x'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
+            </button>
           </UDropdownMenu>
         </div>
       </template>

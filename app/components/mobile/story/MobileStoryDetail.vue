@@ -279,11 +279,11 @@ async function shareCard() {
 
         <section class="relative rounded-card border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
           <UButton
-            color="error"
-            variant="soft"
+            color="neutral"
+            variant="ghost"
             square
             icon="i-lucide-x"
-            class="mobile-icon-button mobile-icon-button--close absolute right-2.5 top-2.5"
+            class="mobile-icon-button mobile-icon-button--plain absolute right-2.5 top-2.5"
             :aria-label="`Dismiss suggestions for this ${kind}`"
             @click="emit('dismissDetailPrompt')"
           />

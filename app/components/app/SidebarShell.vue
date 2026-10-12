@@ -575,7 +575,7 @@ watch(sidebarWidth, () => {
               @click="openHabitsManager()"
             >
               <UIcon name="i-lucide-pencil-line" class="h-4.5 w-4.5 shrink-0" />
-              <span class="text-sm font-medium">Edit Habits</span>
+              <span class="text-sm font-medium">Edit habits</span>
             </UButton>
             <UButton
               color="neutral"
