@@ -191,7 +191,7 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
   const nuxtConfig = readFileSync(resolve(projectRoot, 'nuxt.config.ts'), 'utf8')
   assert.match(nuxtConfig, /'\/api\/dev\/\*\*':[\s\S]*?methods:\s*\['GET', 'POST', 'PUT'\]/)
   assert.match(readFileSync(resolve(projectRoot, 'app/pages/sentry-example-page.vue'), 'utf8'), /middleware:\s*\[\s*['"]dev-only['"]\s*\]/)
-  for (const configName of ['sentry.client.config.ts', 'sentry.server.config.ts']) {
+  for (const configName of ['sentry.client.config.ts', 'server/plugins/sentry-cloudflare.ts']) {
     const source = readFileSync(resolve(projectRoot, configName), 'utf8')
     assert.match(source, /sendClientReports:\s*false/)
     assert.match(source, /enableLogs:\s*false/)

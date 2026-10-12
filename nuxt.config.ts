@@ -301,7 +301,6 @@ export default defineNuxtConfig({
   },
   sentry: {
     enabled: sentryEnabled,
-    autoInjectServerSentry: 'top-level-import',
     org: sentryOrg || undefined,
     project: sentryProject || undefined,
     authToken: sentryAuthToken || undefined,
