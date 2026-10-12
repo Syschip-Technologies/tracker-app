@@ -43,6 +43,7 @@ test('configuration permits intended rollout differences but rejects resource sh
     p => { p.vars.ACCOUNT_DELETION_HMAC_SECRET = 'secret'; },
     p => { p.observability.logs.invocation_logs = true; },
     p => { p.ratelimits.pop(); },
+    p => { delete p.placement; },
   ]) {
     const changed = structuredClone(prod);
     mutate(changed);

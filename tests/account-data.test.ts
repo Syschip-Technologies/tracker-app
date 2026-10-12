@@ -19,7 +19,9 @@ import {
   accountExportDataChunks, createManifest, acquireExportPins, nextAccountExportDataFragment, nextAccountJournalMarkdownFragment, releaseExportPins, renewExportPins,
   type AccountExportDataCursor
 } from '../server/db/repositories/accountExports';
-import { markOrphanMediaForDeletion } from '../server/db/repositories/usage';
+import { markOrphanMediaForDeletion, reconcileUnreferencedMedia } from '../server/db/repositories/usage';
+import { detachMediaFromDay } from '../server/db/repositories/media';
+import { expireAbandonedEventMediaDrafts } from '../server/db/repositories/story';
 import { insertActiveMappedWebhookInboxEvent } from '../server/db/repositories/billing';
 import {
   acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge,
@@ -2346,6 +2348,88 @@ test('deletion tombstones suppress delayed provider identities only in their env
       [...await deletionSuppressedBillingIdentities('production', ['opaque-provider-id', 'live-provider-id'])],
       ['opaque-provider-id']
     );
+  } finally {
+    state.close();
+  }
+});
+
+test('media unlink, orphan reconciliation and abandoned drafts keep the storage ledger exact', async () => {
+  const state = await setup();
+  try {
+    const { client } = state;
+    const now = new Date().toISOString();
+    const old = new Date(Date.now() - 2 * 24 * 60 * 60_000).toISOString();
+    await client.execute({ sql: "INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES ('u1','active',0,?,?)", args: [now, now] });
+    const seedMedia = async (id: string, createdAt: string) => {
+      await client.execute({
+        sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+          VALUES (?,'u1',?,?,'original',3,'stored',?,?), (?,'u1',?,?,'preview',3,'stored',?,?)`,
+        args: [`${id}-o`, `users/u1/media/${id}/original.jpg`, id, createdAt, createdAt,
+          `${id}-p`, `users/u1/media/${id}/thumb.jpg`, id, createdAt, createdAt]
+      });
+      await client.execute({
+        sql: `INSERT INTO media(user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
+          original_content_type,thumb_content_type,original_bytes,thumb_bytes,source,created_at,updated_at)
+          VALUES ('u1',?,'image','source-preserved',?,?,'image/jpeg','image/jpeg',3,3,'desktop',?,?)`,
+        args: [id, `users/u1/media/${id}/original.jpg`, `users/u1/media/${id}/thumb.jpg`, createdAt, createdAt]
+      });
+    };
+    const statuses = async (id: string) => (await client.execute({
+      sql: 'SELECT status FROM media_storage_objects WHERE media_id=? ORDER BY role', args: [id]
+    })).rows.map(row => row.status);
+    const mediaExists = async (id: string) => Number((await client.execute({
+      sql: 'SELECT count(*) AS n FROM media WHERE id=?', args: [id]
+    })).rows[0]?.n) === 1;
+
+    // A tag-only day keeps its row after its last media is detached; the unlink and the
+    // orphan scheduling commit together.
+    await client.execute({
+      sql: `INSERT INTO days(user_id,date,summary,color,tag_ids_json,created_at,updated_at)
+        VALUES ('u1','2026-09-07','','neutral','["t1"]',?,?)`, args: [now, now]
+    });
+    await seedMedia('m1', now);
+    await seedMedia('m2', now);
+    await client.execute({ sql: "INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES ('u1','2026-09-07','m1',0,?),('u1','2026-09-07','m2',1,?)", args: [now, now] });
+    const detached = await detachMediaFromDay('u1', '2026-09-07', 'm1');
+    assert.equal(detached.deleted?.originalPathname, 'users/u1/media/m1/original.jpg');
+    assert.deepEqual(await statuses('m1'), ['pending_delete', 'pending_delete']);
+    assert.equal(await mediaExists('m1'), false);
+
+    // An active export pin keeps the allocation stored without aborting the detach.
+    await client.execute({
+      sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generation,capture_attempts,generated_at,
+        progress_entries,progress_bytes,attempts,created_at,updated_at)
+        VALUES ('e9','u1','r9','preparing','snapshot',1,0,?,0,0,0,?,?)`, args: [now, now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO account_export_media_pins(job_id,generation,user_id,media_id,pathname,byte_size,expires_at,created_at)
+        VALUES ('e9',1,'u1','m2','users/u1/media/m2/original.jpg',3,?,?)`,
+      args: [new Date(Date.now() + 60 * 60_000).toISOString(), now]
+    });
+    assert.equal((await detachMediaFromDay('u1', '2026-09-07', 'm2')).deleted, null);
+    assert.equal(Number((await client.execute("SELECT count(*) AS n FROM day_media WHERE media_id='m2'")).rows[0]?.n), 0);
+    assert.deepEqual(await statuses('m2'), ['stored', 'stored']);
+    assert.equal(await mediaExists('m2'), true);
+    assert.equal(Number((await client.execute("SELECT count(*) AS n FROM days WHERE date='2026-09-07'")).rows[0]?.n), 1);
+
+    // Reconciliation repairs an old unreferenced allocation, skips pinned and referenced ones.
+    await seedMedia('m3', old);
+    await seedMedia('m4', old);
+    await client.execute({ sql: "INSERT INTO story_event_media_drafts(user_id,draft_id,media_id,sort_order,created_at) VALUES ('u1','d-live','m4',0,?)", args: [now] });
+    await client.execute("UPDATE media SET created_at='2020-01-01T00:00:00.000Z' WHERE id='m2'");
+    assert.equal((await reconcileUnreferencedMedia()).checked, 1);
+    assert.deepEqual(await statuses('m3'), ['pending_delete', 'pending_delete']);
+    assert.equal(await mediaExists('m3'), false);
+    assert.deepEqual(await statuses('m2'), ['stored', 'stored']);
+    assert.deepEqual(await statuses('m4'), ['stored', 'stored']);
+
+    // Only drafts untouched for a day expire; their unreferenced media is scheduled.
+    await seedMedia('m5', old);
+    await client.execute({ sql: "INSERT INTO story_event_media_drafts(user_id,draft_id,media_id,sort_order,created_at) VALUES ('u1','d-old','m5',0,?)", args: [old] });
+    assert.equal((await expireAbandonedEventMediaDrafts()).expired, 1);
+    assert.deepEqual(await statuses('m5'), ['pending_delete', 'pending_delete']);
+    assert.equal(await mediaExists('m5'), false);
+    assert.equal(Number((await client.execute("SELECT count(*) AS n FROM story_event_media_drafts WHERE draft_id='d-live'")).rows[0]?.n), 1);
   } finally {
     state.close();
   }

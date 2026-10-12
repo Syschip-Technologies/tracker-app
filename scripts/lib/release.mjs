@@ -34,6 +34,7 @@ export function checkConfigs(prod, preview) {
     if (config.vars?.NUXT_PUBLIC_APP_ENV !== env || config.vars?.NUXT_PUBLIC_WEB_ORIGIN !== origin) fail(`${env} identity/origin mismatch`);
     if (config.main !== '.output/server/index.mjs' || config.assets?.directory !== '.output/public') fail(`${env} build output mismatch`);
     if (config.limits?.cpu_ms !== 30000) fail(`${env} must retain the reviewed 30-second CPU budget`);
+    if (config.placement?.mode !== 'smart') fail(`${env} must keep Smart Placement next to D1`);
     if (config.observability?.logs?.invocation_logs !== false || config.observability?.traces?.enabled !== false) fail(`${env} must disable automatic request logs/traces`);
     if (config.observability?.enabled !== true || config.observability?.logs?.enabled !== true) fail(`${env} error logs must be enabled`);
     if (JSON.stringify([...(config.triggers?.crons || [])].sort()) !== JSON.stringify(['* * * * *', '0 * * * *'])) fail(`${env} cron configuration mismatch`);

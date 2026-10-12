@@ -189,7 +189,8 @@ export default defineEventHandler(async (event) => {
               snippet(days_fts, 1, '[[__H__]]', '[[/__H__]]', '…', 24) AS journal_snippet,
               bm25(days_fts) AS score,
               d.summary AS summary,
-              d.journal_entry AS journal_entry,
+              -- A bounded prefix serves the 160-char fallback and the has-entry check.
+              substr(d.journal_entry, 1, 2000) AS journal_entry,
               d.tag_ids_json AS tag_ids_json,
               (
                 SELECT COUNT(*)
@@ -213,7 +214,8 @@ export default defineEventHandler(async (event) => {
               NULL AS journal_snippet,
               0 AS score,
               d.summary AS summary,
-              d.journal_entry AS journal_entry,
+              -- A bounded prefix serves the 160-char fallback and the has-entry check.
+              substr(d.journal_entry, 1, 2000) AS journal_entry,
               d.tag_ids_json AS tag_ids_json,
               (
                 SELECT COUNT(*)

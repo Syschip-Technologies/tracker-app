@@ -1252,6 +1252,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_reservations_pathname ON media_upload_reservations(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_user_created_at ON media(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_day_media_day_sort ON day_media(user_id, day_date, sort_order, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_day_media_media ON day_media(user_id, media_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_entries_user_habit_date_unique ON habit_entries(user_id, habit_id, entry_date)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_user_kind ON reminder_schedules(user_id, kind, enabled)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_habit_once ON reminder_schedules(user_id, habit_id) WHERE kind = 'habit'`,

@@ -71,7 +71,6 @@ export const habitEntries = sqliteTable('habit_entries', {
     foreignColumns: [habits.userId, habits.id],
     name: 'fk_habit_entries_habit'
   })).onDelete('cascade'),
-  habitDateIdx: index('idx_habit_entries_habit_date').on(table.userId, table.habitId, table.entryDate),
   habitDateUniqueIdx: uniqueIndex('idx_habit_entries_user_habit_date_unique').on(table.userId, table.habitId, table.entryDate)
 }));
 
@@ -146,7 +145,8 @@ export const dayMedia = sqliteTable('day_media', {
     foreignColumns: [media.userId, media.id],
     name: 'fk_day_media_media'
   })).onDelete('cascade'),
-  daySortIdx: index('idx_day_media_day_sort').on(table.userId, table.dayDate, table.sortOrder, table.createdAt)
+  daySortIdx: index('idx_day_media_day_sort').on(table.userId, table.dayDate, table.sortOrder, table.createdAt),
+  mediaIdx: index('idx_day_media_media').on(table.userId, table.mediaId)
 }));
 
 export const storyPhases = sqliteTable('story_phases', {

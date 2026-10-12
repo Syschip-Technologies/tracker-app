@@ -85,11 +85,12 @@ export async function requireUserId(event: H3Event, options: { allowDeleting?: b
     if (!options.allowDeleting) {
       // A missing lifecycle row (first request, or a retired deletion tombstone)
       // must be confirmed with the provider, not inferred from a local signature.
-      await requireActiveAccountLifecycle(bearerUserId, async () => {
+      const lifecycle = await requireActiveAccountLifecycle(bearerUserId, async () => {
         const supabase = await serverSupabaseClient(event);
         const { data, error } = await supabase.auth.getUser(getBearerToken(event) ?? undefined);
         return !error && data.user?.id === bearerUserId;
       });
+      event.context.accountContentRevision = lifecycle.contentRevision;
     }
     return bearerUserId;
   }
@@ -117,11 +118,12 @@ export async function requireUserId(event: H3Event, options: { allowDeleting?: b
   const userId = supabaseUser?.sub ?? supabaseUser?.id ?? null;
   if (userId) {
     if (!options.allowDeleting) {
-      await requireActiveAccountLifecycle(userId, async () => {
+      const lifecycle = await requireActiveAccountLifecycle(userId, async () => {
         const supabase = await serverSupabaseClient(event);
         const { data, error } = await supabase.auth.getUser();
         return !error && data.user?.id === userId;
       });
+      event.context.accountContentRevision = lifecycle.contentRevision;
     }
     return userId as string;
   }
@@ -148,4 +150,11 @@ export function disableCache(event: H3Event) {
   setResponseHeader(event, 'Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   setResponseHeader(event, 'Pragma', 'no-cache');
   setResponseHeader(event, 'Expires', '0');
+}
+
+/** The account content revision read by `requireUserId` in this request. Cache keys can
+ * reuse it instead of re-reading the lifecycle row; it is as fresh as that read. */
+export function requestContentRevision(event: H3Event): number | undefined {
+  const value = event.context.accountContentRevision;
+  return typeof value === 'number' ? value : undefined;
 }
