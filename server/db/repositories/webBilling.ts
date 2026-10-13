@@ -236,6 +236,24 @@ export async function finishRcCommand(row: RcCommandRow, leaseToken: string, out
   }).where(and(eq(billingRcOutbox.id, row.id), eq(billingRcOutbox.leaseToken, leaseToken))).run();
 }
 
+/** RevenueCat customers whose deletion was deferred by account deletion and are now safe to delete:
+ * no open web subscription and no unsent RevenueCat command remain for that billing id. */
+export async function listWebCustomerCleanups(environment: string, limit = 10) {
+  const rows = await getDb().all<{ app_user_id: string }>(sql`SELECT DISTINCT s.app_user_id FROM billing_web_subscriptions s
+    WHERE s.environment=${environment} AND s.rc_customer_cleanup=1
+      AND NOT EXISTS (SELECT 1 FROM billing_web_subscriptions open_row WHERE open_row.app_user_id=s.app_user_id
+        AND open_row.state IN ('checkout','active','grace','on_hold'))
+      AND NOT EXISTS (SELECT 1 FROM billing_rc_outbox q JOIN billing_web_subscriptions x ON x.id=q.subscription_id
+        WHERE x.app_user_id=s.app_user_id AND q.status!='sent')
+    LIMIT ${Math.max(1, Math.min(50, limit))}`);
+  return rows.map(row => row.app_user_id);
+}
+
+export async function markWebCustomerCleaned(appUserId: string) {
+  await getDb().update(billingWebSubscriptions).set({ rcCustomerCleanup: 0, updatedAt: nowIso() })
+    .where(eq(billingWebSubscriptions.appUserId, appUserId)).run();
+}
+
 export function webSubscriptionIsOpen(state: string) {
   return (OPEN_STATES as readonly string[]).includes(state);
 }

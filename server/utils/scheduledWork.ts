@@ -1,5 +1,5 @@
 import { getScheduledWork } from '../db/repositories/scheduledWork';
-import { getBillingConfig } from './billingConfig';
+import { getBillingConfig, isWebBillingConfigured } from './billingConfig';
 import { scheduledWorkFailureDiagnostic } from './scheduledWorkFailure';
 
 async function isolated(task: string, run: () => Promise<unknown>) {
@@ -55,6 +55,8 @@ export async function runScheduledHour(scheduledAt = new Date()) {
       && isolated('media-reconcile', async () => (await import('../db/repositories/usage')).reconcileUnreferencedMedia()),
     isolated('deletion-tombstones', async () => (await import('./accountDeletionJobs')).retireCompletedDeletionTombstones()),
     isolated('analytics-retention', async () => (await import('../db/repositories/billingAnalytics')).cleanupAnalyticsOutbox()),
+    isWebBillingConfigured(getBillingConfig())
+      && isolated('web-billing-cleanup', async () => (await import('./billing/webSync')).cleanupDeletedWebCustomers()),
     isolated('email-retention', async () => (await import('../db/repositories/emailOutbox')).cleanupEmailOutbox()),
     isolated('usage', async () => (await import('./billingAnalyticsDelivery')).enqueueDailyBillingUsage(100)),
     isolated('retention', async () => (await import('../db/repositories/retentionActivity')).cleanupRetentionOperationalState()),

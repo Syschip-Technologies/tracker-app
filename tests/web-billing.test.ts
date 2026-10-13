@@ -10,7 +10,7 @@ import * as schema from '../server/db/schema';
 import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
 import { addCadence, providerScheduleDate } from '../server/utils/billing/webCatalog';
 import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type ProviderPayment, type ProviderSnapshot } from '../server/utils/billing/webLedger';
-import { claimWebSync, commitWebSync, createCheckoutRow, getWebSubscription, listWebPayments, OpenWebSubscriptionExists } from '../server/db/repositories/webBilling';
+import { claimWebSync, commitWebSync, createCheckoutRow, getWebSubscription, listWebCustomerCleanups, listWebPayments, OpenWebSubscriptionExists } from '../server/db/repositories/webBilling';
 import { processRcOutbox, setWebProviderGatewayForTesting, syncWebSubscription } from '../server/utils/billing/webSync';
 import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/revenueCatExternal';
 import { normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
@@ -290,6 +290,23 @@ test('a stale sync worker cannot commit payments or commands after another worke
     assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_web_payments')).rows[0]!.n, 1);
     assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_rc_outbox')).rows[0]!.n, 1);
     assert.equal((await getWebSubscription('sub-fence'))!.revision, 1);
+  } finally {
+    db.close();
+  }
+});
+
+test('deferred RevenueCat cleanup waits for the subscription to end and RevenueCat to have every update', async () => {
+  const db = await setupDb();
+  try {
+    await createCheckoutRow(checkout('sub-del'));
+    await db.client.execute(`UPDATE billing_web_subscriptions SET state='active', rc_customer_cleanup=1, user_id='deleted:app-user-1' WHERE id='sub-del'`);
+    assert.deepEqual(await listWebCustomerCleanups('test'), [], 'still open');
+    await db.client.execute(`UPDATE billing_web_subscriptions SET state='expired' WHERE id='sub-del'`);
+    await db.client.execute(`INSERT INTO billing_rc_outbox (id,subscription_id,environment,sequence,priority,kind,payload_json,status,attempts,created_at,updated_at)
+      VALUES ('o1','sub-del','test',1,1,'update','{}','pending',0,'2026-01-01','2026-01-01')`);
+    assert.deepEqual(await listWebCustomerCleanups('test'), [], 'expiry not yet posted');
+    await db.client.execute(`UPDATE billing_rc_outbox SET status='sent'`);
+    assert.deepEqual(await listWebCustomerCleanups('test'), ['app-user-1']);
   } finally {
     db.close();
   }

@@ -1,7 +1,7 @@
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import {
-  claimRcCommands, claimWebSync, commitWebSync, finishRcCommand, getWebSubscription, listDueWebSyncs, listWebPayments,
-  releaseWebSync, type WebSubscriptionRow
+  claimRcCommands, claimWebSync, commitWebSync, finishRcCommand, getWebSubscription, listDueWebSyncs, listWebCustomerCleanups,
+  listWebPayments, markWebCustomerCleaned, releaseWebSync, type WebSubscriptionRow
 } from '~~/server/db/repositories/webBilling';
 import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type ProviderSnapshot, type WebState } from './webLedger';
 import { cancelMandate, CashfreeError, fetchSnapshot, raiseCharge } from './providers/cashfree';
@@ -127,5 +127,16 @@ export async function processRcOutbox(limit = 20) {
       console.error('[billing] rc_external_failed', { code, kind: command.kind });
       await finishRcCommand(command, command.leaseToken!, retryable ? { kind: 'retry', code } : { kind: 'blocked', code });
     }
+  }
+}
+
+/** Finishes account deletion for web subscribers: once the subscription has ended and RevenueCat
+ * has every update, delete the RevenueCat customer that deletion had to keep. */
+export async function cleanupDeletedWebCustomers(limit = 10) {
+  const config = getBillingConfig();
+  const { deleteRevenueCatCustomer } = await import('~~/server/utils/revenueCat');
+  for (const appUserId of await listWebCustomerCleanups(config.environment, limit)) {
+    await deleteRevenueCatCustomer(appUserId);
+    await markWebCustomerCleaned(appUserId);
   }
 }

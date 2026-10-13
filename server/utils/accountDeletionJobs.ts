@@ -220,7 +220,22 @@ export const ACCOUNT_DELETION_DATABASE_TABLES = [
 
 async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
   const billingRefs = providerRefs(job);
+  const now = nowIso();
   const statements = [
+    // Web billing rows are retained financial records. Record a durable cancellation intent (the
+    // web sync cancels the Cashfree mandate and tells RevenueCat it will not renew) and replace the
+    // account link with the opaque billing id. Paid time stays recoverable until it ends.
+    {
+      sql: `UPDATE billing_web_payments SET user_id='deleted:'||(SELECT s.app_user_id FROM billing_web_subscriptions s
+          WHERE s.id=billing_web_payments.subscription_id), updated_at=? WHERE user_id=?`,
+      params: [now, job.userId]
+    },
+    {
+      sql: `UPDATE billing_web_subscriptions SET cancel_requested_at=COALESCE(cancel_requested_at, ?), next_sync_at=?,
+          rc_customer_cleanup=CASE WHEN state IN ('checkout','active','grace','on_hold') THEN 1 ELSE rc_customer_cleanup END,
+          user_id='deleted:'||app_user_id, updated_at=? WHERE user_id=?`,
+      params: [now, now, now, job.userId]
+    },
     ...billingRefs.flatMap(ref => ref.shared ? [{
       // A provider identity shared by another account must survive until an
       // operator resolves the provider conflict. Move any inbox ownership to
@@ -310,6 +325,13 @@ function providerRefs(job: DeletionJob): ProviderRef[] {
   }
 }
 
+async function webCustomersAwaitingCleanup(appUserIds: string[]) {
+  if (!appUserIds.length) return new Set<string>();
+  const rows = await getDb().all<{ app_user_id: string }>(sql`SELECT DISTINCT app_user_id FROM billing_web_subscriptions
+    WHERE rc_customer_cleanup=1 AND app_user_id IN (${sql.join(appUserIds.map(id => sql`${id}`), sql`,`)})`);
+  return new Set(rows.map(row => row.app_user_id));
+}
+
 async function purgeProviders(job: DeletionJob) {
   const refs = providerRefs(job);
   // A failed first auth attempt must not hold up reachable storage/content.
@@ -320,7 +342,10 @@ async function purgeProviders(job: DeletionJob) {
     await getDb().update(accountDeletionJobs).set({ authUserDeleted: 1, updatedAt: nowIso() })
       .where(ownedLease(job)).run();
   } catch (error) { authFailure = error; }
-  for (const ref of refs.filter(item => !item.shared)) await revenueCatCustomerDeleter(ref.appUserId);
+  // A customer whose web subscription is still being cancelled or holds paid time keeps its
+  // RevenueCat profile; the web billing cleanup deletes it once that subscription ends.
+  const deferred = await webCustomersAwaitingCleanup(refs.map(ref => ref.appUserId));
+  for (const ref of refs.filter(item => !item.shared && !deferred.has(item.appUserId))) await revenueCatCustomerDeleter(ref.appUserId);
   if (refs.some(ref => ref.shared && !ref.preserveShared)) throw new Error('revenuecat_alias_conflict_rejected');
   if (authFailure) throw authFailure;
   await getDb().update(accountDeletionJobs).set({

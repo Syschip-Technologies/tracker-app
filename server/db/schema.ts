@@ -664,6 +664,8 @@ export const billingWebSubscriptions = sqliteTable('billing_web_subscriptions', 
   retriesInCycle: integer('retries_in_cycle').notNull().default(0),
   lastRetryAt: text('last_retry_at'),
   cancelRequestedAt: text('cancel_requested_at'),
+  /** 1 when account deletion deferred the RevenueCat customer deletion until this subscription ends. */
+  rcCustomerCleanup: integer('rc_customer_cleanup').notNull().default(0),
   rcStatus: text('rc_status'),
   rcGivesAccess: integer('rc_gives_access'),
   rcAutoRenew: integer('rc_auto_renew'),
