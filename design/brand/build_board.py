@@ -12,24 +12,35 @@ ROOT = Path(__file__).resolve().parents[2]
 CONCEPTS = ROOT / 'design/brand/concepts'
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / '_ops/artifacts/t0043/board.html'
 
-# file, label, tight viewBox for glyph contexts, idea, fit, risk
+# crop: tight viewBox for glyph contexts. tab: how the Today glyph meets the bar's top border:
+#   line   the border runs through a horizontal gap in the mark at viewBox y = anchor
+#   cut    the border stops short either side of the mark; anchor = viewBox y on the border
+#   inside the mark sits within the bar (top = px below the border)
 ITEMS = [
-    dict(file='a-keystone-v3.svg', label='A · Keystone', crop='36 32 184 196', rec=True,
-         idea='An arch built from stones: every stone is a day, and today is the keystone that holds your home together.',
-         fit=['The arch is your home on the internet; the stones make "all my days" literal without drawing a book or calendar.',
-              'The keystone gives one ownable detail and a natural accent colour (today).',
-              'Seeds a system: stones can become progress, streak and loading motifs.'],
-         risk='Masonry can read as architecture/construction; colour and the wordmark carry the personal tone.'),
-    dict(file='b-threshold-v2.svg', label='B · Threshold', crop='36 32 184 192',
-         idea='An open doorway with the sun rising on its threshold: a new day arriving at your door.',
-         fit=['Closest to the current mark (arch + sun), so it keeps some equity.',
-              'Very clear at 16px; strong silhouette for the Today button.'],
-         risk='Sun and arch are familiar signs; less ownable than A.'),
-    dict(file='c-doorway-a-v3.svg', label='C · Doorway a', crop='44 40 168 176',
-         idea='A lowercase "a" whose counter is a doorway: All, and a door into your days.',
-         fit=['Most brandable as a monogram; doubles as the first letter of a lowercase wordmark.',
-              'Heaviest mass, so the inactive Today tint stays visible.'],
-         risk='The letter reads clearly only once you know it; the doorway is the subtler half.'),
+    dict(file='a-keystone-v3.svg', label='A · Keystone', crop='36 32 184 196',
+         tab=dict(mode='line', anchor=136, h=34),
+         idea='An arch built from stones: every stone is a day, and today is the keystone that holds the rest together.',
+         fit=['Building something day by day is what journaling and habits are; the keystone (today) is the ownable detail and the accent colour.',
+              'Today button: the bar line runs through the joint where the arch meets its pillars, so the arch rises out of the bar.'],
+         risk='Masonry can read as architecture or construction; colour and the wordmark carry the personal tone.'),
+    dict(file='g-moon-v2.svg', label='B · Moon cycle', crop='26 90 204 76',
+         tab=dict(mode='inside', top=9, h=22),
+         idea='Waxing, full and waning: the rhythm of your days, with today as the full moon at the centre.',
+         fit=['Habits and reflection are cycles; the moon is a quiet, night-time, private companion rather than a productivity sign.',
+              'Distinctive and calm; strongly symmetric. Today button: sits inside the bar, so the line stays untouched.'],
+         risk='Wide and short, so it needs a stacked arrangement in square icons; at 16px the crescents get thin.'),
+    dict(file='k-comb-v1.svg', label='C · Week comb', crop='30 34 196 188',
+         tab=dict(mode='cut', anchor=81, h=40),
+         idea='Seven cells, one for each day of the week, stored like honey in a hive; today is the centre cell.',
+         fit=['A hive is a home that stores what matters: an archive of days, and a weekly rhythm for habits.',
+              'Solid mass, so the inactive Today tint stays visible. Today button: the bar line stops cleanly either side of the comb.'],
+         risk='Hexagon clusters are common in tech and crypto; colour (warm honey) is what makes it ours.'),
+    dict(file='l-journal-sun-v1.svg', label='D · Journal sunrise', crop='32 68 192 146',
+         tab=dict(mode='line', anchor=134, h=40),
+         idea='The sun rising over an open journal: each day begins on the page.',
+         fit=['The most direct link to what you do in the app: write the day, keep the day.',
+              'Today button: the bar line is the horizon between the sun and the pages, so today rises out of the bar.'],
+         risk='Book-and-sun is used by education brands; the most literal of the four.'),
 ]
 
 LUCIDE = json.loads(next(ROOT.glob('node_modules/.pnpm/@iconify-json+lucide@*/node_modules/@iconify-json/lucide/icons.json')).read_text())
@@ -47,16 +58,24 @@ def mark(file, crop=None, cls='mk'):
     vb = crop or '0 0 256 256'
     return f'<svg class="{cls}" viewBox="{vb}" aria-hidden="true">{"".join(out)}</svg>'
 
+def glyph_geometry(item):
+    _, cy, cw, ch = (float(v) for v in item['crop'].split())
+    t = item['tab']; h = t['h']; w = cw * h / ch
+    top = t['top'] if t['mode'] == 'inside' else -(t['anchor'] - cy) * h / ch
+    return top, w, h
+
 def tabbar(item, dark, active):
     tabs = [('book-marked', 'Journal'), ('circle-check-big', 'Habits'), None, ('milestone', 'My Story'), ('settings-2', 'Settings')]
+    top, w, h = glyph_geometry(item)
     cells = []
     for t in tabs:
         if t is None:
-            cells.append(f'<div class="tab today {"on" if active else ""}"><span class="tg">{mark(item["file"], item["crop"], "glyph")}</span><span class="lbl">Today</span></div>')
+            cells.append(f'<div class="tab today {"on" if active else ""}"><span class="tg" style="top:{top:.1f}px;height:{h}px">{mark(item["file"], item["crop"], "glyph")}</span><span class="lbl">Today</span></div>')
         else:
             on = (not active and t[1] == 'Journal')
             cells.append(f'<div class="tab {"on" if on else ""}">{lucide(t[0])}<span class="lbl">{t[1]}</span></div>')
-    return f'<div class="tabbar {"dark" if dark else ""}">{"".join(cells)}<i class="ind"></i></div>'
+    gap = f'--gap:{w / 2 + 6:.1f}px' if item['tab']['mode'] == 'cut' else '--gap:0px'
+    return f'<div class="phone {"dark" if dark else ""}"><div class="tabbar" style="{gap}"><i class="bl"></i>{"".join(cells)}<i class="ind"></i></div></div>'
 
 def concept_block(item):
     f, c = item['file'], item['crop']
@@ -113,19 +132,20 @@ h3 {{ font: 600 11px/1 "Source Sans 3", sans-serif; letter-spacing: .12em; text-
 .sizes {{ display: flex; align-items: flex-end; gap: 22px; margin-top: 18px; color: #111; }}
 .sz {{ display: grid; justify-items: center; gap: 6px; }} .sz small {{ color: var(--muted); font-size: 11px; }}
 .tabs {{ display: flex; flex-wrap: wrap; gap: 14px; }}
-.tabbar {{ position: relative; width: 300px; height: 74px; padding-bottom: 12px; background: #fff; border: 1px solid #e6e8ee; border-radius: 14px;
-  display: grid; grid-template-columns: repeat(5, 1fr); color: var(--slate400); --card: #fff; --pp: var(--p); overflow: visible; }}
-.tabbar.dark {{ background: var(--n800); border-color: #333; color: rgb(255 255 255 / .32); --card: var(--n800); --pp: var(--p-dark); }}
+.phone {{ background: #eef1f5; padding-top: 30px; border-radius: 14px; overflow: hidden; width: 390px; --line: #d3d9e2; --card: #fff; --pp: var(--p); }}
+.phone.dark {{ background: #161616; --line: rgb(255 255 255 / .12); --card: var(--n800); --pp: var(--p-dark); }}
+.tabbar {{ position: relative; height: 76px; padding-bottom: 14px; background: var(--card); display: grid; grid-template-columns: repeat(5, 1fr); color: var(--slate400); }}
+.phone.dark .tabbar {{ color: rgb(255 255 255 / .32); }}
+.bl {{ position: absolute; inset: 0 0 auto 0; height: 1px; background: linear-gradient(90deg, var(--line) calc(50% - var(--gap)), transparent calc(50% - var(--gap)), transparent calc(50% + var(--gap)), var(--line) calc(50% + var(--gap))); }}
 .tab {{ position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }}
 .tab.on {{ color: var(--pp); }}
 .lbl {{ font-size: 9.5px; font-weight: 500; line-height: 1; }} .tab.on .lbl, .today .lbl {{ font-weight: 600; }}
-.today {{ justify-content: flex-start; }}
-.today .tg {{ position: absolute; top: -9px; height: 44px; display: grid; place-items: center; color: color-mix(in srgb, var(--pp) 14%, var(--card)); }}
-.tabbar.dark .today .tg {{ color: color-mix(in srgb, var(--pp) 30%, var(--card)); }}
+.today .tg {{ position: absolute; left: 50%; transform: translateX(-50%); display: block; color: color-mix(in srgb, var(--pp) 14%, var(--card)); }}
+.phone.dark .today .tg {{ color: color-mix(in srgb, var(--pp) 30%, var(--card)); }}
 .today.on .tg {{ color: var(--pp); }}
-.glyph {{ height: 40px; width: auto; display: block; }}
-.today .lbl {{ position: absolute; top: 39px; }}
-.ind {{ position: absolute; left: 50%; bottom: 5px; width: 90px; height: 3px; border-radius: 9px; background: currentColor; opacity: .35; transform: translateX(-50%); }}
+.glyph {{ height: 100%; width: auto; display: block; overflow: visible; }}
+.today .lbl {{ position: absolute; top: 43px; }}
+.ind {{ position: absolute; left: 50%; bottom: 5px; width: 120px; height: 4px; border-radius: 9px; background: var(--line); transform: translateX(-50%); }}
 .row {{ display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; }}
 .webhead {{ flex: 1 1 520px; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #e6e8ee; border-radius: 12px; padding: 14px 18px; color: var(--p); }}
 .hm {{ height: 26px; display: block; }} .hm svg {{ height: 26px; width: auto; display: block; }}
@@ -149,7 +169,7 @@ h3 {{ font: 600 11px/1 "Source Sans 3", sans-serif; letter-spacing: .12em; text-
 .compare {{ display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 32px; }} .cmp {{ display: grid; gap: 6px; justify-items: center; }} .cmp small {{ color: var(--muted); }}
 </style></head><body><main>
 <h1>All My Days · logo concepts</h1>
-<p class="lead">Brief: calm, personal, enduring, warm, private and brandable, with a quiet link to the archway (your home on the internet). Not a productivity tool, fitness tracker or photo gallery. Shown in the current app blue; one tile and the third hero show an ink + amber direction. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
+<p class="lead">Round 2. Brief: calm, personal, enduring, warm, private and brandable; symmetric; a quiet link to what the app does (each concept has its own). The Today glyph is designed with the bar's top line. Shown in the current app blue; one icon tile and the third hero show an ink + amber direction. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
 <h3>Side by side · Today button active</h3>
 <div class="compare">{compare}</div>
 {"".join(concept_block(i) for i in ITEMS)}

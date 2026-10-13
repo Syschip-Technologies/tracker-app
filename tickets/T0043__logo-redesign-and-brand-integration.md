@@ -6,8 +6,8 @@ Created: 2026-10-13 11:30
 ## Status
 
 _As of 2026-10-13._
-- **Outcome so far:** Phase 1 started in-house with the `logo-design` skill (no external designer). Round 1 shows three concepts in `design/brand/concepts/`: A Keystone (recommended), B Threshold, C Doorway a. The board (`python3 design/brand/build_board.py` → `_ops/artifacts/t0043/board.html`) shows each at true sizes and in the Today tab, header, favicon, splash, app icons and notification.
-- **Brief (owner, 2026-10-13):** calm, personal, enduring, warm, private and brandable; a quiet archway metaphor (your home on the internet); everything else open. Brand colour is free, and the app primary may follow it. Wordmark: Outfit or another suitable font.
+- **Outcome so far:** Phase 1 in-house with the `logo-design` skill. Round 2 (2026-10-13) shows four symmetric concepts in `design/brand/concepts/`: A Keystone (kept from round 1), B Moon cycle, C Week comb, D Journal sunrise. The board (`python3 design/brand/build_board.py` → `_ops/artifacts/t0043/board.html`) shows true sizes and each Today glyph designed against the bar's top border (line through a gap, line cut either side, or inside the bar).
+- **Brief (owner, 2026-10-13):** calm, personal, enduring, warm, private and brandable; a symmetric, with a subtle link to what the app does (each concept may differ; the archway is not required); everything else open. Brand colour is free, and the app primary may follow it. Wordmark: Outfit or another suitable font.
 - **Process (owner-trimmed):** concepts board → the owner picks one → the finalist is wired straight into the app (`AppHomeMark`, `Logo.vue`, favicon) for real-use checks → final kit → Phases 2–4.
 - **Can start now:** Phase 0 (signup code prominence) is still independent.
 - **Remaining risks:** platform icon requirements, generator output and email-client rendering stay unverified until this ticket's device and client checks. Installed icons cache aggressively.
