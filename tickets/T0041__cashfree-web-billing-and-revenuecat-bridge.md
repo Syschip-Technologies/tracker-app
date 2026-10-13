@@ -19,6 +19,7 @@ _As of 2026-10-13._
   - Sandbox credentials and qualification (T0034).
   - Numbered invoice and credit-note documents, once the accountant specifies the format.
   - Web billing is enabled on preview (2026-10-13; secrets and vars installed; the Cashfree webhook test passes). Next: sandbox qualification (T0034).
+- **Decided (owner, 2026-10-13):** cancelling a subscription (Settings → Plan) and deleting the account stay separate; no scheduled "delete at period end". Deleting stops web renewal and ends remaining Pro time with **no automatic refund** (support may refund case by case through the operator reversal endpoint). Store subscriptions must be cancelled in the store; the delete flow says so and links there. Support-assisted recovery is deferred (K14).
 - **Decisions needed from the human:** the six Cashfree support questions (Human setup); accountant sign-off on §12/§18.
 
 ## Objective
@@ -266,5 +267,5 @@ Cashfree mode follows `NUXT_BILLING_ENVIRONMENT`; plans are inline, so there are
 - [ ] Reconciliation recovers missed events, posts expiries, drives card retries, and alerts only on persistent drift.
 - [ ] Nothing outside the provider adapter and catalog knows Cashfree ids. A second provider could coexist with Cashfree without changing entitlement logic.
 - [ ] Paddle is removed. Native shows web subscribers truthfully and never links to web checkout.
-- [ ] Deletion cancels the Cashfree mandate durably before billing rows are erased, and support-assisted recovery is implemented. Qualification belongs to T0034.
+- [ ] Deletion cancels the Cashfree mandate durably before billing rows are erased, and the delete flow offers "Stop renewal instead" and states per source what deletion does. Support-assisted recovery is deferred (K14): support refunds case by case. Qualification belongs to T0034.
 - [ ] Focused tests pass. Provider setup and the env names are documented in the billing runbook, with no values.

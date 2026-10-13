@@ -3,7 +3,7 @@
   Launch: Settings Export/Delete actions open the matching view via useAccountDataModal.launch(); the layout remounts this modal per request, so `view` reads initialView once.
   Stable title with an Export / Delete segmented switch below the header boundary; Delete uses the shared error color. Switching away from Delete clears verification; the switch is locked while a request runs.
   Export polling runs only while open on Export with an export in progress and no request running (5s backing off to 30s). Create export is disabled while a failed export is retryable, so retry happens from the status section.
-  Deletion keeps email verification plus subscription acknowledgment.
+  Deletion keeps email verification plus an acknowledgment. Active subscriptions are shown per source before deleting: a renewing web subscription offers "Stop renewal instead" (keeps the account; cancelling a subscription is Settings → Plan, deletion is separate). Deletion stops web renewal and ends remaining Pro time with no automatic refund; App Store / Google Play subscriptions must be cancelled in the store.
 -->
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
@@ -32,11 +32,27 @@ const title = 'Your data and account'
 const deletionStage = computed(() => !account.challenge.value
   ? 'explain'
   : account.deletionProof.value ? 'confirm' : 'verify')
-const subscriptionSources = computed(() => [...new Set(
-  billing.status.value?.subscriptions.map(subscription => subscription.source) ?? []
-)])
-const subscriptionLabel = (source: string) => source === 'apple' ? 'Apple'
-  : source === 'google' ? 'Google Play' : 'the website'
+const activeSubscriptions = computed(() => billing.status.value?.subscriptions.filter(subscription => subscription.isActive) ?? [])
+const storeSubscriptions = computed(() => activeSubscriptions.value.filter(subscription => subscription.source !== 'web'))
+const webSubscription = computed(() => activeSubscriptions.value.find(subscription => subscription.source === 'web') ?? null)
+const storeLabel = (source: string) => source === 'apple' ? 'the App Store' : 'Google Play'
+const stoppingRenewal = ref(false)
+const renewalStopped = ref(false)
+const acknowledgment = computed(() => activeSubscriptions.value.length
+  ? 'I understand deleting ends my Pro access now, without a refund.'
+  : 'I understand this permanently deletes my account and data.')
+
+// The gentler path: stop paying, keep the account and data (same action as Settings → Plan).
+const stopRenewalInstead = async () => {
+  if (stoppingRenewal.value || account.busy.value) return
+  stoppingRenewal.value = true
+  try {
+    await billing.cancelWebSubscription()
+    if (!billing.error.value) renewalStopped.value = true
+  } finally {
+    stoppingRenewal.value = false
+  }
+}
 const exportInProgress = computed(() => ['queued', 'preparing'].includes(account.exportStatus.value?.state || ''))
 const exportAvailable = computed(() => account.exportStatus.value?.state === 'ready' || Boolean(account.availableExport.value))
 const exportStatusUnavailable = computed(() => (
@@ -172,6 +188,7 @@ const resetDeletionFlow = () => {
   otp.value = ''
   confirmation.value = ''
   subscriptionAcknowledged.value = false
+  renewalStopped.value = false
 }
 
 const loadSubscriptionSources = () => {
@@ -470,29 +487,42 @@ watch(
           </div>
 
           <div class="space-y-3 border-y border-default/60 py-4">
-            <div>
-              <h4 class="text-base font-semibold text-highlighted">Subscriptions</h4>
-              <p class="mt-1 text-sm leading-relaxed text-muted">
-                Account deletion does not cancel subscriptions or issue refunds.
-              </p>
-            </div>
+            <h4 class="text-base font-semibold text-highlighted">Your subscription</h4>
             <p v-if="billing.isLoading.value && !billing.status.value" class="text-sm text-muted">Checking subscriptions…</p>
-            <template v-else-if="subscriptionSources.length">
-              <div class="flex flex-wrap gap-2">
-                <UButton
-                  v-for="source in subscriptionSources" :key="source" size="sm"
-                  color="neutral" variant="outline" @click="billing.manageSubscription(source)"
-                >Manage {{ subscriptionLabel(source) }}</UButton>
+            <p v-else-if="!billing.status.value" class="text-sm leading-relaxed text-muted">
+              Subscription status unavailable. If you subscribed in the App Store or Google Play, cancel it there; deleting does not cancel it.
+            </p>
+            <p v-else-if="!activeSubscriptions.length" class="text-sm leading-relaxed text-muted">You have no active subscription.</p>
+            <template v-else>
+              <div v-if="webSubscription" class="space-y-3 rounded-card bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
+                <p>
+                  You have Pro{{ webSubscription.currentPeriodEndsAt ? ` until ${formatExportDate(webSubscription.currentPeriodEndsAt)}` : '' }}
+                  ({{ webSubscription.cadence === 'annual' ? 'yearly' : 'monthly' }}, paid on the website).
+                  <template v-if="renewalStopped || webSubscription.cancelAtPeriodEnd"> Renewal is stopped.</template>
+                </p>
+                <template v-if="!renewalStopped && !webSubscription.cancelAtPeriodEnd">
+                  <p>If you only want to stop paying, stop renewal instead. You keep your account and everything you saved, and you won't be charged again.</p>
+                  <AppButton
+                    v-if="billing.channel === 'web'" tone="secondary" size="sm"
+                    :loading="stoppingRenewal" :disabled="account.busy.value" @click="stopRenewalInstead"
+                  >Stop renewal instead</AppButton>
+                  <p v-else>Manage it from Settings → Plan on the website.</p>
+                </template>
+                <p v-else-if="renewalStopped" class="text-highlighted">Done. You won't be charged again, and your account stays as it is. You can close this.</p>
+                <p>Deleting your account ends your remaining Pro time now. There is no automatic refund.</p>
+              </div>
+              <div v-for="subscription in storeSubscriptions" :key="subscription.source" class="space-y-3 rounded-card bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
+                <p>
+                  Your Pro subscription from {{ storeLabel(subscription.source) }} is not cancelled by deleting your account.
+                  Cancel it in {{ storeLabel(subscription.source) }} first, or you will keep being charged.
+                </p>
+                <UButton size="sm" color="neutral" variant="outline" @click="billing.manageSubscription(subscription.source)">
+                  Manage in {{ storeLabel(subscription.source) }}
+                </UButton>
               </div>
             </template>
-            <p v-else-if="!billing.status.value" class="text-sm leading-relaxed text-muted">
-              Subscription status unavailable. Check your store or payment provider.
-            </p>
             <p v-if="billing.error.value" class="text-sm leading-relaxed text-error">{{ billing.error.value }}</p>
-            <UCheckbox
-              v-model="subscriptionAcknowledged"
-              label="I understand deletion does not cancel subscriptions or refund payments."
-            />
+            <UCheckbox v-model="subscriptionAcknowledged" :label="acknowledgment" />
           </div>
 
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
