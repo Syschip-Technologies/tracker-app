@@ -69,6 +69,8 @@ test('checkout waits for a settled payment, then the authorisation pays the firs
   ['app-1', 'sub-1', '2026-01-01T00:10:00.000Z', '2026-02-01T00:10:00.000Z', true, 'active', 'sandbox']);
   assert.deepEqual(paid.commands[0]!.payload.payment!.amount_in_local_currency, { gross: 7.99, currency: 'USD' });
   assert.equal(paid.payments[0]!.rcPosted, 1, 'queued payments are never queued twice');
+  assert.deepEqual(paid.notices.map(notice => notice.template), ['billing.receipt']);
+  assert.equal(paid.notices[0]!.data.first, true);
 });
 
 test('duplicate or regressing provider data produces no new commands', () => {
@@ -118,6 +120,8 @@ test('we raise the renewal a day early; a failed renewal enters grace, retries a
   assert.equal(recovered.patch.paidThroughAt, '2026-03-01T00:10:00.000Z', 'retried renewal keeps the original boundary');
   const period = recovered.commands.find(command => command.kind === 'period')!;
   assert.equal(period.payload.purchase!.current_period_starts_at, '2026-02-01T00:10:00.000Z');
+  assert.equal(recovered.notices.length, 0, 'monthly renewals send no email');
+  assert.deepEqual(grace.notices.map(notice => notice.template), ['billing.payment_failed']);
 });
 
 test('grace exhaustion suspends access, cancellation keeps access to period end, then expiry is posted explicitly', () => {
@@ -161,6 +165,7 @@ test('a recorded cancellation keeps asking the provider until the mandate is dea
     snapshot('ACTIVE', [auth]), context('2026-01-02T00:01:00.000Z'));
   assert.deepEqual(pending.actions, [{ kind: 'cancel_mandate', reason: 'user_cancel' }]);
   assert.equal(pending.commands[0]!.payload.purchase!.auto_renewal_status, 'will_not_renew');
+  assert.deepEqual(pending.notices.map(notice => notice.template), ['billing.renewal_stopped']);
   const done = deriveWebLedger({ ...state.row, cancelRequestedAt: '2026-01-02T00:00:00.000Z' }, state.payments,
     snapshot('CANCELLED', [auth], 'dead'), context('2026-01-02T00:02:00.000Z'));
   assert.equal(done.actions.length, 0);
@@ -228,7 +233,7 @@ async function setupDb() {
 const checkout = (id: string, userId = 'user-1') => ({
   id, userId, environment: 'test', provider: 'cashfree', appUserId: `app-${userId}`, cadence: 'monthly' as const, currency: 'USD',
   amountMinor: 799, catalogVersion: 1, checkoutExpiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
-  billingCountry: 'US', billingState: null, ipCountry: 'US'
+  billingCountry: 'US', billingState: null, ipCountry: 'US', customerEmail: 'a@example.com'
 });
 
 test('one open web subscription per account; sync commits once and posts RevenueCat commands in order', async () => {
@@ -264,6 +269,8 @@ test('one open web subscription per account; sync commits once and posts Revenue
     await processRcOutbox();
     assert.equal(posted.length, 1);
     assert.equal(posted[0].purchase.source_subscription_identifier, 'sub-a');
+    const emails = await db.client.execute('SELECT template, to_email FROM email_outbox');
+    assert.deepEqual(emails.rows.map(item => [item.template, item.to_email]), [['billing.receipt', 'a@example.com']]);
 
     assert.equal(await syncWebSubscription('sub-a'), 'synced');
     row = await getWebSubscription('sub-a');
