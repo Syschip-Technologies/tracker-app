@@ -8,7 +8,7 @@ Hands off to: T0034 for real-provider qualification, deletion/cancellation order
 ## Status
 
 _As of 2026-10-13._
-- **Outcome so far:** Implemented locally (commits on `dev`, **not pushed**), off by default (`NUXT_BILLING_WEB_ENABLED=false`).
+- **Outcome so far:** Implemented and on preview (`0052`/`0053` applied, Cashfree sandbox keys installed), off by default (`NUXT_BILLING_WEB_ENABLED=false`).
   - Paddle removed; web is a provider-neutral channel.
   - Ledger (migration `0053`), pure derivation, Cashfree adapter, fenced sync, ordered RevenueCat outbox.
   - Checkout, return and webhook routes; cancel; deletion integration; operator refunds; low-noise notices through T0042.
@@ -18,7 +18,8 @@ _As of 2026-10-13._
 - **Remaining:**
   - Sandbox credentials and qualification (T0034).
   - Numbered invoice and credit-note documents, once the accountant specifies the format.
-  - Push and apply `0052`/`0053` on preview only after T0042's domain is onboarded.
+  - Cashfree dashboard **Test** never reaches the preview Worker (no invocation-log entry; preview now persists request logs and logs `cashfree_webhook_rejected` reasons). Deferred to the first sandbox checkout: if real webhooks also never arrive, check Cloudflare Security → Events for a block on `/api/billing/webhooks/cashfree`, else ask Cashfree support. Not blocking: the scheduler polls due subscriptions, so missed webhooks only delay updates.
+  - RevenueCat v1 secret key + project id on preview, then enable web billing there.
 - **Decisions needed from the human:** the six Cashfree support questions (Human setup); accountant sign-off on §12/§18.
 
 ## Objective
