@@ -6,6 +6,11 @@ All product analytics is optional and defaults off. `lib/domain/analytics.ts` is
 
 The launch One Metric That Matters is **observed signup → activation_v1 within 168 hours**. **D30 qualifying-action retention** is its primary counter-metric. This is a learning hypothesis, not a benchmark, paywall rule, or proven causal predictor.
 
+## PostHog project
+- One project, **All My Days** (US cloud, id 660344), for production only; preview keeps analytics off so test traffic never enters production cohorts. Its public key is a production Wrangler var; `NUXT_PUBLIC_ANALYTICS_ENABLED` turns collection on.
+- Project settings back up the client config and must stay this way: client IPs discarded; autocapture, session replay, heatmaps, web vitals, console-log and performance capture, dead clicks and surveys off; new insights exclude test accounts by default.
+- Saved reports (below) are created once real events exist; do not build insights on event names that have never arrived.
+
 ## Identity, eligibility, time, and coverage
 
 - Identified events use the authenticated internal account UUID, never email. Anonymous visitors use PostHog's first-party random ID only after explicit Allow. That identity is linked only during a same-device signup flow; account switching resets SDK identity, persistence, pending requests, and first-touch state. PostHog uses `person_profiles: 'identified_only'` because `'never'` disables `identify()` in the installed SDK. The final transport retains the explicit person-processing boolean and opaque identity link, but no arbitrary person properties; browser IP enrichment and server GeoIP enrichment are disabled.
@@ -76,7 +81,7 @@ Every insight must show numerator, denominator, opt-in coverage, acquisition-unk
 
 ### 6. MRR / paid churn
 
-- **Source:** RevenueCat's normalized authoritative subscription/revenue reports, cross-checked with Apple/Google/Paddle under their documented currency/refund conventions—not a PostHog formula.
+- **Source:** RevenueCat's normalized authoritative subscription/revenue reports, cross-checked with Apple/Google/Cashfree under their documented currency/refund conventions—not a PostHog formula.
 - **Rules:** exclude trials; deduplicate cross-platform aliases; cancellation while paid access remains is not realized churn; never multiply `isPro` accounts by list price or add unlike currencies.
 - **Decision:** financial health for all subscribers. PostHog billing events are explicitly opt-in coverage only and cannot represent total users or revenue.
 
