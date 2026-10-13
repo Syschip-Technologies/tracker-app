@@ -7,18 +7,20 @@ Hands off to: T0034 for real-provider qualification, deletion/cancellation order
 
 ## Status
 
-_As of 2026-10-12._
-- **Outcome so far:** Planned and Astra-reviewed. Checked against the owner's handoff: portability, disputes, notices, retention and security are added in Architecture §13–18. Not implemented.
-- **Decided by the owner, 2026-10-12:**
-  - Cashfree for web; RevenueCat is the single access authority via External Purchases (beta access granted).
-  - Native stays Apple/Google IAP.
-  - USD $7.99/$49.99; INR ₹299/₹1,999 (test price).
-  - No trials at launch.
-- **Verified evidence:** none.
-- **Remaining:** Stages 1–6, plus Human setup (credentials, plans, six Cashfree support questions).
-- **Decisions needed from the human:**
-  - GST registration status and the accountant's sign-off on §12 and §18.
-- **Decided 2026-10-12:** notices and invoices are generated in-app and sent through [T0042](T0042__transactional-email-service.md) (Cloudflare Email Service). The mandate maximum equals the price.
+_As of 2026-10-13._
+- **Outcome so far:** Implemented locally (commits on `dev`, **not pushed**), off by default (`NUXT_BILLING_WEB_ENABLED=false`).
+  - Paddle removed; web is a provider-neutral channel.
+  - Ledger (migration `0053`), pure derivation, Cashfree adapter, fenced sync, ordered RevenueCat outbox.
+  - Checkout, return and webhook routes; cancel; deletion integration; operator refunds; low-noise notices through T0042.
+  - Web paywall fields and stop-renewal UI; runbook `docs/web-billing-operations.md`.
+- **Changed from the plan (2026-10-13):** mandates are **ON_DEMAND**, not PERIODIC. Cashfree's periodic first charge must fall within 14 days, so AMD raises renewals and retries. Astra reviewed this.
+- **Verified evidence:** `test:web-billing` 14/14, `test:email` 10/10, billing 61/61, account-data 50/50, security-privacy, notification-retention. No sandbox or live run yet; typecheck/lint not run.
+- **Remaining:**
+  - Sandbox credentials and qualification (T0034).
+  - Billing history and invoice/credit-note documents, once the accountant signs off.
+  - Automatic PG dispute webhooks (operator endpoint for now).
+  - Push and apply `0052`/`0053` on preview only after T0042's domain is onboarded.
+- **Decisions needed from the human:** the six Cashfree support questions (Human setup); accountant sign-off on §12/§18.
 
 ## Objective
 

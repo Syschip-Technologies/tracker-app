@@ -24,6 +24,7 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 - Identity: `server/utils/auth.ts` (`requireUserId`; bearer before cookie), mutation origin `mutationOrigin.ts`, abuse limits `burstRateLimit.ts`. Client requests (incl. native bearer/origin) go through `app/composables/useAppApi.ts`.
 - Media: `server/utils/blobMedia.ts`, `mediaUploadSession.ts` (QR phone uploads), `privateMediaResponse.ts`; repository `media.ts`; cleanup `mediaCleanup.ts`.
 - Billing and limits: server authority `server/utils/entitlements.ts`; client `useBilling.ts`, `useBillingPaywall.ts`; contracts `lib/domain/billing.ts`.
+- Web billing (Cashfree): `server/utils/billing/` (pure ledger `webLedger.ts`, `webSync.ts` is the only state writer, adapter `providers/cashfree.ts`, RevenueCat External bridge); ledger repository `server/db/repositories/webBilling.ts`.
 - Account data: export `server/utils/accountExportJobs.ts`, deletion `accountDeletionJobs.ts`; ownership inventory `docs/account-data-ownership.json` (test-enforced).
 - Notifications: `server/utils/reminderScheduler.ts`, `server/utils/fcm.ts`, `lib/domain/reminders.ts`; native wiring `app/plugins/capacitor-native.client.ts`.
 - Email: `server/utils/email/` (templates, transport over the `EMAIL` binding, outbox drain); auth email arrives via the Supabase Send Email Hook at `server/api/internal/email/supabase-hook.post.ts`.
