@@ -14,7 +14,8 @@ _As of 2026-10-13._
 - **Verified evidence:** `pnpm test:email` 9/9; account-data 50/50, billing 61/61, notification-retention 95/95, cloudflare-resources 8/8, release tests 6/6; `release:config` passes.
 - **Live on preview (2026-10-13):** the hook is enabled in Supabase, `SUPABASE_SEND_EMAIL_AUTH_HOOK_SECRET` is installed, and `NUXT_EMAIL_ENABLED=true` on preview. A signed test send returned 200. Note: preview and production still share this Supabase project, so all auth email currently goes through the preview Worker until T0035 splits the projects.
 - **Remaining (human):** confirm delivery and SPF/DKIM/DMARC pass; test signup, reset and email change with a disposable account; choose the security notifications.
-- **Remaining (code):** billing templates arrive with T0041; there are no account notices, because no flow promises one.
+- **Remaining (code):** billing templates arrive with T0041; there are no account notices, because no flow promises one. The email design pass (brand header, dark mode, footer, signup code prominence) moved to [T0043](T0043__logo-redesign-and-brand-integration.md).
+- **Verified on preview (2026-10-13):** signup email delivered after Cloudflare Bot Fight Mode was turned off (it had challenged the hook with a 403).
 - **Decided (owner, 2026-10-13):** sender addresses `no-reply@` and `billing@notify.allmydays.co`, reply-to `operator-10@example.invalid` (no mailboxes needed for the send-only addresses).
 
 ## Objective
