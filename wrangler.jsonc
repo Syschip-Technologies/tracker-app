@@ -25,6 +25,8 @@
     "NUXT_REMINDERS_ENABLED": "false",
     "NUXT_STORY_LIFE_SETUP_ENABLED": "false",
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
+    // Public PostHog project key ("All My Days", US cloud); inert until analytics is enabled at launch.
+    "NUXT_PUBLIC_POSTHOG_KEY": "phc_rfzRgV3337FUsint68krxm5w597ZDpb8D6MkTcfEvjfM",
     "NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED": "false",
     "NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED": "false",
     "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false",
