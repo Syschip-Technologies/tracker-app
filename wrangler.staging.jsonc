@@ -20,6 +20,11 @@
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
     "NUXT_PUBLIC_SENTRY_DSN": "",
     "NUXT_BILLING_ENVIRONMENT": "staging",
+    // Web billing (T0041): Cashfree sandbox + RevenueCat External Purchases. IDs are not secret.
+    "NUXT_BILLING_ENABLED": "true",
+    "NUXT_BILLING_WEB_ENABLED": "true",
+    "REVENUECAT_PROJECT_ID": "offline-review-12",
+    "REVENUECAT_EXTERNAL_APP_ID": "offline-review-11",
     "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
     "NUXT_REMINDERS_ENABLED": "true",
     "FCM_PROJECT_ID": "offline-review-3",

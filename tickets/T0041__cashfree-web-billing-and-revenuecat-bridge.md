@@ -18,7 +18,7 @@ _As of 2026-10-13._
 - **Remaining:**
   - Sandbox credentials and qualification (T0034).
   - Numbered invoice and credit-note documents, once the accountant specifies the format.
-  - Install the RevenueCat keys (`REVENUECAT_EXTERNAL_SECRET_API_KEY`, `REVENUECAT_SECRET_KEY`, `REVENUECAT_PROJECT_ID=offline-review-12`) and a new `BILLING_OPERATIONS_SECRET` on preview, then enable web billing there. The Cashfree subscription webhook test passes (2026-10-13, after Bot Fight Mode was turned off).
+  - Web billing is enabled on preview (2026-10-13; secrets and vars installed; the Cashfree webhook test passes). Next: sandbox qualification (T0034).
 - **Decisions needed from the human:** the six Cashfree support questions (Human setup); accountant sign-off on §12/§18.
 
 ## Objective
@@ -225,16 +225,14 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
 
 ## Environment variables and secrets
 
-The exact names are set in Stage 1. Expected:
+Cashfree mode follows `NUXT_BILLING_ENVIRONMENT`; plans are inline, so there are no plan ids. Preview (2026-10-13): Cashfree, RevenueCat and `BILLING_OPERATIONS_SECRET` secrets installed; `NUXT_BILLING_ENABLED`, `NUXT_BILLING_WEB_ENABLED`, `REVENUECAT_PROJECT_ID`, `REVENUECAT_EXTERNAL_APP_ID` are preview vars. The operator secret's value is in `.env.local` as `BILLING_OPERATIONS_SECRET_PREVIEW`.
 
 | Name | Where | Secret |
 | --- | --- | --- |
 | `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` | Worker secret (preview = sandbox, production = live), `.env.local` (sandbox) | yes |
 | `CASHFREE_WEBHOOK_SECRET` (if separate from the client secret) | Worker secret | yes |
-| `NUXT_PUBLIC_CASHFREE_MODE` (`sandbox`/`production`) | build var | no |
-| `CASHFREE_PLAN_*` ids per product and currency | Worker var | no |
 | `REVENUECAT_EXTERNAL_SECRET_API_KEY` | Worker secret, `.env.local` (present locally) | yes |
-| `REVENUECAT_EXTERNAL_APP_ID` (now `REVENUECAT_REST_API_IDENTIFIER` locally; rename) | Worker var | no |
+| `REVENUECAT_EXTERNAL_APP_ID` (`offline-review-11`) | Worker var | no |
 | Existing: `REVENUECAT_SECRET_KEY` (project v1/v2 read, delete, transfer), `REVENUECAT_PROJECT_ID`, `REVENUECAT_WEBHOOK_AUTH_SECRET`, `REVENUECAT_WEBHOOK_SECRET`, native public keys | Worker secret / build var | mixed |
 
 `REVENUECAT_EXTERNAL_PUBLIC_API_KEY` isn't needed: the web client never talks to RevenueCat.
