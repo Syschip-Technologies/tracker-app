@@ -55,7 +55,6 @@ const { commit } = useSettingsPersistence()
 const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
 const user = useSupabaseUser()
-const { isDemoMode, exitingDemo } = useDemoMode()
 const { signingOut } = useSignOut()
 const accountData = useAccountDataModal()
 const { isNative, isPreview, useMobileShell } = useMobileShellRuntime()
@@ -100,8 +99,8 @@ const updateTintSource = (value: unknown) => void commit(() => preferences.setJo
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
 const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
 const updateStoryProgressMode = (value: string | number) => void commit(() => preferences.setMobileStoryProgressMode(value as MobileStoryProgressMode))
-const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
-const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
+const email = computed(() => String(user.value?.email || ''))
+const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, 'Your profile'))
 const profileInitial = computed(() => profileName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
 const profileDraft = reactive({
   displayName: '',
@@ -152,7 +151,7 @@ onMounted(async () => {
 
 const allowProfileNavigation = () => {
   if (profileSaving.value) return false
-  if (signingOut.value || exitingDemo.value) return true
+  if (signingOut.value) return true
   if (!profileDirty.value || !import.meta.client) return true
   return window.confirm('Discard your unsaved account changes?')
 }
@@ -343,12 +342,11 @@ onBeforeUnmount(() => {
   <div class="mobile-settings-page flex min-h-0 flex-col">
     <MobileSettingsHeader :title="title" :back-to="backTo">
       <template #actions>
-        <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile()">Save</UButton>
+        <UButton v-if="section === 'profile'" color="primary" variant="ghost" class="min-h-11 font-bold" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile()">Save</UButton>
       </template>
     </MobileSettingsHeader>
     <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
       <div class="flex min-h-full flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
-      <SettingsSyncStatus :pending="preferences.pendingSync.value && !preferences.saving.value" />
 
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
@@ -389,7 +387,7 @@ onBeforeUnmount(() => {
           </MobileSettingsControlRow>
           <MobileSettingsControlRow v-if="journalCardUsesTint" title="Tint source" description="Choose which status group colors tinted days in Journal and the journal card on Today.">
             <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
-            <span v-else class="max-w-[145px] text-right text-[11px] leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
+            <span v-else class="max-w-[145px] text-right text-caption leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
@@ -402,7 +400,7 @@ onBeforeUnmount(() => {
           <div ref="statusListEl" class="mobile-group">
             <div v-for="series in statusSeriesOrder" :key="series.id" class="mobile-reorder-row flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0" :data-mobile-reorder-id="series.id" :data-dragging="statusReorder.activeId.value === series.id">
               <div class="shrink-0" aria-label="Reorder status group">
-                <button type="button" class="inline-flex min-h-11 w-7 touch-none items-center justify-center rounded-md text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${series.label} to reorder. Use the up and down arrow keys when focused.`" @pointerdown="statusReorder.start($event, series.id)" @keydown.up.prevent="statusReorder.move(series.id, -1)" @keydown.down.prevent="statusReorder.move(series.id, 1)">
+                <button type="button" data-reorder-handle class="inline-flex min-h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-[color:var(--mobile-ledger-muted)] active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${series.label} to reorder. Use the up and down arrow keys when focused.`" @pointerdown="statusReorder.start($event, series.id)" @keydown.up.prevent="statusReorder.move(series.id, -1)" @keydown.down.prevent="statusReorder.move(series.id, 1)">
                   <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
                 </button>
               </div>
@@ -413,7 +411,7 @@ onBeforeUnmount(() => {
                   <span class="mt-0.5 block text-xs text-muted">{{ series.options.length }} options</span>
                 </span>
               </UButton>
-              <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-trash-2" class="shrink-0" :aria-label="`Delete ${series.label}`" @click="statusSettings.requestGroupDelete(series.id)" />
+              <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--danger shrink-0" :aria-label="`Delete ${series.label}`" @click="statusSettings.requestGroupDelete(series.id)" />
             </div>
           </div>
           <div class="!mt-3 grid grid-cols-2 gap-2">
@@ -441,7 +439,7 @@ onBeforeUnmount(() => {
               Reset defaults
             </UButton>
           </div>
-          <UAlert v-if="statusSettings.error.value" color="error" variant="soft" :title="statusSettings.error.value" />
+          <MobileErrorState v-if="statusSettings.error.value" title="Status groups not saved" :message="statusSettings.error.value" />
         </section>
       </template>
 
@@ -472,7 +470,7 @@ onBeforeUnmount(() => {
 
       <template v-else-if="section === 'profile'">
         <div class="grid place-items-center gap-[9px] px-0 pb-0.5 pt-1 text-center">
-          <span class="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-[var(--ui-primary)] font-display text-[23px] font-extrabold text-[var(--ui-primary-foreground)] shadow-[0_8px_18px_-12px_color-mix(in_srgb,var(--ui-primary)_70%,transparent)]">{{ profileInitial }}</span>
+          <span class="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-[var(--ui-primary)] font-display text-2xl font-extrabold text-[var(--ui-primary-foreground)] shadow-[0_8px_18px_-12px_color-mix(in_srgb,var(--ui-primary)_70%,transparent)]">{{ profileInitial }}</span>
         </div>
         <MobileRowGroup label="Identity">
           <MobileSettingsField label="Display name" for-id="settings-display-name">
@@ -496,16 +494,16 @@ onBeforeUnmount(() => {
               <span class="text-sm text-muted">years</span>
             </div>
           </MobileSettingsField>
-          <MobileSettingsControlRow v-if="user && !isDemoMode" title="Email">
+          <MobileSettingsControlRow v-if="user" title="Email">
             <span class="min-w-0 break-all text-sm text-highlighted">{{ email }}</span>
           </MobileSettingsControlRow>
         </MobileRowGroup>
-        <MobileRowGroup v-if="!isDemoMode" label="Local time">
+        <MobileRowGroup label="Local time">
           <MobileSettingsControlRow title="Time zone">
             <ReminderTimeZoneControl />
           </MobileSettingsControlRow>
         </MobileRowGroup>
-        <UAlert v-if="profileError" color="error" variant="soft" :title="profileError" />
+        <MobileErrorState v-if="profileError" title="Profile not saved" :message="profileError" />
         <MobileRowGroup label="Your data">
           <MobileListRow title="Export data" icon="i-lucide-download" icon-style="plain" :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'export')" />
           <MobileListRow title="Delete account" icon="i-lucide-trash-2" icon-style="plain" destructive :disabled="profileSaving" @click="accountData.launch('mobile-settings', 'delete')" />
@@ -517,10 +515,9 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else-if="section === 'privacy'">
-        <MobileRowGroup v-if="!isDemoMode" label="Privacy">
+        <MobileRowGroup label="Privacy">
           <AnalyticsConsentControl mobile />
         </MobileRowGroup>
-        <p v-else class="text-sm text-muted">Privacy preferences are available when you sign in to your account.</p>
       </template>
 
       <template v-else-if="section === 'notifications'">

@@ -11,14 +11,25 @@ test('production build identity overrides a dev shell without inheriting server 
     NUXT_PUBLIC_APP_ENV: 'development', NUXT_PUBLIC_WEB_ORIGIN: 'http://localhost:3000',
     NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL: 'http://localhost:3101', NUXT_PUBLIC_APP_TARGET: 'capacitor',
     SUPABASE_SERVICE_ROLE_KEY: 'secret', CLOUDFLARE_API_TOKEN: 'secret', ACCOUNT_DELETION_HMAC_SECRET: 'secret',
-    NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY: 'secret', FCM_PRIVATE_KEY: 'secret', GH_TOKEN: 'secret' },
-  { vars: { NUXT_PUBLIC_APP_ENV: 'production', NUXT_PUBLIC_WEB_ORIGIN: 'https://allmydays.co', NUXT_STORY_LIFE_SETUP_ENABLED: 'false' } }, 'abc123');
+    NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY: 'secret', FCM_PRIVATE_KEY: 'secret', GH_TOKEN: 'secret',
+    RELEASE_BUILD_ENVIRONMENT: 'production' },
+  { vars: { NUXT_PUBLIC_APP_ENV: 'production', NUXT_PUBLIC_WEB_ORIGIN: 'https://allmydays.co', NUXT_STORY_LIFE_SETUP_ENABLED: 'false' } }, 'abc123', 'production');
   assert.equal(env.NUXT_PUBLIC_APP_ENV, 'production');
   assert.equal(env.NUXT_PUBLIC_APP_TARGET, 'web');
   assert.equal(env.NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL, 'https://allmydays.co');
   assert.equal(env.SENTRY_RELEASE, 'abc123');
   assert.equal(env.SUPABASE_URL, 'https://example.supabase.co');
   assert.ok(!Object.values(env).includes('secret'));
+});
+
+test('release builds refuse unconfirmed or unrecognized public build inputs', () => {
+  const config = { vars: { NUXT_PUBLIC_APP_ENV: 'production', NUXT_PUBLIC_WEB_ORIGIN: 'https://allmydays.co' } };
+  assert.throws(() => buildEnvironment({ NUXT_PUBLIC_POSTHOG_KEY: 'phc_preview' }, config, 'abc', 'production'), /RELEASE_BUILD_ENVIRONMENT/);
+  assert.throws(() => buildEnvironment({ NUXT_PUBLIC_POSTHOG_KEY: 'k', RELEASE_BUILD_ENVIRONMENT: 'preview' }, config, 'abc', 'production'), /RELEASE_BUILD_ENVIRONMENT/);
+  assert.throws(() => buildEnvironment({ NUXT_PUBLIC_STALE_FLAG: '1' }, config, 'abc', 'production'), /Unrecognized/);
+  const env = buildEnvironment({ NUXT_PUBLIC_POSTHOG_KEY: 'k', RELEASE_BUILD_ENVIRONMENT: 'production', NUXT_PUBLIC_APP_ENV: 'development' }, config, 'abc', 'production');
+  assert.equal(env.NUXT_PUBLIC_POSTHOG_KEY, 'k');
+  assert.equal(env.NUXT_PUBLIC_APP_ENV, 'production');
 });
 
 test('configuration permits intended rollout differences but rejects resource sharing and unsafe flags', () => {
@@ -32,6 +43,7 @@ test('configuration permits intended rollout differences but rejects resource sh
     p => { p.vars.ACCOUNT_DELETION_HMAC_SECRET = 'secret'; },
     p => { p.observability.logs.invocation_logs = true; },
     p => { p.ratelimits.pop(); },
+    p => { delete p.placement; },
   ]) {
     const changed = structuredClone(prod);
     mutate(changed);

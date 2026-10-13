@@ -771,7 +771,7 @@ test('foreground reporting records Today transitions and native resume without c
     useSupabaseUser: () => user,
     useRouter: () => ({ currentRoute: route, afterEach: (callback: () => void) => { navigate = callback; return () => {} } }),
     watch: (...args: any[]) => scope.run(() => (watch as any)(...args)),
-    isCapacitorNativeRuntime: () => true, Date: { now: () => clock },
+    isCapacitorNativeRuntime: () => true, detectBrowserTimeZone: () => 'Asia/Kolkata', Date: { now: () => clock },
     document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
     window: { addEventListener: (_name: string, callback: () => void) => { cleanup = callback } }
   }
@@ -779,14 +779,14 @@ test('foreground reporting records Today transitions and native resume without c
     new Function(...Object.keys(globals), transpile(source))(...Object.values(globals))
     exports.default({ hook: (_name: string, callback: () => Promise<void>) => { mounted = callback } })
     await mounted()
-    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true }])
+    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true, timezone: 'Asia/Kolkata' }])
     user.value = { id: 'a', refreshed: true }
     await nextTick()
     assert.equal(requests.length, 1)
     route.value = { path: '/app' }
     navigate()
     navigate()
-    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true }, { surface: 'today', nativeForeground: true }])
+    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true, timezone: 'Asia/Kolkata' }, { surface: 'today', nativeForeground: true, timezone: 'Asia/Kolkata' }])
     nativeState({ isActive: false })
     clock += 6 * 60_000
     navigate()
@@ -930,16 +930,15 @@ test('analytics consent fences account switches and keeps a failed revocation of
   assert.equal(await denial, false)
   assert.equal(h.consent.denialPending.value, true)
   const activationsBeforeRefresh = h.controlCalls.filter(call => call[0] === 'activate').length
+  // The next account read retries the queued denial before analytics can activate.
   const refresh = h.consent.refreshAccount(accountB)
   h.requests[4]!.resolve({ consent: { state: 'allowed', revision: 1, decidedAt: '', source: 'account' } })
-  await refresh
+  await flushRequests()
   assert.equal(h.consent.state.value, 'denied')
+  h.requests[5]!.resolve({ consent: { state: 'denied', revision: 2, decidedAt: '', source: 'account' } })
+  assert.equal(await refresh, true)
   assert.equal(h.controlCalls.filter(call => call[0] === 'activate').length, activationsBeforeRefresh)
   assert.equal(h.consent.error.value, null)
-
-  const retry = h.consent.setAccountConsent('denied')
-  h.requests[5]!.resolve({ consent: { state: 'denied', revision: 2, decidedAt: '', source: 'account' } })
-  assert.equal(await retry, true)
   assert.equal(h.storage.has(`all-my-days:analytics-account-denied:v1:${accountB}`), false)
   assert.equal(h.consent.denialPending.value, false)
   assert.equal(await h.consent.adoptAnonymousChoiceForSignup(), false)

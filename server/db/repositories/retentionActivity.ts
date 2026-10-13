@@ -47,13 +47,13 @@ async function retentionClock(userId: string) {
 
 export async function recordRetentionActivity(
   userId: string,
-  input: { actionKind?: RetentionActionKind; foreground?: boolean; nativeForeground?: boolean; todaySurface?: boolean; now?: Date },
+  input: { actionKind?: RetentionActionKind; foreground?: boolean; nativeForeground?: boolean; todaySurface?: boolean; deviceTimezone?: string; now?: Date },
   contentionAttempt = 0
 ): Promise<{ recorded: true; localDate: string } | { recorded: false; coalesced?: boolean }> {
   if (!input.actionKind && !input.foreground) return { recorded: false }
   const now = input.now ?? new Date()
   const nowText = now.toISOString()
-  await ensureReminderAccountSettings(userId)
+  await ensureReminderAccountSettings(userId, input.deviceTimezone)
   const { timezone, onboardingEligible } = await retentionClock(userId)
   const day = localDateKey(now, timezone)
   const existing = await getDb().select().from(retentionActivityState).where(eq(retentionActivityState.userId, userId)).get()

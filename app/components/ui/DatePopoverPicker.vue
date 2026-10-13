@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Typed drafts that are invalid or out of range are rejected and the value kept (commitDraft). Mousedown on the calendar button suppresses text-edit mode. The popover is z-120 so it shows above modals.
+  Calendar rendering lives in DateCalendarPanel: current-month future dates stay selectable unless a real max exists and are dimmed (quieter than current, clearer than adjacent-month); full month names in the month grid, abbreviated mobile trigger; fixed weeks and fixed mobile width so the open popover never changes size and flips side.
+-->
 <script setup lang="ts">
 type PickerSize = 'sm' | 'md'
 type PickerInputVariant = 'outline' | 'ghost'

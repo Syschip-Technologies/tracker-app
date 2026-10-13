@@ -1,3 +1,10 @@
+<!--
+  Invariants:
+  Shown only inside the signed-in app after account consent loads; never on auth screens. Choices: Accept / Deny / Not now.
+  Not now hides the prompt for the current sign-in (sessionStorage per user, cleared on sign-out in useAnalyticsConsent). The server counts deferrals and the third becomes Deny (server/db/repositories/analyticsConsent.ts + DB check); an uncertain Not now response is reconciled with the server before another increment.
+  While a device-local Deny is not yet saved to the account (denialPending) the prompt stays visible and Not now is disabled. Privacy settings can change a final decision.
+  Banner keeps full touch-safe labels and clears mobile tabs/safe areas (hidden on /app/settings/* like the tabs).
+-->
 <script setup lang="ts">
 const route = useRoute()
 const user = useSupabaseUser()
@@ -38,8 +45,8 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
     class="analytics-consent-banner fixed z-[400] flex flex-col overflow-y-auto border bg-muted shadow-lg"
     :class="[
       useMobileShell
-        ? 'gap-1.5 p-2.5 rounded-lg border-[var(--mobile-ledger-border)]'
-        : 'gap-3 p-4 rounded-lg border-default sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+        ? 'gap-1.5 p-2.5 rounded-card border-[var(--mobile-ledger-border)]'
+        : 'gap-3 p-4 rounded-card border-default sm:flex-row sm:items-center sm:justify-between sm:gap-4',
       { 'analytics-consent-banner-mobile': useMobileShell, 'analytics-consent-banner-tabs': hasBottomTabs }
     ]"
     aria-label="Optional analytics preference"

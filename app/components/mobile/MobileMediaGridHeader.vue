@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Section header for editable media grids: title plus Add. Add stays enabled at the limit (only its aria-label announces the limit); callers explain via a "Media limit reached" toast, so never disable it on atLimit.
+  Callers make it sticky (top-0) so Add stays available while a long gallery scrolls beneath, own the two-column grid inside the page/sheet scroll (no nested gallery scroller, no final Add tile), the quiet empty state, and two-axis reordering via useMobileListReorder.
+-->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
   title?: string

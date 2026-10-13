@@ -292,7 +292,7 @@ const openHabit = (habitId: string) => {
     <template #action>
       <NuxtLink
         :to="habitsDestination"
-        class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+        class="relative inline-flex size-10 items-center justify-center rounded-lg before:absolute before:-inset-0.5 text-[var(--mobile-today-accent)] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
         aria-label="View all habits"
         title="View all habits"
       >
@@ -306,7 +306,7 @@ const openHabit = (habitId: string) => {
           v-for="filter in filters"
           :key="filter.key"
           type="button"
-          class="mobile-today-filter-button flex min-h-12 min-w-0 items-center justify-center rounded-[7px] px-1 text-[9.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
+          class="mobile-today-filter-button flex min-h-12 min-w-0 items-center justify-center rounded-[7px] px-1 text-micro font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
           role="tab"
           :id="`mobile-today-habit-filter-${filter.key}`"
           :data-bucket="filter.key"
@@ -316,7 +316,7 @@ const openHabit = (habitId: string) => {
           @click="chooseFilter(filter)"
         >
           <span class="mobile-today-filter-button__stack flex w-full min-w-0 flex-col items-center">
-            <span class="w-full min-w-0 text-balance text-center text-[inherit] font-[inherit] uppercase leading-[1.05] tracking-[0.01em]">{{ filter.label }}</span>
+            <span class="w-full min-w-0 text-balance text-center text-[inherit] font-[inherit] leading-[1.05]">{{ filter.label }}</span>
             <span class="inline-flex w-full items-center justify-center text-center text-[inherit] font-[inherit] leading-none tabular-nums opacity-80">{{ displayCount(filter) }}</span>
           </span>
         </button>
@@ -358,7 +358,7 @@ const openHabit = (habitId: string) => {
           />
         </TransitionGroup>
 
-        <div v-if="!visibleItems.length" class="mobile-today-habits-empty-state flex min-h-[70px] items-center justify-center gap-2 text-[13px] text-[var(--mobile-ledger-muted)]">
+        <div v-if="!visibleItems.length" class="mobile-today-habits-empty-state flex min-h-[70px] items-center justify-center gap-2 text-sm text-[var(--mobile-ledger-muted)]">
           <UIcon name="i-lucide-circle-dashed" class="size-5" aria-hidden="true" />
           <span>No habits in {{ activeConfig.label.toLowerCase() }}.</span>
         </div>
@@ -373,18 +373,17 @@ const openHabit = (habitId: string) => {
       <div class="flex shrink-0 items-center gap-2">
         <AppButton
           size="xs"
-          class="h-8 px-3 text-xs font-semibold"
+          class="relative h-8 px-3 text-xs font-bold before:absolute before:-inset-1.5"
           @click="emit('addHabit')"
         >
-          Add Habit
+          Add habit
         </AppButton>
         <UButton
-          color="error"
-          variant="soft"
-          size="xs"
+          color="neutral"
+          variant="ghost"
           square
           icon="i-lucide-x"
-          class="mobile-icon-button mobile-icon-button--close shrink-0"
+          class="mobile-icon-button mobile-icon-button--plain shrink-0"
           aria-label="Dismiss habits prompt"
           @click="emit('dismissEmpty')"
         />

@@ -14,7 +14,11 @@ export default defineEventHandler(async (event) => {
     const dayDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDayDate) && requestedDayDate <= session.maxDayDate
       ? requestedDayDate
       : session.dayDate;
-    const items = await listMediaForDay(session.userId, dayDate);
+    const dayItems = await listMediaForDay(session.userId, dayDate);
+    // The phone may target any past day, but it only needs capacity. Media
+    // details stay limited to the day this short-lived capability was issued for,
+    // so a leaked QR link cannot browse the account's history.
+    const items = dayDate === session.dayDate ? dayItems : [];
 
     return {
       scope: session.scope,
@@ -22,7 +26,7 @@ export default defineEventHandler(async (event) => {
       mediaDayDate: dayDate,
       items,
       maxItems: MAX_DAY_MEDIA_ITEMS,
-      remainingItems: Math.max(0, MAX_DAY_MEDIA_ITEMS - items.length),
+      remainingItems: Math.max(0, MAX_DAY_MEDIA_ITEMS - dayItems.length),
       maxDayDate: session.maxDayDate,
       expiresAt: session.expiresAt,
       uploadPrefix: `users/${session.userId}/media`

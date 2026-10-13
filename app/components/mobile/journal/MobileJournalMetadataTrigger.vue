@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  One chip spec (the Today card's): 28px visible with a 44px touch target; density only picks the surface token (Today field vs ledger field).
+-->
 <script setup lang="ts">
 import type { JournalSwatch } from '~~/lib/domain/journal'
 import { journalDotStyle, journalSelectedStyle } from '~/utils/journalUi'
@@ -24,11 +28,9 @@ const selected = computed(() => Boolean(props.value && props.swatch))
   <button
     v-bind="$attrs"
     type="button"
-    class="inline-flex max-w-full min-w-0 items-center justify-center font-bold leading-none transition-[background-color,color,box-shadow]"
+    class="relative inline-flex min-h-7 max-w-full min-w-0 items-center justify-center gap-1 rounded-[7px] px-[9px] text-caption font-bold leading-none transition-[background-color,color,box-shadow] before:absolute before:inset-x-0 before:-inset-y-2 data-[active=true]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_13%,transparent)]"
     :class="[
-      props.density === 'compact'
-        ? 'min-h-7 gap-1 rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[10.5px] data-[active=true]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_13%,transparent)]'
-        : 'min-h-9 gap-1.5 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] shadow-none',
+      props.density === 'compact' ? 'bg-[var(--mobile-today-field)]' : 'bg-[color:var(--mobile-ledger-field)]',
       selected ? 'text-[color:var(--mobile-ledger-heading)]' : 'text-[color:var(--mobile-ledger-muted)]'
     ]"
     :style="selected && props.swatch ? journalSelectedStyle(props.swatch) : undefined"

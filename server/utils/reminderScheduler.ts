@@ -437,83 +437,90 @@ async function enqueueDueReminders(now: Date) {
       WHEN ${reminderSchedules.kind}='resurfacing' THEN 2
       ELSE 3 END`, asc(reminderSchedules.nextDueUtc))
     .limit(DUE_BATCH_LIMIT).all();
-  const result = { evaluated: 0, enqueued: 0, suppressed: 0, skipped: 0 };
+  const result = { evaluated: 0, enqueued: 0, suppressed: 0, skipped: 0, failed: 0 };
   const analyticsTasks: Promise<unknown>[] = [];
 
   for (let unit of groupDueSchedules(rows)) {
-    if (unit[0]!.kind === 'habit') {
-      const primary = unit[0]!;
-      // The global page may cut through an account's due minute. Load its whole
-      // group before enqueueing so the next tick cannot send a second half.
-      const minuteStart = `${primary.nextDueUtc.slice(0, 16)}:00.000Z`;
-      const minuteEnd = new Date(Date.parse(minuteStart) + 60_000).toISOString();
-      unit = await getDb().select().from(reminderSchedules).where(and(
-        eq(reminderSchedules.userId, primary.userId), eq(reminderSchedules.kind, 'habit'),
-        eq(reminderSchedules.enabled, 1), sql`${reminderSchedules.nextDueUtc} >= ${minuteStart}`,
-        sql`${reminderSchedules.nextDueUtc} < ${minuteEnd}`, lte(reminderSchedules.nextDueUtc, now.toISOString())
-      )).orderBy(asc(reminderSchedules.id)).limit(MAX_GROUPED_HABIT_REMINDERS).all();
-    }
-    if (!unit.length) continue;
-    if (result.evaluated + unit.length > DUE_BATCH_LIMIT + MAX_GROUPED_HABIT_REMINDERS) break;
-    result.evaluated += unit.length;
-    const dueMs = Math.min(...unit.map((schedule) => Date.parse(schedule.nextDueUtc)));
-    if (!Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS
-      || (unit[0]!.kind === 'habit'
-        && localDateKey(new Date(dueMs), unit[0]!.timezone) !== localDateKey(now, unit[0]!.timezone))) {
-      for (const schedule of unit) await advanceSchedule(schedule, now);
-      result.skipped += unit.length;
-      continue;
-    }
-    const eligibleSchedules: ScheduleRow[] = [];
-    let evaluation: Evaluation = { eligible: false, code: 'not_eligible' };
-    const consumedMembers = new Set<string>();
-    if (unit[0]!.kind === 'habit') {
-      const prior = await getDb().select({ payload: reminderDeliveryOutbox.payload, localDay: reminderDeliveryOutbox.localDay }).from(reminderDeliveryOutbox).where(and(
-        eq(reminderDeliveryOutbox.userId, unit[0]!.userId), eq(reminderDeliveryOutbox.kind, 'habit'),
-        inArray(reminderDeliveryOutbox.localDay, [...new Set(unit.map(row => localDateKey(now, row.timezone)))])
-      )).limit(1000).all();
-      for (const row of prior) {
-        try {
-          const payload = JSON.parse(row.payload) as ReminderOutboxPayload;
-          for (const member of payload.memberIdentities ?? []) consumedMembers.add(`${row.localDay}:${member}`);
-          for (const ref of payload.scheduleRefs ?? []) consumedMembers.add(`${row.localDay}:${ref.id}`);
-        } catch { /* Invalid prior payloads cannot invent member identities. */ }
+    // One failing unit must not stop the rest of the tick. It is not advanced, so a
+    // transient failure retries next minute; MAX_STALE_MS eventually skips a stuck one.
+    try {
+      if (unit[0]!.kind === 'habit') {
+        const primary = unit[0]!;
+        // The global page may cut through an account's due minute. Load its whole
+        // group before enqueueing so the next tick cannot send a second half.
+        const minuteStart = `${primary.nextDueUtc.slice(0, 16)}:00.000Z`;
+        const minuteEnd = new Date(Date.parse(minuteStart) + 60_000).toISOString();
+        unit = await getDb().select().from(reminderSchedules).where(and(
+          eq(reminderSchedules.userId, primary.userId), eq(reminderSchedules.kind, 'habit'),
+          eq(reminderSchedules.enabled, 1), sql`${reminderSchedules.nextDueUtc} >= ${minuteStart}`,
+          sql`${reminderSchedules.nextDueUtc} < ${minuteEnd}`, lte(reminderSchedules.nextDueUtc, now.toISOString())
+        )).orderBy(asc(reminderSchedules.id)).limit(MAX_GROUPED_HABIT_REMINDERS).all();
       }
-      if (prior.length === 1000) for (const row of unit) consumedMembers.add(`${localDateKey(now, row.timezone)}:${row.id}`);
-    }
-    const checks = unit[0]!.kind === 'habit'
-      ? await evaluateHabitGroup(unit, now).catch(() => unit.map((): Evaluation => ({ eligible: false, code: 'evaluation_unavailable' })))
-      : await Promise.all(unit.map(row => evaluateSchedule(row, now).catch((): Evaluation => ({ eligible: false, code: 'evaluation_unavailable' }))));
-    for (const [index, schedule] of unit.entries()) {
-      const date = localDateKey(now, schedule.timezone);
-      if (consumedMembers.has(`${date}:${schedule.id}`) || consumedMembers.has(`${date}:habit:${schedule.habitId}`)) continue;
-      const current = checks[index]!;
-      // Grouped reminders are one category occurrence, not 200 analytics jobs.
-      if (unit.length === 1) analyticsTasks.push(enqueueBillingAnalytics(schedule.userId, 'notification_eligibility',
-        `notification-eligibility:${schedule.id}:${schedule.revision}:${schedule.nextDueUtc}`, {
-          category: schedule.kind,
-          reason: current.eligible ? 'eligible' : current.code ?? 'not_eligible',
-          source_kind: current.sourceKind ?? undefined
+      if (!unit.length) continue;
+      if (result.evaluated + unit.length > DUE_BATCH_LIMIT + MAX_GROUPED_HABIT_REMINDERS) break;
+      result.evaluated += unit.length;
+      const dueMs = Math.min(...unit.map((schedule) => Date.parse(schedule.nextDueUtc)));
+      if (!Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS
+        || (unit[0]!.kind === 'habit'
+          && localDateKey(new Date(dueMs), unit[0]!.timezone) !== localDateKey(now, unit[0]!.timezone))) {
+        for (const schedule of unit) await advanceSchedule(schedule, now);
+        result.skipped += unit.length;
+        continue;
+      }
+      const eligibleSchedules: ScheduleRow[] = [];
+      let evaluation: Evaluation = { eligible: false, code: 'not_eligible' };
+      const consumedMembers = new Set<string>();
+      if (unit[0]!.kind === 'habit') {
+        const prior = await getDb().select({ payload: reminderDeliveryOutbox.payload, localDay: reminderDeliveryOutbox.localDay }).from(reminderDeliveryOutbox).where(and(
+          eq(reminderDeliveryOutbox.userId, unit[0]!.userId), eq(reminderDeliveryOutbox.kind, 'habit'),
+          inArray(reminderDeliveryOutbox.localDay, [...new Set(unit.map(row => localDateKey(now, row.timezone)))])
+        )).limit(1000).all();
+        for (const row of prior) {
+          try {
+            const payload = JSON.parse(row.payload) as ReminderOutboxPayload;
+            for (const member of payload.memberIdentities ?? []) consumedMembers.add(`${row.localDay}:${member}`);
+            for (const ref of payload.scheduleRefs ?? []) consumedMembers.add(`${row.localDay}:${ref.id}`);
+          } catch { /* Invalid prior payloads cannot invent member identities. */ }
+        }
+        if (prior.length === 1000) for (const row of unit) consumedMembers.add(`${localDateKey(now, row.timezone)}:${row.id}`);
+      }
+      const checks = unit[0]!.kind === 'habit'
+        ? await evaluateHabitGroup(unit, now).catch(() => unit.map((): Evaluation => ({ eligible: false, code: 'evaluation_unavailable' })))
+        : await Promise.all(unit.map(row => evaluateSchedule(row, now).catch((): Evaluation => ({ eligible: false, code: 'evaluation_unavailable' }))));
+      for (const [index, schedule] of unit.entries()) {
+        const date = localDateKey(now, schedule.timezone);
+        if (consumedMembers.has(`${date}:${schedule.id}`) || consumedMembers.has(`${date}:habit:${schedule.habitId}`)) continue;
+        const current = checks[index]!;
+        // Grouped reminders are one category occurrence, not 200 analytics jobs.
+        if (unit.length === 1) analyticsTasks.push(enqueueBillingAnalytics(schedule.userId, 'notification_eligibility',
+          `notification-eligibility:${schedule.id}:${schedule.revision}:${schedule.nextDueUtc}`, {
+            category: schedule.kind,
+            reason: current.eligible ? 'eligible' : current.code ?? 'not_eligible',
+            source_kind: current.sourceKind ?? undefined
+          }).catch(() => undefined));
+        if (current.eligible) {
+          eligibleSchedules.push(schedule);
+          evaluation = current;
+        }
+      }
+      if (unit.length > 1) analyticsTasks.push(enqueueBillingAnalytics(unit[0]!.userId, 'notification_eligibility',
+        `notification-eligibility-group:${unit[0]!.id}:${unit[0]!.revision}:${unit[0]!.nextDueUtc}`, {
+          category: unit[0]!.kind, reason: eligibleSchedules.length ? 'eligible' : 'not_eligible',
+          source_kind: evaluation.sourceKind ?? undefined
         }).catch(() => undefined));
-      if (current.eligible) {
-        eligibleSchedules.push(schedule);
-        evaluation = current;
+      if (!eligibleSchedules.length) {
+        for (const schedule of unit) await advanceSchedule(schedule, now);
+        result.suppressed += unit.length;
+        continue;
       }
-    }
-    if (unit.length > 1) analyticsTasks.push(enqueueBillingAnalytics(unit[0]!.userId, 'notification_eligibility',
-      `notification-eligibility-group:${unit[0]!.id}:${unit[0]!.revision}:${unit[0]!.nextDueUtc}`, {
-        category: unit[0]!.kind, reason: eligibleSchedules.length ? 'eligible' : 'not_eligible',
-        source_kind: evaluation.sourceKind ?? undefined
-      }).catch(() => undefined));
-    if (!eligibleSchedules.length) {
-      for (const schedule of unit) await advanceSchedule(schedule, now);
-      result.suppressed += unit.length;
-      continue;
-    }
-    if (await enqueueOccurrence(eligibleSchedules, unit, evaluation, now)) result.enqueued += 1;
-    else {
-      result.skipped += eligibleSchedules.length;
-      for (const schedule of unit) await advanceSchedule(schedule, now);
+      if (await enqueueOccurrence(eligibleSchedules, unit, evaluation, now)) result.enqueued += 1;
+      else {
+        result.skipped += eligibleSchedules.length;
+        for (const schedule of unit) await advanceSchedule(schedule, now);
+      }
+    } catch {
+      result.failed += 1;
+      console.error('[reminders] enqueue_unit_failed', { code: 'unit_failed' });
     }
   }
   await Promise.allSettled(analyticsTasks);
@@ -979,6 +986,7 @@ export async function evaluateAndDispatchReminders(_event?: H3Event, clock = new
     evaluated: enqueue.evaluated + reactivation.evaluated,
     enqueued: enqueue.enqueued + reactivation.enqueued,
     ...dispatch,
+    failed: enqueue.failed + dispatch.failed,
     suppressed: enqueue.suppressed + reactivation.suppressed + dispatch.suppressed
   };
 }

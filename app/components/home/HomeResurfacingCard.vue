@@ -140,9 +140,9 @@ const bodySectionLabelOrnamentClass = 'home-resurfacing-section-ornament inline-
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
 const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
 const photoResurfacingTextSectionClass = 'space-y-2.5 text-center';
-const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed text-toned';
+const resurfacingBodyTextClass = 'line-clamp-4 text-base leading-relaxed text-default';
 const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
-const storyDescriptionClass = 'line-clamp-3 text-sm leading-relaxed text-toned';
+const storyDescriptionClass = 'line-clamp-3 text-sm leading-relaxed text-default';
 const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 const photoFrameClass = computed(() => [
   'home-resurfacing-media-frame relative overflow-hidden rounded-t-sm border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
@@ -320,7 +320,7 @@ async function downloadCardImage() {
   >
     <ExampleGuide
       v-if="example"
-      label="Example From Your Journey card"
+      label="Example from your journey card"
       description="As you add journal, My Story, and habit entries, this space brings back meaningful memories and achievements."
       placement="attached-header"
       prominent
@@ -331,8 +331,8 @@ async function downloadCardImage() {
 
     <UCard
       :ui="{
-        root: `home-dashboard-card group overflow-hidden ${example ? 'rounded-t-none rounded-b-md' : 'rounded-md'} border border-transparent ring-0 shadow-none`,
-        header: 'relative px-5 py-4 sm:px-6',
+        root: `home-dashboard-card group overflow-hidden ${example ? 'rounded-t-none rounded-b-card' : 'rounded-card'} border border-transparent ring-0 shadow-none`,
+        header: 'relative px-5 py-3.5 sm:px-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
       data-resurface-export-root="true"
@@ -340,9 +340,9 @@ async function downloadCardImage() {
       <template #header>
         <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5">
           <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
-            <UIcon name="i-ion-footsteps" class="pointer-events-none size-5 shrink-0 text-default" />
-            <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
-              From Your Journey
+            <UIcon name="i-ion-footsteps" class="pointer-events-none size-4 shrink-0 text-default" />
+            <h2 class="min-w-0 text-xs font-semibold uppercase tracking-eyebrow text-default">
+              From your journey
             </h2>
             <div class="flex shrink-0 items-center gap-1">
               <UTooltip text="Download card" :content="{ side: 'bottom' }">
@@ -355,7 +355,7 @@ async function downloadCardImage() {
                   class="rounded-full !p-0.5"
                   :class="exportingCard ? 'animate-spin' : ''"
                   :disabled="exportingCard"
-                  aria-label="Download From Your Journey card"
+                  aria-label="Download from your journey card"
                   data-export-ignore="true"
                   @click="downloadCardImage"
                 />
@@ -381,8 +381,8 @@ async function downloadCardImage() {
           </div>
           <div class="col-start-2 row-start-1 flex items-center justify-end gap-2">
             <div class="grid grid-rows-2 items-center justify-items-end gap-0 text-right">
-              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ example ? `From ${card.badge}` : card.badge }}</span>
-              <span class="self-center text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
+              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-muted">{{ example ? `From ${card.badge}` : card.badge }}</span>
+              <span class="self-center font-display text-base font-semibold leading-[1.08] text-highlighted">{{ shortDateLabel }}</span>
             </div>
             <UTooltip :text="sourceActionLabel" :content="{ side: 'bottom' }">
               <UButton
@@ -532,7 +532,7 @@ async function downloadCardImage() {
 
             <div v-if="habitAchievementMessage" class="-mx-5 w-auto pt-2 sm:-mx-6">
               <div class="home-resurfacing-habit-message w-full px-5 py-3.5 sm:px-6">
-                <p class="text-center text-base italic leading-relaxed text-toned [text-wrap:pretty]">
+                <p class="text-center text-base italic leading-relaxed text-default [text-wrap:pretty]">
                   {{ habitAchievementMessage }}
                 </p>
               </div>
@@ -636,7 +636,7 @@ async function downloadCardImage() {
           <div :class="resurfacingTextSectionClass">
             <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ captionHeadline }}</h3>
             <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
-            <p class="text-sm text-toned">{{ metaLine }}</p>
+            <p class="text-sm text-muted">{{ metaLine }}</p>
             <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
           </div>
         </div>
@@ -658,7 +658,7 @@ async function downloadCardImage() {
     <UModal
       v-model:open="neverResurfaceConfirmOpen"
       title="Never show this memory again?"
-      description="This journal day or My Story item will remain in your archive, but it will no longer appear in From Your Journey."
+      description="This journal day or My Story item will remain in your archive, but it will no longer appear in From your journey."
       :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-md' }"
     >
       <template #footer>

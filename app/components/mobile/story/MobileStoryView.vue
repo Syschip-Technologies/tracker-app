@@ -24,6 +24,8 @@ const props = withDefaults(defineProps<{
   progressMode?: MobileStoryProgressMode
   cardAccentMode?: StoryCardAccentMode
   lifeSetupAvailable?: boolean
+  // Invitation card only: respects "Not now"; the Add sheet keeps using lifeSetupAvailable.
+  invitationLifeSetupAvailable?: boolean
   lifeSetupResume?: boolean
   showLifeSetupInvitation?: boolean
   developmentResetAvailable?: boolean
@@ -46,6 +48,7 @@ const props = withDefaults(defineProps<{
   progressMode: 'none',
   cardAccentMode: 'tint',
   lifeSetupAvailable: false,
+  invitationLifeSetupAvailable: false,
   lifeSetupResume: false,
   showLifeSetupInvitation: false,
   developmentResetAvailable: false,
@@ -406,7 +409,7 @@ onBeforeUnmount(() => {
             aria-label="Open Life Arc"
             :aria-expanded="lifeArcOpen"
           >
-            <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+            <h1 class="mobile-header-title mobile-root-title min-w-0 truncate">My Story</h1>
             <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)] transition-colors group-active:text-[color:var(--mobile-ledger-header-text)]" aria-hidden="true" />
           </button>
         </MobileStoryLifeArc>
@@ -415,7 +418,7 @@ onBeforeUnmount(() => {
           type="button"
           class="group flex min-w-0 items-center gap-0.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
-          <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+          <h1 class="mobile-header-title mobile-root-title min-w-0 truncate">My Story</h1>
         </button>
       </template>
     </MobileStoryHeader>
@@ -423,14 +426,14 @@ onBeforeUnmount(() => {
     <div v-if="loading" class="mobile-page flex-1 space-y-2.5 py-4" aria-label="Loading My Story">
       <div v-for="index in 5" :key="index" class="grid grid-cols-[52px_minmax(0,1fr)]">
         <div class="relative"><USkeleton class="app-skeleton absolute left-5 top-5 size-2.5 rounded-full" /></div>
-        <USkeleton class="app-skeleton h-[68px] w-full rounded-[var(--mobile-surface-radius)]" />
+        <USkeleton class="app-skeleton h-[68px] w-full rounded-card" />
       </div>
     </div>
 
     <div v-else-if="error" class="mobile-page flex flex-1 items-center py-8">
       <div class="mx-auto w-full max-w-md space-y-4">
-        <UAlert color="error" variant="soft" title="Could not load My Story" :description="error" />
-        <div class="flex justify-center"><UButton color="primary" variant="solid" label="Try again" icon="i-lucide-refresh-cw" class="min-h-11 rounded-full px-6" @click="() => { void retry() }" /></div>
+        <MobileErrorState title="Could not load My Story" :message="error" />
+        <div class="flex justify-center"><UButton color="primary" variant="solid" label="Try again" icon="i-lucide-refresh-cw" class="min-h-11 rounded-full px-6 font-bold" @click="() => { void retry() }" /></div>
       </div>
     </div>
 
@@ -438,7 +441,7 @@ onBeforeUnmount(() => {
       <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && headerProgress != null ? 'pt-3' : ''">
         <div v-if="showLifeSetupInvitation" class="px-[var(--mobile-page-x)] pt-3">
           <StoryInitialSetup
-            :life-setup-available="lifeSetupAvailable"
+            :life-setup-available="invitationLifeSetupAvailable"
             :life-setup-resume="lifeSetupResume"
             :example-visible="example"
             :complete="completeInitialSetup"
@@ -451,11 +454,10 @@ onBeforeUnmount(() => {
           aria-hidden="true"
         />
         <MobileStoryTimeline v-if="hasStoryItems && rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="timelineBirthDate" :today-date="today" :show-birth-marker="!!birthDate" :example="example" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" @create="openEditor($event)" @dismiss-example="emit('dismissExample')" />
-        <div v-else-if="!showLifeSetupInvitation" class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center py-10 text-center">
-          <span class="grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-waypoints" class="size-6" /></span>
-          <h2 class="mt-4 text-balance font-display text-xl font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
-          <p class="mt-2 max-w-xs text-pretty text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Add a memory from one day or a phase that spans part of your life.</p>
-          <UButton color="primary" variant="solid" class="mt-5 min-h-11 rounded-full px-6" label="Add to My Story" icon="i-lucide-plus" @click="addSheetOpen = true" />
+        <div v-else-if="!showLifeSetupInvitation" class="mobile-page flex min-h-[55dvh] flex-col justify-center py-10">
+          <MobileEmptyState icon="i-lucide-waypoints" title="Your story starts here" description="Add a memory from one day or a phase that spans part of your life.">
+            <UButton color="primary" variant="solid" class="min-h-11 rounded-full px-6 font-bold" label="Add to My Story" icon="i-lucide-plus" @click="addSheetOpen = true" />
+          </MobileEmptyState>
         </div>
         <div v-if="canLoadMore" ref="loadSentinel" class="flex justify-center pb-24 pt-2">
           <UButton color="neutral" variant="soft" icon="i-lucide-chevron-down" label="Load more" class="rounded-full" @click="visibleRows += 100" />
@@ -470,7 +472,6 @@ onBeforeUnmount(() => {
       title="Add to My Story"
       header-tone="ledger"
       body-tone="page"
-      center-title
       :avoid-tab-bar="false"
       roomy-bottom
     >
@@ -480,7 +481,7 @@ onBeforeUnmount(() => {
         color="neutral"
         variant="soft"
         icon="i-lucide-sparkles"
-        class="mt-2 min-h-11 justify-center rounded-md"
+        class="mt-2 min-h-11 justify-center rounded-full font-bold"
         :loading="openingLifeSetup"
         :disabled="openingLifeSetup"
         @click="openLifeSetupFromSheet"
@@ -488,12 +489,12 @@ onBeforeUnmount(() => {
         {{ lifeSetupResume ? 'Continue Life Setup' : 'Life Setup' }}
       </UButton>
       <div
-        class="mt-2 grid min-h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
+        class="mt-2 grid min-h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
       >
         <button
           type="button"
           class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-2 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-          aria-label="Add Memory"
+          aria-label="Add memory"
           @click="openEditor('memory')"
         >
           <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
@@ -502,13 +503,13 @@ onBeforeUnmount(() => {
             </span>
             <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Memory</span>
           </span>
-          <span class="block w-full line-clamp-2 text-balance text-center text-[11px] leading-snug text-[color:var(--mobile-ledger-muted)]">A meaningful event</span>
+          <span class="block w-full line-clamp-2 text-balance text-center text-caption text-[color:var(--mobile-ledger-muted)]">A meaningful event</span>
         </button>
 
         <button
           type="button"
           class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-2 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-          aria-label="Add Phase"
+          aria-label="Add phase"
           @click="openEditor('phase')"
         >
           <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
@@ -517,7 +518,7 @@ onBeforeUnmount(() => {
             </span>
             <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Phase</span>
           </span>
-          <span class="block w-full line-clamp-2 text-balance text-center text-[11px] leading-snug text-[color:var(--mobile-ledger-muted)]">A chapter of my life</span>
+          <span class="block w-full line-clamp-2 text-balance text-center text-caption text-[color:var(--mobile-ledger-muted)]">A chapter of my life</span>
         </button>
       </div>
       <UButton
@@ -526,7 +527,7 @@ onBeforeUnmount(() => {
         color="error"
         variant="ghost"
         icon="i-lucide-trash-2"
-        class="mt-2 min-h-11 justify-center rounded-md"
+        class="mt-2 min-h-11 justify-center rounded-full font-bold"
         @click="resetStoryDevelopment"
       >
         Reset My Story test data

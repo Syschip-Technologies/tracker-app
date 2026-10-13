@@ -32,12 +32,12 @@ function reset() {
 
 <template>
   <section
-    class="space-y-3 rounded-lg px-3 py-2.5"
+    class="space-y-3 rounded-card px-3 py-2.5"
     :class="mobile
       ? 'bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-text)]'
       : 'bg-elevated text-default'"
   >
-    <label class="flex min-h-7 items-center justify-between gap-4 text-sm font-semibold">
+    <label class="flex min-h-7 items-center justify-between gap-4 text-sm" :class="mobile ? 'font-semibold' : 'font-medium text-highlighted'">
       <span>Include notes</span>
       <USwitch v-model="enabled" color="primary" aria-label="Include notes" />
     </label>

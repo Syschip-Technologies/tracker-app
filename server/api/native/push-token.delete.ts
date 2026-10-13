@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { revokePushDeviceToken } from '~~/server/db/repositories/pushDeviceTokens';
 import { requireUserId } from '~~/server/utils/auth';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const bodySchema = z.object({
   deviceId: z.string().min(8).max(128).nullable().optional(),
@@ -8,8 +9,8 @@ const bodySchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
-  const body = bodySchema.parse(await readBody(event));
+  const userId = await requireUserId(event);
+  const body = bodySchema.parse(await readBoundedJsonBody(event, 8 * 1024, 'Request is too large'));
   const result = await revokePushDeviceToken(userId, body);
   return {
     ok: true,

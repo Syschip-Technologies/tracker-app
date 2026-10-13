@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Header controls match MobileFullscreenSurface: a back chevron goes in #leading and then no close X renders; otherwise the close X (#close, error soft pill) sits on the right. #done replaces the whole right side. No placeholder spans.
+-->
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
@@ -28,7 +32,7 @@ const accessibleDescription = computed(() => props.description || 'Full screen m
 const modalUi = computed(() => ({
   overlay: props.layer === 'raised' ? 'z-[60]' : undefined,
   content: [
-    '!fixed !inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none',
+    '!fixed !inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--mobile-ledger-page)] p-0 sm:rounded-none',
     props.layer === 'raised' ? 'z-[70]' : undefined
   ]
 }))
@@ -58,26 +62,26 @@ useFullscreenViewportLock(open)
         <slot name="header">
           <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :tone="props.headerTone">
             <template #leading>
-              <slot name="close">
-                <UButton
-                  color="error"
-                  variant="soft"
-                  square
-                  icon="i-lucide-x"
-                  class="mobile-icon-button mobile-icon-button--close"
-                  aria-label="Close"
-                  @click="open = false"
-                />
-              </slot>
+              <slot name="leading" />
             </template>
             <template #actions>
               <slot name="done">
-                <UButton color="primary" variant="ghost" label="Done" class="min-h-11 min-w-11 font-bold" @click="open = false" />
+                <slot v-if="!$slots.leading" name="close">
+                  <UButton
+                    color="error"
+                    variant="soft"
+                    square
+                    icon="i-lucide-x"
+                    class="mobile-icon-button mobile-icon-button--close"
+                    aria-label="Close"
+                    @click="open = false"
+                  />
+                </slot>
               </slot>
             </template>
           </MobileFullscreenHeader>
         </slot>
-        <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-3.5">
+        <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)]">
           <MobileSavingState :state="props.saveState" inline />
         </div>
         <div class="flex w-full min-h-0 min-w-0 max-w-full flex-1 flex-col">
@@ -93,7 +97,7 @@ useFullscreenViewportLock(open)
             </div>
           </div>
         </div>
-        <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer w-full min-w-0 max-w-full shrink-0 px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
+        <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer w-full min-w-0 max-w-full shrink-0 px-[var(--mobile-page-x)] py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
           <slot name="footer" />
         </div>
       </div>

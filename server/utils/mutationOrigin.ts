@@ -4,7 +4,6 @@ import { useRuntimeConfig } from '#imports';
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const NATIVE_ORIGINS = new Set([
   'capacitor://localhost',
-  'http://localhost',
   'https://localhost'
 ]);
 
@@ -79,7 +78,7 @@ export function assertTrustedMutationOrigin(event: H3Event) {
   throw createError({ statusCode: 403, statusMessage: 'Untrusted request origin' });
 }
 
-/** Public auth/demo mutations have no bearer identity yet, but native clients
+/** Public auth mutations have no bearer identity yet, but native clients
  * still need the same exact origin allowlist used by CORS. */
 export function assertTrustedPublicMutationOrigin(event: H3Event) {
   const method = String(event.node.req.method || 'GET').toUpperCase();

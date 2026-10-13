@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Shared progress primitive for journal, memory, phase and phone-upload (pages/u/[token].vue) media flows. Callers place it as a compact centered surface inside the media workspace below its header, never in an item's details or writing area.
+  Animated dashed icon (stops under reduced motion), a determinate bar capped at 99% until confirmed complete, and a completed/total counter for multi-item uploads. This component does not enforce monotonic progress: producers must never report a lower value within a batch (useStoryMediaUpload, JournalModal).
+  Feature owners may add per-file recovery details beneath it.
+-->
 <script setup lang="ts">
 import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 
@@ -85,6 +91,6 @@ const statusIcon = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .media-upload-progress-spinner { animation: none; }
+  .media-upload-progress-spinner { animation: none !important; }
 }
 </style>

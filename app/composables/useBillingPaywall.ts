@@ -1,9 +1,14 @@
+/**
+ * Invariants:
+ * Expanding actions are admitted at their entry point; callers (story.vue, AddHabitModal, ...) keep the user's draft when a concurrent server-side quota check rejects the save.
+ * Everything is dismissed when the user or route changes; admit/retry/upgrade re-check owner and path after each await. A failed status fetch goes to 'unavailable' with retry. completeUpgrade re-checks the quota even after becoming Pro.
+ * One contextual limit surface with a clear Free alternative comes first (LimitReachedModal: centered, mobile body scrolls on short screens); Pro details follow (PaywallModal, fullscreen on mobile). Finish one surface's exit before opening the next.
+ */
 import { computed, watch } from 'vue';
 import { billingMutationProblem, type BillingMutationProblem } from '~~/lib/domain/billingErrors';
 import type { BillingStatusResponse, QuotaResource } from '~~/lib/domain/billing';
 
-export type LimitAction = 'create_habit' | 'restore_habit' | 'story_item' | 'guided_story'
-  | 'media' | 'reminder_account' | 'reminder_habit' | 'advanced_reminder';
+export type LimitAction = 'create_habit' | 'restore_habit' | 'story_item' | 'guided_story' | 'media';
 
 export type LimitContext = {
   resource: QuotaResource;
@@ -39,26 +44,17 @@ type LimitRuntime = {
   watching?: boolean;
 };
 
-function usageFor(status: BillingStatusResponse, resource: QuotaResource, action: LimitAction) {
+function usageFor(status: BillingStatusResponse, resource: QuotaResource) {
   const usage = status.usage;
   if (resource === 'active_habits') return { used: usage.activeHabits.used, limit: usage.activeHabits.limit };
   if (resource === 'story_items') return { used: usage.storyItems.used, limit: usage.storyItems.limit };
-  if (resource === 'storage_bytes') return { used: usage.storageBytes.totalChargedBytes, limit: usage.storageBytes.limitBytes };
-  if (action === 'reminder_habit') return {
-    used: usage.reminderSchedules.habitSchedulesUsed,
-    limit: usage.reminderSchedules.habitSchedulesLimit
-  };
-  return {
-    used: usage.reminderSchedules.accountSchedulesUsed,
-    limit: usage.reminderSchedules.accountSchedulesLimit
-  };
+  return { used: usage.storageBytes.totalChargedBytes, limit: usage.storageBytes.limitBytes };
 }
 
 function defaultAction(resource: QuotaResource): LimitAction {
   if (resource === 'active_habits') return 'create_habit';
   if (resource === 'story_items') return 'story_item';
-  if (resource === 'storage_bytes') return 'media';
-  return 'reminder_account';
+  return 'media';
 }
 
 export function useBillingPaywall() {
@@ -102,7 +98,7 @@ export function useBillingPaywall() {
 
   function present(request: LimitRequest, billingStatus: BillingStatusResponse, numbers?: Partial<LimitContext>, show = true) {
     runtime.handoff = undefined;
-    const values = usageFor(billingStatus, request.resource, request.action);
+    const values = usageFor(billingStatus, request.resource);
     runtime.ownerId = currentUserId();
     runtime.onFree = request.onFree;
     runtime.onUnlocked = request.onUnlocked;
@@ -139,7 +135,7 @@ export function useBillingPaywall() {
       return false;
     }
     if (currentUserId() !== owner || route.path !== originPath) return false;
-    const { used, limit } = usageFor(latest, request.resource, request.action);
+    const { used, limit } = usageFor(latest, request.resource);
     const constrained = (request.requiresPro && !latest.isPro)
       || (latest.quotaEnforcementEnabled && used + (request.requestedDelta ?? 1) > limit);
     if (!constrained) return true;
@@ -151,7 +147,7 @@ export function useBillingPaywall() {
   // Mutation admission still fetches fresh status and the server enforces the quota.
   function showKnownLimit(request: LimitRequest): boolean {
     if (isPresenting() || !currentUserId() || !status.value?.quotaEnforcementEnabled) return false;
-    const { used, limit } = usageFor(status.value, request.resource, request.action);
+    const { used, limit } = usageFor(status.value, request.resource);
     if (used + (request.requestedDelta ?? 1) <= limit) return false;
     present(request, status.value);
     return true;
@@ -215,6 +211,17 @@ export function useBillingPaywall() {
     };
   }
 
+  /** Settings → Plan entry: open Pro details directly, with no limit context (trigger 'settings').
+   * `showDetails` is only the limit modal's hand-off and does nothing without an open limit. */
+  function showPlanDetails() {
+    const owner = currentUserId();
+    if (isPresenting() || !owner) return;
+    dismiss();
+    runtime.ownerId = owner;
+    runtime.routePath = route.path;
+    stage.value = 'details';
+  }
+
   function showDetails() {
     if (stage.value !== 'limit' || !context.value) return;
     runtime.handoff = { from: 'limit', to: 'details', ownerId: currentUserId(), routePath: route.path };
@@ -260,7 +267,7 @@ export function useBillingPaywall() {
     if (owner !== currentUserId() || originPath !== route.path) { dismiss(); return; }
     if (!latest.isPro) { returnToUnavailable(); return; }
     if (request) {
-      const { used, limit } = usageFor(latest, request.resource, request.action);
+      const { used, limit } = usageFor(latest, request.resource);
       if (latest.quotaEnforcementEnabled && used + (request.requestedDelta ?? 1) > limit) {
         present(request, latest, undefined, false);
         returnToLimit();
@@ -272,6 +279,6 @@ export function useBillingPaywall() {
     runtime.handoff = { from: 'details', to: 'unlocked', ownerId: owner, routePath, action: continuation };
   }
 
-  return { open, reason, stage, context, admit, showKnownLimit, isPresenting, handleMutationError, showDetails, returnToLimit,
+  return { open, reason, stage, context, admit, showKnownLimit, isPresenting, handleMutationError, showDetails, showPlanDetails, returnToLimit,
     useFreeOption, afterLeave, completeUpgrade, dismiss, retry };
 }

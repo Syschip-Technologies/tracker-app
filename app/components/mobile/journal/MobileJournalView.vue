@@ -1,3 +1,10 @@
+<!--
+  Invariants:
+  Month chevrons disclose only the summary card, never the calendar. Current month open by default, historical closed; per-user/device overrides stored only when they differ (useMobileJournalMonthDisclosure). List and calendar keep separate session-only cursors and a new session starts at the current period (useMobileJournalBrowseScope).
+  While the entry is a drawer, a capture-phase click outside any [data-journal-day] closes it and is swallowed.
+  The period label opens the shared date picker starting at the current month's first day (list) or today / 1 Jan of the visible year (calendar).
+  Row media (MobileJournalDayRow): ratio >= 1.35 fills the pane with a caption, else a narrow right tile flush to the edges; status dots sit before the date pill.
+-->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'
@@ -163,6 +170,7 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
 <template>
   <div class="min-h-full bg-[color:var(--mobile-ledger-page)] pb-5" @click.capture="handlePageClick">
     <MobileJournalHeader
+      :loading="!props.ready"
       :label="props.periodLabel"
       :view="props.view"
       :sort-order="props.sortOrder"
@@ -179,12 +187,12 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
     />
 
     <div v-if="!props.ready" class="space-y-3 px-[var(--mobile-page-x)] py-4">
-      <USkeleton class="h-44 rounded-md" />
-      <USkeleton v-for="index in 4" :key="index" class="h-20 rounded-md" />
+      <USkeleton class="h-44 rounded-card" />
+      <USkeleton v-for="index in 4" :key="index" class="h-20 rounded-card" />
     </div>
 
     <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading || !monthDisclosureReady">
-      <div v-if="props.exampleEntry && props.view === 'list' && props.currentMonth?.key === props.exampleEntry.date.slice(0, 7)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+      <div v-if="props.exampleEntry && props.view === 'list' && props.currentMonth?.key === props.exampleEntry.date.slice(0, 7)" class="mb-4 overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
         <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" placement="internal-header" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
         <MobileJournalDayRow
           :date-key="props.exampleEntry.date"
@@ -196,7 +204,7 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
           @open="emit('openExample')"
         />
       </div>
-      <div v-if="props.exampleEntry && props.view === 'calendar' && props.calendarMonths.some(month => month.isCurrent)" class="mb-4 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+      <div v-if="props.exampleEntry && props.view === 'calendar' && props.calendarMonths.some(month => month.isCurrent)" class="mb-4 overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
         <MobileExampleGuide label="Example journal entry" description="Open it to explore media and long-form writing." action-label="Write today" placement="internal-header" dismissible @create="emit('createEntry')" @dismiss="emit('dismissExample')" />
         <button
           type="button"
@@ -233,21 +241,21 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
       <div v-if="props.periodLoading || (props.view === 'calendar' && !monthDisclosureReady)" class="space-y-4" role="status" aria-live="polite">
         <span class="sr-only">Loading {{ props.periodLabel }}</span>
         <template v-if="props.view === 'calendar'">
-          <div v-for="index in 2" :key="index" class="space-y-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]">
+          <div v-for="index in 2" :key="index" class="space-y-3 rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]">
             <USkeleton class="mx-auto h-5 w-24" />
             <USkeleton class="h-40 w-full rounded-md" />
           </div>
         </template>
         <template v-else>
-          <USkeleton class="h-24 w-full rounded-md" />
-          <USkeleton v-for="index in 4" :key="index" class="h-20 w-full rounded-md" />
+          <USkeleton class="h-24 w-full rounded-card" />
+          <USkeleton v-for="index in 4" :key="index" class="h-20 w-full rounded-card" />
         </template>
       </div>
 
       <template v-else-if="props.view === 'list'">
         <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
         <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
-          <div v-for="week in weekGroups" :key="week.key" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+          <div v-for="week in weekGroups" :key="week.key" class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
             <div v-if="isCompactWeek(week.days)" class="grid grid-cols-7 items-stretch">
               <template v-for="(day, slotIndex) in week.slots" :key="day?.dateKey || `slot-${slotIndex}`">
                 <MobileJournalDayRow

@@ -18,7 +18,7 @@ const BodySchema = z.discriminatedUnion('mode', [
 ])
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false })
+  const userId = await requireUserId(event)
   const body = BodySchema.parse(await readBoundedJsonBody(event, 4096, 'Analytics session request is too large'))
   const verifiedSignupAt = await getVerifiedAccountCreatedAt(event, userId)
   if (body.mode === 'session') {

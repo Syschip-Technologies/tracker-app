@@ -11,7 +11,7 @@
   "assets": { "directory": ".output/public" },
   "observability": {
     "enabled": true,
-    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false },
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
     "traces": { "enabled": false }
   },
   "vars": {
@@ -20,6 +20,11 @@
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
     "NUXT_PUBLIC_SENTRY_DSN": "",
     "NUXT_BILLING_ENVIRONMENT": "staging",
+    // Web billing (T0041): Cashfree sandbox + RevenueCat External Purchases. IDs are not secret.
+    "NUXT_BILLING_ENABLED": "true",
+    "NUXT_BILLING_WEB_ENABLED": "true",
+    "REVENUECAT_PROJECT_ID": "offline-review-12",
+    "REVENUECAT_EXTERNAL_APP_ID": "offline-review-11",
     "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
     "NUXT_REMINDERS_ENABLED": "true",
     "FCM_PROJECT_ID": "offline-review-3",
@@ -28,8 +33,15 @@
     "NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED": "true",
     "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false",
     "NUXT_STORY_LIFE_SETUP_ENABLED": "true",
-    "NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED": "true"
+    "NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED": "true",
+    "NUXT_EMAIL_ENABLED": "true",
+    "EMAIL_FROM_AUTH": "All My Days Preview <no-reply@notify.allmydays.co>",
+    "EMAIL_FROM_BILLING": "All My Days Preview <billing@notify.allmydays.co>",
+    "EMAIL_REPLY_TO": "operator-10@example.invalid"
   },
+
+  // Cloudflare Email Service (T0042). The sending domain must be onboarded before deploy.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@notify.allmydays.co", "billing@notify.allmydays.co"] }],
 
   "ratelimits": [
     { "name": "RATE_LIMIT_PUBLIC", "namespace_id": "2001", "simple": { "limit": 12, "period": 60 } },
@@ -37,13 +49,16 @@
     { "name": "RATE_LIMIT_ACCOUNT", "namespace_id": "2003", "simple": { "limit": 12, "period": 60 } },
     { "name": "RATE_LIMIT_UPLOAD", "namespace_id": "2004", "simple": { "limit": 600, "period": 60 } },
     { "name": "RATE_LIMIT_QR_INVALID", "namespace_id": "2005", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RATE_LIMIT_SENTRY", "namespace_id": "2006", "simple": { "limit": 60, "period": 60 } }
+    { "name": "RATE_LIMIT_SENTRY", "namespace_id": "2006", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RATE_LIMIT_SEARCH", "namespace_id": "2007", "simple": { "limit": 120, "period": 60 } }
   ],
 
   "compatibility_date": "2025-04-25",
   "compatibility_flags": ["nodejs_compat"],
   // Match production's paid CPU budget so preview exercises the same runtime limits.
   "limits": { "cpu_ms": 30000 },
+  // Requests chain several sequential D1 queries; run the Worker near the database.
+  "placement": { "mode": "smart" },
   "triggers": { "crons": ["* * * * *", "0 * * * *"] },
 
   "d1_databases": [

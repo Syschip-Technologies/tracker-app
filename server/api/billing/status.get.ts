@@ -3,6 +3,6 @@ import { getAccountBillingStatus } from '~~/server/utils/entitlements';
 
 export default defineEventHandler(async (event) => {
   disableCache(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   return await getAccountBillingStatus(userId);
 });

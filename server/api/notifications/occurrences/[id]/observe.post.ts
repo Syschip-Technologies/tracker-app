@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm'
-import { defineEventHandler, getRouterParam, readBody } from 'h3'
+import { defineEventHandler, getRouterParam } from 'h3'
 import { z } from 'zod'
 import { getDb } from '~~/server/db/client'
 import { reminderAccountSettings, reminderDeliveryOutbox } from '~~/server/db/schema'
@@ -7,13 +7,14 @@ import { disableCache, requireUserId } from '~~/server/utils/auth'
 import { enqueueBillingAnalytics } from '~~/server/db/repositories/billingAnalytics'
 import { recordRetentionSourceExposure } from '~~/server/db/repositories/retentionActivity'
 import { localDateKey, reminderOutboxPayloadSchema } from '~~/lib/domain/reminders'
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody'
 
 const bodySchema = z.object({ event: z.enum(['received', 'opened']) })
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false })
+  const userId = await requireUserId(event)
   const id = getRouterParam(event, 'id')
-  const body = bodySchema.parse(await readBody(event))
+  const body = bodySchema.parse(await readBoundedJsonBody(event, 8 * 1024, 'Request is too large'))
   const now = new Date().toISOString()
   const changed = id ? await getDb().update(reminderDeliveryOutbox).set(body.event === 'received'
     ? { receivedAt: sql`coalesce(${reminderDeliveryOutbox.receivedAt},${now})`, updatedAt: now }

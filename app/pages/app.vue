@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
-
 definePageMeta({
   middleware: ['auth']
 });
@@ -11,13 +9,8 @@ const { ssrPending } = useAuthBootstrap()
 const { signingOut } = useSignOut()
 const config = useRuntimeConfig()
 const isCapacitorBuild = config.public.appTarget === 'capacitor'
-const demoFlag = useCookie<string | null>(DEMO_MODE_COOKIE)
-const demoExpiresAt = computed(() => Number(demoFlag.value ?? ''))
-const isDemo = computed(() =>
-  Number.isFinite(demoExpiresAt.value) && demoExpiresAt.value > Date.now()
-)
 const canRenderApp = computed(() =>
-  signingOut.value || (!ssrPending.value && (!!user.value || !!session.value || isDemo.value))
+  signingOut.value || (!ssrPending.value && (!!user.value || !!session.value))
 )
 const route = useRoute()
 const acquisition = useAcquisitionOffer()
@@ -25,6 +18,13 @@ const contextualPaywall = useBillingPaywall()
 watch(() => contextualPaywall.stage.value, (stage) => {
   if (stage && acquisition.open.value) void acquisition.dismiss()
 })
+// `/app?upgrade=pro` (public pricing page) opens Pro details once the app shell is ready.
+const router = useRouter()
+watch([canRenderApp, () => route.query.upgrade], ([ready, upgrade]) => {
+  if (!import.meta.client || !ready || upgrade !== 'pro') return
+  void router.replace({ query: { ...route.query, upgrade: undefined } })
+  contextualPaywall.showPlanDetails()
+}, { immediate: true })
 onMounted(() => { void acquisition.check(route.fullPath) })
 watch(() => route.fullPath, (path) => { void acquisition.check(path) })
 </script>
@@ -33,13 +33,13 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
   <div class="contents">
     <template v-if="canRenderApp">
       <NuxtPage />
-      <PaywallModal
+      <LazyPaywallModal
         v-if="!contextualPaywall.stage.value"
         v-model:open="acquisition.open.value"
         trigger="acquisition"
         @close="acquisition.dismiss"
       />
-      <LimitReachedModal
+      <LazyLimitReachedModal
         :open="contextualPaywall.open.value"
         :unavailable="contextualPaywall.stage.value === 'unavailable'"
         :context="contextualPaywall.context.value"
@@ -49,7 +49,7 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
         @retry="contextualPaywall.retry"
         @after:leave="contextualPaywall.afterLeave('limit')"
       />
-      <PaywallModal
+      <LazyPaywallModal
         :open="contextualPaywall.stage.value === 'details'"
         :reason="contextualPaywall.reason.value"
         :context="contextualPaywall.context.value"

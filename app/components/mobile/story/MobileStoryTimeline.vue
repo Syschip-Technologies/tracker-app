@@ -1,3 +1,10 @@
+<!--
+  Invariants:
+  One flow-positioned card per memory/phase. All ribbons share one monotonic date map; spacing uses measured card heights with a 10px gap and a 96px cap on empty time (lib/domain/storyMobileRibbons.ts). Decade and Birth markers come from lib/domain/storyMobileTimeline.ts; carets from MobileStoryRibbons.vue.
+  When card heights are measured, the first visible row stays in place (scrollBy) and a revision counter discards stale updates.
+  The floating active-phase strip shows at most 3 phases, omits phases whose card is on screen, and sits below the safe-area top.
+  Cards: category accents follow Dots/Tint/None; in Dots mode memories show the category dot and phases a phase icon. Density and Life/Year/None header progress (default None) are owned by MobileStoryView; Life Arc by MobileStoryLifeArc.
+-->
 <script setup lang="ts">
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { storyCategoryColorKey } from '~~/lib/domain/story'
@@ -227,7 +234,7 @@ onBeforeUnmount(() => {
         v-if="contextPhases.length"
         ref="contextStrip"
         data-mobile-story-phase-context
-        class="fixed left-[var(--mobile-page-x)] right-[calc(var(--mobile-page-x)+2.5rem)] top-[calc(var(--native-safe-area-top)+8px)] z-10 overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
+        class="fixed left-[var(--mobile-page-x)] right-[calc(var(--mobile-page-x)+2.5rem)] top-[calc(var(--native-safe-area-top)+8px)] z-10 overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
         aria-label="Active life phases"
       >
         <button
@@ -238,8 +245,8 @@ onBeforeUnmount(() => {
           @click="emit('phase', phase)"
         >
           <span class="h-5 w-1 shrink-0 rounded-full" :style="{ backgroundColor: itemColor(phase) }" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate text-[13px] font-bold text-[color:var(--mobile-ledger-heading)]">{{ phase.title }}</span>
-          <span v-if="contextPhaseDuration(phase)" class="shrink-0 text-[11px] font-semibold tabular-nums text-[color:var(--mobile-ledger-muted)]">{{ contextPhaseDuration(phase) }}</span>
+          <span class="min-w-0 flex-1 truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">{{ phase.title }}</span>
+          <span v-if="contextPhaseDuration(phase)" class="shrink-0 font-display text-caption font-semibold tabular-nums text-[color:var(--mobile-ledger-muted)]">{{ contextPhaseDuration(phase) }}</span>
         </button>
       </div>
     </Transition>
@@ -276,7 +283,7 @@ onBeforeUnmount(() => {
           <div class="col-span-2 flex min-h-9 min-w-0 items-center py-2">
             <span :style="{ width: `${MOBILE_STORY_SPINE_X}px` }" class="shrink-0" />
             <span class="mx-2 h-px w-4 shrink-0 border-t border-dashed border-[color:var(--story-decade-marker-line)]" aria-hidden="true" />
-            <span class="min-w-0 font-display text-[11px] font-bold tracking-[0.08em] text-[color:var(--story-decade-marker-text)]">
+            <span class="min-w-0 font-display text-caption font-bold tracking-eyebrow text-[color:var(--story-decade-marker-text)]">
               <template v-if="placement.row.marker === 'birth' && showBirthMarker !== false">
                 <span class="uppercase">Birth</span> · {{ placement.row.year }}
               </template>

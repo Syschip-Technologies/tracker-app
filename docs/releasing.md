@@ -56,6 +56,11 @@ identified in review, including tests not included in these critical suites.
    server credentials belong in Worker secrets. Do not load local `.env` for a
    release build. The wrappers use an empty dotenv file, reviewed Wrangler vars,
    an environment allowlist and the committed revision for release identification.
+   Public inputs not owned by Wrangler vars (Supabase URL/key, Sentry DSN, PostHog,
+   RevenueCat public keys, analytics maps; see `buildSuppliedInputs` in
+   `scripts/lib/release.mjs`) are accepted only when `RELEASE_BUILD_ENVIRONMENT`
+   equals the build target (`production` or `preview`); set it per Workers Builds
+   environment. Any other `NUXT_PUBLIC_*` in the build environment blocks the build.
 5. Before first public launch, finish the full security/privacy audit, a full-history
    secret scan, preview journeys/capacity check, provider controls, and recovery
    rehearsal below. Store the baseline evidence privately and reference it in reviews.
@@ -142,13 +147,34 @@ native store submission. Do not claim readiness by hiding a required product flo
 Production still needs its actual Sentry configuration/alerts and provider secrets;
 these cannot be certified from the repository.
 
-The current preview database has migration effects through `0044` but no reliable
-`d1_migrations` ledger. Inspect actual schema and history before applying **only
-missing** migrations; never blindly run `wrangler d1 migrations apply` or a reset.
+### Database migrations
+
+Remote D1 migrations are tracked in NuxtHub's `_hub_migrations` ledger, keyed by
+filename **without** `.sql`. `wrangler d1 migrations apply` keys by filename *with*
+`.sql`, so it would treat every applied migration as pending and replay history:
+never run it (or a reset) against preview or production. Use the explicit runner:
+
+- `pnpm db:migrate <preview|production>`: read-only status, pending plan, and
+  ledger entries with no file in this checkout.
+- `pnpm db:migrate <env> --apply`: records a Time Travel bookmark, then applies
+  pending migrations in filename order. Each migration and its ledger row run in
+  one file, and the runner stops at the first failure. Production also requires
+  `--confirm-production`.
+- `--mark <name>` records a migration already executed by hand. Use it only after
+  verifying the migration's effects in the database.
+
+Ledger names are permanent: never reuse a recorded name. Preview's only orphan
+entry is `0027_story_record_revisions` (historical name of `0033`). Two files share
+each of the numbers `0045` and `0046` (dev and T0031 lines); order is by full filename.
+Production's first-launch database decision is tracked in tickets/README.md (Keep in mind). Rehearse any production plan on a
+preview-identical copy first, and apply schema before deploying the Worker that needs it.
+
+Local `pnpm dev` slots read/write the shared preview database. Do not run
+migrations from slot branches against preview; migrate preview only from dev.
+
 Follow [notification-retention-runbook.md](./notification-retention-runbook.md) for
 `0043`/`0044`, including drain/backup/destructive-change requirements, and
 [account-data-operations.md](./account-data-operations.md) for storage obligations.
-Production has not been qualified by this setup task.
 
 Record a D1 Time Travel bookmark before migration. First-launch recovery rehearsal
 uses synthetic preview data and a separate restore target, verifies representative

@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { D1_IN_LIST_CHUNK } from '../utils';
 import { createError } from 'h3';
 import {
   STORY_INGESTION_DRAFT_LIFETIME_MS,
@@ -201,7 +202,8 @@ export async function expireStoryIngestionDrafts(clock: Clock = systemClock, use
     .where(userId
       ? and(eq(storyIngestionDrafts.userId, userId), eq(storyIngestionDrafts.state, 'committed'), sql`${storyIngestionDrafts.receiptExpiresAt} <= ${now}`)
       : and(eq(storyIngestionDrafts.state, 'committed'), sql`${storyIngestionDrafts.receiptExpiresAt} <= ${now}`))
-    .limit(100).all();
+    // The UPDATE below binds the SET values beside the id list; stay under D1's 100-parameter cap.
+    .limit(D1_IN_LIST_CHUNK).all();
   if (expiredReceipts.length) {
     await db.update(storyIngestionDrafts).set({ receiptJson: null, receiptExpiresAt: null })
       .where(inArray(storyIngestionDrafts.id, expiredReceipts.map((row) => row.id))).run();

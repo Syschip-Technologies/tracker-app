@@ -1,376 +1,130 @@
-# T0035 - First-launch qualification and repeatable production releases
+# T0035 - First-launch checklist and the pre-main release gate
 
-Status: Open - preparation and qualification required; no release authorized by this ticket alone.
-Type: api+operations; narrowly scoped UI fixes only for demonstrated launch blockers.
-Created: 2026-10-05
-Policy: [Lean Production Readiness Standard](../docs/release-standard.md).
-Execution owner: [All My Days releases](../docs/releasing.md).
+Type: api+operations; UI fixes only for demonstrated launch blockers.
+Created: 2026-10-05 · Rescoped: 2026-10-12 (after T0038 and the T0031 merge; Astra-reviewed)
+Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [releasing.md](../docs/releasing.md)
+
+## Status
+
+_As of 2026-10-12._
+- **Outcome so far:** Rescoped. Part A is the one-time first-launch checklist; Part B is the gate preview must pass before any merge to `main`. Reusable groundwork already exists: the T0032 and T0038 code reviews (no open findings), the release tooling (allowlisted build inputs, binding/placement/CPU/log checks, evidence freshness), the `_hub_migrations` runner, a reconciled preview ledger, and green suites on dev `729af2ee1`.
+- **Verified evidence:** none live yet. 0 of 6 boxes checked.
+- **Remaining:** A1–A9 and B1–B3 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
+- **Decided 2026-10-12 (owner):**
+  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. This is one of the last tickets: T0034, T0037, T0039, T0040, T0041 and T0042 all block launch.
+  - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
+  - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
+- **Decisions needed from the human:**
+  - Supabase split, Astra-reviewed: owner approved B on 2026-10-12, a new production project (the existing one stays dev/preview/slots). Fall back to C (promote the existing project, retire test users selectively) only if the auth-move rehearsal can't preserve the Google identity. A shared project is rejected because account deletion's `admin.deleteUser` acts on whichever project an environment points at.
+  - Plan: Free until launch with a weekly keep-alive; Pro at launch, for no pausing and managed backups of the auth users that all data keys depend on. Confirm the official Supabase activity and backup terms before relying on them.
+  - An explicit release instruction when ready; none is implied.
 
 ## Objective
 
-Establish an evidence-backed first-public-launch baseline for All My Days, close
-concrete security/privacy/reliability/configuration blockers, and make each later
-dev-to-main release repeatable with a small change-focused gate. Ensure code,
-schema, build inputs, runtime vars, secrets and provider settings reach production
-in the correct order without leaking credentials or inheriting preview identity.
+Make the first public launch safe and repeatable. Part A is done once. Part B is the
+gate every candidate passes on preview before it merges to `main`; `docs/releasing.md`
+owns its steps, and this ticket closes that doc's gaps and runs the gate the first time.
+Starting this ticket authorizes preparation, focused fixes and synthetic checks on
+preview. It never authorizes a merge to `main`, a production deploy, a production
+migration, destructive operations, new paid services or real transactions.
 
-This ticket has two execution sections. Complete Section 1 once before public
-launch; Section 2 is the repeatable release procedure, including the first release.
-Starting this ticket authorizes preparation, focused fixes and safe synthetic
-qualification in an explicitly identified non-production target. It does not
-authorize public launch, main merge, production migration, destructive operations,
-new paid services or real customer transactions. Use an explicit release instruction
-for execution of Section 2's production steps. Report partial/blocked states honestly.
+## Reused evidence (do not redo)
 
-## Scope and Resolved Decisions
+| Area | Evidence | Still open |
+| --- | --- | --- |
+| Code security | T0032 audit; T0038 three-dimension review: authZ/IDOR, injection, SSRF, webhooks, uploads/QR, CORS/origin, rate limits, bounded inputs, error leakage | Run the full workflow once (A5), seeded with these findings |
+| Data integrity | T0038: atomic writes, media-ledger unlink and orphan reconciliation, draft expiry, field-scoped upserts | Live journey check (B2) |
+| Performance code | T0038: Home/search query bounds, Smart Placement, write-path indexes (`0051`) | Measured baseline (A7) |
+| Release tooling | `scripts/lib/release.mjs`: public-input allowlist, `RELEASE_BUILD_ENVIRONMENT`, binding/placement/CPU/log/cron checks, 7-day evidence; `release.yml` CI | Live config checks (A4) |
+| Schema | Preview ledger reconciled through `0051`; the only orphan is historical `0027` | Production plan (A2) |
+| Observability | Server Sentry via the Cloudflare Nitro plugin, errors only, allowlist scrub | Canary check (A6) |
 
-- Preserve the existing Nuxt/NuxtHub, Supabase auth, D1/R2/KV, Capacitor, Sentry,
-  PostHog and release tooling. No parallel CI pipeline, configuration service,
-  security platform, test harness or broad architecture/style refactor.
-- Web/backend qualification is standard. Qualify native binaries only for the
-  platform being distributed or a changed native/backend compatibility contract;
-  do not make every backend release wait for both stores. Retain installed-client
-  compatibility and record unsupported versions explicitly.
-- Existing production-off switches are not permission to enable features. Export
-  and account deletion are first-public-launch requirements; do not hide them to
-  claim readiness. Purchases may remain off for a free launch, but changing the
-  intended launch offer requires owner agreement. Other optional features must be
-  qualified or explicitly off with truthful UI/marketing.
-- T0034 owns payment activation and deletion/cancellation/paid-access recovery.
-  Consume its evidence and coordinate blockers; do not implement a competing billing
-  or deletion flow here. T0030/T0032/T0031 evidence can be reused after verifying
-  current code/configuration. Weekly Review is retired; do not restore it.
-- Keep runtime secrets in provider secret stores, build-only credentials in the
-  build system, reviewed public/non-secret settings under source ownership where
-  practical. Promote intent, never copy preview `.env` or secret values wholesale.
-- Deep security scans require a separate explicit request. Standard full/diff review
-  is sufficient unless a specific uncertainty remains. No routine soak/stress tests,
-  production load, exhaustive browser matrix, AI-provider load or broad integration
-  suite. Existing end-process build/static gates remain owned by `docs/releasing.md`;
-  do not duplicate their instructions or bypass them in this ticket.
+Owned elsewhere and consumed here as launch dependencies (blocking only within the chosen scope):
+- T0037: backup and restore rehearsal, RPO/RTO.
+- T0041: Cashfree web billing and the RevenueCat bridge. T0034: billing qualification, deletion with subscription cancellation.
+- T0039: native signing, store setup, device qualification.
+- T0040: legal, privacy and support copy.
 
-## Current Findings and Owners
+## Part A - First-launch checklist (once)
 
-Inspection on 2026-10-05 is a repository snapshot, not proof of live provider state.
-Reconcile later changes without undoing them.
+- **A1 Scope.**
+  - Decided: all platforms, free and paid plans, and every feature on, so every optional feature must be qualified, not hidden.
+  - Export and account deletion are required at launch.
+  - Anything off must be truthfully unavailable in UI and copy. Production-off switches are not permission to enable features.
+- **A2 Production identity and database.**
+  - Sequence:
+    - Early, once Supabase tooling is connected: create and configure the production Supabase project (auth settings, SMTP, Google OAuth; A4 checklist), add the keep-alive, and rehearse the auth move with a disposable user. T0039's store builds and A4 need this project.
+    - At launch, last: the owner account move below.
+  - Keep-alive: a one-row read-only table that anonymous users can only SELECT, queried weekly by a scheduled job with the public key, so no secret leaves the provider. Supabase counts database activity only, and this app's auth verification is mostly local. Retire it once real traffic is steady.
+  - Disposability is confirmed. Create a fresh production D1 (keep the old one untouched until launch is verified) and update `wrangler.jsonc`.
+  - Rehearse the full migration chain on a preview-identical copy, then apply it with `pnpm db:migrate production --apply --confirm-production`. The runner builds the new ledger; never copy old ledger rows. Empty and replace production R2/KV only after the old targets are preserved or confirmed unneeded.
+  - **Owner account move (once, at launch, not an ongoing sync).**
+    - Write a one-off, reviewed, idempotent script that copies one user ID's rows from preview D1 into the fresh production D1. It uses the `docs/account-data-ownership.json` inventory, parents before children, and excludes operational/ledger tables that production must rebuild.
+    - It also copies that user's R2 objects (`users/<id>/` keys) together with their `media_storage_objects` rows, and verifies counts and object hashes.
+    - Auth first (option B): create the owner in the production project with `auth.admin.createUser` using the explicit `id` and `password_hash`. Relink Google if its identity can't be carried over.
+    - Before any data copy, both password and Google login must return the original UUID, with a verified email, working refresh/recovery and no duplicate identity. Quiesce owner writes during the copy.
+    - Exclude environment-scoped billing rows (RevenueCat `app_user_id` is generated per environment); production rebuilds billing identity.
+    - Dry-run it against a scratch D1 first. Afterwards the owner uses production; preview keeps a separate test account.
+  - Retire K2 when done.
 
-| Boundary | Authoritative owners / existing evidence |
-| --- | --- |
-| Release | `scripts/release.mjs`, `scripts/lib/release.mjs`, `.github/workflows/release.yml`, `release/main-protection.json`, `tests/release.test.mjs` |
-| Config/build | `nuxt.config.ts`, `wrangler.jsonc`, `wrangler.staging.jsonc`, `capacitor.config.ts`, `package.json`, `setup/guides/mobile-capacitor.md` |
-| Auth/API/abuse | `server/utils/auth.ts`, `mutationOrigin.ts`, `burstRateLimit.ts`, `server/middleware/02.public-mutation-origin.ts`, `app/composables/useAppApi.ts`, `useAuthBootstrap.ts`, `useAuthFlow.ts` |
-| Journal/habits/Story/preferences | `server/api/day/`, `habits/`, `story/`, `preferences/`; corresponding `server/db/repositories/` and `lib/domain/` owners; `STRUCTURE.md` indexes client owners |
-| Media/QR | `server/api/media/`, `server/utils/blobMedia.ts`, `privateMediaResponse.ts`, `mediaUploadSession.ts`, `mediaCleanup.ts`, `server/db/repositories/media.ts`, `usage.ts` |
-| Account lifecycle | `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`, `accountDeletionSecurity.ts`, `accountStorageProducers.ts`; `docs/account-data-operations.md`, `docs/account-data-ownership.json` |
-| Billing/AI/reminders | `server/utils/billingConfig.ts`, `entitlements.ts`, `revenueCat.ts`, `storyExtraction.ts`, `reminderScheduler.ts`, `fcm.ts`; T0034 and `docs/notification-retention-runbook.md` |
-| Cron/storage/schema | `server/plugins/scheduled-work.ts`, `server/utils/scheduledWork.ts`, `server/db/client.ts`, `schema.ts`, `migrations/`; `docs/cloudflare-resource-strategy.md` |
-| Privacy/observability | `lib/observability/sentry-scrub.ts`, `server/api/bridge/envelope.post.ts`, `server/error.ts`, `lib/domain/analytics.ts`, `analyticsTransport.ts`; `docs/production-security-review.md`, `production-security-operations.md`, `lean-analytics.md` |
+- **A3 Deploy ownership.**
+  - Confirm in Cloudflare that Workers Builds maps `main` to production and `dev` to preview, and what it runs for other branches.
+  - Confirm it is the only production deployer and record that in `docs/releasing.md` One-Time Setup. Correct the doc if the dashboard differs.
+  - Verify main protection and its required checks with `gh api` (apply `release/main-protection.json` if missing; this needs admin).
+- **A4 Live configuration.**
+  - Extend `release:config` narrowly with a `--live <env>` mode. It compares Worker secret **names** (`wrangler secret list`) against the required set for that environment and its enabled features, kept in `scripts/lib/release.mjs`.
+  - It also checks the emitted public config of a built artifact (`.output`) for the expected Supabase project, origin, app environment and Sentry DSN, without printing values.
+  - It also confirms the runtime and admin clients target the same Supabase project as the artifact (the service-role key belongs to `SUPABASE_URL`), and that a token from the other environment is rejected. `00.cloudflare-env.ts` only fills missing values, so a stale value would otherwise survive.
+  - The credential-free `release:config` stays as is.
+  - Dashboard-only settings go in a short One-Time Setup checklist in `releasing.md`:
+    - Supabase Site URL and redirect allowlist, covering `/confirm`, `/update-password`, OAuth query variants and native deep links; verify the matching behaviour before tightening.
+    - Auth email per T0042 (`docs/email-operations.md`): on the production Supabase project enable the Send Email Hook to the production origin, install `SUPABASE_SEND_EMAIL_AUTH_HOOK_SECRET`, set `NUXT_EMAIL_ENABLED` to `"true"`, enable the same security notices and email rate limit as preview, verify signup and reset email with SPF/DKIM/DMARC passing, and check the Email Service daily quota against launch volume. Also email confirmation; auth rate limits; password and bot protection; MFA for dashboard members; signing-key rotation policy. Local JWKS verification accepts revoked but unexpired tokens until expiry; record that limit.
+    - The domain and TLS; Workers Builds environment variables and `RELEASE_BUILD_ENVIRONMENT`; the Workers Paid plan; error alerts reaching an operator.
+  - Record timestamped results in this ticket, never values.
+- **A5 Security baseline.**
+  - Run the `codex-security` standard workflow once (`~/.agents/skills/codex-security/SKILL.md`), seeded with the T0032 and T0038 findings and coverage. Spend fresh effort on code changed since those reviews and on gaps they name.
+  - Run one full-history secret scan; rotate anything found.
+- **A6 Telemetry privacy.**
+  - On preview, push one synthetic canary through each capture path: a server error (Sentry Cloudflare plugin), the client Sentry bridge, and PostHog with consent allowed, denied and revoked.
+  - Preview has analytics off and the only PostHog project is production's ("All My Days"; `docs/lean-analytics.md`). For the PostHog canary, point preview temporarily at a separate throwaway PostHog project, then turn preview analytics back off and delete that project. Preview traffic never goes to the production project.
+  - Confirm the provider events carry no content, names, media/capability URLs or tokens, and that denied/revoked consent sends nothing.
+- **A7 Performance baseline.**
+  - Run the one-time k6 baseline defined in `releasing.md` Minimum Qualification on preview with synthetic multi-year accounts. Record the achieved rate, p95, errors and CPU/D1 work.
+  - Take one desktop and mobile cold-load snapshot (route load, layout shift, long tasks).
+  - Fix demonstrated blockers only.
+- **A8 Product analytics on.** After A6 passes and the privacy policy's analytics wording is final (T0040), set `NUXT_PUBLIC_ANALYTICS_ENABLED` to `"true"` in `wrangler.jsonc` in the launch PR. The production PostHog key and project settings are already in place; collection still needs each user's consent.
+- **A9 Launch dependencies.** For the A1 scope, record the evidence or the blocking status of T0037 (always required), T0040 (always required), T0041 and T0034 (paid only) and T0039 (native only).
 
-Important starting gaps to resolve, not assume away:
+## Part B - Pre-main gate (every release)
 
-- `checkConfigs()` verifies checked-in bindings/flags, not live resources, secrets or
-  dashboard drift. Preview uses `keep_vars: true`; production does not. Deployment
-  must not silently erase dashboard-owned non-secret values or preserve obsolete ones.
-- `buildEnvironment()` excludes local dotenv and enforces target identity, but
-  currently accepts all ambient `NUXT_PUBLIC_*` plus selected Supabase/Sentry inputs.
-  A stale shell value can therefore select an unintended provider project. The
-  GitHub workflow does not explicitly provision the environment-specific public
-  provider inputs. A passing generic build is not production configuration proof.
-- Nuxt module/build inputs, serialized defaults, Worker runtime bindings and direct
-  `process.env` readers coexist. Trace the effective value through each consumer;
-  a Worker secret does not automatically satisfy a build-time/module requirement.
-- Qualification fingerprints tracked source except the evidence file; external
-  secret/configuration changes are not automatically covered. Evidence is currently
-  limited to security/preview/operations/performance reviews, source/base, Worker
-  references and seven-day freshness. Extend only where needed, not as a new system.
-- The runbook reports preview schema effects through `0044` without a reliable
-  migration ledger. Treat this as historical evidence to recheck. Local slot servers
-  also use remote preview D1; a local URL is not an isolated database.
-- Main protection, deployment ownership, production plan/bindings, provider access
-  and feature availability must be verified remotely. No assumption that local
-  workflow files or prior operator reports mean those controls are active.
+`docs/releasing.md` (Agent Sequence and Minimum Qualification) is the executable gate. This ticket makes it complete:
 
-## Section 1 - First Public Launch: Full Review and Preparation
+- **B1 A stable candidate.** Workers Builds redeploys preview on every `dev` push, so `releasing.md` must:
+  - Freeze the candidate SHA and hold `dev` pushes during qualification.
+  - Verify that preview's active version was built from that SHA before and after the checks; requalify if it changed.
+  - Use a version-specific preview URL instead if one is available.
+  - Have `release:verify` require that the recorded preview version is attested as built from the candidate SHA, so a non-empty ID alone no longer passes.
+- **B2 Gate contents.** Make the Minimum Qualification table say this, and no more:
+  - `pnpm release:check` (the security umbrella, media and Cloudflare suites, plus the dependency audit).
+  - A Codex Security diff review against `main`.
+  - `release:config --live` for both environments.
+  - A migration plan and backup bookmark, with schema applied before the Worker.
+  - On the pinned preview, the compact journey set: sign in and reopen; journal and habit write and reload; My Story; media upload, read and delete; second-account isolation; export and deletion where enabled; sign out; plus the changed failure path and production-off behaviour.
+  - A k6 rerun only when queries, limits or jobs change.
+  - Native, billing and telemetry checks only when their scope changed.
+- **B3 First run.** Execute the gate on the first launch candidate and record it in `release/qualification.json` and here. The merge and production release follow only on an explicit instruction (releasing.md steps 6–9).
 
-### 1.1 Establish scope, evidence and safe fixtures
+## Minimal verification
 
-Create `docs/launch-readiness.md` as a concise sanitized baseline record, not another
-policy document. Record source/base, intended release platforms/features, current
-production identity (or no-public-release state), critical journeys and trust map.
-Use the policy's risk/evidence matrix; map every sensitive resource family to its
-authorization owner and verification. Inventory public, authenticated, native,
-webhook, capability and operator entry points, including cron/background execution.
-
-Use two disposable accounts plus a populated synthetic account. Record exact target
-Worker, D1/R2 identities and fixture ownership before any writes. Coordinate shared
-preview use and automatic deploys; never run destructive resets or restores against
-the shared preview DB. Load fixtures must be distinguishable and removable without
-touching other accounts. No real journals/media, paid calls, customer deletion or
-production snapshots as fixtures. Record unavailable prerequisites as blockers and
-continue independent preparation rather than manufacturing a pass.
-
-### 1.2 Complete the environment contract and promotion checks
-
-Add `release/environment-contract.json`, a small data-only inventory consumed by
-the existing release helper, and document its operation in `docs/releasing.md`.
-Record each required input's exact name, consumer, public/secret classification,
-phase (build, runtime, native or provider), target environment, authoritative store,
-conditional feature requirement and verification method. Include intentional
-preview/production/platform differences and expected non-secret project/origin
-identity. No secret values, tokens, hashes or private URLs in source/evidence.
-
-Derive the inventory from current consumers, not just `.env` or example files.
-Cover at least these groups, preserving canonical names and removing ambiguous
-aliases only with explicit compatible handling:
-
-| Group | Names/boundaries to reconcile |
-| --- | --- |
-| Identity/auth | `NUXT_PUBLIC_APP_ENV`, `NUXT_PUBLIC_APP_TARGET`, `NUXT_PUBLIC_WEB_ORIGIN`, `NUXT_PUBLIC_MOBILE_API_ORIGIN`, `NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL`; `SUPABASE_URL`, `SUPABASE_KEY`/`SUPABASE_ANON_KEY`, server-only `SUPABASE_SERVICE_ROLE_KEY`; actual auth project, email and redirect configuration |
-| Media/account data | `MEDIA_UPLOAD_SESSION_SECRET`, `ACCOUNT_DATA_OPERATIONS_SECRET`, `ACCOUNT_DELETION_HMAC_SECRET`; export/deletion/UI switches and the separate D1 admission gates; private archive/media access and storage producer obligations |
-| Billing | `NUXT_BILLING_*`, public RevenueCat SDK keys, `REVENUECAT_*`, `BILLING_OPERATIONS_SECRET`, product/returning-product IDs and rollout time; environment/project, signed webhook and actual provider catalog per T0034 |
-| Optional processing | `NUXT_REMINDERS_ENABLED`, `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`; `NUXT_STORY_LIFE_SETUP_*` including server-only Gemini key and data-use attestation |
-| Telemetry/build | Public Sentry DSN and release identity; build-only `SENTRY_AUTH_TOKEN`/org/project/source-map controls; PostHog public key/host, consent and closed allowlists; logs/traces/privacy settings |
-| Infrastructure/native | D1, R2, KV/CACHE, six rate-limit bindings, crons, paid CPU budget; Cloudflare deploy/build credentials; native backend identity, signing, OAuth links, Firebase/APNs and native public provider configuration |
-
-Extend `scripts/lib/release.mjs` / `scripts/release.mjs` narrowly:
-
-1. Validate inventory/config coherence and conditional requirements; refuse missing
-   mandatory, placeholder, preview-in-production or conflicting identity inputs.
-   Disabled optional features do not require unused credentials, but their routes
-   and UI must remain safely unavailable. Cleanup of previously accepted work must
-   not lose credentials merely because admission is now disabled.
-2. Replace unconstrained public-env inheritance with explicitly inventoried inputs.
-   Public phase classification follows actual consumers, not naming alone: some
-   server-named switches also affect bundled UI. Production build inputs must come
-   from its declared build environment, not the developer shell. Do not inject
-   runtime service-role/operator/provider secrets into builds to make them pass.
-3. Verify target resources and deployed secret **names/presence** using scoped
-   provider metadata where available, followed by safe functionality checks. Never
-   dump environments/secret values. Document manual provider checks when APIs are
-   unavailable; do not build a generalized secret-copy/sync command.
-4. Preserve a lean separation between credential-free CI checks with explicit
-   synthetic inputs, if needed, and the actual production-configured artifact.
-   A fixture build must be labeled and cannot satisfy production-artifact evidence.
-   Inspect emitted public config and source-map exposure without logging sensitive
-   bytes. Bind actual build inputs/identity and artifact to release evidence.
-5. Record a sanitized desired/actual config delta, secret version/rotation reference
-   where available (otherwise timestamped operator verification), provider checks
-   and D1 gate state in operations evidence. Immediately before release, compare
-   again; external drift invalidates the affected review even if Git is unchanged.
-
-Keep checked-in vars authoritative for reviewed non-secrets. Before changing
-`keep_vars` or applying production config, enumerate existing key **names** and
-classify retained, migrated and removed settings so no working setting vanishes.
-Do not unify environment identities or blindly turn preview-enabled features on.
-Document add/update/remove/rotation order, client rebuild requirements and recovery;
-rotating signing secrets can invalidate pending deletion proofs/upload sessions.
-Use safe overlap where supported; do not revoke credentials required by the previous
-Worker or in-flight jobs until the compatibility window has closed.
-
-### 1.3 Security/privacy and robustness qualification
-
-Read `~/.agents/skills/codex-security/SKILL.md` and use its standard audit workflow.
-Start with existing T0032 findings and current ownership inventories. Confirm fixes
-and coverage rather than re-running every sub-workflow. Full-history secret scanning
-is one-time; handle discoveries through rotation and restricted reporting.
-
-Trace and verify the high-risk cases below using existing tests first. Add only
-focused regressions for uncovered invariants or confirmed fixes:
-
-- Account A cannot read/write/delete B's journal, habits/logs, Story items/media,
-  preferences, exports or account. Include direct IDs, media/QR capabilities,
-  stale sessions, account switch, auth return and denied public/cookie mutations.
-- Upload size/type/content/quota enforcement, private read/expiry, interrupted and
-  duplicate completion, deletion races, exact-object cleanup and orphan recovery
-  preserve ownership and storage accounting. Do not test by making R2 public.
-- Export/deletion lifecycle preserves accepted jobs across retries, deploys and
-  provider failures; cannot operate on another user or admit writes after deletion
-  fencing. Use T0030/T0034 evidence for billing-aware deletion, not a Free-only pass.
-- Server entitlements, webhook authentication/replay handling, AI/request budgets,
-  cron claims/retries and retention deduplication remain bounded and authoritative.
-  Optional provider outages do not break ordinary journaling or history reads.
-- Private text, names, media/capability URLs, auth tokens, AI content and synthetic
-  canaries do not reach Sentry/PostHog/Cloudflare routine logs. Exercise consent
-  denied/revoked and error paths; inspect final transport/provider evidence.
-- Verify durable writes and useful recovery after reload, lost responses, offline
-  interruption, background/reopen and stale data. Date/timezone changes and
-  accessibility/keyboard/focus need coverage where a critical journey depends on them.
-
-Against the exact deployed candidate, keep one compact journey set: sign in and
-reopen; journal write/reload; habit log/reload; My Story create/view; media
-upload/read/delete; second-account isolation; export/download and disposable-account
-deletion when qualified; sign out. Include one relevant failure path. Real provider
-purchase/restore/reminder tests belong to their existing owner qualification and are
-referenced, not duplicated. Optional features off must also behave truthfully.
-
-For UI corrections preserve `DESIGN.md`, `DESIGN_WEB.md`, `DESIGN_MOBILE.md` and
-canonical owners in `STRUCTURE.md`. This is not a visual redesign; no new mockup is
-required. Check web/mobile semantic parity without removing intentional native options.
-
-### 1.4 Small performance and recovery baseline
-
-Follow the existing `docs/releasing.md` capacity target: 2 minutes at 10 ordinary
-authenticated requests/second, then a 30-second 25 requests/second burst. Use a mature
-tool such as k6, bounded workers, a short initial fixture smoke and realistic
-multi-year synthetic history. No bulk exports, destructive requests, paid AI or real
-user traffic. Coordinate preview isolation; refuse to run if the target cannot be
-identified safely. Keep auth credentials out of arguments, artifacts and source.
-
-Record fixture sizes, request mix, region, achieved rate/dropped iterations, p95,
-errors and CPU/D1/R2 work. Pass requires achieved offered load, p95 ordinary API
-latency below 1 second, zero unexpected 5xx/timeouts/rate-limit responses, and no
-resource-limit failures or runaway work. Diagnose legitimate limiter responses;
-do not disable controls. Check abuse rejection separately at minimal request count.
-Keep the fixture/config reusable only to repeat this measurement after relevant
-changes. Do not claim maximum capacity or a DAU guarantee.
-
-Inspect populated Home/Story/journal query/payload bounds and cron/media job budgets.
-Record a small desktop/mobile web responsiveness baseline, including cold route
-load, layout shifts and obvious long tasks/runaway requests. Fix demonstrated
-blockers; do not add analytics capture or refactor the whole frontend for scores.
-
-Inspect actual D1 schema and migration ledger before proposing missing migrations;
-never blindly apply history or reset shared preview. Preserve applied migrations and
-follow existing `0043`/`0044` drain/reset instructions only where actually applicable.
-Rehearse backup/restore on a separate target with synthetic data, including object
-references, then rehearse compatible Worker recovery. Use the existing one-hour
-service-recovery target; record measured time and provider retention/granularity.
-State R2, auth, billing and deletion-intent recovery limits; do not claim D1 Time
-Travel recovers them. No destructive production rehearsal.
-
-### 1.5 Prepare the real launch boundary
-
-Verify actual main protection/required check names, GitHub authentication, one
-Cloudflare deploy owner, paid limits, domain/TLS, SMTP/auth callbacks, scoped
-operator access/MFA, error alerts, support contact and truthful privacy/export/
-deletion promises. Use provider dashboards only where APIs cannot establish state.
-Do not bypass protection or create a competing deploy workflow. Document external
-blockers with exact environment/setting and responsible human, without secrets.
-
-For each native platform in launch scope, consume or obtain qualification of the
-signed/bundled candidate against the intended HTTPS backend, with no live-server
-URL. Check cold start, auth return, permissions denied/granted, capture/upload,
-offline recovery and account-data access on a real device. Record version/signing/
-backend and relevant store privacy/deletion metadata. iOS is not passed without
-an actual iOS package/device check; web/Android can have separate release scope.
-
-Section 1 is complete only when the baseline record identifies passed coverage,
-valid reused evidence, recovery/performance measurements and resolved blockers.
-Provider dependencies may leave the ticket blocked for launch while preparation
-is complete. Never equate documentation or flags with live qualification.
-
-## Section 2 - Every Dev to Main Release
-
-Update `docs/releasing.md` with this executable sequence; retain existing command
-owners and remove contradictory/historical one-time instructions, not useful
-feature runbooks. Do not merge/deploy merely to finish the ticket.
-
-1. **Freeze and compare.** Fetch current dev/main and actual production revision.
-   Use a dedicated clean release checkout and pinned dev SHA. Include hotfixes from
-   main without overwriting workers. If deployed production differs from main,
-   explain and include that delta; reconcile an out-of-band deploy before claiming
-   main alone is the production base. Record release platforms and enabled scope.
-2. **Impact-select checks.** Review security and behavior changes, dependency/config/
-   schema delta and affected baseline assumptions. Use a Codex Security diff review.
-   Run the existing release gate and minimal changed-boundary regressions. Reference
-   passed child suites instead of rerunning them. Repeat performance/recovery/native
-   qualification only when their assumptions changed; justify baseline reuse.
-3. **Plan promotion.** Produce the environment-contract delta for additions, changes,
-   removals and rotations across build, Worker, provider and native phases. Verify
-   required secrets exist in the correct project and work safely; values are never
-   copied into a PR. Identify schema/data migration order, running job compatibility,
-   old-client behavior, backup point and rollback/forward-recovery target. No preview
-   data or credentials are promoted. New settings require both environment dispositions.
-4. **Qualify the pinned candidate.** Deploy to controlled preview, protect it from
-   dev auto-replacement and verify the Worker SHA. Run the compact journey set and
-   changed failure path. Check production-off behavior and the actual production
-   build/configuration contract; do not promote preview artifacts with baked keys.
-   Prepare/complete the existing `release/qualification.json` using real evidence.
-   Keep detailed findings private. If its schema needs extensions, add only config/
-   artifact identity needed to detect stale evidence; do not introduce a second gate.
-5. **Stage safe prerequisites before merge.** Confirm production resources, secret/
-   build inputs and backward-compatible schema are ready in the approved order.
-   Keep new admission off until dependencies are qualified. A secret/var upload may
-   change running behavior: identify provider deploy semantics before acting. If an
-   incompatible migration requires a hold, do not permit automatic main deployment
-   until the reviewed maintenance/forward-recovery sequence can run. Coordinate one
-   deploy owner; do not alternate manual and auto-deploy unintentionally.
-6. **Verify and merge only when authorized.** Recheck main/head and external config
-   drift, evidence freshness and required CI checks. Open the release PR using `gh`,
-   include evidence/configuration/migration/recovery summary and merge the verified
-   head with the existing merge-commit policy, never `--admin`. Changed code, main,
-   build inputs, provider settings or gates require affected requalification and an
-   updated record; elapsed time alone does not establish freshness.
-7. **Handoff to deployment/observation.** Use the single owner, record actual SHA,
-   artifact/configuration and Worker ID. Follow the existing post-deployment smoke
-   and 10-15-minute observation, including cron progress; stop/recover on exposure,
-   data errors, broken core flows or resource breaches. Record rollout and follow-up
-   ownership, with next-day observation for first/substantial releases. Do not build
-   another monitoring system or pretend a scheduled check has already passed.
-
-Treat configuration-only or feature-flag activation as a scoped release even without
-a source diff. Rollback includes relevant configuration and schema compatibility,
-not just selecting an old Worker. Feature-off stops new work, not accepted cleanup,
-payment reconciliation or deletion obligations. Bring emergency main fixes back to
-dev through the normal PR workflow after recovery; never merge directly to dev.
-
-## Minimal Critical Verification
-
-- For release-helper changes, extend `tests/release.test.mjs` and run
-  `node --test tests/release.test.mjs`. Cover wrong/missing environment identity,
-  unexpected ambient public vars, conditional inputs, build/runtime separation,
-  secret-free reporting and evidence invalidation. Use synthetic configuration;
-  no live secrets or provider mocks presented as deployment proof.
-- Reuse existing `test:security-privacy`, `test:media-upload` and
-  `test:cloudflare-resources` through the release owner. The security suite already
-  includes billing/account-data/Life Setup/notifications; do not rerun all separately.
-  Add targeted behavioral tests only for actual gaps/fixes identified above.
-- Perform Section 1's bounded baseline checks once; Section 2's compact smoke and
-  changed-risk checks per release. This scoped live qualification is intentional,
-  not authorization for an additional general integration test suite.
-- For this ticket's ordinary dev landing, keep focused tooling/fix verification
-  separate from actual production qualification. Build/lint/typecheck are handled
-  by the established end process, not a duplicated ticket checklist.
+- Release-helper changes: extend `tests/release.test.mjs`. Cover wrong or missing identity, unexpected public inputs, required secret names per enabled feature, a preview version not tied to the SHA, and secret-free output.
+- Everything else reuses the suites `release:check` already runs. Live checks are evidence, not new test suites.
 
 ## Acceptance Criteria
 
-- [ ] `docs/release-standard.md` remains the reusable policy; `docs/releasing.md`
-  is the single project sequence. Baseline and each release distinguish evidence,
-  unknowns, deferrals and blockers, bound to source/environment/artifacts.
-- [ ] Section 1 covers all sensitive resource families and critical journeys with
-  credible evidence; no launch-blocking exposure, data-loss, core-flow, operational
-  or unbounded-cost issue remains. Deferred issues have owners/revisit conditions.
-- [ ] The environment contract lists effective build/runtime/native/provider inputs,
-  feature prerequisites and intentional differences. Missing/incorrect production
-  identity fails safely; no inherited preview identity or exposed server credential.
-- [ ] Live settings/secret presence, safe function, add/change/remove/rotation order,
-  D1 gates, public artifact values and dashboard drift are verified and recorded
-  without values. Repository-only checks cannot falsely certify live readiness.
-- [ ] D1 migration state/order and compatible recovery are established; restore
-  rehearsal and bounded performance baseline have measurements, not just plans.
-- [ ] Export/deletion and intended launch features have owner-qualified evidence.
-  T0034 dependencies are resolved or explicitly block launch; purchases/native
-  platforms outside the approved launch scope are not falsely marked qualified.
-- [ ] Section 2 can be followed by another agent with no inferred deployment owner,
-  secret-copy operation, schema ordering or release authorization. Actual required
-  remote controls are verified or explicitly reported unavailable.
-- [ ] Changed release helpers have minimal passing regression tests. Existing
-  source/base/freshness checks and required CI protection are not weakened.
-- [ ] No production merge/deploy, real-account operation or deep scan occurs merely
-  because this preparation ticket is started. Report preparation, qualification and
-  actual release completion separately.
-
-## Human / Out-of-Repo Work
-
-Supply access through approved secret/provider stores, never chat or tickets.
-Confirm intended launch channels/free-versus-paid scope; supply GitHub/Cloudflare
-permissions, domain/SMTP/auth configuration, billing/store credentials and any
-provider policy decisions unavailable to the agent. Existing runbooks list settings;
-the worker returns only the precise remaining actions, not a generic setup dump.
-
-Minimal human acceptance: one fresh-account capture/reopen/My Story journey and
-one disposable export/deletion journey on each released UX; one packaged-device
-auth/permission/offline check per released native platform. Use T0034's purchase/
-restore/deletion checks only for released paid channels. Review privacy/support
-copy and confirm alerts reach an operator. Explicitly request release when ready;
-credential availability or approving this document is not that instruction.
+- [ ] A1 scope and the A2 database decision are recorded by the owner. Production D1 is fresh, migrated by the runner and reconciled with R2/KV/Supabase, with the old target preserved.
+- [ ] A3/A4: deploy ownership, main protection, live secret names, public artifact identity and the dashboard checklist are verified with timestamps and no values. Repository checks are never presented as live proof.
+- [ ] A5–A7: the full security workflow, secret scan, telemetry canaries and k6/cold-load baseline have recorded results, with no launch-blocking finding open.
+- [ ] A8: production analytics is enabled in the launch PR only after the A6 PostHog canary passes and T0040's analytics wording is final.
+- [ ] A9: the dependencies for the chosen scope (T0037, T0040, and T0041/T0034/T0039 when in scope) are passed or explicitly block launch.
+- [ ] B1/B2: `docs/releasing.md` defines a pinned-candidate gate that another agent can run with no inferred owner, secret copying or ordering; `release:verify` rejects an unattested preview version; release tests pass.
+- [ ] B3: the first candidate's gate is recorded. No merge to `main` or production deploy happens without an explicit release instruction.

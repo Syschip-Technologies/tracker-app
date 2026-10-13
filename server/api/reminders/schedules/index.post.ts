@@ -1,8 +1,8 @@
-import { readBody } from 'h3';
 import { z } from 'zod';
 import { requireUserId, disableCache } from '~~/server/utils/auth';
 import { createReminderSchedule } from '~~/server/db/repositories/reminders';
 import { HABIT_REMINDER_MODES, REMINDER_DESTINATIONS, REMINDER_KINDS } from '~~/lib/domain/reminders';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const CreateSchema = z.object({
   kind: z.enum(REMINDER_KINDS),
@@ -17,8 +17,8 @@ const CreateSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
-  const body = await readBody(event);
+  const userId = await requireUserId(event);
+  const body = await readBoundedJsonBody(event, 8 * 1024, 'Request is too large');
   const parsed = CreateSchema.parse(body);
 
   const schedule = await createReminderSchedule(userId, parsed);

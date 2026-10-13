@@ -4,6 +4,15 @@ Type: ui
 Created: 2026-09-23
 Status: Ready for implementation
 
+
+## Status
+
+_As of 2026-10-11._
+- **Outcome so far:** The ticket header says "Ready for implementation", but the work exists in slot w4 (branch agent/T0033, 3 commits dated 2026-09-23, "Implement native mobile voice dictation across writing surfaces", 32 files, plus a review-fix commit). The branch is ahead of origin/dev by 3 and is not in the root dev or main history, and no T0033 branch is on origin. Its slot working tree has only a `scripts/agent` modification.
+- **Verified evidence:** Slot w4 contains `docs/mobile-dictation.md`, `tests/mobile-dictation.test.ts` and `scripts/test-mobile-dictation`. These files are absent from root dev. No acceptance box is checked (0/9).
+- **Remaining:** Land the branch via the slot/PR flow and tick the boxes. The doc says no native compilation or device recognition was verified. Real Android and iPhone checks are required (iOS needs macOS/Xcode) along with a newly synced native binary. Store privacy disclosures need review.
+- **Decisions needed from the human:** Land the unlanded w4 branch now? Accept iOS pending until Xcode access? Update the ticket status to "Implemented, awaiting device verification"?
+
 ## User summary
 
 Add optional speech-to-text to the native Android/iOS writing surfaces where speaking materially reduces effort. Tap a microphone, see a live transcript, stop, then edit the inserted text normally. Existing writing must never be replaced or damaged.
@@ -146,11 +155,11 @@ Model at least idle, requesting permission, starting, listening, settling, recov
 
 ## Design contract
 
-Read `DESIGN.md` and `DESIGN_MOBILE.md`; follow canonical Today journal, Journal toolbar, Story editor, bottom sheet, fullscreen, confirmation and icon-action patterns. `design/mockups/journal.html`, `design/mockups/story.html` and `design/mockups/today.html` are contextual references, not authority to redesign accepted screens. There is no approved voice-specific mockup; the placement/state requirements above are the design directive.
+Read `DESIGN.md` and the `Invariants:` comments of the owners you touch; follow canonical Today journal, Journal toolbar, Story editor, bottom sheet, fullscreen, confirmation and icon-action patterns. `design/mockups/journal.html`, `design/mockups/story.html` and `design/mockups/today.html` are contextual references, not authority to redesign accepted screens. There is no approved voice-specific mockup; the placement/state requirements above are the design directive.
 
 Use Nuxt UI controls, existing mobile semantic surface/divider/text tokens and app Lucide icon conventions. Add shared microphone/stop identifiers to `app/utils/appIcons.ts` if reused; never use hover-only controls. Minimum 44px effective targets, visible focus, explicit Start dictation / Stop dictation / Cancel dictation accessible names, non-color state indication, and a polite status live region. Announce transitions and completion, not every interim word. Preview text is selectable/readable private content and wraps; no fixed-height clipping, new full-screen recording UI, permanent large explanatory card, or competing scroll owner.
 
-Keep Stop/Cancel reachable with large text, narrow width, landscape/short height and keyboard present. Preserve safe-area ownership. Haptics supplement visible state. Add one concise reusable pattern row to `DESIGN_MOBILE.md` after implementation; update `STRUCTURE.md` only for the new capability/microphone ownership boundary, not per-field changes.
+Keep Stop/Cancel reachable with large text, narrow width, landscape/short height and keyboard present. Preserve safe-area ownership. Haptics supplement visible state. Record durable behavior in the new owner's `Invariants:` comment and add one `DESIGN.md` index line for it; update `STRUCTURE.md` only for the new capability/microphone ownership boundary, not per-field changes.
 
 ## Ordered implementation
 
@@ -190,7 +199,7 @@ Do not add backend/integration tests. No tests run as part of authoring this tic
 
 ## Human integration and essential device checks
 
-No vendor account, API key or new backend deployment is required. Install a newly synced native binary; web live reload alone cannot add the plugin. Use the existing `./scripts/agent mobile <slot> android-live` workflow during the later device pass. iOS compilation/device testing requires the existing macOS/Xcode workflow; WSL/browser preview cannot validate it. Store privacy disclosures must accurately mention OS speech-service processing; review them before release.
+No vendor account, API key or new backend deployment is required. Install a newly synced native binary; web live reload alone cannot add the plugin. Use the existing `./agent mobile <slot> android-live` workflow during the later device pass. iOS compilation/device testing requires the existing macOS/Xcode workflow; WSL/browser preview cannot validate it. Store privacy disclosures must accurately mention OS speech-service processing; review them before release.
 
 Use synthetic, non-sensitive dictation for initial testing:
 

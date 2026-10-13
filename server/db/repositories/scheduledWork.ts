@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../client';
 import { BILLING_POLICY_VERSION, PLAN_LIMITS } from '~~/lib/domain/billing';
-import type { BillingConfig } from '~~/server/utils/billingConfig';
+import { isWebBillingConfigured, type BillingConfig } from '~~/server/utils/billingConfig';
+import { getEmailConfig } from '~~/server/utils/email/config';
 
 /** Admission hints only: domain workers still own claims, leases and retries.
  * One read on an idle minute; no per-account queries and no idle writes.
@@ -15,8 +16,7 @@ export async function getScheduledWork(config: BillingConfig, now = new Date(), 
     const limits = PLAN_LIMITS[plan];
     return sql`EXISTS (SELECT 1 FROM billing_plan_limits WHERE plan=${plan}
       AND policy_version=${BILLING_POLICY_VERSION} AND max_active_habits=${limits.maxActiveHabits}
-      AND max_story_items=${limits.maxStoryItems} AND max_storage_bytes=${limits.maxStorageBytes}
-      AND max_account_schedules=${limits.maxAccountSchedules} AND max_habit_schedules=${limits.maxHabitSchedules})`;
+      AND max_story_items=${limits.maxStoryItems} AND max_storage_bytes=${limits.maxStorageBytes})`;
   };
   const work = await getDb().select({
     policy: sql<number>`NOT (${planMatches('free')} AND ${planMatches('pro')} AND EXISTS (
@@ -61,6 +61,15 @@ export async function getScheduledWork(config: BillingConfig, now = new Date(), 
     analytics: sql<number>`EXISTS (SELECT 1 FROM billing_analytics_outbox WHERE environment=${config.environment}
       AND ((status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at<=${timestamp}))
         OR (status='processing' AND lease_expires_at<=${timestamp})))`,
+    web: isWebBillingConfigured(config) ? sql<number>`EXISTS (SELECT 1 FROM billing_web_subscriptions
+      WHERE environment=${config.environment} AND next_sync_at<=${timestamp}
+        AND (sync_lease_expires_at IS NULL OR sync_lease_expires_at<=${timestamp}))
+      OR EXISTS (SELECT 1 FROM billing_rc_outbox WHERE environment=${config.environment}
+        AND ((status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at<=${timestamp}))
+          OR (status='processing' AND lease_expires_at<=${timestamp})))` : sql<number>`0`,
+    email: getEmailConfig().enabled ? sql<number>`EXISTS (SELECT 1 FROM email_outbox
+      WHERE (status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at<=${timestamp}))
+        OR (status='processing' AND lease_expires_at<=${timestamp}))` : sql<number>`0`,
     media: maintenance ? sql<number>`
       EXISTS (SELECT 1 FROM media_storage_objects WHERE status IN ('pending_delete','cleanup_pending'))
       OR EXISTS (SELECT 1 FROM media_storage_objects WHERE status='stored' AND unattached_expires_at<=${timestamp})

@@ -224,9 +224,7 @@ const userPreferencesShape = z.object({
   dailyReminderTime: dailyReminderTimeSchema,
   examplesDismissed: exampleDismissalsSchema,
   lifeSetupDismissed: z.boolean().default(false),
-  examplesFirstLoadedDate: dateKeySchema.nullable().default(null),
-  // Internal: used for demo base dataset freshness/versioning; harmless for real users
-  demoInternalVersion: z.number().int().default(0)
+  examplesFirstLoadedDate: dateKeySchema.nullable().default(null)
 });
 
 export const userPreferencesSchema = z.preprocess(normalizeLegacyStoryPreferences, userPreferencesShape);

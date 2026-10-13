@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Responsive two-action dialog for persisted destructive actions and compact mobile confirmations; layered z-160/161, above every other overlay.
+  Confirm only emits `confirm`; the caller closes the dialog. While `loading`, Cancel and Confirm are both disabled so it cannot be dismissed mid-operation.
+  Callers name the consequence and make history-impact copy conditional on actual usage.
+-->
 <script setup lang="ts">
 withDefaults(defineProps<{
   title: string
@@ -24,7 +30,7 @@ const emit = defineEmits<{ confirm: [] }>()
     :description="description"
     :ui="{
       overlay: 'z-[160]',
-      content: 'z-[161] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)]',
+      content: 'z-[161] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-card',
       header: 'p-4 pb-2',
       body: 'px-4 py-2 text-sm leading-relaxed',
       footer: 'p-4 pt-3'

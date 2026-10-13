@@ -1,10 +1,8 @@
 # Account data ownership
 
-The machine-checked inventory is [`account-data-ownership.json`](./account-data-ownership.json). The current source archive format is documented in [`account-export-v8.md`](./account-export-v8.md); v1–v7 remain historical contracts for existing readers. This document explains the ownership contract and deletion order.
-
 ## Ownership boundary
 
-Saved journal days, habit definitions/configurations/history/archive periods, My Story phases/events, selected preferences and reminder configuration (including habit reminder mode and photo preview choice) are represented by the product-level `all-my-days-export` schema v8. Retired plans remain in persistence and the separate legacy recovery export, but are not in the canonical archive. Join rows become stable relationships; they are not exposed as tables. Original media bytes are stored once under a generated `media/` path and referenced by ID. `journal.md` is a readable projection of the same revision-verified snapshot.
+Purpose: which account data is exported, excluded or deleted, and in what order. Owners: `docs/account-data-ownership.json` (machine-checked by `tests/account-data.test.ts`; update it with every user-scoped table or storage producer), `server/utils/accountDeletionJobs.ts`, `accountStorageProducers.ts`. Exported content and its shape: [account-export-v8.md](account-export-v8.md) (current; builds on v5–v7). Reminder configuration includes the habit reminder mode and photo-preview choice.
 
 Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. The account's optional-analytics choice is retained under `privacy`; activation measurement/acquisition and contextual-reminder-offer state are operational, excluded since v5 and still deleted with the account. Global policy/runtime tables are neither exported nor deleted.
 
@@ -17,6 +15,8 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 `account_storage_producers` is an export-excluded storage recovery ledger. It records exact write targets before provider submission, independently of export jobs and upload reservations. Successful writes settle their records; successful multipart creation retains its upload identity until completion/abort. Uncertain operations survive all account DB purges and prevent verified deletion completion until reconciled. These records must never be deleted through generic account cleanup or retention expiry.
 
 `analytics_erasure_handoffs` is a restricted post-deletion provider-erasure queue, not product history or a telemetry event. Before local account rows are purged, deletion preserves only the opaque account identifier, provider task status, requested/due/completed times, and update time needed for manual PostHog/Sentry follow-up. It contains no email, content, URL, vendor payload, acquisition values, or provider error text. The operational target is completion within 30 days; successful handoffs are then eligible for bounded cleanup. App deletion must not claim that historical vendor copies disappeared synchronously.
+
+`billing_web_subscriptions` and `billing_web_payments` are the web-billing financial record (Cashfree charges, refunds, disputes). They are export-excluded and outlive account deletion, for paid-through plus the reconciliation window (subscriptions) and the statutory financial-record period (payments; 8 years from the financial-year end pending accountant confirmation). Deletion cancels any renewable mandate first, then replaces `user_id` with `deleted:<opaque billing id>`. They hold only provider ids, amounts, dates, and the billing country/State evidence the invoice needs: no content, email or payment details. `billing_rc_outbox` holds RevenueCat commands keyed by the opaque billing id only.
 
 `days_fts` is a derived SQLite FTS index maintained by the existing day triggers; deleting `days` removes the matching index rows, and final verification checks the same index-to-day ownership join used by search. `storyBucketItems` remains a code alias of `story_plans`, not another store.
 
@@ -38,4 +38,4 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 5. Delete the captured, non-shared RevenueCat customer.
 6. Verify no owned rows, object keys, active work or unresolved provider task remains; only then mark complete.
 
-Canonical exports v1–v7 are historical; v8 is the current source contract. Additive optional fields may be ignored by future readers; shape or semantic changes require a new schema version and mapper. The legacy `/api/account/export` endpoint (live-paginated version 4, including retired plans) and `/api/app-data` are separate contracts, not canonical ZIP archives.
+Export versioning: additive optional fields may be ignored by readers; shape or semantic changes need a new schema version and mapper. The legacy `/api/account/export` (live-paginated v4, including retired plans) and `/api/app-data` are separate contracts, not canonical archives.

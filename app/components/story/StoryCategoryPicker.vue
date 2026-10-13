@@ -205,7 +205,7 @@ function handleOpenChange(value: boolean) {
               class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
               :style="{ backgroundColor: swatchColor(category.swatch) }"
             />
-            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ category.label }}</span>
+            <span class="max-w-72 flex-1 truncate whitespace-nowrap">{{ category.label }}</span>
             <UIcon v-if="modelValue === category.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
           <button
@@ -214,19 +214,16 @@ function handleOpenChange(value: boolean) {
             @click="selectCategory(null)"
           >
             <span class="h-3.5 w-3.5 shrink-0" :class="noneDotClass" />
-            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
+            <span class="max-w-72 flex-1 truncate whitespace-nowrap">None</span>
             <UIcon v-if="!modelValue" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
           <div v-if="allowEdit !== false" class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
-            <UButton
-              color="primary"
-              variant="soft"
+            <AppButton
               size="xs"
-              class="justify-start px-3 text-sm"
               @click.stop="startEdit"
             >
               Edit
-            </UButton>
+            </AppButton>
           </div>
         </template>
 
@@ -249,14 +246,14 @@ function handleOpenChange(value: boolean) {
               <UInput
                 v-model="category.label"
                 placeholder="Category name"
-                class="w-[12rem] min-w-0 flex-1"
+                class="w-48 min-w-0 flex-1"
                 :ui="{ base: 'h-9' }"
               />
               <UButton
                 size="xs"
                 color="error"
                 variant="ghost"
-                icon="i-lucide-x"
+                icon="i-lucide-trash-2"
                 aria-label="Delete category"
                 @click="removeCategory(category.id)"
               />
@@ -273,20 +270,19 @@ function handleOpenChange(value: boolean) {
           <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
             <UTooltip text="All category colors are in use" :disabled="canAddCategory" :content="{ side: 'top' }">
               <span class="inline-flex">
-                <UButton
-                  size="sm"
-                  color="primary"
-                  variant="subtle"
+                <AppButton
+                  tone="secondary"
+                  size="xs"
                   :disabled="!canAddCategory"
                   @click="addCategory"
                 >
                   Add category
-                </UButton>
+                </AppButton>
               </span>
             </UTooltip>
-            <div class="flex items-center gap-1">
-              <UButton size="sm" color="neutral" variant="ghost" @click="cancelEdit">Cancel</UButton>
-              <UButton size="sm" color="primary" variant="solid" @click="saveEdit">Save</UButton>
+            <div class="flex items-center gap-2">
+              <AppButton tone="secondary" size="xs" @click="cancelEdit">Cancel</AppButton>
+              <AppButton size="xs" @click="saveEdit">Save</AppButton>
             </div>
           </div>
         </template>

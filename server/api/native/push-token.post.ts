@@ -2,6 +2,7 @@ import { createError } from 'h3';
 import { z } from 'zod';
 import { upsertPushDeviceToken } from '~~/server/db/repositories/pushDeviceTokens';
 import { requireUserId } from '~~/server/utils/auth';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const bodySchema = z.object({
   expectedUserId: z.string().min(1).max(128),
@@ -15,8 +16,8 @@ const bodySchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
-  const body = bodySchema.parse(await readBody(event));
+  const userId = await requireUserId(event);
+  const body = bodySchema.parse(await readBoundedJsonBody(event, 8 * 1024, 'Request is too large'));
   if (body.expectedUserId !== userId) {
     throw createError({
       statusCode: 409,

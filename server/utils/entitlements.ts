@@ -5,7 +5,6 @@ import {
   habits,
   mediaStorageObjects,
   mediaUploadReservations,
-  reminderSchedules,
   storyEvents,
   storyPhases
 } from '../db/schema';
@@ -89,7 +88,7 @@ export async function getAccountUsage(userId: string, planOverride?: 'free' | 'p
   const db = getDb();
   const plan = planOverride ?? await getProjectedPlan(userId);
   const limits = PLAN_LIMITS[plan];
-  const [habitsRow, eventsRow, phasesRow, storedRow, reservedRow, accountSchedulesRow, habitSchedulesRow] = await Promise.all([
+  const [habitsRow, eventsRow, phasesRow, storedRow, reservedRow] = await Promise.all([
     db.select({ count: sql<number>`count(*)` }).from(habits).where(and(eq(habits.userId, userId), isNull(habits.archivedAt))).get(),
     db.select({ count: sql<number>`count(*)` }).from(storyEvents).where(eq(storyEvents.userId, userId)).get(),
     db.select({ count: sql<number>`count(*)` }).from(storyPhases).where(eq(storyPhases.userId, userId)).get(),
@@ -100,16 +99,6 @@ export async function getAccountUsage(userId: string, planOverride?: 'free' | 'p
     db.select({ total: sql<number>`coalesce(sum(${mediaUploadReservations.expectedBytes}), 0)` }).from(mediaUploadReservations).where(and(
       eq(mediaUploadReservations.userId, userId),
       sql`${mediaUploadReservations.status} IN ('active', 'cleanup_pending')`
-    )).get(),
-    db.select({ count: sql<number>`count(*)` }).from(reminderSchedules).where(and(
-      eq(reminderSchedules.userId, userId),
-      sql`${reminderSchedules.kind} NOT IN ('habit', 'resurfacing')`
-    )).get(),
-    db.select({ count: sql<number>`count(*)` }).from(reminderSchedules).where(and(
-      eq(reminderSchedules.userId, userId),
-      eq(reminderSchedules.kind, 'habit'), eq(reminderSchedules.enabled, 1),
-      sql`EXISTS (SELECT 1 FROM habits WHERE habits.id=${reminderSchedules.habitId}
-        AND habits.user_id=${reminderSchedules.userId} AND habits.archived_at IS NULL)`
     )).get()
   ]);
 
@@ -125,13 +114,7 @@ export async function getAccountUsage(userId: string, planOverride?: 'free' | 'p
   return {
     activeHabits: { used: activeHabits, limit: limits.maxActiveHabits, isApproachingQuota: habitState.isApproachingQuota, isAtOrOverQuota: habitState.isAtOrOverQuota },
     storyItems: { used: storyItems, limit: limits.maxStoryItems, isApproachingQuota: storyState.isApproachingQuota, isAtOrOverQuota: storyState.isAtOrOverQuota },
-    storageBytes: { usedBytes, reservedBytes, totalChargedBytes, limitBytes: limits.maxStorageBytes, isApproachingQuota: storageState.isApproachingQuota, isAtOrOverQuota: storageState.isAtOrOverQuota },
-    reminderSchedules: {
-      accountSchedulesUsed: accountSchedulesRow?.count ?? 0,
-      accountSchedulesLimit: limits.maxAccountSchedules,
-      habitSchedulesUsed: habitSchedulesRow?.count ?? 0,
-      habitSchedulesLimit: activeHabits // compatibility field: one eligible reminder per active habit
-    }
+    storageBytes: { usedBytes, reservedBytes, totalChargedBytes, limitBytes: limits.maxStorageBytes, isApproachingQuota: storageState.isApproachingQuota, isAtOrOverQuota: storageState.isAtOrOverQuota }
   };
 }
 
@@ -197,13 +180,11 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     pendingSync: Boolean(entitlement?.pendingSync),
     subscriptions: parseSubscriptions(entitlement?.subscriptionsJson),
     hasUsedTrial: Boolean(entitlement?.trialEverStartedAt),
-    purchaseChannels: getPurchaseChannelStatus(config, { hasUsedTrial: Boolean(entitlement?.trialEverStartedAt) }),
+    purchaseChannels: getPurchaseChannelStatus(config),
     usage,
     capabilities: {
       canCreateHabit: !runtime.quotaEnforcementEnabled || usage.activeHabits.used < limits.maxActiveHabits,
-      canCreateStoryItem: !runtime.quotaEnforcementEnabled || usage.storyItems.used < limits.maxStoryItems,
-      canCreateAccountSchedule: usage.reminderSchedules.accountSchedulesUsed < limits.maxAccountSchedules,
-      canCreateHabitSchedule: usage.reminderSchedules.habitSchedulesUsed < usage.reminderSchedules.habitSchedulesLimit
+      canCreateStoryItem: !runtime.quotaEnforcementEnabled || usage.storyItems.used < limits.maxStoryItems
     }
   };
 }
@@ -211,8 +192,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
 function quotaValues(status: BillingStatusResponse, resource: QuotaResource) {
   if (resource === 'active_habits') return { used: status.usage.activeHabits.used, limit: status.usage.activeHabits.limit };
   if (resource === 'story_items') return { used: status.usage.storyItems.used, limit: status.usage.storyItems.limit };
-  if (resource === 'storage_bytes') return { used: status.usage.storageBytes.totalChargedBytes, limit: status.usage.storageBytes.limitBytes };
-  return { used: status.usage.reminderSchedules.accountSchedulesUsed, limit: status.usage.reminderSchedules.accountSchedulesLimit };
+  return { used: status.usage.storageBytes.totalChargedBytes, limit: status.usage.storageBytes.limitBytes };
 }
 
 export async function assertQuotaAvailable(userId: string, resource: QuotaResource, requestedDelta = 1) {

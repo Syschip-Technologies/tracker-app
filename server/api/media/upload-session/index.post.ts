@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { writableDateKeySchema } from '~~/lib/domain/appData';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { createJournalMediaUploadSession, createStoryEventDraftMediaUploadSession } from '~~/server/utils/mediaUploadSession';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
@@ -8,8 +9,8 @@ import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 const BodySchema = z.discriminatedUnion('scope', [
   z.object({
     scope: z.literal('journal').default('journal'),
-    dayDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    maxDayDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+    dayDate: writableDateKeySchema,
+    maxDayDate: writableDateKeySchema
   }).strict(),
   z.object({
     scope: z.literal('story-event-draft'),
@@ -22,7 +23,7 @@ const BodySchema = z.discriminatedUnion('scope', [
 
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   await enforceBurstRateLimit(event, 'upload', userId);
   const body = await readBoundedJsonBody(event, 8 * 1024, 'Upload-session request is too large');
   const parsed = BodySchema.parse({ scope: 'journal', ...(body ?? {}) });

@@ -30,6 +30,22 @@ const billingEnvironment = process.env.NUXT_BILLING_ENVIRONMENT
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
 const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
 const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
+// Browser network allowlist (CSP connect-src). Sentry reports through the
+// same-origin /api/bridge tunnel. A payment provider added later must extend this.
+const originOf = (value: string | undefined) => {
+  try { return value ? new URL(value).origin : null } catch { return null }
+}
+const supabaseOrigin = originOf(process.env.SUPABASE_URL) ?? 'https://*.supabase.co'
+const posthogOrigin = originOf(posthogHost)
+const cashfreeOrigins = ['https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://api.cashfree.com']
+const cspConnectSources = [
+  "'self'",
+  supabaseOrigin,
+  ...(analyticsEnabled && posthogOrigin ? [posthogOrigin, posthogOrigin.replace('.i.posthog.com', '-assets.i.posthog.com')] : []),
+  // Cashfree hosted subscription checkout (cashfree.js) for web billing.
+  ...cashfreeOrigins,
+  ...(isLocalDev ? ['ws:', 'wss:', 'http://localhost:*'] : [])
+]
 const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
 const sentryEnabled = sentryDsn.length > 0
 const sentryRelease =
@@ -238,6 +254,7 @@ export default defineNuxtConfig({
         'lucide:chevron-left',
         'lucide:chevron-right',
         'lucide:flask-conical',
+        'lucide:gauge',
         'lucide:house',
         'lucide:layout-panel-top',
         'lucide:link',
@@ -287,7 +304,6 @@ export default defineNuxtConfig({
   },
   sentry: {
     enabled: sentryEnabled,
-    autoInjectServerSentry: 'top-level-import',
     org: sentryOrg || undefined,
     project: sentryProject || undefined,
     authToken: sentryAuthToken || undefined,
@@ -409,7 +425,7 @@ export default defineNuxtConfig({
       enabled: process.env.NUXT_BILLING_ENABLED === 'true',
       quotaEnforcementEnabled: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT === 'true',
       environment: billingEnvironment,
-      paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+      webEnabled: process.env.NUXT_BILLING_WEB_ENABLED === 'true',
       appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
       googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
       operationsSecret: process.env.BILLING_OPERATIONS_SECRET || '',
@@ -428,10 +444,9 @@ export default defineNuxtConfig({
         : process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true',
       billing: {
         enabled: process.env.NUXT_BILLING_ENABLED === 'true',
-        paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+        webEnabled: process.env.NUXT_BILLING_WEB_ENABLED === 'true',
         appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
         googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
-        revenueCatWebKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY || '',
         revenueCatIosKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY || '',
         revenueCatAndroidKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY || ''
       },
@@ -461,6 +476,13 @@ export default defineNuxtConfig({
     }
   },
   hooks: {
+    // Developer diagnostics never ship: drop /dev/* pages from non-dev builds.
+    'pages:extend'(pages) {
+      if (isLocalDev) return
+      for (let index = pages.length - 1; index >= 0; index -= 1) {
+        if (pages[index]!.path === '/dev' || pages[index]!.path.startsWith('/dev/')) pages.splice(index, 1)
+      }
+    },
     'prerender:routes'({ routes }) {
       if (isCapacitorTarget) {
         routes.clear()
@@ -486,12 +508,9 @@ export default defineNuxtConfig({
       maxUploadFileRequestInBytes: 25_000_000,
       throwError: true
     },
-    rateLimiter: {
-      tokensPerInterval: 1_000,
-      interval: 60_000,
-      headers: true,
-      throwError: true
-    },
+    // Its limiter is per-isolate memory on Workers and cannot enforce anything.
+    // Abuse limits use the shared Cloudflare bindings (server/utils/burstRateLimit.ts).
+    rateLimiter: false,
     allowedMethodsRestricter: {
       methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       throwError: true
@@ -502,9 +521,16 @@ export default defineNuxtConfig({
         microphone: ['self']
       },
       contentSecurityPolicy: {
+        'default-src': ["'self'"],
+        'connect-src': [...new Set(cspConnectSources)],
+        'media-src': ["'self'", 'blob:', 'data:'],
+        'worker-src': ["'self'", 'blob:'],
+        'manifest-src': ["'self'"],
+        // Hosted checkout/OAuth frames are provider-owned; keep them HTTPS-only.
+        'frame-src': ["'self'", 'https:'],
         'base-uri': ["'none'"],
         'font-src': ["'self'", 'https:', 'data:'],
-        'form-action': ["'self'"],
+        'form-action': ["'self'", ...cashfreeOrigins],
         'frame-ancestors': ["'self'"],
         'img-src': ["'self'", 'data:', 'blob:'],
         'object-src': ["'none'"],
@@ -546,12 +572,6 @@ export default defineNuxtConfig({
     },
     '/api/auth/**': {
       security: {
-        rateLimiter: {
-          tokensPerInterval: 12,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['POST'],
           throwError: true
@@ -574,12 +594,6 @@ export default defineNuxtConfig({
     '/api/story/ingestions/**': {
       robots: { indexable: false },
       security: {
-        rateLimiter: {
-          tokensPerInterval: 20,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST', 'PATCH', 'DELETE'],
           throwError: true
@@ -611,12 +625,6 @@ export default defineNuxtConfig({
     '/api/dev/**': {
       robots: { indexable: false },
       security: {
-        rateLimiter: {
-          tokensPerInterval: 15,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST', 'PUT'],
           throwError: true
@@ -629,12 +637,6 @@ export default defineNuxtConfig({
         // Sentry envelopes can contain stack/message payload that looks like HTML/XSS to generic body filters.
         // Validate DSN and project inside the tunnel handler instead.
         xssValidator: false,
-        rateLimiter: {
-          tokensPerInterval: 60,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['POST'],
           throwError: true

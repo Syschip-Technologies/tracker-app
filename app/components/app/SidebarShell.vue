@@ -300,7 +300,6 @@ const openAddHabitFromSidebar = () => {
 
 // Sign out functionality
 const { signOut, signingOut } = useSignOut();
-const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
 const { pending: optionsLaunchPending } = useOptionsModalLaunch();
 
 // Open options modal
@@ -312,11 +311,7 @@ const openOptionsModal = () => {
 
 // Handle sign out
 const handleSignOut = async () => {
-  if (isDemoMode.value) {
-    await exitDemo();
-  } else {
-    await signOut();
-  }
+  await signOut();
 };
 
 // share width with layout so it can push content
@@ -445,6 +440,7 @@ watch(sidebarWidth, () => {
 	                    aria-label="Select day to edit"
 	                  />
                   <AppButton
+                    aria-label="Go to date"
                     icon="i-lucide-arrow-right"
                     class="w-full justify-center rounded-full"
                     size="xs"
@@ -578,8 +574,8 @@ watch(sidebarWidth, () => {
               size="md"
               @click="openHabitsManager()"
             >
-              <UIcon name="i-lucide-square-pen" class="h-4.5 w-4.5 shrink-0" />
-              <span class="text-sm font-medium">Edit Habits</span>
+              <UIcon :name="appIcons.edit" class="h-4.5 w-4.5 shrink-0" />
+              <span class="text-sm font-medium">Edit habits</span>
             </UButton>
             <UButton
               color="neutral"
@@ -589,7 +585,7 @@ watch(sidebarWidth, () => {
               @click="openAddHabitFromSidebar"
             >
               <UIcon name="i-lucide-plus-circle" class="h-4.5 w-4.5 shrink-0" />
-              <span class="text-sm font-medium">Add Habit</span>
+              <span class="text-sm font-medium">Add habit</span>
             </UButton>
           </div>
         </template>
@@ -646,15 +642,15 @@ watch(sidebarWidth, () => {
             <span class="text-sm font-medium">Settings</span>
           </UButton>
           <UButton
-            :loading="isDemoMode ? exitingDemo : signingOut"
-            :color="isDemoMode ? 'primary' : 'error'"
-            :variant="isDemoMode ? 'solid' : 'ghost'"
+            :loading="signingOut"
+            color="error"
+            variant="ghost"
             class="w-full justify-start gap-3 rounded-lg px-3 py-2.5 transition-colors"
             size="md"
             @click="handleSignOut"
           >
             <UIcon name="i-lucide-log-out" class="h-4.5 w-4.5 shrink-0" />
-            <span class="text-sm font-medium">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</span>
+            <span class="text-sm font-medium">Sign out</span>
           </UButton>
         </div>
 
@@ -665,7 +661,7 @@ watch(sidebarWidth, () => {
     </Transition>
   </div>
 
-  <JournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
+  <LazyJournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
 </template>
 
 <style src="./sidebar-shell.css"></style>

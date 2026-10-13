@@ -2,6 +2,7 @@
 import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
 
 const props = defineProps<{
+  loading?: boolean
   label: string
   view: JournalMobileView
   sortOrder: JournalSortOrder
@@ -56,12 +57,21 @@ const schedulePeriodLabelFit = () => {
 
 watch(() => props.label, () => nextTick(schedulePeriodLabelFit))
 
-onMounted(() => {
+// The label slot mounts after the loading skeleton, so observe it whenever it appears.
+watch(periodLabelSlot, (slot, _previous, onCleanup) => {
+  if (!slot) return
   schedulePeriodLabelFit()
-  if (typeof ResizeObserver !== 'undefined' && periodLabelSlot.value) {
+  if (typeof ResizeObserver !== 'undefined') {
     periodLabelResizeObserver = new ResizeObserver(schedulePeriodLabelFit)
-    periodLabelResizeObserver.observe(periodLabelSlot.value)
+    periodLabelResizeObserver.observe(slot)
   }
+  onCleanup(() => {
+    periodLabelResizeObserver?.disconnect()
+    periodLabelResizeObserver = null
+  })
+}, { flush: 'post' })
+
+onMounted(() => {
   void document.fonts?.ready.then(schedulePeriodLabelFit)
 })
 
@@ -74,14 +84,21 @@ onBeforeUnmount(() => {
 
 <template>
   <header class="mobile-journal-page-header mobile-root-tab-header mobile-root-tab-header--edge bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]">
-    <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)] -mx-1">
+    <div class="mobile-root-tab-header-inner flex items-center gap-2">
+      <template v-if="props.loading">
+        <USkeleton class="h-5 flex-1 rounded" />
+        <USkeleton class="size-[38px] rounded-full" />
+        <USkeleton class="size-[38px] rounded-full" />
+        <USkeleton class="size-[38px] rounded-full" />
+      </template>
+      <template v-else>
       <div class="flex min-w-0 flex-1 items-center gap-0.5">
         <UButton
           icon="i-lucide-chevron-left"
           size="xs"
           color="neutral"
           variant="ghost"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
+          class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
           aria-label="Previous period"
           @click="emit('previous')"
         />
@@ -109,7 +126,7 @@ onBeforeUnmount(() => {
               <span ref="periodLabelSlot" class="min-w-0 shrink overflow-visible">
                 <span
                   ref="periodLabelElement"
-                  class="mobile-header-title block max-w-none whitespace-nowrap text-center font-display text-xl font-black tracking-tight"
+                  class="mobile-header-title mobile-root-title block max-w-none whitespace-nowrap text-center"
                 >
                   {{ props.label }}
                 </span>
@@ -127,7 +144,7 @@ onBeforeUnmount(() => {
           size="xs"
           color="neutral"
           variant="ghost"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
+          class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"
@@ -139,6 +156,7 @@ onBeforeUnmount(() => {
         size="sm"
         color="neutral"
         variant="soft"
+        square
         class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
         :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
         @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
@@ -148,6 +166,7 @@ onBeforeUnmount(() => {
         size="sm"
         color="neutral"
         variant="soft"
+        square
         class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
         aria-label="Search journal"
         @click="emit('search')"
@@ -157,10 +176,12 @@ onBeforeUnmount(() => {
         size="sm"
         color="neutral"
         variant="soft"
+        square
         class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
         :aria-label="`Switch to ${alternateView.label} view`"
         @click="emit('update:view', alternateView.value)"
       />
+      </template>
     </div>
   </header>
 </template>

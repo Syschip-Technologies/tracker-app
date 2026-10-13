@@ -16,7 +16,7 @@ const emit = defineEmits<{
     <template #action>
       <NuxtLink
         :to="storyDestination"
-        class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+        class="relative inline-flex size-10 items-center justify-center rounded-lg before:absolute before:-inset-0.5 text-[var(--mobile-today-accent)] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
         aria-label="View My Story"
         title="View My Story"
       >
@@ -27,11 +27,11 @@ const emit = defineEmits<{
     <div class="mobile-today-story-actions grid grid-cols-2 gap-[7px] px-2 py-2">
       <button type="button" class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[var(--mobile-ledger-text)]" @click="emit('createEvent')">
         <UIcon :name="appIcons.memory" class="size-4 text-[var(--mobile-today-accent)]" aria-hidden="true" />
-        <strong class="font-sans text-xs font-bold leading-tight">New Memory</strong>
+        <strong class="font-sans text-xs font-bold leading-tight">New memory</strong>
       </button>
       <button type="button" class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[var(--mobile-ledger-text)]" @click="emit('createPhase')">
         <UIcon :name="appIcons.phase" class="size-4 text-[var(--mobile-today-accent)]" aria-hidden="true" />
-        <strong class="font-sans text-xs font-bold leading-tight">New Phase</strong>
+        <strong class="font-sans text-xs font-bold leading-tight">New phase</strong>
       </button>
     </div>
   </MobileLedgerCard>

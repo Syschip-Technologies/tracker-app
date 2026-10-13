@@ -1,8 +1,15 @@
 # Lean analytics measurement plan
 
-All product analytics is optional and defaults off. `lib/domain/analytics.ts` is the executable event/property authority: unknown event names, keys, enum values, unconfigured campaign/product codes, person properties, and private strings are discarded at capture, queue insertion, delivery, and PostHog `before_send`. Demo/dev/test environments do not belong in production cohorts. Essential billing, notification delivery, security, and account lifecycle state remain operational without analytics.
+Purpose: what product analytics measures and how to read it. Owners: `lib/domain/analytics.ts` (event/property allowlist; the catalog lives only there), `app/utils/analyticsClientControl.ts`, `server/utils/analytics.ts`, `billing_analytics_outbox`. Read when adding or changing events, or building reports.
+
+All product analytics is optional and defaults off. `lib/domain/analytics.ts` is the executable event/property authority: unknown event names, keys, enum values, unconfigured campaign/product codes, person properties, and private strings are discarded at capture, queue insertion, delivery, and PostHog `before_send`. Dev/test environments do not belong in production cohorts. Essential billing, notification delivery, security, and account lifecycle state remain operational without analytics.
 
 The launch One Metric That Matters is **observed signup → activation_v1 within 168 hours**. **D30 qualifying-action retention** is its primary counter-metric. This is a learning hypothesis, not a benchmark, paywall rule, or proven causal predictor.
+
+## PostHog project
+- One project, **All My Days** (US cloud, id 660344), for production only; preview keeps analytics off so test traffic never enters production cohorts. Its public key is a production Wrangler var; `NUXT_PUBLIC_ANALYTICS_ENABLED` turns collection on.
+- Project settings back up the client config and must stay this way: client IPs discarded; autocapture, session replay, heatmaps, web vitals, console-log and performance capture, dead clicks and surveys off; new insights exclude test accounts by default.
+- Saved reports (below) are created once real events exist; do not build insights on event names that have never arrived.
 
 ## Identity, eligibility, time, and coverage
 
@@ -13,47 +20,19 @@ The launch One Metric That Matters is **observed signup → activation_v1 within
 - Failed optional delivery never fails a product save or billing reconciliation. Pending events are suppressed and cleared on revocation/inactive lifecycle/global-off. Browser events make one online attempt and are not queued for later reconnect; durable server events retry at most ten times and for no more than seven days, including expired-lease recovery. Terminal payloads are cleared after 30 days, retaining account-owned deduplication tombstones until account erasure so replayed source callbacks cannot resend them.
 - Consent is checked atomically with queue insertion. Delayed actions that occurred before the current observation period are not retroactively collected; the operational activity ledger remains independent. Anonymous consent can initialize only revision zero. Foreground/session resolution suspends capture while refreshing account consent, including native `appStateChange`; failed revocation keeps an in-memory/storage denial fence and retries with the latest server revision.
 
-## Exact event catalog
+## Event meanings code cannot show
 
-Values are also closed enums and bounded numbers in the executable contract. `product_id`, `offering_id`, acquisition codes, and campaign values survive only when present in deployment allowlists.
+Names, properties and enums are in `lib/domain/analytics.ts`; this list covers only semantics.
 
-| Events | Producer/meaning | Allowed properties |
-| --- | --- | --- |
-| `public_entry_viewed` | Consent prompt owner, once when Allow is chosen on landing, pricing, or auth | `surface`, `source`, `medium`, `campaign` |
-| `signup_completed` | `analyticsMeasurement`, once for a fully observed genuine verified account; occurrence is Supabase `created_at` | `source`, `medium`, `campaign` |
-| `activation_completed` | `analyticsMeasurement`, once when activation_v1 completes | `activation_version`, `hours_to_activation`, `story_count_band` |
-| `story_viewed` | Authenticated handshake after owned My Story data is ready, once per foreground navigation | `source`, `occurrence_id`, `story_count_band` |
-| `notification_permission_result` | Native capability owner only after the product actually requests permission | `platform`, `result` |
-| `day_logged`, `first_journal_entry`, `first_habit_created`, `first_memory_saved` | Existing successful server mutation producers | `source` |
-| `on_this_day_viewed`, `on_this_day_clicked` | Existing home resurfacing UI | `source`, `layout`, `lookbackKind`, `sourceKind` |
-| `storage_quota_hit` | Legacy storage quota producer | `resource`, `usage`, `limit`, `requested_delta`, `platform` |
-| `life_setup_offered` | My Story UI makes Life Setup available | `platform` |
-| `life_setup_started` | Explicit new/resumed Life Setup opening | `platform`, `outcome_code` |
-| `life_setup_source_selected` | Explicit text/audio choice | `platform`, `source_kind` |
-| `life_setup_extraction_result` | Server extraction outcome after bounded provider attempt | `source_kind`, `outcome_code`, `proposal_count`, `issue_count`, `token_count`, `model`, `prompt_version`, `duration_bucket` |
-| `life_setup_review_opened` | Client opens owned generated review | `platform`, `source_kind`, `proposal_count` |
-| `life_setup_committed` | Durable commit owner after selected content saves atomically | `source_kind`, `proposal_count`, `selected_count`, `excluded_count`, `edit_count`, `issue_count`, `duration_bucket`, `outcome_code` |
-| `life_setup_discarded` | Server confirms draft discard | `outcome_code` |
-| `paywall_viewed`, `paywall_dismissed` | Paywall UI open/close | `trigger`, `resource`, `platform` |
-| `billing_plan_selected`, `purchase_started` | Explicit client selection/start; not revenue truth | `cadence`, `product_id`, `offering_id`, `eligible_trial`, `platform` |
-| `purchase_pending` | Client purchase awaits provider verification | `cadence`, `platform` |
-| `purchase_failed` | Client receives a closed purchase outcome | `cadence`, `platform`, `reason` |
-| `purchase_restored` | Client restore completes; not a new conversion | `provider`, `cadence`, `platform` |
-| `billing_trial_started`, `billing_trial_converted`, `billing_verified_purchase`, `billing_renewed`, `billing_renewal_failed`, `billing_renewal_recovered`, `billing_cancellation_requested`, `billing_cancellation_reversed`, `billing_entitlement_expired`, `billing_refunded_or_revoked`, `billing_product_changed`, `billing_subscription_transfer`, `billing_subscription_extended` | Billing reconciliation transitions from verified provider inbox, deduped by provider transition/transaction | `provider`, `cadence`, `product_id`, `platform`, `attributed_resource` |
-| `quota_approaching` | Daily verified account-usage snapshot detects threshold | `resource`, `usage`, `limit`, `platform` |
-| `quota_hit` | D1-enforced quota rejection | `resource`, `usage`, `limit`, `requested_delta`, `platform` |
-| `quota_upgrade_converted` | Client sees verified access after contextual quota flow | `resource`, `platform` |
-| `billing_usage_snapshot` | Daily server usage projection | `active_habits`, `story_items`, `storage_used_bytes`, `storage_reserved_bytes` |
-| `notification_eligibility` | Scheduler evaluation/suppression | `category`, `platform`, `reason`, `source_kind`, `plan`, `review_activity_band`, `review_count_band`, `occurrence_id`, `stage` |
-| `notification_queued` | Durable owned occurrence inserted | `category`, `platform`, `reason`, `source_kind`, `plan`, `occurrence_id`, `stage` |
-| `notification_accepted`, `notification_failed`, `notification_unknown` | Provider dispatch result; accepted is not delivery | `category`, `platform`, `reason`, `source_kind`, `occurrence_id`, `timing_ms`, `delay_ms`, `stage` |
-| `notification_received`, `notification_opened` | Validated native foreground receipt/action callback | `category`, `platform`, `reason`, `source_kind`, `occurrence_id`, `delay_ms`, `stage` |
-| `notification_preference_changed` | Explicit reminder setting transition | `category`, `platform`, `reason`, `plan` |
-| `weekly_review_viewed`, `weekly_reflection_saved` | Owned loaded review / successful explicit reflection save | view: `review_activity_band`, `review_count_band`; save also `action_kind` |
-| `retention_action_completed` | Existing durable post-commit owner; meaningful journal text/day summary, habit report including explicit zero, Story save, successful media attachment, review/reflection action | `action_kind` |
-| `notification_attributed_action` | Qualifying committed action within 24 hours after the same account's validated open; association only | `category`, `source_kind`, `occurrence_id`, `action_kind`, `delay_ms` |
+- `signup_completed`: once per fully observed, verified account; its time is Supabase `created_at`. `activation_completed`: once when activation_v1 completes (below).
+- `story_viewed`: owned My Story data loaded, once per foreground navigation (opaque `occurrence_id`).
+- `billing_plan_selected` / `purchase_started` / client success or restore are intent, never revenue or conversion; `billing_*` reconciliation events are the verified transitions.
+- `notification_queued` = durably inserted, not sent; `notification_accepted` = FCM accepted, not delivered; `notification_unknown` submissions are never blindly retried; `notification_received` = real foreground receipt only; `notification_opened` = native action.
+- `notification_preference_changed` is the opt-out source of truth; delivery failures are not intent.
+- `retention_action_completed`: a successful meaningful journal, habit (including an explicit zero report), Story or media commit (`action_kind`), independent of notifications. Editor opens and preference-only changes do not count.
+- `notification_attributed_action`: a qualifying action within 24 hours after the same account's latest validated open; association, not causation.
 
-No event permits titles, journal text, notes, dates of private entries, category/habit names, filenames, object keys, media, transcript/prompt/result, auth/QR tokens, private paths/URLs, raw provider/error payloads, geo/IP, ad IDs, or arbitrary `$set` person properties.
+No event may carry titles, journal text, notes, private-entry dates, category/habit names, filenames, object keys, media, transcripts/prompts/results, auth/QR tokens, private paths/URLs, raw provider/error payloads, geo/IP, ad IDs or arbitrary `$set` person properties.
 
 ## activation_v1
 
@@ -71,7 +50,7 @@ Every insight must show numerator, denominator, opt-in coverage, acquisition-unk
 
 ### 1. Visitor → signup
 
-- **Population:** consented non-demo `public_entry_viewed` with `surface` `landing` or `pricing`; native/auth-only entries are not web landing visitors.
+- **Population:** consented `public_entry_viewed` with `surface` `landing` or `pricing`; native/auth-only entries are not web landing visitors.
 - **Numerator:** unique linked visitors with `signup_completed` within 30 elapsed days of first entry.
 - **Denominator:** unique eligible entry visitors whose full 30-day conversion window has elapsed.
 - **Decision:** whether known acquisition/public messaging produces verified accounts. Break out `direct`, `other`, configured sources, and unknown association; never imply unlinked/cross-device signups converted from web.
@@ -102,8 +81,18 @@ Every insight must show numerator, denominator, opt-in coverage, acquisition-unk
 
 ### 6. MRR / paid churn
 
-- **Source:** RevenueCat's normalized authoritative subscription/revenue reports, cross-checked with Apple/Google/Paddle under their documented currency/refund conventions—not a PostHog formula.
+- **Source:** RevenueCat's normalized authoritative subscription/revenue reports, cross-checked with Apple/Google/Cashfree under their documented currency/refund conventions—not a PostHog formula.
 - **Rules:** exclude trials; deduplicate cross-platform aliases; cancellation while paid access remains is not realized churn; never multiply `isPro` accounts by list price or add unlike currencies.
 - **Decision:** financial health for all subscribers. PostHog billing events are explicitly opt-in coverage only and cannot represent total users or revenue.
 
 Notification opens and 24-hour attribution remain intermediate associations, not meaningful retention actions or proof of causality. No generic SaaS benchmark is a target: establish the first mature observed baseline, compare later cohorts, and verify retention association before changing prompts or packaging.
+
+## Notification reports
+
+- Notification return: distinct accounts with `notification_attributed_action` within 24 hours of an owned `notification_opened` ÷ distinct accounts with an owned `notification_opened` in the cohort week.
+- Organic history continuation: distinct accounts with `retention_action_completed` after `on_this_day_viewed`/`on_this_day_clicked` and before the observation window ends ÷ distinct accounts with either history event. Keep independent of notification opens.
+- Funnel: `notification_accepted` → `notification_received` (known foreground coverage only) → `notification_opened` → `notification_attributed_action` (24 h).
+- Guardrails: accepted occurrences per user, `notification_eligibility` suppression reasons, explicit disables, and failed/unknown rates by category/platform.
+- The first-action-anchored D7/D30 report is a separately named legacy diagnostic, never the headline definition.
+
+Do not infer delivery from acceptance, treat missing background receipts as failures, or read 24-hour attribution as causation.

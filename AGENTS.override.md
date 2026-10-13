@@ -8,27 +8,45 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 
 ## Working rules
 
-* Read `STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a navigation map, not policy. Verify relevant paths before editing and update it only when architectural ownership, routing, or persistence boundaries change.
+* **⚠️ Destructive or production-affecting changes (deletes, migrations, deploys, secrets, provider settings): read the current state first and get the user's explicit approval for each step. Prefer reversible changes; when in doubt, stop and ask.**
+* Read `docs/STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a short orientation, not policy. Update it only when a runtime boundary or a listed owner changes. Operational docs are indexed in `docs/README.md`; read one only when its trigger applies.
+* Docs: follow the writing rules in `docs/README.md` (only what code cannot hold; same commit as the behavior change; code wins on conflict). Deferred work and latent risks go in the ticket or the Keep in mind table in `tickets/README.md`, never into docs. Keep each active ticket's Status block (≤200 words) current; it is what the human reads.
 * Use the narrowest reliable workflow; do not use multiple tools to rediscover the same fact.
   1. Start with the request, named files/errors and the nearest analogous code. Use `rg --files`, scoped `rg` matches and bounded file reads; use targeted `git log -S/-G`, `show` or `blame` for regressions. Filter large output at source.
   2. Use `codebase-memory-mcp` only for unfamiliar or cross-layer architecture, flow and impact; use Serena once likely symbols are known for precise bodies and references. 
   3. Use `apply_patch` for targeted content edits, Serena for whole-symbol changes, and shell commands for whole-file copy, move, rename, or deletion. Before editing, identify the authoritative owner and affected callers in proportion to risk; afterwards inspect only the changed hunks and impacted contracts.
 * For unclear or version-sensitive library behavior, inspect local versions/types first, then use Nuxt/Nuxt UI MCP or Context7; use web search only if those are insufficient. 
 * Read relevant skills selectively, only when they significantly improve a non-trivial judgment or provide expert knowledge.
-* Use Playwright CLI when UI checks, interaction, screenshots or browser errors are needed. 
-    - launch via `./scripts/agent pw-open <root|wN>`.
-    - and use the short wrappers for control: `./scripts/agent pw <target> snapshot`
-* Do not start `pnpm dev`, lint, typecheck, broad verification, or browser/Playwright verification unless the user explicitly requests it. Diagnostic commands needed to understand an active problem are fine.
+* Use Playwright CLI (see Commands) when UI checks, interaction, screenshots or browser errors are needed.
+* Do not start `pnpm dev`, lint, typecheck, broad verification, or browser/Playwright verification unless the user explicitly requests it or the ticket's Settled browser verification mode allows it. Diagnostic commands needed to understand an active problem are fine.
 * Run tests only for important or large changes, keeping them to the minimal critical checks. For smaller, low-risk changes, rely on targeted code inspection rather than routine test runs. Expand testing only when specifically asked.
-* Treat pre-existing or concurrent worktree changes as valid work owned by others. Never revert, overwrite, stash, move, or temporarily edit them merely to isolate your own changes; inspect and preserve overlapping work when needed. Before `./agent-commit.sh`, inspect the current slot server log for new relevant errors or warnings. Finish every completed turn with `./agent-commit.sh "<concise descriptive summary>"`. It is acceptable for this atomic commit to include preserved concurrent changes; separate them only through a supported non-destructive workflow. Do not use `git add` or perform ritual final status/diff checks.
+* Treat pre-existing or concurrent worktree changes as valid work owned by others. Never revert, overwrite, stash, move, or temporarily edit them merely to isolate your own changes; inspect and preserve overlapping work when needed. Before `./agent commit`, inspect the current slot server log for new relevant errors or warnings. Finish every completed turn with `./agent commit "<concise descriptive summary>"`; committing is enough. Do not push `dev` (it deploys preview) unless the user asks or the task needs preview/production inspection. It is acceptable for this atomic commit to include preserved concurrent changes; separate them only through a supported non-destructive workflow. Do not use `git add` or perform ritual final status/diff checks.
 * Never merge directly to `dev`. When explicitly asked to land work, follow the slot/PR workflow and required landing gates.
 * Dev landing uses `pnpm -s gate --dev` plus already-run focused tests; add a build for build/config/dependency/native changes. A requested production release follows `docs/release-standard.md` and `docs/releasing.md`; “release this” authorizes the verified PR/merge/deploy/observation sequence, never skipping blockers. Routine dev landing is not production qualification.
 
-For D1 inspection:
-`node tools/sql_helper.mjs "<SQL>" --json`
+## Commands
 
-For explicitly requested UI verification:
-`./scripts/agent pw-open <root|wN>` and `./scripts/agent pw <target> snapshot`
+Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `HUMAN_GUIDE.md`). Always call it through these project entry points:
+
+| Need | Command |
+| --- | --- |
+| Commit finished work (every completed turn) | `./agent commit "<summary>"` |
+| Second opinion (see Consult Astra) | `./agent astra ask <brief\|->`, `./agent astra reply <id> <msg\|->` |
+| Browser checks (only when requested) | `./agent pw-open <root\|wN> [path]`, then `./agent pw <target> snapshot` |
+| Dev server (only when requested) | `./agent dev <root\|wN>` |
+| Slots and landing | `./agent status`, `./agent sync <wN>`, `./agent pr <wN>` |
+| Files still committed but now gitignored | `./agent untrack-ignored` (review), then `--apply` |
+| D1 query / remote migrations | `node scripts/sql_helper.mjs "<SQL>" --json`, `pnpm db:migrate <preview\|production>` |
+| Cloudflare changes / live provider state | `wrangler` and project scripts; read-only provider MCPs where configured (`supabase-dev`, `cloudflare-builds`, `cloudflare-observability`, `sentry`, `posthog`) |
+| Anything else | `./agent --help` |
+
+## Consult Astra
+
+On "Consult Astra", get a second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision. Astra investigates, runs tests and searches the web, but never changes the project.
+
+* Brief it after your own investigation: goal, context, where to look, your position, 2–5 questions; include inconvenient evidence.
+* Ask with `./agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands). Calls have no time limit, so run them in the background.
+* Verify its claims, then report its view, your disagreements and your decision.
 
 ## Backend reliability
 
@@ -47,7 +65,7 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 ## Execution efficiency
 
 * Minimize model turns without reducing correctness. In Code Mode, batch independent read-only searches/inspections whose inputs are already known; keep dependent or adaptive work sequential.
-* Filter potentially large tool output at source. Return relevant matches/errors/counts or targeted slices; save full raw output to a file when useful instead of flooding context.
+* Filter potentially large tool output at source: pipe through `head`, `tail` or `grep`, and never `cat` large files. Return relevant matches/errors/counts or targeted slices; save full raw output to a file when useful instead of flooding context.
 * Do not repeatedly poll background processes; use long waits and do other useful independent work where possible.
 * Avoid redundant discovery, repeated skill/doc reads, speculative architecture exploration, elaborate planning for straightforward work, and unrelated refactoring.
 
@@ -69,11 +87,9 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 
 ## Frontend design
 
-- For frontend work, read `DESIGN.md` and only the relevant `DESIGN_WEB.md` or `DESIGN_MOBILE.md` when their applicable rules are not already in context.
-- Use the platform pattern index to open the canonical owner, then reuse its component, tokens, control family, and spacing before creating a variant. After implementation, apply the risk-based review policy in `DESIGN.md`; do not turn routine frontend edits into a ritual audit.
-- For mobile work involving variable text, fixed geometry, dense controls, headers, sheets, or responsive layout, apply `DESIGN_MOBILE.md`'s responsive-resilience rules. Decide fitting and overflow behavior up front; do not add arbitrary breakpoints, truncation, or smaller type merely to hide an overflow.
-- Treat visual requests such as “make this smaller” as desired outcomes, not permission to break responsive behavior. Adapt the implementation to preserve fitting, readability, and accessibility unless the user explicitly changes that contract.
-- Do not achieve alignment by fixing or clamping a variable-text region. Use intrinsic/equal-height layout and anchor secondary content; if space is constrained, preserve the full primary label before perfect alignment.
-- Follow the styling-ownership order in `DESIGN.md`; prefer existing ownership over duplicating it in local classes or CSS.
-- Apply the design ratchet: when user feedback establishes a durable reusable standard, encode it minimally in the strongest shared component/token and update the relevant design document. Do not document one-off adjustments or infer acceptance from silence.
-- Web and mobile share semantics but may use separate composition where touch, safe areas, keyboards, drawers, responsive density, or platform navigation genuinely differ.
+- For frontend work, use `docs/DESIGN.md` (read it if not already in context): find the pattern's owner in its index, read that owner's `Invariants:` comment, and reuse its component, tokens, control family and spacing before creating a variant.
+- Decide fitting and overflow up front with `docs/DESIGN.md`'s responsive fitting order. Do not add arbitrary breakpoints, truncation, or smaller type merely to hide an overflow, and never fix or clamp a variable-text region to force alignment.
+- Treat visual requests such as “make this smaller” as desired outcomes, not permission to break responsive behavior, readability, or accessibility unless the user explicitly changes that contract.
+- Follow the styling-ownership order in `docs/DESIGN.md`; prefer existing ownership over duplicating it in local classes or CSS.
+- Standards live in code: encode a durable, user-confirmed standard in the strongest shared component/token. Update an `Invariants:` comment only when intended behavior changes, and `docs/DESIGN.md` only for a cross-owner contract or a new pattern owner. Never document one-off adjustments or infer acceptance from silence.
+- Web and mobile share semantics but may compose separately where touch, safe areas, keyboards, drawers, density, or platform navigation genuinely differ.

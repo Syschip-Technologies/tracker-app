@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons';
 import { storyKindHelp } from '~/utils/storyKindHelp';
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { buildStoryTimelineSections, type StorySectionMode } from '~~/lib/domain/storySpineLayout';
@@ -230,7 +231,7 @@ const formatPhaseYearLensRange = (phase: StoryPhase) => {
   if (!phase.endDate) {
     return startsInYear
       ? `Active since ${formatMonthDay(phase.startDate)}`
-      : 'Currently Active';
+      : 'Currently active';
   }
 
   if (startsBeforeYear && endsAfterYear) return 'All Year';
@@ -356,25 +357,25 @@ const lifeProgress = computed(() => {
           v-for="phase in activePhaseCards"
           :key="phase.id"
           type="button"
-          class="group relative w-full overflow-hidden rounded-sm bg-[color:color-mix(in_srgb,var(--active-phase-color)_24%,var(--story-right-panel-block-bg))] px-4 text-center shadow-sm transition-colors hover:bg-[color:color-mix(in_srgb,var(--active-phase-color)_32%,var(--story-right-panel-block-bg-hover))]"
+          class="group relative w-full overflow-hidden rounded-card bg-[color:color-mix(in_srgb,var(--active-phase-color)_24%,var(--story-right-panel-block-bg))] px-4 text-center transition-colors hover:bg-[color:color-mix(in_srgb,var(--active-phase-color)_32%,var(--story-right-panel-block-bg-hover))]"
           :class="activePhaseCards.length > 1 ? 'py-3' : 'py-4'"
           :style="{ '--active-phase-color': phaseColor(phase) }"
           @mouseenter="emit('hover-phase', phase.id)"
           @mouseleave="emit('hover-phase', null)"
           @click="emit('edit-phase', phase.id)"
         >
-          <div class="text-center uppercase text-[11px] font-bold tracking-[0.18em] text-[color:color-mix(in_srgb,var(--active-phase-color)_74%,var(--ui-text-muted))]">
+          <div class="text-center text-eyebrow uppercase text-[color:color-mix(in_srgb,var(--active-phase-color)_74%,var(--ui-text-muted))]">
             Active Phase
           </div>
-          <div class="mt-2 line-clamp-2 text-[16px] font-bold leading-[1.12] tracking-[0.08em] text-default">
+          <div class="mt-2 line-clamp-2 text-base font-bold leading-[1.12] tracking-[0.08em] text-default">
             {{ phase.title }}
           </div>
-          <div class="mt-2 text-[11px] tracking-[0.08em] font-medium leading-snug text-muted">
+          <div class="mt-2 text-caption tracking-[0.08em] font-medium leading-snug text-muted">
             <div>{{ activePhaseDateRange(phase) }}</div>
             <div v-if="activePhaseDuration(phase)" class="mt-0.5">{{ activePhaseDuration(phase) }}</div>
           </div>
         </button>
-        <div v-if="activePhases.length > activePhaseCards.length" class="px-1 text-[11px] font-medium text-muted">
+        <div v-if="activePhases.length > activePhaseCards.length" class="px-1 text-caption font-medium text-muted">
           +{{ activePhases.length - activePhaseCards.length }} more active
         </div>
       </div>
@@ -387,7 +388,7 @@ const lifeProgress = computed(() => {
               size="sm"
               color="neutral"
               variant="soft"
-              icon="i-lucide-camera"
+              :icon="appIcons.memory"
               label="Memory"
               class="h-8 justify-center rounded-sm px-2 text-sm font-semibold bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
               @click="emit('create-event', todayDateKey)"
@@ -399,7 +400,7 @@ const lifeProgress = computed(() => {
               size="sm"
               color="neutral"
               variant="soft"
-              icon="i-lucide-split"
+              :icon="appIcons.phase"
               label="Phase"
               class="h-8 justify-center rounded-sm px-2 text-sm font-semibold bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] hover:bg-[color:var(--app-soft-primary-hover-bg)]"
               @click="emit('create-phase')"
@@ -425,8 +426,8 @@ const lifeProgress = computed(() => {
         </UButton>
       </div>
 
-      <section v-if="storyShowStats && lifeProgress" class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
-        <div class="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+      <section v-if="storyShowStats && lifeProgress" class="rounded-card border border-default/60 bg-[color:var(--story-right-panel-block-bg)] p-4">
+        <div class="text-center text-eyebrow uppercase text-muted">
           Life So Far
         </div>
 
@@ -450,7 +451,7 @@ const lifeProgress = computed(() => {
 
               <!-- Tooltip on central % hover, positioned below it -->
               <div
-                class="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-left text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/life-pct:opacity-100"
+                class="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-left text-caption font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/life-pct:opacity-100"
               >
                 <div class="flex justify-between gap-3">
                   <span>Days lived</span>
@@ -463,7 +464,7 @@ const lifeProgress = computed(() => {
               </div>
             </div>
           </div>
-          <div class="mx-auto mt-0.5 flex max-w-[170px] justify-between text-[10px] font-semibold text-muted">
+          <div class="mx-auto mt-0.5 flex max-w-[170px] justify-between text-micro font-semibold text-muted">
             <span>Birth</span>
             <span>{{ lifeProgress.expectedYears }}y</span>
           </div>
@@ -475,7 +476,7 @@ const lifeProgress = computed(() => {
         <UPopover v-model:open="sectionJumpPopoverOpen" :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
           <button
             type="button"
-            class="inline-flex max-w-full items-center justify-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[12px] font-bold tracking-[0.12em] text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
+            class="inline-flex max-w-full items-center justify-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-bold tracking-eyebrow text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
             aria-label="Jump to decade"
           >
             <span class="whitespace-nowrap uppercase">Jump To</span>
@@ -489,7 +490,7 @@ const lifeProgress = computed(() => {
                 v-for="section in sectionOptions"
                 :key="section.key"
                 type="button"
-                class="flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+                class="flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-xs font-semibold text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
                 :class="section.key === currentSection?.key ? 'bg-[color:var(--story-right-panel-bg)]' : ''"
                 @click="jumpToSection(section.key)"
               >
@@ -506,15 +507,15 @@ const lifeProgress = computed(() => {
         </UPopover>
       </div>
 
-      <section class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
+      <section class="rounded-card border border-default/60 bg-[color:var(--story-right-panel-block-bg)] p-4">
         <div class="text-center">
-          <div class="text-[12px] font-bold uppercase tracking-[0.18em] text-muted">
+          <div class="text-eyebrow uppercase text-muted">
             Year Lens
           </div>
           <UPopover v-model:open="yearJumpPopoverOpen" :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
-              class="mt-1 inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-2xl font-semibold leading-none text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              class="mt-1 inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 font-display text-2xl font-semibold leading-none text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
               aria-label="Jump to year"
             >
               <span>{{ selectedYearValue }}</span>
@@ -527,7 +528,7 @@ const lifeProgress = computed(() => {
                   v-for="year in yearOptions"
                   :key="year"
                   type="button"
-                  class="flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+                  class="flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-xs font-semibold text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
                   :class="year === selectedYearValue ? 'bg-[color:var(--story-right-panel-bg)]' : ''"
                   @click="jumpToYear(year)"
                 >
@@ -564,13 +565,13 @@ const lifeProgress = computed(() => {
 
               <!-- Tooltip on central % hover, positioned below it -->
               <div
-                class="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-1.5 text-center text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/yr-pct:opacity-100"
+                class="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-1.5 text-center text-caption font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/yr-pct:opacity-100"
               >
                 Day {{ selectedYearDay }}/{{ selectedYearTotalDays }} · {{ selectedYearDaysLeft }} left
               </div>
             </div>
           </div>
-          <div class="mx-auto mt-0.5 flex max-w-[170px] justify-between text-[10px] font-semibold text-muted">
+          <div class="mx-auto mt-0.5 flex max-w-[170px] justify-between text-micro font-semibold text-muted">
             <span>Jan 1</span>
             <span>Dec 31</span>
           </div>
@@ -601,12 +602,12 @@ const lifeProgress = computed(() => {
               />
               <span
                 v-else
-                class="absolute left-0 top-1/2 z-[1] flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,var(--story-right-panel-bg))]"
+                class="absolute left-0 top-1/2 z-[1] flex size-4 -translate-y-1/2 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,var(--story-right-panel-bg))]"
                 aria-hidden="true"
               >
                 <UIcon
-                  name="i-ph-intersection-duotone"
-                  class="h-[15px] w-[15px] text-[color:var(--timeline-item-color)]"
+                  :name="appIcons.phase"
+                  class="size-3.5 text-[color:var(--timeline-item-color)]"
                 />
               </span>
 
@@ -615,11 +616,11 @@ const lifeProgress = computed(() => {
                 class="min-w-0 flex-1 rounded-sm bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]"
               >
                 <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ item.title }}</span>
-                <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ item.meta }}</span>
+                <span class="mt-1 block text-caption font-semibold italic leading-snug text-muted">{{ item.meta }}</span>
               </span>
               <span v-else class="min-w-0 flex-1">
                 <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ item.title }}</span>
-                <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ item.meta }}</span>
+                <span class="mt-1 block text-caption font-semibold italic leading-snug text-muted">{{ item.meta }}</span>
               </span>
             </button>
           </div>

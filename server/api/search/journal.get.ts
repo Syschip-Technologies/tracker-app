@@ -1,4 +1,5 @@
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 import { getDb } from '~~/server/db/client';
 import { unwrapRows } from '~~/server/db/utils';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -22,12 +23,18 @@ const normalizeLabel = (value: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+// Every token is a prefix match over the shared FTS index, so short tokens and long
+// token lists are bounded to keep one query from scanning most of the corpus.
+const FTS_MIN_TOKEN_CHARS = 2;
+const FTS_MAX_TOKENS = 8;
+
 function buildFtsQuery(raw: string): string | null {
   const tokens = raw
     .trim()
     .split(/\s+/)
     .map(sanitizeToken)
-    .filter(Boolean);
+    .filter((token) => token.length >= FTS_MIN_TOKEN_CHARS)
+    .slice(0, FTS_MAX_TOKENS);
 
   if (!tokens.length) return null;
   return tokens.map((token) => `${token}*`).join(' AND ');
@@ -136,6 +143,7 @@ export default defineEventHandler(async (event) => {
   if (trimmed.length < JOURNAL_SEARCH_MIN_CHARS) {
     return { query: trimmed, results: [] };
   }
+  await enforceBurstRateLimit(event, 'search', userId);
 
   const ftsQuery = buildFtsQuery(trimmed);
   const queryTokens = toQueryTokens(trimmed);
@@ -143,7 +151,7 @@ export default defineEventHandler(async (event) => {
   const limitParam = Array.isArray(queryParams.limit) ? queryParams.limit[0] : queryParams.limit;
   const parsedLimit = Number(limitParam ?? JOURNAL_SEARCH_DEFAULT_LIMIT);
   const limit = Number.isFinite(parsedLimit)
-    ? Math.min(Math.max(1, parsedLimit), JOURNAL_SEARCH_MAX_LIMIT)
+    ? Math.min(Math.max(1, Math.trunc(parsedLimit)), JOURNAL_SEARCH_MAX_LIMIT)
     : JOURNAL_SEARCH_DEFAULT_LIMIT;
 
   const { prefs } = await fetchUserPreferences(userId);
@@ -181,7 +189,8 @@ export default defineEventHandler(async (event) => {
               snippet(days_fts, 1, '[[__H__]]', '[[/__H__]]', '…', 24) AS journal_snippet,
               bm25(days_fts) AS score,
               d.summary AS summary,
-              d.journal_entry AS journal_entry,
+              -- A bounded prefix serves the 160-char fallback and the has-entry check.
+              substr(d.journal_entry, 1, 2000) AS journal_entry,
               d.tag_ids_json AS tag_ids_json,
               (
                 SELECT COUNT(*)
@@ -205,7 +214,8 @@ export default defineEventHandler(async (event) => {
               NULL AS journal_snippet,
               0 AS score,
               d.summary AS summary,
-              d.journal_entry AS journal_entry,
+              -- A bounded prefix serves the 160-char fallback and the has-entry check.
+              substr(d.journal_entry, 1, 2000) AS journal_entry,
               d.tag_ids_json AS tag_ids_json,
               (
                 SELECT COUNT(*)

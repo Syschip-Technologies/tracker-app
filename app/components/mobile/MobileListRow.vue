@@ -1,3 +1,7 @@
+<!--
+  Invariants:
+  Pass `to` for ordinary navigation so the row renders as a Nuxt link; use button rows (no `to`) for actions, selection or destructive commands. A row with `to` and `disabled` renders a disabled button, not a link.
+-->
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -41,7 +45,7 @@ const rowComponent = computed(() => isLink.value ? resolveComponent('NuxtLink') 
       <span v-if="props.description" class="mobile-row-description">{{ props.description }}</span>
     </span>
     <slot name="trailing">
-      <span v-if="props.meta" class="shrink-0 text-[11px] text-muted">{{ props.meta }}</span>
+      <span v-if="props.meta" class="shrink-0 text-caption text-muted">{{ props.meta }}</span>
       <UIcon v-if="props.trailingIcon" :name="props.trailingIcon" class="size-4 shrink-0 text-muted" aria-hidden="true" />
     </slot>
   </component>

@@ -6,6 +6,8 @@ useSeoMeta({
 
 const overlayScrollBody = { padding: 0, margin: 0 } as const;
 const { useMobileShell } = useMobileShellRuntime()
+// Mounted only when sign-out could not sync pending changes (see useSignOut).
+const signOutUnsyncedOpen = useState<boolean>('auth.signout-unsynced', () => false)
 const toaster = computed(() => useMobileShell.value
   ? {
       position: 'top-center' as const,
@@ -21,6 +23,7 @@ const toaster = computed(() => useMobileShell.value
         <NuxtPage />
       </NuxtLayout>
       <AnalyticsConsentPrompt />
+      <LazySignOutUnsyncedDialog v-if="signOutUnsyncedOpen" />
     </Body>
   </UApp>
 </template>

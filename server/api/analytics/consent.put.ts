@@ -13,7 +13,7 @@ const BodySchema = z.object({
 })
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false })
+  const userId = await requireUserId(event)
   const body = BodySchema.parse(await readBoundedJsonBody(event, 2048, 'Preference request is too large'))
   if (body.source === 'anonymous') {
     const createdAt = await getVerifiedAccountCreatedAt(event, userId)

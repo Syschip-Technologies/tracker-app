@@ -4,9 +4,32 @@ Status: Open — pending payment-provider integration, deletion completion and r
 Type: ui+api+operations
 Created: 2026-10-01
 Parent: [T0029](T0029__billing-entitlements-and-usage-limits.md), including [Part 2](T0029_part2__billing-completion-corrections.md).
-Related implementation: [T0030](T0030__data-portability-account-deletion-and-media-lifecycle.md), including [Part 2](T0030_PART2__production-completion.md).
+Related implementation: [T0030](archive/T0030__data-portability-account-deletion-and-media-lifecycle.md), including [Part 2](archive/T0030_PART2__production-completion.md).
 Review baseline: `e8a0bd3a`; repository review, not a new sandbox or live billing qualification.
 Scope extension (2026-10-05): complete account deletion, provider cancellation and recovery of remaining paid access end to end. The behavior below supersedes the existing blanket "deletion does not cancel subscriptions" copy and the original-account-only restore rule specifically for permanently deleted accounts. This is planned work, not evidence that deletion has been enabled or qualified.
+
+
+## Status
+
+_As of 2026-10-12._
+- **Outcome so far:** Planning only. The 2026-10-12 provider change moves web billing from Paddle to **Cashfree + RevenueCat External Purchases**. [T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md) now owns that implementation, including Cashfree cancellation on deletion and support-assisted recovery. T0034 keeps:
+  - real-provider qualification on every channel;
+  - deletion/cancellation ordering and the Apple/Google paths;
+  - returning-purchaser recovery;
+  - the remaining T0029 reminder evidence;
+  - the evidence table.
+- **Verified evidence:** none. 0 of 11 acceptance boxes checked. As of 2026-10-13, T0041 has locally implemented web cancellation on deletion (durable intent, deferred RevenueCat customer deletion) and the operator refund endpoint; qualification is still owed here.
+- **Remaining:** everything below. Read "Paddle" in the sections below as "the web provider (Cashfree, per T0041)". T0041's decisions override any Paddle-specific step here, including web restore and portal.
+- **Decided 2026-10-12 (owner):**
+  - all channels at launch;
+  - USD $7.99/$49.99 and INR ₹299/₹1,999;
+  - **no trials at launch on any channel** (no store intro offers);
+  - expiry follows the existing downgrade contract.
+- **Decisions needed from the human:** after T0041:
+  - signed sandbox builds;
+  - disposable subscribed accounts;
+  - store setup;
+  - authorization to enable the deletion gates for qualification.
 
 ## Objective
 
@@ -26,9 +49,9 @@ Also deliver a complete deletion journey: erase the account and its content, sto
 
 ## Scope and decisions to preserve
 
-Keep Paddle as the web merchant of record, Apple/Google native purchases, and RevenueCat as the common subscription integration. Keep the backend's verified entitlement and database quota projection authoritative; a checkout return, SDK entitlement or dev override must never substitute for server verification.
+Web billing is Cashfree (a payment aggregator, not a merchant of record) bridged into RevenueCat by T0041; Apple/Google native purchases; RevenueCat is the single access authority. Keep the backend's verified entitlement and database quota projection authoritative; a checkout return, SDK entitlement or dev override must never substitute for server verification.
 
-Preserve Free/Pro, annual default, USD base prices $7.99/month and $49.99/year, current limits (3 active habits, 8 Story items, 250 MB Free; 20 GB Pro), unlimited text journaling and existing internal safety caps. Show actual localized provider prices and eligible trial terms. Retain the planned 30-day web/Android and one-calendar-month iOS trial, with the provider's actual eligibility authoritative and durable account trial history respected. Preserve T0031's latest reminder scope: reminders for every eligible habit on either plan survive downgrade; custom schedules remain Pro-only and Weekly Review remains retired.
+Preserve Free/Pro, annual default, USD base prices $7.99/month and $49.99/year, current limits (3 active habits, 8 Story items, 250 MB Free; 20 GB Pro), reminders on every plan (not a limit), unlimited text journaling and existing internal safety caps. Show actual localized provider prices and eligible trial terms. Retain the planned 30-day web/Android and one-calendar-month iOS trial, with the provider's actual eligibility authoritative and durable account trial history respected. Preserve T0031's latest reminder scope: reminders for every eligible habit on either plan survive downgrade; custom schedules remain Pro-only and Weekly Review remains retired.
 
 Require sign-in before purchase/restore, stable opaque account mapping across platforms, isolated staging/production identities and products, and the original-account restore policy for existing accounts. Section 5 defines the narrow recovery exception after permanent deletion; do not enable unrestricted transfers between live accounts. Preserve historical data, editing, logging, export and deletion after downgrade. Free limits block expansion, not access to existing history.
 
@@ -44,7 +67,7 @@ In scope: provider configuration alignment, integration corrections, focused pur
 | Deletion admission and cleanup | `server/api/account/deletion/**`, `server/db/repositories/accountLifecycle.ts`, `server/utils/accountDeletionSecurity.ts`, `accountDeletionJobs.ts`, `accountStorageProducers.ts`, `server/api/internal/account-data/**` |
 | Deletion UX and ownership | `app/components/account/AccountDataModal.vue`, `app/composables/useAccountData.ts`, `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-data-operations.md`, `tests/account-data.test.ts` |
 | Deployment | `nuxt.config.ts`, `wrangler.staging.jsonc`, `wrangler.jsonc`, native projects, T0029 section 16 |
-| Native delivery | `server/utils/reminderScheduler.ts`, `fcm.ts`, reminder repositories, `app/composables/useNativeCapabilities.ts`, `ios/App/App/AppDelegate.swift`, `setup/guides/mobile-capacitor.md` |
+| Native delivery | `server/utils/reminderScheduler.ts`, `fcm.ts`, reminder repositories, `app/composables/useNativeCapabilities.ts`, `ios/App/App/AppDelegate.swift`, `docs/mobile-capacitor.md` |
 | Existing evidence | `tests/billing.test.ts`, `tests/story-life-setup.test.ts`, `docs/notification-retention-runbook.md`, `docs/account-data-operations.md` |
 
 Use existing web/mobile modal and control patterns. Read the relevant design documents only when correcting UI. Follow current notification scope if another landed ticket retires Weekly Review or other reminder types; reconcile T0029's acceptance wording explicitly rather than restoring removed features.
@@ -85,7 +108,7 @@ Inspect current schema/history, quota projection and media-accounting readiness 
 
 Verify the deployed minute/hourly scheduled work includes billing reconciliation and necessary cleanup. Retain existing bounded processing, retry/backoff and due-work probes. Set up actionable diagnostics for rejected webhooks, unmapped products, old pending purchases and reconciliation backlog; optional PostHog delivery must not gate subscription correctness.
 
-Close the remaining reminder criterion with signed-device evidence on iOS and Android: real background/terminated delivery, correct destination, opt-out/account-switch behavior, and Pro-to-Free schedule handling. Reuse prior recorded evidence where it remains applicable; connecting payments does not itself prove FCM/APNs delivery.
+Close the remaining reminder criterion with signed-device evidence on iOS and Android: real background/terminated delivery, correct destination, opt-out/account-switch behavior. Reminders are no longer a plan limit (2026-10-13, migration `0055`), so a Pro-to-Free change must leave every schedule running. Reuse prior recorded evidence where it remains applicable; connecting payments does not itself prove FCM/APNs delivery.
 
 Activate qualified channels independently through the existing switches. Preserve verified subscriber access and reconciliation if new checkout admission is rolled back. Record the rollback procedure and runbook corrections. A web-only release is permissible while native channels remain disabled, but it does not close all-platform T0029 without an explicit scope decision.
 
@@ -99,7 +122,7 @@ Use the existing web/mobile account-data flow. Before final confirmation, show e
 
 | Purchase provider | Required deletion behavior |
 | --- | --- |
-| Paddle | On confirmed deletion, request cancellation at the end of the current paid period using the supported Paddle API, and verify the scheduled cancellation/effective date. Retain the remaining paid entitlement for verified recovery. Do not substitute RevenueCat customer deletion or a refund/revoke call. Qualify trial, paused and past-due semantics against actual responses. |
+| Cashfree (web) | On confirmed deletion, cancel the mandate (Cashfree `CANCEL` stops future charges immediately; there is no period-end cancel) and post `will_not_renew` to RevenueCat, retaining access through the paid-through date for verified recovery (T0041 §11). Do not substitute RevenueCat customer deletion or a refund. Qualify ON_HOLD/pending-charge semantics against actual responses. |
 | Google Play | On confirmed deletion, use a supported server cancellation operation that stops renewal while preserving paid access. Select and verify the appropriate Google cancellation semantics; do not use a refund/revocation endpoint as a shortcut. Installment commitments, if ever offered, need explicit handling rather than a false promise that all future payments stop. |
 | Apple | Apple does not expose ordinary developer-initiated cancellation of an auto-renewing subscription. Present native Manage Subscriptions or the official Apple subscription link, ask the user to cancel, and refresh provider status on return. Opening the sheet is not cancellation. Keep immediate account deletion available with an explicit warning/acknowledgement if renewal is still active or unknown; record this as user action outstanding, never as app-confirmed cancellation. |
 
@@ -147,7 +170,7 @@ Run relevant existing billing and account-data regressions and add focused cover
 1. **Purchase and cross-device access, each released channel:** eligible annual trial/purchase; verify monthly package availability and price/cadence mapping; server grants Pro; another device receives it; a formerly blocked real mutation succeeds. Confirm returning-account offer eligibility separately.
 2. **Recovery and identity:** cancel checkout; delayed verification/pending approval then recover without a second charge; restore to the original account; reject wrong-account restore and late account-switch results. Exercise the real channel-specific error paths.
 3. **Lifecycle and retained data:** cancel, expire and restore/re-purchase using sandbox acceleration; verify renewal, grace/recovery and refund events through the server; replay one event and delay another. Confirm plan, mutation limits, retained history and management access agree.
-4. **Native reminders:** one real background delivery and safe tap per native platform, plus account-switch/opt-out suppression and downgrade schedule behavior. Existing deterministic tests cover the wider timing/race matrix.
+4. **Native reminders:** one real background delivery and safe tap per native platform, plus account-switch/opt-out suppression, and reminders unchanged after a downgrade. Existing deterministic tests cover the wider timing/race matrix.
 5. **Deletion and renewal, each released provider:** delete a disposable Free account and a subscribed account; verify OTP, final confirmation, provider-specific renewal outcome, auth/session/export/phone-upload rejection, data/media removal and unaffected unrelated accounts. Include Apple cancellation followed by immediate deletion, plus the explicit still-renewing/unknown warning path. Exercise a trial and multiple-provider subscriptions in focused fixtures and qualify relevant provider semantics.
 6. **Returning purchaser:** delete then sign up anew, recover unexpired paid time without charging or restoring history, verify cross-device Pro and later expiry/refund, and verify no renewed trial. Cover original-store mismatch, a still-live original app account, concurrent recovery claims, restore during deletion, and an annual entitlement extending past the 30-day tombstone. Qualify the real Paddle support-assisted path as well as native restore.
 7. **Recovery and races:** inject a lost cancellation response/provider outage, duplicate acceptance and late purchase/webhook; prove cancellation retries converge without reactivating the deleted account or damaging a recovered/live account. Confirm unresolved storage/provider work remains visible and retryable after auth removal, with no false completion. Use focused deterministic tests for this fault matrix, plus one actual sandbox cancellation/recovery per released provider.

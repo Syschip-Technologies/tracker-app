@@ -1,60 +1,43 @@
-# Nuxt dev/build outputs
+# >>> agent-kit standard — refresh with: ./agent gitignore (do not edit inside) >>>
+# Dependencies and package caches
+node_modules
+.pnpm-store
+.npm-cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+
+# Build, runtime and test output (Nuxt/Nitro, Wrangler, Rust, coverage)
 .output
-.data
 .nuxt
 .nitro
+.data
 .cache
 dist
 .wrangler
+target/
+*.tsbuildinfo
+coverage
+
+# Stray directories created when a CLI flag was parsed as a path (e.g. `--host/`)
+/--*/
+
+# Sandboxed HOME/XDG directories used by scripts
+.home
 .xdg-config
---host
---port
---remote=preview
-
-# Node dependencies
-node_modules
-
-# pnpm local store/cache (can appear in sandboxed environments)
-.pnpm-store
-.npm-cache
 
 # Logs
 logs
 *.log
 
-# Agent artifacts
-artifacts
-_slots
-_ops
-playwright/.auth
-.agent-commit.lock
-/.serena/
-/.codebase-memory/
-.cursor
-.omp
-
-# Playwright output
-playwright-report
-test-results
-.playwright-cli/
-
-# Generated design captures
-/design/screenshots/
-
-# Misc
-.DS_Store
-.fleet
-.idea
-.home
-*.tsbuildinfo
-coverage
-
-# Local env files
+# Environment files and native app secrets (provide locally / via CI)
 .env
 .env.*
 !.env.example
-
-# Native Firebase app config files (provide locally/CI; do not commit by default)
+.env.sentry-build-plugin
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
 ios/App/mobile.xcconfig
@@ -64,31 +47,51 @@ android/mobile-build.properties
 *.p8
 *.p12
 
-# Custom
-CLAUDE.md
-/extras
-/LLM
-.roo
-.claude
-.vscode
-build-state-diff.patch
-database.sql
-/markdowner
-/*.png
-
-# Slot reservations (local state)
+# agent-kit state (slots, codex homes, browser profiles, artifacts)
+_slots
+_ops
+artifacts
+.agent-commit.lock
 /tickets/.reservations
 
-_slots/w1/.data
+# Agent and editor tool state (shareable configs are re-included)
+.claude
+.codex
+.impeccable
+.serena
+.codebase-memory
+.roo
+.cursor/*
+!.cursor/cursor.mdc
+.omp/*
+!.omp/lsp.json
+.vscode
+.idea
+.fleet
 
-_slots/w2/.data
+# Playwright output and local auth
+playwright-report
+test-results
+playwright/.auth
+.playwright-cli/
 
-_slots/w3/.data
-# Sentry Config File
-.env.sentry-build-plugin
+# Personal scratch material kept outside version control
+/LLM
+/extras
+/markdowner
+build-state-diff.patch
+database.sql
 
-# Extras
+# OS noise
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+# <<< agent-kit standard <<<
+
+# Project-specific
+# Generated design captures
+/design/screenshots/
+
+# Personal notes and loose images at the repo root
 hpmp.txt
-_slots/w4/.data
-
-_slots/w5/.data
+/*.png

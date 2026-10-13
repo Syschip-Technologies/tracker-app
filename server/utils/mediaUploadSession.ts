@@ -284,6 +284,12 @@ function decodeLegacySession(decoded: Partial<MediaUploadSession>, now: number):
   return null;
 }
 
+/** When the session's token was minted. Every format carries only its expiry, and the
+ * TTL is fixed, so the issue time is derived (a minute of skew is allowed). */
+export function mediaUploadSessionIssuedAt(session: MediaUploadSession) {
+  return session.expiresAt - MEDIA_UPLOAD_TTL_MS - 60_000;
+}
+
 export async function verifyMediaUploadToken(token: string | null | undefined, now = Date.now()): Promise<MediaUploadSession | null> {
   if (!token) return null;
   const [payload, sig, extra] = token.split('.');

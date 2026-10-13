@@ -1,10 +1,15 @@
+<!--
+  Invariants:
+  Owns the app frame, bottom tabs (hidden on /app/settings/* subpages) and content clearance. Android hardware Back closes the topmost useMobileOverlayBackStack entry before router.back().
+  Header surface continues through the status-bar inset (main.css); system-bar contrast is set by useNativeCapabilities / plugins/capacitor-native.client.ts (dark surfaces -> light icons).
+  Pages never add their own tab, Android-nav, home-indicator or keyboard padding. Sanctioned system-bar overrides that must restore on exit: AuthShell (light style), MobileStoryDetail (category status-bar color), AppPhotoSlideshowModal (hidden bar).
+-->
 <script setup lang="ts">
 const route = useRoute()
 const router = useRouter()
 
 const activeTab = computed(() => {
   if (route.path === '/app') return 'today'
-  if (route.path === '/app/mobile-shell-preview') return 'journal'
   if (route.path.startsWith('/app/journal')) return 'journal'
   if (route.path.startsWith('/app/habits')) return 'habits'
   if (route.path.startsWith('/app/story')) return 'story'

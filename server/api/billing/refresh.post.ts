@@ -6,7 +6,7 @@ import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 export default defineEventHandler(async (event) => {
   disableCache(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   await enforceBurstRateLimit(event, 'account', `billing:${userId}`);
   if (!await claimClientBillingRefresh(userId)) {
     throw createError({ statusCode: 429, statusMessage: 'Purchases were refreshed moments ago. Wait briefly and retry.' });

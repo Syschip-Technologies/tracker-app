@@ -3,7 +3,7 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb, executeD1Batch } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
-import { unwrapFirstRow, unwrapRows } from '../utils';
+import { D1_IN_LIST_CHUNK, selectInChunks, unwrapFirstRow } from '../utils';
 import { invalidateAppDataCache } from './appData';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import {
@@ -42,60 +42,6 @@ function rethrowHabitEntryError(error: unknown): never {
     }
   }
   throw error;
-}
-
-let habitsSortOrderEnsured = false;
-async function ensureHabitsSortOrderColumn() {
-  if (habitsSortOrderEnsured) return;
-  const database = getDb();
-
-  let hasSortOrder = false;
-  try {
-    const info = await database.run(sql.raw(`PRAGMA table_info('habits')`));
-    const columns = unwrapRows<unknown>(info);
-    hasSortOrder = columns.some((col) => {
-      if (!col) return false;
-      if (Array.isArray(col)) {
-        return col[1] === 'sort_order';
-      }
-      return (col as { name?: string }).name === 'sort_order';
-    });
-  } catch {
-    // If PRAGMA fails (proxy quirks), continue with an ALTER attempt below.
-    hasSortOrder = false;
-  }
-
-  if (!hasSortOrder) {
-    // Runtime safeguard: ensure schema is usable even if migrations haven't run yet.
-    try {
-      await database.run(sql.raw(`ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`));
-    } catch (err: any) {
-      // If the column already exists (race/mis-detection), treat as success.
-      const msg = String(err?.message ?? err ?? '');
-      if (/duplicate column name:\\s*sort_order/i.test(msg)) {
-        hasSortOrder = true;
-      } else {
-        throw err;
-      }
-    }
-
-    await database.run(sql.raw(`
-        UPDATE habits
-        SET sort_order = (
-          SELECT COUNT(*)
-          FROM habits h2
-          WHERE h2.user_id = habits.user_id
-            AND (
-              h2.created_at < habits.created_at
-              OR (h2.created_at = habits.created_at AND h2.id <= habits.id)
-            )
-        ) - 1
-      `));
-
-    await database.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order)`));
-  }
-
-  habitsSortOrderEnsured = true;
 }
 
 async function assertHabitTitleAvailable(userId: string, title: string, excludeHabitId?: string) {
@@ -279,7 +225,6 @@ function resolveEffectiveFrom(
 }
 
 export async function listHabits(userId: string) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const rows = await db
     .select({
@@ -297,7 +242,6 @@ export async function listHabits(userId: string) {
 }
 
 export async function getHabit(userId: string, habitId: string) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const row = await db
     .select({
@@ -315,8 +259,15 @@ export async function getHabit(userId: string, habitId: string) {
 }
 
 export async function createHabit(userId: string, payload: HabitCreateInput) {
-  await ensureHabitsSortOrderColumn();
   const parsed = habitCreateSchema.parse(payload);
+  // A replayed create (lost response, same client id) returns the habit it made
+  // instead of a misleading duplicate-title conflict.
+  if (parsed.id) {
+    const existing = await getDb().select({ title: habits.title }).from(habits)
+      .where(and(eq(habits.userId, userId), eq(habits.id, parsed.id))).get();
+    if (existing?.title === parsed.title) return await getHabit(userId, parsed.id);
+    if (existing) throw createError({ statusCode: 409, statusMessage: 'This habit already exists' });
+  }
   await assertHabitTitleAvailable(userId, parsed.title);
   const habitId = parsed.id ?? crypto.randomUUID();
   const configId = crypto.randomUUID();
@@ -367,7 +318,6 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
 }
 
 export async function reorderHabits(userId: string, orderedIds: string[]) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const now = nowIso();
   const unique = Array.from(new Set((orderedIds || []).map(String).filter(Boolean)));
@@ -547,21 +497,23 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
   // effectiveFrom dates). We do this by normalizing all existing config
   // versions for the habit to the same effectiveFrom, so the most recently
   // created config wins via the (effectiveFrom desc, createdAt desc) ordering.
-  if ((parsed.applyScope ?? 'future') === 'history') {
-    await db
-      .update(habitConfigVersions)
-      .set({ effectiveFrom, updatedAt: now })
-      .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
-      .run();
-  }
-
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed, now);
 
-  await db.insert(habitConfigVersions).values(configRow).run();
-  await db.update(habits)
-    .set({ currentConfigId: configId, updatedAt: now })
-    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
-    .run();
+  // History normalization, the new version and the current pointer commit together.
+  await executeD1Batch([
+    ...((parsed.applyScope ?? 'future') === 'history'
+      ? [db
+        .update(habitConfigVersions)
+        .set({ effectiveFrom, updatedAt: now })
+        .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
+        .toSQL()]
+      : []),
+    db.insert(habitConfigVersions).values(configRow).toSQL(),
+    db.update(habits)
+      .set({ currentConfigId: configId, updatedAt: now })
+      .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+      .toSQL()
+  ]);
 
   return mapConfig({ ...configRow, createdAt: now, updatedAt: now } as HabitConfigRow);
 }
@@ -582,13 +534,14 @@ export async function listHabitEntriesBulkPage(
 ) {
   if (!habitIds.length) return { entries: [], truncated: false };
   const db = getDb();
-  const rows = await db
+  const chunked = habitIds.length > D1_IN_LIST_CHUNK;
+  let rows = await selectInChunks(habitIds, chunk => db
     .select()
     .from(habitEntries)
     .where(
       and(
         eq(habitEntries.userId, userId),
-        inArray(habitEntries.habitId, habitIds),
+        inArray(habitEntries.habitId, chunk),
         opts.from ? gte(habitEntries.entryDate, opts.from) : undefined,
         opts.to ? lte(habitEntries.entryDate, opts.to) : undefined
       )
@@ -602,7 +555,14 @@ export async function listHabitEntriesBulkPage(
       desc(habitEntries.id)
     )
     .limit(opts.limit ?? -1)
-    .all() as HabitEntryRow[];
+    .all() as Promise<HabitEntryRow[]>);
+  if (chunked) {
+    // Re-apply the SQL order and limit across chunks.
+    const cmp = (a: unknown, b: unknown) => (String(a ?? '') < String(b ?? '') ? -1 : String(a ?? '') > String(b ?? '') ? 1 : 0);
+    rows.sort((a, b) => cmp(a.habitId, b.habitId) || cmp(b.entryDate, a.entryDate)
+      || cmp(b.updatedAt, a.updatedAt) || cmp(b.createdAt, a.createdAt) || cmp(b.id, a.id));
+    if (opts.limit != null && opts.limit >= 0) rows = rows.slice(0, opts.limit);
+  }
 
   // Deduplicate by (habitId, entryDate). The app treats a day as having a
   // single aggregated entry; older duplicates can exist due to previous bugs.
@@ -868,10 +828,19 @@ export async function deleteHabitEntry(userId: string, habitId: string, entryId:
 }
 
 export async function deleteHabit(userId: string, habitId: string) {
-  const db = getDb();
-  await db.delete(habits)
-    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
-    .run();
+  const now = nowIso();
+  // Habit reminder schedules have no foreign key to the habit. They go with it, and
+  // their unsent occurrences are suppressed exactly as a schedule delete does.
+  await executeD1Batch([
+    {
+      sql: `UPDATE reminder_delivery_outbox SET status='suppressed', diagnostic_code='schedule_deleted', updated_at=?
+        WHERE user_id=? AND status IN ('pending', 'processing') AND submitted_at IS NULL
+          AND schedule_id IN (SELECT id FROM reminder_schedules WHERE user_id=? AND habit_id=?)`,
+      params: [now, userId, userId, habitId]
+    },
+    { sql: 'DELETE FROM reminder_schedules WHERE user_id=? AND habit_id=?', params: [userId, habitId] },
+    { sql: 'DELETE FROM habits WHERE user_id=? AND id=?', params: [userId, habitId] }
+  ]);
 
   invalidateAppDataCache(userId);
 }

@@ -662,7 +662,7 @@ const handleClick = (dateKey: string) => {
 <template>
   <div ref="containerRef" class="grid grid-cols-[3.5rem_auto] -ml-4">
     <div class="flex w-8 flex-shrink-0 items-center justify-center">
-      <span class="text-[11px] uppercase tracking-wide text-muted">{{ props.week.weekLabel }}</span>
+      <span class="text-eyebrow uppercase text-muted">{{ props.week.weekLabel }}</span>
     </div>
     <div
       ref="rowRef"

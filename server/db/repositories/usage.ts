@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
-import { and, asc, eq, gt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
+import { selectInChunks } from '../utils';
+import type { D1BatchStatement } from '~~/lib/database/d1Batch';
 import {
-  accountExportMediaPins,
   billingAccessProjection,
   media,
   mediaStorageObjects,
@@ -540,46 +541,23 @@ export async function recordStoredMediaItem(args: {
   }
 }
 
-export async function markOrphanMediaForDeletion(userId: string, mediaId: string) {
-  const db = getDb();
-  const [existing, allocations] = await Promise.all([
-    db.select({
-      originalPathname: media.originalPathname,
-      displayPathname: media.displayPathname,
-      thumbPathname: media.thumbPathname
-    }).from(media).where(and(eq(media.userId, userId), eq(media.id, mediaId))).get(),
-    db.select({ pathname: mediaStorageObjects.pathname, role: mediaStorageObjects.role })
-      .from(mediaStorageObjects)
-      .where(and(eq(mediaStorageObjects.userId, userId), eq(mediaStorageObjects.mediaId, mediaId))).all()
-  ]);
-  const originalPathname = existing?.originalPathname
-    || allocations.find(allocation => allocation.role === 'original')?.pathname;
-  const thumbPathname = existing?.thumbPathname
-    || allocations.find(allocation => allocation.role === 'preview')?.pathname;
-  const displayPathname = existing?.displayPathname
-    || allocations.find(allocation => allocation.role === 'display')?.pathname
-    || null;
-  if (!originalPathname || !thumbPathname) return null;
+export type OrphanedMediaPaths = { originalPathname: string; displayPathname: string | null; thumbPathname: string };
 
-  const now = nowIso();
-  const activePin = await db.select({ pathname: accountExportMediaPins.pathname })
-    .from(accountExportMediaPins)
-    .where(and(
-      eq(accountExportMediaPins.userId, userId),
-      eq(accountExportMediaPins.mediaId, mediaId),
-      gt(accountExportMediaPins.expiresAt, now)
-    )).limit(1).get();
-  // Detaching the last product reference must still succeed while an export owns
-  // the original. Releasing the final export pin schedules the complete allocation
-  // for deletion once no product reference remains.
-  if (activePin) return null;
-
+/** Statements that schedule a media allocation for deletion once nothing references it.
+ * Every condition lives in SQL so it holds inside the caller's batch: product links,
+ * new-memory drafts and active export pins all keep the allocation. A pinned original
+ * is left `stored` (the pin guard trigger would otherwise abort the whole batch);
+ * releasing the final pin schedules it. */
+export function buildOrphanMediaCleanupStatements(userId: string, mediaId: string, now: string): D1BatchStatement[] {
   const noReferences = `NOT EXISTS (SELECT 1 FROM day_media WHERE user_id=? AND media_id=?)
     AND NOT EXISTS (SELECT 1 FROM story_event_media WHERE user_id=? AND media_id=?)
     AND NOT EXISTS (SELECT 1 FROM story_phase_media WHERE user_id=? AND media_id=?)
-    AND NOT EXISTS (SELECT 1 FROM story_event_media_drafts WHERE user_id=? AND media_id=?)`;
-  const referenceParams = [userId, mediaId, userId, mediaId, userId, mediaId, userId, mediaId];
-  await executeD1Batch([
+    AND NOT EXISTS (SELECT 1 FROM story_event_media_drafts WHERE user_id=? AND media_id=?)
+    AND NOT EXISTS (SELECT 1 FROM media_storage_objects pinned
+      JOIN account_export_media_pins pin ON pin.pathname=pinned.pathname
+      WHERE pinned.user_id=? AND pinned.media_id=? AND pin.expires_at>?)`;
+  const referenceParams = [userId, mediaId, userId, mediaId, userId, mediaId, userId, mediaId, userId, mediaId, now];
+  return [
     {
       sql: `UPDATE media_storage_objects SET status='pending_delete', updated_at=?
         WHERE user_id=? AND media_id=? AND status='stored' AND ${noReferences}`,
@@ -593,11 +571,96 @@ export async function markOrphanMediaForDeletion(userId: string, mediaId: string
         )`,
       params: [userId, mediaId, ...referenceParams, userId, mediaId]
     }
-  ]);
+  ];
+}
 
-  const retained = await db.select({ id: media.id }).from(media)
-    .where(and(eq(media.userId, userId), eq(media.id, mediaId))).get();
-  return retained ? null : { originalPathname, displayPathname, thumbPathname };
+/** Removes product links (`unlink`) and schedules every media item that no longer has a
+ * reference, in one batch, so a failure can never leave an unreferenced allocation
+ * behind. Returns the paths of the media rows that are now gone, in `mediaIds` order. */
+export async function unlinkAndMarkOrphanMedia(
+  userId: string,
+  mediaIds: readonly string[],
+  unlink: D1BatchStatement[] = []
+): Promise<(OrphanedMediaPaths | null)[]> {
+  const db = getDb();
+  const ids = Array.from(new Set(mediaIds));
+  const candidates = await Promise.all(ids.map(async (mediaId) => {
+    const [existing, allocations] = await Promise.all([
+      db.select({
+        originalPathname: media.originalPathname,
+        displayPathname: media.displayPathname,
+        thumbPathname: media.thumbPathname
+      }).from(media).where(and(eq(media.userId, userId), eq(media.id, mediaId))).get(),
+      db.select({ pathname: mediaStorageObjects.pathname, role: mediaStorageObjects.role })
+        .from(mediaStorageObjects)
+        .where(and(eq(mediaStorageObjects.userId, userId), eq(mediaStorageObjects.mediaId, mediaId))).all()
+    ]);
+    const originalPathname = existing?.originalPathname
+      || allocations.find(allocation => allocation.role === 'original')?.pathname;
+    const thumbPathname = existing?.thumbPathname
+      || allocations.find(allocation => allocation.role === 'preview')?.pathname;
+    const displayPathname = existing?.displayPathname
+      || allocations.find(allocation => allocation.role === 'display')?.pathname
+      || null;
+    return originalPathname && thumbPathname ? { mediaId, originalPathname, displayPathname, thumbPathname } : null;
+  }));
+
+  const now = nowIso();
+  const cleanable = candidates.filter((candidate) => candidate !== null);
+  await executeD1Batch([
+    ...unlink,
+    ...cleanable.flatMap(candidate => buildOrphanMediaCleanupStatements(userId, candidate.mediaId, now))
+  ]);
+  if (!cleanable.length) return mediaIds.map(() => null);
+
+  const retained = new Set((await selectInChunks(cleanable.map(candidate => candidate.mediaId), chunk =>
+    db.select({ id: media.id }).from(media)
+      .where(and(eq(media.userId, userId), inArray(media.id, chunk))).all()
+  )).map(row => row.id));
+  const removed = new Map(cleanable
+    .filter(candidate => !retained.has(candidate.mediaId))
+    .map(({ mediaId, ...paths }) => [mediaId, paths] as const));
+  return mediaIds.map(mediaId => removed.get(mediaId) ?? null);
+}
+
+/** Repairs allocations that an earlier non-atomic unlink left unreferenced: a media row
+ * with stored objects but no product link, draft or active export pin. Only rows older
+ * than the grace window are considered; each repair re-checks every condition in SQL. */
+export async function reconcileUnreferencedMedia(limit = 50) {
+  const db = getDb();
+  const now = nowIso();
+  const cutoff = new Date(Date.now() - 60 * 60_000).toISOString();
+  const referenced = (table: string) => sql.raw(
+    `EXISTS (SELECT 1 FROM ${table} link WHERE link.user_id = "media"."user_id" AND link.media_id = "media"."id")`
+  );
+  const rows = await db.selectDistinct({ userId: mediaStorageObjects.userId, mediaId: mediaStorageObjects.mediaId })
+    .from(mediaStorageObjects)
+    .innerJoin(media, and(eq(media.userId, mediaStorageObjects.userId), eq(media.id, mediaStorageObjects.mediaId)))
+    .where(and(
+      eq(mediaStorageObjects.status, 'stored'),
+      lt(media.createdAt, cutoff),
+      sql`NOT ${referenced('day_media')}`,
+      sql`NOT ${referenced('story_event_media')}`,
+      sql`NOT ${referenced('story_phase_media')}`,
+      sql`NOT ${referenced('story_event_media_drafts')}`,
+      // Pinned allocations are scheduled by the pin release; skipping them keeps the
+      // bounded scan from filling with rows it cannot act on.
+      sql`NOT EXISTS (SELECT 1 FROM media_storage_objects pinned
+        JOIN account_export_media_pins pin ON pin.pathname = pinned.pathname
+        WHERE pinned.user_id = ${media.userId} AND pinned.media_id = ${media.id} AND pin.expires_at > ${now})`
+    ))
+    .limit(Math.max(1, Math.min(100, limit)))
+    .all();
+  let checked = 0;
+  for (const row of rows) {
+    await executeD1Batch(buildOrphanMediaCleanupStatements(row.userId, row.mediaId, now));
+    checked += 1;
+  }
+  return { checked };
+}
+
+export async function markOrphanMediaForDeletion(userId: string, mediaId: string) {
+  return (await unlinkAndMarkOrphanMedia(userId, [mediaId]))[0] ?? null;
 }
 
 export async function authorizeMediaBlobDeletion(userId: string, pathname: string) {

@@ -48,7 +48,7 @@ Your Android live-app testing is complete. Don’t repeat it wholesale; test wha
 1. Create/complete your **Play Console** account and app record.
 2. Configure **Play App Signing**, securely back up the upload key, and build a signed **Android App Bundle (`.aab`)**.
 3. Register the **Play app-signing certificate fingerprints** with Firebase/Google authentication where required. Debug signing success does not prove Play-installed login works.
-4. Configure Google Play subscription products, RevenueCat mapping and license testers.
+4. Configure Google Play subscription products, RevenueCat mapping and license testers. In RevenueCat's Play Store app (`co.allmydays.app`): upload the service-account JSON (Play Console permissions: view financial data, manage orders and subscriptions, view app information), and enable Real-time developer notifications (paste RevenueCat's Pub/Sub topic into Play Console → Monetize → Monetization setup).
 5. Upload to **Internal testing**, join using its tester link, and install through Google Play.
 
 Do one short packaged-build check:
@@ -98,7 +98,20 @@ Implement Sign in with Apple through the existing Supabase authentication struct
 
 **Subscriptions**
 
-Configure App Store subscription products and connect them to the **existing RevenueCat integration**. Keep web billing on Paddle. Deliberately configure sandbox handling: TestFlight purchases are sandbox purchases even when the app uses your production backend.
+Configure App Store subscription products and connect them to the **existing RevenueCat integration** (entitlement `pro`). Web billing is Cashfree (T0041). Deliberately configure sandbox handling: TestFlight purchases are sandbox purchases even when the app uses your production backend.
+
+RevenueCat App Store app (`co.allmydays.app`, created 2026-10-13; In-App Purchase key uploaded, validation pending until the App Store Connect app record is recognised):
+- **Now:** paste RevenueCat's *Apple Server Notification URL* into App Store Connect → the app → App Information → App Store Server Notifications, Version 2, for both Production and Sandbox. Leave RevenueCat's forwarding URL empty; our server takes state from RevenueCat.
+- **Before the iOS launch:**
+  - Decide *Track new purchases from server-to-server notifications*. Off by default; turn it on only if purchases can happen outside the app (offer codes, promoted purchases).
+  - Set *Refund request handling* (RevenueCat answers Apple's consumption requests); pick the policy with the owner.
+  - Add an App Store Connect API key so RevenueCat can import products and prices.
+  - After Apple approves the Small Business Program, enter its start date.
+- **Skip unless the plan changes:**
+  - StoreKit Subscription Offer key (only for promotional or win-back offers; there are no offers).
+  - Retention Messaging API (preview).
+  - StoreKit testing framework (local Xcode testing only).
+  - Legacy shared secret (StoreKit 2 is used).
 
 ## 6. Borrow the Mac: bootstrap one working iPhone build
 

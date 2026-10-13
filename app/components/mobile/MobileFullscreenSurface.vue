@@ -1,5 +1,14 @@
+<!--
+  Invariants:
+  Covers but preserves the launching page and returns without route/page flash; nested portaled controls stay inside this ownership. Back goes through useMobileOverlayBack plus the caller's nativeBack.
+  Modal semantics (role=dialog, aria-modal, trapped FocusScope): focus moves to the surface itself, never an input, so the keyboard does not open; focus returns on close.
+  Layers: default z-50, raised z-70, billing z-130; sheets (100+), info tooltips (90) and confirm (160) are stacked relative to these. Content gets bottom safe-area padding only when no footer renders; footers carry the shared top rule and inset clearance.
+  Header controls: a back chevron goes in #leading and then no close X renders; otherwise the close X (#close, error soft pill) sits on the right. #done replaces the whole right side (page actions such as a more menu). No placeholder spans.
+  Do not mix this with MobileFullscreenModal inside one flow.
+-->
 <script setup lang="ts">
 import type { StyleValue } from 'vue'
+import { FocusScope } from 'reka-ui'
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
@@ -40,6 +49,14 @@ const handleNativeBack = () => {
 
 useMobileOverlayBack(open, handleNativeBack)
 useFullscreenViewportLock(open)
+
+// Modal semantics: focus moves to the surface itself (never auto-focusing an
+// input, which would raise the keyboard), stays inside it, and returns on close.
+const surface = ref<HTMLElement | null>(null)
+const focusSurface = (event: Event) => {
+  event.preventDefault()
+  surface.value?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -52,9 +69,13 @@ useFullscreenViewportLock(open)
       @after-enter="emit('after:enter')"
       @after-leave="emit('after:leave')"
     >
+      <FocusScope v-if="open" as-child trapped loop @mount-auto-focus="focusSurface">
       <section
-        v-if="open"
-        class="fixed inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
+        ref="surface"
+        role="dialog"
+        aria-modal="true"
+        tabindex="-1"
+        class="fixed inset-0 outline-none h-dvh max-h-dvh w-full min-w-0 max-w-full overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
         :class="props.layer === 'billing' ? 'z-[130]' : props.layer === 'raised' ? 'z-[70]' : 'z-[50]'"
         :aria-label="accessibleTitle"
       >
@@ -62,27 +83,27 @@ useFullscreenViewportLock(open)
           <slot name="header">
             <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :title-icon="props.titleIcon" :tone="props.headerTone" :layout="props.headerLayout" :title-size="props.headerTitleSize" :header-style="props.headerStyle">
               <template #leading>
-                <slot name="close">
-                  <UButton
-                    color="error"
-                    variant="soft"
-                    square
-                    icon="i-lucide-x"
-                    class="mobile-icon-button mobile-icon-button--close"
-                    aria-label="Close"
-                    @click="close"
-                  />
-                </slot>
+                <slot name="leading" />
               </template>
               <template #actions>
                 <slot name="done">
-                  <UButton color="primary" variant="ghost" label="Done" class="min-h-11 min-w-11 font-bold" @click="close" />
+                  <slot v-if="!$slots.leading" name="close">
+                    <UButton
+                      color="error"
+                      variant="soft"
+                      square
+                      icon="i-lucide-x"
+                      class="mobile-icon-button mobile-icon-button--close"
+                      aria-label="Close"
+                      @click="close"
+                    />
+                  </slot>
                 </slot>
               </template>
             </MobileFullscreenHeader>
           </slot>
 
-          <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-3.5">
+          <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)]">
             <MobileSavingState :state="props.saveState" inline />
           </div>
 
@@ -100,11 +121,12 @@ useFullscreenViewportLock(open)
             </div>
           </div>
 
-          <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer w-full min-w-0 max-w-full shrink-0 px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
+          <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer w-full min-w-0 max-w-full shrink-0 px-[var(--mobile-page-x)] py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
             <slot name="footer" />
           </div>
         </div>
       </section>
+      </FocusScope>
     </Transition>
   </Teleport>
 </template>

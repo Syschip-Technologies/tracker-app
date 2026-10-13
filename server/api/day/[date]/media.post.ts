@@ -1,4 +1,5 @@
 import { createError } from 'h3';
+import { isWritableDateKey } from '~~/lib/domain/appData';
 import { z } from 'zod';
 import { attachMediaToDay, listMediaForDay } from '~~/server/db/repositories/media';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
@@ -36,7 +37,7 @@ export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   await enforceBurstRateLimit(event, 'upload', userId);
   const date = getRouterParam(event, 'date');
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!isWritableDateKey(date)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid date' });
   }
 

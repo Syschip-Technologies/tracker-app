@@ -1,3 +1,9 @@
+/**
+ * Invariants:
+ * One in-flight preparation with a fingerprint-keyed cache; a blob is cached only if the fingerprint is unchanged at completion. Required images (img[data-export-required]) are awaited with a 10s timeout; decode() failures fall back to natural-size checks.
+ * Exports share AppExportBrand's centered "Made with · icon · All My Days" signature (StoryShareCard, HomeResurfacingCard, MobileTodayResurfacing). Story notes use a word-safe 420-char excerpt (lib/domain/storyExport.ts); the share-only notes editor appears only for longer sources and never changes saved notes.
+ * EventModal/PhaseModal disable the download preview while fields or media are pending.
+ */
 import type { Ref } from 'vue'
 import { renderElementToPngBlob } from '~/utils/exportElementImage'
 
