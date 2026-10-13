@@ -46,7 +46,7 @@ One server-side owner for every email the app sends, with templates and copy in 
   - Bodies never contain journal content, media links or tokens beyond the single action link or code the email exists to deliver.
 - **Durability:** a D1 `email_outbox` with an idempotency key, leased sends, bounded retries with backoff, and status. It is drained by the existing scheduled work.
   - Billing emails are queued in the same D1 batch as the ledger change that causes them.
-  - Auth emails are sent synchronously, because the user is waiting, and fall back to the outbox if the send fails.
+  - Auth emails are sent synchronously, because the user is waiting, and are never queued (superseded 2026-10-13: links and codes are never stored; on failure Supabase shows an error and the user retries).
   - Log a provider message id; never log full bodies.
 - **Auth delivery** (recommended: the hook):
   - **(a) Send Email Hook:** Supabase calls a signed endpoint on our Worker with the email action and token. We render our template and send. The signature uses Supabase's standard webhook secret. If the hook endpoint fails, auth email fails, so the endpoint must be minimal and highly available.
