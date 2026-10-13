@@ -4,7 +4,7 @@ Purpose: enable and operate app email (auth email via the Supabase Send Email Ho
 
 ## How it works
 
-- **Auth email:** Supabase calls `POST /api/internal/email/supabase-hook` (Standard Webhooks signature). The Worker renders the template and sends synchronously through the `EMAIL` binding. Links go to Supabase's `/auth/v1/verify` with the original `redirect_to`, so `/confirm`, recovery and PKCE flows are unchanged. Links and codes are never stored. A failed send returns an error, Supabase surfaces it, and the user retries.
+- **Auth email:** Supabase calls `POST /api/internal/email/supabase-hook` (Standard Webhooks signature). The Worker renders the template and sends synchronously through the `EMAIL` binding. Signup, invite and email-change links go to Supabase's `/auth/v1/verify` with the original `redirect_to`. Password-reset links go straight to our `/update-password?token_hash=…`, which verifies the token itself, so a reset never acts on another signed-in account. Links and codes are never stored. A failed send returns an error, Supabase surfaces it, and the user retries.
 - **Queued email (billing/account):** producers insert into `email_outbox` in the same D1 batch as the state change (`emailOutboxInsertStatement`). The minute scheduler drains it with leases, exponential backoff (8 attempts / 3 days), and scrubs the payload once sent or abandoned. Terminal rows are deleted after 30 days, and account deletion purges the account's rows.
 
 ## Enable in an environment (preview first)
@@ -22,6 +22,13 @@ Purpose: enable and operate app email (auth email via the Supabase Send Email Ho
 4. Set `NUXT_EMAIL_ENABLED` to `"true"` in that environment's wrangler config and deploy.
 5. Enable the hook in Supabase. Verify with a disposable account: signup confirmation, password reset, email change, and the account-deletion code. Check SPF/DKIM/DMARC pass in the received headers.
 6. Optional security notices (password or email changed, identity or MFA changes) are sent when enabled under Supabase Authentication → Notifications. Each one goes through the same hook.
+
+## Bounces, complaints and limits
+
+- The `EMAIL` binding may only send from `no-reply@` and `billing@notify.allmydays.co` (`allowed_sender_addresses`; `release:config` checks every sender var is allowed).
+- Bounces return to Cloudflare through the `cf-bounce` records created at onboarding. Hard bounces and complaints automatically add the recipient to Email Service's suppression list for that sending domain. A send to a suppressed address fails with `E_RECIPIENT_SUPPRESSED`, which the transport treats as permanent (not retried). Suppressed sends appear as **Rejected** in the Email Service sending logs; review them there, and remove an entry only after the recipient confirms the address works.
+- No bounce mailbox is needed: replies go to the monitored `support@allmydays.co` reply-to.
+- New accounts start with a conservative daily quota that rises with reputation. Before launch, check the current quota in the Email Service dashboard against expected signup volume, and request an increase from that page if needed.
 
 ## Rollback
 
