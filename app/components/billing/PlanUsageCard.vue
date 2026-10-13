@@ -159,7 +159,7 @@ async function applyDevelopmentPlan() {
           </AppButton>
           <div v-if="webSubscription.canCancel" class="flex flex-wrap items-center gap-2">
             <template v-if="confirmingCancel">
-              <span class="text-xs text-muted">Stop renewal? No refund; you keep Pro until {{ webPaidThrough }}.</span>
+              <span class="text-xs text-muted">Stop renewal? No refund; you keep Pro until {{ webPaidThrough }} and can subscribe again after that.</span>
               <AppButton tone="secondary" size="sm" :disabled="cancelling" @click="confirmingCancel = false">Keep subscription</AppButton>
               <AppButton tone="danger" size="sm" :loading="cancelling" @click="stopRenewal">Stop renewal</AppButton>
             </template>
