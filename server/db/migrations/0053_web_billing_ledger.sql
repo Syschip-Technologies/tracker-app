@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS billing_web_subscriptions (
   retries_in_cycle INTEGER NOT NULL DEFAULT 0,
   last_retry_at TEXT,
   cancel_requested_at TEXT,
+  rc_customer_cleanup INTEGER NOT NULL DEFAULT 0,
   rc_status TEXT,
   rc_gives_access INTEGER,
   rc_auto_renew INTEGER,
