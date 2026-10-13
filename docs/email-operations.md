@@ -15,7 +15,7 @@ Purpose: enable and operate app email (auth email via the Supabase Send Email Ho
 2. **Addresses:** the sender vars are in `wrangler*.jsonc` (`EMAIL_FROM_AUTH`, `EMAIL_FROM_BILLING`, `EMAIL_REPLY_TO`). The reply-to mailbox must exist and be monitored.
 3. **Supabase** (per project; preview and production are separate projects): Dashboard → Authentication → Hooks → Send Email → HTTPS.
    - URL: `https://<environment origin>/api/internal/email/supabase-hook`.
-   - Generate the secret, then store it as the Worker secret `SEND_EMAIL_HOOK_SECRET` (`wrangler secret put SEND_EMAIL_HOOK_SECRET [-c wrangler.staging.jsonc]`).
+   - Generate the secret, then store it as the Worker secret `SUPABASE_SEND_EMAIL_AUTH_HOOK_SECRET` (`wrangler secret put SUPABASE_SEND_EMAIL_AUTH_HOOK_SECRET [-c wrangler.staging.jsonc]`).
    - Leave the hook disabled until step 4 is deployed.
 4. Set `NUXT_EMAIL_ENABLED` to `"true"` in that environment's wrangler config and deploy.
 5. Enable the hook in Supabase. Verify with a disposable account: signup confirmation, password reset, email change, and the account-deletion code. Check SPF/DKIM/DMARC pass in the received headers.
