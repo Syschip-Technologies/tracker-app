@@ -11,7 +11,7 @@
   "assets": { "directory": ".output/public" },
   "observability": {
     "enabled": true,
-    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false },
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
     "traces": { "enabled": false }
   },
   "vars": {

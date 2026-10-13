@@ -35,7 +35,8 @@ export function checkConfigs(prod, preview) {
     if (config.main !== '.output/server/index.mjs' || config.assets?.directory !== '.output/public') fail(`${env} build output mismatch`);
     if (config.limits?.cpu_ms !== 30000) fail(`${env} must retain the reviewed 30-second CPU budget`);
     if (config.placement?.mode !== 'smart') fail(`${env} must keep Smart Placement next to D1`);
-    if (config.observability?.logs?.invocation_logs !== false || config.observability?.traces?.enabled !== false) fail(`${env} must disable automatic request logs/traces`);
+    // Preview may persist request logs (no real users; webhook diagnosis). Production must not.
+    if ((env === 'production' && config.observability?.logs?.invocation_logs !== false) || config.observability?.traces?.enabled !== false) fail(`${env} must disable automatic request logs/traces`);
     if (config.observability?.enabled !== true || config.observability?.logs?.enabled !== true) fail(`${env} error logs must be enabled`);
     if (JSON.stringify([...(config.triggers?.crons || [])].sort()) !== JSON.stringify(['* * * * *', '0 * * * *'])) fail(`${env} cron configuration mismatch`);
     for (const [key, value] of Object.entries(config.vars || {})) {
