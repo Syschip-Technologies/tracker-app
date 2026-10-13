@@ -55,6 +55,16 @@ export interface WebSubscriptionSummary {
   canCancel: boolean;
 }
 
+export interface WebBillingHistoryItem {
+  id: string;
+  kind: 'auth' | 'charge' | 'refund' | 'chargeback';
+  status: 'success' | 'failed';
+  amountMinor: number;
+  currency: string;
+  processedAt: string;
+  coversUntil: string | null;
+}
+
 /** Normalises a phone for the provider: digits only, keeping a leading +. */
 export function normalizePhone(value: string) {
   const trimmed = value.trim();

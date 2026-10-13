@@ -123,6 +123,7 @@ export function normalizePayments(raw: unknown, currency: string): ProviderPayme
     const amount = Number(item?.payment_amount);
     return [{
       providerPaymentId: id,
+      providerReference: item?.cf_payment_id === undefined || item?.cf_payment_id === null ? null : String(item.cf_payment_id),
       kind: type === 'AUTH' ? 'auth' as const : 'charge' as const,
       status: paymentStatus(item?.payment_status),
       amountMinor: Number.isFinite(amount) ? Math.round(amount * 100) : 0,
@@ -224,4 +225,21 @@ export function webhookSubscriptionId(payload: unknown): { subscriptionId: strin
   const type = String((payload as any)?.type || '').slice(0, 100);
   const id = data?.subscription_id ?? data?.subscription_details?.subscription_id ?? null;
   return { subscriptionId: typeof id === 'string' && id ? id : null, type };
+}
+
+/** Normalises a PG dispute webhook. Only a closed dispute the merchant lost or accepted revokes. */
+export function disputeOutcome(payload: unknown) {
+  const data = (payload as any)?.data ?? {};
+  const dispute = data?.dispute ?? {};
+  const status = String(dispute?.dispute_status || '').toUpperCase();
+  const amount = Number(dispute?.dispute_amount);
+  const reference = data?.order_details?.cf_payment_id ?? data?.payment_details?.cf_payment_id;
+  return {
+    type: String((payload as any)?.type || '').slice(0, 40),
+    status: status.slice(0, 60),
+    disputeId: dispute?.dispute_id === undefined || dispute?.dispute_id === null ? null : String(dispute.dispute_id),
+    paymentReference: reference === undefined || reference === null ? null : String(reference),
+    amountMinor: Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : null,
+    revoke: String((payload as any)?.type) === 'DISPUTE_CLOSED' && /_MERCHANT_(LOST|ACCEPTED)$/.test(status)
+  };
 }

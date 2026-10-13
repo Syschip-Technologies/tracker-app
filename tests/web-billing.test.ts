@@ -13,7 +13,7 @@ import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type Prov
 import { claimWebSync, commitWebSync, createCheckoutRow, getWebSubscription, listWebCustomerCleanups, listWebPayments, OpenWebSubscriptionExists } from '../server/db/repositories/webBilling';
 import { processRcOutbox, setWebProviderGatewayForTesting, syncWebSubscription } from '../server/utils/billing/webSync';
 import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/revenueCatExternal';
-import { normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
+import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
 
 const context = (now: string) => ({ now: new Date(now), amountMinor: 799, environment: 'sandbox' as const, productId: 'pro_monthly' });
@@ -202,6 +202,17 @@ test('cashfree payment normalisation and webhook signatures', () => {
   assert.equal(verifyWebhook(body, ts, signature, 'secret'), true);
   assert.equal(verifyWebhook(body + ' ', ts, signature, 'secret'), false);
   assert.equal(verifyWebhook(body, String(Number(ts) - 600), signature, 'secret'), false);
+});
+
+test('only a closed dispute the merchant lost or accepted revokes', () => {
+  const event = (type: string, status: string) => ({ type, data: { dispute: { dispute_id: 77, dispute_status: status, dispute_amount: 49.99 },
+    order_details: { cf_payment_id: 885457437 } } });
+  const lost = disputeOutcome(event('DISPUTE_CLOSED', 'CHARGEBACK_MERCHANT_LOST'));
+  assert.deepEqual([lost.revoke, lost.disputeId, lost.paymentReference, lost.amountMinor], [true, '77', '885457437', 4999]);
+  assert.equal(disputeOutcome(event('DISPUTE_CLOSED', 'CHARGEBACK_MERCHANT_ACCEPTED')).revoke, true);
+  assert.equal(disputeOutcome(event('DISPUTE_CLOSED', 'CHARGEBACK_MERCHANT_WON')).revoke, false);
+  assert.equal(disputeOutcome(event('DISPUTE_CREATED', 'CHARGEBACK_CREATED')).revoke, false, 'opening keeps access');
+  assert.equal(normalizePayments([{ payment_type: 'AUTH', payment_id: 'p1', cf_payment_id: 9, payment_amount: 1, payment_status: 'SUCCESS' }], 'USD')[0]!.providerReference, '9');
 });
 
 async function setupDb() {

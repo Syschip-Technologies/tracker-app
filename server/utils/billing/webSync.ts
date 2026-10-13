@@ -48,7 +48,7 @@ function toLedger(row: WebSubscriptionRow): LedgerSubscription {
 
 function toLedgerPayment(row: Awaited<ReturnType<typeof listWebPayments>>[number]): LedgerPayment {
   return {
-    providerPaymentId: row.providerPaymentId, kind: row.kind as LedgerPayment['kind'], status: row.status as LedgerPayment['status'],
+    providerPaymentId: row.providerPaymentId, providerReference: row.providerReference, kind: row.kind as LedgerPayment['kind'], status: row.status as LedgerPayment['status'],
     amountMinor: row.amountMinor, currency: row.currency, processedAt: row.processedAt, scheduleAt: row.scheduleAt,
     coversFrom: row.coversFrom, coversUntil: row.coversUntil, rcPosted: row.rcPosted
   };

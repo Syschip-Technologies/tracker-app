@@ -4,7 +4,13 @@ import { PLAN_LIMITS, type BillingStatusResponse, type PlanId } from '~~/lib/dom
 import { useBilling } from '~~/app/composables/useBilling';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
-  webSubscription, webReturnPending: returningFromCheckout, loadWebSubscription, cancelWebSubscription } = useBilling();
+  webSubscription, webReturnPending: returningFromCheckout, webHistory, loadWebSubscription, loadWebHistory, cancelWebSubscription } = useBilling();
+const showWebSubscription = computed(() => channel === 'web' && (returningFromCheckout.value
+  || (webSubscription.value !== null && !['expired', 'abandoned'].includes(webSubscription.value.state))));
+const historyLabel = (item: { kind: string; status: string }) => item.status === 'failed' ? 'Payment failed'
+  : item.kind === 'refund' ? 'Refund' : item.kind === 'chargeback' ? 'Chargeback' : 'Payment';
+const formatAmount = (amountMinor: number, currency: string) => new Intl.NumberFormat(undefined, {
+  style: 'currency', currency, minimumFractionDigits: currency === 'INR' ? 0 : 2 }).format(amountMinor / 100);
 const confirmingCancel = ref(false);
 const cancelling = ref(false);
 const webPaidThrough = computed(() => webSubscription.value?.paidThroughAt
@@ -42,7 +48,10 @@ onMounted(() => {
   if (!status.value && !returningFromCheckout.value) {
     fetchStatus().catch(() => {});
   }
-  if (channel === 'web') void loadWebSubscription().catch(() => undefined);
+  if (channel === 'web') {
+    void loadWebSubscription().catch(() => undefined);
+    void loadWebHistory().catch(() => undefined);
+  }
 });
 
 function openPaywall() { billingPaywall.showDetails(); }
@@ -131,7 +140,8 @@ async function applyDevelopmentPlan() {
     </div>
 
     <!-- Web subscription (Cashfree) -->
-    <div v-if="channel === 'web' && (returningFromCheckout || (webSubscription && webSubscription.state !== 'expired' && webSubscription.state !== 'abandoned'))"
+    <div
+      v-if="showWebSubscription"
       class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
       <label class="text-sm font-medium text-highlighted">Subscription</label>
       <div class="min-w-0 space-y-2">
@@ -155,6 +165,19 @@ async function applyDevelopmentPlan() {
           <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
         </template>
       </div>
+    </div>
+
+    <!-- Web billing history: monthly renewals are listed here instead of emailed -->
+    <div v-if="channel === 'web' && webHistory.length" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+      <label class="text-sm font-medium text-highlighted">Billing history</label>
+      <ul class="min-w-0 space-y-1.5">
+        <li v-for="item in webHistory" :key="item.id" class="flex items-center justify-between gap-3 text-sm">
+          <span class="min-w-0 text-muted">{{ new Date(item.processedAt).toLocaleDateString() }} · {{ historyLabel(item) }}</span>
+          <span class="shrink-0 font-display tabular-nums" :class="item.status === 'failed' ? 'text-muted line-through' : 'text-highlighted'">
+            {{ item.kind === 'refund' || item.kind === 'chargeback' ? '−' : '' }}{{ formatAmount(item.amountMinor, item.currency) }}
+          </span>
+        </li>
+      </ul>
     </div>
 
     <!-- Development-only Plan Override -->

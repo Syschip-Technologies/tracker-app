@@ -15,7 +15,7 @@ const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRest
 // Web (Cashfree) checkout needs the currency, the State for INR (GST) and a phone for renewal notices.
 const showWebForm = computed(() => channel === 'web' && !isPro.value && offers.value.length > 0 && !pendingPurchase.value);
 const currencyItems = [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }];
-const stateItems = INDIAN_STATES.map(state => ({ label: state, value: state }));
+const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
 const needsState = computed(() => webCurrency.value === 'INR');
 const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
 const webFormValid = computed(() => channel !== 'web'
@@ -23,6 +23,9 @@ const webFormValid = computed(() => channel !== 'web'
     && (!needsPhone.value || webDetails.value.phone.replace(/\D/g, '').length >= 7)));
 // Small screens keep inputs at 16px so mobile browsers do not zoom on focus.
 const mobileInputUi = { base: 'text-base sm:text-sm' };
+function selectState(value: unknown) {
+  webDetails.value.billingState = typeof value === 'string' ? value : null;
+}
 function selectCurrency(value: unknown) {
   if (value === 'USD' || value === 'INR') applyWebCurrency(value);
 }
@@ -207,16 +210,41 @@ async function complete(action: () => Promise<unknown>) {
 
       <div v-if="showWebForm" class="space-y-3">
         <UFormField label="Pay in">
-          <USelect :model-value="webCurrency ?? undefined" :items="currencyItems" value-key="value" label-key="label"
-            class="w-full" :ui="mobileInputUi" :disabled="busy" @update:model-value="selectCurrency" />
+          <USelect
+            :model-value="webCurrency ?? undefined"
+            :items="currencyItems"
+            value-key="value"
+            label-key="label"
+            class="w-full"
+            :ui="mobileInputUi"
+            :disabled="busy"
+            @update:model-value="selectCurrency"
+          />
         </UFormField>
         <UFormField v-if="needsState" label="State" help="Used for GST on your invoice.">
-          <USelect v-model="webDetails.billingState" :items="stateItems" value-key="value" label-key="label"
-            placeholder="Select your State" class="w-full" :ui="mobileInputUi" :disabled="busy" />
+          <USelect
+            :model-value="webDetails.billingState ?? undefined"
+            :items="stateItems"
+            value-key="value"
+            label-key="label"
+            placeholder="Select your State"
+            class="w-full"
+            :ui="mobileInputUi"
+            :disabled="busy"
+            @update:model-value="selectState"
+          />
         </UFormField>
         <UFormField v-if="needsPhone" label="Mobile number" help="Your bank sends renewal notices here.">
-          <UInput v-model="webDetails.phone" type="tel" autocomplete="tel" inputmode="tel"
-            :placeholder="webCurrency === 'INR' ? '98765 43210' : '+1 555 123 4567'" class="w-full" :ui="mobileInputUi" :disabled="busy" />
+          <UInput
+            v-model="webDetails.phone"
+            type="tel"
+            autocomplete="tel"
+            inputmode="tel"
+            :placeholder="webCurrency === 'INR' ? '98765 43210' : '+1 555 123 4567'"
+            class="w-full"
+            :ui="mobileInputUi"
+            :disabled="busy"
+          />
         </UFormField>
       </div>
 
