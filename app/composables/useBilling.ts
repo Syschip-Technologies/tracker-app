@@ -36,6 +36,7 @@ export function useBilling() {
   const webCurrency = useState<WebCurrencyCode | null>('billing_web_currency', () => null);
   const webDetails = useState<{ billingState: string | null; phone: string }>('billing_web_details', () => ({ billingState: null, phone: '' }));
   const webSubscription = useState<WebSubscriptionSummary | null>('billing_web_subscription', () => null);
+  const webReturnPending = useState('billing_web_return_pending', () => false);
   const channel: PurchaseChannel = isCapacitorNativeRuntime()
     ? getCapacitorNativePlatform() === 'ios' ? 'apple' : 'google' : 'web';
   const isPro = computed(() => Boolean(status.value?.isPro));
@@ -187,8 +188,13 @@ export function useBilling() {
   async function confirmWebReturn() {
     if (!import.meta.client || channel !== 'web') return;
     const current = guard();
-    await reconcilePurchase(current).catch(() => undefined);
-    await loadWebSubscription().catch(() => undefined);
+    webReturnPending.value = true;
+    try {
+      await reconcilePurchase(current).catch(() => undefined);
+      await loadWebSubscription().catch(() => undefined);
+    } finally {
+      webReturnPending.value = false;
+    }
   }
 
   async function loadOffers() {
@@ -342,7 +348,8 @@ export function useBilling() {
     error.value = null;
     if (!status.value?.subscriptions.some((subscription) => subscription.source === source)) return;
     if (source !== channel) {
-      error.value = `This subscription is managed through ${source === 'web' ? 'Settings on the All My Days website' : source === 'apple' ? 'Apple subscription settings' : 'Google Play subscriptions'}. Use that source to change or cancel it.`;
+      error.value = source === 'web' ? 'This subscription was purchased on the website and is managed there.'
+        : `This subscription is managed through ${source === 'apple' ? 'Apple subscription settings' : 'Google Play subscriptions'}. Use that source to change or cancel it.`;
       return;
     }
     try {
@@ -360,5 +367,5 @@ export function useBilling() {
     isPro, usage: computed(() => status.value?.usage ?? null), capabilities: computed(() => status.value?.capabilities ?? null),
     fetchStatus, loadOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
     restorePurchases: () => transact(), manageSubscription, resetBillingState,
-    webOffers, webCurrency, webDetails, webSubscription, applyWebCurrency, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
+    webOffers, webCurrency, webDetails, webSubscription, webReturnPending, applyWebCurrency, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
 }

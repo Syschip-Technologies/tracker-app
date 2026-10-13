@@ -4,12 +4,28 @@ import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
 import { formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
+import { INDIAN_STATES } from '~~/lib/domain/webBilling';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
-  canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription } = useBilling();
+  canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription,
+  webOffers, webCurrency, webDetails, applyWebCurrency } = useBilling();
+// Web (Cashfree) checkout needs the currency, the State for INR (GST) and a phone for renewal notices.
+const showWebForm = computed(() => channel === 'web' && !isPro.value && offers.value.length > 0 && !pendingPurchase.value);
+const currencyItems = [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }];
+const stateItems = INDIAN_STATES.map(state => ({ label: state, value: state }));
+const needsState = computed(() => webCurrency.value === 'INR');
+const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
+const webFormValid = computed(() => channel !== 'web'
+  || ((!needsState.value || Boolean(webDetails.value.billingState))
+    && (!needsPhone.value || webDetails.value.phone.replace(/\D/g, '').length >= 7)));
+// Small screens keep inputs at 16px so mobile browsers do not zoom on focus.
+const mobileInputUi = { base: 'text-base sm:text-sm' };
+function selectCurrency(value: unknown) {
+  if (value === 'USD' || value === 'INR') applyWebCurrency(value);
+}
 const cadence = ref<BillingCadence>('annual');
 const selected = computed(() => offers.value.find((offer) => offer.cadence === cadence.value));
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
@@ -189,6 +205,21 @@ async function complete(action: () => Promise<unknown>) {
         </label>
       </fieldset>
 
+      <div v-if="showWebForm" class="space-y-3">
+        <UFormField label="Pay in">
+          <USelect :model-value="webCurrency ?? undefined" :items="currencyItems" value-key="value" label-key="label"
+            class="w-full" :ui="mobileInputUi" :disabled="busy" @update:model-value="selectCurrency" />
+        </UFormField>
+        <UFormField v-if="needsState" label="State" help="Used for GST on your invoice.">
+          <USelect v-model="webDetails.billingState" :items="stateItems" value-key="value" label-key="label"
+            placeholder="Select your State" class="w-full" :ui="mobileInputUi" :disabled="busy" />
+        </UFormField>
+        <UFormField v-if="needsPhone" label="Mobile number" help="Your bank sends renewal notices here.">
+          <UInput v-model="webDetails.phone" type="tel" autocomplete="tel" inputmode="tel"
+            :placeholder="webCurrency === 'INR' ? '98765 43210' : '+1 555 123 4567'" class="w-full" :ui="mobileInputUi" :disabled="busy" />
+        </UFormField>
+      </div>
+
       <!-- Subsection: What's included with Pro -->
       <div class="space-y-2 border-t border-default/40 pt-4">
         <div class="flex items-center justify-center gap-1.5 text-sm font-semibold text-highlighted">
@@ -210,7 +241,7 @@ async function complete(action: () => Promise<unknown>) {
       <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
         <p v-if="selected && !isPro" class="text-caption text-muted">
-          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.
+          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency === 'INR' ? ' Price includes GST.' : '' }}
         </p>
         <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
 
@@ -226,12 +257,12 @@ async function complete(action: () => Promise<unknown>) {
     <div class="w-full space-y-3">
       <UButton
         v-if="!isPro && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
-        :disabled="!canPurchase || !selected" @click="complete(() => purchase(cadence))">
+        :disabled="!canPurchase || !selected || !webFormValid" @click="complete(() => purchase(cadence))">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
       <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center gap-2">
-        <UButton v-for="source in sources" :key="source" color="neutral" variant="outline" @click="manageSubscription(source)">
-          Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'on the website' }}
+        <UButton v-for="source in sources.filter(item => !(channel === 'web' && item === 'web'))" :key="source" color="neutral" variant="outline" @click="manageSubscription(source)">
+          {{ source === 'apple' ? 'Manage Apple' : source === 'google' ? 'Manage Google Play' : 'Purchased on the website' }}
         </UButton>
         <UButton
           v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" variant="outline"
