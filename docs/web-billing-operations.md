@@ -27,6 +27,8 @@ Prices live in `server/utils/billing/webCatalog.ts`. Subscriptions are created w
 
 ## Enable in an environment (preview first)
 
+**Prerequisite:** Cloudflare **Bot Fight Mode** must stay off for `allmydays.co`. It challenges server-to-server calls (Supabase's email hook, Cashfree webhooks) with a 403 before they reach the Worker, and the Free plan allows no per-path exception.
+
 1. **Cashfree dashboard:**
    - Enable Subscriptions with UPI and cards, plus international cards for USD.
    - Set the statement descriptor (for example `ALLMYDAYS`).
