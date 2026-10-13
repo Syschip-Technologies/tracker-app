@@ -254,6 +254,7 @@ export default defineNuxtConfig({
         'lucide:chevron-left',
         'lucide:chevron-right',
         'lucide:flask-conical',
+        'lucide:gauge',
         'lucide:house',
         'lucide:layout-panel-top',
         'lucide:link',

@@ -141,7 +141,7 @@ async function complete(action: () => Promise<unknown>) {
       <div v-if="usageLimits.length" class="space-y-2">
         <div class="flex items-center justify-center text-sm font-semibold text-highlighted">
           <span class="flex items-center gap-1.5">
-            <UIcon name="i-solar-speedometer-max-linear" class="size-4.5 text-warning" />
+            <UIcon name="i-lucide-gauge" class="size-4.5 text-warning" />
             <span>Free plan limits</span>
           </span>
         </div>
