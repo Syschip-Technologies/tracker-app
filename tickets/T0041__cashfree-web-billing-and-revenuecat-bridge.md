@@ -198,13 +198,19 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
     - **`redirectTarget`:** PG checkout supports `_self` (default), `_blank`, `_top`, `_modal` and an inline element; the subscription docs show `_blank` and `_self`. Use `_self` and confirm in the sandbox.
     - **Disputes:** PG dispute webhooks and APIs keyed by `cf_payment_id`.
     - **Fees:** the standard domestic rate is 1.95%.
-  - Still open, for the owner to ask support:
-    1. Can international cards be blocked on INR subscriptions before authorisation? Do Risk Shield Smart Rules (Card Country) apply to subscription authorisations, and can a rule depend on currency or plan?
-    2. Can we pass one agreed default phone number for USD subscriptions on international cards?
-    3. Do subscription charges raise the PG dispute webhooks and appear in the get-disputes-by-payment-id API?
-    4. Does dashboard Batch Resend work for Subscriptions webhooks? The subscription FAQ says they can't be replayed.
-    5. What are our rates for international cards and for subscription mandates?
-    6. Do Cashfree's EMAIL/SMS notifications include payment receipts, or only mandate and pre-debit notices?
+  - Also settled 2026-10-13 (docs and Context7):
+    - **Fees:** international cards 2.99% (Visa/Mastercard), plus GST and a forex conversion charge; domestic 1.95%.
+    - **Disputes:** subscription payments carry a PG order (`cf_order_id`), so PG dispute webhooks should cover them.
+    - **Card filters:** the order API can filter cards by BIN, scheme or bank, but subscriptions only accept a method list (`upi`, `card`), so domestic-only is not self-serve.
+  - Still open, for the owner to ask support (final list in the session of 2026-10-13):
+    1. Can INR subscriptions accept only Indian-issued cards and UPI (block international cards before authorisation)? If not, can a RiskShield card-country rule apply to subscription authorisations?
+    2. For ON_DEMAND subscriptions in USD on international cards: supported, including an authorisation charge equal to the first period's price (not refunded) and merchant-raised charges 2–14 days ahead? Does the 21:00 IST T+1 cut-off apply to international cards?
+    3. Can we pass one agreed default phone number for USD subscriptions instead of collecting the customer's?
+    4. Please confirm dispute and chargeback webhooks (PG `DISPUTE_*`) fire for subscription charges, keyed by `cf_payment_id`. Where are dispute events configured in the dashboard?
+    5. Does Batch Resend (or any API) cover missed subscription webhooks?
+    6. Are there subscription-specific fees (per-mandate or setup) on top of the standard rates?
+    7. Do Cashfree's EMAIL/SMS notifications include payment receipts, or only mandate and pre-debit notices? Can we turn off duplicate customer emails if we send our own receipts?
+    8. Please enable international cards (USD) for Subscriptions in sandbox and live, and set the statement descriptor to `ALLMYDAYS`.
 - Create PERIODIC plans: USD monthly and annual, INR monthly and annual.
 - Set the subscription webhook URL in the Subscriptions tab.
 
