@@ -169,7 +169,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
 16. **Cross-channel duplicates.** Web checkout refuses when the user has verified Pro from any source. Native paywalls hide purchase for web subscribers and show the "Purchased on the website" state. If both still happen through a race, keep both, surface it in diagnostics and resolve via support; never auto-cancel a store subscription.
 17. **Customer notices and tax documents (low-noise; owner, 2026-10-12).** Every charge and refund gets an invoice or credit note number and a stored document, generated from the ledger and separate from subscription state. Most of them are not emailed.
     - **Settings → Subscription → Billing history:** list every invoice, with **Download** and **Email me a copy**. This is how a monthly subscriber gets an invoice.
-    - **Emailed** through the [T0042](T0042__transactional-email-service.md) outbox, queued in the same batch as the ledger change:
+    - **Emailed** through the [T0042](archive/T0042__transactional-email-service.md) outbox, queued in the same batch as the ledger change:
       - **First purchase:** a confirmation and receipt that names the charge descriptor, so the user recognises later statement lines. This cuts "unknown charge" disputes.
       - **Annual renewals:** the renewal reminder 15–45 days before (auto-renewal laws such as California's), plus the receipt after the charge.
       - **Cancellation confirmation.**

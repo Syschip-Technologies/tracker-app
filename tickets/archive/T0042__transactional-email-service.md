@@ -5,18 +5,11 @@ Created: 2026-10-12
 
 ## Status
 
-_As of 2026-10-13._
-- **Outcome so far:** Live on preview. All auth email goes through the Supabase Send Email Hook to Cloudflare Email Service (`notify.allmydays.co`); signup and password-reset emails were received. The billing outbox (`0052`) is wired and used by T0041. Production stays off (`NUXT_EMAIL_ENABLED=false`).
-  - Password-reset links now verify their own token on `/update-password` (fix for a reset changing another signed-in account's password).
-  - The `EMAIL` binding is restricted to our two sender addresses; bounces and complaints are suppressed by Email Service (runbook: `docs/email-operations.md`).
-- **Verified evidence:** `test:email` 10/10; release config checks pass; preview signup and reset emails delivered.
-- **Remaining (human, preview):**
-  - Check one received email's headers: SPF, DKIM and DMARC all `pass`.
-  - Re-test password reset while signed in as a different account.
-  - Supabase → Authentication → Notifications: enable the security notices you want.
-  - Email Service dashboard: note the daily sending quota.
-- **Blocked on other work (not T0042 code):** production enablement needs the separate production Supabase project (T0035 A2/A4); invoice and credit-note templates wait for the accountant (T0041); the email-change email can only be exercised once an email-change flow exists (K11); the account-deletion code email is exercised when deletion is enabled (T0030); the privacy disclosure is published under T0040.
-- **Decided:** hook delivery with templates in the repo; auth email is sent synchronously and never queued; senders `no-reply@`/`billing@notify.allmydays.co`, reply-to `operator-10@example.invalid`. Email design moved to T0043.
+_Closed 2026-10-13._
+- **Outcome:** Live on preview. All auth email goes through the Supabase Send Email Hook to Cloudflare Email Service (`notify.allmydays.co`); the billing outbox (`0052`) is used by T0041. Production stays off (`NUXT_EMAIL_ENABLED=false`) until the production Supabase project exists.
+- **Verified evidence (2026-10-13, preview):** signup, password-reset and reauthentication emails delivered; SPF, DKIM and DMARC pass (owner checked headers); password reset while signed in as another account lands in the reset account; signed hook test after restricting the binding returned 200; `test:email` 10/10; release config checks pass.
+- **Settings (preview Supabase):** security notices on for password changed, email changed, sign-in method linked and removed (phone and MFA off); email rate limit 100/hour.
+- **Moved out:** production hook, `NUXT_EMAIL_ENABLED=true` and the Email Service quota check → T0035 A4; invoice and credit-note templates → T0041 (accountant); email-change flow → K11; account-deletion code email → exercised when deletion is enabled (T0030); privacy disclosure → T0040; email design → T0043.
 
 ## Objective
 
@@ -80,7 +73,7 @@ One server-side owner for every email the app sends, with templates and copy in 
 
 ## Acceptance criteria
 
-- [ ] Every app and auth email goes through the single owner, with templates in the repo, durable retries and no content leakage.
-- [ ] Preview and production are configured separately, and auth email works on both Supabase projects.
-- [ ] T0041 can queue billing notices and invoices in the same batch as the ledger change.
-- [ ] Deliverability records pass, bounces and complaints are suppressed by Email Service with replies going to the monitored support mailbox, the sending quota fits launch volume, and the provider is listed in the privacy disclosures.
+- [x] Every app and auth email goes through the single owner, with templates in the repo, durable retries and no content leakage.
+- [x] Preview configured and verified. Production configuration moved to T0035 A4 (needs the production Supabase project).
+- [x] T0041 queues billing notices in the same batch as the ledger change (invoice documents wait for the accountant, in T0041).
+- [x] Deliverability records pass; bounces and complaints are suppressed by Email Service with replies going to the monitored support mailbox. Quota check moved to T0035 A4; privacy listing to T0040.
