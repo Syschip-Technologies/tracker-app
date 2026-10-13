@@ -1,7 +1,30 @@
-# T0037 - iOS setup and Android/iOS store testing and release
+# T0039 - iOS setup and Android/iOS store testing and release
 
-Status: Open
+Renumbered on 2026-10-12 from T0037 (T0037 now owns backup/restore readiness), then from T0038 so backend hardening keeps T0038. Historical implementation commits still use T0037.
+
+Status: Open — shared release foundations implemented in w5; integration, signed packages, iOS setup and store qualification remain pending.
 Created: 2026-10-07
+
+## Current status — 2026-10-12
+
+- **Implemented in w5:** explicit preview/production mobile build and sync commands, public-only build inputs, shared version/build numbering, Android release-signing inputs, iOS signing/team inputs, release guards against live-server assets and version mismatches, and secure native Supabase session/PKCE storage with legacy-session migration. Commits: `857106269` (guide), `7925ce052` (release foundations).
+- **Verification recorded on 2026-10-07:** preview Android and production iOS web bundles generated; 17 focused release/auth/billing/deletion checks passed. Gradle configuration and release-signing validation passed. These do not establish signed-package or physical-iPhone qualification.
+- **External setup completed:** Android upload key generated outside the repo at `/home/myuser/.local/share/allmydays-signing/upload-keystore.p12`; credentials are in the adjacent private `signing.env`. Gradle accepted those inputs; secure backup and Play Console registration still need confirmation. Android live-app testing is complete.
+- **Root versus w5:** this ticket's release foundations have not landed in root. Root has a valid `ios/App/App/GoogleService-Info.plist` for `all-my-days` / `co.allmydays.app`, confirmed on 2026-10-07; w5 still lacks it. Root currently has an unfinished merge; integration is a separate operation, not authorized by this status update. Root's separate legal-launch ticket is T0040 after renumbering; it is not this mobile ticket.
+- **Credentials previously verified:** FCM credentials existed in root/w5, Google accepted the root service-account key, and preview had its deployed FCM secret. Production lacked it at that check. Recheck deployment state during rollout; this is historical evidence, not a current production inspection.
+- **Apple membership:** purchased by the owner. Activation, Team ID, app/extension registrations, APNs configuration and App Store Connect setup still require confirmation.
+
+### Missing for completion
+
+1. Integrate the w5 release foundations into the chosen candidate branch, reconcile its current release tooling, and supply the iOS Firebase file there. Confirm Android upload-key backup and Play App Signing.
+2. Build a signed Android AAB, distribute through Play Internal testing and run the small packaged checklist below. Then start closed user testing and satisfy any account-specific production-access requirements.
+3. Implement Sign in with Apple; configure Apple/Supabase callbacks, Team ID, APNs/Firebase and app/extension signing. Bootstrap and test a bundled physical-iPhone build on the Mac, including the rich-notification extension.
+4. Add Xcode Cloud scripts/shared scheme and configure archive/signing/TestFlight distribution; qualify internal then external TestFlight builds.
+5. Complete store products/RevenueCat setup and actual purchase/restore/manage tests through T0034. Its subscription cancellation/deleted-purchaser recovery work remains open. Web-provider selection is unresolved and should not be inferred from this guide's original Paddle wording.
+6. Review privacy manifests, publish the required policy/support/request URLs, complete store disclosures, and qualify export/deletion, production backend configuration, migrations and credentials through T0035 and the relevant account-data tickets.
+7. Submit tested store candidates, release only when explicitly authorized, and observe launch behavior. No signed AAB/Xcode archive, store upload or public release has been completed as part of this ticket.
+
+For packaged setup, use `pnpm mobile:sync:preview android` or `pnpm mobile:sync:preview ios` (and the corresponding production command for release candidates), rather than the original generic generate/sync sequence below. Supply signing/environment inputs first; set a new build number for each store upload. Keep the original guide below as the sequence, with this status section authoritative for completed work and remaining prerequisites.
 
 I’d run **Android packaged testing now, while preparing iOS**, rather than wait for iOS to catch up. Keep Windows/WSL as your development machine; use the Mac for initial setup and native debugging, then Xcode Cloud for routine iPhone builds.
 
@@ -158,7 +181,7 @@ Choose manual publication initially. Monitor crashes, authentication, uploads, n
 
 Official references: [Apple build requirements](https://developer.apple.com/news/upcoming-requirements/), [Xcode Cloud](https://developer.apple.com/xcode-cloud/), [Google testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465).
 
-## Step 1 progress — 2026-10-07
+## Step 1 implementation evidence — 2026-10-07
 
 Repository preparation implemented: explicit `mobile:build:preview|production` and
 `mobile:sync:preview|production` commands (append `android` or `ios`), public-only
@@ -174,6 +197,7 @@ Xcode archive qualification remain in the later steps.
 
 FCM credentials exist in root and w5; Google accepted the root service-account key.
 Preview has its deployed private-key secret; production does not. Android Firebase
-configuration is available in w5. Still required: Android upload key, Apple Team ID,
-iOS Firebase configuration/APNs setup, store/RevenueCat setup and production rollout
-configuration. No store upload or backend deployment performed.
+configuration is available in w5. Subsequent setup created and validated the Android
+upload key and confirmed the iOS Firebase file in root; see Current status above.
+Apple Team ID/APNs setup, store/RevenueCat setup and production rollout configuration
+remain unqualified. No store upload or backend deployment performed.
