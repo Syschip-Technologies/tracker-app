@@ -4,7 +4,7 @@ import {
   listWebPayments, markWebCustomerCleaned, releaseWebSync, type WebSubscriptionRow
 } from '~~/server/db/repositories/webBilling';
 import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type ProviderSnapshot, type WebState } from './webLedger';
-import { cancelMandate, CashfreeError, fetchSnapshot, raiseCharge } from './providers/cashfree';
+import { cancelMandate, CashfreeError, fetchSnapshot, raiseCharge, retryCharge } from './providers/cashfree';
 import { postExternalPurchase, RevenueCatExternalError } from './revenueCatExternal';
 
 /** One owner for web-subscription state changes. Webhooks, checkout returns, user actions and
@@ -15,6 +15,7 @@ export type ProviderGateway = {
   fetchSnapshot: (subscriptionId: string) => Promise<ProviderSnapshot | null>;
   cancel: (subscriptionId: string) => Promise<void>;
   charge: (subscriptionId: string, paymentId: string, amountMinor: number, scheduleDate: string) => Promise<void>;
+  retryCharge: (subscriptionId: string, paymentId: string, attempt: number, scheduleDate: string) => Promise<void>;
 };
 
 let gatewayOverride: ProviderGateway | null = null;
@@ -29,7 +30,8 @@ function gateway(provider: string): ProviderGateway {
   return {
     fetchSnapshot: id => fetchSnapshot(config, id),
     cancel: id => cancelMandate(config, id),
-    charge: (id, paymentId, amountMinor, scheduleDate) => raiseCharge(config, { subscriptionId: id, paymentId, amountMinor, scheduleDate })
+    charge: (id, paymentId, amountMinor, scheduleDate) => raiseCharge(config, { subscriptionId: id, paymentId, amountMinor, scheduleDate }),
+    retryCharge: (id, paymentId, attempt, scheduleDate) => retryCharge(config, { subscriptionId: id, paymentId, attempt, scheduleDate })
   };
 }
 
@@ -65,7 +67,10 @@ export async function syncWebSubscription(id: string, options: { skipProvider?: 
     if (!options.skipProvider && !snapshot) {
       // The provider has no such subscription. That is only a safe "dead mandate" for a checkout
       // whose creation never completed; anything else is an inconsistency to retry, not to act on.
-      if (row.state !== 'checkout' || row.providerRef) throw new Error('provider_subscription_missing');
+      // A concurrent creation can still be in flight, so a young row's 404 proves nothing.
+      if (row.state !== 'checkout' || row.providerRef || Date.now() - Date.parse(row.createdAt) < 2 * 60_000) {
+        throw new Error('provider_subscription_missing');
+      }
       snapshot = { ref: '', status: 'NOT_FOUND', mandate: 'dead', firstChargeAt: null, instrumentCountry: null, payments: [] };
     }
     const result = deriveWebLedger(toLedger(row), (await listWebPayments(row.id)).map(toLedgerPayment), snapshot, {
@@ -79,6 +84,7 @@ export async function syncWebSubscription(id: string, options: { skipProvider?: 
     for (const action of result.actions) {
       try {
         if (action.kind === 'raise_charge') await provider.charge(row.id, action.paymentId, action.amountMinor, action.scheduleDate);
+        else if (action.kind === 'retry_charge') await provider.retryCharge(row.id, action.paymentId, action.attempt, action.scheduleDate);
         else await provider.cancel(row.id);
       } catch (error) {
         // A permanent rejection must not block every later state change; the next sync re-derives

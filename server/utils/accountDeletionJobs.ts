@@ -233,7 +233,8 @@ async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
     {
       sql: `UPDATE billing_web_subscriptions SET cancel_requested_at=COALESCE(cancel_requested_at, ?), next_sync_at=?,
           rc_customer_cleanup=CASE WHEN state IN ('checkout','active','grace','on_hold') THEN 1 ELSE rc_customer_cleanup END,
-          user_id='deleted:'||app_user_id, customer_email=NULL, updated_at=? WHERE user_id=?`,
+          user_id='deleted:'||app_user_id, customer_email=NULL, revision=revision+1, sync_lease_token=NULL,
+          sync_lease_expires_at=NULL, updated_at=? WHERE user_id=?`,
       params: [now, now, now, job.userId]
     },
     ...billingRefs.flatMap(ref => ref.shared ? [{

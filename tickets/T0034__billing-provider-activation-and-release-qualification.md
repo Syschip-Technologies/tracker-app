@@ -18,7 +18,7 @@ _As of 2026-10-12._
   - returning-purchaser recovery;
   - the remaining T0029 reminder evidence;
   - the evidence table.
-- **Verified evidence:** none. 0 of 11 acceptance boxes checked.
+- **Verified evidence:** none. 0 of 11 acceptance boxes checked. As of 2026-10-13, T0041 has locally implemented web cancellation on deletion (durable intent, deferred RevenueCat customer deletion) and the operator refund endpoint; qualification is still owed here.
 - **Remaining:** everything below. Read "Paddle" in the sections below as "the web provider (Cashfree, per T0041)". T0041's decisions override any Paddle-specific step here, including web restore and portal.
 - **Decided 2026-10-12 (owner):**
   - all channels at launch;

@@ -256,7 +256,8 @@ export async function listWebCustomerCleanups(environment: string, limit = 10) {
   const rows = await getDb().all<{ app_user_id: string }>(sql`SELECT DISTINCT s.app_user_id FROM billing_web_subscriptions s
     WHERE s.environment=${environment} AND s.rc_customer_cleanup=1
       AND NOT EXISTS (SELECT 1 FROM billing_web_subscriptions open_row WHERE open_row.app_user_id=s.app_user_id
-        AND open_row.state IN ('checkout','active','grace','on_hold'))
+        AND (open_row.state IN ('checkout','active','grace','on_hold')
+          OR COALESCE(open_row.mandate_status, 'INITIALIZED') IN ('ACTIVE','ON_HOLD','PAUSED','CUSTOMER_PAUSED','INITIALIZED','BANK_APPROVAL_PENDING')))
       AND NOT EXISTS (SELECT 1 FROM billing_rc_outbox q JOIN billing_web_subscriptions x ON x.id=q.subscription_id
         WHERE x.app_user_id=s.app_user_id AND q.status!='sent')
     LIMIT ${Math.max(1, Math.min(50, limit))}`);
