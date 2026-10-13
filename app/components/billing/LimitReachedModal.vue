@@ -329,7 +329,7 @@ function afterLeave() {
   >
     <template #title>
       <UIcon
-        :name="unavailable ? 'i-lucide-circle-alert' : 'i-solar-speedometer-max-linear'"
+        :name="unavailable ? 'i-lucide-circle-alert' : 'i-lucide-gauge'"
         class="size-5 shrink-0 text-warning"
         aria-hidden="true"
       />
@@ -353,7 +353,7 @@ function afterLeave() {
   >
     <template #title>
       <UIcon
-        :name="unavailable ? 'i-lucide-circle-alert' : 'i-solar-speedometer-max-linear'"
+        :name="unavailable ? 'i-lucide-circle-alert' : 'i-lucide-gauge'"
         class="size-5 shrink-0 text-warning"
       />
       <span class="leading-none">{{ title }}</span>
