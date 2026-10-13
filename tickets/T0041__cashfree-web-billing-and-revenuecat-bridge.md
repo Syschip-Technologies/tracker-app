@@ -211,7 +211,6 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
     6. Are there subscription-specific fees (per-mandate or setup) on top of the standard rates?
     7. Do Cashfree's EMAIL/SMS notifications include payment receipts, or only mandate and pre-debit notices? Can we turn off duplicate customer emails if we send our own receipts?
     8. Please enable international cards (USD) for Subscriptions in sandbox and live, and set the statement descriptor to `ALLMYDAYS`.
-- Create PERIODIC plans: USD monthly and annual, INR monthly and annual.
 - Set the subscription webhook URL in the Subscriptions tab.
 
 **RevenueCat:**
