@@ -12,7 +12,8 @@ export default defineNuxtPlugin({
     try { local = window.localStorage } catch { /* Cookies can still be migrated. */ }
     const config = useRuntimeConfig().public.supabase
     config.useSsrCookies = false
-    config.clientOptions.auth = {
+    // Runtime-config types are inferred from nuxt.config values; Supabase accepts these extra auth options.
+    const auth = {
       ...config.clientOptions.auth,
       storageKey: config.cookiePrefix,
       storage: createNativeAuthStorage(SecureStorage, {
@@ -21,5 +22,6 @@ export default defineNuxtPlugin({
         expireCookie: value => { document.cookie = value }
       })
     }
+    config.clientOptions.auth = auth
   }
 })
