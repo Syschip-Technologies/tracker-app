@@ -123,6 +123,56 @@ export const authTemplates = {
   })
 } as const;
 
-/** Queued (outbox) templates. T0041 adds billing templates here; each declares its data shape. */
-export type QueuedTemplateName = never;
-export const queuedTemplates: Record<string, (data: Record<string, unknown>) => RenderedEmail> = {};
+const money = (data: Record<string, unknown>) => new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: String(data.currency || 'USD'), minimumFractionDigits: data.currency === 'INR' ? 0 : 2
+}).format(Number(data.amountMinor || 0) / 100);
+const day = (value: unknown) => new Date(String(value)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const settingsUrl = () => `${String(process.env.NUXT_PUBLIC_WEB_ORIGIN || 'https://allmydays.co').replace(/\/+$/, '')}/app`;
+const MANAGE = 'You can stop renewal anytime in Settings → Plan.';
+
+/** Queued (outbox) templates, keyed by the name producers store. Billing notices are low-noise:
+ * monthly renewals send nothing (receipts live in billing history). */
+export const queuedTemplates: Record<string, (data: Record<string, unknown>) => RenderedEmail> = {
+  'billing.receipt': data => ({
+    subject: data.first ? `Welcome to ${APP_NAME} Pro` : `Your ${APP_NAME} Pro renewal`,
+    ...layout({
+      heading: data.first ? 'Thanks for subscribing' : 'Your subscription renewed',
+      paragraphs: [
+        `We received ${money(data)} for ${APP_NAME} Pro (${data.cadence === 'annual' ? 'yearly' : 'monthly'}). It appears on your statement as ALLMYDAYS.`,
+        data.renews ? `Your plan renews on ${day(data.periodEndsAt)}. ${MANAGE}` : `Pro is active until ${day(data.periodEndsAt)}.`
+      ],
+      action: { label: 'Open All My Days', url: settingsUrl() }
+    })
+  }),
+  'billing.renewal_reminder': data => ({
+    subject: `Your ${APP_NAME} Pro plan renews on ${day(data.renewsAt)}`,
+    ...layout({
+      heading: 'Your yearly plan renews soon',
+      paragraphs: [`Your ${APP_NAME} Pro plan renews on ${day(data.renewsAt)} for ${money(data)}.`, MANAGE],
+      action: { label: 'Manage your plan', url: settingsUrl() }
+    })
+  }),
+  'billing.payment_failed': data => ({
+    subject: `We couldn't renew your ${APP_NAME} Pro plan`,
+    ...layout({
+      heading: 'Your renewal payment failed',
+      paragraphs: [`We'll retry automatically over the next few days. Pro stays active until ${day(data.graceEndsAt)}.`,
+        'If your card has changed or expired, subscribe again with the new payment method in Settings → Plan.'],
+      action: { label: 'Open Settings', url: settingsUrl() }
+    })
+  }),
+  'billing.renewal_stopped': data => ({
+    subject: `Your ${APP_NAME} Pro renewal is stopped`,
+    ...layout({
+      heading: 'Renewal stopped',
+      paragraphs: [`You won't be charged again. Pro stays active until ${day(data.accessUntil)}, and everything you've saved stays yours.`]
+    })
+  }),
+  'billing.refund': data => ({
+    subject: `Your ${APP_NAME} refund`,
+    ...layout({
+      heading: 'Refund issued',
+      paragraphs: [`We've refunded ${money(data)} to your original payment method. Banks can take 5–7 business days to show it.`]
+    })
+  })
+};

@@ -112,6 +112,22 @@ test('templates escape interpolated values and unknown actions are rejected', ()
   assert.throws(() => buildHookEmails(payload('signup', { user: { email: '' } }), config), UnsupportedHookAction);
 });
 
+test('billing notice templates render money, dates and plain text', () => {
+  const samples: Record<string, Record<string, unknown>> = {
+    'billing.receipt': { amountMinor: 199900, currency: 'INR', cadence: 'annual', first: true, periodEndsAt: '2027-01-01T00:00:00.000Z', renews: true },
+    'billing.renewal_reminder': { amountMinor: 4999, currency: 'USD', renewsAt: '2027-01-01T00:00:00.000Z' },
+    'billing.payment_failed': { graceEndsAt: '2026-02-08T00:00:00.000Z' },
+    'billing.renewal_stopped': { accessUntil: '2026-02-01T00:00:00.000Z' },
+    'billing.refund': { amountMinor: 799, currency: 'USD' }
+  };
+  for (const [name, data] of Object.entries(samples)) {
+    const rendered = queuedTemplates[name]!(data);
+    assert.ok(rendered.subject && rendered.html.includes('<html') && rendered.text.length > 20, name);
+  }
+  assert.match(queuedTemplates['billing.receipt']!(samples['billing.receipt']!).text, /₹1,999/);
+  assert.match(queuedTemplates['billing.renewal_reminder']!(samples['billing.renewal_reminder']!).text, /\$49\.99[\s\S]*1 January 2027|1 January 2027[\s\S]*\$49\.99/);
+});
+
 async function setup() {
   const client = createClient({ url: ':memory:' });
   for (const table of Object.values(expectedSchema)) await client.execute(table.createSql);

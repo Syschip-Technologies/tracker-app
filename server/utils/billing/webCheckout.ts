@@ -72,7 +72,7 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
   const now = new Date();
   try {
     await createCheckoutRow({
-      id, userId, environment: config.environment, provider: 'cashfree', appUserId: customer.appUserId,
+      id, userId, environment: config.environment, provider: 'cashfree', appUserId: customer.appUserId, customerEmail: email,
       cadence: input.cadence, currency: input.currency, amountMinor: WEB_PRICES[input.currency][input.cadence],
       catalogVersion: WEB_CATALOG_VERSION, checkoutExpiresAt: new Date(now.getTime() + WEB_CHECKOUT_TTL_MS).toISOString(),
       billingCountry: input.billingCountry, billingState: input.billingState ?? null, ipCountry: requestCountry(event)

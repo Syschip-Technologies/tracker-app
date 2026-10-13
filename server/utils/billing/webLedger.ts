@@ -92,13 +92,22 @@ export interface LedgerContext {
   productId: string;
 }
 
+/** A customer email the commit queues through the email outbox (T0042). Keys make it once-only. */
+export interface LedgerNotice {
+  template: 'billing.receipt' | 'billing.payment_failed' | 'billing.renewal_stopped' | 'billing.renewal_reminder' | 'billing.refund';
+  key: string;
+  data: Record<string, string | number | boolean>;
+}
+
 export interface LedgerResult {
   patch: Partial<LedgerSubscription> & { state: WebState; autoRenew: number; nextSyncAt: string | null; instrumentCountry?: string | null };
   payments: LedgerPayment[];
   commands: RcCommand[];
   actions: LedgerAction[];
+  notices: LedgerNotice[];
 }
 
+const RENEWAL_REMINDER_DAYS = 30;
 const ON_HOLD_GIVE_UP_DAYS = 30;
 const DAY = 24 * 60 * 60_000;
 const paymentKey = (payment: Pick<LedgerPayment, 'providerPaymentId' | 'kind'>) => `${payment.kind}:${payment.providerPaymentId}`;
@@ -292,7 +301,37 @@ export function deriveWebLedger(
     }
   }
 
+  // Low-noise notices: monthly renewals are silent (receipts stay in billing history).
+  const notices: LedgerNotice[] = [];
+  const money = (amountMinor: number, currency: string) => ({ amountMinor, currency });
+  for (const command of commands.filter(item => item.kind === 'period')) {
+    const key = command.paymentKeys[0]!;
+    const payment = payments.find(item => paymentKey(item) === key)!;
+    if (payment.kind === 'auth' || row.cadence === 'annual') {
+      notices.push({ template: 'billing.receipt', key: `web:${row.id}:receipt:${key}`, data: {
+        ...money(payment.amountMinor, payment.currency), cadence: row.cadence, first: payment.kind === 'auth',
+        periodEndsAt: payment.coversUntil!, renews: autoRenew } });
+    }
+  }
+  for (const command of commands.filter(item => item.kind === 'payment')) {
+    const refund = payments.find(item => paymentKey(item) === command.paymentKeys[0])!;
+    notices.push({ template: 'billing.refund', key: `web:${row.id}:refund:${paymentKey(refund)}`, data: money(refund.amountMinor, refund.currency) });
+  }
+  if (state === 'grace' && row.state !== 'grace' && graceEndsAt) {
+    notices.push({ template: 'billing.payment_failed', key: `web:${row.id}:failed:${cycleBase}`, data: { graceEndsAt } });
+  }
+  if (row.cancelRequestedAt && state === 'active' && row.rcAutoRenew === 1 && rc.autoRenew === 0 && paidThrough !== null) {
+    notices.push({ template: 'billing.renewal_stopped', key: `web:${row.id}:stopped`, data: { accessUntil: iso(paidThrough) } });
+  }
+  const reminderFrom = paidThrough === null ? null : ms(addDays(iso(paidThrough), -RENEWAL_REMINDER_DAYS));
+  if (row.cadence === 'annual' && autoRenew && state === 'active' && reminderFrom !== null && now >= reminderFrom
+    && now < paidThrough! - 15 * DAY) {
+    notices.push({ template: 'billing.renewal_reminder', key: `web:${row.id}:reminder:${cycleBase}`, data: {
+      ...money(context.amountMinor, row.currency), renewsAt: iso(paidThrough!) } });
+  }
+
   const candidates: number[] = [];
+  if (row.cadence === 'annual' && autoRenew && reminderFrom !== null && now < reminderFrom) candidates.push(reminderFrom);
   if (state === 'checkout') candidates.push(now + 5 * 60_000);
   if (state === 'active' && paidThrough !== null) candidates.push(raiseAt ?? paidThrough + 15 * 60_000, now + DAY);
   if (state === 'grace') candidates.push(ms(graceEndsAt!), now + 6 * 60 * 60_000);
@@ -320,7 +359,8 @@ export function deriveWebLedger(
     },
     payments: payments.filter(payment => changed.has(paymentKey(payment))),
     commands,
-    actions
+    actions,
+    notices
   };
 }
 

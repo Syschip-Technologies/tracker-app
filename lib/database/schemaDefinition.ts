@@ -724,7 +724,7 @@ export const expectedSchema = {
     )`
   },
   billing_web_subscriptions: {
-    columns: ['id', 'user_id', 'environment', 'provider', 'provider_ref', 'app_user_id', 'cadence', 'currency', 'amount_minor', 'catalog_version', 'state', 'auto_renew', 'mandate_status', 'checkout_expires_at', 'first_charge_at', 'paid_through_at', 'grace_ends_at', 'retries_in_cycle', 'last_retry_at', 'cancel_requested_at', 'rc_customer_cleanup', 'rc_status', 'rc_gives_access', 'rc_auto_renew', 'rc_period_starts_at', 'rc_period_ends_at', 'rc_updated_at', 'revision', 'next_sync_at', 'sync_lease_token', 'sync_lease_expires_at', 'billing_country', 'billing_state', 'ip_country', 'instrument_country', 'created_at', 'updated_at'],
+    columns: ['id', 'user_id', 'environment', 'provider', 'provider_ref', 'app_user_id', 'customer_email', 'cadence', 'currency', 'amount_minor', 'catalog_version', 'state', 'auto_renew', 'mandate_status', 'checkout_expires_at', 'first_charge_at', 'paid_through_at', 'grace_ends_at', 'retries_in_cycle', 'last_retry_at', 'cancel_requested_at', 'rc_customer_cleanup', 'rc_status', 'rc_gives_access', 'rc_auto_renew', 'rc_period_starts_at', 'rc_period_ends_at', 'rc_updated_at', 'revision', 'next_sync_at', 'sync_lease_token', 'sync_lease_expires_at', 'billing_country', 'billing_state', 'ip_country', 'instrument_country', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE billing_web_subscriptions (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL,
@@ -732,6 +732,7 @@ export const expectedSchema = {
       provider TEXT NOT NULL,
       provider_ref TEXT,
       app_user_id TEXT NOT NULL,
+      customer_email TEXT,
       cadence TEXT NOT NULL CHECK (cadence IN ('monthly','annual')),
       currency TEXT NOT NULL,
       amount_minor INTEGER NOT NULL,

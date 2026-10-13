@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS billing_web_subscriptions (
   provider TEXT NOT NULL,
   provider_ref TEXT,
   app_user_id TEXT NOT NULL,
+  customer_email TEXT,
   cadence TEXT NOT NULL CHECK (cadence IN ('monthly','annual')),
   currency TEXT NOT NULL,
   amount_minor INTEGER NOT NULL,

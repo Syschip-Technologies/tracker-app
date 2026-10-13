@@ -22,6 +22,7 @@ export interface NewCheckout {
   environment: string;
   provider: string;
   appUserId: string;
+  customerEmail: string;
   cadence: 'monthly' | 'annual';
   currency: string;
   amountMinor: number;
@@ -45,10 +46,10 @@ export async function createCheckoutRow(input: NewCheckout) {
         params: [now, input.environment, input.userId, now]
       },
       {
-        sql: `INSERT INTO billing_web_subscriptions (id,user_id,environment,provider,app_user_id,cadence,currency,amount_minor,
+        sql: `INSERT INTO billing_web_subscriptions (id,user_id,environment,provider,app_user_id,customer_email,cadence,currency,amount_minor,
           catalog_version,state,auto_renew,checkout_expires_at,next_sync_at,billing_country,billing_state,ip_country,created_at,updated_at)
-          VALUES (?,?,?,?,?,?,?,?,?,'checkout',1,?,?,?,?,?,?,?)`,
-        params: [input.id, input.userId, input.environment, input.provider, input.appUserId, input.cadence, input.currency,
+          VALUES (?,?,?,?,?,?,?,?,?,?,'checkout',1,?,?,?,?,?,?,?)`,
+        params: [input.id, input.userId, input.environment, input.provider, input.appUserId, input.customerEmail, input.cadence, input.currency,
           input.amountMinor, input.catalogVersion, input.checkoutExpiresAt, new Date(Date.now() + 5 * 60_000).toISOString(),
           input.billingCountry, input.billingState, input.ipCountry, now, now]
       }
@@ -185,6 +186,19 @@ export async function commitWebSync(row: WebSubscriptionRow, leaseToken: string,
         JSON.stringify({ payload: command.payload, paymentKeys: command.paymentKeys, order: index }), now, now, now, row.id, next, commitToken]
     });
   });
+  // Customer notices ride the same fenced batch, so a notice exists exactly when its state change does.
+  if (row.customerEmail && !row.userId.startsWith('deleted:')) {
+    for (const notice of result.notices) {
+      statements.push({
+        sql: `INSERT INTO email_outbox (id,user_id,category,template,idempotency_key,to_email,data_json,status,attempts,
+          next_attempt_at,created_at,updated_at)
+          SELECT ?,?,'billing',?,?,?,?,'pending',0,?,?,? WHERE ${guard}
+          ON CONFLICT(idempotency_key) DO NOTHING`,
+        params: [crypto.randomUUID(), row.userId, notice.template, notice.key, row.customerEmail, JSON.stringify(notice.data),
+          now, now, now, row.id, next, commitToken]
+      });
+    }
+  }
   await executeD1Batch(statements);
   const after = await getDb().select({ token: billingWebSubscriptions.syncLeaseToken }).from(billingWebSubscriptions)
     .where(eq(billingWebSubscriptions.id, row.id)).get();
@@ -252,6 +266,33 @@ export async function listWebCustomerCleanups(environment: string, limit = 10) {
 export async function markWebCustomerCleaned(appUserId: string) {
   await getDb().update(billingWebSubscriptions).set({ rcCustomerCleanup: 0, updatedAt: nowIso() })
     .where(eq(billingWebSubscriptions.appUserId, appUserId)).run();
+}
+
+/** Records an operator refund or chargeback against one settled payment. `revoke` ties it to the
+ * payment's covered period, which ends access for that period and stops renewal. Idempotent per
+ * provider refund id. */
+export async function recordWebReversal(input: {
+  subscription: WebSubscriptionRow; payment: WebPaymentRow; providerRefundId: string;
+  kind: 'refund' | 'chargeback'; amountMinor: number; revoke: boolean;
+}) {
+  const now = nowIso();
+  const { subscription, payment } = input;
+  await executeD1Batch([
+    {
+      sql: `INSERT INTO billing_web_payments (id,subscription_id,user_id,environment,provider,provider_payment_id,kind,status,
+        amount_minor,currency,processed_at,schedule_at,covers_from,covers_until,rc_posted,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,'success',?,?,?,NULL,?,?,0,?,?)
+        ON CONFLICT(environment,provider,provider_payment_id,kind) DO NOTHING`,
+      params: [crypto.randomUUID(), subscription.id, subscription.userId, subscription.environment, subscription.provider,
+        input.providerRefundId, input.kind, input.amountMinor, payment.currency, now,
+        input.revoke ? payment.coversFrom : null, input.revoke ? payment.coversUntil : null, now, now]
+    },
+    {
+      sql: `UPDATE billing_web_subscriptions SET cancel_requested_at=CASE WHEN ? THEN COALESCE(cancel_requested_at, ?) ELSE cancel_requested_at END,
+        next_sync_at=?, updated_at=? WHERE id=?`,
+      params: [input.revoke ? 1 : 0, now, now, now, subscription.id]
+    }
+  ]);
 }
 
 export function webSubscriptionIsOpen(state: string) {

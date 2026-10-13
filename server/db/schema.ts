@@ -650,6 +650,8 @@ export const billingWebSubscriptions = sqliteTable('billing_web_subscriptions', 
   provider: text('provider').notNull(),
   providerRef: text('provider_ref'),
   appUserId: text('app_user_id').notNull(),
+  /** Receipt/notice recipient; cleared on account deletion. */
+  customerEmail: text('customer_email'),
   cadence: text('cadence').notNull(),
   currency: text('currency').notNull(),
   amountMinor: integer('amount_minor').notNull(),
