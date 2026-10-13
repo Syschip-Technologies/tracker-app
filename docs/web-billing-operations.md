@@ -44,7 +44,7 @@ Prices live in `server/utils/billing/webCatalog.ts`. Subscriptions are created w
 - **Refund or chargeback:** `POST /api/internal/billing/web-reversal` with `Authorization: Bearer $BILLING_OPERATIONS_SECRET` and body `{ subscriptionId, paymentId, kind: 'refund'|'chargeback', amountMinor?, revoke? }`. A refund is sent to Cashfree. A full amount revokes access for that period and stops renewal; RevenueCat receives a negative payment plus the expiry.
 - **Diagnostics:**
   - Subscription and outbox state: `node scripts/sql_helper.mjs "SELECT state, count(*) FROM billing_web_subscriptions GROUP BY 1" --json` and `"SELECT status, diagnostic_code, count(*) FROM billing_rc_outbox GROUP BY 1,2"`.
-  - Logs use fixed codes only: `web_sync_failed`, `web_action_rejected`, `rc_external_failed`, `cashfree_webhook`, `web_checkout_failed`.
+  - Logs use fixed codes only: `web_sync_failed`, `web_action_rejected`, `rc_external_failed`, `cashfree_webhook`, `cashfree_webhook_ignored`, `cashfree_webhook_rejected` (with a `reason`: `missing_headers`, `bad_signature`, `stale_timestamp`, `invalid_json`, `not_configured`), `web_checkout_failed`. Preview also persists invocation logs (every request with method, path and status) in Workers Logs; a webhook that never appears there was stopped before the Worker (check Cloudflare Security → Events).
 - **Blocked RevenueCat command:** read its payload and diagnostic, fix the cause (usually a period mismatch), then set it back to `pending` with `next_attempt_at` now.
 
 ## Rollback
