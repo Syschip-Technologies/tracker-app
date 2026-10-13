@@ -106,6 +106,10 @@ test('we raise the renewal a day early; a failed renewal enters grace, retries a
   assert.deepEqual(retry.actions.map(action => action.kind === 'raise_charge' && action.paymentId), ['sub-1-20260201-r1']);
   state = apply(state.row, state.payments, retry);
 
+  const onHoldRetry = deriveWebLedger({ ...state.row, retriesInCycle: 0 }, state.payments.filter(item => item.providerPaymentId !== 'sub-1-20260201-r1'),
+    snapshot('ON_HOLD', [auth, failed], 'on_hold'), context('2026-01-31T05:00:00.000Z'));
+  assert.deepEqual(onHoldRetry.actions.map(action => action.kind), ['retry_charge'], 'ON_HOLD mandates retry the failed payment');
+
   const grace = deriveWebLedger(state.row, state.payments,
     snapshot('ACTIVE', [auth, failed, { ...pending, providerPaymentId: 'sub-1-20260201-r1' }]), context('2026-02-01T07:00:00.000Z'));
   assert.equal(grace.patch.state, 'grace');
@@ -308,7 +312,9 @@ test('deferred RevenueCat cleanup waits for the subscription to end and RevenueC
     await createCheckoutRow(checkout('sub-del'));
     await db.client.execute(`UPDATE billing_web_subscriptions SET state='active', rc_customer_cleanup=1, user_id='deleted:app-user-1' WHERE id='sub-del'`);
     assert.deepEqual(await listWebCustomerCleanups('test'), [], 'still open');
-    await db.client.execute(`UPDATE billing_web_subscriptions SET state='expired' WHERE id='sub-del'`);
+    await db.client.execute(`UPDATE billing_web_subscriptions SET state='expired', mandate_status='ACTIVE' WHERE id='sub-del'`);
+    assert.deepEqual(await listWebCustomerCleanups('test'), [], 'mandate not yet confirmed dead');
+    await db.client.execute(`UPDATE billing_web_subscriptions SET mandate_status='CANCELLED' WHERE id='sub-del'`);
     await db.client.execute(`INSERT INTO billing_rc_outbox (id,subscription_id,environment,sequence,priority,kind,payload_json,status,attempts,created_at,updated_at)
       VALUES ('o1','sub-del','test',1,1,'update','{}','pending',0,'2026-01-01','2026-01-01')`);
     assert.deepEqual(await listWebCustomerCleanups('test'), [], 'expiry not yet posted');

@@ -181,7 +181,20 @@ export async function raiseCharge(config: CashfreeConfig, input: { subscriptionI
     }, input.paymentId);
   } catch (error) {
     // A duplicate payment_id means this charge already exists; the snapshot shows its status.
-    if (error instanceof CashfreeError && (error.status === 409 || /duplicate|already/i.test(error.code))) return;
+    if (error instanceof CashfreeError && (error.status === 409 || /duplicate|already|idempot/i.test(error.code))) return;
+    throw error;
+  }
+}
+
+/** Retries a failed charge on an ON_HOLD mandate (fresh charges need an ACTIVE mandate). */
+export async function retryCharge(config: CashfreeConfig, input: { subscriptionId: string; paymentId: string; attempt: number; scheduleDate: string }) {
+  try {
+    await request(config, 'POST', `/subscriptions/${encodeURIComponent(input.subscriptionId)}/payments/${encodeURIComponent(input.paymentId)}/manage`, {
+      subscription_id: input.subscriptionId, payment_id: input.paymentId, action: 'RETRY',
+      action_details: { next_scheduled_time: `${input.scheduleDate}T09:00:00+05:30` }
+    }, `retry-${input.paymentId}-${input.attempt}`);
+  } catch (error) {
+    if (error instanceof CashfreeError && (error.status === 409 || /duplicate|already|idempot/i.test(error.code))) return;
     throw error;
   }
 }

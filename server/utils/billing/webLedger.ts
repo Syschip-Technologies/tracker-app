@@ -82,6 +82,7 @@ export interface RcCommand {
 
 export type LedgerAction =
   | { kind: 'raise_charge'; paymentId: string; amountMinor: number; scheduleDate: string }
+  | { kind: 'retry_charge'; paymentId: string; attempt: number; scheduleDate: string }
   | { kind: 'cancel_mandate'; reason: string };
 
 export interface LedgerContext {
@@ -215,9 +216,10 @@ export function deriveWebLedger(
   const cycleBase = paidThrough === null ? null : `${row.id}-${iso(paidThrough).slice(0, 10).replace(/-/g, '')}`;
   const cycleCharges = cycleBase ? payments.filter(payment => payment.kind === 'charge' && payment.providerPaymentId.startsWith(cycleBase)) : [];
   const inFlight = cycleCharges.some(payment => payment.status === 'pending');
-  const failedInCycle = cycleCharges.filter(payment => payment.status === 'failed' || payment.status === 'cancelled').length;
-  const retriesInCycle = failedInCycle;
-  const lastRetryAt = actions.some(action => action.kind === 'raise_charge' && action.paymentId.includes('-r')) ? iso(now) : row.lastRetryAt;
+  const failedCharges = cycleCharges.filter(payment => payment.status === 'failed' || payment.status === 'cancelled');
+  const advanced = paidThrough !== null && row.paidThroughAt !== null && paidThrough > ms(row.paidThroughAt);
+  let retriesInCycle = advanced ? 0 : row.retriesInCycle;
+  let lastRetryAt = advanced ? null : row.lastRetryAt;
   let raiseAt: number | null = null;
   if (autoRenew && paidThrough !== null && cycleBase && !inFlight && !actions.some(action => action.kind === 'cancel_mandate')) {
     const renewalDue = paidThrough - WEB_RENEWAL_LEAD_DAYS * DAY;
@@ -226,9 +228,17 @@ export function deriveWebLedger(
         actions.push({ kind: 'raise_charge', paymentId: cycleBase, amountMinor: context.amountMinor,
           scheduleDate: providerScheduleDate(Math.max(paidThrough - DAY, now), now) });
       } else raiseAt = renewalDue;
-    } else if ((state === 'active' || state === 'grace') && failedInCycle > 0 && failedInCycle <= WEB_RETRY_LIMIT) {
-      actions.push({ kind: 'raise_charge', paymentId: `${cycleBase}-r${failedInCycle}`, amountMinor: context.amountMinor,
-        scheduleDate: providerScheduleDate(now, now) });
+    } else if ((state === 'active' || state === 'grace') && failedCharges.length && retriesInCycle < WEB_RETRY_LIMIT) {
+      // An ON_HOLD mandate refuses fresh charges: retry the failed payment itself. An ACTIVE one
+      // takes a fresh charge with its own deterministic id.
+      retriesInCycle += 1;
+      lastRetryAt = iso(now);
+      const scheduleDate = providerScheduleDate(now, now);
+      if (mandate === 'on_hold') {
+        actions.push({ kind: 'retry_charge', paymentId: failedCharges[failedCharges.length - 1]!.providerPaymentId, attempt: retriesInCycle, scheduleDate });
+      } else {
+        actions.push({ kind: 'raise_charge', paymentId: `${cycleBase}-r${retriesInCycle}`, amountMinor: context.amountMinor, scheduleDate });
+      }
     }
   }
 
@@ -327,7 +337,7 @@ export function deriveWebLedger(
   if (row.cadence === 'annual' && autoRenew && state === 'active' && reminderFrom !== null && now >= reminderFrom
     && now < paidThrough! - 15 * DAY) {
     notices.push({ template: 'billing.renewal_reminder', key: `web:${row.id}:reminder:${cycleBase}`, data: {
-      ...money(context.amountMinor, row.currency), renewsAt: iso(paidThrough!) } });
+      ...money(context.amountMinor, row.currency), renewsAt: iso(paidThrough! - DAY) } });
   }
 
   const candidates: number[] = [];
@@ -336,6 +346,8 @@ export function deriveWebLedger(
   if (state === 'active' && paidThrough !== null) candidates.push(raiseAt ?? paidThrough + 15 * 60_000, now + DAY);
   if (state === 'grace') candidates.push(ms(graceEndsAt!), now + 6 * 60 * 60_000);
   if (state === 'on_hold') candidates.push(now + DAY);
+  // Keep confirming until the mandate is dead, so a failed cancel is retried rather than forgotten.
+  if ((state === 'expired' || state === 'checkout') && mandate !== 'dead') candidates.push(now + (state === 'checkout' ? 5 * 60_000 : DAY));
   const nextSyncAt = candidates.length ? iso(Math.max(now + 60_000, Math.min(...candidates))) : null;
 
   return {
