@@ -3,8 +3,7 @@ import type { QuotaResource } from './billing';
 const quotaResources = new Set<QuotaResource>([
   'active_habits',
   'story_items',
-  'storage_bytes',
-  'reminder_schedules'
+  'storage_bytes'
 ]);
 
 export type BillingMutationProblem = {

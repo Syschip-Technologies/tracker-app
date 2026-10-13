@@ -16,7 +16,6 @@ const { content: dropdownContent } = useMobileFloatingContent({
   mobile: useMobileShell
 })
 const toast = useToast()
-const billingPaywall = useBillingPaywall()
 const editorOpen = ref(false)
 const editingSchedule = ref<ReminderSchedule | null>(null)
 type EditableReminderKind = ReminderKind
@@ -178,12 +177,7 @@ async function saveSchedule() {
     }
     editorOpen.value = false
   } catch (error: any) {
-    const problem = billingPaywall.handleMutationError(error, {
-      action: formKind.value === 'habit' ? 'reminder_habit' : 'reminder_account',
-      onUnlocked: saveSchedule
-    })
-    formError.value = problem?.message
-      ?? error?.data?.statusMessage
+    formError.value = error?.data?.statusMessage
       ?? error?.data?.message
       ?? error?.message
       ?? 'Could not save this reminder.'
@@ -196,13 +190,9 @@ async function toggleSchedule(schedule: ReminderSchedule) {
   try {
     await reminders.updateSchedule(schedule.id, { enabled: !schedule.enabled })
   } catch (error: any) {
-    const problem = billingPaywall.handleMutationError(error, {
-      action: schedule.kind === 'habit' ? 'reminder_habit' : 'reminder_account',
-      onUnlocked: () => toggleSchedule(schedule)
-    })
-    if (problem?.code !== 'quota_exceeded') toast.add({
+    toast.add({
       title: 'Could not update reminder',
-      description: problem?.message ?? error?.data?.statusMessage ?? error?.message,
+      description: error?.data?.statusMessage ?? error?.message,
       color: 'error'
     })
   }
@@ -273,7 +263,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             class="flex items-center gap-2.5 border-b border-[var(--mobile-ledger-divider)] px-3.5 py-3 last:border-b-0"
           >
             <USwitch
-              :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+              :model-value="schedule.enabled"
               size="sm"
               :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
               :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -284,7 +274,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
                 <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From Your Journey notifications" plain />
-                <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
                 <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">
                   <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
@@ -322,7 +311,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             class="flex items-center gap-2.5 border-b border-[var(--mobile-ledger-divider)] px-3.5 py-3 last:border-b-0"
           >
             <USwitch
-              :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+              :model-value="schedule.enabled"
               size="sm"
               :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
               :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -332,7 +321,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <div class="min-w-0 flex-1 text-left">
               <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
-                <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
               <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">
                 <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
@@ -421,7 +409,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             >
               <div class="flex min-h-12 items-center gap-2 px-3 py-2">
                 <USwitch
-                  :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+                  :model-value="schedule.enabled"
                   size="sm"
                   :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                   :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -431,7 +419,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                   <div class="flex items-center gap-2">
                     <span class="min-w-0 break-words text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
                     <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From Your Journey notifications" plain />
-                    <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
                   </div>
                   <p class="text-xs text-muted">
                     <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
@@ -460,7 +447,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             >
               <div class="flex min-h-12 items-center gap-2 px-3 py-2">
                 <USwitch
-                  :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+                  :model-value="schedule.enabled"
                   size="sm"
                   :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                   :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -469,7 +456,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 <div class="min-w-0 flex-1 pl-2 text-left">
                   <div class="flex items-center gap-2">
                     <span class="truncate text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
-                    <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
                   </div>
                   <p class="text-xs text-muted">
                     <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">

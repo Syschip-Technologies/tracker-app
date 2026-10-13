@@ -42,10 +42,10 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 
 ## Consult Astra
 
-On "Consult Astra", get a read-only second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision.
+On "Consult Astra", get a second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision. Astra investigates, runs tests and searches the web, but never changes the project.
 
 * Brief it after your own investigation: goal, context, where to look, your position, 2–5 questions; include inconvenient evidence.
-* Ask with `./agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands).
+* Ask with `./agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands). Calls have no time limit, so run them in the background.
 * Verify its claims, then report its view, your disagreements and your decision.
 
 ## Backend reliability

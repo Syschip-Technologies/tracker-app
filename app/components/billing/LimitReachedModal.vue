@@ -72,43 +72,21 @@ const resourceInfo = computed(() => {
     };
   }
 
-  if (resource === 'storage_bytes') {
-    const formatBytes = (bytes: number) => {
-      if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-      return `${Math.ceil(bytes / 1_000_000)} MB`;
-    };
-    const formatValueOnly = (bytes: number) => {
-      if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)}`;
-      return `${Math.ceil(bytes / 1_000_000)}`;
-    };
-    const isAbove = used > limit;
-    return {
-      icon: appIcons.media,
-      title: 'Media storage',
-      allowance: `Free plan includes ${formatBytes(limit)}`,
-      ratio: `${formatValueOnly(used)} / ${formatBytes(limit)}`,
-      statusLabel: isAbove ? 'Above limit' : 'At limit',
-      isAboveLimit: isAbove
-    };
-  }
-
-  if (action === 'advanced_reminder') {
-    return {
-      icon: 'i-lucide-bell',
-      title: 'Reminder schedules',
-      allowance: 'Free plan includes 1 daily check-in',
-      ratio: 'Pro',
-      statusLabel: 'At limit',
-      isAboveLimit: false
-    };
-  }
-
+  // storage_bytes (the remaining quota resource)
+  const formatBytes = (bytes: number) => {
+    if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
+    return `${Math.ceil(bytes / 1_000_000)} MB`;
+  };
+  const formatValueOnly = (bytes: number) => {
+    if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)}`;
+    return `${Math.ceil(bytes / 1_000_000)}`;
+  };
   const isAbove = used > limit;
   return {
-    icon: 'i-lucide-bell',
-    title: 'Reminder schedules',
-    allowance: `Free plan includes ${limit}`,
-    ratio: `${used} / ${limit}`,
+    icon: appIcons.media,
+    title: 'Media storage',
+    allowance: `Free plan includes ${formatBytes(limit)}`,
+    ratio: `${formatValueOnly(used)} / ${formatBytes(limit)}`,
     statusLabel: isAbove ? 'Above limit' : 'At limit',
     isAboveLimit: isAbove
   };
@@ -143,11 +121,7 @@ const description = computed(() => {
     return `Free includes ${formatBytes(PLAN_LIMITS.free.maxStorageBytes)} of media storage. Upgrade to Pro for ${formatBytes(PLAN_LIMITS.pro.maxStorageBytes)}, or delete existing media to free space.`;
   }
 
-  if (action === 'advanced_reminder') {
-    return 'This reminder is not available on the Free plan. Free includes one daily check-in and a reminder for every active habit.';
-  }
-
-  return 'Free includes one reminder schedule. Upgrade to Pro for more, or manage existing ones in Settings.';
+  return '';
 });
 
 const descriptionLines = computed(() => {
@@ -172,8 +146,7 @@ const freeLabel = computed(() => {
   if (context.value?.action === 'guided_story') return 'Adjust selection';
   if (context.value?.resource === 'story_items') return 'Back to My Story';
   if (isMedia.value) return 'Back to entry';
-  if (context.value?.action === 'advanced_reminder') return 'Use daily check-in';
-  return 'Manage reminders';
+  return 'Close';
 });
 
 const howToFreeOpen = ref(false);

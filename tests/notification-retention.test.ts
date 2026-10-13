@@ -219,7 +219,7 @@ test('Check-in is a disabled singleton on both plans with editable names and wee
       await assert.rejects(db.client.execute({sql: `INSERT INTO reminder_schedules
         SELECT 'duplicate-'||id,user_id,kind,habit_id,title,destination,time,days_of_week,habit_reminder_mode,timezone,
           enabled,paused_due_to_downgrade,revision,next_due_utc,last_delivered_at,created_at,updated_at
-        FROM reminder_schedules WHERE id=?`,args:[initial.id]}), /quota_exceeded|UNIQUE/)
+        FROM reminder_schedules WHERE id=?`,args:[initial.id]}), /reminder_already_exists|UNIQUE/)
     }
   } finally { db.close() }
 })
@@ -1803,8 +1803,11 @@ test('custom reminder retirement cancels unsent jobs, preserves history and excl
     assert.deepEqual((await db.client.execute("SELECT * FROM reminder_schedules WHERE user_id='retirement' AND id!='retired'")).rows,beforeSupported)
     await assert.rejects(db.client.execute("UPDATE reminder_schedules SET enabled=1 WHERE id='retired'"),/unsupported_reminder_category/)
     await assert.rejects(db.client.execute("INSERT INTO reminder_schedules SELECT 'another',user_id,kind,habit_id,title,destination,time,days_of_week,habit_reminder_mode,timezone,enabled,paused_due_to_downgrade,revision,next_due_utc,last_delivered_at,created_at,updated_at FROM reminder_schedules WHERE id='retired'"),/unsupported_reminder_category/)
+    for (const file of ['0050_single_checkin_schedule.sql','0055_reminders_not_a_plan_limit.sql']) {
+      await db.client.executeMultiple(readFileSync(resolve(process.cwd(),'server/db/migrations',file),'utf8'))
+    }
     const checkin = await configureSchedule('retirement',{kind:'checkin',time:'20:30',daysOfWeek:[0,1,2,3,4,5,6],timezone:'UTC',enabled:false})
-    assert.equal(checkin.kind,'checkin','retired records must not consume the Free check-in allowance')
+    assert.equal(checkin.kind,'checkin','retired records must not block the Check-in')
   } finally {
     setReminderSenderForTesting(null)
     if (previous===undefined) delete process.env.NUXT_REMINDERS_ENABLED
@@ -2743,6 +2746,20 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     // 0054: existing account zones start following the device until the user picks one.
     await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0054_reminder_timezone_source.sql'), 'utf8'))
     assert.equal((await client.execute("SELECT timezone_source FROM reminder_account_settings WHERE user_id='u'")).rows[0]!.timezone_source, 'device')
+    // 0055: reminders stop being a plan limit; earlier downgrade pauses lose their marker but stay
+    // off, and an account being deleted is skipped (its lifecycle guard forbids edits).
+    await client.execute("UPDATE reminder_schedules SET enabled=0, paused_due_to_downgrade=1 WHERE id='s'")
+    await client.execute({ sql: `INSERT INTO reminder_schedules
+      (id,user_id,kind,destination,time,days_of_week,timezone,enabled,paused_due_to_downgrade,revision,next_due_utc,created_at,updated_at)
+      VALUES ('leaving-s','leaving','checkin','home','20:30','[0]','UTC',0,1,1,?,?,?)`, args: [stamp, stamp, stamp] })
+    await client.execute({ sql: "INSERT OR REPLACE INTO account_lifecycle (user_id,state,created_at,updated_at) VALUES ('leaving','deleting',?,?)", args: [stamp, stamp] })
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0055_reminders_not_a_plan_limit.sql'), 'utf8'))
+    assert.deepEqual((await client.execute("SELECT enabled,paused_due_to_downgrade FROM reminder_schedules WHERE id='s'")).rows[0], { enabled: 0, paused_due_to_downgrade: 0 })
+    assert.equal((await client.execute("SELECT paused_due_to_downgrade FROM reminder_schedules WHERE id='leaving-s'")).rows[0]!.paused_due_to_downgrade, 1)
+    await client.execute("UPDATE reminder_schedules SET enabled=1 WHERE id='s'") // later assertions start from an enabled schedule
+    await assert.rejects(client.execute({ sql: `INSERT INTO reminder_schedules
+      (id,user_id,kind,destination,time,days_of_week,timezone,enabled,revision,next_due_utc,created_at,updated_at)
+      VALUES ('dup','u','checkin','home','20:30','[0]','UTC',0,1,NULL,'x','x')`, args: [] }), /reminder_already_exists|UNIQUE/)
 
     // Rebuilt tables must retain the same indexes and lifecycle/quota fences as a clean install.
     const clean = await setup()
@@ -2861,7 +2878,7 @@ test('deterministic UI and native contracts preserve explicit consent and replay
   const registration = mobileSettings.indexOf('await push.register()')
   const consent = mobileSettings.indexOf('await reminders.updateSettings({ deliveryOptIn: true })')
   assert.ok(registration >= 0 && consent > registration, 'native permission and registration must precede delivery consent')
-  assert.match(settings, />Paused on Free</)
+  assert.doesNotMatch(settings, /Paused on Free|pausedDueToDowngrade/)
   assert.match(mobileSettings, /Unavailable in this build/)
   assert.match(mobileSettings, /Permission needed/)
   assert.doesNotMatch(mobileSettings, /setNotificationsEnabled\(true\)/)

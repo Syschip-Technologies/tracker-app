@@ -16,8 +16,7 @@ export async function getScheduledWork(config: BillingConfig, now = new Date(), 
     const limits = PLAN_LIMITS[plan];
     return sql`EXISTS (SELECT 1 FROM billing_plan_limits WHERE plan=${plan}
       AND policy_version=${BILLING_POLICY_VERSION} AND max_active_habits=${limits.maxActiveHabits}
-      AND max_story_items=${limits.maxStoryItems} AND max_storage_bytes=${limits.maxStorageBytes}
-      AND max_account_schedules=${limits.maxAccountSchedules} AND max_habit_schedules=${limits.maxHabitSchedules})`;
+      AND max_story_items=${limits.maxStoryItems} AND max_storage_bytes=${limits.maxStorageBytes})`;
   };
   const work = await getDb().select({
     policy: sql<number>`NOT (${planMatches('free')} AND ${planMatches('pro')} AND EXISTS (

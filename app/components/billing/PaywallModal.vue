@@ -59,7 +59,6 @@ const usageLimits = computed(() => {
   const storyIfAdded = usage.storyItems.used + guidedStoryDelta;
   const storyAtLimit = storyIfAdded >= usage.storyItems.limit;
   const storageAtLimit = usage.storageBytes.totalChargedBytes >= usage.storageBytes.limitBytes;
-  const remindersAtLimit = usage.reminderSchedules.accountSchedulesUsed >= usage.reminderSchedules.accountSchedulesLimit;
 
   return [
     {
@@ -79,12 +78,6 @@ const usageLimits = computed(() => {
       icon: appIcons.media,
       used: `${formatStorageValue(usage.storageBytes.totalChargedBytes)} / ${formatStorageLimit(usage.storageBytes.limitBytes)}`,
       isAtOrNear: storageAtLimit || usage.storageBytes.isApproachingQuota || props.reason === 'storage_bytes',
-    },
-    {
-      label: 'Reminders',
-      icon: 'i-lucide-bell',
-      used: `${usage.reminderSchedules.accountSchedulesUsed} / ${usage.reminderSchedules.accountSchedulesLimit}`,
-      isAtOrNear: remindersAtLimit || props.reason === 'reminder_schedules',
     },
   ];
 });

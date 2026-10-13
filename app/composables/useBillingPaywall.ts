@@ -8,8 +8,7 @@ import { computed, watch } from 'vue';
 import { billingMutationProblem, type BillingMutationProblem } from '~~/lib/domain/billingErrors';
 import type { BillingStatusResponse, QuotaResource } from '~~/lib/domain/billing';
 
-export type LimitAction = 'create_habit' | 'restore_habit' | 'story_item' | 'guided_story'
-  | 'media' | 'reminder_account' | 'reminder_habit' | 'advanced_reminder';
+export type LimitAction = 'create_habit' | 'restore_habit' | 'story_item' | 'guided_story' | 'media';
 
 export type LimitContext = {
   resource: QuotaResource;
@@ -45,26 +44,17 @@ type LimitRuntime = {
   watching?: boolean;
 };
 
-function usageFor(status: BillingStatusResponse, resource: QuotaResource, action: LimitAction) {
+function usageFor(status: BillingStatusResponse, resource: QuotaResource) {
   const usage = status.usage;
   if (resource === 'active_habits') return { used: usage.activeHabits.used, limit: usage.activeHabits.limit };
   if (resource === 'story_items') return { used: usage.storyItems.used, limit: usage.storyItems.limit };
-  if (resource === 'storage_bytes') return { used: usage.storageBytes.totalChargedBytes, limit: usage.storageBytes.limitBytes };
-  if (action === 'reminder_habit') return {
-    used: usage.reminderSchedules.habitSchedulesUsed,
-    limit: usage.reminderSchedules.habitSchedulesLimit
-  };
-  return {
-    used: usage.reminderSchedules.accountSchedulesUsed,
-    limit: usage.reminderSchedules.accountSchedulesLimit
-  };
+  return { used: usage.storageBytes.totalChargedBytes, limit: usage.storageBytes.limitBytes };
 }
 
 function defaultAction(resource: QuotaResource): LimitAction {
   if (resource === 'active_habits') return 'create_habit';
   if (resource === 'story_items') return 'story_item';
-  if (resource === 'storage_bytes') return 'media';
-  return 'reminder_account';
+  return 'media';
 }
 
 export function useBillingPaywall() {
@@ -108,7 +98,7 @@ export function useBillingPaywall() {
 
   function present(request: LimitRequest, billingStatus: BillingStatusResponse, numbers?: Partial<LimitContext>, show = true) {
     runtime.handoff = undefined;
-    const values = usageFor(billingStatus, request.resource, request.action);
+    const values = usageFor(billingStatus, request.resource);
     runtime.ownerId = currentUserId();
     runtime.onFree = request.onFree;
     runtime.onUnlocked = request.onUnlocked;
@@ -145,7 +135,7 @@ export function useBillingPaywall() {
       return false;
     }
     if (currentUserId() !== owner || route.path !== originPath) return false;
-    const { used, limit } = usageFor(latest, request.resource, request.action);
+    const { used, limit } = usageFor(latest, request.resource);
     const constrained = (request.requiresPro && !latest.isPro)
       || (latest.quotaEnforcementEnabled && used + (request.requestedDelta ?? 1) > limit);
     if (!constrained) return true;
@@ -157,7 +147,7 @@ export function useBillingPaywall() {
   // Mutation admission still fetches fresh status and the server enforces the quota.
   function showKnownLimit(request: LimitRequest): boolean {
     if (isPresenting() || !currentUserId() || !status.value?.quotaEnforcementEnabled) return false;
-    const { used, limit } = usageFor(status.value, request.resource, request.action);
+    const { used, limit } = usageFor(status.value, request.resource);
     if (used + (request.requestedDelta ?? 1) <= limit) return false;
     present(request, status.value);
     return true;
@@ -277,7 +267,7 @@ export function useBillingPaywall() {
     if (owner !== currentUserId() || originPath !== route.path) { dismiss(); return; }
     if (!latest.isPro) { returnToUnavailable(); return; }
     if (request) {
-      const { used, limit } = usageFor(latest, request.resource, request.action);
+      const { used, limit } = usageFor(latest, request.resource);
       if (latest.quotaEnforcementEnabled && used + (request.requestedDelta ?? 1) > limit) {
         present(request, latest, undefined, false);
         returnToLimit();
