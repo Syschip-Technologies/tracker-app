@@ -18,6 +18,13 @@ const contextualPaywall = useBillingPaywall()
 watch(() => contextualPaywall.stage.value, (stage) => {
   if (stage && acquisition.open.value) void acquisition.dismiss()
 })
+// `/app?upgrade=pro` (public pricing page) opens Pro details once the app shell is ready.
+const router = useRouter()
+watch([canRenderApp, () => route.query.upgrade], ([ready, upgrade]) => {
+  if (!import.meta.client || !ready || upgrade !== 'pro') return
+  void router.replace({ query: { ...route.query, upgrade: undefined } })
+  contextualPaywall.showPlanDetails()
+}, { immediate: true })
 onMounted(() => { void acquisition.check(route.fullPath) })
 watch(() => route.fullPath, (path) => { void acquisition.check(path) })
 </script>

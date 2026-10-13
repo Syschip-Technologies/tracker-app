@@ -4,6 +4,12 @@ import { billingCadenceSchema } from './billing';
 /** Shared web (Cashfree) checkout contract. INR needs the customer's State for GST place of supply. */
 export const webCurrencySchema = z.enum(['USD', 'INR']);
 export type WebCurrencyCode = z.infer<typeof webCurrencySchema>;
+/** Web list prices in minor units (INR includes GST for Indian consumers). The single owner:
+ * server checkout (webCatalog) and the public pricing page both read it. */
+export const WEB_PRICES: Record<WebCurrencyCode, { monthly: number; annual: number }> = {
+  USD: { monthly: 799, annual: 4999 },
+  INR: { monthly: 29900, annual: 199900 }
+};
 
 export const INDIAN_STATES = [
   'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
