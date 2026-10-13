@@ -493,8 +493,6 @@ export const billingPlanLimits = sqliteTable('billing_plan_limits', {
   maxActiveHabits: integer('max_active_habits').notNull(),
   maxStoryItems: integer('max_story_items').notNull(),
   maxStorageBytes: integer('max_storage_bytes').notNull(),
-  maxAccountSchedules: integer('max_account_schedules').notNull(),
-  maxHabitSchedules: integer('max_habit_schedules').notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 });

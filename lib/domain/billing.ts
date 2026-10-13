@@ -32,8 +32,7 @@ export type SubscriptionLifecycleState = z.infer<typeof subscriptionLifecycleSta
 export const quotaResourceSchema = z.enum([
   'active_habits',
   'story_items',
-  'storage_bytes',
-  'reminder_schedules'
+  'storage_bytes'
 ]);
 export type QuotaResource = z.infer<typeof quotaResourceSchema>;
 
@@ -57,24 +56,16 @@ export const PLAN_LIMITS = {
   free: {
     maxActiveHabits: 3,
     maxStoryItems: 8,
-    maxStorageBytes: 250_000_000, // 250 MB
-    maxAccountSchedules: 1,
-    maxHabitSchedules: 3, // one per habit; retained habits remain eligible after downgrade
-    allowHabitSchedules: true,
-    maxDailyResurfacingNotifications: 1,
-    maxWeeklyResurfacingNotifications: 3
+    maxStorageBytes: 250_000_000 // 250 MB
   },
   pro: {
     maxActiveHabits: 200, // safety cap
     maxStoryItems: 5_000, // safety cap
-    maxStorageBytes: 20_000_000_000, // 20 GB (decimal, including originals and previews)
-    maxAccountSchedules: 1,
-    maxHabitSchedules: 200, // follows the active-habit safety cap, not a separate quota
-    allowHabitSchedules: true,
-    maxDailyResurfacingNotifications: 1,
-    maxWeeklyResurfacingNotifications: 3
+    maxStorageBytes: 20_000_000_000 // 20 GB (decimal, including originals and previews)
   }
 } as const;
+// Reminders are not a plan limit: every plan gets one Check-in, one Memories schedule and one
+// reminder per active habit (enforced as data integrity in the reminders repository and triggers).
 
 export const BILLING_POLICY_VERSION = 1;
 export const DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID = 'allmydays_development_plan_override';
@@ -105,12 +96,6 @@ export const billingUsageSummarySchema = z.object({
     limitBytes: z.number().int().nonnegative(),
     isApproachingQuota: z.boolean(),
     isAtOrOverQuota: z.boolean()
-  }),
-  reminderSchedules: z.object({
-    accountSchedulesUsed: z.number().int().nonnegative(),
-    accountSchedulesLimit: z.number().int().nonnegative(),
-    habitSchedulesUsed: z.number().int().nonnegative(),
-    habitSchedulesLimit: z.number().int().nonnegative()
   })
 });
 export type BillingUsageSummary = z.infer<typeof billingUsageSummarySchema>;
@@ -146,9 +131,7 @@ export const billingStatusResponseSchema = z.object({
   usage: billingUsageSummarySchema,
   capabilities: z.object({
     canCreateHabit: z.boolean(),
-    canCreateStoryItem: z.boolean(),
-    canCreateAccountSchedule: z.boolean(),
-    canCreateHabitSchedule: z.boolean()
+    canCreateStoryItem: z.boolean()
   })
 });
 export type BillingStatusResponse = z.infer<typeof billingStatusResponseSchema>;

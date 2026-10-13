@@ -464,18 +464,20 @@ export const expectedSchema = {
       FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
     )`
   },
+  // max_account_schedules / max_habit_schedules: inert legacy columns kept for workers deployed
+  // before 0055 (reminders are not a plan limit); unused and dropped by a later migration.
   billing_plan_limits: {
-    columns: ['plan', 'policy_version', 'max_active_habits', 'max_story_items', 'max_storage_bytes', 'max_account_schedules', 'max_habit_schedules', 'created_at', 'updated_at'],
+    columns: ['plan', 'policy_version', 'max_active_habits', 'max_story_items', 'max_storage_bytes', 'created_at', 'updated_at', 'max_account_schedules', 'max_habit_schedules'],
     createSql: `CREATE TABLE billing_plan_limits (
       plan TEXT PRIMARY KEY NOT NULL,
       policy_version INTEGER NOT NULL,
       max_active_habits INTEGER NOT NULL,
       max_story_items INTEGER NOT NULL,
       max_storage_bytes INTEGER NOT NULL,
-      max_account_schedules INTEGER NOT NULL,
-      max_habit_schedules INTEGER NOT NULL,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      max_account_schedules INTEGER,
+      max_habit_schedules INTEGER
     )`
   },
   billing_runtime_state: {
@@ -1497,23 +1499,17 @@ export const expectedTriggersAndIndexes: string[] = [
    BEGIN SELECT RAISE(ABORT, 'unsupported_reminder_category'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_insert_guard BEFORE INSERT ON reminder_schedules
-  WHEN
-    (NEW.kind = 'resurfacing' AND EXISTS (
-      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'resurfacing'
-    ))
-    OR (NEW.kind = 'checkin' AND EXISTS (
-      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'checkin'
-    ))
-  BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
+  WHEN NEW.kind IN ('checkin','resurfacing') AND EXISTS (
+    SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND kind=NEW.kind
+  )
+  BEGIN SELECT RAISE(ABORT, 'reminder_already_exists'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
-  WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND (
-    (NEW.kind = 'checkin' AND EXISTS (
-      SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
-        AND kind = 'checkin' AND enabled=1
-    ))
+  WHEN OLD.enabled=0 AND NEW.enabled=1 AND NEW.kind='checkin' AND EXISTS (
+    SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
+      AND kind='checkin' AND enabled=1
   )
-  BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
+  BEGIN SELECT RAISE(ABORT, 'reminder_already_exists'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_habit_active_insert BEFORE INSERT ON reminder_schedules
    WHEN NEW.kind='habit' AND NOT EXISTS (SELECT 1 FROM habits

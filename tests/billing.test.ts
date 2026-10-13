@@ -199,11 +199,15 @@ test('production migration and reset definitions expose the same billing, media,
       quota_enforcement_enabled: 0,
       reminder_dispatch_enabled: 0
     });
-    const limits = await client.execute('SELECT plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules FROM billing_plan_limits ORDER BY plan');
+    const limits = await client.execute('SELECT plan, max_active_habits, max_story_items, max_storage_bytes FROM billing_plan_limits ORDER BY plan');
     assert.deepEqual(limits.rows, [
-      { plan: 'free', max_active_habits: 3, max_story_items: 8, max_storage_bytes: 250000000, max_account_schedules: 1, max_habit_schedules: 0 },
-      { plan: 'pro', max_active_habits: 200, max_story_items: 5000, max_storage_bytes: 10000000000, max_account_schedules: 1, max_habit_schedules: 20 }
+      { plan: 'free', max_active_habits: 3, max_story_items: 8, max_storage_bytes: 250000000 },
+      { plan: 'pro', max_active_habits: 200, max_story_items: 5000, max_storage_bytes: 10000000000 }
     ]);
+    // 0055: reminders are not a plan limit; the old columns remain only as nullable legacy columns.
+    const legacy = (await client.execute('PRAGMA table_info(billing_plan_limits)')).rows
+      .filter(row => row.name === 'max_account_schedules' || row.name === 'max_habit_schedules');
+    assert.deepEqual(legacy.map(row => [row.name, row.notnull]), [['max_account_schedules', 0], ['max_habit_schedules', 0]]);
   } finally {
     client.close();
   }
@@ -1024,7 +1028,7 @@ test('multipart completion preserves quota errors, invokes billing recovery and 
   assert.equal(calls.filter(call => call.path.startsWith('/abort/')).length, 1);
 });
 
-test('downgrade keeps one daily check-in, pauses Pro reminders, and requires explicit re-enable', async () => {
+test('downgrade keeps every reminder running: reminders are not a plan limit', async () => {
   const db = await setup();
   try {
     await grant('u', true);
@@ -1033,7 +1037,7 @@ test('downgrade keeps one daily check-in, pauses Pro reminders, and requires exp
     const daily = await configureSchedule('v', {
       kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
     });
-    // A check-in on selected days is the Pro-only variant; retired custom reminders no longer exist.
+    // A check-in on selected days used to be paused on downgrade; it now keeps running on Free.
     const weekly = await configureSchedule('u', {
       kind: 'checkin', time: '18:00', daysOfWeek: [0], timezone: 'UTC', enabled: true
     });
@@ -1043,20 +1047,15 @@ test('downgrade keeps one daily check-in, pauses Pro reminders, and requires exp
 
     await grant('u', false);
     await grant('v', false);
-    let schedules = await listReminderSchedules('u');
-    const pausedWeekly = schedules.find(row => row.id === weekly.id)!;
-    assert.equal(pausedWeekly.enabled, false);
-    assert.equal(pausedWeekly.pausedDueToDowngrade, true);
+    const schedules = await listReminderSchedules('u');
+    const keptWeekly = schedules.find(row => row.id === weekly.id)!;
+    assert.equal(keptWeekly.enabled, true);
+    assert.equal(keptWeekly.pausedDueToDowngrade, false);
+    assert.equal(keptWeekly.revision, weekly.revision);
     assert.equal(schedules.find(row => row.id === habitSchedule.id)!.enabled, true);
     assert.equal((await listReminderSchedules('v')).find(row => row.id === daily.id)!.enabled, true);
-
-    await grant('u', true);
-    schedules = await listReminderSchedules('u');
-    const paused = schedules.find((schedule) => schedule.id === weekly.id)!;
-    assert.equal(paused.enabled, false);
-    const reenabled = await updateReminderSchedule('u', weekly.id, { expectedRevision: paused.revision, enabled: true });
-    assert.equal(reenabled.enabled, true);
-    assert.equal(reenabled.pausedDueToDowngrade, false);
+    const status = await getAccountBillingStatus('u');
+    assert.equal('reminderSchedules' in status.usage, false);
   } finally { db.close(); }
 });
 
@@ -1987,9 +1986,6 @@ test('every retained habit can have one enabled reminder, with no independent pa
       updateReminderSchedule('u', schedule.id, { enabled: true })));
     assert.equal(enabled.filter((result) => result.status === 'fulfilled').length, 2);
     assert.equal((await listReminderSchedules('u')).filter((schedule) => schedule.kind === 'habit' && schedule.enabled).length, 21);
-    const status = await getAccountBillingStatus('u');
-    assert.equal(status.usage.reminderSchedules.habitSchedulesLimit, 21);
-    assert.equal(status.usage.reminderSchedules.habitSchedulesUsed, 21);
   } finally { db.close(); }
 });
 

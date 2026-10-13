@@ -47,8 +47,6 @@ export async function syncBillingRuntimeProjection() {
       limits.maxActiveHabits,
       limits.maxStoryItems,
       limits.maxStorageBytes,
-      limits.maxAccountSchedules,
-      limits.maxHabitSchedules,
       now,
       now
     ];
@@ -57,34 +55,28 @@ export async function syncBillingRuntimeProjection() {
   await executeD1Batch([
     {
       sql: `INSERT INTO billing_plan_limits
-        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
           max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
-          max_storage_bytes=excluded.max_storage_bytes, max_account_schedules=excluded.max_account_schedules,
-          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at
+          max_storage_bytes=excluded.max_storage_bytes, updated_at=excluded.updated_at
         WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
           OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
           OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
-          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes
-          OR billing_plan_limits.max_account_schedules IS NOT excluded.max_account_schedules
-          OR billing_plan_limits.max_habit_schedules IS NOT excluded.max_habit_schedules`,
+          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes`,
       params: values('free')
     },
     {
       sql: `INSERT INTO billing_plan_limits
-        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
           max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
-          max_storage_bytes=excluded.max_storage_bytes, max_account_schedules=excluded.max_account_schedules,
-          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at
+          max_storage_bytes=excluded.max_storage_bytes, updated_at=excluded.updated_at
         WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
           OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
           OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
-          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes
-          OR billing_plan_limits.max_account_schedules IS NOT excluded.max_account_schedules
-          OR billing_plan_limits.max_habit_schedules IS NOT excluded.max_habit_schedules`,
+          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes`,
       params: values('pro')
     },
     {
@@ -390,39 +382,6 @@ export async function saveBillingEntitlement(
           valid_until=excluded.valid_until, entitlement_generation=excluded.entitlement_generation,
           policy_version=excluded.policy_version, updated_at=excluded.updated_at`,
       params: [now, BILLING_POLICY_VERSION, userId, now, lease.environment, userId, lease.generation, committedLeaseToken]
-    },
-    {
-      sql: `UPDATE reminder_schedules SET enabled=0, paused_due_to_downgrade=1,
-        revision=revision+1, updated_at=?
-        WHERE user_id=? AND enabled=1 AND kind NOT IN ('habit','resurfacing')
-        AND id != COALESCE((
-          SELECT id FROM reminder_schedules
-          WHERE user_id=? AND kind='checkin' AND days_of_week='[0,1,2,3,4,5,6]'
-          ORDER BY created_at, id LIMIT 1
-        ), '')
-        AND EXISTS (
-          SELECT 1 FROM billing_access_projection p
-          JOIN billing_entitlements e ON e.user_id=p.user_id AND e.environment=p.environment
-          WHERE p.user_id=? AND p.plan='free' AND p.entitlement_generation=?
-            AND e.refresh_generation=? AND e.refresh_lease_token=?
-        )`,
-      params: [now, userId, userId, userId, lease.generation, lease.generation, committedLeaseToken]
-    },
-    {
-      sql: `UPDATE reminder_delivery_outbox SET status='suppressed', diagnostic_code='downgrade',
-        lease_token=NULL, lease_expires_at=NULL, next_attempt_at=NULL, updated_at=?
-        WHERE user_id=? AND status IN ('pending', 'processing')
-          AND EXISTS (
-            SELECT 1 FROM reminder_schedules s
-            WHERE s.id=reminder_delivery_outbox.schedule_id
-              AND s.user_id=? AND s.revision != reminder_delivery_outbox.schedule_revision
-          )
-          AND EXISTS (
-            SELECT 1 FROM billing_entitlements e
-            WHERE e.environment=? AND e.user_id=? AND e.refresh_generation=?
-              AND e.refresh_lease_token=?
-          )`,
-      params: [now, userId, userId, lease.environment, userId, lease.generation, committedLeaseToken]
     }
   ];
   if (inbox) {
