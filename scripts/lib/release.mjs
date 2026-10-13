@@ -61,7 +61,15 @@ export function checkConfigs(prod, preview) {
     if (section === 'ratelimits' && a.some(item => JSON.stringify(item.simple) !== JSON.stringify(b.find(other => other.name === item.name).simple))) fail('rate limits differ between environments');
   }
   for (const [env, config] of [['production', prod], ['preview', preview]]) {
-    if (!(config.send_email || []).some(item => item.name === 'EMAIL')) fail(`${env} is missing the EMAIL send binding`);
+    const emailBinding = (config.send_email || []).find(item => item.name === 'EMAIL');
+    if (!emailBinding) fail(`${env} is missing the EMAIL send binding`);
+    // The binding may only send from our own sender addresses; every configured sender must be allowed.
+    const allowedSenders = emailBinding.allowed_sender_addresses || [];
+    if (!allowedSenders.length) fail(`${env} EMAIL binding must restrict allowed_sender_addresses`);
+    for (const name of ['EMAIL_FROM_AUTH', 'EMAIL_FROM_BILLING']) {
+      const address = String(config.vars?.[name] || '').match(/<([^>]+)>/)?.[1] || String(config.vars?.[name] || '');
+      if (address && !allowedSenders.includes(address)) fail(`${env} ${name} is not an allowed sender of the EMAIL binding`);
+    }
     if (config.vars?.NUXT_EMAIL_ENABLED === 'true' && !['EMAIL_FROM_AUTH', 'EMAIL_FROM_BILLING'].every(name => config.vars[name])) fail(`${env} email is enabled without sender addresses`);
   }
   if (prod.vars.NUXT_BILLING_ENVIRONMENT !== 'production' || prod.vars.NUXT_BILLING_QUOTA_ENFORCEMENT !== 'true') fail('production billing identity/quota enforcement must be explicit');
