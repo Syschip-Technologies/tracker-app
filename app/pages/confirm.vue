@@ -140,6 +140,20 @@ const trackSignupCompleted = async (userId: string | null | undefined) => {
   await analyticsConsent.adoptAnonymousChoiceForSignup();
 };
 
+// The code check and the SIGNED_IN listener both observe one verification (verifyOtp and
+// setSession each emit SIGNED_IN), so completion runs once: one toast, one redirect.
+let signupVerificationCompleted = false;
+const completeSignupVerification = (userId: string | null | undefined) => {
+  if (signupVerificationCompleted) return;
+  signupVerificationCompleted = true;
+  isVerified.value = true;
+  void trackSignupCompleted(userId);
+  toastSuccess('Email verified', 'Taking you to All My Days…');
+  setTimeout(() => {
+    navigateTo(authRedirectTarget.value);
+  }, 1500);
+};
+
 // State management
 const isProcessing = ref(isFromLink.value);
 const isVerified = ref(false);
@@ -192,19 +206,14 @@ const verifyOtp = async () => {
           });
         }
       } catch { /* ignore */ }
-      void trackSignupCompleted(verifiedUserId);
-      isVerified.value = true;
 
       if (isRecoveryFlow.value) {
+        void trackSignupCompleted(verifiedUserId);
+        isVerified.value = true;
         toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
         navigateTo(recoveryRedirectTarget.value);
       } else {
-        toastSuccess('Email verified', 'Your email has been successfully verified');
-
-        // Redirect after short delay
-        setTimeout(() => {
-          navigateTo(authRedirectTarget.value);
-        }, 1500);
+        completeSignupVerification(verifiedUserId);
       }
     }
   } catch (err: any) {
@@ -450,15 +459,10 @@ onMounted(async () => {
   // Listen for auth state changes - if user verifies email on another device and signs in
   // this page should automatically redirect to home
   if (isFromSignup.value) {
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       // User signed in (verified email on another device and logged in)
       if (event === 'SIGNED_IN' && session) {
-        void trackSignupCompleted((session.user as { id?: string } | undefined)?.id);
-        toastSuccess('Email verified', 'Redirecting to your dashboard...');
-
-        // Short delay then redirect
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        navigateTo(authRedirectTarget.value);
+        completeSignupVerification((session.user as { id?: string } | undefined)?.id);
       }
     });
 
