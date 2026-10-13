@@ -1,6 +1,8 @@
 // @ts-check
 
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
+import iconButtonName from './scripts/eslint/icon-button-name.mjs'
+import noArbitraryDesignValues from './scripts/eslint/no-arbitrary-design-values.mjs'
 
 export default createConfigForNuxt(
   {
@@ -40,6 +42,12 @@ export default createConfigForNuxt(
       'LLM/**',
       'design/mockups/**',
     ],
+  },
+  {
+    name: 'local/a11y',
+    files: ['**/*.vue'],
+    plugins: { local: { rules: { 'icon-button-name': iconButtonName, 'no-arbitrary-design-values': noArbitraryDesignValues } } },
+    rules: { 'local/icon-button-name': 'error', 'local/no-arbitrary-design-values': 'warn' },
   },
   {
     name: 'local/overrides',

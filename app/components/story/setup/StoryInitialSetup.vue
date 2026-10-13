@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Radial setup card (.home-dashboard-card) above the example timeline. Offers Start/Continue Setup when guided setup is available, otherwise Add manually, plus Not now; each delegates to complete(path). Birth date is collected and saved inside LifeSetupFlow, not here.
+  A single-flight activePath guard disables all actions and shows errors inline.
+-->
 <script setup lang="ts">
 type InitialSetupPath = 'guided' | 'manual' | 'dismiss'
 
@@ -76,7 +81,7 @@ async function submitSetup(path: InitialSetupPath) {
       >
         <AppButton
           tone="secondary"
-          class="justify-center font-medium"
+          class="justify-center"
           :class="props.mobile ? 'text-sm py-2' : 'text-sm'"
           :disabled="!!activePath"
           :loading="activePath === 'dismiss'"
@@ -89,18 +94,18 @@ async function submitSetup(path: InitialSetupPath) {
           <AppButton
             v-if="guidedAvailable"
             tone="primary"
-            class="justify-center font-semibold"
+            class="justify-center"
             :class="props.mobile ? 'text-sm py-2' : 'text-sm'"
             :disabled="!!activePath"
             :loading="activePath === 'guided'"
             @click="submitSetup('guided')"
           >
-            <span>{{ lifeSetupResume ? 'Continue Setup' : 'Start Setup' }}</span>
+            <span>{{ lifeSetupResume ? 'Continue setup' : 'Start setup' }}</span>
           </AppButton>
           <AppButton
             v-else
             tone="primary"
-            class="justify-center font-semibold"
+            class="justify-center"
             :class="props.mobile ? 'text-sm py-2' : 'text-sm'"
             :disabled="!!activePath"
             :loading="activePath === 'manual'"

@@ -4,7 +4,7 @@ import { getBillingConfig } from '~~/server/utils/billingConfig';
 
 export default defineEventHandler(async (event) => {
   disableCache(event);
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   const [customer, entitlement] = await Promise.all([
     getOrCreateBillingCustomer(userId),
     getBillingEntitlement(userId)
@@ -13,7 +13,6 @@ export default defineEventHandler(async (event) => {
   return {
     appUserId: customer.appUserId,
     hasUsedTrial: Boolean(entitlement?.trialEverStartedAt),
-    products: config.catalog.products,
-    returningPaddleProducts: config.catalog.returningPaddleProducts
+    products: config.catalog.products
   };
 });

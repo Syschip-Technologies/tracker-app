@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Setup invitation shows only while there are no saved memories/phases (examples excluded) and (!birthDateReady || !lifeSetupDismissed); loading waits for capabilities while the user is a setup candidate to avoid flicker. openLifeSetup re-checks hasSavedStoryItems. Continue requires a valid active draft and an empty timeline.
+  Both platforms' invitation card uses initialLifeSetupAvailable, so "Not now" stops it offering guided setup (Add manually remains). Deliberate entry points (web right panel, mobile Add sheet) use canStartLifeSetup and stay available.
+  Example editors open read-only (isReadonlyExample); callers keep drafts when a plan limit rejects a save (useBillingPaywall).
+-->
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { defineAsyncComponent } from 'vue';
@@ -386,6 +392,11 @@ const phaseModalSubmitError = ref<string | null>(null);
 const phaseModalMediaProgress = ref<MediaUploadProgress | null>(null);
 
 const eventModalOpen = ref(false);
+// Editors mount (and download) on first open, then stay mounted for close animations.
+const phaseModalMounted = ref(false);
+const eventModalMounted = ref(false);
+watch(phaseModalOpen, (open) => { if (open) phaseModalMounted.value = true; }, { immediate: true });
+watch(eventModalOpen, (open) => { if (open) eventModalMounted.value = true; }, { immediate: true });
 const eventModalMode = ref<'create' | 'edit'>('create');
 const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
@@ -1128,6 +1139,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :card-accent-mode="storyCardAccentMode"
         :timeline-birth-date="birthDateForCanvas"
         :life-setup-available="canStartLifeSetup"
+        :invitation-life-setup-available="initialLifeSetupAvailable"
         :life-setup-resume="canResumeLifeSetup"
         :show-life-setup-invitation="showLifeSetupInvitation"
         :development-reset-available="developmentResetAvailable"
@@ -1155,13 +1167,13 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 
       <MobileFullscreenSurface
         v-model:open="lifeSetup.open.value"
-        title="Story View Setup"
+        title="Story view setup"
         :footer-visible="false"
         content-class="!overflow-hidden !pb-0"
         :native-back="requestLifeSetupBack"
       >
         <template #header>
-          <MobileFullscreenHeader title="Story View Setup" layout="centered-actions">
+          <MobileFullscreenHeader title="Story view setup" layout="centered-actions">
             <template #actions>
               <UButton
                 class="mobile-icon-button mobile-icon-button--close"
@@ -1169,7 +1181,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
                 variant="soft"
                 square
                 icon="i-lucide-x"
-                aria-label="Close Story View Setup"
+                aria-label="Close Story view setup"
                 :disabled="lifeSetup.committing.value"
                 @click="lifeSetupFlowRef?.requestClose()"
               />
@@ -1227,9 +1239,9 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
               <USkeleton class="app-skeleton h-6 w-36" />
               <USkeleton class="app-skeleton h-6 w-20" />
             </div>
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-card" />
           </div>
         </div>
       </template>
@@ -1238,9 +1250,9 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         <div v-if="storyPageLoading" class="px-4 sm:px-6 lg:px-8 py-8">
           <div class="space-y-4">
             <USkeleton class="app-skeleton h-6 w-44" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-card" />
           </div>
         </div>
 
@@ -1344,7 +1356,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         </div>
       </Transition>
 
-      <PhaseModal
+      <LazyPhaseModal
+        v-if="phaseModalMounted"
         v-model:open="phaseModalOpen"
         :mode="phaseModalMode"
         :phase="editingPhase"
@@ -1365,7 +1378,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         @clear-media-progress="phaseModalMediaProgress = null"
       />
 
-      <EventModal
+      <LazyEventModal
+        v-if="eventModalMounted"
         v-model:open="eventModalOpen"
         :mode="eventModalMode"
         :event="editingEvent"
@@ -1387,7 +1401,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 
       <UModal
         :open="lifeSetup.open.value"
-        title="Story View Setup"
+        title="Story view setup"
         description="Share key moments and chapters to draft your story timeline."
         :close="false"
         :dismissible="false"
@@ -1447,7 +1461,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         description="This development-only action cannot be undone."
         :dismissible="!developmentResetLoading"
         :ui="{
-          content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg',
+          content: 'w-[calc(100vw-2rem)] max-w-sm',
           header: 'p-4',
           body: 'p-4',
           footer: 'p-4'
@@ -1464,12 +1478,12 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 
         <template #footer>
           <div class="flex w-full justify-end gap-2">
-            <UButton color="neutral" variant="outline" :disabled="developmentResetLoading" @click="developmentResetOpen = false">
+            <AppButton tone="secondary" :disabled="developmentResetLoading" @click="developmentResetOpen = false">
               Cancel
-            </UButton>
-            <UButton color="error" variant="solid" icon="i-lucide-trash-2" :loading="developmentResetLoading" @click="confirmDevelopmentReset">
+            </AppButton>
+            <AppButton tone="danger" icon="i-lucide-trash-2" :loading="developmentResetLoading" @click="confirmDevelopmentReset">
               Reset My Story
-            </UButton>
+            </AppButton>
           </div>
         </template>
       </UModal>

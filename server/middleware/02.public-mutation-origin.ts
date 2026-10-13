@@ -2,7 +2,7 @@ import { assertTrustedPublicMutationOrigin } from '~~/server/utils/mutationOrigi
 
 export default defineEventHandler((event) => {
   const pathname = getRequestURL(event).pathname
-  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/demo/')) {
+  if (pathname.startsWith('/api/auth/')) {
     assertTrustedPublicMutationOrigin(event)
   }
 })

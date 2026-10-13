@@ -1,3 +1,11 @@
+<!--
+  Invariants:
+  Fullscreen flow with question-first hierarchy, numbered/swipe step navigation and safe-area footer; native Back goes to the previous step before leaving.
+  Moving forward (Next, dots or swipe) and saving re-validate every earlier step and jump to the first invalid one; swipe ignores non-touch input and interactive targets. Save errors map back to step 1 or 4.
+  The habit and its reminder save through useHabitReminderEditor: once the habit is saved, a failed reminder keeps the saved habit (step 4) and discard only drops remaining edits.
+  After create: open the habit detail, close the manager, navigate to /app/habits keeping mobileShell=1 (warning toast if navigation fails).
+  Every supported configuration must round-trip with web's AddHabitModal.
+-->
 <script setup lang="ts">
 import type { ModalHabit } from '~/composables/useHabitsApi'
 import { habitCountPresetCatalog, habitMeasuredUnitCatalog, type Habit } from '~~/lib/domain/habits'
@@ -571,7 +579,7 @@ async function saveHabit() {
   <MobileFullscreenSurface
     v-model:open="flowOpen"
     layer="raised"
-    :title="isEditMode ? 'Edit Habit' : 'New Habit'"
+    :title="isEditMode ? 'Edit habit' : 'New habit'"
     :description="isEditMode ? 'Review and update this habit step by step' : 'Set up this habit step by step'"
     :native-back="handleNativeBack"
   >
@@ -596,7 +604,7 @@ async function saveHabit() {
             </button>
           </template>
         </nav>
-        <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" size="sm" square icon="i-lucide-x" aria-label="Close habit setup" :disabled="saving" @click="requestClose" />
+        <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" square icon="i-lucide-x" aria-label="Close habit setup" :disabled="saving" @click="requestClose" />
       </div>
     </template>
 
@@ -772,7 +780,7 @@ async function saveHabit() {
             />
           </UFormField>
         </div>
-        <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
+        <MobileErrorState v-if="error" title="Check this step" :message="error" />
       </section>
 
       <section v-else-if="step === 4" class="mobile-habit-wizard-step">
@@ -805,11 +813,11 @@ async function saveHabit() {
         <div class="mobile-habit-form-card">
           <HabitReminderControl :editor="reminderEditor" :disabled="saving" />
         </div>
-        <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
+        <MobileErrorState v-if="error" title="Check this step" :message="error" />
       </section>
 
       <section v-else class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>Almost Done!</h2><p>Check the details before {{ isEditMode ? 'saving your changes' : 'creating it' }}.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
+        <div class="mobile-habit-wizard-copy"><h2>Almost done!</h2><p>Check the details before {{ isEditMode ? 'saving your changes' : 'creating it' }}.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-review">
           <div class="mobile-habit-review__identity">
             <div class="min-w-0">
@@ -832,7 +840,7 @@ async function saveHabit() {
             </div>
           </dl>
         </div>
-        <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
+        <MobileErrorState v-if="error" title="Habit not saved" :message="error" />
       </section>
     </div>
 
@@ -843,25 +851,18 @@ async function saveHabit() {
           <UButton v-if="isEditMode" color="neutral" variant="soft" size="md" label="Review changes" class="min-h-11 justify-center rounded-full px-4" :disabled="saving" @click="goToStep(5)" />
           <UButton color="primary" variant="solid" size="md" trailing-icon="i-lucide-chevron-right" label="Next" class="h-11 min-h-11 min-w-[7.5rem] justify-center rounded-full px-5 font-bold" :disabled="saving" @click="next" />
         </div>
-        <UButton v-else color="primary" variant="solid" size="md" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="ml-auto h-11 min-h-11 min-w-[9rem] justify-center rounded-full px-5 font-bold" :loading="saving" @click="saveHabit" />
+        <UButton v-else color="primary" variant="solid" size="md" icon="i-lucide-check" :label="isEditMode ? 'Save changes' : 'Create habit'" class="ml-auto h-11 min-h-11 min-w-[9rem] justify-center rounded-full px-5 font-bold" :loading="saving" @click="saveHabit" />
       </div>
     </template>
   </MobileFullscreenSurface>
 
-  <UModal
+  <MobileConfirmDialog
     v-model:open="discardOpen"
     :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'"
     :description="reminderEditor.savedHabit.value ? 'The habit is already saved. Only your remaining unsaved changes will be discarded.' : isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'"
-    :close="{ color: 'error', variant: 'soft' }"
-    :ui="{ overlay: 'z-[80]', content: 'z-[81] max-w-[20rem] rounded-xl' }"
-  >
-    <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" label="Keep editing" @click="discardOpen = false" />
-        <UButton color="error" variant="solid" label="Discard" @click="discard" />
-      </div>
-    </template>
-  </UModal>
+    confirm-label="Discard"
+    @confirm="discard"
+  />
 </template>
 
 <style scoped>

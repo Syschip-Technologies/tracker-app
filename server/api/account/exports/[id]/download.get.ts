@@ -10,7 +10,7 @@ const RECHECK_BYTES = 8 * 1024 * 1024;
 const RECHECK_MS = 5_000;
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   disableCache(event);
   const id = getRouterParam(event, 'id');
   if (!id) throw createError({ statusCode: 400, statusMessage: 'Missing export id' });

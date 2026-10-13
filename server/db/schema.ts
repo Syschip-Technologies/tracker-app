@@ -71,7 +71,6 @@ export const habitEntries = sqliteTable('habit_entries', {
     foreignColumns: [habits.userId, habits.id],
     name: 'fk_habit_entries_habit'
   })).onDelete('cascade'),
-  habitDateIdx: index('idx_habit_entries_habit_date').on(table.userId, table.habitId, table.entryDate),
   habitDateUniqueIdx: uniqueIndex('idx_habit_entries_user_habit_date_unique').on(table.userId, table.habitId, table.entryDate)
 }));
 
@@ -146,7 +145,8 @@ export const dayMedia = sqliteTable('day_media', {
     foreignColumns: [media.userId, media.id],
     name: 'fk_day_media_media'
   })).onDelete('cascade'),
-  daySortIdx: index('idx_day_media_day_sort').on(table.userId, table.dayDate, table.sortOrder, table.createdAt)
+  daySortIdx: index('idx_day_media_day_sort').on(table.userId, table.dayDate, table.sortOrder, table.createdAt),
+  mediaIdx: index('idx_day_media_media').on(table.userId, table.mediaId)
 }));
 
 export const storyPhases = sqliteTable('story_phases', {
@@ -493,8 +493,6 @@ export const billingPlanLimits = sqliteTable('billing_plan_limits', {
   maxActiveHabits: integer('max_active_habits').notNull(),
   maxStoryItems: integer('max_story_items').notNull(),
   maxStorageBytes: integer('max_storage_bytes').notNull(),
-  maxAccountSchedules: integer('max_account_schedules').notNull(),
-  maxHabitSchedules: integer('max_habit_schedules').notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 });
@@ -643,6 +641,132 @@ export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
   cleanupIdx: index('idx_billing_analytics_cleanup').on(table.status, table.updatedAt)
 }));
 
+export const billingWebSubscriptions = sqliteTable('billing_web_subscriptions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  provider: text('provider').notNull(),
+  providerRef: text('provider_ref'),
+  appUserId: text('app_user_id').notNull(),
+  /** Receipt/notice recipient; cleared on account deletion. */
+  customerEmail: text('customer_email'),
+  cadence: text('cadence').notNull(),
+  currency: text('currency').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  catalogVersion: integer('catalog_version').notNull(),
+  state: text('state').notNull(),
+  autoRenew: integer('auto_renew').notNull().default(1),
+  mandateStatus: text('mandate_status'),
+  checkoutExpiresAt: text('checkout_expires_at'),
+  firstChargeAt: text('first_charge_at'),
+  paidThroughAt: text('paid_through_at'),
+  graceEndsAt: text('grace_ends_at'),
+  retriesInCycle: integer('retries_in_cycle').notNull().default(0),
+  lastRetryAt: text('last_retry_at'),
+  cancelRequestedAt: text('cancel_requested_at'),
+  /** 1 when account deletion deferred the RevenueCat customer deletion until this subscription ends. */
+  rcCustomerCleanup: integer('rc_customer_cleanup').notNull().default(0),
+  rcStatus: text('rc_status'),
+  rcGivesAccess: integer('rc_gives_access'),
+  rcAutoRenew: integer('rc_auto_renew'),
+  rcPeriodStartsAt: text('rc_period_starts_at'),
+  rcPeriodEndsAt: text('rc_period_ends_at'),
+  rcUpdatedAt: text('rc_updated_at'),
+  revision: integer('revision').notNull().default(0),
+  nextSyncAt: text('next_sync_at'),
+  syncLeaseToken: text('sync_lease_token'),
+  syncLeaseExpiresAt: text('sync_lease_expires_at'),
+  billingCountry: text('billing_country'),
+  billingState: text('billing_state'),
+  ipCountry: text('ip_country'),
+  instrumentCountry: text('instrument_country'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  cadenceCheck: check('billing_web_subscriptions_cadence_check', sql`${table.cadence} IN ('monthly','annual')`),
+  stateCheck: check('billing_web_subscriptions_state_check', sql`${table.state} IN ('checkout','active','grace','on_hold','expired','abandoned')`),
+  userIdx: index('idx_web_subscriptions_user').on(table.userId),
+  dueIdx: index('idx_web_subscriptions_due').on(table.environment, table.nextSyncAt)
+}));
+
+export const billingWebPayments = sqliteTable('billing_web_payments', {
+  id: text('id').primaryKey(),
+  subscriptionId: text('subscription_id').notNull(),
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  provider: text('provider').notNull(),
+  providerPaymentId: text('provider_payment_id').notNull(),
+  /** Cashfree's own payment reference (cf_payment_id); disputes are keyed by it. */
+  providerReference: text('provider_reference'),
+  kind: text('kind').notNull(),
+  status: text('status').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  currency: text('currency').notNull(),
+  processedAt: text('processed_at'),
+  scheduleAt: text('schedule_at'),
+  coversFrom: text('covers_from'),
+  coversUntil: text('covers_until'),
+  rcPosted: integer('rc_posted').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  kindCheck: check('billing_web_payments_kind_check', sql`${table.kind} IN ('auth','charge','refund','chargeback')`),
+  statusCheck: check('billing_web_payments_status_check', sql`${table.status} IN ('pending','success','failed','cancelled')`),
+  providerIdx: uniqueIndex('idx_web_payments_provider').on(table.environment, table.provider, table.providerPaymentId, table.kind),
+  subscriptionIdx: index('idx_web_payments_subscription').on(table.subscriptionId, table.processedAt),
+  userIdx: index('idx_web_payments_user').on(table.userId)
+}));
+
+export const billingRcOutbox = sqliteTable('billing_rc_outbox', {
+  id: text('id').primaryKey(),
+  subscriptionId: text('subscription_id').notNull(),
+  environment: text('environment').notNull(),
+  sequence: integer('sequence').notNull(),
+  priority: integer('priority').notNull().default(0),
+  kind: text('kind').notNull(),
+  payloadJson: text('payload_json').notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  diagnosticCode: text('diagnostic_code'),
+  sentAt: text('sent_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  statusCheck: check('billing_rc_outbox_status_check', sql`${table.status} IN ('pending','processing','sent','failed','blocked')`),
+  sequenceIdx: uniqueIndex('idx_rc_outbox_sequence').on(table.subscriptionId, table.sequence),
+  dueIdx: index('idx_rc_outbox_due').on(table.environment, table.status, table.priority, table.nextAttemptAt, table.createdAt)
+}));
+
+export const emailOutbox = sqliteTable('email_outbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  category: text('category').notNull(),
+  template: text('template').notNull(),
+  idempotencyKey: text('idempotency_key').notNull(),
+  toEmail: text('to_email').notNull(),
+  dataJson: text('data_json').notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  providerMessageId: text('provider_message_id'),
+  diagnosticCode: text('diagnostic_code'),
+  sentAt: text('sent_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  categoryCheck: check('email_outbox_category_check', sql`${table.category} IN ('billing','account')`),
+  statusCheck: check('email_outbox_status_check', sql`${table.status} IN ('pending','processing','sent','failed','discarded')`),
+  idempotencyIdx: uniqueIndex('email_outbox_idempotency_key_unique').on(table.idempotencyKey),
+  dueIdx: index('idx_email_outbox_due').on(table.status, table.nextAttemptAt, table.createdAt),
+  userIdx: index('idx_email_outbox_user').on(table.userId),
+  cleanupIdx: index('idx_email_outbox_cleanup').on(table.status, table.updatedAt)
+}));
+
 export const mediaStorageObjects = sqliteTable('media_storage_objects', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
@@ -700,7 +824,8 @@ export const reminderAccountSettings = sqliteTable('reminder_account_settings', 
   reactivationEnabled: integer('reactivation_enabled').notNull().default(0),
   photoPreviewsEnabled: integer('photo_previews_enabled').notNull().default(0),
   notificationDefaultsVersion: integer('notification_defaults_version').notNull().default(0),
-  contextualOfferState: text('contextual_offer_state').notNull().default('unseen')
+  contextualOfferState: text('contextual_offer_state').notNull().default('unseen'),
+  timezoneSource: text('timezone_source').notNull().default('device')
 });
 
 export const reminderSchedules = sqliteTable('reminder_schedules', {

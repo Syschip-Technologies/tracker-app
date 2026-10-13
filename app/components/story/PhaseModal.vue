@@ -167,7 +167,7 @@ const resolvedCategoryColorKey = computed(() => (
 ));
 const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
-  return value || 'New Phase';
+  return value || 'New phase';
 });
 
 const mediaSignature = (items: StoryEventMediaItem[]) => (
@@ -219,12 +219,12 @@ const modalShellClass = computed(() => (
 ));
 const coreSurfaceClass = computed(() => (
   props.mode === 'draft'
-    ? 'flex h-[min(78dvh,36rem)] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    ? 'flex h-[min(78dvh,36rem)] flex-col overflow-hidden rounded-card bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
     : hasMediaRail.value
-      ? 'relative z-10 flex max-h-[78dvh] flex-col overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
-      : 'flex max-h-[78dvh] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+      ? 'relative z-10 flex max-h-[78dvh] flex-col overflow-hidden rounded-l-card rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+      : 'flex max-h-[78dvh] flex-col overflow-hidden rounded-card bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
-const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
+const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 
 const encodeFileId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
 const formKey = computed(() => (
@@ -1148,7 +1148,7 @@ watch(
   <StoryModalHost
     v-model:open="open"
     :embedded="embedded"
-    :title="isReadonlyExample ? 'Example Phase' : mode === 'create' ? 'New Phase' : 'Edit Phase'"
+    :title="isReadonlyExample ? 'Example phase' : mode === 'create' ? 'New phase' : 'Edit phase'"
     :description="isReadonlyExample ? 'View this example phase.' : mode === 'draft' ? 'Update this Life Setup proposal.' : 'Create or edit a story phase.'"
     :close="false"
     :content="modalContentOptions"
@@ -1174,8 +1174,8 @@ watch(
               <div class="relative shrink-0 overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
-                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Phase</p>
-                    <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
+                    <p class="text-eyebrow uppercase text-muted">Phase</p>
+                    <h3 class="truncate text-base font-semibold text-highlighted">{{ modalHeaderTitle }}</h3>
                   </div>
                   <div class="flex shrink-0 items-center gap-1">
                     <UTooltip v-if="mode === 'edit' && phase && !isReadonlyExample" :text="exportBlockedReason">
@@ -1206,7 +1206,7 @@ watch(
                   />
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div class="space-y-2" :data-story-invalid="titleInvalid || undefined">
-                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
+                      <label class="block text-eyebrow uppercase" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
                       <UInput
                         v-model="title"
                         :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
@@ -1221,7 +1221,7 @@ watch(
                     </div>
 
                     <div class="space-y-2">
-                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
+                      <label class="block text-eyebrow uppercase text-muted">Category</label>
                       <StoryCategoryPicker
                         v-model="categoryId"
                         :used-category-ids="usedCategoryIds"
@@ -1234,14 +1234,14 @@ watch(
 
                   <div class="space-y-4">
                     <div>
-                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :disabled="isReadonlyExample" :invalid="startDateInvalid" :max-date="todayKey()" />
+                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-eyebrow uppercase text-muted" required :disabled="isReadonlyExample" :invalid="startDateInvalid" :max-date="todayKey()" />
                     </div>
                     <div>
                       <StorySetupDateField
                         v-model="endDateInput"
                         label="End"
                         :required="!isOngoing"
-                        label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                        label-class="block text-eyebrow uppercase text-muted"
                         :disabled="isOngoing || isReadonlyExample"
                         :invalid="!isOngoing && (endDateInvalid || phaseEndStateInvalid)"
                         :max-date="todayKey()"
@@ -1266,7 +1266,7 @@ watch(
                   </div>
 
                   <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
+                    <label class="block text-eyebrow uppercase text-muted">Notes</label>
                     <UTextarea
                       v-model="description"
                       :rows="4"
@@ -1322,7 +1322,7 @@ watch(
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
-                  <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
+                  <AppButton v-if="mode !== 'edit'" tone="secondary" @click="handleClose">Cancel</AppButton>
                   <AppButton
                     :loading="Boolean(saving)"
                     :disabled="attachingMedia || Boolean(saving) || (mode !== 'draft' && !!phaseRuleEvaluation.blockingMessage)"

@@ -28,9 +28,9 @@ export default defineEventHandler(async (event) => {
     for (const plan of ['free', 'pro'] as const) {
       const limits = PLAN_LIMITS[plan];
       await db.run(sql`
-        INSERT OR IGNORE INTO billing_plan_limits (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
+        INSERT OR IGNORE INTO billing_plan_limits (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, created_at, updated_at)
         VALUES (${plan}, ${BILLING_POLICY_VERSION}, ${limits.maxActiveHabits}, ${limits.maxStoryItems},
-          ${limits.maxStorageBytes}, ${limits.maxAccountSchedules}, ${limits.maxHabitSchedules}, ${now}, ${now})
+          ${limits.maxStorageBytes}, ${now}, ${now})
       `);
     }
     await db.run(sql`

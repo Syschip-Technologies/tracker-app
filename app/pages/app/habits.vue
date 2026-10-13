@@ -52,7 +52,6 @@ const {
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit, open: openHabitsManager } = useHabitsManager();
 const archiving = useHabitArchiving();
-const { isDemoMode } = useDemoMode();
 const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
 const contextualReminderOffer = useContextualReminderOffer();
@@ -148,7 +147,6 @@ const loading = computed(() => {
   if (!habitsPageResolved.value && activeHabits.value.length === 0) return true;
   if (habitsApi.loading.value && activeHabits.value.length === 0) return true;
   if (!activeHabits.value.length) return false;
-  if (isDemoMode.value) return false;
   return !entriesReadyForView.value;
 });
 
@@ -1330,7 +1328,7 @@ watch(
   ] as const,
   async ([, , status]) => {
     const revision = ++mobileDateLoadRevision;
-    if (isDemoMode.value || status === 'pending') return;
+    if (status === 'pending') return;
     const requests = mobileDateEntryPreloadRequests.value.filter(request => (
       request.ids.some(id => !isRangeLoaded(id, { from: request.from, to: request.to }))
     ));
@@ -1432,7 +1430,6 @@ function sectionAccentClass(tone: HabitCardTone): string {
 watch(
   () => [entryPreloadRequests.value.map((request) => request.key).join('|'), habitsPageStatus.value] as const,
   async ([, status]) => {
-    if (isDemoMode.value) return;
     if (status === 'pending') return;
     const requests = entryPreloadRequests.value;
     if (!requests.length) return;
@@ -1445,7 +1442,7 @@ if (import.meta.client) {
   watch(
     [authBootstrapReady, hasAuthenticatedSession, () => habitsApi.hasLoaded.value, () => habitsPageStatus.value],
     async ([ready, authenticated, loaded, status]) => {
-      if (!ready || !authenticated || loaded || isDemoMode.value) return;
+      if (!ready || !authenticated || loaded) return;
       if (status === 'pending') return;
       try {
         await habitsApi.refresh({ force: true });
@@ -2060,7 +2057,7 @@ onBeforeUnmount(() => {
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
-          class="app-skeleton app-skeleton-card h-[19rem] w-full rounded-2xl"
+          class="app-skeleton app-skeleton-card h-[19rem] w-full rounded-card"
         />
       </div>
 
@@ -2069,15 +2066,15 @@ onBeforeUnmount(() => {
           <div class="flex justify-center pb-5">
             <UCard
               :ui="{
-                root: 'home-dashboard-card w-fit max-w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+                root: 'home-dashboard-card w-fit max-w-full overflow-hidden rounded-card border border-transparent ring-0 shadow-none',
                 body: 'px-3.5 py-3 sm:px-3 sm:py-3.5'
               }"
             >
               <div class="grid gap-x-1.5 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:grid-rows-[auto_auto]">
                 <div class="flex min-h-[4.85rem] items-center justify-center border-b border-[color:var(--habit-banner-divider)] px-1.5 text-center sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0">
                   <div class="mx-auto flex w-[4.7rem] flex-col items-center justify-center leading-4">
-                    <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Today's</span>
-                    <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Snapshot</span>
+                    <span class="block text-sm font-semibold uppercase tracking-eyebrow text-highlighted">Today's</span>
+                    <span class="block text-sm font-semibold uppercase tracking-eyebrow text-highlighted">Snapshot</span>
                   </div>
                 </div>
 
@@ -2091,10 +2088,10 @@ onBeforeUnmount(() => {
                     disabled
                   >
                     <div class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.25 py-1.5 px-1">
-                      <span class="flex whitespace-normal text-[10px] font-semibold uppercase leading-[1.28] tracking-[0.14em] text-muted">
+                      <span class="flex whitespace-normal text-eyebrow uppercase text-muted">
                         {{ section.title }}
                       </span>
-                      <span class="text-[1.05rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                      <span class="font-display text-base font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
                     </div>
                   </button>
                 </div>
@@ -2155,14 +2152,14 @@ onBeforeUnmount(() => {
 
         <UCard
           v-else
-          :ui="{ root: 'home-dashboard-card mx-auto w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
+          :ui="{ root: 'home-dashboard-card mx-auto w-full max-w-xl overflow-hidden rounded-card border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
         >
           <div class="flex flex-col items-center space-y-5 text-center">
             <div class="space-y-2">
-              <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
+              <h2 class="text-2xl font-semibold tracking-tight text-highlighted">
                 {{ archivedHabitCount ? 'All your habits are archived.' : 'Create your first habit.' }}
               </h2>
-              <p class="max-w-md text-sm leading-relaxed text-toned">
+              <p class="max-w-md text-sm leading-relaxed text-muted">
                 {{ archivedHabitCount ? 'Your history is safe. Restore a habit from Manage habits, or start a new one.' : 'Add one repeatable action to start tracking progress.' }}
               </p>
             </div>
@@ -2172,15 +2169,15 @@ onBeforeUnmount(() => {
               label="Manage habits"
               icon="i-lucide-list"
               size="lg"
-              class="w-fit shrink-0 px-5"
+              class="w-fit shrink-0"
               @click="openHabitsManager()"
             />
             <AppButton
-              label="Add Habit"
+              label="Add habit"
               icon="i-lucide-plus"
               size="lg"
               :tone="archivedHabitCount ? 'secondary' : 'primary'"
-              class="w-fit shrink-0 px-5"
+              class="w-fit shrink-0"
               @click="openCreate()"
             />
           </div>
@@ -2191,15 +2188,15 @@ onBeforeUnmount(() => {
         <div class="flex justify-center pb-5">
           <UCard
             :ui="{
-              root: 'home-dashboard-card w-fit max-w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+              root: 'home-dashboard-card w-fit max-w-full overflow-hidden rounded-card border border-transparent ring-0 shadow-none',
               body: 'px-3.5 py-3 sm:px-3 sm:py-3.5'
             }"
           >
             <div class="grid gap-x-1.5 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:grid-rows-[auto_auto]">
               <div class="flex min-h-[4.85rem] items-center justify-center border-b border-[color:var(--habit-banner-divider)] px-1.5 text-center sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0">
                 <div class="mx-auto flex w-[4.7rem] flex-col items-center justify-center leading-4">
-                  <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Today's</span>
-                  <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Snapshot</span>
+                  <span class="block text-sm font-semibold uppercase tracking-eyebrow text-highlighted">Today's</span>
+                  <span class="block text-sm font-semibold uppercase tracking-eyebrow text-highlighted">Snapshot</span>
                 </div>
               </div>
 
@@ -2217,10 +2214,10 @@ onBeforeUnmount(() => {
                   @click="scrollToSection(section.key)"
                 >
                   <div class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.25 py-1.5 px-1">
-                    <span class="flex whitespace-normal text-[10px] font-semibold uppercase leading-[1.28] tracking-[0.14em] text-muted">
+                    <span class="flex whitespace-normal text-eyebrow uppercase text-muted">
                       {{ section.title }}
                     </span>
-                    <span class="text-[1.05rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                    <span class="font-display text-base font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
                   </div>
                 </button>
               </div>

@@ -133,7 +133,7 @@ watch(
       :src="src"
       alt=""
       draggable="false"
-      class="absolute inset-0 block h-full w-full max-w-none rounded-[10px] object-cover transition-opacity duration-150"
+      class="absolute inset-0 block h-full w-full max-w-none rounded-card object-cover transition-opacity duration-150"
       :class="previewActive ? 'opacity-0' : 'opacity-100'"
       loading="lazy"
       decoding="async"
@@ -141,7 +141,7 @@ watch(
     <video
       v-if="isVideo && videoPreviewSrc"
       ref="videoEl"
-      class="absolute inset-0 block h-full w-full max-w-none rounded-[10px] object-cover opacity-0 transition-opacity duration-150"
+      class="absolute inset-0 block h-full w-full max-w-none rounded-card object-cover opacity-0 transition-opacity duration-150"
       :class="previewActive ? 'opacity-100' : 'opacity-0'"
       :poster="src"
       muted
@@ -166,7 +166,7 @@ watch(
     </span>
     <span
       v-if="isVideo && durationLabel"
-      class="pointer-events-none absolute bottom-1.5 left-1.5 rounded-full bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white opacity-90 backdrop-blur-sm transition-opacity duration-150"
+      class="pointer-events-none absolute bottom-1.5 left-1.5 rounded-full bg-black/65 px-1.5 py-0.5 font-display text-micro font-semibold leading-none text-white opacity-90 backdrop-blur-sm transition-opacity duration-150"
       :class="previewActive ? 'opacity-0' : 'opacity-90'"
     >
       {{ durationLabel }}

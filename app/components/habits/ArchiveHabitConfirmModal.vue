@@ -17,7 +17,7 @@ const description = 'Reminders pause. Your history stays and you can restore thi
   <UModal
     v-else :open="open" :title="title"
     :dismissible="!loading"
-    :ui="{ overlay: 'z-[80]', content: 'z-[85] w-[calc(100vw-2rem)] max-w-md', header: 'p-5 pb-3', body: 'px-5 py-0', footer: 'p-5 pt-4' }"
+    :ui="{ overlay: 'z-[80]', content: 'z-[85] w-[calc(100vw-2rem)] max-w-sm' }"
     @update:open="(value) => { if (!value) emit('close'); }"
   >
     <template #header>
@@ -36,8 +36,8 @@ const description = 'Reminders pause. Your history stays and you can restore thi
     </template>
     <template #footer>
       <div class="flex w-full flex-wrap justify-end gap-2">
-        <UButton color="neutral" variant="outline" :disabled="loading" @click="emit('close')">Cancel</UButton>
-        <UButton color="primary" :loading="loading" :disabled="!habit || loading" @click="emit('confirm')">Archive habit</UButton>
+        <AppButton tone="secondary" :disabled="loading" @click="emit('close')">Cancel</AppButton>
+        <AppButton icon="i-lucide-archive" :loading="loading" :disabled="!habit || loading" @click="emit('confirm')">Archive habit</AppButton>
       </div>
     </template>
   </UModal>

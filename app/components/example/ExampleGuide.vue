@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Web first-use guide (mirrors MobileExampleGuide): concise title/subtext left; right action column with a centered three-quarter-height divider, sized by its widest action; equal action widths; a lone action is not stretched. Create action above a compact Hide; Hide alone when the preview already offers exploration.
+  Placement/reveal belongs to callers (StoryCanvas attaches it above the card, habits.vue, JournalCard). Opened read-only example modals use ExampleReadonlyNotice instead.
+-->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
   label: string;
@@ -35,7 +40,7 @@ const placementClass = computed(() => {
   >
     <div class="flex min-w-0 flex-col justify-center px-4 py-3">
       <p class="font-semibold leading-snug text-default" :class="props.prominent ? 'text-sm' : 'text-[13px]'">{{ props.label }}</p>
-      <p v-if="props.description" class="mt-0.5 leading-snug text-toned" :class="props.prominent ? 'text-[13px]' : 'text-xs'">{{ props.description }}</p>
+      <p v-if="props.description" class="mt-0.5 leading-snug text-muted" :class="props.prominent ? 'text-[13px]' : 'text-xs'">{{ props.description }}</p>
     </div>
 
     <div class="relative flex flex-col items-stretch justify-center gap-[0.5625rem] px-[0.5625rem] py-3">

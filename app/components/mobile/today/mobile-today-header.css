@@ -31,14 +31,14 @@
 .mobile-today-date-block > span {
   overflow: hidden;
   font-size: 16px;
-  font-weight: 750;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .mobile-today-date-block time {
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.2;
   color: var(--mobile-ledger-header-muted);
   white-space: nowrap;
@@ -48,6 +48,14 @@
   flex-direction: row;
   align-items: baseline;
   gap: 0;
+}
+
+/* With room for one line, the weekday takes the shared root-title scale
+   (.mobile-root-title); the stacked two-line layout stays compact. */
+.mobile-today-date-block[data-layout="inline"] > span {
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: -0.025em;
 }
 
 .mobile-today-date-block[data-layout="inline"] > span::after {
@@ -94,7 +102,7 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--mobile-phase-color) 15%, var(--mobile-ledger-header));
   font-size: 10px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.15;
   color: var(--mobile-ledger-header-text);
 }

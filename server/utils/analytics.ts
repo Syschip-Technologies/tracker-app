@@ -124,18 +124,6 @@ export async function setServerAnalyticsUserProperties(
   return false
 }
 
-export async function hasDayEntry(userId: string, dateKey: string) {
-  const db = getDb()
-  const existingDay = await db
-    .select({ date: days.date })
-    .from(days)
-    .where(and(eq(days.userId, userId), eq(days.date, dateKey)))
-    .limit(1)
-    .get()
-
-  return Boolean(existingDay?.date)
-}
-
 export async function countJournalEntries(userId: string) {
   const db = getDb()
   const row = await db
@@ -210,7 +198,8 @@ export async function getAnalyticsUserProperties(userId: string): Promise<Analyt
   }
 }
 
+// The server person-property sink is not wired yet (setServerAnalyticsUserProperties
+// always declines), so the property counts are not queried on every mutation until it is.
 export async function syncAnalyticsUserProperties(userId: string) {
-  const properties = await getAnalyticsUserProperties(userId)
-  return setServerAnalyticsUserProperties(userId, properties)
+  return setServerAnalyticsUserProperties(userId, null)
 }

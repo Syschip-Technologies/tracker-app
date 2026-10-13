@@ -39,7 +39,7 @@ let layoutUnmounted = false;
 const finishOptionsLaunch = async () => {
   const prepare = prepareOptionsLauncher;
   prepareOptionsLauncher = null;
-  await prepare?.();
+  try { await prepare?.(); } catch { /* opening Settings must not depend on the launcher's exit */ }
   if (layoutUnmounted) return;
   optionsLaunchPending.value = false;
   await nextTick();
@@ -76,10 +76,28 @@ const onAccountDataAfterLeave = () => {
   if (returnToOptions) onOpenOptionsModal();
 };
 
+const route = useRoute();
+const router = useRouter();
+const billing = useBilling();
+const settingsSectionCookie = useCookie<string>('tracker-settings-last-section', { sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 });
+
 onMounted(() => {
   if (!import.meta.client) return;
   window.addEventListener('open-options-modal', onOpenOptionsModal);
+  if (route.query.checkout === 'return' && !useMobileShell.value) {
+    // Back from Cashfree's hosted checkout: show Settings → Plan while the server confirms payment.
+    void router.replace({ query: { ...route.query, checkout: undefined } });
+    settingsSectionCookie.value = 'billing';
+    onOpenOptionsModal();
+    void billing.confirmWebReturn();
+  }
   window.addEventListener('habits:add-habit', onHabitsAddHabit);
+  // Fetch the Settings chunk once the page is idle, so the first open is not a network round trip.
+  if (!useMobileShell.value) {
+    const preload = () => { void import('~/components/app/OptionsModal.vue').catch(() => undefined); };
+    if ('requestIdleCallback' in window) window.requestIdleCallback(preload, { timeout: 4000 });
+    else setTimeout(preload, 2000);
+  }
 });
 
 onBeforeUnmount(() => {

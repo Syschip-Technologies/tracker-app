@@ -2,9 +2,8 @@
 defineProps<{ mobile?: boolean }>()
 const consent = useAnalyticsConsent()
 const checked = computed(() => (consent.pendingChoice.value ?? consent.state.value) === 'allowed')
-const detail = computed(() => consent.pendingChoice.value
-  ? 'Waiting to sync. Analytics remains off until confirmed.'
-  : consent.loading.value
+// A choice still syncing shows as chosen; analytics stays off until the account confirms it.
+const detail = computed(() => consent.loading.value && !consent.pendingChoice.value
   ? 'Checking your account preference…'
   : checked.value ? 'Anonymous usage data is enabled.' : 'Optional analytics is off.')
 const update = (value: boolean) => { void consent.setAccountConsent(value ? 'allowed' : 'denied') }
@@ -21,7 +20,7 @@ const update = (value: boolean) => { void consent.setAccountConsent(value ? 'all
     </MobileSettingsControlRow>
     <UAlert v-if="consent.error.value" color="error" variant="soft" :title="consent.error.value" class="m-3">
       <template v-if="consent.denialPending.value" #actions>
-        <UButton color="error" variant="outline" size="xs" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
+        <UButton color="neutral" variant="outline" size="sm" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
       </template>
     </UAlert>
   </div>
@@ -40,7 +39,7 @@ const update = (value: boolean) => { void consent.setAccountConsent(value ? 'all
     <p v-if="consent.pendingChoice.value" class="text-xs text-muted">{{ detail }}</p>
     <UAlert v-if="consent.error.value" color="error" variant="soft" :title="consent.error.value">
       <template v-if="consent.denialPending.value" #actions>
-        <UButton color="error" variant="outline" size="xs" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
+        <UButton color="neutral" variant="outline" size="sm" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
       </template>
     </UAlert>
   </div>

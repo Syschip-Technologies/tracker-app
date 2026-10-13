@@ -163,14 +163,14 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
   const families: Array<[string, RegExp]> = [
     ['account', /^account\//], ['analytics', /^analytics\//], ['app-data', /^app-data\//], ['auth', /^auth\//],
     ['billing-webhooks', /^billing\/webhooks\//], ['billing', /^billing\/(?!webhooks\/)/], ['bridge', /^bridge\//], ['day', /^day\//],
-    ['demo', /^demo\//], ['dev', /^dev\//], ['habits', /^habits\//], ['home', /^home\//],
-    ['internal-account', /^internal\/account-data\//], ['internal-billing', /^internal\/billing\//], ['journal', /^journal\//],
+    ['dev', /^dev\//], ['habits', /^habits\//], ['home', /^home\//],
+    ['internal-account', /^internal\/account-data\//], ['internal-billing', /^internal\/billing\//], ['internal-email', /^internal\/email\//], ['journal', /^journal\//],
     ['qr-media', /^media\/upload-session\/\[token\]\//], ['media', /^media\/(?!upload-session\/\[token\]\/)/], ['native', /^native\//],
     ['notifications', /^notifications\//], ['preferences', /^preferences\//], ['reminders', /^reminders\//],
     ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 143)
+  assert.equal(routes.length, 150)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
@@ -180,8 +180,10 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     'cached.get.ts', 'messages/index.get.ts', 'messages/index.post.ts',
     'redirects/index.get.ts', 'redirects/index.put.ts',
     'reviews/weekly/index.get.ts', 'reviews/weekly/summary.get.ts',
-    'reviews/weekly/reflection.put.ts', 'reviews/weekly/history-seen.post.ts'
+    'reviews/weekly/reflection.put.ts', 'reviews/weekly/history-seen.post.ts',
+    'demo/start.post.ts', 'demo/session.get.ts', 'demo/exit.post.ts'
   ]) assert.equal(routes.includes(removed), false)
+  assert.equal(existsSync(resolve(projectRoot, 'server/utils/demo.ts')), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/middleware/redirects.ts')), false)
   for (const route of routes.filter(route => route.startsWith('dev/'))) {
     assert.match(readFileSync(resolve(apiRoot, route), 'utf8'), /assertDevApiRoute\(event\)/)
@@ -189,7 +191,7 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
   const nuxtConfig = readFileSync(resolve(projectRoot, 'nuxt.config.ts'), 'utf8')
   assert.match(nuxtConfig, /'\/api\/dev\/\*\*':[\s\S]*?methods:\s*\['GET', 'POST', 'PUT'\]/)
   assert.match(readFileSync(resolve(projectRoot, 'app/pages/sentry-example-page.vue'), 'utf8'), /middleware:\s*\[\s*['"]dev-only['"]\s*\]/)
-  for (const configName of ['sentry.client.config.ts', 'sentry.server.config.ts']) {
+  for (const configName of ['sentry.client.config.ts', 'server/plugins/sentry-cloudflare.ts']) {
     const source = readFileSync(resolve(projectRoot, configName), 'utf8')
     assert.match(source, /sendClientReports:\s*false/)
     assert.match(source, /enableLogs:\s*false/)
@@ -348,7 +350,8 @@ test('burst limiter uses opaque trusted keys and fails safe only for protected h
     const source = readFileSync(resolve(projectRoot, configName), 'utf8')
     for (const [binding, limit] of [
       ['RATE_LIMIT_PUBLIC', 12], ['RATE_LIMIT_AI', 20], ['RATE_LIMIT_ACCOUNT', 12],
-      ['RATE_LIMIT_UPLOAD', 600], ['RATE_LIMIT_QR_INVALID', 30], ['RATE_LIMIT_SENTRY', 60]
+      ['RATE_LIMIT_UPLOAD', 600], ['RATE_LIMIT_QR_INVALID', 30], ['RATE_LIMIT_SENTRY', 60],
+      ['RATE_LIMIT_SEARCH', 120]
     ] as const) {
       assert.match(source, new RegExp(`"name"\\s*:\\s*"${binding}"[\\s\\S]{0,180}"limit"\\s*:\\s*${limit}[\\s\\S]{0,80}"period"\\s*:\\s*60`))
     }

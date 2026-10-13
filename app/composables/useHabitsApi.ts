@@ -86,7 +86,6 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
     (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = p;
   };
 
-  const { isDemoMode } = useDemoMode();
   const { weekStartsOn } = useUserPreferences();
   const habitEntries = useHabitEntries();
   const chartCache = useHabitChartCache();
@@ -106,7 +105,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
   });
 
   const readPersisted = (uid: string | null): HabitsSnapshot | null => {
-    if (!isClient || isDemoMode.value) return null;
+    if (!isClient) return null;
     if (!uid) return null;
 
     const snapshot = readJsonFromStorage<HabitsSnapshot>('session', storageKey(uid));
@@ -136,7 +135,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
   };
 
   const persist = () => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
     const didPersist = writeJsonToStorage('session', storageKey(uid), {
@@ -166,7 +165,7 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
     hasLoaded.value = false;
     lastFetchedAt.value = null;
     hydratedForUid.value = null;
-    if (isClient && !isDemoMode.value) {
+    if (isClient) {
       const uid = uidOverride ?? authUserId.value ?? lastAuthUid.value;
       try {
         if (uid) {
@@ -201,14 +200,14 @@ export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } 
   };
 
   const markEntryPreloadWarmForNewHabit = (habit: Habit) => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     const requests = buildHabitEntryPreloadRequests([habit], localTodayKey(), weekStartsOn.value);
     if (!requests.length) return;
     habitEntries.setEntries({ [habit.id]: [] }, { requests });
   };
 
   const hydrateFromStorage = (uid: string) => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     if (hydratedForUid.value === uid) return;
     hydratedForUid.value = uid;
     const cached = readPersisted(uid);

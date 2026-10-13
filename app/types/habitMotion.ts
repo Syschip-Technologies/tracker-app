@@ -1,3 +1,10 @@
+/**
+ * Invariants:
+ * Constants and types for habit resolution motion. A successful log drives one calm sequence on existing progress UI: fill, brief semantic outline, then section movement; no completion badge.
+ * Motions are created only on mutation (never mount, refresh or history navigation); the monotonic token is the outline :key and is checked on finish so stale runs are ignored. Fill is held until queued saves and dialog/sheet exits settle (useHabitResolutionSaveGate).
+ * Outline (HabitResolutionOutline.vue) follows the full rounded perimeter and finishes from the real animationend; web outline 600ms, mobile 900ms with quicker fills. Mobile Today section movement finishes by timer.
+ * Web keeps the full sequence under reduced motion; mobile shows the final state without spatial effects.
+ */
 export type HabitResolutionOutcome = 'completed' | 'behind' | 'progress'
 
 export type HabitResolutionTone = 'success' | 'warning' | 'error' | 'neutral'

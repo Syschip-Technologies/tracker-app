@@ -363,7 +363,7 @@ const sectionCountClass = (section: { key: SectionKey | 'all'; count: number }) 
           ? 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]'
           : 'border border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
   return [
-    'flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity backdrop-blur-[2px]',
+    'flex h-full p-2 aspect-square font-display text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity backdrop-blur-[2px]',
     toneClass
   ].join(' ');
 };
@@ -377,7 +377,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   <UCard
     :style="habitsCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-card border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6',
     }"
   >
@@ -388,7 +388,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         aria-label="Open Habits"
       >
         <UIcon :name="appIcons.habits" class="size-4 mr-1" />
-        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Habits</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-eyebrow text-default">Habits</h2>
       </NuxtLink>
     </template>
 
@@ -396,16 +396,15 @@ const habitsCardStyle = computed<CSSProperties>(() => {
       <div class="rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4">
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0 flex-1 space-y-1">
-            <div class="text-[0.94rem] font-semibold leading-snug text-default">No habits added yet</div>
-            <p class="text-sm leading-relaxed text-toned">Add a habit to start tracking today.</p>
+            <div class="text-sm font-semibold leading-snug text-default">No habits added yet</div>
+            <p class="text-sm leading-relaxed text-muted">Add a habit to start tracking today.</p>
           </div>
           <div class="flex shrink-0 items-center gap-3">
             <AppButton
-              size="md"
-              class="h-10 px-4"
+              icon="i-lucide-plus"
               @click="emit('addHabit')"
             >
-              Add Habit
+              Add habit
             </AppButton>
             <button
               type="button"
@@ -446,7 +445,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
             <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
           </span>
 
-          <span class="text-xs font-semibold uppercase tracking-[0.12em]" :class="section.renderCount === 0 ? 'text-muted' : 'text-default'">
+          <span class="text-xs font-semibold uppercase tracking-eyebrow" :class="section.renderCount === 0 ? 'text-muted' : 'text-default'">
             {{ section.label }}
           </span>
 
@@ -465,7 +464,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative isolate min-w-[15rem] overflow-hidden rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)] hover:shadow-md dark:shadow-lg dark:shadow-black/20 dark:hover:shadow-xl dark:hover:shadow-black/30"
+	                class="group relative isolate min-w-[15rem] overflow-hidden rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)] hover:shadow-md dark:shadow-lg dark:shadow-black/20 dark:hover:shadow-xl dark:hover:shadow-black/30"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
@@ -485,7 +484,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 		                    <div class="flex min-w-0 flex-1 items-start">
                           <div class="line-clamp-2 min-w-0 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
                         </div>
-	                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
+	                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-micro font-medium uppercase tracking-eyebrow text-muted">
 	                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
 	                      <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
                     </div>
@@ -503,7 +502,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                     </div>
 
                     <div
-                      class="min-w-[3.1rem] shrink-0 text-right text-[11px] font-semibold leading-tight"
+                      class="min-w-[3.1rem] shrink-0 text-right font-display text-caption font-semibold leading-tight"
                       :class="progressLabelClass(item)"
                     >
                       {{ item.progressLabel }}

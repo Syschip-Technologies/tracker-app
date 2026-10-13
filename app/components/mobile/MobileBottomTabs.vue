@@ -27,7 +27,7 @@ const isActive = (tab: MobileTabItem) => props.activeKey === tab.key
 
 const tabDestination = (tab: MobileTabItem) => {
   if (!tab.to) return undefined
-  const isRouteScopedPreview = route.path === '/app/mobile-shell-preview' || route.query.mobileShell === '1'
+  const isRouteScopedPreview = route.query.mobileShell === '1'
   return isRouteScopedPreview ? { path: tab.to, query: { mobileShell: '1' } } : tab.to
 }
 

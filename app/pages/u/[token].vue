@@ -283,7 +283,7 @@ const uploadPillClass = computed(() => {
 });
 
 const uploadPillIcon = computed(() => {
-  if (processingUpload.value) return 'i-lucide-loader-2';
+  if (processingUpload.value) return 'i-lucide-loader-circle';
   if (bannerTone.value === 'error') return 'i-lucide-alert-circle';
   if (bannerTone.value === 'success') return 'i-lucide-check-circle';
   if (bannerTone.value === 'warning') return 'i-lucide-alert-triangle';
@@ -999,7 +999,7 @@ onBeforeUnmount(() => {
       <div class="mt-5">
         <div v-if="sessionPending" class="text-sm text-muted">Validating link…</div>
 
-        <div v-else-if="sessionError" class="rounded-lg border border-error/35 bg-error/10 p-4" role="alert">
+        <div v-else-if="sessionError" class="rounded-card border border-error/35 bg-error/10 p-4" role="alert">
           <div class="flex items-start gap-3">
             <UIcon name="i-lucide-link-2-off" class="mt-0.5 size-5 shrink-0 text-error" aria-hidden="true" />
             <div class="min-w-0">
@@ -1009,7 +1009,7 @@ onBeforeUnmount(() => {
                 v-if="sessionFailure.retryable"
                 class="mt-3 min-h-11 justify-center"
                 color="neutral"
-                variant="subtle"
+                variant="outline"
                 icon="i-lucide-rotate-cw"
                 @click="retrySessionLink"
               >
@@ -1020,12 +1020,12 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-else class="space-y-4">
-          <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 text-center">
+          <div class="rounded-card border border-default bg-muted/10 p-3 space-y-3 text-center">
             <div v-if="isJournalSession" class="space-y-1">
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Journal entry</div>
+              <div class="text-xs font-semibold uppercase tracking-eyebrow text-muted">Journal entry</div>
             </div>
             <div v-else class="space-y-1">
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ storyDestinationKind }}</div>
+              <div class="text-xs font-semibold uppercase tracking-eyebrow text-muted">{{ storyDestinationKind }}</div>
               <div v-if="storyDestinationTitle" class="text-sm font-medium text-default">{{ storyDestinationTitle }}</div>
             </div>
 
@@ -1063,7 +1063,7 @@ onBeforeUnmount(() => {
 
           <div
             v-if="showUploadPill"
-            class="rounded-lg border p-4 text-sm text-default transition-colors"
+            class="rounded-card border p-4 text-sm text-default transition-colors"
             :class="uploadPillClass"
           >
             <MediaUploadProgress
@@ -1144,7 +1144,7 @@ onBeforeUnmount(() => {
             <div
               v-for="u in uploads"
               :key="u.id"
-              class="p-3 rounded-lg border transition-colors"
+              class="p-3 rounded-card border transition-colors"
               :class="u.status === 'preparing' || u.status === 'uploading' ? 'border-primary/35 bg-primary/5' : 'border-default'"
             >
               <div class="flex items-start justify-between gap-3">
@@ -1172,17 +1172,17 @@ onBeforeUnmount(() => {
                   <UIcon
                     v-else-if="u.status === 'done'"
                     name="i-lucide-check-circle"
-                    class="h-4 w-4 text-green-600 dark:text-green-400"
+                    class="size-4 text-success"
                   />
                   <UIcon
                     v-else-if="u.status === 'failed'"
                     name="i-lucide-alert-circle"
-                    class="h-4 w-4 text-red-500"
+                    class="size-4 text-error"
                   />
                 </div>
               </div>
 
-              <div v-if="u.error" class="mt-2 text-xs text-red-500 whitespace-pre-wrap">{{ u.error }}</div>
+              <div v-if="u.error" class="mt-2 text-xs text-error whitespace-pre-wrap">{{ u.error }}</div>
             </div>
           </div>
         </div>

@@ -97,57 +97,55 @@ watch(open, isOpen => {
 
 <template>
   <section v-if="open" class="fixed inset-0 z-[90] flex min-h-dvh w-full min-w-0 max-w-none flex-col bg-[color:var(--mobile-ledger-page)] pb-[var(--native-safe-area-bottom)] text-[color:var(--mobile-ledger-text)]">
-    <header class="mobile-secondary-header mobile-secondary-header-inner grid w-full min-w-0 max-w-none grid-cols-[28px_minmax(0,1fr)] items-center gap-x-5">
-      <UButton
-        icon="i-lucide-arrow-left"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        class="mobile-icon-button shrink-0"
-        :ui="{ leadingIcon: 'size-[18px]' }"
-        aria-label="Back to My Story"
-        @click="open = false"
-      />
-      <div class="flex min-h-[38px] w-full min-w-0 max-w-none flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
-        <UIcon v-if="!query" name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
-        <input
-          ref="searchInput"
-          v-model="query"
-          type="text"
-          autocomplete="off"
-          class="min-w-0 flex-1 appearance-none bg-transparent text-[15px] font-medium outline-none placeholder:text-[color:var(--mobile-ledger-faint)]"
-          placeholder="Search memories and phases"
-        />
+    <MobileFullscreenHeader title="Search My Story" layout="title-leading">
+      <template #leading>
         <UButton
-          v-if="query"
-          icon="i-lucide-circle-x"
-          size="xs"
+          icon="i-lucide-chevron-left"
           color="neutral"
-          variant="ghost"
-          class="size-7 shrink-0 rounded-full text-[color:var(--mobile-ledger-muted)]"
-          aria-label="Clear search"
-          @click="query = ''"
+          variant="soft"
+          square
+          class="mobile-icon-button directional-chevron-button shrink-0"
+          aria-label="Back to My Story"
+          @click="open = false"
         />
-      </div>
-    </header>
+      </template>
+      <template #title>
+        <div class="flex min-h-[38px] w-full min-w-0 max-w-none flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
+          <UIcon v-if="!query" name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
+          <input
+            ref="searchInput"
+            v-model="query"
+            type="text"
+            autocomplete="off"
+            class="min-w-0 flex-1 appearance-none bg-transparent text-base font-medium outline-none placeholder:text-[color:var(--mobile-ledger-faint)]"
+            placeholder="Search memories and phases"
+            aria-label="Search memories and phases"
+          >
+          <UButton
+            v-if="query"
+            icon="i-lucide-circle-x"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="relative size-7 shrink-0 rounded-full text-[color:var(--mobile-ledger-muted)] before:absolute before:-inset-2"
+            aria-label="Clear search"
+            @click="query = ''"
+          />
+        </div>
+      </template>
+    </MobileFullscreenHeader>
 
     <div class="relative min-h-0 w-full min-w-0 max-w-none flex-1">
       <div class="h-full min-h-0 overscroll-contain overflow-y-auto px-[var(--mobile-page-x)] py-4">
-        <div v-if="!normalizedQuery" class="flex min-h-[45vh] flex-col items-center justify-center text-center">
-          <div class="flex size-12 items-center justify-center rounded-2xl bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)]">
-            <UIcon name="i-lucide-search" class="size-5" />
-          </div>
-          <p class="mt-3 text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Find part of your story</p>
-          <p class="mt-1 max-w-56 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">Search titles and descriptions across memories and phases.</p>
-        </div>
+        <MobileEmptyState v-if="!normalizedQuery" icon="i-lucide-search" title="Find part of your story" description="Search titles and descriptions across memories and phases." />
 
         <MobileEmptyState v-else-if="!results.length" icon="i-lucide-search-x" title="No matches" description="Try another word or phrase." />
 
         <div v-else class="w-full min-w-0 max-w-none">
-          <p class="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-muted)]">
+          <p class="mobile-section-label px-1">
             {{ results.length }} {{ results.length === 1 ? 'result' : 'results' }}
           </p>
-          <div class="w-full min-w-0 max-w-none overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+          <div class="w-full min-w-0 max-w-none overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
             <button
               v-for="result in results"
               :key="`${result.kind}:${result.item.id}`"
@@ -156,12 +154,12 @@ watch(open, isOpen => {
               @click="selectResult(result)"
             >
               <div class="flex min-w-0 items-center gap-2 leading-none">
-                <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ dateFor(result) }}</time>
-                <span class="text-[10px] text-[color:var(--mobile-ledger-divider)]">|</span>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[color:var(--mobile-ledger-muted)]">{{ result.kind === 'memory' ? 'Memory' : 'Phase' }}</span>
+                <time class="font-display text-micro font-extrabold uppercase tracking-wide text-primary">{{ dateFor(result) }}</time>
+                <span class="text-micro text-[color:var(--mobile-ledger-divider)]" aria-hidden="true">|</span>
+                <span class="text-micro font-bold uppercase tracking-wider text-[color:var(--mobile-ledger-muted)]">{{ result.kind === 'memory' ? 'Memory' : 'Phase' }}</span>
                 <template v-if="categoryFor(result.item)">
-                  <span class="text-[10px] text-[color:var(--mobile-ledger-divider)]">|</span>
-                  <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-[color:var(--mobile-ledger-muted)]">
+                  <span class="text-micro text-[color:var(--mobile-ledger-divider)]" aria-hidden="true">|</span>
+                  <span class="inline-flex items-center gap-1.5 text-caption font-medium text-[color:var(--mobile-ledger-muted)]">
                     <span class="size-1.5 shrink-0 rounded-full" :style="{ backgroundColor: colorFor(result.item) }" />
                     {{ categoryFor(result.item)?.label }}
                   </span>
@@ -175,14 +173,14 @@ watch(open, isOpen => {
                 </span>
               </div>
 
-              <h3 class="mt-1 text-pretty font-display text-[15px] font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">
+              <h3 class="mt-1 text-pretty text-[15px] font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">
                 <template v-for="(segment, index) in highlightText(result.item.title, normalizedQuery)" :key="index">
                   <mark v-if="segment.match" class="rounded bg-primary/15 px-0.5 text-inherit">{{ segment.text }}</mark>
                   <template v-else>{{ segment.text }}</template>
                 </template>
               </h3>
 
-              <p v-if="result.item.description" class="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-[color:var(--mobile-ledger-text)]">
+              <p v-if="result.item.description" class="mt-1 line-clamp-2 text-sm leading-[1.45] text-[color:var(--mobile-ledger-text)]">
                 <template v-for="(segment, index) in highlightText(result.item.description, normalizedQuery)" :key="index">
                   <mark v-if="segment.match" class="rounded bg-primary/15 px-0.5 text-inherit">{{ segment.text }}</mark>
                   <template v-else>{{ segment.text }}</template>

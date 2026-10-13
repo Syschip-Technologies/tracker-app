@@ -58,7 +58,7 @@ function harness(available = true) {
   const slice = (start: string, end: string) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)))
   const bodies = slice('  const mergePendingPatch =', '  const applyFonts =')
     + slice('  const performPreferencePush =', '  const persistDetectedStoryTimeZone =')
-    + slice('  const persistNow =', '  if (shouldAttachSideEffects) {')
+    + slice('  const persistNow =', '\n  return {')
     + '\nreturn { persistNow, pushPreferences };'
   const compiled = ts.transpileModule(bodies.replaceAll('import.meta.client', 'true'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022 }

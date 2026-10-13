@@ -45,7 +45,6 @@ const emit = defineEmits<{
 // Auth-related
 const user = useSupabaseUser();
 const { signOut, signingOut } = useSignOut();
-const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
 
 type SectionId = OptionsSectionId;
 const navGroups = OPTIONS_NAV_GROUPS;
@@ -124,9 +123,7 @@ const {
   setJournalCardTintStatusSeriesId,
   journalStatusSeries,
   setNeutralPalette,
-  refresh: refreshPreferences,
-  pendingSync: preferencesPendingSync,
-  saving: preferencesSaving
+  refresh: refreshPreferences
 } = useUserPreferences();
 const statusSettings = useJournalStatusSettings();
 const { commit: commitSetting, persist: persistSetting } = useSettingsPersistence();
@@ -551,11 +548,7 @@ const open = computed({
 const handleSignOut = async () => {
   await persistSetting();
   handleClose(true);
-  if (isDemoMode.value) {
-    await exitDemo();
-  } else {
-    await signOut();
-  }
+  await signOut();
 };
 
 const openAccountData = (view: AccountDataView) => {
@@ -615,7 +608,7 @@ const openAccountData = (view: AccountDataView) => {
               :key="group.label"
               :class="groupIndex > 0 ? 'pt-6' : 'pt-2'"
             >
-              <div class="px-3 pb-2.5 text-xs font-semibold uppercase tracking-widest text-muted">
+              <div class="px-3 pb-2.5 text-eyebrow uppercase text-muted">
                 {{ group.label }}
               </div>
               <div class="space-y-1">
@@ -625,7 +618,7 @@ const openAccountData = (view: AccountDataView) => {
                   type="button"
                   :aria-pressed="activeSection === item.id"
                   :class="[
-                    'flex w-full items-center gap-2.5 rounded-lg px-4 py-2 text-left text-xs font-semibold uppercase tracking-widest transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 whitespace-nowrap',
+                    'flex w-full items-center gap-2.5 rounded-lg px-4 py-2 text-left text-xs font-semibold uppercase tracking-eyebrow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 whitespace-nowrap',
                     activeSection === item.id
                       ? 'bg-muted text-default font-medium'
                       : 'text-muted hover:bg-muted/60 hover:text-default'
@@ -644,7 +637,6 @@ const openAccountData = (view: AccountDataView) => {
             class="flex-1 h-full overflow-y-auto px-6 pb-6 pt-2 sm:px-8 sm:pb-8 sm:pt-3 min-h-0"
             :class="{ 'options-page-content': props.pageMode }"
           >
-            <SettingsSyncStatus :pending="preferencesPendingSync && !preferencesSaving" />
             <!-- Appearance Section -->
             <div v-if="activeSection === 'appearance'" class="max-w-2xl">
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
@@ -833,7 +825,7 @@ const openAccountData = (view: AccountDataView) => {
                     <div
                       v-for="(series, seriesIndex) in displayedJournalStatusSeries"
                       :key="series.id"
-                      class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
+                      class="overflow-hidden rounded-card border border-default/70 bg-default/40"
                       @dragover.prevent
                       @drop.prevent="dropStatusGroup(seriesIndex)"
                     >
@@ -923,7 +915,7 @@ const openAccountData = (view: AccountDataView) => {
                                     color="error"
                                     variant="ghost"
                                     size="xs"
-                                    icon="i-lucide-x"
+                                    icon="i-lucide-trash-2"
                                     aria-label="Delete option"
                                     :disabled="statusGroupDraft.options.length <= 2"
                                     @click="deleteDraftStatusOption(series.id, option.id)"
@@ -1192,7 +1184,7 @@ const openAccountData = (view: AccountDataView) => {
                     </div>
 
                     <div v-if="isConfirmingStoryDob" class="space-y-2">
-                      <div class="rounded-lg bg-muted/40 p-3 text-xs text-muted border border-default/60">
+                      <div class="rounded-card bg-muted/40 p-3 text-xs text-muted border border-default/60">
                         This will re-anchor the life-weeks grid and age calculations. Existing story events and phases are not deleted.
                       </div>
                       <div class="flex items-center gap-2">
@@ -1239,12 +1231,12 @@ const openAccountData = (view: AccountDataView) => {
                 </div>
               </div>
 
-              <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+              <div v-if="user" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Email</label>
                 <div class="text-sm font-medium text-highlighted">{{ user.email }}</div>
               </div>
 
-              <div v-if="!isDemoMode" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
                 <label class="text-sm font-medium text-highlighted">Time zone</label>
                 <ReminderTimeZoneControl />
               </div>
@@ -1260,17 +1252,17 @@ const openAccountData = (view: AccountDataView) => {
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-                <label class="text-sm font-medium text-highlighted">{{ isDemoMode ? 'Exit demo' : 'Sign out' }}</label>
+                <label class="text-sm font-medium text-highlighted">Sign out</label>
                 <div class="flex justify-start">
                   <AppButton
-                    :tone="isDemoMode ? 'primary' : 'danger'"
+                    tone="danger"
                     size="sm"
-                    :loading="isDemoMode ? exitingDemo : signingOut"
+                    :loading="signingOut"
                     loading-icon="i-lucide-circle-dashed"
                     icon="i-lucide-log-out"
                     @click="handleSignOut"
                   >
-                    {{ isDemoMode ? 'Exit demo' : 'Sign out' }}
+                    Sign out
                   </AppButton>
                 </div>
               </div>
@@ -1286,8 +1278,7 @@ const openAccountData = (view: AccountDataView) => {
               <PlanUsageCard />
             </div>
             <div v-else-if="activeSection === 'privacy'" class="max-w-2xl">
-              <AnalyticsConsentControl v-if="!isDemoMode" />
-              <p v-else class="text-sm text-muted">Privacy preferences are available when you sign in to your account.</p>
+              <AnalyticsConsentControl />
             </div>
           </div>
         </div>
@@ -1301,7 +1292,7 @@ const openAccountData = (view: AccountDataView) => {
     :title="pendingStatusDelete?.kind === 'group' ? 'Delete status group?' : 'Delete journal option?'"
     :description="pendingStatusDelete?.kind === 'group' ? 'Confirm status group deletion.' : 'Confirm journal option deletion.'"
     :ui="{
-      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-xl',
+      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none',
       header: 'p-4',
       body: 'p-4',
       footer: 'p-4'
@@ -1327,10 +1318,10 @@ const openAccountData = (view: AccountDataView) => {
 
     <template #footer>
       <div class="flex w-full items-center justify-end gap-2">
-        <AppButton tone="secondary" size="sm" @click="dismissStatusDelete">
+        <AppButton tone="secondary" @click="dismissStatusDelete">
           Cancel
         </AppButton>
-        <AppButton tone="danger" size="sm" icon="i-lucide-trash-2" @click="confirmDeleteStatusTarget">
+        <AppButton tone="danger" icon="i-lucide-trash-2" @click="confirmDeleteStatusTarget">
           Delete
         </AppButton>
       </div>
@@ -1342,7 +1333,7 @@ const openAccountData = (view: AccountDataView) => {
     v-model:open="resetJournalMetadataOpen"
     title="Reset status groups"
     :ui="{
-      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-xl',
+      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none',
       header: 'p-4',
       body: 'p-4',
       footer: 'p-4'
@@ -1356,10 +1347,10 @@ const openAccountData = (view: AccountDataView) => {
 
     <template #footer>
       <div class="flex w-full items-center justify-end gap-2">
-        <AppButton tone="secondary" size="sm" @click="resetJournalMetadataOpen = false">
+        <AppButton tone="secondary" @click="resetJournalMetadataOpen = false">
           Cancel
         </AppButton>
-        <AppButton size="sm" @click="resetJournalMetadataDefaults">
+        <AppButton @click="resetJournalMetadataDefaults">
           Confirm
         </AppButton>
       </div>

@@ -1,3 +1,8 @@
+/**
+ * Invariants:
+ * Hold-to-activate (220ms; moving > 10px first cancels so scrolling wins), live reflow, edge autoscroll, haptics. A failed onCommit rolls back, and new drags are blocked while a commit is in flight.
+ * Grid mode handles two-axis media layouts; never approximate them with one axis. Keyboard arrows are wired by consumers; the active row style is .mobile-reorder-row[data-dragging] in main.css.
+ */
 type MobileListReorderOptions<T> = {
   items: () => readonly T[]
   setItems: (items: T[]) => void

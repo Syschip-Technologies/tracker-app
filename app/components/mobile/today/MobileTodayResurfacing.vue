@@ -283,7 +283,7 @@ const shareMemory = async () => {
     if (isCapacitorNativeRuntime()) {
       const shareableFile = await cacheBlobForSharing(blob, exportFileName.value, authUserId.value)
       await Share.share({
-        title: 'From Your Journey',
+        title: 'From your journey',
         files: [shareableFile.uri],
         dialogTitle: 'Share this memory'
       })
@@ -292,7 +292,7 @@ const shareMemory = async () => {
 
     const file = new File([blob], exportFileName.value, { type: blob.type || 'image/png' })
     if (typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ title: 'From Your Journey', files: [file] })
+      await navigator.share({ title: 'From your journey', files: [file] })
       return
     }
 
@@ -360,17 +360,17 @@ onBeforeUnmount(() => {
   <div ref="cardShell" class="mobile-today-resurfacing-shell">
     <MobileExampleGuide
       v-if="props.example"
-      label="Example From Your Journey card"
+      label="Example from your journey card"
       description="Memories and achievements resurface here."
       dismissible
-      dismiss-label="Hide From Your Journey example"
+      dismiss-label="Hide from your journey example"
       placement="attached-header"
       data-export-ignore="true"
       @dismiss="emit('hideExample')"
     />
 
     <MobileLedgerCard
-      label="From Your Journey"
+      label="From your journey"
       tone="resurfacing"
       context="today-resurfacing"
       class="mobile-today-resurfacing home-dashboard-card"
@@ -418,7 +418,7 @@ onBeforeUnmount(() => {
         <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
           <button
             type="button"
-            class="inline-flex size-9 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+            class="relative inline-flex size-10 items-center justify-center rounded-lg before:absolute before:-inset-0.5 text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
             :aria-label="sourceActionLabel"
             :title="sourceActionLabel"
             @click="emit('openSource', card)"
@@ -599,14 +599,14 @@ onBeforeUnmount(() => {
     v-model:index="slideshowIndex"
     :items="slideshowItems"
     mobile
-    title="From Your Journey"
+    title="From your journey"
     description="Browse media from this memory."
   />
 
   <MobileConfirmDialog
     v-model:open="neverResurfaceConfirmOpen"
     title="Never show this memory again?"
-    description="It will stay in your journal or My Story, but it will no longer appear in From Your Journey."
+    description="It will stay in your journal or My Story, but it will no longer appear in From your journey."
     confirm-label="Never resurface"
     confirm-icon="i-lucide-ban"
     :loading="props.suppressing"

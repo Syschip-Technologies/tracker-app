@@ -1,14 +1,36 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core';
+import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
 import { formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
+import { INDIAN_STATES } from '~~/lib/domain/webBilling';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
-  canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription } = useBilling();
+  canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription,
+  webOffers, webCurrency, webDetails, applyWebCurrency, canReplaceWebMandate } = useBilling();
+// Free accounts can buy; a web subscriber in a failed-renewal grace period can switch payment method.
+const canBuy = computed(() => !isPro.value || canReplaceWebMandate.value);
+// Web (Cashfree) checkout needs the currency, the State for INR (GST) and a phone for renewal notices.
+const showWebForm = computed(() => channel === 'web' && canBuy.value && offers.value.length > 0 && !pendingPurchase.value);
+const currencyItems = [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }];
+const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
+const needsState = computed(() => webCurrency.value === 'INR');
+const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
+const webFormValid = computed(() => channel !== 'web'
+  || ((!needsState.value || Boolean(webDetails.value.billingState))
+    && (!needsPhone.value || webDetails.value.phone.replace(/\D/g, '').length >= 7)));
+// Small screens keep inputs at 16px so mobile browsers do not zoom on focus.
+const mobileInputUi = { base: 'text-base sm:text-sm' };
+function selectState(value: unknown) {
+  webDetails.value.billingState = typeof value === 'string' ? value : null;
+}
+function selectCurrency(value: unknown) {
+  if (value === 'USD' || value === 'INR') applyWebCurrency(value);
+}
 const cadence = ref<BillingCadence>('annual');
 const selected = computed(() => offers.value.find((offer) => offer.cadence === cadence.value));
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
@@ -37,32 +59,25 @@ const usageLimits = computed(() => {
   const storyIfAdded = usage.storyItems.used + guidedStoryDelta;
   const storyAtLimit = storyIfAdded >= usage.storyItems.limit;
   const storageAtLimit = usage.storageBytes.totalChargedBytes >= usage.storageBytes.limitBytes;
-  const remindersAtLimit = usage.reminderSchedules.accountSchedulesUsed >= usage.reminderSchedules.accountSchedulesLimit;
 
   return [
     {
       label: 'Active habits',
-      icon: 'i-lucide-circle-check-big',
+      icon: appIcons.habits,
       used: `${usage.activeHabits.used} / ${usage.activeHabits.limit}`,
       isAtOrNear: habitsAtLimit || usage.activeHabits.isApproachingQuota || props.reason === 'active_habits',
     },
     {
       label: guidedStoryDelta ? 'Story items if added' : 'Story items',
-      icon: 'i-lucide-milestone',
+      icon: appIcons.story,
       used: `${storyIfAdded} / ${usage.storyItems.limit}`,
       isAtOrNear: storyAtLimit || usage.storyItems.isApproachingQuota || props.reason === 'story_items',
     },
     {
       label: 'Media storage',
-      icon: 'i-lucide-image',
+      icon: appIcons.media,
       used: `${formatStorageValue(usage.storageBytes.totalChargedBytes)} / ${formatStorageLimit(usage.storageBytes.limitBytes)}`,
       isAtOrNear: storageAtLimit || usage.storageBytes.isApproachingQuota || props.reason === 'storage_bytes',
-    },
-    {
-      label: 'Reminders',
-      icon: 'i-lucide-bell',
-      used: `${usage.reminderSchedules.accountSchedulesUsed} / ${usage.reminderSchedules.accountSchedulesLimit}`,
-      isAtOrNear: remindersAtLimit || props.reason === 'reminder_schedules',
     },
   ];
 });
@@ -119,15 +134,15 @@ async function complete(action: () => Promise<unknown>) {
       <div v-if="usageLimits.length" class="space-y-2">
         <div class="flex items-center justify-center text-sm font-semibold text-highlighted">
           <span class="flex items-center gap-1.5">
-            <UIcon name="i-solar-speedometer-max-linear" class="size-4.5 text-warning" />
+            <UIcon name="i-lucide-gauge" class="size-4.5 text-warning" />
             <span>Free plan limits</span>
           </span>
         </div>
-        <div class="grid grid-cols-2 gap-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5">
+        <div class="grid grid-cols-2 gap-2 rounded-card border border-default/60 bg-elevated/70 p-3.5">
           <div
             v-for="item in usageLimits"
             :key="item.label"
-            class="rounded-lg border px-2.5 py-2 text-sm flex"
+            class="rounded-md border px-2.5 py-2 text-sm flex"
             :class="[
               useMobileShell
                 ? 'flex-col items-center justify-center gap-1.5 p-3 text-center'
@@ -167,14 +182,14 @@ async function complete(action: () => Promise<unknown>) {
 
       <!-- Subsection: Subscription Plans -->
       <div v-if="isCatalogLoading || (!status && isLoading)" class="space-y-3" role="status" aria-label="Loading subscription prices">
-        <USkeleton class="h-20 w-full rounded-xl" /><USkeleton class="h-20 w-full rounded-xl" />
+        <USkeleton class="app-skeleton app-skeleton-card h-20 w-full rounded-card" /><USkeleton class="app-skeleton app-skeleton-card h-20 w-full rounded-card" />
       </div>
       <p v-else-if="!status" class="text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
-      <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
+      <fieldset v-else-if="canBuy && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
         <legend class="sr-only">Choose a subscription</legend>
         <label
           v-for="offer in offers" :key="offer.cadence"
-          class="flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border border-default p-3.5 transition-colors"
+          class="flex min-h-14 cursor-pointer items-start gap-3 rounded-card border border-default p-3.5 transition-colors"
           :class="cadence === offer.cadence ? 'border-primary/50 bg-elevated shadow-xs' : 'bg-default/50 hover:bg-default'">
           <input v-model="cadence" type="radio" name="billing-cadence" :value="offer.cadence" class="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--ui-primary)]">
           <span class="min-w-0 flex-1 space-y-0.5">
@@ -188,13 +203,53 @@ async function complete(action: () => Promise<unknown>) {
         </label>
       </fieldset>
 
+      <div v-if="showWebForm" class="space-y-3">
+        <UFormField label="Pay in">
+          <USelect
+            :model-value="webCurrency ?? undefined"
+            :items="currencyItems"
+            value-key="value"
+            label-key="label"
+            class="w-full"
+            :ui="mobileInputUi"
+            :disabled="busy"
+            @update:model-value="selectCurrency"
+          />
+        </UFormField>
+        <UFormField v-if="needsState" label="State" help="Used for GST on your invoice.">
+          <USelect
+            :model-value="webDetails.billingState ?? undefined"
+            :items="stateItems"
+            value-key="value"
+            label-key="label"
+            placeholder="Select your State"
+            class="w-full"
+            :ui="mobileInputUi"
+            :disabled="busy"
+            @update:model-value="selectState"
+          />
+        </UFormField>
+        <UFormField v-if="needsPhone" label="Mobile number" help="Your bank sends renewal notices here.">
+          <UInput
+            v-model="webDetails.phone"
+            type="tel"
+            autocomplete="tel"
+            inputmode="tel"
+            :placeholder="webCurrency === 'INR' ? '98765 43210' : '+1 555 123 4567'"
+            class="w-full"
+            :ui="mobileInputUi"
+            :disabled="busy"
+          />
+        </UFormField>
+      </div>
+
       <!-- Subsection: What's included with Pro -->
       <div class="space-y-2 border-t border-default/40 pt-4">
         <div class="flex items-center justify-center gap-1.5 text-sm font-semibold text-highlighted">
           <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
           <span>Included with Pro</span>
         </div>
-        <div class="space-y-2 rounded-xl border border-default/70 bg-elevated/70 p-3.5 text-sm text-muted">
+        <div class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-3.5 text-sm text-muted">
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
             <span class="min-w-0 break-words">Unlimited active habits, memories, and phases</span>
@@ -208,8 +263,8 @@ async function complete(action: () => Promise<unknown>) {
 
       <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
-        <p v-if="selected && !isPro" class="text-[11px] text-muted">
-          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.
+        <p v-if="selected && canBuy" class="text-caption text-muted">
+          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency === 'INR' ? ' Price includes GST.' : '' }}
         </p>
         <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
 
@@ -224,13 +279,13 @@ async function complete(action: () => Promise<unknown>) {
   <DefineActions>
     <div class="w-full space-y-3">
       <UButton
-        v-if="!isPro && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
-        :disabled="!canPurchase || !selected" @click="complete(() => purchase(cadence))">
+        v-if="canBuy && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
+        :disabled="!canPurchase || !selected || !webFormValid" @click="complete(() => purchase(cadence))">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
       <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center gap-2">
-        <UButton v-for="source in sources" :key="source" color="neutral" variant="outline" @click="manageSubscription(source)">
-          Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'Paddle' }}
+        <UButton v-for="source in sources.filter(item => !(channel === 'web' && item === 'web'))" :key="source" color="neutral" variant="outline" @click="manageSubscription(source)">
+          {{ source === 'apple' ? 'Manage Apple' : source === 'google' ? 'Manage Google Play' : 'Purchased on the website' }}
         </UButton>
         <UButton
           v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" variant="outline"
@@ -245,14 +300,13 @@ async function complete(action: () => Promise<unknown>) {
         <UButton
           v-if="purchaseEnabled || pendingPurchase || sources.length"
           color="neutral" variant="ghost" :loading="isRestoring" :disabled="busy"
-          @click="complete(restorePurchases)">{{ channel === 'paddle' ? 'Refresh purchases' : 'Restore purchases' }}</UButton>
+          @click="complete(restorePurchases)">{{ channel === 'web' ? 'Refresh purchases' : 'Restore purchases' }}</UButton>
       </div>
     </div>
   </DefineActions>
   <MobileFullscreenSurface
     v-if="useMobileShell" :open="open" title="All My Days Pro" layer="billing"
     content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
-    <template #close><span class="size-7" aria-hidden="true" /></template>
     <template #done>
       <UButton
         color="error"
@@ -267,7 +321,7 @@ async function complete(action: () => Promise<unknown>) {
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
   <UModal
-    v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-[36rem]', body: 'p-5', footer: 'p-4' }"
+    v-else :open="open" title="All My Days Pro" :ui="{ overlay: 'z-[130]', content: 'z-[131] max-w-xl' }"
     @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
     <template #header>
       <div class="relative flex w-full items-center justify-center gap-2 px-10 text-highlighted">

@@ -13,7 +13,7 @@ const emit = defineEmits<{
 <template>
   <UCard
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-card border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6',
       body: '-my-2 -mx-1'
     }"
@@ -25,7 +25,7 @@ const emit = defineEmits<{
         aria-label="Open My Story page"
       >
         <UIcon :name="appIcons.story" class="size-4 mr-1" />
-        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">My Story</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-eyebrow text-default">My Story</h2>
       </NuxtLink>
     </template>
 
@@ -36,7 +36,7 @@ const emit = defineEmits<{
         @click="emit('createEvent')"
       >
         <UIcon :name="appIcons.memory" class="size-4 shrink-0 self-center text-default" />
-        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">A memorable event</span>
+        <span class="min-w-0 flex-1 text-sm font-semibold leading-snug text-default">A memorable event</span>
       </button>
 
       <button
@@ -45,7 +45,7 @@ const emit = defineEmits<{
         @click="emit('createPhase')"
       >
         <UIcon :name="appIcons.phase" class="size-4 shrink-0 self-center text-default" />
-        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">A new chapter in my life</span>
+        <span class="min-w-0 flex-1 text-sm font-semibold leading-snug text-default">A new chapter in my life</span>
       </button>
     </div>
   </UCard>

@@ -39,7 +39,7 @@ const { content: tooltipContent } = useMobileFloatingContent({
               'relative size-6 min-h-6 min-w-6 shrink-0 rounded-full !bg-transparent p-0 before:absolute before:-inset-2.5 hover:!bg-transparent active:!bg-transparent focus-visible:!bg-transparent',
               selected ? '!text-[var(--mobile-segmented-selected-text)]' : '!text-[var(--mobile-ledger-muted)]'
             ]
-          : 'mobile-icon-button mobile-icon-button--compact shrink-0'"
+          : 'mobile-icon-button shrink-0'"
         :aria-label="label || `More information: ${text}`"
         :aria-expanded="open"
         @click.stop="open = !open"

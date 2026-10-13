@@ -4,6 +4,20 @@ Status: Open — local implementation complete through [Part 2](T0029_part2__bil
 Type: ui+api
 Planning baseline: root after merge 3337b4efb; inspected 2026-09-07.
 
+
+## Status
+
+_As of 2026-10-11._
+- **Outcome so far:** Local billing implementation is complete: RevenueCat identity/entitlement projection, fenced webhooks and reconciliation, atomic habit/Story/storage limits, media reservations, reminder scheduler, native Firebase messaging, and runbook (section 16). Part 2 closed the review gaps. No channel is activated or production-ready.
+- **Verified evidence:** 10 of 12 acceptance boxes checked. Commits `agent:w6-T0029 ...` merged to dev via PR #49 and PR #51 (`c842b6847`, an ancestor of dev, not of main). Ticket records `pnpm test:billing` 42/42 and `pnpm test:life-setup` 55/55; Slot w6 is still on agent/T0029 at `01a26ad96`.
+- **Remaining:** Unchecked: (1) real purchase/restore/manage per channel with cross-platform Pro, (2) reminders on physical devices (iOS/Android background delivery, deep links). Also: migration/backfill state must be rechecked before using the historical runbook; build/typecheck/lint were deferred in the ticket.
+- **Superseded on 2026-10-12:**
+  - Web moves from Paddle to Cashfree + RevenueCat External Purchases ([T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md)).
+  - Prices are $7.99/$49.99 USD and ₹299/₹1,999 INR.
+  - There are **no trials at launch**.
+  - Paddle and trial details below are historical.
+- **Decisions needed from the human:** confirm T0029 stays open until T0034 supplies evidence. Provide store and Firebase/APNs access.
+
 ## User Summary
 
 Deliver Free and Pro across web, iOS, and Android. Paddle handles web billing; Apple and Google handle native purchases; RevenueCat normalizes all purchases into the same `pro` entitlement for the same All My Days account. Annual is the default paid option. Viewing, editing, deleting, and exporting existing personal history never require an active subscription.
@@ -81,7 +95,7 @@ Read `STRUCTURE.md` once, then inspect these owners when their stage starts. Pat
 | Settings/UI | `app/components/app/OptionsModal.vue`, `app/pages/app/settings/index.vue`, `[section].vue`; shared Nuxt UI controls in `app/app.config.ts`; `app/assets/css/main.css`. Add Account plan/usage and reminder sections through existing settings patterns. |
 | Analytics | `lib/domain/analytics.ts`, `app/composables/useAnalytics.ts`, `server/utils/analytics.ts`, `lib/observability/sentry-scrub.ts`. Reuse PostHog/Sentry integration, consent, identity and scrub policy. Delivery failures never undo saved user data or verified purchases. |
 
-Design authority: `DESIGN.md`, `DESIGN_WEB.md`, `DESIGN_MOBILE.md`. `design/mockups/settings.html` and `settings.md` are context for the accepted settings structure; they are not an approved billing mockup. Implement the composition specified in section 10 using existing controls/tokens. Do not invent a different pricing design system.
+Design authority: `DESIGN.md` and the owning components' `Invariants:` comments. `design/mockups/settings.html` and `settings.md` are context for the accepted settings structure; they are not an approved billing mockup. Implement the composition specified in section 10 using existing controls/tokens. Do not invent a different pricing design system.
 
 Baseline gaps requiring actual implementation: no billing SDK/entitlement service; no account storage ledger/reservations; habit creation currently writes habit and config separately; no production reminder scheduler; iOS APNs token currently passes through an FCM-labelled registration path. An end-to-end account export was not found in the inspected settings/API owners; cover the narrow export requirement in section 6 rather than assuming it exists.
 
@@ -260,7 +274,7 @@ Delivery integration and failure handling:
 
 - Add validated enablement for billing purchase channels, quota enforcement, and scheduled notification delivery. Default new live purchase/delivery switches off until configured; disabling checkout never erases existing verified entitlements. Do not use a client preference or URL parameter to grant access or skip quotas.
 - Normal deployments must distinguish enabled, deliberately disabled and misconfigured states. Missing critical production configuration disables purchase with useful operator diagnostics, not a fallback to fake products or unlimited access. Don't block ordinary content reads on a merchant configuration error.
-- Staging/test data, products, webhook secrets and schedules must never send to production users or mutate production D1/R2. Existing env/runtime configuration conventions remain authoritative. Update `.env.example` and `setup/templates/.env.example` without real secrets.
+- Staging/test data, products, webhook secrets and schedules must never send to production users or mutate production D1/R2. Existing env/runtime configuration conventions remain authoritative. Update `.env.example` without real secrets.
 - Add additive migrations and expected-schema/trigger definitions together. Preserve the existing guided-setup commit/version guards. Allocate migration numbers from the actual branch state, not blindly from this baseline.
 - Ordered rollout: deploy additive schema and reconciliation in disabled/shadow mode; backfill identities/usage; verify account aggregate parity; qualify all enabled channels in sandbox; enable enforcement with clear over-quota state for existing users; enable checkout; finally enable opted-in reminder dispatch. Provide an operator checklist and exact commands, not a vague deployment recommendation.
 - Rollback turns off new checkout/dispatch first while retaining webhook reconciliation, data access, accounting and persisted purchases. Don't revert data migrations destructively. A deliberate quota-enforcement emergency switch is server/operator-only and must be documented/auditable; it must not accidentally turn Free into a durable Pro grant.
@@ -401,7 +415,7 @@ This is an ordered activation procedure. Staging and production use separate Rev
 2. Set Project → General → Restore behavior to **Keep with original App User ID**. All My Days requires sign-in before checkout and intentionally prevents a store receipt from moving between archive accounts. Support must direct a restore/account-mismatch user back to the original account.
 3. Create one environment-filtered webhook per project at `https://<environment-domain>/api/billing/webhooks/revenuecat`. Set its authorization header to `Bearer <REVENUECAT_WEBHOOK_AUTH_SECRET>`, enable HMAC signing, save the one-time signing secret as `REVENUECAT_WEBHOOK_SECRET`, and forward all lifecycle events. The handler validates raw-body HMAC, project, and sandbox/production environment before durable intake.
 4. Connect Paddle as Merchant of Record and finish each store's tax, agreements, subscription, trial, and review setup. Prices and eligible trials shown in-app come from the channel SDK, not this document.
-5. Follow `setup/guides/mobile-capacitor.md`: provision Firebase apps for `co.allmydays.app`, inject Android `google-services.json` and the iOS Firebase plist through CI, enable the iOS Push Notifications capability, and upload the APNs key to Firebase. Create a least-privilege FCM service account for backend delivery.
+5. Follow `docs/mobile-capacitor.md`: provision Firebase apps for `co.allmydays.app`, inject Android `google-services.json` and the iOS Firebase plist through CI, enable the iOS Push Notifications capability, and upload the APNs key to Firebase. Create a least-privilege FCM service account for backend delivery.
 
 #### B. Exact configuration
 

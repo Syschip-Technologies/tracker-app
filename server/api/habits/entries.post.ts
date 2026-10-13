@@ -1,11 +1,12 @@
-import { readBody } from 'h3'
 import { z } from 'zod'
 import { requireUserId, disableCache } from '~~/server/utils/auth'
 import { listHabitEntriesBulk } from '~~/server/db/repositories/habits'
 import { dateKeySchema } from '~~/lib/domain/appData'
+import { PLAN_LIMITS } from '~~/lib/domain/billing'
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody'
 
 const requestSchema = z.object({
-  habitIds: z.array(z.string().trim().min(1)).min(1),
+  habitIds: z.array(z.string().trim().min(1)).min(1).max(PLAN_LIMITS.pro.maxActiveHabits),
   from: dateKeySchema.optional(),
   to: dateKeySchema.optional()
 }).superRefine((value, context) => {
@@ -21,7 +22,7 @@ const requestSchema = z.object({
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)
   disableCache(event)
-  const body = requestSchema.parse(await readBody(event))
+  const body = requestSchema.parse(await readBoundedJsonBody(event, 16 * 1024, 'Request is too large'))
   const habitIds = [...new Set(body.habitIds)]
   const { from, to } = body
   const entries = await listHabitEntriesBulk(userId, habitIds, { from, to })

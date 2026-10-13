@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { HabitReminderMode, ReminderDestination, ReminderKind, ReminderSchedule } from '~~/lib/domain/reminders'
 import { validateScheduleTime } from '~~/lib/domain/reminders'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
@@ -15,7 +16,6 @@ const { content: dropdownContent } = useMobileFloatingContent({
   mobile: useMobileShell
 })
 const toast = useToast()
-const billingPaywall = useBillingPaywall()
 const editorOpen = ref(false)
 const editingSchedule = ref<ReminderSchedule | null>(null)
 type EditableReminderKind = ReminderKind
@@ -177,12 +177,7 @@ async function saveSchedule() {
     }
     editorOpen.value = false
   } catch (error: any) {
-    const problem = billingPaywall.handleMutationError(error, {
-      action: formKind.value === 'habit' ? 'reminder_habit' : 'reminder_account',
-      onUnlocked: saveSchedule
-    })
-    formError.value = problem?.message
-      ?? error?.data?.statusMessage
+    formError.value = error?.data?.statusMessage
       ?? error?.data?.message
       ?? error?.message
       ?? 'Could not save this reminder.'
@@ -195,13 +190,9 @@ async function toggleSchedule(schedule: ReminderSchedule) {
   try {
     await reminders.updateSchedule(schedule.id, { enabled: !schedule.enabled })
   } catch (error: any) {
-    const problem = billingPaywall.handleMutationError(error, {
-      action: schedule.kind === 'habit' ? 'reminder_habit' : 'reminder_account',
-      onUnlocked: () => toggleSchedule(schedule)
-    })
-    if (problem?.code !== 'quota_exceeded') toast.add({
+    toast.add({
       title: 'Could not update reminder',
-      description: problem?.message ?? error?.data?.statusMessage ?? error?.message,
+      description: error?.data?.statusMessage ?? error?.message,
       color: 'error'
     })
   }
@@ -230,10 +221,10 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 <template>
   <div>
     <div v-if="initialLoading" class="space-y-5" role="status" aria-label="Loading notification settings">
-      <USkeleton class="app-skeleton h-12 w-full" :class="useMobileShell ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-lg'" />
+      <USkeleton class="app-skeleton h-12 w-full rounded-card" />
       <div class="space-y-2">
         <USkeleton class="app-skeleton h-4 w-24" />
-        <USkeleton v-for="index in 2" :key="index" class="app-skeleton h-16 w-full" :class="useMobileShell ? 'rounded-[var(--mobile-surface-radius)]' : 'rounded-lg'" />
+        <USkeleton v-for="index in 2" :key="index" class="app-skeleton h-16 w-full rounded-card" />
       </div>
     </div>
     <UAlert v-else-if="!hasInitialData && initialError" color="error" variant="soft" title="Could not load notification settings">
@@ -272,7 +263,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             class="flex items-center gap-2.5 border-b border-[var(--mobile-ledger-divider)] px-3.5 py-3 last:border-b-0"
           >
             <USwitch
-              :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+              :model-value="schedule.enabled"
               size="sm"
               :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
               :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -283,7 +274,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
                 <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From Your Journey notifications" plain />
-                <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
                 <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">
                   <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
@@ -298,7 +288,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 variant="ghost"
                 size="sm"
                 square
-                icon="i-lucide-square-pen"
+                :icon="appIcons.edit"
                 class="shrink-0"
                 :aria-label="`Edit ${scheduleName(schedule)}`"
                 @click="openEdit(schedule)"
@@ -321,7 +311,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             class="flex items-center gap-2.5 border-b border-[var(--mobile-ledger-divider)] px-3.5 py-3 last:border-b-0"
           >
             <USwitch
-              :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+              :model-value="schedule.enabled"
               size="sm"
               :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
               :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -331,7 +321,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <div class="min-w-0 flex-1 text-left">
               <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span class="min-w-0 break-words text-sm font-semibold text-[var(--mobile-ledger-heading)]">{{ scheduleName(schedule) }}</span>
-                <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
               </div>
               <p class="mt-0.5 text-xs text-[var(--mobile-ledger-muted)]">
                 <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
@@ -346,7 +335,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 variant="ghost"
                 size="sm"
                 square
-                icon="i-lucide-square-pen"
+                :icon="appIcons.edit"
                 class="shrink-0"
                 :aria-label="`Edit ${scheduleName(schedule)}`"
                 @click="openEdit(schedule)"
@@ -416,11 +405,11 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <div
               v-for="schedule in nonHabitSchedules"
               :key="schedule.id"
-              class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
+              class="overflow-hidden rounded-card border border-default/60 bg-default/40"
             >
               <div class="flex min-h-12 items-center gap-2 px-3 py-2">
                 <USwitch
-                  :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+                  :model-value="schedule.enabled"
                   size="sm"
                   :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                   :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -430,7 +419,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                   <div class="flex items-center gap-2">
                     <span class="min-w-0 break-words text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
                     <MobileSettingsInfoButton v-if="schedule.kind === 'resurfacing'" :text="journeyInfo" label="About From Your Journey notifications" plain />
-                    <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
                   </div>
                   <p class="text-xs text-muted">
                     <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
@@ -455,11 +443,11 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             <div
               v-for="schedule in habitSchedules"
               :key="schedule.id"
-              class="overflow-hidden rounded-lg border border-default/70 bg-default/40"
+              class="overflow-hidden rounded-card border border-default/60 bg-default/40"
             >
               <div class="flex min-h-12 items-center gap-2 px-3 py-2">
                 <USwitch
-                  :model-value="schedule.enabled && !schedule.pausedDueToDowngrade"
+                  :model-value="schedule.enabled"
                   size="sm"
                   :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                   :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -468,7 +456,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 <div class="min-w-0 flex-1 pl-2 text-left">
                   <div class="flex items-center gap-2">
                     <span class="truncate text-sm font-medium text-highlighted">{{ scheduleName(schedule) }}</span>
-                    <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
                   </div>
                   <p class="text-xs text-muted">
                     <template v-for="(segment, idx) in scheduleDetails(schedule)" :key="idx">
@@ -511,7 +498,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
       :title="editingSchedule ? 'Edit reminder' : 'New reminder'"
       description="Configure reminder kind, time, and days of the week."
       :ui="{
-        content: 'w-[calc(100vw-2rem)] max-w-md border-0 ring-0 shadow-2xl rounded-xl bg-[color:var(--habit-modal-flat-bg)] overflow-hidden',
+        content: 'w-[calc(100vw-2rem)] max-w-md border-0 ring-0 shadow-2xl bg-[color:var(--habit-modal-flat-bg)] overflow-hidden',
         header: 'p-0',
         body: 'p-0',
         footer: 'p-0'
@@ -519,20 +506,21 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
     >
       <template #content>
         <div class="flex flex-col">
-          <!-- Header: h-14 sm:h-16 to match AddHabitModal header rhythm -->
-          <header class="relative flex h-14 sm:h-16 items-center justify-between border-b border-default/70 bg-default/95 px-5 sm:px-6">
-            <h2 class="truncate font-display text-base font-semibold text-highlighted sm:text-lg">
-              {{ editingSchedule ? 'Edit Reminder' : 'New Reminder' }}
+          <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
+            <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">
+              {{ editingSchedule ? 'Edit reminder' : 'New reminder' }}
             </h2>
-            <UButton
-              :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close' : 'web-close-x shrink-0 rounded-full'"
-              color="error"
-              :variant="useMobileShell ? 'soft' : 'ghost'"
-              square
-              icon="i-lucide-x"
-              aria-label="Close"
-              @click="editorOpen = false"
-            />
+            <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
+              <UButton
+                :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close' : 'web-close-x'"
+                color="error"
+                :variant="useMobileShell ? 'soft' : 'ghost'"
+                square
+                icon="i-lucide-x"
+                aria-label="Close"
+                @click="editorOpen = false"
+              />
+            </div>
           </header>
 
           <div class="space-y-4 p-5 sm:p-6">
@@ -582,7 +570,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                     type="button"
                     class="rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     :class="[
-                      useMobileShell ? 'size-8 shrink-0 text-[11px]' : 'size-9',
+                      useMobileShell ? 'size-8 shrink-0 text-caption' : 'size-9',
                       formDays.includes(day)
                         ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-xs font-bold'
                         : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default',

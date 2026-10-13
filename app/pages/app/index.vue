@@ -51,7 +51,6 @@ const {
   examplesDismissed,
   dismissExample
 } = useUserPreferences();
-const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
 
@@ -631,11 +630,6 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
     captureAnalytics('on_this_day_viewed', toOnThisDayAnalyticsProperties(card));
   }
 
-  if (isDemoMode.value) {
-    markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
-    return;
-  }
-
   const seenForDate = homePayload.value?.forDate ?? todayKey;
   const request = (async () => {
     for (const [attempt, retryDelay] of HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.entries()) {
@@ -683,11 +677,6 @@ async function handleResurfacingSuppression(
     ...locallySuppressedResurfacingKeys.value,
     card.resurfacingKey
   ]);
-
-  if (isDemoMode.value) {
-    suppressingResurfacingKey.value = null;
-    return;
-  }
 
   try {
     await appApi.fetchApi('/api/home/resurfacing/action', {
@@ -992,7 +981,7 @@ const handleHabitDayClosed = () => {
     <div v-if="homePageError && !homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
-        <div class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]">
+        <div class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-page-x)] py-3.5">
           <MobileErrorState title="Today could not load" :message="homePageError" />
         </div>
       </template>
@@ -1002,19 +991,19 @@ const handleHabitDayClosed = () => {
     <div v-else-if="!homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
-        <div class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]" aria-label="Loading Today">
-          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-36" /><div class="app-skeleton mt-3 h-40 w-full" /></div>
-          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-24" /><div class="app-skeleton mt-3 h-28 w-full" /></div>
-          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="app-skeleton h-14" /><div class="app-skeleton h-14" /></div></div>
+        <div class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-page-x)] py-3.5" aria-label="Loading Today">
+          <div class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-36" /><div class="app-skeleton mt-3 h-40 w-full" /></div>
+          <div class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-24" /><div class="app-skeleton mt-3 h-28 w-full" /></div>
+          <div class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="app-skeleton h-14" /><div class="app-skeleton h-14" /></div></div>
         </div>
       </template>
       <template v-else>
-        <USkeleton class="app-skeleton h-12 w-72 rounded-full" />
+        <USkeleton class="app-skeleton h-12 w-72 rounded-card" />
         <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
-          <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-[1.25rem]" />
+          <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-card" />
           <div class="space-y-4">
-            <USkeleton class="app-skeleton app-skeleton-card h-[15rem] rounded-[1.25rem]" />
-            <USkeleton class="app-skeleton app-skeleton-card h-[10rem] rounded-[1.25rem]" />
+            <USkeleton class="app-skeleton app-skeleton-card h-[15rem] rounded-card" />
+            <USkeleton class="app-skeleton app-skeleton-card h-[10rem] rounded-card" />
           </div>
         </div>
       </template>
@@ -1037,7 +1026,7 @@ const handleHabitDayClosed = () => {
             <NuxtLink
               v-if="activePhases.length"
               to="/app/story"
-              class="inline-flex min-h-9 items-center rounded-sm border border-[color:var(--home-active-phase-pill-border)] bg-[color:var(--home-active-phase-pill-bg)] px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--home-active-phase-pill-text)] transition-colors hover:bg-[color:var(--home-active-phase-pill-hover-bg)]"
+              class="inline-flex min-h-9 items-center rounded-sm border border-[color:var(--home-active-phase-pill-border)] bg-[color:var(--home-active-phase-pill-bg)] px-3.5 py-2 text-xs font-semibold uppercase tracking-eyebrow text-[color:var(--home-active-phase-pill-text)] transition-colors hover:bg-[color:var(--home-active-phase-pill-hover-bg)]"
             >
               <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <template v-for="(phase, index) in activePhases" :key="phase.id">
@@ -1055,18 +1044,18 @@ const handleHabitDayClosed = () => {
             class="hidden min-w-[12.5rem] text-right sm:flex lg:w-auto lg:self-end"
           >
             <div class="flex w-full flex-col items-end gap-2">
-              <div class="font-medium leading-none text-toned">{{ webHeaderWeekdayLabel }}</div>
-              <div class="leading-none text-muted">{{ headerDateLabel }}</div>
+              <div class="font-display font-medium leading-none text-default">{{ webHeaderWeekdayLabel }}</div>
+              <div class="font-display leading-none text-muted">{{ headerDateLabel }}</div>
             </div>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-          <span class="text-sm text-toned sm:hidden">{{ headerWeekdayLabel }}, {{ mobileHeaderDateLabel }}</span>
+          <span class="font-display text-sm text-muted sm:hidden">{{ headerWeekdayLabel }}, {{ mobileHeaderDateLabel }}</span>
         </div>
       </header>
 
-      <div v-if="useMobileShell" class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]">
+      <div v-if="useMobileShell" class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-page-x)] py-3.5">
         <MobileTodayResurfacing
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
@@ -1269,7 +1258,7 @@ const handleHabitDayClosed = () => {
       </div>
 
       <ClientOnly>
-  <HabitDayModal
+  <LazyHabitDayModal
     v-model:open="habitDayModalOpen"
     :date="habitDayModalDate"
     :habit="habitDayModalHabit"

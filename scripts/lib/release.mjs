@@ -34,7 +34,9 @@ export function checkConfigs(prod, preview) {
     if (config.vars?.NUXT_PUBLIC_APP_ENV !== env || config.vars?.NUXT_PUBLIC_WEB_ORIGIN !== origin) fail(`${env} identity/origin mismatch`);
     if (config.main !== '.output/server/index.mjs' || config.assets?.directory !== '.output/public') fail(`${env} build output mismatch`);
     if (config.limits?.cpu_ms !== 30000) fail(`${env} must retain the reviewed 30-second CPU budget`);
-    if (config.observability?.logs?.invocation_logs !== false || config.observability?.traces?.enabled !== false) fail(`${env} must disable automatic request logs/traces`);
+    if (config.placement?.mode !== 'smart') fail(`${env} must keep Smart Placement next to D1`);
+    // Preview may persist request logs (no real users; webhook diagnosis). Production must not.
+    if ((env === 'production' && config.observability?.logs?.invocation_logs !== false) || config.observability?.traces?.enabled !== false) fail(`${env} must disable automatic request logs/traces`);
     if (config.observability?.enabled !== true || config.observability?.logs?.enabled !== true) fail(`${env} error logs must be enabled`);
     if (JSON.stringify([...(config.triggers?.crons || [])].sort()) !== JSON.stringify(['* * * * *', '0 * * * *'])) fail(`${env} cron configuration mismatch`);
     for (const [key, value] of Object.entries(config.vars || {})) {
@@ -46,7 +48,7 @@ export function checkConfigs(prod, preview) {
       || JSON.stringify(prod.compatibility_flags) !== JSON.stringify(preview.compatibility_flags)) fail('Worker identities or compatibility settings are inconsistent');
   for (const [section, expected, identity] of [
     ['d1_databases', ['DB'], 'database_id'], ['kv_namespaces', ['CACHE', 'KV'], 'id'], ['r2_buckets', ['BLOB'], 'bucket_name'],
-    ['ratelimits', ['RATE_LIMIT_ACCOUNT', 'RATE_LIMIT_AI', 'RATE_LIMIT_PUBLIC', 'RATE_LIMIT_QR_INVALID', 'RATE_LIMIT_SENTRY', 'RATE_LIMIT_UPLOAD'], 'namespace_id'],
+    ['ratelimits', ['RATE_LIMIT_ACCOUNT', 'RATE_LIMIT_AI', 'RATE_LIMIT_PUBLIC', 'RATE_LIMIT_QR_INVALID', 'RATE_LIMIT_SEARCH', 'RATE_LIMIT_SENTRY', 'RATE_LIMIT_UPLOAD'], 'namespace_id'],
   ]) {
     const key = section === 'ratelimits' ? 'name' : 'binding';
     const a = prod[section] || [], b = preview[section] || [];
@@ -58,25 +60,56 @@ export function checkConfigs(prod, preview) {
     if (a.some(item => b.some(other => other[identity] === item[identity]))) fail(`${section} shares preview/production resources`);
     if (section === 'ratelimits' && a.some(item => JSON.stringify(item.simple) !== JSON.stringify(b.find(other => other.name === item.name).simple))) fail('rate limits differ between environments');
   }
+  for (const [env, config] of [['production', prod], ['preview', preview]]) {
+    const emailBinding = (config.send_email || []).find(item => item.name === 'EMAIL');
+    if (!emailBinding) fail(`${env} is missing the EMAIL send binding`);
+    // The binding may only send from our own sender addresses; every configured sender must be allowed.
+    const allowedSenders = emailBinding.allowed_sender_addresses || [];
+    if (!allowedSenders.length) fail(`${env} EMAIL binding must restrict allowed_sender_addresses`);
+    for (const name of ['EMAIL_FROM_AUTH', 'EMAIL_FROM_BILLING']) {
+      const address = String(config.vars?.[name] || '').match(/<([^>]+)>/)?.[1] || String(config.vars?.[name] || '');
+      if (address && !allowedSenders.includes(address)) fail(`${env} ${name} is not an allowed sender of the EMAIL binding`);
+    }
+    if (config.vars?.NUXT_EMAIL_ENABLED === 'true' && !['EMAIL_FROM_AUTH', 'EMAIL_FROM_BILLING'].every(name => config.vars[name])) fail(`${env} email is enabled without sender addresses`);
+  }
   if (prod.vars.NUXT_BILLING_ENVIRONMENT !== 'production' || prod.vars.NUXT_BILLING_QUOTA_ENFORCEMENT !== 'true') fail('production billing identity/quota enforcement must be explicit');
-  for (const name of ['NUXT_BILLING_ENABLED', 'NUXT_BILLING_PADDLE_ENABLED', 'NUXT_BILLING_APPLE_ENABLED',
+  for (const name of ['NUXT_BILLING_ENABLED', 'NUXT_BILLING_WEB_ENABLED', 'NUXT_BILLING_APPLE_ENABLED',
     'NUXT_BILLING_GOOGLE_ENABLED', 'NUXT_REMINDERS_ENABLED', 'NUXT_STORY_LIFE_SETUP_ENABLED',
     'NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED', 'NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED',
-    'NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED', 'NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED', 'NUXT_PUBLIC_ANALYTICS_ENABLED']) {
+    'NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED', 'NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED', 'NUXT_PUBLIC_ANALYTICS_ENABLED', 'NUXT_EMAIL_ENABLED']) {
     if (!['true', 'false'].includes(prod.vars[name])) fail(`production ${name} must be explicit`);
   }
   if (prod.vars.NUXT_STORY_LIFE_SETUP_ENABLED === 'true' && prod.vars.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED !== 'true') fail('Life Setup needs provider attestation');
   if (prod.vars.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true' && prod.vars.NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED !== 'true') fail('export UI requires export admission');
-  if (['NUXT_BILLING_PADDLE_ENABLED', 'NUXT_BILLING_APPLE_ENABLED', 'NUXT_BILLING_GOOGLE_ENABLED']
+  if (['NUXT_BILLING_WEB_ENABLED', 'NUXT_BILLING_APPLE_ENABLED', 'NUXT_BILLING_GOOGLE_ENABLED']
     .some(key => prod.vars[key] === 'true') && prod.vars.NUXT_BILLING_ENABLED !== 'true') fail('payment providers require billing enabled');
 }
 
-export function buildEnvironment(source, config, revision) {
+// Public build inputs nuxt.config reads that Wrangler vars do not own. Each must
+// come from the target environment's build settings, never a stale dev shell.
+export const buildSuppliedInputs = ['SUPABASE_URL', 'SUPABASE_KEY', 'NUXT_PUBLIC_SENTRY_DSN',
+  'NUXT_PUBLIC_POSTHOG_KEY', 'NUXT_PUBLIC_POSTHOG_HOST', 'NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY',
+  'NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY', 'NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY',
+  'NUXT_PUBLIC_ANALYTICS_CAMPAIGNS', 'NUXT_PUBLIC_ANALYTICS_MEDIA', 'NUXT_PUBLIC_ANALYTICS_OFFERING_IDS',
+  'NUXT_PUBLIC_ANALYTICS_PRODUCT_IDS', 'NUXT_PUBLIC_ANALYTICS_REFERRER_MAP', 'NUXT_PUBLIC_ANALYTICS_SOURCES'];
+// Public values the release wrapper itself controls; shell copies are discarded.
+const wrapperOwnedPublic = ['NUXT_PUBLIC_APP_TARGET', 'NUXT_PUBLIC_MOBILE_API_ORIGIN',
+  'NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL', 'NUXT_PUBLIC_RELEASE'];
+
+export function buildEnvironment(source, config, revision, environment) {
+  const supplied = buildSuppliedInputs.filter(key => source[key] && !(key in (config.vars || {})));
+  if (supplied.length && source.RELEASE_BUILD_ENVIRONMENT !== environment) {
+    throw new Error(`Build inputs ${supplied.join(', ')} are set but RELEASE_BUILD_ENVIRONMENT is not '${environment}'. `
+      + 'Set it in the target environment\'s build settings (or a fresh shell) to confirm these values belong to that environment.');
+  }
+  const stray = Object.keys(source).filter(key => key.startsWith('NUXT_PUBLIC_')
+    && !buildSuppliedInputs.includes(key) && !wrapperOwnedPublic.includes(key) && !(key in (config.vars || {})));
+  if (stray.length) throw new Error(`Unrecognized public build settings would leak into the bundle: ${stray.join(', ')}. Unset them or own them in Wrangler vars.`);
   const env = Object.fromEntries(Object.entries(source).filter(([key]) =>
     ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'TZ', 'TMPDIR', 'TMP', 'TEMP', 'CI', 'XDG_CACHE_HOME',
-      'SUPABASE_URL', 'SUPABASE_KEY', 'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_DIST',
+      'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_DIST',
       'NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS', 'NUXT_WORKSPACE_DIR', 'JITI_FS_CACHE', 'JITI_CACHE'].includes(key)
-      || key.startsWith('LC_') || key.startsWith('NUXT_PUBLIC_')));
+      || key.startsWith('LC_') || supplied.includes(key)));
   // Source-controlled environment identity wins over the caller's dev shell.
   return { ...env, ...config.vars, NODE_ENV: 'production', NUXT_PUBLIC_APP_TARGET: 'web',
     NUXT_PUBLIC_MOBILE_API_ORIGIN: '', NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL: config.vars.NUXT_PUBLIC_WEB_ORIGIN,

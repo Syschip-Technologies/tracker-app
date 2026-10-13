@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  Grid is minmax(0,1fr) auto: the control keeps its natural width while the label wraps; the two stack when the row container is <= 17.5rem.
+  Explanatory help goes behind MobileSettingsInfoButton (tap-to-open, viewport-bounded wrapping tooltip slot), never Nuxt UI's single-line text slot.
+-->
 <script setup lang="ts">
 defineProps<{
   title: string

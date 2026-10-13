@@ -464,18 +464,20 @@ export const expectedSchema = {
       FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
     )`
   },
+  // max_account_schedules / max_habit_schedules: inert legacy columns kept for workers deployed
+  // before 0055 (reminders are not a plan limit); unused and dropped by a later migration.
   billing_plan_limits: {
-    columns: ['plan', 'policy_version', 'max_active_habits', 'max_story_items', 'max_storage_bytes', 'max_account_schedules', 'max_habit_schedules', 'created_at', 'updated_at'],
+    columns: ['plan', 'policy_version', 'max_active_habits', 'max_story_items', 'max_storage_bytes', 'created_at', 'updated_at', 'max_account_schedules', 'max_habit_schedules'],
     createSql: `CREATE TABLE billing_plan_limits (
       plan TEXT PRIMARY KEY NOT NULL,
       policy_version INTEGER NOT NULL,
       max_active_habits INTEGER NOT NULL,
       max_story_items INTEGER NOT NULL,
       max_storage_bytes INTEGER NOT NULL,
-      max_account_schedules INTEGER NOT NULL,
-      max_habit_schedules INTEGER NOT NULL,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      max_account_schedules INTEGER,
+      max_habit_schedules INTEGER
     )`
   },
   billing_runtime_state: {
@@ -682,7 +684,7 @@ export const expectedSchema = {
     )`
   },
   reminder_account_settings: {
-    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state', 'photo_previews_enabled', 'notification_defaults_version'],
+    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state', 'photo_previews_enabled', 'notification_defaults_version', 'timezone_source'],
     createSql: `CREATE TABLE reminder_account_settings (
       user_id TEXT PRIMARY KEY NOT NULL,
       delivery_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (delivery_opt_in IN (0,1)),
@@ -693,7 +695,8 @@ export const expectedSchema = {
       reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
       contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed')),
       photo_previews_enabled INTEGER NOT NULL DEFAULT 0 CHECK (photo_previews_enabled IN (0,1)),
-      notification_defaults_version INTEGER NOT NULL DEFAULT 0 CHECK (notification_defaults_version IN (0,1))
+      notification_defaults_version INTEGER NOT NULL DEFAULT 0 CHECK (notification_defaults_version IN (0,1)),
+      timezone_source TEXT NOT NULL DEFAULT 'device' CHECK (timezone_source IN ('device','user'))
     )`
   },
   reminder_schedules: {
@@ -721,6 +724,119 @@ export const expectedSchema = {
       updated_at TEXT NOT NULL,
       habit_reminder_mode TEXT NOT NULL DEFAULT 'selected_days'
         CHECK (habit_reminder_mode IN ('selected_days','when_due') AND (kind='habit' OR habit_reminder_mode='selected_days'))
+    )`
+  },
+  billing_web_subscriptions: {
+    columns: ['id', 'user_id', 'environment', 'provider', 'provider_ref', 'app_user_id', 'customer_email', 'cadence', 'currency', 'amount_minor', 'catalog_version', 'state', 'auto_renew', 'mandate_status', 'checkout_expires_at', 'first_charge_at', 'paid_through_at', 'grace_ends_at', 'retries_in_cycle', 'last_retry_at', 'cancel_requested_at', 'rc_customer_cleanup', 'rc_status', 'rc_gives_access', 'rc_auto_renew', 'rc_period_starts_at', 'rc_period_ends_at', 'rc_updated_at', 'revision', 'next_sync_at', 'sync_lease_token', 'sync_lease_expires_at', 'billing_country', 'billing_state', 'ip_country', 'instrument_country', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE billing_web_subscriptions (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      provider_ref TEXT,
+      app_user_id TEXT NOT NULL,
+      customer_email TEXT,
+      cadence TEXT NOT NULL CHECK (cadence IN ('monthly','annual')),
+      currency TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      catalog_version INTEGER NOT NULL,
+      state TEXT NOT NULL CHECK (state IN ('checkout','active','grace','on_hold','expired','abandoned')),
+      auto_renew INTEGER NOT NULL DEFAULT 1,
+      mandate_status TEXT,
+      checkout_expires_at TEXT,
+      first_charge_at TEXT,
+      paid_through_at TEXT,
+      grace_ends_at TEXT,
+      retries_in_cycle INTEGER NOT NULL DEFAULT 0,
+      last_retry_at TEXT,
+      cancel_requested_at TEXT,
+      rc_customer_cleanup INTEGER NOT NULL DEFAULT 0,
+      rc_status TEXT,
+      rc_gives_access INTEGER,
+      rc_auto_renew INTEGER,
+      rc_period_starts_at TEXT,
+      rc_period_ends_at TEXT,
+      rc_updated_at TEXT,
+      revision INTEGER NOT NULL DEFAULT 0,
+      next_sync_at TEXT,
+      sync_lease_token TEXT,
+      sync_lease_expires_at TEXT,
+      billing_country TEXT,
+      billing_state TEXT,
+      ip_country TEXT,
+      instrument_country TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  billing_web_payments: {
+    columns: ['id', 'subscription_id', 'user_id', 'environment', 'provider', 'provider_payment_id', 'provider_reference', 'kind', 'status', 'amount_minor', 'currency', 'processed_at', 'schedule_at', 'covers_from', 'covers_until', 'rc_posted', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE billing_web_payments (
+      id TEXT PRIMARY KEY NOT NULL,
+      subscription_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      provider_payment_id TEXT NOT NULL,
+      provider_reference TEXT,
+      kind TEXT NOT NULL CHECK (kind IN ('auth','charge','refund','chargeback')),
+      status TEXT NOT NULL CHECK (status IN ('pending','success','failed','cancelled')),
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      processed_at TEXT,
+      schedule_at TEXT,
+      covers_from TEXT,
+      covers_until TEXT,
+      rc_posted INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  billing_rc_outbox: {
+    columns: ['id', 'subscription_id', 'environment', 'sequence', 'priority', 'kind', 'payload_json', 'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'diagnostic_code', 'sent_at', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE billing_rc_outbox (
+      id TEXT PRIMARY KEY NOT NULL,
+      subscription_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      sequence INTEGER NOT NULL,
+      priority INTEGER NOT NULL DEFAULT 0,
+      kind TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','sent','failed','blocked')),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT,
+      lease_token TEXT,
+      lease_expires_at TEXT,
+      diagnostic_code TEXT,
+      sent_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  email_outbox: {
+    columns: [
+      'id', 'user_id', 'category', 'template', 'idempotency_key', 'to_email', 'data_json', 'status', 'attempts',
+      'next_attempt_at', 'lease_token', 'lease_expires_at', 'provider_message_id', 'diagnostic_code', 'sent_at',
+      'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE email_outbox (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      category TEXT NOT NULL CHECK (category IN ('billing','account')),
+      template TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      to_email TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','sent','failed','discarded')),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT,
+      lease_token TEXT,
+      lease_expires_at TEXT,
+      provider_message_id TEXT,
+      diagnostic_code TEXT,
+      sent_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     )`
   },
   reminder_delivery_outbox: {
@@ -1030,6 +1146,19 @@ const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table)
 ));
 
 export const expectedTriggersAndIndexes: string[] = [
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_web_subscriptions_provider_ref ON billing_web_subscriptions(environment, provider, provider_ref) WHERE provider_ref IS NOT NULL`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_web_subscriptions_one_open ON billing_web_subscriptions(environment, user_id) WHERE state IN ('checkout','active','grace','on_hold')`,
+  `CREATE INDEX IF NOT EXISTS idx_web_subscriptions_user ON billing_web_subscriptions(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_web_subscriptions_due ON billing_web_subscriptions(environment, next_sync_at)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_web_payments_provider ON billing_web_payments(environment, provider, provider_payment_id, kind)`,
+  `CREATE INDEX IF NOT EXISTS idx_web_payments_subscription ON billing_web_payments(subscription_id, processed_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_web_payments_user ON billing_web_payments(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_web_payments_reference ON billing_web_payments(environment, provider, provider_reference)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_rc_outbox_sequence ON billing_rc_outbox(subscription_id, sequence)`,
+  `CREATE INDEX IF NOT EXISTS idx_rc_outbox_due ON billing_rc_outbox(environment, status, priority, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_email_outbox_due ON email_outbox(status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_email_outbox_user ON email_outbox(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_email_outbox_cleanup ON email_outbox(status, updated_at)`,
   `CREATE TRIGGER IF NOT EXISTS habit_entries_no_archived_insert BEFORE INSERT ON habit_entries
    WHEN EXISTS (SELECT 1 FROM habits h WHERE h.user_id=NEW.user_id AND h.id=NEW.habit_id
      AND (h.archived_at IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(h.archive_periods_json) p
@@ -1259,6 +1388,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_reservations_pathname ON media_upload_reservations(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_user_created_at ON media(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_day_media_day_sort ON day_media(user_id, day_date, sort_order, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_day_media_media ON day_media(user_id, media_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_entries_user_habit_date_unique ON habit_entries(user_id, habit_id, entry_date)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_user_kind ON reminder_schedules(user_id, kind, enabled)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_schedules_builtin_unique ON reminder_schedules(user_id,kind) WHERE kind IN ('checkin','resurfacing')`,
@@ -1369,23 +1499,17 @@ export const expectedTriggersAndIndexes: string[] = [
    BEGIN SELECT RAISE(ABORT, 'unsupported_reminder_category'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_insert_guard BEFORE INSERT ON reminder_schedules
-  WHEN
-    (NEW.kind = 'resurfacing' AND EXISTS (
-      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'resurfacing'
-    ))
-    OR (NEW.kind = 'checkin' AND EXISTS (
-      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'checkin'
-    ))
-  BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
+  WHEN NEW.kind IN ('checkin','resurfacing') AND EXISTS (
+    SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND kind=NEW.kind
+  )
+  BEGIN SELECT RAISE(ABORT, 'reminder_already_exists'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
-  WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND (
-    (NEW.kind = 'checkin' AND EXISTS (
-      SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
-        AND kind = 'checkin' AND enabled=1
-    ))
+  WHEN OLD.enabled=0 AND NEW.enabled=1 AND NEW.kind='checkin' AND EXISTS (
+    SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
+      AND kind='checkin' AND enabled=1
   )
-  BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
+  BEGIN SELECT RAISE(ABORT, 'reminder_already_exists'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_habit_active_insert BEFORE INSERT ON reminder_schedules
    WHEN NEW.kind='habit' AND NOT EXISTS (SELECT 1 FROM habits
@@ -1626,6 +1750,10 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS retention_source_exposures',
   'DROP TABLE IF EXISTS retention_activity_intents',
   'DROP TABLE IF EXISTS retention_activity_state',
+  'DROP TABLE IF EXISTS billing_rc_outbox',
+  'DROP TABLE IF EXISTS billing_web_payments',
+  'DROP TABLE IF EXISTS billing_web_subscriptions',
+  'DROP TABLE IF EXISTS email_outbox',
   'DROP TABLE IF EXISTS reminder_delivery_outbox',
   'DROP TABLE IF EXISTS reminder_schedules',
   'DROP TABLE IF EXISTS push_device_tokens',

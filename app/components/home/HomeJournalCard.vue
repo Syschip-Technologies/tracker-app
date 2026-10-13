@@ -61,7 +61,7 @@ const handleStatusClick = (seriesId: string, optionId: string) => {
   emit('selectStatus', seriesId, props.draftStatusSelections[seriesId] === optionId ? null : optionId);
 };
 
-const detailsButtonLabel = computed(() => 'Add Details');
+const detailsButtonLabel = computed(() => 'Add details');
 
 const journalOptionStyle = (swatch: JournalSwatch) => ({
   '--home-journal-status-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 8%, transparent)`,
@@ -104,8 +104,8 @@ onBeforeUnmount(() => {
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
-      header: 'relative px-5 py-3 sm:px-6',
+      root: 'home-dashboard-card overflow-hidden rounded-card border border-transparent ring-0 shadow-none',
+      header: 'relative px-5 py-3.5 sm:px-6',
       body: '-mt-0'
     }"
   >
@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
         aria-label="Open Journal page"
       >
         <UIcon :name="appIcons.journal" class="size-4 mr-1" />
-        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-eyebrow text-default">Journal</h2>
       </NuxtLink>
     </template>
 
@@ -147,14 +147,14 @@ onBeforeUnmount(() => {
             :key="series.id"
             class="home-journal-status-group grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1.5"
           >
-            <div class="flex h-full shrink-0 items-center justify-start text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
+            <div class="flex h-full shrink-0 items-center justify-start text-xs font-semibold uppercase tracking-eyebrow text-muted">{{ series.label }}</div>
 
             <div class="flex min-w-0 flex-wrap gap-1.5">
               <button
                 v-for="option in series.options"
                 :key="option.id"
                 type="button"
-                class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-md border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[12px] font-semibold leading-none text-[color:var(--home-journal-status-text)] outline-none ring-0 shadow-none transition-colors hover:border-[color:var(--home-journal-status-hover-border)] hover:bg-[color:var(--home-journal-status-hover-bg)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-0"
+                class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-md border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-xs font-semibold leading-none text-[color:var(--home-journal-status-text)] outline-none ring-0 shadow-none transition-colors hover:border-[color:var(--home-journal-status-hover-border)] hover:bg-[color:var(--home-journal-status-hover-bg)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-0"
                 :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOptionStyle(option.swatch)"
                 @click="handleStatusClick(series.id, option.id)"
               >
@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             disabled
-            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none opacity-100 shadow-none outline-none sm:min-w-[6.9rem]"
+            class="inline-flex min-w-[6.3rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 py-1.5 text-sm font-semibold opacity-100 shadow-none outline-none sm:min-w-[6.9rem]"
             :class="savedButtonClass"
           >
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
@@ -206,8 +206,8 @@ onBeforeUnmount(() => {
           <UButton
             color="neutral"
             variant="ghost"
-            size="sm"
-            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-muted shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-default focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-default focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-default focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+            size="md"
+            class="inline-flex min-w-[6.3rem] items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 font-semibold text-muted shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-default focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-default focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-default focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
             :ui="{ trailingIcon: 'shrink-0' }"
             trailing-icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
@@ -221,21 +221,23 @@ onBeforeUnmount(() => {
           v-else
           color="neutral"
           variant="ghost"
-          size="sm"
-          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-[color:var(--home-journal-save-text)] shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-[color:var(--home-journal-save-text)] focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-[color:var(--home-journal-save-text)] focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-[color:var(--home-journal-save-text)] focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+          size="md"
+          class="inline-flex min-w-[6.3rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 font-semibold text-[color:var(--home-journal-save-text)] shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-[color:var(--home-journal-save-text)] focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-[color:var(--home-journal-save-text)] focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-[color:var(--home-journal-save-text)] focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
           :class="{ 'text-[color:var(--home-journal-saving-text)] hover:text-[color:var(--home-journal-saving-text)] focus:text-[color:var(--home-journal-saving-text)] focus-visible:text-[color:var(--home-journal-saving-text)]': isSaving }"
           :disabled="isSaving || !canSaveQuickEntry"
+          :loading="isSaving"
+          trailing
+          loading-icon="i-lucide-loader-circle"
           @click="emit('save')"
         >
-          <span>{{ isSaving ? 'Saving' : 'Save' }}</span>
-          <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
+          {{ isSaving ? 'Saving' : 'Save' }}
         </UButton>
 
         <UButton
           color="neutral"
           variant="ghost"
-          size="sm"
-          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-muted shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-default focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-default focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-default focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+          size="md"
+          class="inline-flex min-w-[6.3rem] items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 font-semibold text-muted shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-default focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-default focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-default focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
           :ui="{ trailingIcon: 'shrink-0' }"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"

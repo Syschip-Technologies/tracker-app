@@ -3,10 +3,27 @@ import { ref, onMounted, computed, watch } from 'vue';
 import { PLAN_LIMITS, type BillingStatusResponse, type PlanId } from '~~/lib/domain/billing';
 import { useBilling } from '~~/app/composables/useBilling';
 
-const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription } = useBilling();
+const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
+  webSubscription, webReturnPending: returningFromCheckout, webHistory, loadWebSubscription, loadWebHistory, cancelWebSubscription } = useBilling();
+const showWebSubscription = computed(() => channel === 'web' && (returningFromCheckout.value
+  || (webSubscription.value !== null && !['expired', 'abandoned'].includes(webSubscription.value.state))));
+const historyLabel = (item: { kind: string; status: string }) => item.status === 'failed' ? 'Payment failed'
+  : item.kind === 'refund' ? 'Refund' : item.kind === 'chargeback' ? 'Chargeback' : 'Payment';
+const formatAmount = (amountMinor: number, currency: string) => new Intl.NumberFormat(undefined, {
+  style: 'currency', currency, minimumFractionDigits: currency === 'INR' ? 0 : 2 }).format(amountMinor / 100);
+const confirmingCancel = ref(false);
+const cancelling = ref(false);
+const webPaidThrough = computed(() => webSubscription.value?.paidThroughAt
+  ? new Date(webSubscription.value.paidThroughAt).toLocaleDateString() : null);
+async function stopRenewal() {
+  cancelling.value = true;
+  try { await cancelWebSubscription(); confirmingCancel.value = false; } finally { cancelling.value = false; }
+}
 const appApi = useAppApi();
 const toast = useToast();
-const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
+// Web subscriptions are managed inline below; other sources open their store's settings.
+const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]
+  .filter(source => !(channel === 'web' && source === 'web')));
 const billingPaywall = useBillingPaywall();
 const isDevelopment = import.meta.dev;
 const developmentPlan = ref<PlanId>('free');
@@ -28,12 +45,16 @@ function formatStorageGb(bytes: number): string {
 }
 
 onMounted(() => {
-  if (!status.value) {
+  if (!status.value && !returningFromCheckout.value) {
     fetchStatus().catch(() => {});
+  }
+  if (channel === 'web') {
+    void loadWebSubscription().catch(() => undefined);
+    void loadWebHistory().catch(() => undefined);
   }
 });
 
-function openPaywall() { billingPaywall.showDetails(); }
+function openPaywall() { billingPaywall.showPlanDetails(); }
 
 async function applyDevelopmentPlan() {
   isSavingDevelopmentPlan.value = true;
@@ -68,7 +89,7 @@ async function applyDevelopmentPlan() {
               :color="isPro ? 'primary' : 'neutral'"
               :variant="isPro ? 'solid' : 'subtle'"
               size="sm"
-              class="font-bold uppercase tracking-wider text-[11px]"
+              class="text-caption font-bold uppercase tracking-eyebrow"
             >
               {{ !status ? 'Loading' : status.accessStatus === 'verification_unavailable' ? 'Unverified' : status.accessStatus === 'purchase_pending' ? 'Syncing' : isPro ? 'Pro' : 'Free' }}
             </UBadge>
@@ -103,7 +124,7 @@ async function applyDevelopmentPlan() {
             size="sm"
             @click="manageSubscription(source)"
           >
-            Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'Paddle' }}
+            {{ source === 'apple' ? 'Manage Apple' : source === 'google' ? 'Manage Google Play' : 'Purchased on the website' }}
           </AppButton>
           <UButton
             color="neutral"
@@ -116,6 +137,50 @@ async function applyDevelopmentPlan() {
           />
         </div>
       </div>
+    </div>
+
+    <!-- Web subscription (Cashfree) -->
+    <div
+      v-if="showWebSubscription"
+      class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+      <label class="text-sm font-medium text-highlighted">Subscription</label>
+      <div class="min-w-0 space-y-2">
+        <p v-if="returningFromCheckout" class="text-sm text-muted" role="status">Confirming your payment… Do not pay again.</p>
+        <template v-else-if="webSubscription">
+          <p v-if="webSubscription.state === 'checkout'" class="text-sm text-muted">Payment is processing. This can take a few minutes; do not pay again.</p>
+          <p v-else-if="webSubscription.state === 'grace'" class="text-sm text-warning">
+            Your last renewal payment failed. We'll retry automatically; Pro continues until {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
+          </p>
+          <p v-else-if="webSubscription.state === 'on_hold'" class="text-sm text-warning">Renewal payment failed. Subscribe again with a different card to restore Pro.</p>
+          <p v-else-if="webSubscription.autoRenew" class="text-sm text-muted">Renews {{ webPaidThrough }} ({{ webSubscription.cadence === 'annual' ? 'yearly' : 'monthly' }}).</p>
+          <p v-else class="text-sm text-muted">Renewal stopped. Pro continues until {{ webPaidThrough }}.</p>
+          <AppButton v-if="webSubscription.state === 'grace' || webSubscription.state === 'on_hold'" tone="secondary" size="sm" @click="openPaywall()">
+            Use a different card
+          </AppButton>
+          <div v-if="webSubscription.canCancel" class="flex flex-wrap items-center gap-2">
+            <template v-if="confirmingCancel">
+              <span class="text-xs text-muted">Stop renewal? No refund; you keep Pro until {{ webPaidThrough }} and can subscribe again after that.</span>
+              <AppButton tone="secondary" size="sm" :disabled="cancelling" @click="confirmingCancel = false">Keep subscription</AppButton>
+              <AppButton tone="danger" size="sm" :loading="cancelling" @click="stopRenewal">Stop renewal</AppButton>
+            </template>
+            <AppButton v-else tone="secondary" size="sm" @click="confirmingCancel = true">Stop renewal</AppButton>
+          </div>
+          <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
+        </template>
+      </div>
+    </div>
+
+    <!-- Web billing history: monthly renewals are listed here instead of emailed -->
+    <div v-if="channel === 'web' && webHistory.length" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+      <label class="text-sm font-medium text-highlighted">Billing history</label>
+      <ul class="min-w-0 space-y-1.5">
+        <li v-for="item in webHistory" :key="item.id" class="flex items-center justify-between gap-3 text-sm">
+          <span class="min-w-0 text-muted">{{ new Date(item.processedAt).toLocaleDateString() }} · {{ historyLabel(item) }}</span>
+          <span class="shrink-0 font-display tabular-nums" :class="item.status === 'failed' ? 'text-muted line-through' : 'text-highlighted'">
+            {{ item.kind === 'refund' || item.kind === 'chargeback' ? '−' : '' }}{{ formatAmount(item.amountMinor, item.currency) }}
+          </span>
+        </li>
+      </ul>
     </div>
 
     <!-- Development-only Plan Override -->
@@ -151,7 +216,7 @@ async function applyDevelopmentPlan() {
       <div class="space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <!-- Active Habits -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Active Habits</span>
               <span class="text-muted">
@@ -169,7 +234,7 @@ async function applyDevelopmentPlan() {
           </div>
 
           <!-- Story Items -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Story Items</span>
               <span class="text-muted">
@@ -187,7 +252,7 @@ async function applyDevelopmentPlan() {
           </div>
 
           <!-- Media Storage -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Media Storage</span>
               <span class="text-muted">
@@ -205,7 +270,7 @@ async function applyDevelopmentPlan() {
           </div>
 
           <!-- Journal Entries -->
-          <div class="rounded-lg border border-default/70 bg-default/40 p-3 space-y-1.5">
+          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between gap-3 text-xs">
               <span class="font-medium text-highlighted">Journal entries</span>
               <span class="text-highlighted">Unlimited</span>

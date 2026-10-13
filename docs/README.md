@@ -1,0 +1,52 @@
+# Docs index
+
+Read a doc only when its trigger applies. Code, tests and `Invariants:` comments in owning files are the authority for behavior; docs hold only what they cannot.
+
+## Orientation and design
+
+| Doc | Read when |
+| --- | --- |
+| [STRUCTURE.md](STRUCTURE.md) | Starting an unfamiliar session or cross-feature task |
+| [DESIGN.md](DESIGN.md) | Any frontend work (pattern owners, fitting, styling ownership) |
+
+## Operations (runbooks)
+
+| Doc | Read when |
+| --- | --- |
+| [releasing.md](releasing.md) | Landing to main, deploying, or migrating preview/production databases |
+| [production-security-operations.md](production-security-operations.md) | Provider settings, secrets, enabling a gated feature, analytics erasure, incidents |
+| [account-data-operations.md](account-data-operations.md) | Enabling, operating or recovering export/deletion; D1 restore |
+| [notification-retention-runbook.md](notification-retention-runbook.md) | Deploying or operating reminders and retention |
+| [mobile-capacitor.md](mobile-capacitor.md) | Native environment, Firebase/push setup, iOS/Android builds |
+| [web-billing-operations.md](web-billing-operations.md) | Enabling, operating or recovering Cashfree web subscriptions and the RevenueCat bridge |
+| [email-operations.md](email-operations.md) | Enabling, rotating or debugging transactional email (auth hook, outbox) |
+| [observability.md](observability.md) | Configuring Sentry, source maps or alerts |
+| [story-life-setup.md](story-life-setup.md) | Enabling, configuring or evaluating Story Life Setup (Gemini) |
+
+## Contracts and decisions
+
+| Doc | Read when |
+| --- | --- |
+| [account-data-ownership.md](account-data-ownership.md) | Adding a user-scoped table or storage producer (update the test-enforced `account-data-ownership.json` beside it) |
+| [account-export-v8.md](account-export-v8.md) (with its base [v5](account-export-v5.md), [v6](account-export-v6.md), [v7](account-export-v7.md)) | Changing the user export archive format |
+| [lean-analytics.md](lean-analytics.md) | Adding or changing analytics events, or building reports |
+| [billing-storage-policy.md](billing-storage-policy.md) | Changing plan storage or quota limits |
+| [cloudflare-resource-strategy.md](cloudflare-resource-strategy.md) | Changing crons, CPU limits, bindings, batch sizes or media limits |
+| [legal-launch.md](legal-launch.md) | Legal pages, consent wording, data inventory or store privacy forms |
+| [release-standard.md](release-standard.md) | Changing the release qualification policy itself |
+
+## Historical and compatibility
+
+| Doc | Read when |
+| --- | --- |
+| [v1](archive/account-export-v1.md), [v2](archive/account-export-v2.md), [v3](archive/account-export-v3.md), [v4](archive/account-export-v4.md) (`archive/account-export-*.md`) | Reading or importing exports made before v5 |
+| [archive/production-security-review.md](archive/production-security-review.md) | Revisiting the September 2026 security review's scope or open findings (dated evidence, not current state) |
+
+## Writing rules
+
+- **Write a doc only for what code, tests and tooling cannot hold:** operating sequences, provider and dashboard settings, contracts spanning several owners, and decisions with their reasons. Feature behavior goes in the owner's `Invariants:` comment.
+- **Never write** history, dated run reports, findings already fixed, inventories that restate code, or pending work. Evidence belongs in the ticket. Deferred work goes in its ticket or the Keep in mind table in `tickets/README.md`.
+- **Each doc starts with** one line giving its purpose, owners (the code files that are authoritative) and when to read it. Add it here in the right group with a trigger.
+- **Update the doc in the same commit** as the behavior change. When a doc and the code disagree, the code wins: fix the doc.
+- **Size:** a runbook should stay readable in one pass (aim ≤ 1,500 words; the check warns above 2,000). Split or trim instead of appending. `scripts/check-docs.mjs` (run by the gate) warns about unindexed docs, broken local links, missing owner paths and oversize docs.
+- **Agent tooling** (`./agent`) is the shared kit in `~/projects/agent-kit`; this repo's settings and hooks are in `scripts/agent.d/`.

@@ -179,16 +179,16 @@ const modalShellClass = computed(() => (
 ));
 const coreSurfaceClass = computed(() => (
   props.mode === 'draft'
-    ? 'flex h-[min(78dvh,36rem)] flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    ? 'flex h-[min(78dvh,36rem)] flex-col overflow-hidden rounded-card bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
     : hasMediaRail.value
-      ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
-      : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+      ? 'relative z-10 overflow-hidden rounded-l-card rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+      : 'overflow-hidden rounded-card bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
-const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
+const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 const resolvedCategoryColorKey = computed(() => storyCategoryColorKey(storyCategories.value, categoryId.value, 'neutral'));
 const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
-  return value || 'New Memory';
+  return value || 'New memory';
 });
 
 const mediaSignature = (items: StoryEventMediaItem[]) => (
@@ -902,7 +902,7 @@ watch(
   <StoryModalHost
     v-model:open="open"
     :embedded="embedded"
-    :title="isReadonlyExample ? 'Example Memory' : mode === 'create' ? 'New Memory' : 'Edit Memory'"
+    :title="isReadonlyExample ? 'Example memory' : mode === 'create' ? 'New memory' : 'Edit memory'"
     :description="isReadonlyExample ? 'View this example memory.' : mode === 'draft' ? 'Update this Life Setup proposal.' : mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
     :close="false"
     :content="modalContentOptions"
@@ -928,8 +928,8 @@ watch(
               <div class="relative overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
-                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Memory</p>
-                    <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
+                    <p class="text-eyebrow uppercase text-muted">Memory</p>
+                    <h3 class="truncate text-base font-semibold text-highlighted">{{ modalHeaderTitle }}</h3>
                   </div>
                   <div class="flex shrink-0 items-center gap-1">
                     <UTooltip v-if="mode === 'edit' && event && !isReadonlyExample" :text="exportBlockedReason">
@@ -959,7 +959,7 @@ watch(
                 />
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div class="space-y-2" :data-story-invalid="titleInvalid || undefined">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em]" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
+                    <label class="block text-eyebrow uppercase" :class="titleInvalid ? 'text-error' : 'text-muted'">Title</label>
                     <UInput
                       v-model="title"
                       :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
@@ -973,7 +973,7 @@ watch(
                     <span v-if="titleInvalid" class="sr-only">Required title</span>
                   </div>
                   <div class="space-y-2">
-                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
+                    <label class="block text-eyebrow uppercase text-muted">Category</label>
                     <StoryCategoryPicker
                       v-model="categoryId"
                       :used-category-ids="usedCategoryIds"
@@ -985,11 +985,11 @@ watch(
                 </div>
 
                 <div>
-                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted" required :disabled="isReadonlyExample" :invalid="eventDateInvalid" :max-date="todayKey()" />
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-eyebrow uppercase text-muted" required :disabled="isReadonlyExample" :invalid="eventDateInvalid" :max-date="todayKey()" />
                 </div>
 
                 <div class="space-y-2">
-                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
+                  <label class="block text-eyebrow uppercase text-muted">Notes</label>
                   <UTextarea
                     v-model="description"
                     :rows="4"
@@ -1043,7 +1043,7 @@ watch(
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
-                  <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
+                  <AppButton v-if="mode !== 'edit'" tone="secondary" @click="handleClose">Cancel</AppButton>
                   <AppButton :loading="Boolean(saving)" :disabled="attachingMedia || Boolean(saving)" @click="handleSave">
                     {{ mode === 'create' ? 'Create' : 'Done' }}
                   </AppButton>

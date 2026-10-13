@@ -2,8 +2,9 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
+import { selectInChunks } from '../utils';
 import { buildMediaAllocationStatement } from './media';
-import { markOrphanMediaForDeletion, recordStoredMediaItem } from './usage';
+import { recordStoredMediaItem, unlinkAndMarkOrphanMedia } from './usage';
 import { media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
 import {
   storyBucketItemCreateSchema,
@@ -248,10 +249,6 @@ async function nextSortOrderForPhase(userId: string, phaseId: string) {
   return (row?.maxOrder ?? -1) + 1;
 }
 
-async function maybeDeleteOrphanMedia(userId: string, mediaId: string): Promise<DeletedMediaPaths> {
-  return await markOrphanMediaForDeletion(userId, mediaId);
-}
-
 export async function getStoryMediaTargetTitle(userId: string, kind: 'memory' | 'phase', id: string) {
   const table = kind === 'phase' ? storyPhases : storyEvents;
   const row = await getDb().select({ title: table.title }).from(table)
@@ -277,7 +274,7 @@ export async function listPhases(
 
   if (!rows.length) return [];
 
-  const mediaRows = await db
+  const loadMedia = (ids: string[] | null) => db
     .select({
       phaseId: storyPhaseMedia.phaseId,
       id: media.id,
@@ -295,12 +292,12 @@ export async function listPhases(
     })
     .from(storyPhaseMedia)
     .innerJoin(media, and(eq(storyPhaseMedia.userId, media.userId), eq(storyPhaseMedia.mediaId, media.id)))
-    .where(options.sourceMonthDays
-      ? and(eq(storyPhaseMedia.userId, userId), inArray(storyPhaseMedia.phaseId, rows.map(row => row.id)))
+    .where(ids
+      ? and(eq(storyPhaseMedia.userId, userId), inArray(storyPhaseMedia.phaseId, ids))
       : eq(storyPhaseMedia.userId, userId))
     .orderBy(asc(storyPhaseMedia.phaseId), asc(storyPhaseMedia.sortOrder), asc(storyPhaseMedia.createdAt))
     .limit(options.limit ? options.limit * 4 : -1)
-    .all() as Array<{
+    .all() as Promise<Array<{
     phaseId: string;
     id: string;
     mediaKind: MediaKind;
@@ -314,7 +311,10 @@ export async function listPhases(
     originalHeight: number | null;
     durationMs: number | null;
     posterTimeMs: number | null;
-  }>;
+  }>>;
+  const mediaRows = options.sourceMonthDays
+    ? await selectInChunks(rows.map(row => row.id), loadMedia)
+    : await loadMedia(null);
 
   const mediaByPhaseId = new Map<string, StoryEventMediaItem[]>();
   for (const row of mediaRows) {
@@ -550,11 +550,10 @@ export async function deletePhase(userId: string, phaseId: string): Promise<NonN
   const db = getDb();
   const attached = await db.select({ mediaId: storyPhaseMedia.mediaId }).from(storyPhaseMedia)
     .where(and(eq(storyPhaseMedia.userId, userId), eq(storyPhaseMedia.phaseId, phaseId))).all();
-  await db
-    .delete(storyPhases)
-    .where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, phaseId)))
-    .run();
-  const cleanup = await Promise.all(attached.map(row => maybeDeleteOrphanMedia(userId, row.mediaId)));
+  // The phase delete cascades its links; orphan cleanup commits in the same batch.
+  const cleanup = await unlinkAndMarkOrphanMedia(userId, attached.map(row => row.mediaId), [
+    db.delete(storyPhases).where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, phaseId))).toSQL()
+  ]);
   return cleanup.filter((value): value is NonNullable<DeletedMediaPaths> => value !== null);
 }
 
@@ -975,18 +974,43 @@ export async function detachMediaFromEventDraft(
   mediaId: string
 ): Promise<{ items: StoryEventMediaItem[]; deleted: DeletedMediaPaths }> {
   const db = getDb();
-  await db
-    .delete(storyEventMediaDrafts)
-    .where(and(
-      eq(storyEventMediaDrafts.userId, userId),
-      eq(storyEventMediaDrafts.draftId, draftId),
-      eq(storyEventMediaDrafts.mediaId, mediaId)
-    ))
-    .run();
-
-  const deleted = await maybeDeleteOrphanMedia(userId, mediaId);
+  const [deleted = null] = await unlinkAndMarkOrphanMedia(userId, [mediaId], [
+    db.delete(storyEventMediaDrafts)
+      .where(and(
+        eq(storyEventMediaDrafts.userId, userId),
+        eq(storyEventMediaDrafts.draftId, draftId),
+        eq(storyEventMediaDrafts.mediaId, mediaId)
+      ))
+      .toSQL()
+  ]);
   const items = await listMediaForEventDraft(userId, draftId);
   return { items, deleted };
+}
+
+/** A new-memory draft lives for one compose session (its phone-upload token lasts 15
+ * minutes). Drafts untouched for a day are abandoned: their links are dropped and media
+ * nothing else references is scheduled for deletion. The delete re-checks the age in SQL,
+ * so a draft that received media since the scan is kept. */
+export async function expireAbandonedEventMediaDrafts(limit = 20) {
+  const db = getDb();
+  const cutoff = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+  const drafts = await db.select({ userId: storyEventMediaDrafts.userId, draftId: storyEventMediaDrafts.draftId })
+    .from(storyEventMediaDrafts)
+    .groupBy(storyEventMediaDrafts.userId, storyEventMediaDrafts.draftId)
+    .having(sql`max(${storyEventMediaDrafts.createdAt}) < ${cutoff}`)
+    .limit(Math.max(1, Math.min(100, limit)))
+    .all();
+  for (const { userId, draftId } of drafts) {
+    const rows = await db.select({ mediaId: storyEventMediaDrafts.mediaId }).from(storyEventMediaDrafts)
+      .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId))).all();
+    await unlinkAndMarkOrphanMedia(userId, rows.map(row => row.mediaId), [{
+      sql: `DELETE FROM story_event_media_drafts WHERE user_id=? AND draft_id=?
+        AND NOT EXISTS (SELECT 1 FROM story_event_media_drafts recent
+          WHERE recent.user_id=? AND recent.draft_id=? AND recent.created_at>=?)`,
+      params: [userId, draftId, userId, draftId, cutoff]
+    }]);
+  }
+  return { expired: drafts.length };
 }
 
 export async function discardEventMediaDraft(userId: string, draftId: string): Promise<DeletedMediaPaths[]> {
@@ -997,16 +1021,11 @@ export async function discardEventMediaDraft(userId: string, draftId: string): P
     .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
     .all() as Array<{ mediaId: string }>;
 
-  await db
-    .delete(storyEventMediaDrafts)
-    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
-    .run();
-
-  const deleted: DeletedMediaPaths[] = [];
-  for (const row of rows) {
-    deleted.push(await maybeDeleteOrphanMedia(userId, row.mediaId));
-  }
-  return deleted;
+  return await unlinkAndMarkOrphanMedia(userId, rows.map(row => row.mediaId), [
+    db.delete(storyEventMediaDrafts)
+      .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
+      .toSQL()
+  ]);
 }
 
 export async function detachMediaFromEvent(
@@ -1017,16 +1036,15 @@ export async function detachMediaFromEvent(
   await ensureEventExists(userId, eventId);
   const db = getDb();
 
-  await db
-    .delete(storyEventMedia)
-    .where(and(
-      eq(storyEventMedia.userId, userId),
-      eq(storyEventMedia.eventId, eventId),
-      eq(storyEventMedia.mediaId, mediaId)
-    ))
-    .run();
-
-  const deleted = await maybeDeleteOrphanMedia(userId, mediaId);
+  const [deleted = null] = await unlinkAndMarkOrphanMedia(userId, [mediaId], [
+    db.delete(storyEventMedia)
+      .where(and(
+        eq(storyEventMedia.userId, userId),
+        eq(storyEventMedia.eventId, eventId),
+        eq(storyEventMedia.mediaId, mediaId)
+      ))
+      .toSQL()
+  ]);
   const items = await listMediaForEvent(userId, eventId);
   return { items, deleted };
 }
@@ -1039,16 +1057,15 @@ export async function detachMediaFromPhase(
   await ensurePhaseExists(userId, phaseId);
   const db = getDb();
 
-  await db
-    .delete(storyPhaseMedia)
-    .where(and(
-      eq(storyPhaseMedia.userId, userId),
-      eq(storyPhaseMedia.phaseId, phaseId),
-      eq(storyPhaseMedia.mediaId, mediaId)
-    ))
-    .run();
-
-  const deleted = await maybeDeleteOrphanMedia(userId, mediaId);
+  const [deleted = null] = await unlinkAndMarkOrphanMedia(userId, [mediaId], [
+    db.delete(storyPhaseMedia)
+      .where(and(
+        eq(storyPhaseMedia.userId, userId),
+        eq(storyPhaseMedia.phaseId, phaseId),
+        eq(storyPhaseMedia.mediaId, mediaId)
+      ))
+      .toSQL()
+  ]);
   const items = await listMediaForPhase(userId, phaseId);
   return { items, deleted };
 }
@@ -1071,7 +1088,7 @@ export async function listEvents(
 
   if (!rows.length) return [];
 
-  const mediaRows = await db
+  const loadMedia = (ids: string[] | null) => db
     .select({
       eventId: storyEventMedia.eventId,
       id: media.id,
@@ -1089,12 +1106,12 @@ export async function listEvents(
     })
     .from(storyEventMedia)
     .innerJoin(media, and(eq(storyEventMedia.userId, media.userId), eq(storyEventMedia.mediaId, media.id)))
-    .where(options.sourceMonthDays
-      ? and(eq(storyEventMedia.userId, userId), inArray(storyEventMedia.eventId, rows.map(row => row.id)))
+    .where(ids
+      ? and(eq(storyEventMedia.userId, userId), inArray(storyEventMedia.eventId, ids))
       : eq(storyEventMedia.userId, userId))
     .orderBy(asc(storyEventMedia.eventId), asc(storyEventMedia.sortOrder), asc(storyEventMedia.createdAt))
     .limit(options.limit ? options.limit * 4 : -1)
-    .all() as Array<{
+    .all() as Promise<Array<{
     eventId: string;
     id: string;
     mediaKind: MediaKind;
@@ -1108,7 +1125,10 @@ export async function listEvents(
     originalHeight: number | null;
     durationMs: number | null;
     posterTimeMs: number | null;
-  }>;
+  }>>;
+  const mediaRows = options.sourceMonthDays
+    ? await selectInChunks(rows.map(row => row.id), loadMedia)
+    : await loadMedia(null);
 
   const mediaByEventId = new Map<string, StoryEventMediaItem[]>();
   for (const row of mediaRows) {
@@ -1262,11 +1282,10 @@ export async function deleteEvent(userId: string, eventId: string): Promise<NonN
   const db = getDb();
   const attached = await db.select({ mediaId: storyEventMedia.mediaId }).from(storyEventMedia)
     .where(and(eq(storyEventMedia.userId, userId), eq(storyEventMedia.eventId, eventId))).all();
-  await db
-    .delete(storyEvents)
-    .where(and(eq(storyEvents.userId, userId), eq(storyEvents.id, eventId)))
-    .run();
-  const cleanup = await Promise.all(attached.map(row => maybeDeleteOrphanMedia(userId, row.mediaId)));
+  // The event delete cascades its links; orphan cleanup commits in the same batch.
+  const cleanup = await unlinkAndMarkOrphanMedia(userId, attached.map(row => row.mediaId), [
+    db.delete(storyEvents).where(and(eq(storyEvents.userId, userId), eq(storyEvents.id, eventId))).toSQL()
+  ]);
   return cleanup.filter((value): value is NonNullable<DeletedMediaPaths> => value !== null);
 }
 

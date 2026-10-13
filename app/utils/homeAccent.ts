@@ -1,3 +1,7 @@
+/**
+ * Invariants:
+ * Resurfacing source kind maps to a fixed semantic accent (journal / story / phase / habit) with matching --home-resurfacing-* tint; neutral palettes and media orientation never change it. Journal card accents resolve from status selections through resolveJournalStatusTint; never flatten either to a palette color or reimplement the color-mix locally.
+ */
 import type { HomeJournalCard, ResurfacingSourceKind } from '~~/lib/domain/home'
 import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { resolveJournalStatusTint } from '~~/lib/domain/journal'

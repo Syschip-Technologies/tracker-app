@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  Canonical habit identity, progress indicator, cadence metric, divider alignment and semantic state color; reuse wherever the record is listed.
+  Single-day binary habits show an outcome label, never the internal 1/0 fraction: unreported -> "Not logged"; recorded -> Done/Not done or Avoided/Not avoided (lib/domain/habitProgress.ts, mobileHabitRowPresentation.ts).
+  The button's aria-label carries title, value and cadence while visual parts are aria-hidden. Metric column width comes from the section's shared metricCharacterCount (MobileHabitsView) to keep dividers aligned.
+-->
 <script setup lang="ts">
 import type { HabitCardSummary } from '~/components/habits/habitCardModels'
 import { getMobileHabitPieSlicePath, presentMobileHabitRow } from './mobileHabitRowPresentation'

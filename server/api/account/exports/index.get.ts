@@ -4,7 +4,7 @@ import {
 } from '~~/server/db/repositories/accountExports';
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false });
+  const userId = await requireUserId(event);
   disableCache(event);
   const [job, available] = await Promise.all([
     getLatestExportJob(userId), getAvailableExportJob(userId)

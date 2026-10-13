@@ -1,3 +1,8 @@
+<!--
+  Invariants:
+  One scroll owner per surface. inheritAttrs is false: caller attrs/classes land on the outer wrapper, not the scroller.
+  Scrollbars reserve no gutter and show only while actively scrolling (main.css transient-scrollbar rules driven by plugins/transient-scrollbars.client.ts).
+-->
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false })
 

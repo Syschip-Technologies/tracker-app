@@ -96,8 +96,8 @@ const enums: Record<string, ReadonlySet<string>> = {
   duration_bucket: new Set(['under_5s', '5_to_15s', '15_to_30s', '30s_plus', 'under_15s', '15s_plus', 'under_10m', '10m_to_1h', '1h_plus']),
   model: new Set(['gemini-2.5-flash', 'gemini-3.8-flash']), prompt_version: new Set(['life-setup-v1']),
   trigger: new Set(['contextual', 'acquisition', 'settings']),
-  resource: new Set(['active_habits', 'story_items', 'storage_bytes', 'reminder_schedules']),
-  cadence: new Set(['monthly', 'annual']), provider: new Set(['paddle', 'apple', 'google', 'multiple']),
+  resource: new Set(['active_habits', 'story_items', 'storage_bytes']),
+  cadence: new Set(['monthly', 'annual']), provider: new Set(['web', 'apple', 'google', 'multiple']),
   plan: new Set(['free', 'pro']),
   action_kind: new Set(['journal', 'habit', 'story', 'media']), stage: new Set(['0', '1', '3', '5', '7', '14', '30']),
   category: new Set(['master', 'checkin', 'habit', 'resurfacing', 'reactivation', 'photo_previews']),
@@ -116,7 +116,7 @@ const enums: Record<string, ReadonlySet<string>> = {
     'fcm_oauth_timeout', 'fcm_oauth_failed', 'fcm_response_unknown', 'fcm_send_timeout',
     'fcm_transport_unknown', 'submission_worker_lost', 'dispatch_exception'
   ]),
-  attributed_resource: new Set(['active_habits', 'story_items', 'storage_bytes', 'reminder_schedules'])
+  attributed_resource: new Set(['active_habits', 'story_items', 'storage_bytes'])
 }
 
 const numericBounds: Record<string, number> = {

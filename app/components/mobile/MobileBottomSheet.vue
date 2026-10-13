@@ -1,3 +1,9 @@
+<!--
+  Invariants:
+  For quick selection, filtering, status/tag editing and compact logging. Owns top border/radius (--mobile-sheet-radius), keyboard bounds, the safe-area footer and registration with useMobileOverlayBack for hardware Back.
+  Outside dismissal waits for and swallows the next click (350ms fallback) to prevent ghost clicks; only the topmost sheet reacts, and a topmost non-dismissible sheet swallows it and emits close:prevent.
+  avoidTabBar defaults to true. The drag-down gesture is disabled while the keyboard is visible and ignores inputs, sliders and reorder handles.
+-->
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
 
@@ -14,7 +20,6 @@ const props = withDefaults(defineProps<{
   avoidTabBar?: boolean
   headerTone?: 'surface' | 'ledger'
   bodyTone?: 'card' | 'page'
-  centerTitle?: boolean
   roomyBottom?: boolean
 }>(), {
   dismissible: true,
@@ -22,7 +27,6 @@ const props = withDefaults(defineProps<{
   avoidTabBar: true,
   headerTone: 'surface',
   bodyTone: 'card',
-  centerTitle: false,
   roomyBottom: false
 })
 
@@ -170,34 +174,29 @@ const sheetUi = computed(() => {
             v-if="props.title || $slots.title || props.description || $slots.actions"
             class="relative w-full min-w-0 max-w-full px-[var(--mobile-page-x)] pb-3 pt-2"
           >
-            <div class="flex min-h-9 items-center gap-3" :class="props.centerTitle ? 'justify-center' : ''">
-              <div class="min-w-0 flex-1" :class="props.centerTitle ? 'text-center' : ''">
+            <div class="relative flex min-h-9 items-center justify-center">
+              <div class="min-w-0 flex-1 text-center" :class="$slots.actions ? 'px-14' : ''">
                 <h2
                   v-if="props.title || $slots.title"
-                  class="font-display text-base font-extrabold"
+                  class="mobile-header-title text-balance font-display text-[15px] font-extrabold"
                   :class="[
-                    $slots.title ? 'flex items-center gap-2' : '',
-                    props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-text)]' : 'text-[color:var(--mobile-ledger-heading)]',
-                    props.centerTitle ? 'justify-center text-center' : ''
+                    $slots.title ? 'flex items-center justify-center gap-2' : '',
+                    props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-text)]' : 'text-[color:var(--mobile-ledger-heading)]'
                   ]"
                 >
                   <slot name="title">{{ props.title }}</slot>
                 </h2>
                 <p
                   v-if="props.description"
-                  class="mt-1 text-sm"
-                  :class="[
-                    props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-muted)]' : 'text-[color:var(--mobile-ledger-text)]',
-                    props.centerTitle ? 'text-center' : ''
-                  ]"
+                  class="mt-1 line-clamp-2 text-pretty text-caption font-semibold leading-tight"
+                  :class="props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-muted)]' : 'text-[color:var(--mobile-ledger-muted)]'"
                 >
                   {{ props.description }}
                 </p>
               </div>
               <div
                 v-if="$slots.actions"
-                class="shrink-0"
-                :class="props.centerTitle ? 'absolute right-[var(--mobile-page-x)] top-1/2 -translate-y-1/2' : ''"
+                class="absolute right-0 top-1/2 shrink-0 -translate-y-1/2"
               >
                 <slot name="actions" />
               </div>

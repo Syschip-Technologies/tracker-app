@@ -105,6 +105,15 @@ echo "NUXT_WORKSPACE_DIR=${NUXT_WORKSPACE_DIR:-}"
 echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
+# Soft budget for the agent default reading surface (warning only).
+DOC_WORD_BUDGET=3500
+doc_words=$(cat AGENTS.override.md docs/STRUCTURE.md docs/DESIGN.md docs/README.md 2>/dev/null | wc -w)
+if (( doc_words > DOC_WORD_BUDGET )); then
+  echo "WARN: agent default docs are ${doc_words} words (budget ${DOC_WORD_BUDGET}). Move feature behavior into owners' Invariants: comments or remove superseded guidance."
+fi
+
+node scripts/check-docs.mjs || true
+
 GATE_STARTED_AT=$(date +%s)
 LOG_DIR=$(mktemp -d "$CACHE_ROOT/gate.XXXXXX")
 mkdir -p "$CACHE_ROOT/eslint"
@@ -256,7 +265,7 @@ if [[ "$MOBILE_ANDROID" == "1" ]]; then
     GATE_TARGET="$(basename "$ROOT")"
   fi
 
-  if ! run_required_stage mobile-android "$ROOT/scripts/agent" mobile-gate-android "$GATE_TARGET"; then
+  if ! run_required_stage mobile-android "$ROOT/agent" mobile-gate-android "$GATE_TARGET"; then
     echo "Gate failed after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
     exit 1
   fi
@@ -317,7 +326,7 @@ if [[ -n "$HEADED_ARG" ]]; then
   UI_ARGS+=("$HEADED_ARG")
 fi
 
-if ! run_required_stage ui-check node tools/ui-check.mjs "${UI_ARGS[@]}"; then
+if ! run_required_stage ui-check node scripts/ui-check.mjs "${UI_ARGS[@]}"; then
   echo "Gate failed after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
   exit 1
 fi

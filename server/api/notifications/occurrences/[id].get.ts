@@ -8,7 +8,7 @@ import { days, habits, reminderDeliveryOutbox, storyEvents, storyPhases } from '
 import { disableCache, requireUserId } from '~~/server/utils/auth'
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event, { allowDemo: false })
+  const userId = await requireUserId(event)
   const id = getRouterParam(event, 'id')
   const row = id ? await getDb().select().from(reminderDeliveryOutbox).where(and(
     eq(reminderDeliveryOutbox.id, id), eq(reminderDeliveryOutbox.userId, userId)

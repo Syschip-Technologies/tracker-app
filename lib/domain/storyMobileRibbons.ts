@@ -1,3 +1,7 @@
+/**
+ * Invariants:
+ * Mobile timeline geometry: one monotonic date map shared by every ribbon so boundaries and overlaps stay exact; preferred date-anchor distances with measured card heights, a 10px collision floor and a 96px cap on empty intervals (no elapsed-time padding after every card). Skipped-year markers keep their clearance and interrupt only the neutral pipe, never active phases.
+ */
 import type { StoryPhase } from './story'
 import type { StoryTimelineRow } from './storyMobileTimeline'
 import type { StoryRibbonDateAnchor, StoryRibbonModel } from './storySpineRouting'

@@ -1,3 +1,8 @@
+/**
+ * Invariants:
+ * Supplies collision padding from the --native-safe-area-* variables (read via a probe element, not env()), re-measured on window and visualViewport resize (keyboard). The mobile flag is read at mount.
+ * It does not disable collision flipping: consumers keep stable geometry (e.g. DateCalendarPanel) so an open overlay never flips side.
+ */
 type FloatingSide = 'top' | 'right' | 'bottom' | 'left'
 type FloatingAlign = 'start' | 'center' | 'end'
 

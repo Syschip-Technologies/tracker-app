@@ -200,14 +200,14 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
       @add="emit('add')"
     />
 
-    <div v-if="props.dateLoading" class="h-0.5 overflow-hidden bg-primary/15" role="status" aria-label="Loading habits for selected date">
-      <div class="h-full w-1/2 animate-pulse rounded-full bg-primary" />
+    <div v-if="props.dateLoading" role="status" aria-label="Loading habits for selected date">
+      <USkeleton class="h-0.5 w-full rounded-none" />
     </div>
 
-    <main class="min-h-[calc(100dvh-var(--mobile-page-header-height)-14px-var(--mobile-tabbar-height))] px-[10px] pb-[34px] pt-2" :aria-busy="props.dateLoading">
+    <main class="min-h-[calc(100dvh-var(--mobile-page-header-height)-14px-var(--mobile-tabbar-height))] px-[var(--mobile-page-x)] pb-[34px] pt-2" :aria-busy="props.dateLoading">
       <template v-if="loading">
         <div class="grid gap-1.5">
-          <div v-for="index in 7" :key="index" class="flex min-h-[47px] items-center gap-2.5 rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-2.5 py-2">
+          <div v-for="index in 7" :key="index" class="flex min-h-[49px] items-center gap-2.5 rounded-card border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-2.5 py-2">
             <USkeleton class="size-7 rounded-md" />
             <USkeleton class="h-3.5 flex-1" />
             <USkeleton class="h-3.5 w-10" />
@@ -218,10 +218,10 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
       <MobileErrorState
         v-else-if="error && (!total || example)"
         title="Habits could not be loaded"
-        description="Check your connection and try again."
+        message="Check your connection and try again."
       />
 
-      <div v-else-if="example && ungroupedCards[0]" class="mt-2 overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)]">
+      <div v-else-if="example && ungroupedCards[0]" class="mt-2 overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)]">
         <MobileExampleGuide label="Example habit" action-label="Create habit" description="Open it to explore progress and history." placement="internal-header" dismissible @create="emit('add')" @dismiss="emit('dismissExample')" />
         <MobileHabitRow
           :summary="ungroupedCards[0]"
@@ -237,13 +237,13 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
         :title="archivedCount ? 'All your habits are archived' : 'Build your first daily rhythm'"
         :description="archivedCount ? 'Your history is safe. Restore a habit from Manage habits, or start a new one.' : 'Add one repeatable action and start tracking it today.'"
       >
-        <UButton v-if="archivedCount" color="primary" variant="solid" icon="i-lucide-list" label="Manage habits" @click="emit('manage')" />
-        <UButton :color="archivedCount ? 'neutral' : 'primary'" :variant="archivedCount ? 'outline' : 'solid'" icon="i-lucide-plus" label="Add habit" @click="emit('add')" />
+        <UButton v-if="archivedCount" color="primary" variant="solid" icon="i-lucide-list" label="Manage habits" class="min-h-11 rounded-full font-bold" @click="emit('manage')" />
+        <UButton :color="archivedCount ? 'neutral' : 'primary'" :variant="archivedCount ? 'soft' : 'solid'" icon="i-lucide-plus" label="Add habit" class="min-h-11 rounded-full font-bold" @click="emit('add')" />
       </MobileEmptyState>
 
       <template v-else>
         <div
-          class="mt-[3px] rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-3 py-[9px] shadow-[var(--mobile-ledger-shadow)]"
+          class="mt-[3px] rounded-card border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-3 py-[9px] shadow-[var(--mobile-ledger-shadow)]"
           :class="props.divideIntoSections ? 'mb-[7px]' : 'mb-0'"
         >
           <div
@@ -257,15 +257,15 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
             :style="{ '--mobile-habits-progress': `${loggedTodayPercent}%` }"
           >
             <span class="absolute inset-y-0 left-0 w-[var(--mobile-habits-progress)] rounded-[inherit] bg-[color-mix(in_srgb,var(--home-habit-accent-done)_72%,var(--mobile-ledger-card))] transition-[width] duration-200" aria-hidden="true" />
-            <strong class="absolute inset-0 grid place-items-center font-display text-[13.5px] font-extrabold leading-none text-[var(--mobile-ledger-heading)]">{{ loggedTodayCount }}/{{ todayActivity.length }}</strong>
-            <span class="mobile-habits-summary-progress-filled absolute inset-0 grid place-items-center font-display text-[13.5px] font-extrabold leading-none text-[var(--habit-center-success)]" aria-hidden="true">{{ loggedTodayCount }}/{{ todayActivity.length }}</span>
+            <strong class="absolute inset-0 grid place-items-center font-display text-sm font-extrabold leading-none text-[var(--mobile-ledger-heading)]">{{ loggedTodayCount }}/{{ todayActivity.length }}</strong>
+            <span class="mobile-habits-summary-progress-filled absolute inset-0 grid place-items-center font-display text-sm font-extrabold leading-none text-[var(--habit-center-success)]" aria-hidden="true">{{ loggedTodayCount }}/{{ todayActivity.length }}</span>
           </div>
-          <div v-else class="flex min-h-7 items-center justify-center text-[13.5px] font-bold text-[var(--mobile-ledger-muted)]">
+          <div v-else class="flex min-h-7 items-center justify-center text-sm font-bold text-[var(--mobile-ledger-muted)]">
             <span>{{ zeroProgressMessage }}</span>
           </div>
           <div class="grid grid-cols-4 border-t border-[var(--habit-banner-divider)] pt-2" :class="todayActivity.length ? 'mt-2' : 'mt-0 !border-t-0 !pt-px'">
             <div v-for="status in props.statusCounts" :key="status.key" class="mobile-habits-summary-status flex min-w-0 flex-col items-center justify-center gap-1.5 border-l border-[var(--habit-banner-divider)] px-0.5 py-px first:border-l-0" :data-section="status.key">
-              <span class="min-w-0 text-balance text-center text-[9.5px] font-bold leading-[1.1] text-[var(--mobile-ledger-muted)]">{{ status.title }}</span>
+              <span class="min-w-0 text-balance text-center text-micro font-bold leading-[1.1] text-[var(--mobile-ledger-muted)]">{{ status.title }}</span>
               <strong class="shrink-0 font-display text-sm font-extrabold leading-none text-[var(--mobile-habits-summary-accent)]">{{ status.count }}</strong>
             </div>
           </div>
@@ -286,17 +286,17 @@ watch(() => props.archivedHabitId, (archivedHabitId) => {
         </div>
 
         <section v-for="section in props.divideIntoSections ? presentedSections : []" :key="section.key" class="mt-[3px] pb-0 data-[expanded=true]:mt-[9px] data-[expanded=true]:pb-1" :data-expanded="expanded[section.key]">
-          <div class="grid min-h-[39px] w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-8 pb-[5px] pt-0.5 text-center text-[11px] font-extrabold uppercase tracking-[0.09em] text-[var(--mobile-ledger-muted)]" :class="expanded[section.key] ? 'mb-1' : 'mb-0'">
+          <div class="grid min-h-[39px] w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-8 pb-[5px] pt-0.5 text-center" :class="expanded[section.key] ? 'mb-1' : 'mb-0'">
             <span class="col-start-2 inline-flex items-center justify-center gap-[7px]">
-              <span>{{ section.title }}</span>
-              <span class="mobile-habits-section-count inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-0 bg-[var(--habit-count-neutral-bg)] px-[5px] text-[10px] tracking-normal text-[var(--habit-count-neutral-text)]" :data-section="section.key">{{ section.cards.length }}</span>
+              <span class="mobile-section-label !mb-0">{{ section.title }}</span>
+              <span class="mobile-habits-section-count inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-0 bg-[var(--habit-count-neutral-bg)] px-[5px] text-micro font-extrabold text-[var(--habit-count-neutral-text)]" :data-section="section.key">{{ section.cards.length }}</span>
             </span>
             <UButton
               :icon="expanded[section.key] ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-              size="xs"
               color="neutral"
               variant="soft"
-              class="mobile-habits-section-toggle mobile-icon-button mobile-icon-button--small mobile-vertical-chevron-button col-start-3 ml-[7px] !size-[22px] !min-h-[22px] !min-w-[22px] justify-self-start !border-transparent !bg-[var(--habit-count-neutral-bg)] !text-[var(--habit-count-neutral-text)] [&_svg]:!size-[11px]"
+              square
+              class="mobile-habits-section-toggle mobile-icon-button mobile-icon-button--small mobile-vertical-chevron-button col-start-3 ml-2 justify-self-start"
               :aria-label="expanded[section.key] ? `Collapse ${section.title}` : `Expand ${section.title}`"
               :aria-expanded="expanded[section.key]"
               @click="expanded[section.key] = !expanded[section.key]"

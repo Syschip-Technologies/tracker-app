@@ -2930,14 +2930,13 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
         }"
       >
         <div class="relative pt-1">
-          <h2 class="text-xl text-default font-light text-center tracking-wider">
+          <h2 class="text-center text-lg font-semibold text-highlighted sm:text-xl">
             {{ activeHabit?.title ?? 'Habit' }}
           </h2>
           <UButton
             icon="i-lucide-x"
             color="error"
             variant="ghost"
-            size="xs"
             class="web-close-x absolute right-0 top-0"
             aria-label="Close habit chart"
             @click="close"
@@ -2948,19 +2947,19 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           <div class="flex items-end justify-start gap-3">
             <div class="flex items-start gap-5">
               <div class="flex flex-col items-start gap-2">
-                <div class="text-xs uppercase tracking-widest">Goal</div>
+                <div class="text-eyebrow uppercase text-muted">Goal</div>
                 <div class="text-sm font-medium leading-tight tabular-nums">
                   {{ goalSummaryText ?? '—' }}
                 </div>
               </div>
 
               <div class="flex flex-col items-start gap-2">
-                <div class="text-xs uppercase tracking-widest">Show Goal Line</div>
+                <div class="text-eyebrow uppercase text-muted">Show goal line</div>
                 <USwitch v-model="showGoalLine" size="sm" />
               </div>
 
               <div class="flex flex-col items-start gap-2">
-                <div class="text-xs uppercase tracking-widest">Color Bars</div>
+                <div class="text-eyebrow uppercase text-muted">Color bars</div>
                 <USwitch v-model="showBarColors" size="sm" />
               </div>
             </div>
@@ -2968,6 +2967,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
           <div class="flex items-center justify-center gap-3">
             <UButton
+              aria-label="Previous period"
               icon="i-lucide-chevron-left"
               color="neutral"
               variant="ghost"
@@ -2977,10 +2977,11 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               :disabled="!canStepBack"
               @click="stepBack"
             />
-            <div class="text-md text-default font-light text-center tracking-wider tabular-nums">
+            <div class="font-display text-base font-medium text-highlighted text-center tabular-nums">
               {{ windowFromTo?.label ?? '' }}
             </div>
             <UButton
+              aria-label="Next period"
               icon="i-lucide-chevron-right"
               color="neutral"
               variant="ghost"
@@ -2994,7 +2995,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
           <div class="flex items-end justify-end gap-3">
             <div class="flex flex-col items-end gap-2">
-              <div class="text-xs text-muted uppercase tracking-widest mr-1">Range</div>
+              <div class="mr-1 text-eyebrow uppercase text-muted">Range</div>
               <div v-if="rangeMode === 'recent'">
                 <UFieldGroup size="sm">
                   <UButton
@@ -3058,7 +3059,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
             </div>
 
             <div class="flex flex-col items-end gap-2">
-              <div class="text-xs text-muted uppercase tracking-widest mr-1">Mode</div>
+              <div class="mr-1 text-eyebrow uppercase text-muted">Mode</div>
               <UFieldGroup size="sm">
                 <UButton
                   :color="rangeMode === 'recent' ? 'primary' : 'neutral'"
@@ -3150,7 +3151,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           </div>
           <div
             v-if="loading"
-            class="absolute right-2 top-2 z-30 inline-flex items-center gap-2 rounded-full border border-default/60 bg-default/70 px-3 py-1 text-[11px] text-muted backdrop-blur"
+            class="absolute right-2 top-2 z-30 inline-flex items-center gap-2 rounded-full border border-default/60 bg-default/70 px-3 py-1 text-caption text-muted backdrop-blur"
           >
             <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
             <span>Syncing</span>
@@ -3175,7 +3176,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
 	            <!-- Y axis tick labels -->
 	            <div ref="yAxisLabelsEl" class="relative pr-2" :style="{ height: `${chartTotalHeight}px` }">
-	              <div class="invisible pointer-events-none select-none text-right text-[11px] text-muted tabular-nums">
+	              <div class="invisible pointer-events-none select-none text-right text-caption text-muted tabular-nums">
 	                <div v-for="tick in yTicks" :key="`y-measure-${tick}`">
 	                  {{ formatAxisValue(tick) }}
 	                </div>
@@ -3184,7 +3185,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 	              <div
 	                v-for="tick in yTicks"
 	                :key="`y-${tick}`"
-	                class="absolute right-2 text-right text-[11px] text-muted tabular-nums whitespace-nowrap"
+	                class="absolute right-2 text-right text-caption text-muted tabular-nums whitespace-nowrap"
 	                :style="{ top: `${yForValue(tick)}px`, transform: 'translateY(-50%)' }"
 	              >
 	                {{ formatAxisValue(tick) }}
@@ -3286,7 +3287,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
                         class="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full -mt-1"
                         :style="hoveredBarValueStyle"
                       >
-                        <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
+                        <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-caption text-center text-default whitespace-nowrap shadow-sm">
                           <span class="relative -top-px">{{ hoveredBarValueText }}</span>
                         </div>
                       </div>
@@ -3355,7 +3356,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
                                 v-if="hoveredBarIndex === i && barTooltipXAxisText(bar, i)"
                                 class="pointer-events-none absolute inset-x-0 top-2 flex justify-center z-30"
                               >
-                                <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
+                                <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-caption text-center text-default whitespace-nowrap shadow-sm">
                                   <span class="relative -top-px">{{ barTooltipXAxisText(bar, i) }}</span>
                                 </div>
                               </div>
@@ -3364,12 +3365,12 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
                                 :class="(xLabels[i]?.day || xLabels[i]?.month) ? 'bg-default/35' : 'bg-default/15'"
                               />
                               <div class="absolute inset-x-0 top-2 flex justify-center">
-                                <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
+                                <span class="text-caption text-muted whitespace-nowrap px-0.5">
                                   {{ xLabels[i]?.day ?? '' }}
                                 </span>
                               </div>
                               <div class="absolute inset-x-0 top-6 flex justify-center">
-                                <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
+                                <span class="text-caption text-muted whitespace-nowrap px-0.5">
                                   {{ xLabels[i]?.month ?? '' }}
                                 </span>
                               </div>
