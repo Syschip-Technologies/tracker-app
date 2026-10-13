@@ -65,8 +65,12 @@ test('signup and recovery emails link through Supabase verify with the original 
   assert.equal(signup!.replyTo, config.replyTo);
   assert.match(signup!.text, /123456/);
 
+  // Recovery verifies its own token hash on our page, never through a PKCE code (T0042).
   const [recovery] = buildHookEmails(payload('recovery'), config);
-  assert.match(recovery!.text, /type=recovery/);
+  const reset = new URL(recovery!.html.match(/href="([^"]+)"/)![1]!.replace(/&amp;/g, '&'));
+  assert.equal(reset.origin + reset.pathname, 'https://app.example.com/update-password');
+  assert.equal(reset.searchParams.get('token_hash'), 'hash-a');
+  assert.equal(reset.searchParams.get('type'), 'recovery');
 });
 
 test('one-time codes carry no sign-in link', () => {
