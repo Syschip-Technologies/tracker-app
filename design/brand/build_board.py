@@ -41,19 +41,33 @@ ITEMS = [
          fit=['The most direct link to what you do in the app: write the day, keep the day.',
               'Today button: the bar line is the horizon between the sun and the pages, so today rises out of the bar.'],
          risk='Book-and-sun is used by education brands; the most literal of the four.'),
+    dict(file='n-current-recolour-v1.svg', label='E · Current, recoloured', crop='50 22 156 212', color=True,
+         tab=dict(mode='cut', anchor=67.4, h=42),
+         idea='Your current arch, sun and hills, redrawn as a clean vector with a calmer palette: app blue sky, a warm amber sun (today) and two blue-family hills.',
+         fit=['Keeps all the equity of the mark you like; the amber sun adds warmth and gives "today" its own colour.',
+              'Blue-family hills keep it a brand mark rather than a landscape photo icon.'],
+         risk='Still reads closest to a generic image or landscape icon; the hills are asymmetric.'),
+    dict(file='o-valley-sun-v3.svg', label='F · Journal window', crop='50 22 156 212', color=True, rec=True,
+         tab=dict(mode='cut', anchor=67.4, h=42),
+         idea='The same arch, made symmetric: the hills become the open pages of a journal, and the sun rises in the valley between them.',
+         fit=['Two readings in one simple shape: a window onto the day, and a journal opening onto it.',
+              'Symmetric, keeps the arch, sun and two-tone pages from the current logo, so it feels like an evolution rather than a change.'],
+         risk='The book reading is subtle at 16px, where it reads as an arch with a sun, which is fine.'),
 ]
 
 LUCIDE = json.loads(next(ROOT.glob('node_modules/.pnpm/@iconify-json+lucide@*/node_modules/@iconify-json/lucide/icons.json')).read_text())
 def lucide(name):
     return f'<svg viewBox="0 0 24 24" width="20" height="20">{LUCIDE["icons"][name]["body"]}</svg>'
 
-def mark(file, crop=None, cls='mk'):
+def mark(file, crop=None, cls='mk', color=False):
     s = (CONCEPTS / file).read_text()
-    paths = re.findall(r'<(?:path|circle)[^>]*/>', s)
+    paths = re.findall(r'<(?:path|circle|rect)[^>]*/>', s)
+    multi = len(set(re.findall(r'fill="(#[0-9A-Fa-f]{3,6})"', s))) > 1
     out = []
     for i, p in enumerate(paths):
-        p = p.replace('fill="#111"', 'fill="currentColor"').replace('stroke="#111"', 'stroke="currentColor"')
-        if i == 1: p = p.replace('<path', '<path class="key"')
+        if not color:
+            p = re.sub(r'fill="#[0-9A-Fa-f]{3,6}"', 'fill="currentColor"', p).replace('stroke="#111"', 'stroke="currentColor"')
+            if i == 1: p = p.replace('<path', '<path class="key cut"' if multi else '<path class="key"')
         out.append(p)
     vb = crop or '0 0 256 256'
     return f'<svg class="{cls}" viewBox="{vb}" aria-hidden="true">{"".join(out)}</svg>'
@@ -78,19 +92,20 @@ def tabbar(item, dark, active):
     return f'<div class="phone {"dark" if dark else ""}"><div class="tabbar" style="{gap}"><i class="bl"></i>{"".join(cells)}<i class="ind"></i></div></div>'
 
 def concept_block(item):
-    f, c = item['file'], item['crop']
-    sizes = ''.join(f'<div class="sz"><div style="width:{s}px;height:{s}px">{mark(f)}</div><small>{s}</small></div>' for s in (96, 64, 32, 24, 16))
-    fav = f'<div class="browser"><div class="btab"><span class="fav">{mark(f)}</span>All My Days</div><div class="btab dim"><span class="fav blank"></span>Inbox</div></div>'
-    header = f'<div class="webhead"><span class="hm">{mark(f, c)}</span><span class="wm">All My Days</span><span class="nav">Today · Journal · Habits · Story</span></div>'
-    icons = (f'<div class="icons"><div class="ico ios">{mark(f, c)}</div><div class="ico ios ink">{mark(f, c)}</div>'
-             f'<div class="ico droid">{mark(f, c)}</div><div class="ico themed">{mark(f, c)}</div>'
+    f, c, col = item['file'], item['crop'], item.get('color', False)
+    sizes = ''.join(f'<div class="sz"><div style="width:{s}px;height:{s}px">{mark(f, color=col)}</div><small>{s}</small></div>' for s in (96, 64, 32, 24, 16))
+    fav = f'<div class="browser"><div class="btab"><span class="fav">{mark(f, color=col)}</span>All My Days</div><div class="btab dim"><span class="fav blank"></span>Inbox</div></div>'
+    header = f'<div class="webhead"><span class="hm">{mark(f, c, color=col)}</span><span class="wm">All My Days</span><span class="nav">Today · Journal · Habits · Story</span></div>'
+    first_icon = f'<div class="ico ios white">{mark(f, c, color=True)}</div>' if col else f'<div class="ico ios">{mark(f, c)}</div>'
+    icons = (f'<div class="icons">{first_icon}<div class="ico ios ink">{mark(f, c)}</div>'
+             f'<div class="ico droid">{mark(f, c, color=col)}</div><div class="ico themed">{mark(f, c)}</div>'
              f'<div class="note"><span class="ng">{mark(f, c)}</span><b>All My Days</b> · Time for your evening check-in</div></div>')
-    splash = f'<div class="splash"><span class="sm">{mark(f, c)}</span><span class="wm big">All My Days</span></div>'
+    splash = f'<div class="splash"><span class="sm">{mark(f, c, color=col)}</span><span class="wm big">All My Days</span></div>'
     why = ''.join(f'<li>{w}</li>' for w in item['fit'])
     badge = '<span class="rec">Recommended</span>' if item.get('rec') else ''
     return f'''<section class="concept">
   <header><h2>{item["label"]}{badge}</h2><p class="idea">{item["idea"]}</p></header>
-  <div class="hero"><div class="h light">{mark(f)}</div><div class="h darkbg">{mark(f)}</div><div class="h accent">{mark(f)}</div></div>
+  <div class="hero"><div class="h light">{mark(f, color=col)}</div><div class="h darkbg">{mark(f, color=col)}</div><div class="h accent">{mark(f)}</div></div>
   <div class="sizes">{sizes}</div>
   <h3>Today button · light (inactive, active) · dark (inactive, active)</h3>
   <div class="tabs">{tabbar(item, False, False)}{tabbar(item, False, True)}{tabbar(item, True, False)}{tabbar(item, True, True)}</div>
@@ -123,6 +138,11 @@ h3 {{ font: 600 11px/1 "Source Sans 3", sans-serif; letter-spacing: .12em; text-
 .concept {{ background: #fff; border: 1px solid #e6e8ee; border-radius: 16px; padding: 28px; margin: 0 0 28px; }}
 .mk {{ display: block; width: 100%; height: 100%; }}
 .key {{ fill: var(--key, currentColor); }}
+.cut {{ fill: var(--cut, transparent); }}
+.accent, .ios.ink {{ --cut: var(--amber); }}
+.today .cut, .themed .cut, .note .cut {{ fill: currentColor; stroke: var(--ring); stroke-width: 11; paint-order: stroke; }}
+.today {{ --ring: var(--card); }} .themed {{ --ring: #dce4f2; }} .note {{ --ring: #1f2329; }}
+.ios.white {{ background: #fff; }}
 .hero {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; }}
 .h {{ aspect-ratio: 1.3; border-radius: 12px; display: grid; place-items: center; padding: 34px; }}
 .h .mk {{ width: auto; height: 100%; }}
@@ -169,7 +189,7 @@ h3 {{ font: 600 11px/1 "Source Sans 3", sans-serif; letter-spacing: .12em; text-
 .compare {{ display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 32px; }} .cmp {{ display: grid; gap: 6px; justify-items: center; }} .cmp small {{ color: var(--muted); }}
 </style></head><body><main>
 <h1>All My Days · logo concepts</h1>
-<p class="lead">Round 2. Brief: calm, personal, enduring, warm, private and brandable; symmetric; a quiet link to what the app does (each concept has its own). The Today glyph is designed with the bar's top line. Shown in the current app blue; one icon tile and the third hero show an ink + amber direction. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
+<p class="lead">Round 3 adds E and F, built from the current logo. Brief: calm, personal, enduring, warm, private and brandable; symmetric; a quiet link to what the app does (each concept has its own). The Today glyph is designed with the bar's top line. Shown in the current app blue; one icon tile and the third hero show an ink + amber direction. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
 <h3>Side by side · Today button active</h3>
 <div class="compare">{compare}</div>
 {"".join(concept_block(i) for i in ITEMS)}
