@@ -151,9 +151,12 @@ async function applyDevelopmentPlan() {
           <p v-else-if="webSubscription.state === 'grace'" class="text-sm text-warning">
             Your last renewal payment failed. We'll retry automatically; Pro continues until {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
           </p>
-          <p v-else-if="webSubscription.state === 'on_hold'" class="text-sm text-warning">Renewal payment failed. Subscribe again to restore Pro.</p>
+          <p v-else-if="webSubscription.state === 'on_hold'" class="text-sm text-warning">Renewal payment failed. Subscribe again with a different card to restore Pro.</p>
           <p v-else-if="webSubscription.autoRenew" class="text-sm text-muted">Renews {{ webPaidThrough }} ({{ webSubscription.cadence === 'annual' ? 'yearly' : 'monthly' }}).</p>
           <p v-else class="text-sm text-muted">Renewal stopped. Pro continues until {{ webPaidThrough }}.</p>
+          <AppButton v-if="webSubscription.state === 'grace' || webSubscription.state === 'on_hold'" tone="secondary" size="sm" @click="openPaywall()">
+            Use a different card
+          </AppButton>
           <div v-if="webSubscription.canCancel" class="flex flex-wrap items-center gap-2">
             <template v-if="confirmingCancel">
               <span class="text-xs text-muted">Stop renewal? No refund; you keep Pro until {{ webPaidThrough }}.</span>

@@ -157,7 +157,7 @@ export const queuedTemplates: Record<string, (data: Record<string, unknown>) => 
     ...layout({
       heading: 'Your renewal payment failed',
       paragraphs: [`We'll retry automatically over the next few days. Pro stays active until ${day(data.graceEndsAt)}.`,
-        'If your card has changed or expired, subscribe again with the new payment method in Settings → Plan.'],
+        'If your card has changed or expired, choose “Use a different card” in Settings → Plan.'],
       action: { label: 'Open Settings', url: settingsUrl() }
     })
   }),
