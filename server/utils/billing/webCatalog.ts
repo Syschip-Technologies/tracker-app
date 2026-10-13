@@ -1,15 +1,13 @@
 import type { BillingCadence } from '~~/lib/domain/billing';
 import type { WebCurrency } from '~~/server/utils/billingConfig';
+import { WEB_PRICES as SHARED_WEB_PRICES } from '~~/lib/domain/webBilling';
 
 /** Web (Cashfree) catalog. Prices are owned here, not in provider dashboards: subscriptions are
  * created with inline plan details, so a price change is a catalog version bump. */
 export const WEB_CATALOG_VERSION = 1;
 
-/** Minor units. INR prices include GST for Indian consumers. */
-export const WEB_PRICES: Record<WebCurrency, Record<BillingCadence, number>> = {
-  USD: { monthly: 799, annual: 4999 },
-  INR: { monthly: 29900, annual: 199900 }
-};
+/** Prices live in lib/domain/webBilling.ts so the public pricing page shows the same numbers. */
+export const WEB_PRICES: Record<WebCurrency, Record<BillingCadence, number>> = SHARED_WEB_PRICES;
 
 export const WEB_CURRENCIES = Object.keys(WEB_PRICES) as WebCurrency[];
 export const WEB_GRACE_DAYS = 7;
