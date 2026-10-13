@@ -18,8 +18,7 @@ _As of 2026-10-13._
 - **Remaining:**
   - Sandbox credentials and qualification (T0034).
   - Numbered invoice and credit-note documents, once the accountant specifies the format.
-  - Cashfree dashboard **Test** never reaches the preview Worker (no invocation-log entry; preview now persists request logs and logs `cashfree_webhook_rejected` reasons). Deferred to the first sandbox checkout: if real webhooks also never arrive, check Cloudflare Security → Events for a block on `/api/billing/webhooks/cashfree`, else ask Cashfree support. Not blocking: the scheduler polls due subscriptions, so missed webhooks only delay updates.
-  - RevenueCat v1 secret key + project id on preview, then enable web billing there.
+  - Install the RevenueCat keys (`REVENUECAT_EXTERNAL_SECRET_API_KEY`, `REVENUECAT_SECRET_KEY`, `REVENUECAT_PROJECT_ID=proj0c00a94e`) and a new `BILLING_OPERATIONS_SECRET` on preview, then enable web billing there. The Cashfree subscription webhook test passes (2026-10-13, after Bot Fight Mode was turned off).
 - **Decisions needed from the human:** the six Cashfree support questions (Human setup); accountant sign-off on §12/§18.
 
 ## Objective
@@ -207,7 +206,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
     1. Can INR subscriptions accept only Indian-issued cards and UPI (block international cards before authorisation)? If not, can a RiskShield card-country rule apply to subscription authorisations?
     2. For ON_DEMAND subscriptions in USD on international cards: supported, including an authorisation charge equal to the first period's price (not refunded) and merchant-raised charges 2–14 days ahead? Does the 21:00 IST T+1 cut-off apply to international cards?
     3. Can we pass one agreed default phone number for USD subscriptions instead of collecting the customer's?
-    4. Please confirm dispute and chargeback webhooks (PG `DISPUTE_*`) fire for subscription charges, keyed by `cf_payment_id`. Where are dispute events configured in the dashboard?
+    4. Dispute and chargeback webhooks: the dashboard's Payment Gateway webhook event list has no dispute events (checked 2026-10-13). Please enable dispute webhooks (`DISPUTE_CREATED`/`UPDATED`/`CLOSED`) for our account to `https://<origin>/api/billing/webhooks/cashfree`, and confirm they fire for subscription charges, keyed by `cf_payment_id`. Until then disputes are handled by hand with the operator reversal endpoint.
     5. Does Batch Resend (or any API) cover missed subscription webhooks?
     6. Are there subscription-specific fees (per-mandate or setup) on top of the standard rates?
     7. Do Cashfree's EMAIL/SMS notifications include payment receipts, or only mandate and pre-debit notices? Can we turn off duplicate customer emails if we send our own receipts?
@@ -215,7 +214,7 @@ Checkout return ──┘   (sig)   (auth.)   + financial events           └�
 - Set the subscription webhook URL in the Subscriptions tab.
 
 **RevenueCat:**
-- In the External Source app, create products `pro_monthly` and `pro_annual` and attach them to the `pro` entitlement.
+- Done 2026-10-13: the External Source app "CashFree" (`app72c6344ce2`) has products `pro_monthly` and `pro_annual`, attached with the Test Store products to a new `pro` entitlement (`entla1350f2cc6`). The earlier `all_my_days_pro` entitlement is archived (the code reads `pro`).
 - Confirm the beta settings: strict refund matching, metadata, payment objects in exports.
 - Confirm the RevenueCat app webhook stays on the existing endpoint.
 - Remove Paddle web billing if it was configured.
