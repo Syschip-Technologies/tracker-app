@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { runtimeEnv } from '../runtimeEnv';
 import { authTemplates, type RenderedEmail } from './templates';
 import type { EmailConfig } from './config';
 import type { OutgoingEmail } from './transport';
@@ -72,6 +73,19 @@ function verifyUrl(config: EmailConfig, tokenHash: string, type: string, redirec
   return `${config.supabaseUrl}/auth/v1/verify?${params.toString()}`;
 }
 
+/** Recovery links open our own /update-password with the token hash, which that page verifies
+ * itself (`verifyOtp`). Supabase's verify endpoint would instead return a PKCE code that only the
+ * browser origin that requested the reset can exchange; anywhere else the exchange fails and the
+ * page would change the password of whichever account was already signed in. Supabase has already
+ * validated `redirect_to` against its allow-list, so only its origin is reused. */
+function recoveryUrl(tokenHash: string, redirectTo: string) {
+  let origin = '';
+  try { origin = redirectTo ? new URL(redirectTo).origin : ''; } catch { /* fall back */ }
+  if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(origin)) origin = runtimeEnv('NUXT_PUBLIC_WEB_ORIGIN').replace(/\/+$/, '');
+  if (!origin) throw new UnsupportedHookAction('recovery_origin_missing');
+  return `${origin}/update-password?${new URLSearchParams({ token_hash: tokenHash, type: 'recovery' }).toString()}`;
+}
+
 /** Maps one hook call to the emails it must produce (email change can need two). */
 export function buildHookEmails(payload: HookPayload, config: EmailConfig): OutgoingEmail[] {
   const { user, email_data: data } = payload;
@@ -95,7 +109,7 @@ export function buildHookEmails(payload: HookPayload, config: EmailConfig): Outg
       return [message(requireEmail(user.email), authTemplates.verificationCode({ code: data.token }))];
     case 'recovery':
       return [message(requireEmail(user.email), authTemplates.resetPassword({
-        url: verifyUrl(config, data.token_hash, 'recovery', data.redirect_to)
+        url: recoveryUrl(data.token_hash, data.redirect_to)
       }))];
     case 'reauthentication':
       return [message(requireEmail(user.email), authTemplates.reauthentication({ code: data.token }))];

@@ -9,27 +9,9 @@ definePageMeta({
 });
 
 const supabase = useSupabaseClient();
+const route = useRoute();
 const toast = useToast();
 const goToLogin = () => { void navigateTo('/login'); };
-
-const isInvalidSessionError = (value: unknown) => {
-  const message = String((value as any)?.message ?? value ?? '');
-  const stack = String((value as any)?.stack ?? '');
-  const haystack = `${message}\n${stack}`;
-  return /Unexpected token\s*</i.test(haystack) || /not valid JSON/i.test(haystack);
-};
-
-const safeGetSession = async () => {
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session ?? null;
-  } catch (error) {
-    if (isInvalidSessionError(error)) {
-      return null;
-    }
-    throw error;
-  }
-};
 
 // Use unified auth flow composable
 const {
@@ -47,6 +29,9 @@ const success = ref(false);
 const validatingLink = ref(true); // Show loading state while waiting for PASSWORD_RECOVERY event
 
 const LINK_TIMEOUT_MS = 5 * 60 * 1000;
+// The account this reset link was issued for. The password is only ever changed for this account,
+// never for a session that happened to be signed in already (another account, another tab).
+const recoveredUserId = ref<string | null>(null);
 let linkTimeout: ReturnType<typeof setTimeout> | null = null;
 
 // Display error - combines link errors and form errors
@@ -128,6 +113,13 @@ const handleUpdatePassword = async (event?: any) => {
   try {
     const password = String(event?.data?.password ?? '')
 
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!recoveredUserId.value || session?.user?.id !== recoveredUserId.value) {
+      setError('You signed in to a different account while resetting. Open the reset link from your email again.', 'link');
+      linkState.value = 'error';
+      return;
+    }
+
     const { data, error: updateError } = await supabase.auth.updateUser({
       password,
     });
@@ -159,58 +151,45 @@ const handleUpdatePassword = async (event?: any) => {
   }
 };
 
-let authSubscription: { unsubscribe: () => void } | null = null;
+const invalidLink = (message = 'This password reset link is invalid or has expired. Request a new reset email to continue.') => {
+  setError(message, 'link');
+  linkState.value = 'error';
+  validatingLink.value = false;
+};
 
-// Password recovery validation
-// With PKCE flow, Supabase creates a session when user clicks the reset link
-// The PASSWORD_RECOVERY event might fire before our component mounts, so we can't rely on it
-// Instead, we check if user has an active session - if they do, they can update their password
+// Reset links carry a token hash (see server/utils/email/supabaseHook.ts recoveryUrl). Verifying it
+// here signs this browser in as the account being reset, replacing any other signed-in account,
+// which is the expected result of following a reset link. A missing or failed token never falls
+// back to an existing session.
 onMounted(async () => {
-  // Check for URL errors first
   checkUrlErrors('password-reset');
-
-  // Check if user already has a session (from password recovery flow)
-  const session = await safeGetSession();
-  
-  if (session) {
-    // User has a session and landed on /update-password page
-    // This is a valid password recovery flow - allow password update
-    linkState.value = 'valid';
+  if (authError.value) {
     validatingLink.value = false;
+    return;
+  }
+
+  const tokenHash = typeof route.query.token_hash === 'string' ? route.query.token_hash : '';
+  if (!tokenHash || route.query.type !== 'recovery') {
+    invalidLink('Open the password reset link from your email, or request a new one.');
+    return;
+  }
+
+  try {
+    const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+    if (error || !data.session?.user?.id) throw error ?? new Error('No session');
+    recoveredUserId.value = data.session.user.id;
+    // The token is single-use; drop it from the address bar and history.
+    void navigateTo({ path: '/update-password' }, { replace: true });
+    linkState.value = 'valid';
     clearError();
+    validatingLink.value = false;
     startLinkTimeout();
-  } else {
-    // No session - listen for PASSWORD_RECOVERY event in case it's about to fire
-    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        // User is in password recovery mode, can proceed
-        linkState.value = 'valid';
-        clearError();
-        validatingLink.value = false;
-        startLinkTimeout();
-      } else if (event === 'SIGNED_OUT') {
-        // If signed out during this flow, redirect to login
-        clearLinkTimeout();
-        navigateTo('/login');
-      }
-    });
-    authSubscription = authListener.subscription;
-
-    // Give Supabase time to fire PASSWORD_RECOVERY event
-    // If no event fires and no session within 2 seconds, link is expired
-    setTimeout(() => {
-      validatingLink.value = false;
-      if (linkState.value !== 'valid' && !authError.value) {
-        setError('This password reset link is invalid or has expired. Request a new reset email to continue.', 'link');
-      }
-    }, 2000);
-
+  } catch (err) {
+    invalidLink(normalizeAuthError(err, 'This password reset link is invalid or has expired. Request a new reset email to continue.'));
   }
 });
 
 onUnmounted(() => {
-  authSubscription?.unsubscribe();
-  authSubscription = null;
   clearLinkTimeout();
 });
 </script>
