@@ -1,3 +1,5 @@
+import { runtimeEnv } from '../runtimeEnv';
+
 /** Transactional email templates. One shared layout; every template returns HTML and plain text.
  * Invariants: no journal content, media links or tokens beyond the single action link/code the
  * email exists to deliver; all interpolated values are escaped. */
@@ -127,7 +129,7 @@ const money = (data: Record<string, unknown>) => new Intl.NumberFormat('en-US', 
   style: 'currency', currency: String(data.currency || 'USD'), minimumFractionDigits: data.currency === 'INR' ? 0 : 2
 }).format(Number(data.amountMinor || 0) / 100);
 const day = (value: unknown) => new Date(String(value)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const settingsUrl = () => `${String(process.env.NUXT_PUBLIC_WEB_ORIGIN || 'https://allmydays.co').replace(/\/+$/, '')}/app`;
+const settingsUrl = () => `${(runtimeEnv('NUXT_PUBLIC_WEB_ORIGIN') || 'https://allmydays.co').replace(/\/+$/, '')}/app`;
 const MANAGE = 'You can stop renewal anytime in Settings → Plan.';
 
 /** Queued (outbox) templates, keyed by the name producers store. Billing notices are low-noise:

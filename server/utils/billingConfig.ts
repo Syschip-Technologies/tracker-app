@@ -1,3 +1,4 @@
+import { runtimeEnv } from './runtimeEnv';
 
 export type PurchaseChannel = 'web' | 'apple' | 'google';
 export type WebCurrency = 'USD' | 'INR';
@@ -72,7 +73,7 @@ export function getBillingConfig(): BillingConfig {
   }
 
   const billingRuntime = runtimeConfig.billing || {};
-  const envValue = (name: string) => String(process.env[name] || '').trim();
+  const envValue = runtimeEnv;
   const envBoolean = (name: string, fallback = false) => {
     const value = envValue(name);
     if (value === 'true') return true;
@@ -110,8 +111,8 @@ export function getBillingConfig(): BillingConfig {
         apple: publicBilling.revenueCatIosKey || envValue('NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY'),
         google: publicBilling.revenueCatAndroidKey || envValue('NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY')
       },
-      secretKey: billingRuntime.revenueCatSecretKey || process.env.REVENUECAT_SECRET_KEY || '',
-      projectId: billingRuntime.revenueCatProjectId || process.env.REVENUECAT_PROJECT_ID || '',
+      secretKey: billingRuntime.revenueCatSecretKey || envValue('REVENUECAT_SECRET_KEY'),
+      projectId: billingRuntime.revenueCatProjectId || envValue('REVENUECAT_PROJECT_ID'),
       webhookAuthSecret: billingRuntime.revenueCatWebhookAuthSecret || envValue('REVENUECAT_WEBHOOK_AUTH_SECRET'),
       webhookSignatureSecret: billingRuntime.revenueCatWebhookSecret || envValue('REVENUECAT_WEBHOOK_SECRET'),
       external: {
