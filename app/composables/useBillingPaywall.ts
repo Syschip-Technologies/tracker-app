@@ -221,6 +221,17 @@ export function useBillingPaywall() {
     };
   }
 
+  /** Settings → Plan entry: open Pro details directly, with no limit context (trigger 'settings').
+   * `showDetails` is only the limit modal's hand-off and does nothing without an open limit. */
+  function showPlanDetails() {
+    const owner = currentUserId();
+    if (isPresenting() || !owner) return;
+    dismiss();
+    runtime.ownerId = owner;
+    runtime.routePath = route.path;
+    stage.value = 'details';
+  }
+
   function showDetails() {
     if (stage.value !== 'limit' || !context.value) return;
     runtime.handoff = { from: 'limit', to: 'details', ownerId: currentUserId(), routePath: route.path };
@@ -278,6 +289,6 @@ export function useBillingPaywall() {
     runtime.handoff = { from: 'details', to: 'unlocked', ownerId: owner, routePath, action: continuation };
   }
 
-  return { open, reason, stage, context, admit, showKnownLimit, isPresenting, handleMutationError, showDetails, returnToLimit,
+  return { open, reason, stage, context, admit, showKnownLimit, isPresenting, handleMutationError, showDetails, showPlanDetails, returnToLimit,
     useFreeOption, afterLeave, completeUpgrade, dismiss, retry };
 }
