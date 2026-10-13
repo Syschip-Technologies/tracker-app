@@ -72,6 +72,8 @@ export interface UpdateReminderAccountSettingsInput {
   reactivationEnabled?: boolean;
   photoPreviewsEnabled?: boolean;
   contextualOfferState?: 'shown' | 'dismissed';
+  /** With `timezone`: 'device' keeps following the reported device zone; 'user' (default) pins it. */
+  timezoneSource?: 'device' | 'user';
 }
 
 function parseDays(value: string): number[] {
@@ -224,6 +226,12 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
   let row = await db.select().from(reminderAccountSettings)
     .where(eq(reminderAccountSettings.userId, userId)).get();
   if (row) {
+    // Until the user picks a zone, the account follows the device zone the app reports, so rows
+    // seeded before any device zone was known (UTC fallback) correct themselves on the next request.
+    if (row.timezoneSource !== 'user' && suggestedTimezone && suggestedTimezone !== row.timezone
+      && isValidReminderTimezone(suggestedTimezone)) {
+      return updateReminderAccountSettings(userId, { timezone: suggestedTimezone, timezoneSource: 'device' });
+    }
     const stamp = nowIso();
     await executeD1Batch([{
       sql: `INSERT INTO reminder_schedules
@@ -240,15 +248,16 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
       legacyMigratedAt: row.legacyMigratedAt ?? null,
       reactivationEnabled: Boolean(row.reactivationEnabled),
       photoPreviewsEnabled: Boolean(row.photoPreviewsEnabled),
-      contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
+      contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState'],
+      timezoneSource: row.timezoneSource === 'user' ? 'user' : 'device'
     };
   }
 
   const legacy = await fetchLegacyReminderPreference(userId);
-  const timezone = legacy.storyTimeZone && isValidReminderTimezone(legacy.storyTimeZone)
-    ? legacy.storyTimeZone
-    : suggestedTimezone && isValidReminderTimezone(suggestedTimezone)
-      ? suggestedTimezone
+  const timezone = suggestedTimezone && isValidReminderTimezone(suggestedTimezone)
+    ? suggestedTimezone
+    : legacy.storyTimeZone && isValidReminderTimezone(legacy.storyTimeZone)
+      ? legacy.storyTimeZone
       : 'UTC';
   const now = nowIso();
   const settingsInsert = db.insert(reminderAccountSettings).values({
@@ -296,7 +305,8 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
     legacyMigratedAt: row.legacyMigratedAt ?? null,
     reactivationEnabled: Boolean(row.reactivationEnabled),
     photoPreviewsEnabled: Boolean(row.photoPreviewsEnabled),
-    contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
+    contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState'],
+    timezoneSource: row.timezoneSource === 'user' ? 'user' : 'device'
   };
 }
 
@@ -339,7 +349,7 @@ export async function updateReminderAccountSettings(
   const db = getDb();
   const statements = [db.update(reminderAccountSettings).set({
     ...(input.deliveryOptIn === undefined ? {} : { deliveryOptIn: input.deliveryOptIn ? 1 : 0 }),
-    ...(input.timezone === undefined ? {} : { timezone }),
+    ...(input.timezone === undefined ? {} : { timezone, timezoneSource: input.timezoneSource ?? 'user' }),
     ...(input.reactivationEnabled === undefined ? {} : { reactivationEnabled: input.reactivationEnabled ? 1 : 0 }),
     ...(input.photoPreviewsEnabled === undefined ? {} : { photoPreviewsEnabled: input.photoPreviewsEnabled ? 1 : 0 }),
     ...(input.contextualOfferState === undefined ? {} : { contextualOfferState: input.contextualOfferState }),

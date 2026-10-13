@@ -57,7 +57,9 @@ export const reminderAccountSettingsSchema = z.object({
   legacyMigratedAt: z.string().nullable(),
   reactivationEnabled: z.boolean().default(false),
   photoPreviewsEnabled: z.boolean().default(true),
-  contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']).default('unseen')
+  contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']).default('unseen'),
+  /** 'device' follows the zone the app reports; 'user' was picked in Settings. */
+  timezoneSource: z.enum(['device', 'user']).default('device')
 });
 export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
 

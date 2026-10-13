@@ -771,7 +771,7 @@ test('foreground reporting records Today transitions and native resume without c
     useSupabaseUser: () => user,
     useRouter: () => ({ currentRoute: route, afterEach: (callback: () => void) => { navigate = callback; return () => {} } }),
     watch: (...args: any[]) => scope.run(() => (watch as any)(...args)),
-    isCapacitorNativeRuntime: () => true, Date: { now: () => clock },
+    isCapacitorNativeRuntime: () => true, detectBrowserTimeZone: () => 'Asia/Kolkata', Date: { now: () => clock },
     document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
     window: { addEventListener: (_name: string, callback: () => void) => { cleanup = callback } }
   }
@@ -779,14 +779,14 @@ test('foreground reporting records Today transitions and native resume without c
     new Function(...Object.keys(globals), transpile(source))(...Object.values(globals))
     exports.default({ hook: (_name: string, callback: () => Promise<void>) => { mounted = callback } })
     await mounted()
-    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true }])
+    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true, timezone: 'Asia/Kolkata' }])
     user.value = { id: 'a', refreshed: true }
     await nextTick()
     assert.equal(requests.length, 1)
     route.value = { path: '/app' }
     navigate()
     navigate()
-    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true }, { surface: 'today', nativeForeground: true }])
+    assert.deepEqual(requests, [{ surface: 'other', nativeForeground: true, timezone: 'Asia/Kolkata' }, { surface: 'today', nativeForeground: true, timezone: 'Asia/Kolkata' }])
     nativeState({ isActive: false })
     clock += 6 * 60_000
     navigate()

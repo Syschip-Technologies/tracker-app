@@ -826,7 +826,8 @@ export const reminderAccountSettings = sqliteTable('reminder_account_settings', 
   reactivationEnabled: integer('reactivation_enabled').notNull().default(0),
   photoPreviewsEnabled: integer('photo_previews_enabled').notNull().default(0),
   notificationDefaultsVersion: integer('notification_defaults_version').notNull().default(0),
-  contextualOfferState: text('contextual_offer_state').notNull().default('unseen')
+  contextualOfferState: text('contextual_offer_state').notNull().default('unseen'),
+  timezoneSource: text('timezone_source').notNull().default('device')
 });
 
 export const reminderSchedules = sqliteTable('reminder_schedules', {
