@@ -5,6 +5,10 @@ Each change is driven by one ticket file (`tickets/T0001__slug.md`); it is the w
 - Create tickets with `./agent plan <ui|api|ui+api> "Title"` (writes from `TEMPLATE.md` and launches the planner).
 - Keep scope narrow: work outside it gets `BLOCKED:` and a new ticket.
 - Every active ticket starts with a **Status** block (≤200 words: outcome so far, verified evidence, remaining risks, decisions needed from the human). Update it whenever the ticket's state changes; it is what the human reads. Put investigation detail below it or in linked evidence, never in the status.
+- When a decision or design changes, update every section it supersedes, not only Status; a ticket must never contain contradictory instructions.
+- **Done** means every acceptance criterion has evidence in the ticket's verification table. "Implemented; external verification pending" stays open, with the pending check and its owner named in Status.
+- **Blocked work:** record `BLOCKED:` in Status with the affected criteria, owner and unblock condition, and keep working on independent authorized criteria.
+- **Size:** about 1,000 words of worker instructions is a review trigger, not a limit. Split by independently reviewable outcome, different owners or readiness, or separate rollback boundaries; not by criterion count or shared files alone. A phased ticket names its current phase, and each phase must be landable on its own.
 - Completed tickets move to `archive/` (history only; numbering still counts them).
 
 ## Keep in mind

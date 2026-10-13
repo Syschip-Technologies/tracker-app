@@ -3,33 +3,60 @@
 Type: ui|api|ui+api
 Created: YYYY-MM-DD HH:MM
 
+<!-- Planner: delete guidance comments and unused optional sections. Lifecycle, splitting and
+blocker rules are in tickets/README.md; engineering and testing rules are in AGENTS.override.md.
+Do not restate them here. -->
+
 ## Status
 
-<≤200 words, kept current: outcome so far · verified evidence · remaining risks · decisions needed from the human>
+<≤200 words, for the human: outcome so far; current phase and next action; evidence summary;
+remaining risks; BLOCKED: affected work, owner and unblock condition; decisions needed>
 
 ## User Summary
 
-- <1–4 bullets: intent and expected behavior>
+- <1–4 bullets: the problem and the intended observable outcome>
 
 ## Worker Instructions
 
+### Scope
+
+- In: <bounded deliverable>
+- Out: <adjacent work a worker might reasonably drift into, explicitly excluded>
+
+### Decisions and dependencies
+
+<!-- Optional. Settled decisions are not reopened unless new evidence invalidates their
+reason; escalate that conflict instead. -->
+- Settled: <decision — reason — approver/source>
+- Open: <question — decision owner — affected criterion/phase>
+- Prerequisite: <required input — owner — how readiness is shown — work that can proceed meanwhile>
+
+### Owners and contracts
+
+- <path + symbol/heading — responsibility; invariant to preserve or intended contract change>
+<!-- Link existing contracts (docs, `Invariants:` comments) instead of restating them. For backend
+work, list the concrete scenarios found by tracing AGENTS.override.md §Backend reliability
+(the specific race, retry or partial failure), not the generic checklist. -->
+
 ### Acceptance criteria
 
-- [ ] <objective, observable behavior check>
-- [ ] <objective, observable behavior check>
+- [ ] A1: Given <condition>, when <action>, then <observable result>.
+- [ ] A2: Under <relevant failure or boundary>, <required outcome>.
 
-### Minimal tests
+### Verification and evidence
 
-- <the focused check(s) that prove the critical behavior, or "inspection only" with the reason>
-- Browser checks only for runtime errors or interaction behavior, or when the user asks (`./agent pw-open <slot>`).
+| Criteria | Check and expected result | Actual evidence |
+| --- | --- | --- |
+| A1 | <focused command or inspection target; why it is sufficient> | Pending |
 
-### Development Plan
+<!-- Worker: record the result, revision/environment and evidence location. For inspection,
+cite paths/symbols and reasoning. Mark each as passed, failed, blocked or not run, with the
+reason; "implemented, external verification pending" is not done. -->
 
-- <step 1>
-- <step 2>
+### Development plan
 
-### Critical Notes
+1. <small coherent implementation step>
+2. <verification and handoff>
 
-- <owners, contracts, invariants, traps; link docs/ or `Invariants:` comments instead of restating them>
-
-Landing (sync, `pnpm -s gate --dev`, PR) runs only when the user asks; the worker override defines it.
+<!-- Phased tickets: name the current phase, each phase's dependencies, criterion IDs and exit
+condition; keep future phases brief or link their tickets. -->

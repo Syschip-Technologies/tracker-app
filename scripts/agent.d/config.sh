@@ -93,10 +93,9 @@ Ticket type: $kind
 Ticket title: $title
 
 Hard format requirements for the ticket:
-- Exactly two top-level sections:
- - "## User Summary"
- - "## Worker Instructions"
-- Worker Instructions must include: scope (things to do), acceptance criteria, a step plan, and commands to run.
+- Follow \`tickets/TEMPLATE.md\` exactly: Status, User Summary, Worker Instructions (Scope, Owners and contracts, Acceptance criteria, Verification and evidence, Development plan; Decisions and dependencies when any exist). Delete its guidance comments.
+- Acceptance criteria are observable and numbered (A1, A2…); every criterion maps to a check in the verification table.
+- Follow the lifecycle, size and blocker rules in \`tickets/README.md\`.
 
 If this is a UI (or ui+api) ticket:
   - Reference \`docs/DESIGN.md\` and the owning files' \`Invariants:\` comments.
