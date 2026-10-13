@@ -30,7 +30,8 @@ Prices live in `server/utils/billing/webCatalog.ts`. Subscriptions are created w
 1. **Cashfree dashboard:**
    - Enable Subscriptions with UPI and cards, plus international cards for USD.
    - Set the statement descriptor (for example `ALLMYDAYS`).
-   - Under the **Subscriptions** webhook tab (not the PG tab), add `https://<origin>/api/billing/webhooks/cashfree`.
+   - Under the **Subscriptions** webhook tab, add `https://<origin>/api/billing/webhooks/cashfree`.
+   - Also add the same URL under the **Payment Gateway** webhook tab with the dispute events (`DISPUTE_CREATED`, `DISPUTE_UPDATED`, `DISPUTE_CLOSED`). A dispute the merchant lost or accepted revokes the disputed period automatically; an open dispute keeps access.
 2. **RevenueCat:** in the External Source app, create products `pro_monthly` and `pro_annual` and attach both to the `pro` entitlement.
 3. **Secrets:** install the secrets above with `wrangler secret put … [-c wrangler.staging.jsonc]`.
 4. **Database:** apply migrations `0052` and `0053` with `pnpm db:migrate preview`.
@@ -39,6 +40,7 @@ Prices live in `server/utils/billing/webCatalog.ts`. Subscriptions are created w
 
 ## Operator actions
 
+- **Billing history:** subscribers see their web payments, refunds and chargebacks in Settings → Plan (`/api/billing/web/history`). Monthly renewals are listed there instead of emailed.
 - **Refund or chargeback:** `POST /api/internal/billing/web-reversal` with `Authorization: Bearer $BILLING_OPERATIONS_SECRET` and body `{ subscriptionId, paymentId, kind: 'refund'|'chargeback', amountMinor?, revoke? }`. A refund is sent to Cashfree. A full amount revokes access for that period and stops renewal; RevenueCat receives a negative payment plus the expiry.
 - **Diagnostics:**
   - Subscription and outbox state: `node scripts/sql_helper.mjs "SELECT state, count(*) FROM billing_web_subscriptions GROUP BY 1" --json` and `"SELECT status, diagnostic_code, count(*) FROM billing_rc_outbox GROUP BY 1,2"`.

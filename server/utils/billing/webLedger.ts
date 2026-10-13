@@ -19,6 +19,7 @@ export type PaymentStatus = 'pending' | 'success' | 'failed' | 'cancelled';
 
 export interface ProviderPayment {
   providerPaymentId: string;
+  providerReference?: string | null;
   kind: 'auth' | 'charge';
   status: PaymentStatus;
   amountMinor: number;
@@ -60,6 +61,7 @@ export interface LedgerSubscription {
 
 export interface LedgerPayment {
   providerPaymentId: string;
+  providerReference?: string | null;
   kind: PaymentKind;
   status: PaymentStatus;
   amountMinor: number;
@@ -140,6 +142,7 @@ export function deriveWebLedger(
       Object.assign(current, {
         status: STATUS_RANK[incoming.status] >= STATUS_RANK[current.status] ? incoming.status : current.status,
         processedAt: current.processedAt ?? incoming.processedAt,
+        providerReference: current.providerReference ?? incoming.providerReference ?? null,
         scheduleAt: current.scheduleAt ?? incoming.scheduleAt
       });
       changed.add(key);
@@ -158,14 +161,13 @@ export function deriveWebLedger(
   for (const payment of settled) {
     if (!payment.coversFrom || !payment.coversUntil) {
       let from: number;
-      let until: number;
       if (payment.kind === 'auth' || previousUntil === null || ms(payment.processedAt!) > previousUntil + ON_HOLD_GIVE_UP_DAYS * DAY) {
         from = ms(payment.processedAt!);
       } else {
         // Renewals (raised a day early) and grace-period retries continue the previous period.
         from = previousUntil;
       }
-      until = ms(addCadence(iso(from), row.cadence));
+      const until = ms(addCadence(iso(from), row.cadence));
       payment.coversFrom = iso(from);
       payment.coversUntil = iso(until);
       changed.add(paymentKey(payment));

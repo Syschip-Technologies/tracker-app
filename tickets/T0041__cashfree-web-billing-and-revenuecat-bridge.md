@@ -12,13 +12,12 @@ _As of 2026-10-13._
   - Paddle removed; web is a provider-neutral channel.
   - Ledger (migration `0053`), pure derivation, Cashfree adapter, fenced sync, ordered RevenueCat outbox.
   - Checkout, return and webhook routes; cancel; deletion integration; operator refunds; low-noise notices through T0042.
-  - Web paywall fields and stop-renewal UI; runbook `docs/web-billing-operations.md`.
+  - Web paywall fields, stop-renewal and billing-history UI; automatic dispute handling (lost/accepted chargebacks revoke); runbook `docs/web-billing-operations.md`.
 - **Changed from the plan (2026-10-13):** mandates are **ON_DEMAND**, not PERIODIC. Cashfree's periodic first charge must fall within 14 days, so AMD raises renewals and retries. Astra reviewed this.
-- **Verified evidence:** `test:web-billing` 14/14, `test:email` 10/10, billing 61/61, account-data 50/50, security-privacy, notification-retention. No sandbox or live run yet; typecheck/lint not run.
+- **Verified evidence:** `test:web-billing` 15/15, `test:email` 10/10, billing 61/61, account-data 50/50, security-privacy, notification-retention; typecheck clean; lint 0 errors (no warnings in changed files). No sandbox or live run yet.
 - **Remaining:**
   - Sandbox credentials and qualification (T0034).
-  - Billing history and invoice/credit-note documents, once the accountant signs off.
-  - Automatic PG dispute webhooks (operator endpoint for now).
+  - Numbered invoice and credit-note documents, once the accountant specifies the format.
   - Push and apply `0052`/`0053` on preview only after T0042's domain is onboarded.
 - **Decisions needed from the human:** the six Cashfree support questions (Human setup); accountant sign-off on §12/§18.
 

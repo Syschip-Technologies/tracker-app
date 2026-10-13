@@ -161,17 +161,18 @@ export async function commitWebSync(row: WebSubscriptionRow, leaseToken: string,
   }];
   for (const payment of result.payments) {
     statements.push({
-      sql: `INSERT INTO billing_web_payments (id,subscription_id,user_id,environment,provider,provider_payment_id,kind,status,
+      sql: `INSERT INTO billing_web_payments (id,subscription_id,user_id,environment,provider,provider_payment_id,provider_reference,kind,status,
         amount_minor,currency,processed_at,schedule_at,covers_from,covers_until,rc_posted,created_at,updated_at)
-        SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard}
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard}
         ON CONFLICT(environment,provider,provider_payment_id,kind) DO UPDATE SET status=excluded.status,
           processed_at=COALESCE(billing_web_payments.processed_at, excluded.processed_at),
+          provider_reference=COALESCE(billing_web_payments.provider_reference, excluded.provider_reference),
           schedule_at=COALESCE(billing_web_payments.schedule_at, excluded.schedule_at),
           covers_from=COALESCE(billing_web_payments.covers_from, excluded.covers_from),
           covers_until=COALESCE(billing_web_payments.covers_until, excluded.covers_until),
           rc_posted=MAX(billing_web_payments.rc_posted, excluded.rc_posted),
           updated_at=excluded.updated_at`,
-      params: [crypto.randomUUID(), row.id, row.userId, row.environment, row.provider, payment.providerPaymentId, payment.kind,
+      params: [crypto.randomUUID(), row.id, row.userId, row.environment, row.provider, payment.providerPaymentId, payment.providerReference ?? null, payment.kind,
         payment.status, payment.amountMinor, payment.currency, payment.processedAt, payment.scheduleAt, payment.coversFrom,
         payment.coversUntil, payment.rcPosted, now, now, row.id, next, commitToken]
     });
@@ -294,6 +295,26 @@ export async function recordWebReversal(input: {
       params: [input.revoke ? 1 : 0, now, now, now, subscription.id]
     }
   ]);
+}
+
+export async function findWebPaymentByReference(environment: string, provider: string, providerReference: string) {
+  return await getDb().select().from(billingWebPayments).where(and(
+    eq(billingWebPayments.environment, environment), eq(billingWebPayments.provider, provider),
+    eq(billingWebPayments.providerReference, providerReference),
+    sql`${billingWebPayments.kind} IN ('auth','charge')`
+  )).get() ?? null;
+}
+
+/** The account's web payments for Settings → Plan billing history (newest first). */
+export async function listWebBillingHistory(userId: string, environment: string, limit = 50) {
+  return await getDb().select({
+    id: billingWebPayments.id, kind: billingWebPayments.kind, status: billingWebPayments.status,
+    amountMinor: billingWebPayments.amountMinor, currency: billingWebPayments.currency,
+    processedAt: billingWebPayments.processedAt, coversUntil: billingWebPayments.coversUntil
+  }).from(billingWebPayments).where(and(
+    eq(billingWebPayments.userId, userId), eq(billingWebPayments.environment, environment),
+    sql`${billingWebPayments.status} IN ('success','failed')`, sql`${billingWebPayments.processedAt} IS NOT NULL`
+  )).orderBy(desc(billingWebPayments.processedAt)).limit(limit).all();
 }
 
 export function webSubscriptionIsOpen(state: string) {

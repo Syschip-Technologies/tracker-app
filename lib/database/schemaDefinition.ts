@@ -767,7 +767,7 @@ export const expectedSchema = {
     )`
   },
   billing_web_payments: {
-    columns: ['id', 'subscription_id', 'user_id', 'environment', 'provider', 'provider_payment_id', 'kind', 'status', 'amount_minor', 'currency', 'processed_at', 'schedule_at', 'covers_from', 'covers_until', 'rc_posted', 'created_at', 'updated_at'],
+    columns: ['id', 'subscription_id', 'user_id', 'environment', 'provider', 'provider_payment_id', 'provider_reference', 'kind', 'status', 'amount_minor', 'currency', 'processed_at', 'schedule_at', 'covers_from', 'covers_until', 'rc_posted', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE billing_web_payments (
       id TEXT PRIMARY KEY NOT NULL,
       subscription_id TEXT NOT NULL,
@@ -775,6 +775,7 @@ export const expectedSchema = {
       environment TEXT NOT NULL,
       provider TEXT NOT NULL,
       provider_payment_id TEXT NOT NULL,
+      provider_reference TEXT,
       kind TEXT NOT NULL CHECK (kind IN ('auth','charge','refund','chargeback')),
       status TEXT NOT NULL CHECK (status IN ('pending','success','failed','cancelled')),
       amount_minor INTEGER NOT NULL,
@@ -1149,6 +1150,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_web_payments_provider ON billing_web_payments(environment, provider, provider_payment_id, kind)`,
   `CREATE INDEX IF NOT EXISTS idx_web_payments_subscription ON billing_web_payments(subscription_id, processed_at)`,
   `CREATE INDEX IF NOT EXISTS idx_web_payments_user ON billing_web_payments(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_web_payments_reference ON billing_web_payments(environment, provider, provider_reference)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_rc_outbox_sequence ON billing_rc_outbox(subscription_id, sequence)`,
   `CREATE INDEX IF NOT EXISTS idx_rc_outbox_due ON billing_rc_outbox(environment, status, priority, next_attempt_at, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_email_outbox_due ON email_outbox(status, next_attempt_at, created_at)`,

@@ -1,8 +1,8 @@
 import { getHeader } from 'h3';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
-import { getWebSubscription, requestWebSync } from '~~/server/db/repositories/webBilling';
-import { verifyWebhook, webhookSubscriptionId } from '~~/server/utils/billing/providers/cashfree';
+import { findWebPaymentByReference, getWebSubscription, recordWebReversal, requestWebSync } from '~~/server/db/repositories/webBilling';
+import { disputeOutcome, verifyWebhook, webhookSubscriptionId } from '~~/server/utils/billing/providers/cashfree';
 import { syncWebSubscription } from '~~/server/utils/billing/webSync';
 
 const MAX_WEBHOOK_BYTES = 128 * 1024;
@@ -14,11 +14,17 @@ export default defineEventHandler(async (event) => {
   const config = getBillingConfig();
   if (!config.cashfree.webhookSecret) throw createError({ statusCode: 503, statusMessage: 'Webhook is not configured' });
   const raw = Buffer.from(await readBoundedRequestBytes(event, MAX_WEBHOOK_BYTES, 'Payload too large')).toString('utf8');
-  if (!verifyWebhook(raw, getHeader(event, 'x-webhook-timestamp'), getHeader(event, 'x-webhook-signature'), config.cashfree.webhookSecret)) {
+  const timestamp = getHeader(event, 'x-webhook-timestamp');
+  const signature = getHeader(event, 'x-webhook-signature');
+  // Subscription webhooks may use a separate secret; PG (dispute) webhooks use the client secret.
+  const secrets = [...new Set([config.cashfree.webhookSecret, config.cashfree.clientSecret].filter(Boolean))];
+  if (!secrets.some(secret => verifyWebhook(raw, timestamp, signature, secret))) {
     throw createError({ statusCode: 401, statusMessage: 'Invalid signature' });
   }
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { throw createError({ statusCode: 400, statusMessage: 'Invalid payload' }); }
+  // Payment-gateway dispute webhooks share this endpoint (configured in the PG webhook tab).
+  if (String((payload as any)?.type || '').startsWith('DISPUTE_')) return await handleDispute(payload, config.environment);
   const { subscriptionId, type } = webhookSubscriptionId(payload);
   const row = subscriptionId ? await getWebSubscription(subscriptionId) : null;
   // Unknown ids (other environments, test events) are acknowledged and ignored.
@@ -28,3 +34,21 @@ export default defineEventHandler(async (event) => {
   console.info('[billing] cashfree_webhook', { type });
   return { received: true };
 });
+
+/** A dispute opening keeps access (decision: T0041 §15). A lost or accepted chargeback revokes the
+ * disputed period through the normal ledger path; won or unknown outcomes only log. */
+async function handleDispute(payload: unknown, environment: string) {
+  const outcome = disputeOutcome(payload);
+  console.info('[billing] cashfree_dispute', { type: outcome.type, status: outcome.status });
+  if (!outcome.revoke || !outcome.paymentReference || !outcome.disputeId) return { received: true };
+  const payment = await findWebPaymentByReference(environment, 'cashfree', outcome.paymentReference);
+  if (!payment || payment.status !== 'success') return { received: true };
+  const subscription = await getWebSubscription(payment.subscriptionId);
+  if (!subscription) return { received: true };
+  await recordWebReversal({
+    subscription, payment, providerRefundId: `dispute-${outcome.disputeId}`, kind: 'chargeback',
+    amountMinor: Math.min(payment.amountMinor, outcome.amountMinor ?? payment.amountMinor), revoke: true
+  });
+  await syncWebSubscription(subscription.id).catch(() => undefined);
+  return { received: true };
+}

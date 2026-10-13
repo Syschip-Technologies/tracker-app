@@ -156,7 +156,7 @@ async function setup() {
     close() {
       delete queuedTemplates['test.notice'];
       for (const [name, value] of [['NUXT_EMAIL_ENABLED', previous.enabled], ['EMAIL_FROM_BILLING', previous.billing]] as const) {
-        if (value === undefined) delete process.env[name]; else process.env[name] = value;
+        if (value === undefined) Reflect.deleteProperty(process.env, name); else process.env[name] = value;
       }
       setEmailTransportForTesting(null);
       setDbClientForTesting(null);

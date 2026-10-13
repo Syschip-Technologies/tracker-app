@@ -4,7 +4,7 @@ import { getCapacitorNativePlatform, isCapacitorNativeRuntime } from '~~/app/uti
 import { createBillingSdk, type PurchaseChannel } from '~~/app/utils/billingSdk';
 import { createBillingSession, billingPurchaseFailure, type BillingOffer } from '~~/lib/domain/billingClient';
 import type { BillingStatusResponse, BillingCadence } from '~~/lib/domain/billing';
-import type { WebCurrencyCode, WebOffersResponse, WebSubscriptionSummary } from '~~/lib/domain/webBilling';
+import type { WebBillingHistoryItem, WebCurrencyCode, WebOffersResponse, WebSubscriptionSummary } from '~~/lib/domain/webBilling';
 
 type BillingStatusRequest = { forceRefresh: boolean; pending: boolean; promise: Promise<BillingStatusResponse> };
 type BillingRuntime = {
@@ -37,6 +37,7 @@ export function useBilling() {
   const webDetails = useState<{ billingState: string | null; phone: string }>('billing_web_details', () => ({ billingState: null, phone: '' }));
   const webSubscription = useState<WebSubscriptionSummary | null>('billing_web_subscription', () => null);
   const webReturnPending = useState('billing_web_return_pending', () => false);
+  const webHistory = useState<WebBillingHistoryItem[]>('billing_web_history', () => []);
   const channel: PurchaseChannel = isCapacitorNativeRuntime()
     ? getCapacitorNativePlatform() === 'ios' ? 'apple' : 'google' : 'web';
   const isPro = computed(() => Boolean(status.value?.isPro));
@@ -57,6 +58,7 @@ export function useBilling() {
     webCurrency.value = null;
     webDetails.value = { billingState: null, phone: '' };
     webSubscription.value = null;
+    webHistory.value = [];
     isLoading.value = false;
     isPurchasing.value = false;
     isRestoring.value = false;
@@ -168,6 +170,15 @@ export function useBilling() {
     current();
     webSubscription.value = result.subscription;
     return result.subscription;
+  }
+
+  async function loadWebHistory() {
+    if (channel !== 'web') return [];
+    const current = guard();
+    const result = await api.fetchApi<{ payments: WebBillingHistoryItem[] }>('/api/billing/web/history');
+    current();
+    webHistory.value = result.payments;
+    return result.payments;
   }
 
   async function cancelWebSubscription() {
@@ -367,5 +378,5 @@ export function useBilling() {
     isPro, usage: computed(() => status.value?.usage ?? null), capabilities: computed(() => status.value?.capabilities ?? null),
     fetchStatus, loadOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
     restorePurchases: () => transact(), manageSubscription, resetBillingState,
-    webOffers, webCurrency, webDetails, webSubscription, webReturnPending, applyWebCurrency, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
+    webOffers, webCurrency, webDetails, webSubscription, webReturnPending, webHistory, loadWebHistory, applyWebCurrency, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
 }
