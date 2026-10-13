@@ -54,7 +54,7 @@ onMounted(() => {
   }
 });
 
-function openPaywall() { billingPaywall.showDetails(); }
+function openPaywall() { billingPaywall.showPlanDetails(); }
 
 async function applyDevelopmentPlan() {
   isSavingDevelopmentPlan.value = true;
