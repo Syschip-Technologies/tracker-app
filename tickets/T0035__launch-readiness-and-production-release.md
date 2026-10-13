@@ -9,7 +9,7 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 _As of 2026-10-12._
 - **Outcome so far:** Rescoped. Part A is the one-time first-launch checklist; Part B is the gate preview must pass before any merge to `main`. Reusable groundwork already exists: the T0032 and T0038 code reviews (no open findings), the release tooling (allowlisted build inputs, binding/placement/CPU/log checks, evidence freshness), the `_hub_migrations` runner, a reconciled preview ledger, and green suites on dev `729af2ee1`.
 - **Verified evidence:** none live yet. 0 of 6 boxes checked.
-- **Remaining:** A1–A8 and B1–B3 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
+- **Remaining:** A1–A9 and B1–B3 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
 - **Decided 2026-10-12 (owner):**
   - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. This is one of the last tickets: T0034, T0037, T0039, T0040, T0041 and T0042 all block launch.
   - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
@@ -86,12 +86,14 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Run one full-history secret scan; rotate anything found.
 - **A6 Telemetry privacy.**
   - On preview, push one synthetic canary through each capture path: a server error (Sentry Cloudflare plugin), the client Sentry bridge, and PostHog with consent allowed, denied and revoked.
+  - Preview has analytics off and the only PostHog project is production's ("All My Days"; `docs/lean-analytics.md`). For the PostHog canary, point preview temporarily at a separate throwaway PostHog project, then turn preview analytics back off and delete that project. Preview traffic never goes to the production project.
   - Confirm the provider events carry no content, names, media/capability URLs or tokens, and that denied/revoked consent sends nothing.
 - **A7 Performance baseline.**
   - Run the one-time k6 baseline defined in `releasing.md` Minimum Qualification on preview with synthetic multi-year accounts. Record the achieved rate, p95, errors and CPU/D1 work.
   - Take one desktop and mobile cold-load snapshot (route load, layout shift, long tasks).
   - Fix demonstrated blockers only.
-- **A8 Launch dependencies.** For the A1 scope, record the evidence or the blocking status of T0037 (always required), T0040 (always required), T0041 and T0034 (paid only) and T0039 (native only).
+- **A8 Product analytics on.** After A6 passes and the privacy policy's analytics wording is final (T0040), set `NUXT_PUBLIC_ANALYTICS_ENABLED` to `"true"` in `wrangler.jsonc` in the launch PR. The production PostHog key and project settings are already in place; collection still needs each user's consent.
+- **A9 Launch dependencies.** For the A1 scope, record the evidence or the blocking status of T0037 (always required), T0040 (always required), T0041 and T0034 (paid only) and T0039 (native only).
 
 ## Part B - Pre-main gate (every release)
 
@@ -122,6 +124,7 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
 - [ ] A1 scope and the A2 database decision are recorded by the owner. Production D1 is fresh, migrated by the runner and reconciled with R2/KV/Supabase, with the old target preserved.
 - [ ] A3/A4: deploy ownership, main protection, live secret names, public artifact identity and the dashboard checklist are verified with timestamps and no values. Repository checks are never presented as live proof.
 - [ ] A5–A7: the full security workflow, secret scan, telemetry canaries and k6/cold-load baseline have recorded results, with no launch-blocking finding open.
-- [ ] A8: the dependencies for the chosen scope (T0037, T0040, and T0041/T0034/T0039 when in scope) are passed or explicitly block launch.
+- [ ] A8: production analytics is enabled in the launch PR only after the A6 PostHog canary passes and T0040's analytics wording is final.
+- [ ] A9: the dependencies for the chosen scope (T0037, T0040, and T0041/T0034/T0039 when in scope) are passed or explicitly block launch.
 - [ ] B1/B2: `docs/releasing.md` defines a pinned-candidate gate that another agent can run with no inferred owner, secret copying or ordering; `release:verify` rejects an unattested preview version; release tests pass.
 - [ ] B3: the first candidate's gate is recorded. No merge to `main` or production deploy happens without an explicit release instruction.
