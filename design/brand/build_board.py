@@ -47,12 +47,24 @@ ITEMS = [
          fit=['Keeps all the equity of the mark you like; the amber sun adds warmth and gives "today" its own colour.',
               'Blue-family hills keep it a brand mark rather than a landscape photo icon.'],
          risk='Still reads closest to a generic image or landscape icon; the hills are asymmetric.'),
-    dict(file='o-valley-sun-v3.svg', label='F · Journal window', crop='50 22 156 212', color=True, rec=True,
+    dict(file='o-journal-window-v4.svg', label='F · Journal window', crop='50 22 156 212', color=True, rec=True,
          tab=dict(mode='cut', anchor=67.4, h=42),
          idea='The same arch, made symmetric: the hills become the open pages of a journal, and the sun rises in the valley between them.',
          fit=['Two readings in one simple shape: a window onto the day, and a journal opening onto it.',
               'Symmetric, keeps the arch, sun and two-tone pages from the current logo, so it feels like an evolution rather than a change.'],
          risk='The book reading is subtle at 16px, where it reads as an arch with a sun, which is fine.'),
+    dict(file='n-current-bold-v1.svg', label='E2 · Current, bold palette', crop='50 22 156 212', color=True,
+         tab=dict(mode='cut', anchor=67.4, h=42),
+         idea='E in a bolder palette: ultramarine sky, marigold sun, midnight and periwinkle hills.',
+         fit=['Two hill tones stay: the hills overlap, so contrast is what gives them depth.',
+              'Higher saturation and contrast for app icons, store listings and the splash screen.'],
+         risk='Midnight hills sink into dark backgrounds; dark surfaces use the one-colour or reversed version.'),
+    dict(file='o-journal-window-bold-v1.svg', label='F2 · Journal window, bold palette', crop='50 22 156 212', color=True,
+         tab=dict(mode='cut', anchor=67.4, h=42),
+         idea='F in the bold palette, with both pages in one midnight tone.',
+         fit=['One colour for both pages: the gap already separates them, and a single tone makes the symmetry and the open-journal reading stronger.',
+              'Three colours instead of four, so it is simpler and reproduces better small and in print.'],
+         risk='Midnight pages sink into dark backgrounds; dark surfaces use the one-colour or reversed version.'),
 ]
 
 LUCIDE = json.loads(next(ROOT.glob('node_modules/.pnpm/@iconify-json+lucide@*/node_modules/@iconify-json/lucide/icons.json')).read_text())
@@ -189,7 +201,7 @@ h3 {{ font: 600 11px/1 "Source Sans 3", sans-serif; letter-spacing: .12em; text-
 .compare {{ display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 32px; }} .cmp {{ display: grid; gap: 6px; justify-items: center; }} .cmp small {{ color: var(--muted); }}
 </style></head><body><main>
 <h1>All My Days · logo concepts</h1>
-<p class="lead">Round 3 adds E and F, built from the current logo. Brief: calm, personal, enduring, warm, private and brandable; symmetric; a quiet link to what the app does (each concept has its own). The Today glyph is designed with the bar's top line. Shown in the current app blue; one icon tile and the third hero show an ink + amber direction. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
+<p class="lead">E and F (and their bold-palette versions E2 and F2) are built from the current logo. Brief: calm, personal, enduring, warm, private and brandable; symmetric; a quiet link to what the app does (each concept has its own). The Today glyph is designed with the bar's top line. Shown in the current app blue; one icon tile and the third hero show an ink + amber direction. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
 <h3>Side by side · Today button active</h3>
 <div class="compare">{compare}</div>
 {"".join(concept_block(i) for i in ITEMS)}
