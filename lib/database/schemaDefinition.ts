@@ -682,7 +682,7 @@ export const expectedSchema = {
     )`
   },
   reminder_account_settings: {
-    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state', 'photo_previews_enabled', 'notification_defaults_version'],
+    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state', 'photo_previews_enabled', 'notification_defaults_version', 'timezone_source'],
     createSql: `CREATE TABLE reminder_account_settings (
       user_id TEXT PRIMARY KEY NOT NULL,
       delivery_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (delivery_opt_in IN (0,1)),
@@ -693,7 +693,8 @@ export const expectedSchema = {
       reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
       contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed')),
       photo_previews_enabled INTEGER NOT NULL DEFAULT 0 CHECK (photo_previews_enabled IN (0,1)),
-      notification_defaults_version INTEGER NOT NULL DEFAULT 0 CHECK (notification_defaults_version IN (0,1))
+      notification_defaults_version INTEGER NOT NULL DEFAULT 0 CHECK (notification_defaults_version IN (0,1)),
+      timezone_source TEXT NOT NULL DEFAULT 'device' CHECK (timezone_source IN ('device','user'))
     )`
   },
   reminder_schedules: {

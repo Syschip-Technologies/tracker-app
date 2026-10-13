@@ -1,7 +1,7 @@
 <!--
   Invariants:
   Account time zone (reminder scheduling) lives in Account/Profile settings; Notifications owns permission and schedules; My Story keeps a separate date-display time zone.
-  The first settings fetch sends the device zone so the server can seed the account value (useReminders, api/reminders/settings.get); a "Use device" shortcut appears when they differ.
+  The account zone follows the device zone the app reports (activity ping and settings fetch) until the user picks one; picking the device's own zone keeps it following. No separate "use device" control.
   Searchable settings selects keep the menu attached to and as wide as the trigger, with search first.
 -->
 <script setup lang="ts">
@@ -26,7 +26,7 @@ const updateTimeZone = async (value: unknown) => {
   if (!isValidTimeZone(value) || value === reminders.settings.value?.timezone) return
   saving.value = true
   try {
-    await reminders.updateSettings({ timezone: value })
+    await reminders.updateSettings({ timezone: value, followDevice: value === detectedTimeZone.value })
     emit('changed', value)
   } catch (error: any) {
     toast.add({
@@ -71,15 +71,5 @@ onMounted(() => {
       aria-label="Account time zone"
       @update:model-value="updateTimeZone"
     />
-    <UButton
-      v-if="detectedTimeZone && selectedTimeZone !== detectedTimeZone"
-      color="neutral"
-      variant="ghost"
-      size="xs"
-      :disabled="reminders.isLoading.value || saving"
-      @click="updateTimeZone(detectedTimeZone)"
-    >
-      Use device
-    </UButton>
   </div>
 </template>

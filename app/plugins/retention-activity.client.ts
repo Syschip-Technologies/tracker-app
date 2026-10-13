@@ -23,7 +23,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     const owner = activeUserId()
     void api.fetchApi('/api/retention/activity', {
       method: 'POST',
-      body: { surface: todaySurface ? 'today' : 'other', nativeForeground: isCapacitorNativeRuntime() }
+      body: { surface: todaySurface ? 'today' : 'other', nativeForeground: isCapacitorNativeRuntime(), timezone: detectBrowserTimeZone() ?? undefined }
     }).catch(() => {
       if (activeUserId() !== owner || lastReportAt !== now) return
       lastReportAt = 0

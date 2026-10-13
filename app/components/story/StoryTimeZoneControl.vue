@@ -35,14 +35,5 @@ const updateTimeZone = async (value: unknown) => {
       aria-label="My Story time zone"
       @update:model-value="updateTimeZone"
     />
-    <UButton
-      v-if="detectedTimeZone && selectedTimeZone !== detectedTimeZone"
-      color="neutral"
-      :variant="useMobileShell ? 'ghost' : 'outline'"
-      size="xs"
-      @click="updateTimeZone(detectedTimeZone)"
-    >
-      Use device
-    </UButton>
   </div>
 </template>

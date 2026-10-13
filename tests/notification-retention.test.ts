@@ -2740,6 +2740,9 @@ test('migration chain removes Weekly Review and safely preserves remaining deliv
     assert.deepEqual((await client.execute("SELECT * FROM account_export_jobs WHERE id='ready'")).rows[0], readyArchive)
     assert.equal((await client.execute("SELECT snapshot_cursor_json FROM account_export_jobs WHERE id='inflight'")).rows[0]!.snapshot_cursor_json, '{"document":"reset"}')
     assert.deepEqual((await client.execute('PRAGMA foreign_key_check')).rows, [])
+    // 0054: existing account zones start following the device until the user picks one.
+    await client.executeMultiple(readFileSync(resolve(migrationDirectory, '0054_reminder_timezone_source.sql'), 'utf8'))
+    assert.equal((await client.execute("SELECT timezone_source FROM reminder_account_settings WHERE user_id='u'")).rows[0]!.timezone_source, 'device')
 
     // Rebuilt tables must retain the same indexes and lifecycle/quota fences as a clean install.
     const clean = await setup()
