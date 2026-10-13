@@ -54,7 +54,7 @@ export function mobileBuildEnvironment(source, config, revision) {
     NUXT_BILLING_ENABLED: configured.NUXT_BILLING_ENABLED ?? env.NUXT_BILLING_ENABLED ?? 'false',
     NUXT_BILLING_APPLE_ENABLED: configured.NUXT_BILLING_APPLE_ENABLED ?? env.NUXT_BILLING_APPLE_ENABLED ?? 'false',
     NUXT_BILLING_GOOGLE_ENABLED: configured.NUXT_BILLING_GOOGLE_ENABLED ?? env.NUXT_BILLING_GOOGLE_ENABLED ?? 'false',
-    NUXT_BILLING_PADDLE_ENABLED: 'false', SENTRY_RELEASE: revision, NUXT_PUBLIC_RELEASE: revision };
+    NUXT_BILLING_WEB_ENABLED: 'false', SENTRY_RELEASE: revision, NUXT_PUBLIC_RELEASE: revision };
 }
 
 export function mobileVersion(config, source) {

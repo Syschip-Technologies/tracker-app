@@ -27,7 +27,7 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 - Web billing (Cashfree): `server/utils/billing/` (pure ledger `webLedger.ts`, `webSync.ts` is the only state writer, adapter `providers/cashfree.ts`, RevenueCat External bridge); ledger repository `server/db/repositories/webBilling.ts`.
 - Account data: export `server/utils/accountExportJobs.ts`, deletion `accountDeletionJobs.ts`; ownership inventory `docs/account-data-ownership.json` (test-enforced).
 - Notifications: `server/utils/reminderScheduler.ts`, `server/utils/fcm.ts`, `lib/domain/reminders.ts`; native wiring `app/plugins/capacitor-native.client.ts`.
-- Mobile packaging: `scripts/mobile.mjs` (+ `scripts/lib/mobile.mjs`) builds/syncs bundled preview/production apps; shared native version `release/mobile.json`. `app/plugins/native-auth-storage.client.ts` moves native Supabase sessions to secure storage before the client starts (migration: `app/utils/nativeAuthStorage.ts`).
+- Mobile packaging: `scripts/mobile.mjs` (bundled preview/production builds), version `release/mobile.json`; native auth storage `app/plugins/native-auth-storage.client.ts`.
 - Email: `server/utils/email/` (templates, transport over the `EMAIL` binding, outbox drain); auth email arrives via the Supabase Send Email Hook at `server/api/internal/email/supabase-hook.post.ts`.
 - Scheduled work: `server/plugins/scheduled-work.ts` → `server/utils/scheduledWork.ts`; domain repositories own claims and retries.
 - Release: `scripts/release.mjs`, `wrangler.jsonc` (production), `wrangler.staging.jsonc` (preview).

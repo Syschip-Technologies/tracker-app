@@ -32,7 +32,7 @@ test('mobile build identity is explicit and only approved public inputs reach Nu
     assert.equal(env.NUXT_PUBLIC_MOBILE_API_ORIGIN, expected === 'preview' ? 'https://preview.allmydays.co' : 'https://allmydays.co');
     assert.equal(env.NUXT_PUBLIC_WEB_ORIGIN, env.NUXT_PUBLIC_MOBILE_API_ORIGIN);
     assert.equal(env.NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL, env.NUXT_PUBLIC_MOBILE_API_ORIGIN);
-    assert.equal(env.NUXT_BILLING_PADDLE_ENABLED, 'false');
+    assert.equal(env.NUXT_BILLING_WEB_ENABLED, 'false');
     assert.equal(env.NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY, 'appl_public');
     assert.ok(!Object.values(env).includes('secret'));
     assert.ok(!('CAPACITOR_DEV_SERVER_URL' in env));

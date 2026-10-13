@@ -32,7 +32,8 @@ for (const path of markdown) {
   }
   const owners = text.match(/Owners?:([^\n]*)/)?.[1] ?? ''
   for (const [, ref] of owners.matchAll(/`([\w./-]+\/[\w.-]+\.\w+)`/g)) {
-    if (!existsSync(join(root, ref))) warnings.push(`${rel}: owner path ${ref} does not exist`)
+    // DESIGN.md names components relative to app/components.
+    if (![root, join(root, 'app/components')].some(base => existsSync(join(base, ref)))) warnings.push(`${rel}: owner path ${ref} does not exist`)
   }
   if (rel.startsWith('docs/') && !rel.startsWith('docs/archive/')) {
     const words = text.split(/\s+/).filter(Boolean).length
