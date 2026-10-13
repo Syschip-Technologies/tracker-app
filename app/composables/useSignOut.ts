@@ -3,7 +3,9 @@ import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { useSupabaseClient } from '#imports'
 
-type SignOutOutcome = 'success' | 'noop' | 'error'
+type SignOutOutcome = 'success' | 'noop' | 'error' | 'unsynced'
+
+const UNSYNCED_FLUSH_TIMEOUT_MS = 4000
 
 const SAFE_API_ERROR_CODES = new Set([401, 403, 404])
 const NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS = 1200
@@ -86,6 +88,20 @@ export const useSignOut = () => {
   // App-wide so the protected shell can remain mounted between local session
   // clearing and the final route transition.
   const signingOut = useState<boolean>('auth.signing-out', () => false)
+  // Opens the single unsynced-changes confirmation (SignOutUnsyncedDialog in app.vue).
+  const unsyncedConfirmOpen = useState<boolean>('auth.signout-unsynced', () => false)
+  const preferences = useUserPreferences()
+
+  // Background sync stays silent; sign-out is the one moment it can strand changes. Unsynced
+  // preferences are kept per account on this device, so they only reach the server when this
+  // account signs in here again. Try to sync first and ask only if that fails.
+  const flushPendingChanges = async () => {
+    if (!preferences.pendingSync.value) return true
+    try {
+      await withTimeout(preferences.persistNow(), UNSYNCED_FLUSH_TIMEOUT_MS)
+    } catch { /* fall through to the check */ }
+    return !preferences.pendingSync.value
+  }
 
   const redirectToLogin = async () => {
     const target = isCapacitorNativeRuntime() ? '/native-launch' : '/login'
@@ -116,12 +132,18 @@ export const useSignOut = () => {
     return false
   }
 
-  const signOut = async (): Promise<SignOutOutcome> => {
+  const signOut = async (options: { force?: boolean } = {}): Promise<SignOutOutcome> => {
     if (signingOut.value) {
       return 'noop'
     }
 
     signingOut.value = true
+    if (!options.force && !(await flushPendingChanges())) {
+      signingOut.value = false
+      unsyncedConfirmOpen.value = true
+      return 'unsynced'
+    }
+    unsyncedConfirmOpen.value = false
 
     try {
       let sessionResult: Awaited<ReturnType<typeof supabase.auth.getSession>>
@@ -181,5 +203,6 @@ export const useSignOut = () => {
   return {
     signOut,
     signingOut,
+    unsyncedConfirmOpen,
   }
 }
