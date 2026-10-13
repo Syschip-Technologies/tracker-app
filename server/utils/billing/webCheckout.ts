@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { createError, getHeader, type H3Event } from 'h3';
 import { getBillingConfig, getPurchaseChannelStatus, type WebCurrency } from '~~/server/utils/billingConfig';
 import { getOrCreateBillingCustomer } from '~~/server/db/repositories/billing';
-import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, OpenWebSubscriptionExists, setWebProviderRef } from '~~/server/db/repositories/webBilling';
+import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, OpenWebSubscriptionExists, requestWebCancel, setWebProviderRef } from '~~/server/db/repositories/webBilling';
 import { getVerifiedAccountEmail } from '~~/server/utils/auth';
 import { configuredWebOrigin } from '~~/server/utils/mutationOrigin';
 import { normalizePhone, type WebCheckoutRequest, type WebOffersResponse } from '~~/lib/domain/webBilling';
@@ -36,15 +36,26 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
     throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available yet' });
   }
   const { getAccountBillingStatus } = await import('~~/server/utils/entitlements');
-  const status = await getAccountBillingStatus(userId);
+  const { syncWebSubscription } = await import('./webSync');
+  let open = await getOpenWebSubscription(userId, config.environment);
+  if (open && (open.state === 'grace' || open.state === 'on_hold')) {
+    // Replacing a failing payment method: end the old mandate first (no new charge is raised once
+    // cancellation is recorded), so the account never holds two renewable mandates. Its unpaid
+    // grace access ends now; the new checkout charges a fresh first period.
+    await requestWebCancel(userId, config.environment);
+    await syncWebSubscription(open.id);
+    open = await getOpenWebSubscription(userId, config.environment);
+    if (open && open.state !== 'checkout') {
+      throw createError({ statusCode: 409, statusMessage: 'Your previous subscription is still closing. Try again in a minute.' });
+    }
+  }
+  const status = await getAccountBillingStatus(userId, true);
   if (status.isPro || status.accessStatus !== 'confirmed_free') {
     throw createError({ statusCode: 409, statusMessage: status.isPro ? 'You already have Pro' : 'Purchases could not be verified. Refresh and try again.' });
   }
-  let open = await getOpenWebSubscription(userId, config.environment);
   if (open?.state === 'checkout') {
     // Restarting checkout: confirm the old session was not paid, then kill its mandate so it can
     // never be paid later without a matching open ledger row.
-    const { syncWebSubscription } = await import('./webSync');
     if (await syncWebSubscription(open.id) === 'synced') {
       open = await getOpenWebSubscription(userId, config.environment);
       if (open?.state === 'checkout') {

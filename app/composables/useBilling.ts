@@ -42,8 +42,11 @@ export function useBilling() {
     ? getCapacitorNativePlatform() === 'ios' ? 'apple' : 'google' : 'web';
   const isPro = computed(() => Boolean(status.value?.isPro));
   const busy = computed(() => isPurchasing.value || isRestoring.value || isCatalogLoading.value);
-  const canPurchase = computed(() => status.value?.accessStatus === 'confirmed_free'
-    && status.value.purchaseChannels[channel].enabled && !pendingPurchase.value && !busy.value);
+  // A web subscriber whose renewal keeps failing (grace) may subscribe again with a new payment
+  // method; the server ends the failing mandate before opening the new checkout.
+  const canReplaceWebMandate = computed(() => channel === 'web' && webSubscription.value?.state === 'grace');
+  const canPurchase = computed(() => (status.value?.accessStatus === 'confirmed_free' || canReplaceWebMandate.value)
+    && Boolean(status.value?.purchaseChannels[channel].enabled) && !pendingPurchase.value && !busy.value);
 
   const currentUserId = () => {
     const current = user.value as { id?: string; sub?: string } | null;
@@ -332,7 +335,7 @@ export function useBilling() {
     }
     const latest = await fetchStatus(true);
     current();
-    if (latest.accessStatus !== 'confirmed_free') return latest;
+    if (latest.accessStatus !== 'confirmed_free' && !canReplaceWebMandate.value) return latest;
     const currency = webCurrency.value ?? 'USD';
     const suggested = webOffers.value?.suggestedCountry ?? null;
     const offer = offers.value.find((item) => item.cadence === cadence);
@@ -378,5 +381,5 @@ export function useBilling() {
     isPro, usage: computed(() => status.value?.usage ?? null), capabilities: computed(() => status.value?.capabilities ?? null),
     fetchStatus, loadOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
     restorePurchases: () => transact(), manageSubscription, resetBillingState,
-    webOffers, webCurrency, webDetails, webSubscription, webReturnPending, webHistory, loadWebHistory, applyWebCurrency, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
+    webOffers, webCurrency, webDetails, webSubscription, webReturnPending, webHistory, loadWebHistory, applyWebCurrency, canReplaceWebMandate, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
 }

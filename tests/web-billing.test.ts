@@ -163,6 +163,17 @@ test('a refund recorded against the current period revokes access and reports a 
   assert.deepEqual([revoke.payload.purchase!.status, revoke.payload.purchase!.gives_access], ['expired', false]);
 });
 
+test('replacing a failing card ends the grace subscription immediately and kills its mandate', () => {
+  const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z')));
+  const graceRow = { ...state.row, state: 'grace' as const, rcStatus: 'in_grace_period', rcPeriodEndsAt: '2026-02-08T00:10:00.000Z' };
+  const replaced = deriveWebLedger({ ...graceRow, cancelRequestedAt: '2026-02-03T00:00:00.000Z' }, state.payments,
+    snapshot('ON_HOLD', [auth], 'on_hold'), context('2026-02-03T00:01:00.000Z'));
+  assert.equal(replaced.patch.state, 'expired', 'no longer open, so a new checkout can start');
+  assert.deepEqual(replaced.actions, [{ kind: 'cancel_mandate', reason: 'user_cancel' }]);
+  assert.deepEqual([replaced.commands[0]!.priority, replaced.commands[0]!.payload.purchase!.gives_access], [1, false]);
+  assert.ok(replaced.patch.nextSyncAt, 'keeps polling until the old mandate is confirmed dead');
+});
+
 test('a recorded cancellation keeps asking the provider until the mandate is dead', () => {
   const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z')));
   const pending = deriveWebLedger({ ...state.row, cancelRequestedAt: '2026-01-02T00:00:00.000Z' }, state.payments,

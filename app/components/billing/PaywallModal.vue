@@ -11,9 +11,11 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: [];
 const { useMobileShell } = useMobileShellRuntime();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
   canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription,
-  webOffers, webCurrency, webDetails, applyWebCurrency } = useBilling();
+  webOffers, webCurrency, webDetails, applyWebCurrency, canReplaceWebMandate } = useBilling();
+// Free accounts can buy; a web subscriber in a failed-renewal grace period can switch payment method.
+const canBuy = computed(() => !isPro.value || canReplaceWebMandate.value);
 // Web (Cashfree) checkout needs the currency, the State for INR (GST) and a phone for renewal notices.
-const showWebForm = computed(() => channel === 'web' && !isPro.value && offers.value.length > 0 && !pendingPurchase.value);
+const showWebForm = computed(() => channel === 'web' && canBuy.value && offers.value.length > 0 && !pendingPurchase.value);
 const currencyItems = [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }];
 const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
 const needsState = computed(() => webCurrency.value === 'INR');
@@ -190,7 +192,7 @@ async function complete(action: () => Promise<unknown>) {
         <USkeleton class="app-skeleton app-skeleton-card h-20 w-full rounded-card" /><USkeleton class="app-skeleton app-skeleton-card h-20 w-full rounded-card" />
       </div>
       <p v-else-if="!status" class="text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
-      <fieldset v-else-if="!isPro && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
+      <fieldset v-else-if="canBuy && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
         <legend class="sr-only">Choose a subscription</legend>
         <label
           v-for="offer in offers" :key="offer.cadence"
@@ -268,7 +270,7 @@ async function complete(action: () => Promise<unknown>) {
 
       <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
-        <p v-if="selected && !isPro" class="text-caption text-muted">
+        <p v-if="selected && canBuy" class="text-caption text-muted">
           {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency === 'INR' ? ' Price includes GST.' : '' }}
         </p>
         <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
@@ -284,7 +286,7 @@ async function complete(action: () => Promise<unknown>) {
   <DefineActions>
     <div class="w-full space-y-3">
       <UButton
-        v-if="!isPro && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
+        v-if="canBuy && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
         :disabled="!canPurchase || !selected || !webFormValid" @click="complete(() => purchase(cadence))">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
