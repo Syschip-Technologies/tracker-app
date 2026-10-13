@@ -27,6 +27,9 @@
   /* Grouped cards and sheets: web stays crisp; the mobile shell switches below. */
   --radius-card: calc(var(--ui-radius) * 1.5);
   --radius-sheet: calc(var(--ui-radius) * 4);
+  /* Auth screens: buttons, text fields and code boxes share one fixed radius, independent of the
+     user's radius preference (a preference-scaled radius turns 48px fields into pills). */
+  --radius-auth-control: 0.875rem;
 }
 
 html.is-capacitor-native,

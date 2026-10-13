@@ -2,9 +2,8 @@
 defineProps<{ mobile?: boolean }>()
 const consent = useAnalyticsConsent()
 const checked = computed(() => (consent.pendingChoice.value ?? consent.state.value) === 'allowed')
-const detail = computed(() => consent.pendingChoice.value
-  ? 'Waiting to sync. Analytics remains off until confirmed.'
-  : consent.loading.value
+// A choice still syncing shows as chosen; analytics stays off until the account confirms it.
+const detail = computed(() => consent.loading.value && !consent.pendingChoice.value
   ? 'Checking your account preference…'
   : checked.value ? 'Anonymous usage data is enabled.' : 'Optional analytics is off.')
 const update = (value: boolean) => { void consent.setAccountConsent(value ? 'allowed' : 'denied') }

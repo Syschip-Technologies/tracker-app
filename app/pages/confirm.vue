@@ -529,7 +529,7 @@ onUnmounted(() => {
               size="xl"
               :disabled="loading"
               class="w-full justify-center"
-              :ui="{ base: 'size-11 rounded-xl text-lg font-bold sm:size-12' }"
+              :ui="{ base: 'size-11 rounded-auth-control text-lg font-bold sm:size-12' }"
               aria-label="Six-digit verification code"
             />
           </div>

@@ -231,6 +231,9 @@ const closeMenuForSettings = () => {
   return new Promise<void>(resolve => {
     resolveSettingsMenuExit = resolve;
     menuOpen.value = false;
+    // The menu's close-autofocus event normally ends the handoff; never let a missed event leave
+    // the Settings launch pending (it would ignore every later click until a reload).
+    setTimeout(finishSettingsMenuExit, 400);
   });
 };
 const finishSettingsMenuExit = () => {

@@ -63,9 +63,9 @@ export default defineAppConfig({
     authForm: {
       slots: {
         form: 'gap-4 [&_label]:font-semibold [&_label]:text-[var(--auth-text)]',
-        providers: '[&_button]:min-h-[3.125rem] [&_button]:rounded-[0.875rem] [&_button]:font-semibold [&_button]:shadow-none',
-        input: '[&_input[data-slot=base]]:min-h-12 [&_input[data-slot=base]]:rounded-xl [&_input[data-slot=base]]:bg-[var(--auth-surface)] [&_input[data-slot=base]]:text-[var(--auth-text)]',
-        password: '[&_input[data-slot=base]]:min-h-12 [&_input[data-slot=base]]:rounded-xl [&_input[data-slot=base]]:bg-[var(--auth-surface)] [&_input[data-slot=base]]:text-[var(--auth-text)] [&_[data-slot=trailing]_button]:min-h-0 [&_[data-slot=trailing]_button]:h-8 [&_[data-slot=trailing]_button]:w-8 [&_[data-slot=trailing]_button]:justify-center'
+        providers: '[&_button]:min-h-[3.125rem] [&_button]:rounded-auth-control [&_button]:font-semibold [&_button]:shadow-none',
+        input: '[&_input[data-slot=base]]:min-h-12 [&_input[data-slot=base]]:rounded-auth-control [&_input[data-slot=base]]:bg-[var(--auth-surface)] [&_input[data-slot=base]]:text-[var(--auth-text)]',
+        password: '[&_input[data-slot=base]]:min-h-12 [&_input[data-slot=base]]:rounded-auth-control [&_input[data-slot=base]]:bg-[var(--auth-surface)] [&_input[data-slot=base]]:text-[var(--auth-text)] [&_[data-slot=trailing]_button]:min-h-0 [&_[data-slot=trailing]_button]:h-8 [&_[data-slot=trailing]_button]:w-8 [&_[data-slot=trailing]_button]:justify-center'
       }
     },
     badge: {

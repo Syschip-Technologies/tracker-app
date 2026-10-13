@@ -39,7 +39,7 @@ let layoutUnmounted = false;
 const finishOptionsLaunch = async () => {
   const prepare = prepareOptionsLauncher;
   prepareOptionsLauncher = null;
-  await prepare?.();
+  try { await prepare?.(); } catch { /* opening Settings must not depend on the launcher's exit */ }
   if (layoutUnmounted) return;
   optionsLaunchPending.value = false;
   await nextTick();
@@ -92,6 +92,12 @@ onMounted(() => {
     void billing.confirmWebReturn();
   }
   window.addEventListener('habits:add-habit', onHabitsAddHabit);
+  // Fetch the Settings chunk once the page is idle, so the first open is not a network round trip.
+  if (!useMobileShell.value) {
+    const preload = () => { void import('~/components/app/OptionsModal.vue').catch(() => undefined); };
+    if ('requestIdleCallback' in window) window.requestIdleCallback(preload, { timeout: 4000 });
+    else setTimeout(preload, 2000);
+  }
 });
 
 onBeforeUnmount(() => {
