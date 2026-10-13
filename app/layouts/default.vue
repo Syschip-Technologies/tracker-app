@@ -76,9 +76,21 @@ const onAccountDataAfterLeave = () => {
   if (returnToOptions) onOpenOptionsModal();
 };
 
+const route = useRoute();
+const router = useRouter();
+const billing = useBilling();
+const settingsSectionCookie = useCookie<string>('tracker-settings-last-section', { sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 });
+
 onMounted(() => {
   if (!import.meta.client) return;
   window.addEventListener('open-options-modal', onOpenOptionsModal);
+  if (route.query.checkout === 'return' && !useMobileShell.value) {
+    // Back from Cashfree's hosted checkout: show Settings → Plan while the server confirms payment.
+    void router.replace({ query: { ...route.query, checkout: undefined } });
+    settingsSectionCookie.value = 'billing';
+    onOpenOptionsModal();
+    void billing.confirmWebReturn();
+  }
   window.addEventListener('habits:add-habit', onHabitsAddHabit);
 });
 

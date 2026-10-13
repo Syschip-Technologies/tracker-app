@@ -3,10 +3,21 @@ import { ref, onMounted, computed, watch } from 'vue';
 import { PLAN_LIMITS, type BillingStatusResponse, type PlanId } from '~~/lib/domain/billing';
 import { useBilling } from '~~/app/composables/useBilling';
 
-const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription } = useBilling();
+const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
+  webSubscription, webReturnPending: returningFromCheckout, loadWebSubscription, cancelWebSubscription } = useBilling();
+const confirmingCancel = ref(false);
+const cancelling = ref(false);
+const webPaidThrough = computed(() => webSubscription.value?.paidThroughAt
+  ? new Date(webSubscription.value.paidThroughAt).toLocaleDateString() : null);
+async function stopRenewal() {
+  cancelling.value = true;
+  try { await cancelWebSubscription(); confirmingCancel.value = false; } finally { cancelling.value = false; }
+}
 const appApi = useAppApi();
 const toast = useToast();
-const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
+// Web subscriptions are managed inline below; other sources open their store's settings.
+const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]
+  .filter(source => !(channel === 'web' && source === 'web')));
 const billingPaywall = useBillingPaywall();
 const isDevelopment = import.meta.dev;
 const developmentPlan = ref<PlanId>('free');
@@ -28,9 +39,10 @@ function formatStorageGb(bytes: number): string {
 }
 
 onMounted(() => {
-  if (!status.value) {
+  if (!status.value && !returningFromCheckout.value) {
     fetchStatus().catch(() => {});
   }
+  if (channel === 'web') void loadWebSubscription().catch(() => undefined);
 });
 
 function openPaywall() { billingPaywall.showDetails(); }
@@ -103,7 +115,7 @@ async function applyDevelopmentPlan() {
             size="sm"
             @click="manageSubscription(source)"
           >
-            Manage {{ source === 'apple' ? 'Apple' : source === 'google' ? 'Google Play' : 'on the website' }}
+            {{ source === 'apple' ? 'Manage Apple' : source === 'google' ? 'Manage Google Play' : 'Purchased on the website' }}
           </AppButton>
           <UButton
             color="neutral"
@@ -115,6 +127,33 @@ async function applyDevelopmentPlan() {
             @click="fetchStatus(true)"
           />
         </div>
+      </div>
+    </div>
+
+    <!-- Web subscription (Cashfree) -->
+    <div v-if="channel === 'web' && (returningFromCheckout || (webSubscription && webSubscription.state !== 'expired' && webSubscription.state !== 'abandoned'))"
+      class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+      <label class="text-sm font-medium text-highlighted">Subscription</label>
+      <div class="min-w-0 space-y-2">
+        <p v-if="returningFromCheckout" class="text-sm text-muted" role="status">Confirming your payment… Do not pay again.</p>
+        <template v-else-if="webSubscription">
+          <p v-if="webSubscription.state === 'checkout'" class="text-sm text-muted">Payment is processing. This can take a few minutes; do not pay again.</p>
+          <p v-else-if="webSubscription.state === 'grace'" class="text-sm text-warning">
+            Your last renewal payment failed. We'll retry automatically; Pro continues until {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
+          </p>
+          <p v-else-if="webSubscription.state === 'on_hold'" class="text-sm text-warning">Renewal payment failed. Subscribe again to restore Pro.</p>
+          <p v-else-if="webSubscription.autoRenew" class="text-sm text-muted">Renews {{ webPaidThrough }} ({{ webSubscription.cadence === 'annual' ? 'yearly' : 'monthly' }}).</p>
+          <p v-else class="text-sm text-muted">Renewal stopped. Pro continues until {{ webPaidThrough }}.</p>
+          <div v-if="webSubscription.canCancel" class="flex flex-wrap items-center gap-2">
+            <template v-if="confirmingCancel">
+              <span class="text-xs text-muted">Stop renewal? No refund; you keep Pro until {{ webPaidThrough }}.</span>
+              <AppButton tone="secondary" size="sm" :disabled="cancelling" @click="confirmingCancel = false">Keep subscription</AppButton>
+              <AppButton tone="danger" size="sm" :loading="cancelling" @click="stopRenewal">Stop renewal</AppButton>
+            </template>
+            <AppButton v-else tone="secondary" size="sm" @click="confirmingCancel = true">Stop renewal</AppButton>
+          </div>
+          <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
+        </template>
       </div>
     </div>
 

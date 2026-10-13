@@ -9,7 +9,8 @@ import { syncWebSubscription } from '~~/server/utils/billing/webSync';
 export default defineEventHandler(async (event) => {
   const method = String(event.node.req.method || 'GET').toUpperCase();
   const origin = configuredWebOrigin(event) ?? '';
-  const target = `${origin}/app/settings/billing?checkout=return`;
+  // Web opens Settings → Plan from this flag (see the default layout).
+  const target = `${origin}/app?checkout=return`;
   if (method !== 'GET' && method !== 'POST') return sendRedirect(event, target, 303);
   await enforceBurstRateLimit(event, 'public').catch(() => undefined);
   const ref = String(getQuery(event).ref || '');
