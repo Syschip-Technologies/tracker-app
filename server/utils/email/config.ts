@@ -1,3 +1,5 @@
+import { runtimeEnv } from '../runtimeEnv';
+
 /** Email configuration. Sender addresses are plain vars; the hook secret is a Worker secret. */
 export interface EmailConfig {
   enabled: boolean;
@@ -8,7 +10,7 @@ export interface EmailConfig {
   supabaseUrl: string;
 }
 
-const value = (name: string) => String(process.env[name] || '').trim();
+const value = runtimeEnv;
 
 export function getEmailConfig(): EmailConfig {
   return {

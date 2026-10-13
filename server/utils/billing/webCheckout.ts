@@ -1,3 +1,4 @@
+import { runtimeEnv } from '~~/server/utils/runtimeEnv';
 import crypto from 'node:crypto';
 import { createError, getHeader, type H3Event } from 'h3';
 import { getBillingConfig, getPurchaseChannelStatus, type WebCurrency } from '~~/server/utils/billingConfig';
@@ -23,7 +24,7 @@ export function webOffers(event: H3Event): WebOffersResponse {
     suggestedCountry: country,
     offers: (Object.keys(WEB_PRICES) as WebCurrency[]).flatMap(currency =>
       (['annual', 'monthly'] as const).map(cadence => ({ cadence, currency, amountMinor: WEB_PRICES[currency][cadence] }))),
-    requiresPhone: { INR: true, USD: config.cashfree.requirePhoneInternational || !process.env.CASHFREE_DEFAULT_PHONE }
+    requiresPhone: { INR: true, USD: config.cashfree.requirePhoneInternational || !runtimeEnv('CASHFREE_DEFAULT_PHONE') }
   };
 }
 
@@ -73,7 +74,7 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
   const email = await getVerifiedAccountEmail(event, userId);
   if (!email) throw createError({ statusCode: 403, statusMessage: 'Verify your email before subscribing' });
   const phoneRequired = input.currency === 'INR' || config.cashfree.requirePhoneInternational;
-  const phone = input.phone ? normalizePhone(input.phone) : (phoneRequired ? '' : String(process.env.CASHFREE_DEFAULT_PHONE || ''));
+  const phone = input.phone ? normalizePhone(input.phone) : (phoneRequired ? '' : runtimeEnv('CASHFREE_DEFAULT_PHONE'));
   if (!phone) throw createError({ statusCode: 400, statusMessage: 'Enter a phone number for renewal notices' });
   const origin = configuredWebOrigin(event);
   if (!origin) throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available yet' });

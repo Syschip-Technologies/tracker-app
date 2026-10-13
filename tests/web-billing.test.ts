@@ -226,6 +226,20 @@ test('only a closed dispute the merchant lost or accepted revokes', () => {
   assert.equal(normalizePayments([{ payment_type: 'AUTH', payment_id: 'p1', cf_payment_id: 9, payment_amount: 1, payment_status: 'SUCCESS' }], 'USD')[0]!.providerReference, '9');
 });
 
+test('billing config reads Worker env vars and secrets, not only process.env', async () => {
+  const { getBillingConfig } = await import('../server/utils/billingConfig');
+  const scope = globalThis as { __env__?: Record<string, unknown> };
+  const previous = scope.__env__;
+  scope.__env__ = { CASHFREE_CLIENT_ID: 'worker-id', CASHFREE_CLIENT_SECRET: 'worker-secret', REVENUECAT_EXTERNAL_SECRET_API_KEY: 'ext' };
+  try {
+    const config = getBillingConfig();
+    assert.deepEqual([config.cashfree.clientId, config.cashfree.clientSecret, config.cashfree.webhookSecret, config.revenueCat.external.secretKey],
+      ['worker-id', 'worker-secret', 'worker-secret', 'ext']);
+  } finally {
+    scope.__env__ = previous;
+  }
+});
+
 async function setupDb() {
   const client = createClient({ url: ':memory:' });
   for (const table of Object.values(expectedSchema)) await client.execute(table.createSql);
