@@ -6,14 +6,12 @@ Created: 2026-10-13 11:30
 ## Status
 
 _As of 2026-10-13._
-- **Outcome so far:** Ticket created. Nothing implemented. Astra reviewed the scope and phasing.
-- **Can start now:** Phase 0, the signup email code prominence fix, which does not depend on the new logo.
-- **Blocked:** Phases 2–4 need the approved logo deliverables (Phase 1) from the human or designer.
-- **Remaining risks:** platform icon requirements, generator output and email-client rendering are unverified until the device and client checks in this ticket. Installed icons cache aggressively, so upgrade installs must be checked, not just fresh installs.
-- **Decisions needed from the human:**
-  - the designer and approval of the Phase 1 deliverables;
-  - whether to add a web app manifest (an install-experience decision, not just a logo one);
-  - whether `support@allmydays.co` replies are promised in email footers.
+- **Outcome so far:** Phase 1 started in-house with the `logo-design` skill (no external designer). Round 1 shows three concepts in `design/brand/concepts/`: A Keystone (recommended), B Threshold, C Doorway a. The board (`python3 design/brand/build_board.py` → `_ops/artifacts/t0043/board.html`) shows each at true sizes and in the Today tab, header, favicon, splash, app icons and notification.
+- **Brief (owner, 2026-10-13):** calm, personal, enduring, warm, private and brandable; a quiet archway metaphor (your home on the internet); everything else open. Brand colour is free, and the app primary may follow it. Wordmark: Outfit or another suitable font.
+- **Process (owner-trimmed):** concepts board → the owner picks one → the finalist is wired straight into the app (`AppHomeMark`, `Logo.vue`, favicon) for real-use checks → final kit → Phases 2–4.
+- **Can start now:** Phase 0 (signup code prominence) is still independent.
+- **Remaining risks:** platform icon requirements, generator output and email-client rendering stay unverified until this ticket's device and client checks. Installed icons cache aggressively.
+- **Decisions needed from the human:** pick a concept; whether to add a web app manifest; whether `support@allmydays.co` replies are promised in email footers.
 
 ## User Summary
 
