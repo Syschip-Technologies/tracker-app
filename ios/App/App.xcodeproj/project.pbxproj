@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        370000000000000000000003 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 370000000000000000000002 /* GoogleService-Info.plist */; };
         360000000000000000000001 /* NativeConfigPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 360000000000000000000002; };
         360000000000000000000003 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 360000000000000000000004; };
         360000000000000000000005 /* NotificationService.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 360000000000000000000006; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -32,6 +33,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+        370000000000000000000002 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
         360000000000000000000002 /* NativeConfigPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeConfigPlugin.swift; sourceTree = "<group>"; };
         360000000000000000000004 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
         360000000000000000000006 /* NotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -47,6 +49,7 @@
 		504EC3191FED79650016851F /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+        370000000000000000000001 /* release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = release.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -66,6 +69,7 @@
 			isa = PBXGroup;
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
+                370000000000000000000001 /* release.xcconfig */,
 				504EC3061FED79650016851F /* App */,
                 360000000000000000000012 /* NotificationService */,
 				504EC3051FED79650016851F /* Products */,
@@ -91,6 +95,7 @@
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+                370000000000000000000002 /* GoogleService-Info.plist */,
 				504EC3191FED79650016851F /* App.entitlements */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
@@ -109,6 +114,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 504EC3161FED79650016851F /* Build configuration list for PBXNativeTarget "App" */;
 			buildPhases = (
+				370000000000000000000004 /* Validate release assets */,
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
@@ -179,6 +185,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
+                370000000000000000000003 /* GoogleService-Info.plist in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
@@ -188,6 +195,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+        370000000000000000000004 /* Validate release assets */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(PROJECT_DIR)/validate-release.sh", "$(PROJECT_DIR)/App", );
+            name = "Validate release assets";
+            outputPaths = ();
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "\"$PROJECT_DIR/validate-release.sh\"\n";
+        };
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
         360000000000000000000015 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (360000000000000000000003, ); runOnlyForDeploymentPostprocessing = 0; };
@@ -230,10 +252,10 @@
             isa = XCBuildConfiguration;
             buildSettings = {
                 APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO;
+                CURRENT_PROJECT_VERSION = "$(AMD_BUILD_NUMBER)"; GENERATE_INFOPLIST_FILE = NO;
                 INFOPLIST_FILE = NotificationService/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 15.0;
                 LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
-                MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = co.allmydays.app.NotificationService;
+                MARKETING_VERSION = "$(AMD_MARKETING_VERSION)"; PRODUCT_BUNDLE_IDENTIFIER = co.allmydays.app.NotificationService;
                 PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";
             }; name = Debug;
         };
@@ -241,10 +263,10 @@
             isa = XCBuildConfiguration;
             buildSettings = {
                 APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO;
+                CURRENT_PROJECT_VERSION = "$(AMD_BUILD_NUMBER)"; GENERATE_INFOPLIST_FILE = NO;
                 INFOPLIST_FILE = NotificationService/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 15.0;
                 LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
-                MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = co.allmydays.app.NotificationService;
+                MARKETING_VERSION = "$(AMD_MARKETING_VERSION)"; PRODUCT_BUNDLE_IDENTIFIER = co.allmydays.app.NotificationService;
                 PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";
             }; name = Release;
         };
@@ -300,7 +322,8 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
                 REMINDER_MEDIA_VERSION = 0;
-                REMINDER_PREVIEW_ORIGIN = "";
+                REMINDER_PREVIEW_ORIGIN = "$(AMD_PREVIEW_ORIGIN)";
+                DEVELOPMENT_TEAM = "$(AMD_DEVELOPMENT_TEAM)";
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -310,6 +333,7 @@
 		};
 		504EC3151FED79650016851F /* Release */ = {
 			isa = XCBuildConfiguration;
+            baseConfigurationReference = 370000000000000000000001 /* release.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -353,7 +377,8 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
                 REMINDER_MEDIA_VERSION = 0;
-                REMINDER_PREVIEW_ORIGIN = "";
+                REMINDER_PREVIEW_ORIGIN = "$(AMD_PREVIEW_ORIGIN)";
+                DEVELOPMENT_TEAM = "$(AMD_DEVELOPMENT_TEAM)";
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
@@ -368,14 +393,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = "$(AMD_BUILD_NUMBER)";
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "$(AMD_MARKETING_VERSION)";
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = co.allmydays.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -391,14 +416,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = "$(AMD_BUILD_NUMBER)";
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "$(AMD_MARKETING_VERSION)";
 				PRODUCT_BUNDLE_IDENTIFIER = co.allmydays.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
