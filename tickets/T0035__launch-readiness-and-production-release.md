@@ -78,7 +78,7 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - The credential-free `release:config` stays as is.
   - Dashboard-only settings go in a short One-Time Setup checklist in `releasing.md`:
     - Supabase Site URL and redirect allowlist, covering `/confirm`, `/update-password`, OAuth query variants and native deep links; verify the matching behaviour before tightening.
-    - Auth email delivery and templates per [T0042](T0042__transactional-email-service.md); email confirmation; auth rate limits; password and bot protection; MFA for dashboard members; signing-key rotation policy. Local JWKS verification accepts revoked but unexpired tokens until expiry; record that limit.
+    - Auth email per T0042 (`docs/email-operations.md`): on the production Supabase project enable the Send Email Hook to the production origin, install `SUPABASE_SEND_EMAIL_AUTH_HOOK_SECRET`, set `NUXT_EMAIL_ENABLED` to `"true"`, enable the same security notices and email rate limit as preview, verify signup and reset email with SPF/DKIM/DMARC passing, and check the Email Service daily quota against launch volume. Also email confirmation; auth rate limits; password and bot protection; MFA for dashboard members; signing-key rotation policy. Local JWKS verification accepts revoked but unexpired tokens until expiry; record that limit.
     - The domain and TLS; Workers Builds environment variables and `RELEASE_BUILD_ENVIRONMENT`; the Workers Paid plan; error alerts reaching an operator.
   - Record timestamped results in this ticket, never values.
 - **A5 Security baseline.**
