@@ -12,7 +12,7 @@ _As of 2026-10-13._
   - Sender vars and the binding are in both wrangler configs; the operations runbook is `docs/email-operations.md`.
 - **Decided (agent, 2026-10-13):** auth delivery uses the hook (templates in the repo). Deviation from the design below: auth emails are sent synchronously and **never queued**, so links and codes are never stored. On failure Supabase shows an error and the user retries.
 - **Verified evidence:** `pnpm test:email` 9/9; account-data 50/50, billing 61/61, notification-retention 95/95, cloudflare-resources 8/8, release tests 6/6; `release:config` passes.
-- **Remaining (human):** set the Supabase Send Email hook and `SEND_EMAIL_HOOK_SECRET` on preview, then enable and verify (runbook steps 3–5).
+- **Remaining (human):** set the Supabase Send Email hook and `SUPABASE_SEND_EMAIL_AUTH_HOOK_SECRET` on preview, then enable and verify (runbook steps 3–5).
 - **Remaining (code):** billing templates arrive with T0041; there are no account notices, because no flow promises one.
 - **Decided (owner, 2026-10-13):** sender addresses `no-reply@` and `billing@notify.allmydays.co`, reply-to `support@allmydays.co` (no mailboxes needed for the send-only addresses).
 

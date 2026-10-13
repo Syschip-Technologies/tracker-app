@@ -29,7 +29,7 @@
     "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false",
     "NUXT_STORY_LIFE_SETUP_ENABLED": "true",
     "NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED": "true",
-    "NUXT_EMAIL_ENABLED": "false",
+    "NUXT_EMAIL_ENABLED": "true",
     "EMAIL_FROM_AUTH": "All My Days Preview <no-reply@notify.allmydays.co>",
     "EMAIL_FROM_BILLING": "All My Days Preview <billing@notify.allmydays.co>",
     "EMAIL_REPLY_TO": "support@allmydays.co"
