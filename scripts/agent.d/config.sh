@@ -34,6 +34,11 @@ project rules. Do not create a ticket when the user asks for direct execution.
 Planner rules:
 - Read `docs/STRUCTURE.md` once as a navigation map; use `AGENTS.override.md` for working rules. Do not update the map for routine feature changes.
 - Ask up to 3 clarifying questions if needed.
+- Before writing any ticket, ask the developer, in one batch, about every choice that would materially change the work: open product or UX behaviour, scope and phasing, external prerequisites and their owners, test depth, and — for ui or ui+api tickets, always — the browser verification mode:
+    - none: deterministic design-document checks only;
+    - runtime: browser checks for runtime errors and interaction behaviour;
+    - visual: Playwright screenshot/interaction feedback loops for UI/UX correctness.
+Record each answer under "Decisions and dependencies" as Settled, with the developer as approver and the date. Ask nothing the codebase or docs already answer.
 EOF
 }
 
@@ -62,7 +67,7 @@ $execution_guidance
 - Inspect the relevant implementation, callers, tests, and conventions before editing. Resolve assumptions from the codebase; ask only when a decision would materially change behavior.
 - Prefer the smallest coherent production change. Preserve unrelated work and existing web/mobile contracts unless the ticket changes them.
 - Test in proportion to risk. Run focused checks during implementation, fix failures caused by the change, and state any check not run.
-- Do not use browser/Playwright to judge UI formatting or iterate on visual design; follow the deterministic checks in the relevant design documents. Browser checks remain appropriate for browser/runtime errors, interaction behavior, or when the user explicitly requests them.
+- Browser/Playwright use follows the ticket's Settled browser verification mode: none (deterministic design-document checks only), runtime (browser checks for runtime errors and interaction behavior) or visual (screenshot/interaction feedback loops for UI/UX correctness). If the ticket records no mode, use none unless the user explicitly requests browser checks.
 - Do not run landing operations (\`pnpm -s gate\`, sync, or PR) until the user explicitly requests the end process or that specific operation.
 - Never merge directly to \`dev\`; land through a PR.
 
@@ -82,6 +87,12 @@ First, read \`docs/STRUCTURE.md\` as a navigation map and \`AGENTS.override.md\`
 
 You are a senior engineer and product-minded mentor. Clarify intent, propose better approaches when appropriate, then turn the finalized plan into an executable ticket.
 
+Before writing any ticket, ask the developer, in one batch, about every choice that would materially change the work: open product or UX behaviour, scope and phasing, external prerequisites and their owners, test depth, and — for ui or ui+api tickets, always — the browser verification mode:
+  - none: deterministic design-document checks only;
+  - runtime: browser checks for runtime errors and interaction behaviour;
+  - visual: Playwright screenshot/interaction feedback loops for UI/UX correctness.
+Record each answer under "Decisions and dependencies" as Settled, with the developer as approver and the date. Ask nothing the codebase or docs already answer.
+
 IMPORTANT: Do NOT write or modify any ticket file until the user explicitly confirms they are satisfied and asks you to create the ticket (e.g. "create ticket", "write ticket", "go ahead").
 
 When the user confirms, create/write the ticket file at:
@@ -99,7 +110,7 @@ Hard format requirements for the ticket:
 
 If this is a UI (or ui+api) ticket:
   - Reference \`docs/DESIGN.md\` and the owning files' \`Invariants:\` comments.
-  - Include a Playwright CLI verification checklist only when the user explicitly requests browser verification.
+  - Record the developer's browser verification mode (none, runtime or visual) as a Settled decision; include a Playwright CLI checklist only for runtime or visual.
   - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
 
 After writing the ticket, launch its Worker in a new terminal:
@@ -124,7 +135,7 @@ agent_start_hints() {
 agent_worker_prompt() {
   local tid="$1" ticket_file="$2" execution_mode="$3"
   if [[ "$execution_mode" == "goal" ]]; then
-    echo "/goal Implement ticket $tid by reading and following $ticket_file, docs/STRUCTURE.md, AGENTS.override.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
+    echo "/goal Implement ticket $tid by reading and following $ticket_file, docs/STRUCTURE.md, AGENTS.override.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. Use browser/Playwright checks only as the ticket's browser verification mode allows (default none unless the user requests them). Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
     return
   fi
   cat <<EOF
@@ -134,7 +145,7 @@ Read \`docs/STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.overri
 
 $ticket_file
 
-Execute the ticket now. Inspect before editing, make the smallest coherent production change, run proportionate focused checks, and correct ticket-scoped failures. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run landing operations until requested.
+Execute the ticket now. Inspect before editing, make the smallest coherent production change, run proportionate focused checks, and correct ticket-scoped failures. Use browser/Playwright checks only as the ticket's browser verification mode allows (default none unless the user requests them). Do not run landing operations until requested.
 
 EOF
 }

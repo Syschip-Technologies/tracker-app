@@ -25,9 +25,11 @@ remaining risks; BLOCKED: affected work, owner and unblock condition; decisions 
 
 ### Decisions and dependencies
 
-<!-- Optional. Settled decisions are not reopened unless new evidence invalidates their
+<!-- Required for ui tickets (browser verification); otherwise optional. Ask the developer
+before writing the ticket. Settled decisions are not reopened unless new evidence invalidates their
 reason; escalate that conflict instead. -->
 - Settled: <decision — reason — approver/source>
+- Settled (ui tickets, required): Browser verification — <none | runtime | visual> — developer, <date>
 - Open: <question — decision owner — affected criterion/phase>
 - Prerequisite: <required input — owner — how readiness is shown — work that can proceed meanwhile>
 
