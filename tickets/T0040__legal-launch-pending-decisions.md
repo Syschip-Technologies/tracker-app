@@ -12,7 +12,7 @@ Pending: parked by the product owner on 2026-10-11 to be worked on later. Nothin
 Decisions needed from the human before work starts:
 1. Accept the four-page minimal legal setup in `docs/legal-launch.md`?
 2. ~~Web payment provider~~ Decided on 2026-10-12: Cashfree + RevenueCat External Purchases ([T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md)), with no trials at launch. The PayGlocal findings below are historical. Refund terms (item 3) must match Cashfree's capabilities in T0041.
-3. Accept, change or reject the proposed refund terms and the Gemini pre-send notice below.
+3. Accept, change or reject the proposed refund terms and the Gemini pre-send notice below. Decided 2026-10-13 for the terms to reflect: stopping renewal keeps Pro to the end of the paid period; deleting the account ends remaining Pro time with no automatic refund (support may refund case by case); App Store / Google Play subscriptions are cancelled in the store, not by deleting the account.
 
 Also open: per-provider retention evidence (below; overlaps T0035).
 
