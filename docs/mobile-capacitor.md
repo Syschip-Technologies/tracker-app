@@ -13,6 +13,10 @@ pnpm mobile:open:ios                        # Xcode; Android: cd android && ./gr
 Xcode Cloud runs `ios/App/ci_scripts/ci_post_clone.sh`, whose header lists the workflow environment it needs. The legacy `mobile:generate`/`mobile:sync` scripts are for live development only.
 The checked-in Capacitor configuration also keeps the Firebase Messaging Swift package behind a symlink, as required by the installed plugin to avoid an iOS package-name collision.
 
+### iPhone dev build (live reload from WSL)
+
+`./agent mobile <slot> ios-live` points Tailscale's tailnet-only `https://<pc>.<tailnet>.ts.net` at that slot's dev server (needs MagicDNS and HTTPS certificates enabled for the tailnet). A dev build bakes that URL, so it is built once and switching slots only re-points Tailscale: on a Mac, `pnpm mobile:sync:preview ios && pnpm mobile:dev-shell:ios <url>`; or an Xcode Cloud workflow with `AMD_DEV_SERVER_URL` (internal TestFlight only). Native code changes still need a new build. Like `android-live`, a slot's dev server serves one phone at a time; use separate slots for both.
+
 ## Auth Redirects
 
 Add this redirect URL to the target Supabase project's allowlist:

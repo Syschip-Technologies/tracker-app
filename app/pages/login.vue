@@ -738,8 +738,9 @@ const signUpFields = [
   },
 ];
 
+// Apple's allowed button titles include "Sign up with Apple" and "Continue with Apple"; Google matches.
 const providerButton = (provider: OAuthProvider) => ({
-  label: `Continue with ${providerLabel(provider)}`,
+  label: `${activeTab.value === 1 ? 'Sign up' : 'Continue'} with ${providerLabel(provider)}`,
   icon: provider === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google',
   color: 'primary' as const,
   variant: 'solid' as const,
@@ -749,10 +750,12 @@ const providerButton = (provider: OAuthProvider) => ({
   onClick: () => handleOAuthSignIn(provider),
 });
 
-// iOS shows Apple only (native sheet); Google remains hidden there as before.
+// App Store guideline 4.8: iOS offers Google only alongside Sign in with Apple, which comes first there.
 const providers = computed(() => {
-  const apple = appleSignIn.enabled.value ? [providerButton('apple')] : [];
-  return runtimePlatform.value === 'ios' ? apple : [providerButton('google'), ...apple];
+  if (!appleSignIn.enabled.value) return runtimePlatform.value === 'ios' ? [] : [providerButton('google')];
+  return runtimePlatform.value === 'ios'
+    ? [providerButton('apple'), providerButton('google')]
+    : [providerButton('google'), providerButton('apple')];
 });
 
 watch(activeTab, () => {
