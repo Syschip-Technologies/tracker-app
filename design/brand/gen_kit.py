@@ -12,6 +12,8 @@ Outputs
   android-foreground, android-monochrome          adaptive layers (108dp canvas; background is plain white)
   notification                                    24dp white silhouette (ic_stat_notify)
   splash                                          splash icon canvas (288dp; background white or NIGHT)
+  web/*                                           square sources for public/ rasters (favicon 16/32/48,
+                                                  apple-touch 180 on white, icon 192/512 transparent)
 """
 from io import BytesIO
 from pathlib import Path
@@ -31,7 +33,7 @@ OUT = HERE / 'final'
 FONT = HERE / 'fonts/Figtree[wght].ttf'
 
 # Sky is the app primary (Tailwind blue-600) so the logo and the active Today tab match exactly.
-SKY, PAGE, SUN = '#155DFC', '#8DAEFF', '#FFC247'
+SKY, PAGE, SUN = '#155DFC', '#66BCCB', '#FFC247'  # F4: aqua pages (owner, 2026-10-14)
 INK, PAPER, NIGHT = '#0F172B', '#FFFFFF', '#0F172B'  # wordmark ink = slate-900; dark tiles use the same
 BOX = (56, 27, 144, 201.6)  # tight bounds of the mark in the 256 design canvas
 
@@ -138,7 +140,12 @@ def main():
     write('android-monochrome', tile(None, mono_body(fill='#000'), 108, 0.48), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
     write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84), (0, 0, 24, 24), 'Android notification icon', 96)
     write('splash', tile(None, colour_body(), 288, 0.52), (0, 0, 288, 288), 'Splash icon', 288)
-    print('wrote', ', '.join(sorted(p.stem for p in OUT.glob('*.svg'))))
+    (OUT / 'web').mkdir(exist_ok=True)
+    for name, body, h in (('favicon-16', colour_body(SMALL), 1.0), ('favicon-32', colour_body(SMALL), 0.97),
+                          ('favicon-48', colour_body(), 0.94), ('icon', colour_body(), 0.88)):
+        write(f'web/{name}', tile(None, body, 256, h), (0, 0, 256, 256), 'All My Days', 256)
+    write('web/apple-touch-icon', tile(PAPER, colour_body(), 180, 0.60), (0, 0, 180, 180), 'All My Days', 180)
+    print('wrote', ', '.join(sorted(str(p.relative_to(OUT)) for p in OUT.rglob('*.svg'))))
 
 
 if __name__ == '__main__':

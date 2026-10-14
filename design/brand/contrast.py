@@ -49,17 +49,27 @@ def backgrounds():
         out[f'dark/{p}/card'] = col(f'{p}-800')
     return out
 
-BRAND = {'sky': '#2563EB', 'page': '#8DAEFF', 'sun': '#FFC247'}
+BRAND = {'sky': '#155DFC', 'page': '#66BCCB', 'sun': '#FFC247', 'ink': '#0F172B'}  # matches gen_kit.py
+
+
+def rows():
+    """(background, rgb, {check: ratio}) for every app background."""
+    out = []
+    for name, bg in backgrounds().items():
+        mode = name.split('/')[0]
+        r = {k: cr(col(v), bg) for k, v in BRAND.items()}
+        r['wordmark'] = cr(col(BRAND['ink']), bg) if mode == 'light' else cr(WHITE, bg)
+        r['primary text'] = cr(col('blue-600' if mode == 'light' else 'blue-400'), bg)
+        # Today and the other inactive tabs share --mobile-tab-inactive (slate-400 / white 32%)
+        r['inactive tab'] = cr(col('slate-400') if mode == 'light' else mix(WHITE, bg, .32), bg)
+        out.append((name, bg, r))
+    return out
+
+
 if __name__ == '__main__':
-    bgs = backgrounds()
-    rows = []
-    for name, bg in bgs.items():
-        mode, card = name.split('/')[0], bgs[name.rsplit('/', 1)[0] + '/card']
-        prim = col('blue-600' if mode == 'light' else 'blue-400')
-        tint = mix(col('blue-600'), card, .14) if mode == 'light' else mix(col('blue-400'), card, .30)
-        rows.append((name, cr(col(BRAND['sky']), bg), cr(col(BRAND['page']), bg), cr(col(BRAND['sun']), bg), cr(prim, bg), cr(tint, card) if name.endswith('card') else None))
-    print(f'{"background":24} sky   page  sun   primary-text  today-inactive(vs card)')
-    for r in rows:
-        print(f'{r[0]:24} {r[1]:4.2f}  {r[2]:4.2f}  {r[3]:4.2f}  {r[4]:4.2f}' + (f'          {r[5]:4.2f}' if r[5] else ''))
-    print('white on bg-primary (light 600 / dark 400):', round(cr(WHITE, col('blue-600')), 2), round(cr(WHITE, col('blue-400')), 2))
+    data = rows()
+    keys = list(data[0][2])
+    print(f'{"background":24}' + ''.join(f'{k:>14}' for k in keys))
+    for name, _, r in data:
+        print(f'{name:24}' + ''.join(f'{r[k]:14.2f}' for k in keys))
     print('sun on sky:', round(cr(col(BRAND['sun']), col(BRAND['sky'])), 2), ' page on sky:', round(cr(col(BRAND['page']), col(BRAND['sky'])), 2))
