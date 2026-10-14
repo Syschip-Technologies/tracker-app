@@ -10,7 +10,7 @@ _As of 2026-10-14._
 - **Supabase stays on Free** (owner, 2026-10-14): keep-alive (T0035), auth backups (T0037) and Google brand verification instead of a paid custom domain.
 - **Next:** Stage 1 work in parallel (below). Nothing in this ticket is started.
 - **Decided 2026-10-14 (owner):** T0033 voice dictation is not in v1. T0044 moves to stage 5 in full, because the landing page will use real screenshots of the post-beta app.
-- **Decision needed:** the sandbox-on-production policy (T0034).
+- **Decided 2026-10-14 (owner):** sandbox purchases count on production only for approved accounts (review demo account, owner, accepted beta testers); details in T0034.
 
 ## User Summary
 
