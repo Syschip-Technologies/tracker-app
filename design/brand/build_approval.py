@@ -72,7 +72,7 @@ def contrast_table():
 FONTS = [
     # Varela Round ships one weight; heavier steps are a same-colour stroke (w*:stroke em), which the
     # outlined master reproduces by offsetting the glyph outlines.
-    ('Varela Round', ('400', '500*:0.012', '600*:0.024', '700*:0.036'), '500*:0.012', 'rounded, calm; * = synthetic weight'),
+    ('Varela Round', ('400', '500*:0.012', '600*:0.024', '700*:0.036'), '400', 'chosen (400); * = synthetic weight'),
     ('M PLUS Rounded 1c', (500, 700, 800), 700, 'rounded, compact'),
     ('Zen Maru Gothic', (500, 700, 900), 700, 'my pick: rounded, refined'),
     ('Fredoka', (400, 500, 600), 500, 'rounded, friendlier, slightly playful'),
@@ -98,7 +98,6 @@ TAGLINES = [
     ('Every day has a place.', 'Claude'),
     ('Turn your days into a story.', 'you'),
 ]
-DESCRIPTOR = 'A daily journal and a timeline of your life.'
 
 
 def lockup(h, kind='', dark=False):
@@ -165,9 +164,9 @@ def build():
                    f'<h4>Your sign-in code</h4><div class="code">482 913</div><p>Enter this code in the app, or use the button below.</p>'
                    f'<span class="btn">Confirm email</span></div></div>' for m in ('', 'dk'))
     s5 = section(5, 'Applied layouts', 'Social share image 1200&times;630 (half size), email header on a 520px card (light and dark mail clients) and the Google Play feature graphic 1024&times;500 (half size). '
-                 'Pick the tagline with the switcher at the top (Astra&rsquo;s ranked three, then mine; the descriptor under it says what the app is). The email header uses a wider gap between mark and name (42%), because at 28px the standard gap looks cramped.',
-                 f'<div class="row"><div class="og">{lockup(84)}<div class="copy"><p class="tl">{TAGLINES[0][0]}</p><p class="ds">{DESCRIPTOR}</p></div></div>'
-                 f'<div class="play">{lockup(70)}<div class="copy"><p class="tl">{TAGLINES[0][0]}</p><p class="ds">{DESCRIPTOR}</p></div></div></div><div class="row">{mail}</div>')
+                 'Pick the tagline with the switcher at the top (chosen: &ldquo;Keep your days. See your story.&rdquo;). The email header uses a wider gap between mark and name (42%), because at 28px the standard gap looks cramped.',
+                 f'<div class="row"><div class="og">{lockup(84)}<div class="copy"><p class="tl">{TAGLINES[0][0]}</p></div></div>'
+                 f'<div class="play">{lockup(70)}<div class="copy"><p class="tl">{TAGLINES[0][0]}</p></div></div></div><div class="row">{mail}</div>')
 
     sw = ''.join(f'<div class="sw"><i style="background:{c}"></i><b>{n}</b><span>{c}<br>{r}</span></div>' for n, c, r in (
         ('Sky', '#155DFC', 'app primary (blue-600), so the logo and the active Today tab match'),
@@ -182,8 +181,8 @@ def build():
             f'<title>Brand Approval</title><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&{families}&display=swap" rel="stylesheet">'
             f'<style>{CSS}</style></head>')
     return (head + f'<body>{switcher()}<main><h1>All My Days · brand approval</h1>'
-            '<p class="lead">F4, the journal window with aqua pages. Open decisions: the wordmark font and the tagline (switchers above), '
-            'the one-colour hole, and the email header gap. Everything else is approved.</p>'
+            '<p class="lead">F4, the journal window with aqua pages, Varela Round 400 wordmark, tagline &ldquo;Keep your days. See your story.&rdquo; '
+            'The switchers stay for comparison; the final masters are outlined in design/brand/final.</p>'
             f'{s1}{s2}{s3}{s4}{s5}{s6}</main><script>{JS}</script></body></html>')
 
 
@@ -228,7 +227,7 @@ else setTagline(tagBtns[+store.get('tagline')] || tagBtns[0]);
 
 
 CSS = '''
-:root { --wm-font: "Varela Round"; --wm-weight: 400; --wm-stroke: 0.012em; --wm-track: 0em; --sky: #155DFC; --ink: #0F172B; --page: #f6f7f9; --text: #172033; --muted: #5b6475; --line: #e6e8ee; --amber: #b45309; }
+:root { --wm-font: "Varela Round"; --wm-weight: 400; --wm-stroke: 0em; --wm-track: 0em; --sky: #155DFC; --ink: #0F172B; --page: #f6f7f9; --text: #172033; --muted: #5b6475; --line: #e6e8ee; --amber: #b45309; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 "Source Sans 3", system-ui, sans-serif; }
 main { max-width: 1180px; margin: 0 auto; padding: 40px 16px 80px; }

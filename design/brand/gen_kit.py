@@ -2,7 +2,7 @@
 """T0043 brand kit masters for the chosen mark (F, Journal window).
 
 Usage: _ops/brand-venv/bin/python design/brand/gen_kit.py   (needs shapely, fonttools, uharfbuzz)
-Writes design/brand/final/*.svg. Geometry comes from gen_arch.py; the wordmark is Figtree 600
+Writes design/brand/final/*.svg. Geometry comes from gen_arch.py; the wordmark is Varela Round 400
 (design/brand/fonts, SIL OFL 1.1) shaped with HarfBuzz and outlined, so no font ships with the logo.
 
 Outputs
@@ -12,6 +12,8 @@ Outputs
   android-foreground, android-monochrome          adaptive layers (108dp canvas; background is plain white)
   notification                                    24dp white silhouette (ic_stat_notify)
   splash                                          splash icon canvas (288dp; background white or NIGHT)
+  email-header(-dark)                             lockup with the wider email gap
+  store-icon, og-image, play-feature              512 store icon, 1200x630 share image, 1024x500 Play feature graphic
   web/*                                           square sources for public/ rasters (favicon 16/32/48,
                                                   apple-touch 180 on white, icon 192/512 transparent)
 """
@@ -22,7 +24,6 @@ import uharfbuzz as hb
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
-from fontTools.varLib.instancer import instantiateVariableFont
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
@@ -30,7 +31,7 @@ from gen_arch import STEM_F, path_d, pieces
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / 'final'
-FONT = HERE / 'fonts/Figtree[wght].ttf'
+FONT = HERE / 'fonts/VarelaRound-Regular.ttf'  # Varela Round 400 (owner, 2026-10-14)
 
 # Sky is the app primary (Tailwind blue-600) so the logo and the active Today tab match exactly.
 SKY, PAGE, SUN = '#155DFC', '#66BCCB', '#FFC247'  # F4: aqua pages (owner, 2026-10-14)
@@ -72,10 +73,9 @@ def mark_width(h):
     return h * BOX[2] / BOX[3]
 
 
-def wordmark(text='All My Days', wght=600, tracking=-0.01):
+def wordmark(text='All My Days', tracking=0.0):
     """Outlined wordmark: (path d in font units with y down, width, cap height)."""
-    font = TTFont(FONT)
-    inst = instantiateVariableFont(font, {'wght': wght})
+    inst = TTFont(FONT)
     buf = BytesIO(); inst.save(buf)
     upm, cap = inst['head'].unitsPerEm, inst['OS/2'].sCapHeight
     hbf = hb.Font(hb.Face(buf.getvalue()))
@@ -90,7 +90,7 @@ def wordmark(text='All My Days', wght=600, tracking=-0.01):
     return pen.getCommands(), x - tracking * upm, cap
 
 
-def lockup(dark=False, stacked=False):
+def lockup(dark=False, stacked=False, gap_ratio=0.26):
     d, w, cap = wordmark()
     ink = PAPER if dark else INK
     H = BOX[3]
@@ -100,11 +100,29 @@ def lockup(dark=False, stacked=False):
         mx = (width - mark_width(H)) / 2
         word = f'<path fill="{ink}" transform="translate({(width - ww) / 2:.2f} {H + gap + ch:.2f}) scale({s:.5f})" d="{d}"/>'
         return width, H + gap + ch * 1.32, place(colour_body(), mx, 0, H) + word
-    ch = 0.46 * H; s = ch / cap; gap = 0.26 * H
+    ch = 0.46 * H; s = ch / cap; gap = gap_ratio * H
     x0 = mark_width(H) + gap
     base = H / 2 + ch / 2  # cap-height centre on the mark's centre
     word = f'<path fill="{ink}" transform="translate({x0:.2f} {base:.2f}) scale({s:.5f})" d="{d}"/>'
     return x0 + w * s, H, place(colour_body(), 0, 0, H) + word
+
+
+TAGLINE = 'Keep your days. See your story.'  # owner, 2026-10-14
+
+
+def composition(W, H, stops, lockup_h, tagline=TAGLINE):
+    """Marketing canvas: pale sky gradient, horizontal lockup and the outlined tagline, centred."""
+    lw, lh, body = lockup()
+    s = lockup_h / lh
+    d, tw, cap = wordmark(tagline)
+    tcap = lockup_h * 0.16; ts = tcap / cap; gap = lockup_h * 0.42
+    total = lockup_h + gap + tcap
+    y0 = (H - total) / 2
+    grad = ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops)
+    return (f'<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">{grad}</linearGradient></defs>'
+            f'<rect width="{W}" height="{H}" fill="url(#bg)"/>'
+            f'<g transform="translate({(W - lw * s) / 2:.2f} {y0:.2f}) scale({s:.5f})">{body}</g>'
+            f'<path fill="{INK}" transform="translate({(W - tw * ts) / 2:.2f} {y0 + lockup_h + gap + tcap:.2f}) scale({ts:.5f})" d="{d}"/>')
 
 
 def write(name, body, vb, title, size=None):
@@ -141,6 +159,13 @@ def main():
     write('android-monochrome', tile(None, mono_body(fill='#000'), 108, 0.48), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
     write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84), (0, 0, 24, 24), 'Android notification icon', 96)
     write('splash', tile(None, colour_body(), 288, 0.52), (0, 0, 288, 288), 'Splash icon', 288)
+    # Email header: wider mark-to-name gap (42%), because at ~28px the standard gap looks cramped.
+    for dark in (False, True):
+        lw, lh, body = lockup(dark, gap_ratio=0.42)
+        write(f'email-header{"-dark" if dark else ""}', body, (0, 0, lw, lh), 'All My Days')
+    write('store-icon', tile(PAPER, colour_body(), 512), (0, 0, 512, 512), 'Store icon', 512)
+    write('og-image', composition(1200, 630, ((0, '#F3F7FF'), (1, '#E6EFFF')), 150), (0, 0, 1200, 630), 'All My Days', None)
+    write('play-feature', composition(1024, 500, ((0, '#EEF4FF'), (1, '#E3F4F6')), 128), (0, 0, 1024, 500), 'All My Days', None)
     (OUT / 'web').mkdir(exist_ok=True)
     for name, body, h in (('favicon-16', colour_body(SMALL), 1.0), ('favicon-32', colour_body(SMALL), 0.97),
                           ('favicon-48', colour_body(), 0.94), ('icon', colour_body(), 0.88)):
