@@ -720,17 +720,45 @@ pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
   mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
 }
 
+tailscale_cli() {
+  if command -v tailscale >/dev/null 2>&1; then echo tailscale; return 0; fi
+  local windows_cli="/mnt/c/Program Files/Tailscale/tailscale.exe"
+  [[ -x "$windows_cli" ]] && { echo "$windows_cli"; return 0; }
+  return 1
+}
+
+# iPhone dev build: `tailscale serve` publishes https://<this-pc>.<tailnet>.ts.net (tailnet-only) to the slot's
+# dev server. The dev build bakes that URL, so switching slots only re-points the serve target. One phone per
+# slot at a time: the dev server carries the phone's API origin, as with android-live.
+mobile_ios_live() {
+  local slot="$1" wt_path="$2" port="$3" base_url="$4" dev_log_file="$5"
+  local ts state dns_name phone_base_url adb=""
+  ts="$(tailscale_cli)" || die "Tailscale CLI not found. Install Tailscale on Windows (or in WSL) and sign in."
+  state="$("$ts" status --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(`${j.BackendState} ${String(j.Self?.DNSName||"").replace(/\.$/,"")}`)}catch{console.log("unknown -")}})')"
+  dns_name="${state#* }"
+  state="${state%% *}"
+  [[ "$state" == "Running" && "$dns_name" == *.ts.net ]] || die "Tailscale is not signed in (state: $state). Sign in from the Tailscale tray icon, then retry."
+  phone_base_url="https://$dns_name"
+
+  mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
+  # Windows Tailscale reaches the WSL dev server through WSL localhost forwarding.
+  timeout 60 "$ts" serve --bg --yes --https=443 "http://localhost:$port" >/dev/null \
+    || die "tailscale serve failed. Enable MagicDNS and HTTPS certificates in the Tailscale admin console (DNS page), then retry."
+  echo "iPhone dev build URL: $phone_base_url -> $slot ($base_url)"
+  echo "Dev build (Mac, once): pnpm mobile:sync:preview ios && pnpm mobile:dev-shell:ios $phone_base_url"
+}
+
 agent_cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|status] [api-origin]"
-  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, status)"
+  [[ -n "$slot" ]] || die "Usage: ./agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|ios-live|status] [api-origin]"
+  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, ios-live, status)"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
 
   local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
-  if [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]]; then
+  if [[ "$mode" == "android-live" || "$mode" == "android-bundled" || "$mode" == "ios-live" ]]; then
     need pnpm
     ensure_slot_env_files "$wt_path"
   fi
@@ -749,6 +777,11 @@ agent_cmd_mobile() {
 
   if [[ "$mode" == "android-connect" ]]; then
     mobile_android_connect "$slot" "$port" "$base_url" "$phone_base_url"
+    return 0
+  fi
+
+  if [[ "$mode" == "ios-live" ]]; then
+    mobile_ios_live "$slot" "$wt_path" "$port" "$base_url" "$dev_log_file"
     return 0
   fi
 
