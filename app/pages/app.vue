@@ -6,12 +6,11 @@ definePageMeta({
 const user = useSupabaseUser()
 const session = useSupabaseSession()
 const { ssrPending } = useAuthBootstrap()
-const { signingOut } = useSignOut()
 const config = useRuntimeConfig()
 const isCapacitorBuild = config.public.appTarget === 'capacitor'
-const canRenderApp = computed(() =>
-  signingOut.value || (!ssrPending.value && (!!user.value || !!session.value))
-)
+// No session, no app: during sign-out the views unmount as soon as the session clears, so nothing refetches
+// or renders 401 errors while the login page loads; the auth splash covers that gap.
+const canRenderApp = computed(() => !ssrPending.value && (!!user.value || !!session.value))
 const route = useRoute()
 const acquisition = useAcquisitionOffer()
 const contextualPaywall = useBillingPaywall()

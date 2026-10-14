@@ -85,8 +85,7 @@ export const useSignOut = () => {
   const router = useRouter()
   const native = useNativeCapabilities()
 
-  // App-wide so the protected shell can remain mounted between local session
-  // clearing and the final route transition.
+  // App-wide: sign-out buttons and settings guards read it while the flow runs.
   const signingOut = useState<boolean>('auth.signing-out', () => false)
   // Opens the single unsynced-changes confirmation (SignOutUnsyncedDialog in app.vue).
   const unsyncedConfirmOpen = useState<boolean>('auth.signout-unsynced', () => false)
@@ -138,6 +137,8 @@ export const useSignOut = () => {
     }
 
     signingOut.value = true
+    // Load the login route while the session clears, so the splash that covers the gap stays brief.
+    if (import.meta.client) void preloadRouteComponents(isCapacitorNativeRuntime() ? '/native-launch' : '/login').catch(() => undefined)
     if (!options.force && !(await flushPendingChanges())) {
       signingOut.value = false
       unsyncedConfirmOpen.value = true
