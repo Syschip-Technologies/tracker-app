@@ -11,7 +11,7 @@ _As of 2026-10-12._
 - **Verified evidence:** none live yet. 0 of 6 boxes checked.
 - **Remaining:** A1–A9 and B1–B3 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
 - **Decided 2026-10-12 (owner):**
-  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. This is one of the last tickets: T0034, T0037, T0039, T0040, T0041 and T0042 all block launch.
+  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. Exception (2026-10-14): T0033 voice dictation is not in v1 and is not on dev. This is one of the last tickets: T0034, T0037, T0039, T0040, T0041 and T0042 all block launch.
   - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
   - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
 - **Decisions needed from the human:**
