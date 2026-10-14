@@ -15,7 +15,7 @@ ticket requirements are not evidence that the tooling or live settings satisfy t
 | Stage | Command / owner |
 | --- | --- |
 | Feature PR to dev | `pnpm -s gate --dev` plus the ticket's focused tests |
-| Build-sensitive feature | Add `pnpm -s gate` or the affected native build |
+| Build-sensitive feature | The preview Cloudflare build is the web build check (confirm the commit's result); add the affected native build |
 | Static production configuration | `pnpm release:config` |
 | Full automatic release checks | `pnpm release:check` |
 | Pending qualification record | `pnpm release:prepare` (optionally `android`, `ios`, or `android,ios`) |
