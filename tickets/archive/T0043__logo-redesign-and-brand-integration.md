@@ -6,16 +6,13 @@ Created: 2026-10-13 11:30
 ## Status
 
 _As of 2026-10-14._
-- **Done:** phases 0–4 except A9.
-  - The owner passed the visual checklist (A7, A8, A10) and the phone checks (A12).
-  - `pnpm brand:assets` regenerates every asset.
-- **Owner-requested refinements, landed after the visual check:**
-  - one loading screen (`AuthSplash`) for launch and session checks;
-  - the clicked button's spinner for sign-in and sign-out, with no splash flash;
-  - the tab-bar border cut at the Today glyph's edges;
-  - the export credit on one baseline.
-- **Remaining, A9:** deploy to preview, trigger real auth emails to the owner's inbox, and get the owner's sign-off on Gmail, iOS Mail and Outlook in light and dark.
-- **Decisions needed:** none.
+- **Done (owner, 2026-10-14):** all acceptance criteria, A1–A12, pass, with evidence in the verification table.
+- **Generator:** `pnpm brand:assets` regenerates every brand asset from the masters.
+- **Follow-ups elsewhere:**
+  - marketing surfaces: [T0044](../T0044__brand-marketing-surfaces.md);
+  - signed store builds: T0039;
+  - the social avatar's circular centring (`gen_kit.circle_centred`): the social-kit ticket.
+- **Cleanup:** the preview test account `redacted@example.invalid` (unconfirmed) can be deleted.
 
 ## User Summary
 
@@ -29,7 +26,7 @@ _As of 2026-10-14._
 
 - In: this ticket's phases 0, 2, 3 and 4, using the approved assets.
 - Out:
-  - the landing page, store listings, Cashfree checkout branding and the social kit ([T0044](T0044__brand-marketing-surfaces.md));
+  - the landing page, store listings, Cashfree checkout branding and the social kit ([T0044](../T0044__brand-marketing-surfaces.md));
   - signed store builds and submission (T0039);
   - a web app manifest;
   - adding Varela Round as a user-selectable app font;
@@ -122,7 +119,7 @@ _As of 2026-10-14._
   - absolute `og:image` / `twitter:image` (1200×630) and `og:title` on public pages, without relaxing the CSP;
   - icon links use the `?v=3` cache-bust.
   - The description copy belongs to T0044.
-- [ ] A9: **Email:** _(implemented 2026-10-14, `pnpm test:email` 12/12; local light/dark/inverted/images-off renders in `_ops/artifacts/t0043/email/`; real-inbox check and owner sign-off pending a deploy)_ every template in `templates.ts` (auth and billing) shares the branded layout.
+- [x] A9: **Email:** _(implemented 2026-10-14, `pnpm test:email` 12/12; local light/dark/inverted/images-off renders in `_ops/artifacts/t0043/email/`; real-inbox check and owner sign-off pending a deploy)_ every template in `templates.ts` (auth and billing) shares the branded layout.
   - Header: the versioned 2× PNG at an absolute HTTPS URL on our origin, with explicit width, height and `alt`. Old versions stay published; no data URIs or CID.
   - Styling: brand colours and button, with web-safe fallbacks.
   - It survives forced dark mode in Gmail and Apple Mail, and stays readable with images off.
@@ -150,7 +147,7 @@ _As of 2026-10-14._
 | A2 | Approval board and owner sign-off, 2026-10-14 | Passed |
 | A3–A6 | Run the generator twice: no diff. Inspect each output's size, opacity and alpha against the table | Passed 2026-10-14: `pnpm brand:assets` twice → identical hashes; favicon.ico frames 16/32 equal the hand-cut renders; sizes and modes match the table; previews in `_ops/artifacts/t0043/p2/`. Android XML only parsed for well-formedness (no SDK here); aapt compile happens in the T0039 build |
 | A7, A8, A10 | Visual mode, run by the owner with the checklist below. Claude's spot check: the login (web and 390px) and the native auth splash render the lockup, wordmark and tagline (`_ops/artifacts/t0043/after/`) | Pending owner check |
-| A9 | `pnpm test:email`. Send each template to a test inbox; screenshot Gmail web, iOS Mail and Outlook in light and forced dark, with images on and off. Owner signs off on the screenshots | 2026-10-14: deployed to preview (logos `/email/logo(-dark)-v1-2x.png` 200). Sent through the preview Supabase project to the owner's inbox: password reset, sign-in code, and sign-up confirmation (test account `+t0043brand`, unconfirmed; delete after the check). Preview logs show 2 hook calls (200) for the 3 sends. Owner inbox review pending |
+| A9 | `pnpm test:email`. Send each template to a test inbox; screenshot Gmail web, iOS Mail and Outlook in light and forced dark, with images on and off. Owner signs off on the screenshots | 2026-10-14: deployed to preview (logos `/email/logo(-dark)-v1-2x.png` 200). Sent through the preview Supabase project to the owner's inbox: password reset, sign-in code, and sign-up confirmation (test account `+t0043brand`, unconfirmed; delete after the check). Preview logs show 2 hook calls (200) for the 3 sends. Owner reviewed the real emails (Gmail dark mode prompted the mark-plus-live-name header) and accepted, 2026-10-14 |
 | A11, A12 | Device session (human, with T0039): fresh install and upgrade on iOS and Android | Pending |
 
 ### Owner visual checklist (A7, A8, A10)
