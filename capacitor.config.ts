@@ -27,7 +27,7 @@ const config: CapacitorConfig = {
     },
     SplashScreen: {
       launchAutoHide: false,
-      // No backgroundColor: it would override the LaunchScreen's dark-aware SplashBackground on iOS.
+      // No backgroundColor: on iOS it would override the LaunchScreen's SplashBackground colour set.
       launchFadeOutDuration: 220
     },
     Keyboard: {

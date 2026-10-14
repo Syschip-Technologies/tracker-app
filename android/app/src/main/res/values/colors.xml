@@ -6,6 +6,7 @@
     <color name="colorAccent">#155DFC</color>
     <color name="app_window_background">#F8FAFC</color>
     <color name="status_bar_background">#ABC4FA</color>
-    <!-- Launch splash; matches the iOS SplashBackground colour set. -->
-    <color name="splash_background">#FFFFFF</color>
+    <!-- Launch splash: the AuthSplash blue behind a white tile (design/brand/gen_kit.py SPLASH_BG); the
+         same in dark mode and in the iOS SplashBackground colour set. -->
+    <color name="splash_background">#143FC6</color>
 </resources>

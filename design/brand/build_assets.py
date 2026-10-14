@@ -12,7 +12,8 @@ Input (design/brand/final/)         Output
   web/favicon-32                    public/favicon-32x32.png
   web/apple-touch-icon              public/apple-touch-icon.png (180, opaque white)
   web/icon                          public/icon-192.png, icon-512.png (transparent; story-card export uses 192)
-  mark, lockup-horizontal, wordmark public/brand/*.svg (copies; the wordmark is used as a CSS mask)
+  mark, mark-small, lockup-horizontal, wordmark
+                                    public/brand/*.svg (copies; the wordmark is used as a CSS mask)
   web/favicon-32                    public/brand/mark-small-96.png (small cut; the 18px story-card export credit)
   og-image                          public/brand/og-v1.png (1200x630, opaque)
   email-header(-dark)               public/email/logo-v1@2x.png, logo-dark-v1@2x.png (2x of 269x56)
@@ -21,7 +22,7 @@ Input (design/brand/final/)         Output
   (geometry) android-foreground     android drawable/ic_launcher_foreground.xml (108dp vector)
   (geometry) android-monochrome     android drawable/ic_launcher_monochrome.xml (themed icon layer)
   (geometry) notification           android drawable/ic_stat_notify.xml (24dp, white)
-  (geometry) splash                 android drawable/splash_icon.xml (288dp splash-screen icon)
+  (geometry) splash                 android drawable/splash_icon.xml (288dp splash-screen icon: white tile + mark)
   mark                              android mipmap-*/ic_launcher.png, ic_launcher_round.png (legacy, API < 26)
   og-image, play-feature, store-icon, icon-ios, email-header(-dark)
                                     design/brand/export/ (store and marketing copies, T0044)
@@ -67,9 +68,11 @@ def svg_doc(size, body):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">{body}</svg>'
 
 
-def vector(path, layers, size, x, y, h, dp=None):
-    """Android VectorDrawable: geometry in design units under one group transform."""
+def vector(path, layers, size, x, y, h, dp=None, backdrop=None):
+    """Android VectorDrawable: geometry in design units under one group transform; backdrop is an optional
+    (fill, pathData) drawn first in canvas units."""
     s, dx, dy = kit.placement(x, y, h)
+    under = f'\n    <path android:fillColor="{backdrop[0]}" android:pathData="{backdrop[1]}" />' if backdrop else ''
     paths = ''.join(f'\n        <path android:fillColor="{c}" android:fillType="evenOdd" android:pathData="{path_d(g)}" />'
                     for c, g in layers)
     path.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
@@ -78,7 +81,7 @@ def vector(path, layers, size, x, y, h, dp=None):
     android:width="{dp or size}dp"
     android:height="{dp or size}dp"
     android:viewportWidth="{size}"
-    android:viewportHeight="{size}">
+    android:viewportHeight="{size}">{under}
     <group android:scaleX="{s:.5f}" android:scaleY="{s:.5f}" android:translateX="{dx:.3f}" android:translateY="{dy:.3f}">{paths}
     </group>
 </vector>
@@ -98,7 +101,7 @@ def web():
     for size in (192, 512):
         save(render('web/icon', size), PUBLIC / f'icon-{size}.png')
     (PUBLIC / 'brand').mkdir(exist_ok=True)
-    for name in ('mark', 'lockup-horizontal', 'wordmark'):
+    for name in ('mark', 'mark-small', 'lockup-horizontal', 'wordmark'):
         shutil.copyfile(FINAL / f'{name}.svg', PUBLIC / f'brand/{name}.svg')
     save(render('web/favicon-32', 96), PUBLIC / 'brand/mark-small-96.png')
     save(render('og-image', 1200, 630), PUBLIC / 'brand/og-v1.png', opaque=True)
@@ -131,7 +134,8 @@ def android():
     vector(RES / 'drawable/ic_launcher_foreground.xml', kit.colour_layers(), 108, *kit.centred(108, 0.48))
     vector(RES / 'drawable/ic_launcher_monochrome.xml', mono, 108, *kit.centred(108, 0.48))
     vector(RES / 'drawable/ic_stat_notify.xml', [(white, kit.mono_shape(kit.SMALL))], 24, *kit.centred(24, 0.84))
-    vector(RES / 'drawable/splash_icon.xml', kit.colour_layers(), 288, *kit.centred(288, 0.52))
+    vector(RES / 'drawable/splash_icon.xml', kit.colour_layers(), 288, *kit.centred(288, 0.6 * kit.SPLASH_TILE / 288),
+           backdrop=(white, kit.rounded_square(288, kit.SPLASH_TILE, kit.SPLASH_RADIUS)))
     body = kit.colour_body()
     for density, px in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
         square = f'<rect x="2" y="2" width="44" height="44" rx="8" fill="{white}"/>' + kit.place(body, *kit.centred(48, 0.56))

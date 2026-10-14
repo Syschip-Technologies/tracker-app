@@ -560,6 +560,8 @@ export default defineNuxtConfig({
         ]
   },
   routeRules: {
+    // Sign-up lives on the login page's second tab; /signup is the shareable address for it.
+    '/signup': { redirect: '/login?tab=signup' },
     '/sentry-example-page': {
       ssr: false,
       robots: { indexable: false }

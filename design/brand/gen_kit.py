@@ -11,7 +11,7 @@ Outputs
   icon-ios, icon-ios-dark, icon-ios-tinted       1024 tiles
   android-foreground, android-monochrome          adaptive layers (108dp canvas; background is plain white)
   notification                                    24dp white silhouette (ic_stat_notify)
-  splash                                          splash icon canvas (288dp; background white or NIGHT)
+  splash                                          splash icon canvas (288dp: white tile + mark; background SPLASH_BG)
   email-header(-dark)                             lockup with the wider email gap
   store-icon, og-image, play-feature              512 store icon, 1200x630 share image, 1024x500 Play feature graphic
   web/*                                           square sources for public/ rasters (favicon 16/32/48,
@@ -119,9 +119,11 @@ def ink_extent(text='All My Days'):
     return min(tops), max(bottoms)
 
 
-def lockup(dark=False, stacked=False, gap_ratio=0.26, halo=0.0):
-    """halo: width (in mark units) of a paper-coloured edge behind the wordmark, so dark ink stays
-    legible when an email client forces dark mode without swapping the image."""
+def lockup(dark=False, stacked=False, gap_ratio=0.32, halo=0.0, cap_ratio=0.38):
+    """Horizontal: cap height cap_ratio and gap gap_ratio of the mark height (owner, 2026-10-14: one type
+    step below the first 46% / 26%, with a wider gap). halo: width (in mark units) of a paper-coloured edge
+    behind the wordmark, so dark ink stays legible when an email client forces dark mode without swapping
+    the image."""
     d, w, cap = wordmark()
     ink = PAPER if dark else INK
     H = BOX[3]
@@ -131,7 +133,7 @@ def lockup(dark=False, stacked=False, gap_ratio=0.26, halo=0.0):
         mx = (width - mark_width(H)) / 2
         word = f'<path fill="{ink}" transform="translate({(width - ww) / 2:.2f} {H + gap + ch:.2f}) scale({s:.5f})" d="{d}"/>'
         return width, H + gap + ch * 1.32, place(colour_body(), mx, 0, H) + word
-    ch = 0.46 * H; s = ch / cap; gap = gap_ratio * H
+    ch = cap_ratio * H; s = ch / cap; gap = gap_ratio * H
     x0 = mark_width(H) + gap
     base = H / 2 + ch / 2  # cap-height centre on the mark's centre
     word = f'<path fill="{ink}" transform="translate({x0:.2f} {base:.2f}) scale({s:.5f})" d="{d}"/>'
@@ -157,6 +159,26 @@ def composition(W, H, stops, lockup_h, tagline=TAGLINE):
             f'<rect width="{W}" height="{H}" fill="url(#bg)"/>'
             f'<g transform="translate({(W - lw * s) / 2:.2f} {y0:.2f}) scale({s:.5f})">{body}</g>'
             f'<path fill="{INK}" transform="translate({(W - tw * ts) / 2:.2f} {y0 + lockup_h + gap + tcap:.2f}) scale({ts:.5f})" d="{d}"/>')
+
+
+# Launch splash (owner, 2026-10-14): the system splash cannot show text or motion, so it previews the in-app
+# AuthSplash instead: its blue (sampled where the tile sits on the gradient) and its 84px white tile with
+# the mark at 60%. The name, tagline and loading dots then appear around the same tile.
+SPLASH_BG = '#143FC6'
+SPLASH_TILE, SPLASH_RADIUS = 84, 22.4  # = AuthSplash size-[5.25rem], rounded-[1.4rem]
+
+
+def rounded_square(size, side, r):
+    """Path d of a side-long rounded square centred on a size canvas (also valid Android pathData)."""
+    a, b = (size - side) / 2, (size + side) / 2
+    arc = f'A{r:g} {r:g} 0 0 1'
+    return (f'M{a + r:g} {a:g} H{b - r:g} {arc} {b:g} {a + r:g} V{b - r:g} {arc} {b - r:g} {b:g} '
+            f'H{a + r:g} {arc} {a:g} {b - r:g} V{a + r:g} {arc} {a + r:g} {a:g}Z')
+
+
+def splash_body():
+    return (f'<path fill="{PAPER}" d="{rounded_square(288, SPLASH_TILE, SPLASH_RADIUS)}"/>'
+            + place(colour_body(), *centred(288, 0.6 * SPLASH_TILE / 288)))
 
 
 def write(name, body, vb, title, size=None):
@@ -193,12 +215,12 @@ def main():
     write('android-foreground', tile(None, colour_body(), 108, 0.48), (0, 0, 108, 108), 'Android adaptive foreground', 432)
     write('android-monochrome', tile(None, mono_body(fill='#000'), 108, 0.48), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
     write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84), (0, 0, 24, 24), 'Android notification icon', 96)
-    write('splash', tile(None, colour_body(), 288, 0.52), (0, 0, 288, 288), 'Splash icon', 288)
+    write('splash', splash_body(), (0, 0, 288, 288), 'Splash icon', 288)
     # Email header: wider mark-to-name gap (42%), because at ~28px the standard gap looks cramped.
     # The light one carries a 1.5px (at 56px tall) white halo for clients that invert the page but
     # not images (Gmail apps); clients honouring prefers-color-scheme get the dark one instead.
     for dark in (False, True):
-        lw, lh, body = lockup(dark, gap_ratio=0.42, halo=0 if dark else 1.5 * BOX[3] / 56)
+        lw, lh, body = lockup(dark, gap_ratio=0.42, halo=0 if dark else 1.5 * BOX[3] / 56, cap_ratio=0.46)
         write(f'email-header{"-dark" if dark else ""}', body, (0, 0, lw, lh), 'All My Days')
     write('store-icon', tile(PAPER, colour_body(), 512), (0, 0, 512, 512), 'Store icon', 512)
     write('og-image', composition(1200, 630, ((0, '#F3F7FF'), (1, '#E6EFFF')), 150), (0, 0, 1200, 630), 'All My Days', None)
