@@ -64,6 +64,9 @@ test('mobile packaging rejects private credentials in nested client assets', () 
     validateMobileAssets(directory);
     writeFileSync(join(directory, '_nuxt/app.js'), '-----BEGIN PRIVATE KEY-----');
     assert.throws(() => validateMobileAssets(directory), /backend credential/);
+    rmSync(join(directory, '_nuxt/app.js'));
+    writeFileSync(join(directory, '_nuxt/app.js.gz'), '');
+    assert.throws(() => validateMobileAssets(directory), /Precompressed/);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

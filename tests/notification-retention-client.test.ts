@@ -662,6 +662,7 @@ async function nativeHarness(platform = 'android') {
       const pending = { ...deferred(), path }; requests.push(pending); return pending.promise
     } }),
     useHomeData: () => ({ refresh: async () => {} }), useUserPreferences: () => ({}), useTodayKeyState: () => ref('2026-09-13'),
+    useAppleSignIn: () => ({ checkNativeCredential: async () => {} }), getCapacitorNativePlatform: () => 'android',
     useSupabaseUser: () => user,
     useState: (key: string, initialize: () => any) => {
       if (!state.has(key)) state.set(key, ref(initialize()))

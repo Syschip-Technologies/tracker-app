@@ -2,15 +2,16 @@
 
 Renumbered on 2026-10-12 from T0037 (T0037 now owns backup/restore readiness), then from T0038 so backend hardening keeps T0038. Historical implementation commits still use T0037.
 
-Status: Open — iOS first (Android blocked on the owner's D-U-N-S/Play registration). Sign in with Apple design accepted 2026-10-13; not implemented.
+Status: Open — repo work that current credentials allow is done (2026-10-14, branch `agent/T0031`, unmerged). Remaining work needs owner setup in Apple/Play/Supabase, a Mac, or deployment approval.
 Created: 2026-10-07
 
-## Current status — 2026-10-13
+## Current status — 2026-10-14
 
-- **Landed on dev (PRs #55, #56):** bundled preview/production build/sync (`pnpm mobile:sync:<env> <platform>`), public-only inputs (web billing forced off), shared version/build number, Android/iOS signing inputs, release guards, secure native Supabase session storage. No signed AAB, Xcode archive or store upload yet.
-- **Inputs:** Android upload key + `signing.env` in `~/.local/share/allmydays-signing/` (backup unconfirmed). Firebase files are gitignored; copy root's into each checkout. `APPLE_TEAM_ID` (`offline-review-1`) in root `.env.local`. The RevenueCat iOS public key is not set anywhere yet.
-- **Owner setup unverified:** Apple membership activation/agreements, App IDs, APNs, App Store Connect record. RevenueCat App Store app exists (IAP key uploaded 2026-10-13). Production FCM secret was missing at the last check.
-- **Next:** two goals below — A (owner can test on their iPhone, Apple login working), then B (closed testing).
+- **Built (unmerged):** Sign in with Apple — native iOS sheet, web/Android OAuth, hidden behind `NUXT_PUBLIC_AUTH_APPLE_ENABLED`; Apple token capture (AES-GCM) and revocation in the deletion job; deletion confirmation by fresh Apple/Google sign-in; iOS sign-out on revoked Apple ID; Supabase Apple-secret renewal script and dormant monthly workflow; Xcode Cloud post-clone script and shared scheme; iOS privacy manifest.
+- **Fixed:** mobile bundles shipped `.gz` copies that broke Android packaging; first signed AAB (1.0.0 build 1, preview) built and verified: `_ops/artifacts/w5/T0039/allmydays-1.0.0-1-preview.aab`.
+- **Checks:** full gate, account-data, security-privacy, mobile-release tests pass. Swift code is uncompiled until the Mac.
+- **Needs approval:** migration `0056_apple_sign_in_credentials` (preview, then production); setting the production FCM secret.
+- **Blocked on owner:** steps in A/B below; Play registration (D-U-N-S).
 
 ## Goals
 
@@ -26,9 +27,12 @@ Owner, outside the repo:
 5. App Store Connect: create the app record (needed for TestFlight); add yourself as internal tester.
 6. Mac bootstrap: Xcode 26+ (iOS 26 SDK), Node 24, pnpm 10.12.1; clone `dev`; copy `ios/App/App/GoogleService-Info.plist` from root; create `.env.mobile.preview` with `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`; `pnpm install --frozen-lockfile && pnpm mobile:sync:preview ios && pnpm mobile:open:ios`; automatic signing for both targets; iPhone Developer Mode; Run. Then connect Xcode Cloud to GitHub, create a manual-trigger archive workflow to internal TestFlight, and install one cloud build before returning the Mac.
 
-Repo work (agent):
-- Sign in with Apple per the decisions below, and the Apple-login test pass.
-- Xcode Cloud post-clone script (Node/pnpm, Firebase file and public env from Xcode Cloud secrets, `mobile:sync`) and shared scheme; increasing build numbers.
+Owner, once the Apple key exists (exact names in `docs/mobile-capacitor.md`):
+7. Supabase secret: `node scripts/apple-client-secret.mjs --print` with `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY` set. For renewal, add GitHub secrets (same three plus `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`) and variable `APPLE_SECRET_ROTATION=enabled`.
+8. Worker secrets (preview first): `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY`, `APPLE_CREDENTIAL_ENCRYPTION_KEY`; then set `NUXT_PUBLIC_AUTH_APPLE_ENABLED` to `true` in Wrangler and the mobile build inputs.
+9. Xcode Cloud workflow environment: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `SUPABASE_URL`, `SUPABASE_KEY`, `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`, `NUXT_PUBLIC_AUTH_APPLE_ENABLED`.
+
+Repo work (agent), remaining: land this branch and apply migration 0056 (with approval); fix anything the first Mac/Xcode build reports (Swift is uncompiled); run the Apple-login test pass below on device.
 
 ### B. Closed testing
 
@@ -41,7 +45,7 @@ Owner, outside the repo:
 4. Before any production-backed build: set the production FCM secret.
 5. Android, once D-U-N-S clears: Play Console organisation account → Play App Signing → register app-signing fingerprints with Firebase/Google → Play products/RevenueCat → Internal testing → closed testing. The 12-testers/14-days rule applies only to new **personal** accounts; an organisation account (D-U-N-S) is exempt — confirm in Play Console.
 
-Repo work (agent): iOS launch blockers from the decisions below; purchase/restore/manage qualification; packaged checklist on both platforms.
+Repo work (agent): the iOS launch blockers below are implemented (unqualified until device tests); remaining are purchase/restore/manage qualification and the packaged checklist on both platforms. The privacy manifest (`ios/App/App/PrivacyInfo.xcprivacy`) must match the App Store Connect privacy answers; review both together.
 
 After closed testing: store products/disclosures, privacy manifests, policy/support URLs, production config/migrations/credentials (T0035), submission only when explicitly authorized.
 

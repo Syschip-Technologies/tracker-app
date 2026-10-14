@@ -283,11 +283,20 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     }, 500)
   })
 
+  const appleSignIn = useAppleSignIn()
+  const checkAppleCredential = () => {
+    const owner = currentOwner()
+    if (owner && getCapacitorNativePlatform() === 'ios') void appleSignIn.checkNativeCredential(owner)
+  }
+  checkAppleCredential()
+
   void App.addListener('appStateChange', ({ isActive }) => {
     if (!isActive) {
       clearResumeRefreshTimer()
       return
     }
+
+    checkAppleCredential()
 
     todayKey.value = resolveTodayKey()
     void preferences.refresh()
