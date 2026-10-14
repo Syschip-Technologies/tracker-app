@@ -6,15 +6,15 @@ Created: 2026-10-13 11:30
 ## Status
 
 _As of 2026-10-14._
-- **Done:**
-  - Phase 0 (code-first signup email) and Phase 1 (design).
-  - Phase 2: `pnpm brand:assets` regenerates every master, web, iOS, Android and export asset byte-stably.
-  - A11: native wiring (adaptive icon with monochrome layer, vector notification and splash icons, dark-aware splash on both platforms, brand blue in native colours).
-- **Implemented, awaiting the owner's checks:**
-  - A7 auth surfaces (lockup, tagline), A8 share meta, A10 export credit (small cut): the owner runs the visual checklist below (owner chose to do it, 2026-10-14).
-  - A9 branded email layout: needs a deploy (the logo is served from our origin), then real-inbox screenshots and owner sign-off.
-- **Handed off:** A12 device checks are in T0039 step 2 (Android package) and the first iPhone build.
-- **Risks:** Android resources are unbuilt (no SDK in WSL); the first Gradle build is the compile check. Email rendering in real clients is unverified until A9.
+- **Done:** phases 0–4 except A9.
+  - The owner passed the visual checklist (A7, A8, A10) and the phone checks (A12).
+  - `pnpm brand:assets` regenerates every asset.
+- **Owner-requested refinements, landed after the visual check:**
+  - one loading screen (`AuthSplash`) for launch and session checks;
+  - the clicked button's spinner for sign-in and sign-out, with no splash flash;
+  - the tab-bar border cut at the Today glyph's edges;
+  - the export credit on one baseline.
+- **Remaining, A9:** deploy to preview, trigger real auth emails to the owner's inbox, and get the owner's sign-off on Gmail, iOS Mail and Outlook in light and dark.
 - **Decisions needed:** none.
 
 ## User Summary
@@ -68,7 +68,7 @@ _As of 2026-10-14._
   - Masters are the source of truth. Every raster is generated from them, never edited by hand.
 - **Web surfaces:**
   - `app/components/app/Logo.vue`, the mark: used by `AppHeader`, `AuthSplash` and `layouts/landing.vue`; `BrandLockup` (`AuthShell`) and `BrandWordmark` (`AuthSplash`) carry the name.
-  - `app/components/AppHomeMark.vue` plus the `.mobile-bottom-tabs` / `.mobile-tab-primary-*` rules in `app/assets/css/main.css`: the Today glyph (the bar has no top border since 2026-10-14).
+  - `app/components/AppHomeMark.vue` plus the `.mobile-bottom-tabs` / `.mobile-tab-primary-*` rules in `app/assets/css/main.css`: the Today glyph and the bar's top-border cut, which stops exactly at the 30px glyph's edges.
   - `nuxt.config.ts` `app.head.link`: icons. `app/app.vue` `useSeoMeta`: site meta.
 - **Export:** `app/components/ui/AppExportBrand.vue` keeps a locally bundled `<img data-export-required="true">`; `useStoryCardExport.ts` waits for it. Do not inline it as SVG.
 - **Email:** `server/utils/email/templates.ts`, the layout and every template. Keep its invariants comment: no journal content, only the single link or code an email exists for. See also `supabaseHook.ts` and `docs/email-operations.md`.
@@ -111,13 +111,13 @@ _As of 2026-10-14._
   - Done as: the foreground, monochrome, notification and splash icons are vector drawables written directly from the geometry. The legacy density splash PNGs, the template `drawable-v24` foreground and the unused `ic_launcher_background.xml` were replaced; the plugin's fallback `splash` is now a layer-list.
 
 **Phase 3 — web, export and email**
-- [ ] A7: **In-app brand surfaces:** _(implemented 2026-10-14; owner visual check pending)_
+- [x] A7: **In-app brand surfaces:** _(owner visual check passed 2026-10-14)_
   - `AuthShell` and `AuthSplash` show the outlined lockup (SVG, with "All My Days" kept as accessible heading text) instead of live Outfit text, with the tagline "Keep your days. See your story." where a tagline appears.
-  - Since 2026-10-14 (owner): `AuthSplash` is the only full-screen loading screen, on web and native (launch, session check, login → app, sign-out), with the three-dot loader under the tagline; `WebAuthSplash` was removed.
+  - Since 2026-10-14 (owner): `AuthSplash` is the only full-screen loading screen, on web and native, with the three-dot loader under the tagline; `WebAuthSplash` was removed. It covers launch and session resolution only: sign-in and sign-out show the clicked button's dashed spinner (sign-out leaves the app before clearing the session).
   - The old blue tile shadows and rounding on `Logo` usages are removed or adjusted for a transparent mark.
   - `AppHeader` shows the mark at a size that holds; the breadcrumb text is unchanged.
   - Light and dark both hold.
-- [ ] A8: **Meta:** _(implemented 2026-10-14: `app/app.vue`, absolute URL from the request origin; owner check pending)_
+- [x] A8: **Meta:** _(`app/app.vue`, absolute URL from the request origin; owner check passed 2026-10-14)_
   - absolute `og:image` / `twitter:image` (1200×630) and `og:title` on public pages, without relaxing the CSP;
   - icon links use the `?v=3` cache-bust.
   - The description copy belongs to T0044.
@@ -128,14 +128,14 @@ _As of 2026-10-14._
   - Footer: the reason for the email plus "Questions? Write to operator-10@example.invalid".
   - Escaping and the plain-text parts are kept.
   - Sign-off (Claude, owner-delegated, 2026-10-14): no separate approval board. The owner approves from the real-inbox screenshots in the A9 verification row before A9 is checked, because client rendering (forced dark, images off) is what needs judging and a mock can't show it.
-- [ ] A10: _(implemented 2026-10-14: the credit uses `public/brand/mark-small-96.png`, the small cut; owner check pending)_ The story-card export still renders the brand, using the new mark, and waits for it.
+- [x] A10: _(the credit uses `public/brand/mark-small-96.png`, the small cut; its two labels share a baseline; owner check passed 2026-10-14)_ The story-card export still renders the brand, using the new mark, and waits for it.
 
 **Phase 4 — native (feeds T0039)**
 - [x] A11: Phase 2 native outputs are wired in.
   - `colors.xml` `colorPrimary`, `LocalNotifications.iconColor` and the FCM `default_notification_color` use `#155DFC`.
   - The splash background matches across `capacitor.config.ts`, `styles.xml` and the iOS LaunchScreen.
   - Done as: `splash_background` (`#143FC6`, the same at night) in `colors.xml` drives `windowSplashScreenBackground` with `windowSplashScreenAnimatedIcon` = `splash_icon`; the iOS LaunchScreen centres the 288pt `Splash` on the `SplashBackground` colour set (the same blue). `SplashScreen.backgroundColor` was removed from `capacitor.config.ts`, because on iOS it would override the dark-aware storyboard colour.
-- [ ] A12: _(handed to T0039 step 2 and the first iPhone build)_ On a device, both a fresh install and an upgrade over the previous build show:
+- [x] A12: _(owner reported the phone checks good, 2026-10-14; T0039 repeats them on the signed store builds)_ On a device, both a fresh install and an upgrade over the previous build show:
   - the new home-screen icon;
   - the Android themed icon;
   - the notification icon;
