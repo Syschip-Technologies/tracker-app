@@ -1,0 +1,105 @@
+# Ticket T0044 — Brand marketing surfaces (landing, store listings, checkout, social)
+
+Type: ui
+Created: 2026-10-14 12:40
+
+## Status
+
+_As of 2026-10-14._
+- **Not started.** It applies the brand approved in [T0043](T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
+- **Brand inputs:**
+  - mark F4;
+  - Varela Round 400 wordmark (outlined);
+  - tagline "Keep your days. See your story.";
+  - assets in `design/brand/final/` and `design/brand/export/`.
+- **Can start now:** the landing page refresh and the social kit.
+- **Depends on other work:**
+  - Store listings need T0039's store accounts and listing setup.
+  - Checkout branding needs Cashfree dashboard access (human).
+- **Decisions needed:** final landing hero and description copy (draft in A1, owner approves). Store screenshot set and framing (A3).
+
+## User Summary
+
+- Bring the landing page, the App Store and Play listings, the Cashfree checkout and social profiles in line with the new brand.
+- Replace the speed-first message ("under 20 seconds") with the new positioning: daily keeping plus My Story.
+
+## Worker Instructions
+
+### Scope
+
+- **In:**
+  - `pages/index.vue` and `layouts/landing.vue` (hero, header and footer brand, feature copy order);
+  - site description meta;
+  - App Store and Play listing assets and text;
+  - Cashfree hosted checkout branding;
+  - the social avatar and banner kit.
+- **Out:**
+  - in-app brand surfaces, email, native icons and splash ([T0043](T0043__logo-redesign-and-brand-integration.md));
+  - store signing, builds and submission (T0039);
+  - pricing and plan copy;
+  - legal pages (T0040).
+
+### Decisions and dependencies
+
+- Settled (owner, 2026-10-14):
+  - **Brand:** mark F4 and the Varela Round 400 wordmark.
+  - **Tagline:** "Keep your days. See your story."
+  - **Approved compositions:**
+    - social image `export/og-image.png`;
+    - Play feature graphic `export/play-feature.png`;
+    - store icon `export/store-icon-512.png`;
+    - App Store icon `export/app-icon-1024.png`.
+- Settled (owner, 2026-10-14): scope is the landing refresh, store listings, checkout branding and the social kit.
+- Settled (developer, 2026-10-14): browser verification is **visual**.
+- Proposed (Astra, 2026-10-14; owner to confirm in A1/A2):
+  - App Store subtitle "Journal & life timeline". The tagline is 31 characters, over Apple's 30-character limit.
+  - Lead acquisition copy with daily keeping plus My Story.
+  - Don't promise that entries automatically become the timeline; they don't.
+  - Keep AI (Life Setup) out of the brand promise.
+- Prerequisite: T0039 store listing access (owner: human) for A3/A4. A1, A2 and A6 can proceed meanwhile.
+- Prerequisite: Cashfree dashboard access (owner: human) for A5.
+
+### Owners and contracts
+
+- **Landing:** `app/pages/index.vue` (hero copy at about line 80 still says "built for speed… under 20 seconds") and `app/layouts/landing.vue` (live-text brand name next to `Logo`). Use the outlined horizontal lockup (`design/brand/final/lockup-horizontal(-dark).svg`) for brand placements.
+- **Meta:** `app/app.vue` `useSeoMeta` `description`. T0043 owns `og:image`.
+- **Brand assets:** `design/brand/`.
+  - New compositions (store screenshots frame, social avatar and banner) are added to `gen_kit.py`, not hand-made, so they stay reproducible.
+  - Rule from T0043: never put the full-colour mark on the brand blue. Use a pale sky tint or white.
+- **Checkout:** the Cashfree dashboard (logo, brand colour `#155DFC`, display name, statement descriptor `ALLMYDAYS`), per Keep-in-mind K12 and T0041.
+
+### Acceptance criteria
+
+- [ ] A1: **Landing page.**
+  - Header and footer use the lockup; the hero carries the tagline.
+  - Copy leads with daily keeping plus My Story instead of speed.
+  - Light and dark both hold.
+  - Copy drafts are approved by the owner before landing.
+- [ ] A2: The site description meta matches the new positioning and is owner-approved.
+- [ ] A3: **App Store listing.**
+  - Icon `app-icon-1024.png`;
+  - subtitle and description;
+  - screenshots in a branded frame generated from `gen_kit.py`, at the sizes T0039 confirms.
+- [ ] A4: **Play listing.** Icon `store-icon-512.png`, feature graphic `play-feature.png`, short and full description, and screenshots.
+- [ ] A5: **Cashfree hosted checkout** shows the logo, brand colour, display name and statement descriptor. K12 is resolved in `tickets/README.md`.
+- [ ] A6: **Social kit:**
+  - avatar: the mark on white, safe for circular crops;
+  - banners in the common sizes, with the lockup and tagline.
+
+  Each is generated from the masters into `design/brand/export/`.
+
+### Verification and evidence
+
+| Criteria | Check and expected result | Actual evidence |
+| --- | --- | --- |
+| A1, A2 | Visual mode: Playwright screenshots of the landing page at 390 and 1440 wide, light and dark → `_ops/artifacts/t0044/`. Meta-tag check | Pending |
+| A3, A4 | Store console previews (human), screenshots of each listing page | Pending |
+| A5 | A sandbox checkout screenshot showing the branding | Pending |
+| A6 | Render each export, and preview the circular crop | Pending |
+
+### Development plan
+
+1. A1–A2: landing copy draft → owner approval → implementation → visual check.
+2. A6: social kit generated from the masters.
+3. A3–A4: once T0039 listing access exists.
+4. A5: with the owner in the Cashfree dashboard.
