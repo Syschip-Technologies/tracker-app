@@ -20,6 +20,8 @@ PALETTES = {
     # Dusk: every colour sits at mid luminance (>= 2.6:1 on white and on neutral-900),
     # so the mark holds on light and dark without a reversed version.
     'dusk': dict(sky='#6D5DFC', sun='#FFC24B', near='#E8475F', far='#FB7D52'),
+    # Evergreen: one cool hue in tones, with the sun (today) as the only warm colour.
+    'evergreen': dict(sky='#0E8466', sun='#FF7A45', near='#0B6B57', far='#3FC59A', page='#16A37F'),
 }
 
 
@@ -59,7 +61,7 @@ def build(name, title, stem, pal, one_tone=False):
     pieces = sorted(parts.geoms, key=lambda g: g.centroid.y)
     sky, rest = pieces[0], sorted(pieces[1:], key=lambda g: g.centroid.x)
     sky = sky.difference(sun)
-    fills = [(pal['sky'], sky), (pal['sun'], sun), (pal['near'], rest[0]), (pal['near'] if one_tone else pal['far'], rest[1])]
+    fills = [(pal['sky'], sky), (pal['sun'], sun), (pal.get('page', pal['near']) if one_tone else pal['near'], rest[0]), (pal.get('page', pal['near']) if one_tone else pal['far'], rest[1])]
     body = ''.join(f'<path fill="{c}" d="{path_d(g)}"/>' for c, g in fills)
     (OUT / name).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>{title}</title>{body}</svg>\n')
 
@@ -68,12 +70,14 @@ def build(name, title, stem, pal, one_tone=False):
 STEM_E = cubic((JX, JY), (145, 172), (156.9, 196.4), (161.7, 228.6)) + [(163.2, 245)]
 # F: a straight spine between two open pages.
 STEM_F = [(JX, JY), (JX, 245)]
+NAMES = {'calm': ('n-current-recolour-v2.svg', 'o-journal-window-v5.svg'),
+         'dusk': ('n-current-dusk-v1.svg', 'o-journal-window-dusk-v1.svg'),
+         'evergreen': ('n-current-evergreen-v1.svg', 'o-journal-window-evergreen-v1.svg')}
 sun_at = {}
 for pal_name, pal in PALETTES.items():
-    suffix = '-v2' if pal_name == 'calm' else '-dusk-v1'
-    e, f = f'n-current-recolour{suffix}.svg' if pal_name == 'calm' else f'n-current{suffix}.svg', f'o-journal-window{"-v5" if pal_name == "calm" else suffix}.svg'
+    e, f = NAMES[pal_name]
     sun_at[e] = (128, 82.7, 22.7)
     sun_at[f] = (128, 82, 24)
     build(e, f'Current ({pal_name})', STEM_E, pal)
-    build(f, f'Journal window ({pal_name})', STEM_F, pal, one_tone=(pal_name == 'dusk'))
+    build(f, f'Journal window ({pal_name})', STEM_F, pal, one_tone=(pal_name != 'calm'))
     print(e, f)

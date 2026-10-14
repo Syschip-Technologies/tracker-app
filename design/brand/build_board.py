@@ -41,6 +41,18 @@ ITEMS = [
          fit=['One tone for both pages: the gap already separates them, so a single colour strengthens the symmetry and the open-journal reading.',
               'Three colours, all mid brightness: simple, memorable, and works on light and dark.'],
          risk='A bigger departure from the current blue; the app primary would move to violet.'),
+    dict(file='n-current-evergreen-v1.svg', label='E3 · Current, Evergreen palette', crop='50 22 156 212', color=True, primary=('#0E8466', '#3FC59A'),
+         tab=dict(mode='cut', anchor=67.4, h=42),
+         idea='E in the Evergreen palette: one green in three tones, with an ember sun as the only warm colour.',
+         fit=['A different philosophy from Dusk: restraint instead of a spectrum. Everything is quiet except today, which is the one thing that glows.',
+              'Evergreen means enduring, a growing archive that stays alive; green is also rare among journaling and habit apps.'],
+         risk='Green leans toward health, finance and outdoors; the ember sun and the arch keep it personal.'),
+    dict(file='o-journal-window-evergreen-v1.svg', label='F3 · Journal window, Evergreen palette', crop='50 22 156 212', color=True, primary=('#0E8466', '#3FC59A'),
+         tab=dict(mode='cut', anchor=67.4, h=42),
+         idea='F in the Evergreen palette: deep green sky, both pages in a lighter, sunlit green, and an ember sun.',
+         fit=['Tonal and calm, with a single accent: the most restrained of the three palettes and the easiest to build a UI around.',
+              'Pages one tone lighter than the sky, as if lit by the sun; all colours stay readable on light and dark.'],
+         risk='Green leans toward health, finance and outdoors; the ember sun and the arch keep it personal.'),
 ]
 
 LUCIDE = json.loads(next(ROOT.glob('node_modules/.pnpm/@iconify-json+lucide@*/node_modules/@iconify-json/lucide/icons.json')).read_text())
@@ -181,7 +193,7 @@ h3 {{ font: 600 11px/1 "Source Sans 3", sans-serif; letter-spacing: .12em; text-
 .compare {{ display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 32px; }} .cmp {{ display: grid; gap: 6px; justify-items: center; }} .cmp small {{ color: var(--muted); }}
 </style></head><body><main>
 <h1>All My Days · logo concepts</h1>
-<p class="lead">The current logo redrawn (E) and its symmetric evolution (F), each in the calm palette and the new Dusk palette (E2, F2). All gaps are one constant width. Dusk concepts show the app primary moved to their violet. The Today glyph is designed with the bar&rsquo;s top line; the third hero shows an ink + amber one-colour version. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
+<p class="lead">The current logo redrawn (E) and its symmetric evolution (F), each in the calm palette and two bold palettes with different philosophies: Dusk (E2, F2), a warm spectrum, and Evergreen (E3, F3), one hue with today as the only accent. All gaps are one constant width. Bold concepts show the app primary moved to their sky colour. The Today glyph is designed with the bar&rsquo;s top line; the third hero shows an ink + amber one-colour version. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
 <h3>Side by side · Today button active</h3>
 <div class="compare">{compare}</div>
 {"".join(concept_block(i) for i in ITEMS)}
