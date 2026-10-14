@@ -26,7 +26,7 @@ Native Google OAuth (and Apple OAuth on Android) uses Capacitor Browser and the 
 Sign in with Apple stays hidden until `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` (Worker var and mobile build input). Before enabling it:
 
 - Apple: App ID `co.allmydays.app` with Sign in with Apple; Services ID `co.allmydays.app.auth` grouped under that App ID, return URL `https://<supabase-ref>.supabase.co/auth/v1/callback`; a Sign in with Apple key; Private Email Relay sender domain `notify.allmydays.co` and its sender addresses.
-- Supabase Apple provider: Client IDs `co.allmydays.app.auth,co.allmydays.app` (Services ID first) and a secret from `node scripts/apple-client-secret.mjs --print`. The `Renew Apple sign-in secret` workflow renews it monthly once the repository variable `APPLE_SECRET_ROTATION=enabled` and its secrets are set.
+- Supabase Apple provider: Client IDs `co.allmydays.app.auth,co.allmydays.app` (Services ID first) and a secret from `node scripts/apple-client-secret.mjs --print`. The `Renew Apple sign-in secret` workflow renews it monthly for every project in the `SUPABASE_PROJECT_REFS` repository secret once the repository variable `APPLE_SECRET_ROTATION=enabled` and its secrets are set; each Supabase project also needs its own callback URL on the Services ID.
 - Worker secrets `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY`, `APPLE_CREDENTIAL_ENCRYPTION_KEY` (32 random bytes, base64). Without them account deletion refuses Apple-linked accounts, because their Apple tokens must be revoked.
 
 ## Backend Origin
