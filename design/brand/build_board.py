@@ -17,54 +17,30 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / '_ops/artifacts/t0043/b
 #   cut    the border stops short either side of the mark; anchor = viewBox y on the border
 #   inside the mark sits within the bar (top = px below the border)
 ITEMS = [
-    dict(file='a-keystone-v3.svg', label='A · Keystone', crop='36 32 184 196',
-         tab=dict(mode='line', anchor=136, h=34),
-         idea='An arch built from stones: every stone is a day, and today is the keystone that holds the rest together.',
-         fit=['Building something day by day is what journaling and habits are; the keystone (today) is the ownable detail and the accent colour.',
-              'Today button: the bar line runs through the joint where the arch meets its pillars, so the arch rises out of the bar.'],
-         risk='Masonry can read as architecture or construction; colour and the wordmark carry the personal tone.'),
-    dict(file='g-moon-v2.svg', label='B · Moon cycle', crop='26 90 204 76',
-         tab=dict(mode='inside', top=9, h=22),
-         idea='Waxing, full and waning: the rhythm of your days, with today as the full moon at the centre.',
-         fit=['Habits and reflection are cycles; the moon is a quiet, night-time, private companion rather than a productivity sign.',
-              'Distinctive and calm; strongly symmetric. Today button: sits inside the bar, so the line stays untouched.'],
-         risk='Wide and short, so it needs a stacked arrangement in square icons; at 16px the crescents get thin.'),
-    dict(file='k-comb-v1.svg', label='C · Week comb', crop='30 34 196 188',
-         tab=dict(mode='cut', anchor=81, h=40),
-         idea='Seven cells, one for each day of the week, stored like honey in a hive; today is the centre cell.',
-         fit=['A hive is a home that stores what matters: an archive of days, and a weekly rhythm for habits.',
-              'Solid mass, so the inactive Today tint stays visible. Today button: the bar line stops cleanly either side of the comb.'],
-         risk='Hexagon clusters are common in tech and crypto; colour (warm honey) is what makes it ours.'),
-    dict(file='l-journal-sun-v1.svg', label='D · Journal sunrise', crop='32 68 192 146',
-         tab=dict(mode='line', anchor=134, h=40),
-         idea='The sun rising over an open journal: each day begins on the page.',
-         fit=['The most direct link to what you do in the app: write the day, keep the day.',
-              'Today button: the bar line is the horizon between the sun and the pages, so today rises out of the bar.'],
-         risk='Book-and-sun is used by education brands; the most literal of the four.'),
-    dict(file='n-current-recolour-v1.svg', label='E · Current, recoloured', crop='50 22 156 212', color=True,
+    dict(file='n-current-recolour-v2.svg', label='E · Current', crop='50 22 156 212', color=True,
          tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='Your current arch, sun and hills, redrawn as a clean vector with a calmer palette: app blue sky, a warm amber sun (today) and two blue-family hills.',
-         fit=['Keeps all the equity of the mark you like; the amber sun adds warmth and gives "today" its own colour.',
-              'Blue-family hills keep it a brand mark rather than a landscape photo icon.'],
-         risk='Still reads closest to a generic image or landscape icon; the hills are asymmetric.'),
-    dict(file='o-journal-window-v4.svg', label='F · Journal window', crop='50 22 156 212', color=True, rec=True,
+         idea='Your current arch, sun and hills as a clean vector: app-blue sky, amber sun (today), two blue-family hills, and gaps of one constant width.',
+         fit=['Keeps all the equity of the mark you like; the amber sun gives "today" its own colour.',
+              'Two hill tones: the hills overlap, so contrast is what gives them depth.'],
+         risk='Navy hill sinks on dark backgrounds; reads closest to a generic image icon; asymmetric.'),
+    dict(file='o-journal-window-v5.svg', label='F · Journal window', crop='50 22 156 212', color=True,
          tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='The same arch, made symmetric: the hills become the open pages of a journal, and the sun rises in the valley between them.',
+         idea='The same arch made symmetric: the hills become the open pages of a journal, and the sun sits at the centre of the sky.',
          fit=['Two readings in one simple shape: a window onto the day, and a journal opening onto it.',
-              'Symmetric, keeps the arch, sun and two-tone pages from the current logo, so it feels like an evolution rather than a change.'],
-         risk='The book reading is subtle at 16px, where it reads as an arch with a sun, which is fine.'),
-    dict(file='n-current-bold-v1.svg', label='E2 · Current, bold palette', crop='50 22 156 212', color=True,
+              'An evolution of the current mark rather than a change.'],
+         risk='Navy page sinks on dark backgrounds; the book reading is subtle at 16px.'),
+    dict(file='n-current-dusk-v1.svg', label='E2 · Current, Dusk palette', crop='50 22 156 212', color=True, primary=('#6D5DFC', '#9A90FF'),
          tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='E in a bolder palette: ultramarine sky, marigold sun, midnight and periwinkle hills.',
-         fit=['Two hill tones stay: the hills overlap, so contrast is what gives them depth.',
-              'Higher saturation and contrast for app icons, store listings and the splash screen.'],
-         risk='Midnight hills sink into dark backgrounds; dark surfaces use the one-colour or reversed version.'),
-    dict(file='o-journal-window-bold-v1.svg', label='F2 · Journal window, bold palette', crop='50 22 156 212', color=True,
+         idea='E in the Dusk palette: violet evening sky, amber sun, raspberry and tangerine hills.',
+         fit=['The end of the day, when you write it down: warm, personal and unlike the blue of most productivity apps.',
+              'Every colour sits at mid brightness, so the full-colour mark holds on white and on dark without a reversed version.'],
+         risk='A bigger departure from the current blue; the app primary would move to violet.'),
+    dict(file='o-journal-window-dusk-v1.svg', label='F2 · Journal window, Dusk palette', crop='50 22 156 212', color=True, rec=True, primary=('#6D5DFC', '#9A90FF'),
          tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='F in the bold palette, with both pages in one midnight tone.',
-         fit=['One colour for both pages: the gap already separates them, and a single tone makes the symmetry and the open-journal reading stronger.',
-              'Three colours instead of four, so it is simpler and reproduces better small and in print.'],
-         risk='Midnight pages sink into dark backgrounds; dark surfaces use the one-colour or reversed version.'),
+         idea='F in the Dusk palette, with both pages in one raspberry tone.',
+         fit=['One tone for both pages: the gap already separates them, so a single colour strengthens the symmetry and the open-journal reading.',
+              'Three colours, all mid brightness: simple, memorable, and works on light and dark.'],
+         risk='A bigger departure from the current blue; the app primary would move to violet.'),
 ]
 
 LUCIDE = json.loads(next(ROOT.glob('node_modules/.pnpm/@iconify-json+lucide@*/node_modules/@iconify-json/lucide/icons.json')).read_text())
@@ -90,6 +66,10 @@ def glyph_geometry(item):
     top = t['top'] if t['mode'] == 'inside' else -(t['anchor'] - cy) * h / ch
     return top, w, h
 
+def prim(item):
+    p = item.get('primary')
+    return f'--p:{p[0]};--p-dark:{p[1]};' if p else ''
+
 def tabbar(item, dark, active):
     tabs = [('book-marked', 'Journal'), ('circle-check-big', 'Habits'), None, ('milestone', 'My Story'), ('settings-2', 'Settings')]
     top, w, h = glyph_geometry(item)
@@ -101,7 +81,7 @@ def tabbar(item, dark, active):
             on = (not active and t[1] == 'Journal')
             cells.append(f'<div class="tab {"on" if on else ""}">{lucide(t[0])}<span class="lbl">{t[1]}</span></div>')
     gap = f'--gap:{w / 2 + 6:.1f}px' if item['tab']['mode'] == 'cut' else '--gap:0px'
-    return f'<div class="phone {"dark" if dark else ""}"><div class="tabbar" style="{gap}"><i class="bl"></i>{"".join(cells)}<i class="ind"></i></div></div>'
+    return f'<div class="phone {"dark" if dark else ""}" style="{prim(item)}"><div class="tabbar" style="{gap}"><i class="bl"></i>{"".join(cells)}<i class="ind"></i></div></div>'
 
 def concept_block(item):
     f, c, col = item['file'], item['crop'], item.get('color', False)
@@ -115,7 +95,7 @@ def concept_block(item):
     splash = f'<div class="splash"><span class="sm">{mark(f, c, color=col)}</span><span class="wm big">All My Days</span></div>'
     why = ''.join(f'<li>{w}</li>' for w in item['fit'])
     badge = '<span class="rec">Recommended</span>' if item.get('rec') else ''
-    return f'''<section class="concept">
+    return f'''<section class="concept" style="{prim(item)}">
   <header><h2>{item["label"]}{badge}</h2><p class="idea">{item["idea"]}</p></header>
   <div class="hero"><div class="h light">{mark(f, color=col)}</div><div class="h darkbg">{mark(f, color=col)}</div><div class="h accent">{mark(f)}</div></div>
   <div class="sizes">{sizes}</div>
@@ -201,7 +181,7 @@ h3 {{ font: 600 11px/1 "Source Sans 3", sans-serif; letter-spacing: .12em; text-
 .compare {{ display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 32px; }} .cmp {{ display: grid; gap: 6px; justify-items: center; }} .cmp small {{ color: var(--muted); }}
 </style></head><body><main>
 <h1>All My Days · logo concepts</h1>
-<p class="lead">E and F (and their bold-palette versions E2 and F2) are built from the current logo. Brief: calm, personal, enduring, warm, private and brandable; symmetric; a quiet link to what the app does (each concept has its own). The Today glyph is designed with the bar's top line. Shown in the current app blue; one icon tile and the third hero show an ink + amber direction. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
+<p class="lead">The current logo redrawn (E) and its symmetric evolution (F), each in the calm palette and the new Dusk palette (E2, F2). All gaps are one constant width. Dusk concepts show the app primary moved to their violet. The Today glyph is designed with the bar&rsquo;s top line; the third hero shows an ink + amber one-colour version. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
 <h3>Side by side · Today button active</h3>
 <div class="compare">{compare}</div>
 {"".join(concept_block(i) for i in ITEMS)}
