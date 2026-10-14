@@ -134,7 +134,7 @@ def android():
     vector(RES / 'drawable/ic_launcher_foreground.xml', kit.colour_layers(), 108, *kit.centred(108, 0.48))
     vector(RES / 'drawable/ic_launcher_monochrome.xml', mono, 108, *kit.centred(108, 0.48))
     vector(RES / 'drawable/ic_stat_notify.xml', [(white, kit.mono_shape(kit.SMALL))], 24, *kit.centred(24, 0.84))
-    vector(RES / 'drawable/splash_icon.xml', kit.colour_layers(), 288, *kit.centred(288, 0.6 * kit.SPLASH_TILE / 288),
+    vector(RES / 'drawable/splash_icon.xml', kit.colour_layers(), 288, *kit.centred(288, kit.SPLASH_MARK * kit.SPLASH_TILE / 288),
            backdrop=(white, kit.rounded_square(288, kit.SPLASH_TILE, kit.SPLASH_RADIUS)))
     body = kit.colour_body()
     for density, px in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):

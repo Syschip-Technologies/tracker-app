@@ -162,10 +162,10 @@ def composition(W, H, stops, lockup_h, tagline=TAGLINE):
 
 
 # Launch splash (owner, 2026-10-14): the system splash cannot show text or motion, so it previews the in-app
-# AuthSplash instead: its blue (sampled where the tile sits on the gradient) and its 84px white tile with
-# the mark at 60%. The name, tagline and loading dots then appear around the same tile.
+# AuthSplash instead: its blue (sampled where the tile sits on the gradient) and its 96px white tile with
+# the mark at 72% (owner, 2026-10-14: bigger, less padding than the first 84px / 60%). The name, tagline and loading dots then appear around the same tile.
 SPLASH_BG = '#143FC6'
-SPLASH_TILE, SPLASH_RADIUS = 84, 22.4  # = AuthSplash size-[5.25rem], rounded-[1.4rem]
+SPLASH_TILE, SPLASH_RADIUS, SPLASH_MARK = 96, 25.6, 0.72  # = AuthSplash size-[6rem], rounded-[1.6rem], mark 72%
 
 
 def rounded_square(size, side, r):
@@ -178,7 +178,7 @@ def rounded_square(size, side, r):
 
 def splash_body():
     return (f'<path fill="{PAPER}" d="{rounded_square(288, SPLASH_TILE, SPLASH_RADIUS)}"/>'
-            + place(colour_body(), *centred(288, 0.6 * SPLASH_TILE / 288)))
+            + place(colour_body(), *centred(288, SPLASH_MARK * SPLASH_TILE / 288)))
 
 
 def write(name, body, vb, title, size=None):
