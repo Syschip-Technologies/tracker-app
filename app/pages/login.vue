@@ -749,10 +749,12 @@ const providerButton = (provider: OAuthProvider) => ({
   onClick: () => handleOAuthSignIn(provider),
 });
 
-// iOS shows Apple only (native sheet); Google remains hidden there as before.
+// App Store guideline 4.8: iOS offers Google only alongside Sign in with Apple, which comes first there.
 const providers = computed(() => {
-  const apple = appleSignIn.enabled.value ? [providerButton('apple')] : [];
-  return runtimePlatform.value === 'ios' ? apple : [providerButton('google'), ...apple];
+  if (!appleSignIn.enabled.value) return runtimePlatform.value === 'ios' ? [] : [providerButton('google')];
+  return runtimePlatform.value === 'ios'
+    ? [providerButton('apple'), providerButton('google')]
+    : [providerButton('google'), providerButton('apple')];
 });
 
 watch(activeTab, () => {
