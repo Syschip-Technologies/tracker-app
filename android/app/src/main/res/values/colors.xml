@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#5B5BD6</color>
-    <color name="colorPrimaryDark">#34348F</color>
-    <color name="colorAccent">#5B5BD6</color>
+    <!-- Brand blue (T0043; = app primary blue-600). Also the notification accent. -->
+    <color name="colorPrimary">#155DFC</color>
+    <color name="colorPrimaryDark">#1447E6</color>
+    <color name="colorAccent">#155DFC</color>
     <color name="app_window_background">#F8FAFC</color>
     <color name="status_bar_background">#ABC4FA</color>
+    <!-- Launch splash; matches the iOS SplashBackground colour set. -->
+    <color name="splash_background">#FFFFFF</color>
 </resources>

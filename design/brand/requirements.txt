@@ -1,0 +1,7 @@
+# Pinned toolchain for design/brand (T0043). Used by `pnpm brand:assets` through `uv run --with-requirements`.
+fonttools==4.66.1
+numpy==2.4.6
+pillow==12.3.0
+resvg-py==0.5.0
+shapely==2.2.0
+uharfbuzz==0.56.3
