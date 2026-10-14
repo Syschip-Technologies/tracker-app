@@ -92,6 +92,7 @@ export default defineNuxtPlugin(() => {
     };
 
     const refreshClaims = async (session: Session) => {
+      if (isOAuthPopupWindow()) return;
       try {
         const { data } = await withTimeout(supabase.auth.getClaims(), CLAIMS_REFRESH_TIMEOUT_MS);
         if ((currentSession.value as any)?.access_token !== session.access_token) {
