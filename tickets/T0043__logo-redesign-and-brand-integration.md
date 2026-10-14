@@ -67,7 +67,7 @@ _As of 2026-10-14._
   - `gen_arch.py` holds the geometry, `gen_kit.py` the masters and exports, `build_approval.py` the board and `contrast.py` the contrast check.
   - Masters are the source of truth. Every raster is generated from them, never edited by hand.
 - **Web surfaces:**
-  - `app/components/app/Logo.vue`, the mark: used by `AppHeader`, `AuthShell`, `AuthSplash` and `layouts/landing.vue`.
+  - `app/components/app/Logo.vue`, the mark: used by `AppHeader`, `AuthSplash` and `layouts/landing.vue`; `BrandLockup` (`AuthShell`) and `BrandWordmark` (`AuthSplash`) carry the name.
   - `app/components/AppHomeMark.vue` plus the `.mobile-bottom-tabs` / `.mobile-tab-primary-*` rules in `app/assets/css/main.css`: the Today glyph (the bar has no top border since 2026-10-14).
   - `nuxt.config.ts` `app.head.link`: icons. `app/app.vue` `useSeoMeta`: site meta.
 - **Export:** `app/components/ui/AppExportBrand.vue` keeps a locally bundled `<img data-export-required="true">`; `useStoryCardExport.ts` waits for it. Do not inline it as SVG.
