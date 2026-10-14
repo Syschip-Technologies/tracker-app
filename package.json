@@ -8,6 +8,7 @@
     "build": "node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs build",
     "mobile:generate": "NUXT_PUBLIC_APP_TARGET=capacitor node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs generate",
     "mobile:sync": "pnpm mobile:generate && node scripts/validate-mobile-firebase-config.mjs && pnpm exec cap sync && node scripts/normalize-capacitor-android.mjs",
+    "brand:assets": "uv run --no-project --python 3.11 --with-requirements design/brand/requirements.txt design/brand/build_assets.py",
     "mobile:open:ios": "pnpm exec cap open ios",
     "mobile:open:android": "pnpm exec cap open android",
     "preview": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler dev --remote --config wrangler.staging.jsonc",

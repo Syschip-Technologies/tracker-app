@@ -94,23 +94,26 @@ _As of 2026-10-14._
 - [x] A2: Masters, lockups, one-colour and small cuts, icon and splash compositions, the social image, the email header and the contrast check are approved. Evidence: `design/brand/final/`, `design/brand/export/`, the approval board.
 
 **Phase 2 — reproducible platform assets**
-- [ ] A3: One generator command, using a renderer pinned in the repo rather than the logo-design plugin script, produces every raster from `design/brand/final/`.
+- [x] A3: One generator command, using a renderer pinned in the repo rather than the logo-design plugin script, produces every raster from `design/brand/final/`.
   - Its header documents the input→output table.
   - Output is byte-stable on a re-run.
   - If `@capacitor/assets` is used for native, its current input/output matrix is verified first.
-- [ ] A4: **Web outputs:**
+  - Done as `pnpm brand:assets` → `design/brand/build_assets.py`, pinned through `design/brand/requirements.txt` (resvg-py) and run with `uv run`. `@capacitor/assets` is not used.
+- [x] A4: **Web outputs:**
   - `favicon.ico` with hand-cut 16 and 32 from `web/favicon-16/32` and 48 from `favicon-48`;
   - `favicon-32x32.png`, `apple-touch-icon.png` (180, opaque white), `icon-192/512.png` and `public/brand/mark.svg`;
   - a versioned `public/brand/og-v1.png` and a versioned email logo `public/email/logo-v1@2x.png`.
   - `public/logo-master.png` and other unused brand rasters are removed.
-- [ ] A5: **iOS outputs:**
+  - Also: `public/email/logo-dark-v1@2x.png` for clients that honour `prefers-color-scheme`. The light logo carries a 1.5px white halo behind the wordmark, for clients that invert the page but not images.
+- [x] A5: **iOS outputs:**
   - `AppIcon` at 1024, opaque, plus iOS 18 dark and tinted appearances in `Contents.json`;
   - `Splash.imageset` with the mark centred on white and a dark appearance on `#0F172B`.
-- [ ] A6: **Android outputs:**
+- [x] A6: **Android outputs:**
   - legacy `ic_launcher` and `ic_launcher_round` PNGs at every density;
   - `ic_launcher_foreground` (108dp), a new monochrome layer added to both `ic_launcher.xml` files, and `ic_launcher_background` set to `#FFFFFF`;
   - `ic_stat_notify` as a vector drawable from `final/notification.svg` (same resource name);
   - splash drawables.
+  - Done as: the foreground, monochrome, notification and splash icons are vector drawables written directly from the geometry. The legacy density splash PNGs, the template `drawable-v24` foreground and the unused `ic_launcher_background.xml` were replaced; the plugin's fallback `splash` is now a layer-list.
 
 **Phase 3 — web, export and email**
 - [ ] A7: **In-app brand surfaces:**
@@ -132,9 +135,10 @@ _As of 2026-10-14._
 - [ ] A10: The story-card export still renders the brand, using the new mark, and waits for it.
 
 **Phase 4 — native (feeds T0039)**
-- [ ] A11: Phase 2 native outputs are wired in.
+- [x] A11: Phase 2 native outputs are wired in.
   - `colors.xml` `colorPrimary`, `LocalNotifications.iconColor` and the FCM `default_notification_color` use `#155DFC`.
   - The splash background matches across `capacitor.config.ts`, `styles.xml` and the iOS LaunchScreen.
+  - Done as: `splash_background` (`#FFFFFF`, night `#0F172B`) in `colors.xml` drives `windowSplashScreenBackground` with `windowSplashScreenAnimatedIcon` = `splash_icon`; the iOS LaunchScreen centres the 288pt `Splash` on the `SplashBackground` colour set (same two colours). `SplashScreen.backgroundColor` was removed from `capacitor.config.ts`, because on iOS it would override the dark-aware storyboard colour.
 - [ ] A12: On a device, both a fresh install and an upgrade over the previous build show:
   - the new home-screen icon;
   - the Android themed icon;
@@ -147,7 +151,7 @@ _As of 2026-10-14._
 | --- | --- | --- |
 | A1 | Extend `tests/email.test.ts`: the code block is present, and the text part has the code before the link | Passed 2026-10-14: new test `signup confirmation leads with the code…`; `pnpm -s test:email` 11/11 |
 | A2 | Approval board and owner sign-off, 2026-10-14 | Passed |
-| A3–A6 | Run the generator twice: no diff. Inspect each output's size, opacity and alpha against the table | Pending |
+| A3–A6 | Run the generator twice: no diff. Inspect each output's size, opacity and alpha against the table | Passed 2026-10-14: `pnpm brand:assets` twice → identical hashes; favicon.ico frames 16/32 equal the hand-cut renders; sizes and modes match the table; previews in `_ops/artifacts/t0043/p2/`. Android XML only parsed for well-formedness (no SDK here); aapt compile happens in the T0039 build |
 | A7, A8, A10 | Visual mode: Playwright screenshots of the header, auth shell and splash (web and mobile), the Today tab (all four states) and a story-card export, in light and dark → `_ops/artifacts/t0043/after/`. Plus a meta-tag check | Pending |
 | A9 | `pnpm test:email`. Send each template to a test inbox; screenshot Gmail web, iOS Mail and Outlook in light and forced dark, with images on and off. Owner signs off on the screenshots | Pending |
 | A11, A12 | Device session (human, with T0039): fresh install and upgrade on iOS and Android | Pending |

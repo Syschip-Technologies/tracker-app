@@ -47,10 +47,14 @@ def shapes(cut):
     return sky, sun, left, right
 
 
-def colour_body(cut=REGULAR):
+def colour_layers(cut=REGULAR):
+    """(fill, geometry) pairs in paint order, in the 256 design units."""
     sky, sun, left, right = shapes(cut)
-    return ''.join(f'<path fill="{c}" d="{path_d(g)}"/>' for c, g in
-                   ((SKY, sky.difference(sun)), (SUN, sun), (PAGE, left), (PAGE, right)))
+    return [(SKY, sky.difference(sun)), (SUN, sun), (PAGE, left), (PAGE, right)]
+
+
+def colour_body(cut=REGULAR):
+    return ''.join(f'<path fill="{c}" d="{path_d(g)}"/>' for c, g in colour_layers(cut))
 
 
 def mono_shape(cut=REGULAR):
@@ -63,10 +67,22 @@ def mono_body(cut=REGULAR, fill='currentColor'):
     return f'<path fill="{fill}" fill-rule="evenodd" d="{path_d(mono_shape(cut))}"/>'
 
 
+def placement(x, y, h):
+    """(scale, dx, dy) mapping the mark's tight box to height h with its top-left at (x, y)."""
+    s = h / BOX[3]
+    return s, x - s * BOX[0], y - s * BOX[1]
+
+
 def place(body, x, y, h):
     """Mark body (256 design units) scaled so its tight box is h tall with its top-left at (x, y)."""
-    s = h / BOX[3]
-    return f'<g transform="translate({x:.2f} {y:.2f}) scale({s:.5f}) translate({-BOX[0]} {-BOX[1]})">{body}</g>'
+    s, dx, dy = placement(x, y, h)
+    return f'<g transform="translate({dx:.2f} {dy:.2f}) scale({s:.5f})">{body}</g>'
+
+
+def centred(size, mark_h):
+    """(x, y, h) that centres the mark, mark_h of the canvas tall, on a square canvas."""
+    h = size * mark_h
+    return (size - mark_width(h)) / 2, (size - h) / 2, h
 
 
 def mark_width(h):
@@ -90,7 +106,9 @@ def wordmark(text='All My Days', tracking=0.0):
     return pen.getCommands(), x - tracking * upm, cap
 
 
-def lockup(dark=False, stacked=False, gap_ratio=0.26):
+def lockup(dark=False, stacked=False, gap_ratio=0.26, halo=0.0):
+    """halo: width (in mark units) of a paper-coloured edge behind the wordmark, so dark ink stays
+    legible when an email client forces dark mode without swapping the image."""
     d, w, cap = wordmark()
     ink = PAPER if dark else INK
     H = BOX[3]
@@ -104,6 +122,9 @@ def lockup(dark=False, stacked=False, gap_ratio=0.26):
     x0 = mark_width(H) + gap
     base = H / 2 + ch / 2  # cap-height centre on the mark's centre
     word = f'<path fill="{ink}" transform="translate({x0:.2f} {base:.2f}) scale({s:.5f})" d="{d}"/>'
+    if halo:
+        word = (f'<path fill="{PAPER}" stroke="{PAPER}" stroke-width="{2 * halo / s:.1f}" stroke-linejoin="round" '
+                f'transform="translate({x0:.2f} {base:.2f}) scale({s:.5f})" d="{d}"/>') + word
     return x0 + w * s, H, place(colour_body(), 0, 0, H) + word
 
 
@@ -133,8 +154,7 @@ def write(name, body, vb, title, size=None):
 
 
 def tile(bg, body, size=1024, mark_h=0.60):
-    h = size * mark_h
-    return (f'<rect width="{size}" height="{size}" fill="{bg}"/>' if bg else '') + place(body, (size - mark_width(h)) / 2, (size - h) / 2, h)
+    return (f'<rect width="{size}" height="{size}" fill="{bg}"/>' if bg else '') + place(body, *centred(size, mark_h))
 
 
 def main():
@@ -160,8 +180,10 @@ def main():
     write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84), (0, 0, 24, 24), 'Android notification icon', 96)
     write('splash', tile(None, colour_body(), 288, 0.52), (0, 0, 288, 288), 'Splash icon', 288)
     # Email header: wider mark-to-name gap (42%), because at ~28px the standard gap looks cramped.
+    # The light one carries a 1.5px (at 56px tall) white halo for clients that invert the page but
+    # not images (Gmail apps); clients honouring prefers-color-scheme get the dark one instead.
     for dark in (False, True):
-        lw, lh, body = lockup(dark, gap_ratio=0.42)
+        lw, lh, body = lockup(dark, gap_ratio=0.42, halo=0 if dark else 1.5 * BOX[3] / 56)
         write(f'email-header{"-dark" if dark else ""}', body, (0, 0, lw, lh), 'All My Days')
     write('store-icon', tile(PAPER, colour_body(), 512), (0, 0, 512, 512), 'Store icon', 512)
     write('og-image', composition(1200, 630, ((0, '#F3F7FF'), (1, '#E6EFFF')), 150), (0, 0, 1200, 630), 'All My Days', None)
