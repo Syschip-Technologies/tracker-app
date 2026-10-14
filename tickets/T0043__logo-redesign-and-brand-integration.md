@@ -6,21 +6,15 @@ Created: 2026-10-13 11:30
 ## Status
 
 _As of 2026-10-14._
-- **Done (Phase 1, design):** the owner approved the full kit on the approval board (`python3 design/brand/build_approval.py` → `_ops/artifacts/t0043/approval.html`):
-  - mark F4 (journal window, aqua pages);
-  - Varela Round 400 wordmark, outlined;
-  - the tagline "Keep your days. See your story.";
-  - the one-colour sun as a hole, the small-size cut, icon tiles and splash, colours and contrast.
-- **Masters and exports:** masters are in `design/brand/final/` (from `gen_kit.py`) and exports in `design/brand/export/`.
-- **Already in the app, not yet browser-checked:**
-  - `Logo.vue` shows the new mark;
-  - `AppHomeMark` is the one-colour Today glyph, with the sun hole aligned to the tab bar's border, the line cut and the shared inactive grey;
-  - web favicons and icons are regenerated (`?v=3`).
-- **Phase 0 done (2026-10-14):** the signup email is code-first (A1, tested). Email change stays link-first: there is no in-app code entry for it.
-- **Next:** Phase 2 (reproducible platform assets) and Phase 3 (web, export and email). Phase 4 (native) feeds T0039. Landing page, store listings, checkout branding and the social kit are in [T0044](T0044__brand-marketing-surfaces.md).
-- **Risks:**
-  - email dark-mode rendering and native icon caching are unverified until the checks in A9 and A12;
-  - the outlined masters are polygons (dense nodes); fitting curves to them is optional polish.
+- **Done:**
+  - Phase 0 (code-first signup email) and Phase 1 (design).
+  - Phase 2: `pnpm brand:assets` regenerates every master, web, iOS, Android and export asset byte-stably.
+  - A11: native wiring (adaptive icon with monochrome layer, vector notification and splash icons, dark-aware splash on both platforms, brand blue in native colours).
+- **Implemented, awaiting the owner's checks:**
+  - A7 auth surfaces (lockup, tagline), A8 share meta, A10 export credit (small cut): the owner runs the visual checklist below (owner chose to do it, 2026-10-14).
+  - A9 branded email layout: needs a deploy (the logo is served from our origin), then real-inbox screenshots and owner sign-off.
+- **Handed off:** A12 device checks are in T0039 step 2 (Android package) and the first iPhone build.
+- **Risks:** Android resources are unbuilt (no SDK in WSL); the first Gradle build is the compile check. Email rendering in real clients is unverified until A9.
 - **Decisions needed:** none.
 
 ## User Summary
@@ -116,30 +110,30 @@ _As of 2026-10-14._
   - Done as: the foreground, monochrome, notification and splash icons are vector drawables written directly from the geometry. The legacy density splash PNGs, the template `drawable-v24` foreground and the unused `ic_launcher_background.xml` were replaced; the plugin's fallback `splash` is now a layer-list.
 
 **Phase 3 — web, export and email**
-- [ ] A7: **In-app brand surfaces:**
+- [ ] A7: **In-app brand surfaces:** _(implemented 2026-10-14; owner visual check pending)_
   - `AuthShell`, `AuthSplash` and `WebAuthSplash` show the outlined lockup (SVG, with "All My Days" kept as accessible heading text) instead of live Outfit text, with the tagline "Keep your days. See your story." where a tagline appears.
   - The old blue tile shadows and rounding on `Logo` usages are removed or adjusted for a transparent mark.
   - `AppHeader` shows the mark at a size that holds; the breadcrumb text is unchanged.
   - Light and dark both hold.
-- [ ] A8: **Meta:**
+- [ ] A8: **Meta:** _(implemented 2026-10-14: `app/app.vue`, absolute URL from the request origin; owner check pending)_
   - absolute `og:image` / `twitter:image` (1200×630) and `og:title` on public pages, without relaxing the CSP;
   - icon links use the `?v=3` cache-bust.
   - The description copy belongs to T0044.
-- [ ] A9: **Email:** every template in `templates.ts` (auth and billing) shares the branded layout.
+- [ ] A9: **Email:** _(implemented 2026-10-14, `pnpm test:email` 12/12; local light/dark/inverted/images-off renders in `_ops/artifacts/t0043/email/`; real-inbox check and owner sign-off pending a deploy)_ every template in `templates.ts` (auth and billing) shares the branded layout.
   - Header: the versioned 2× PNG at an absolute HTTPS URL on our origin, with explicit width, height and `alt`. Old versions stay published; no data URIs or CID.
   - Styling: brand colours and button, with web-safe fallbacks.
   - It survives forced dark mode in Gmail and Apple Mail, and stays readable with images off.
   - Footer: the reason for the email plus "Questions? Write to operator-10@example.invalid".
   - Escaping and the plain-text parts are kept.
   - Sign-off (Claude, owner-delegated, 2026-10-14): no separate approval board. The owner approves from the real-inbox screenshots in the A9 verification row before A9 is checked, because client rendering (forced dark, images off) is what needs judging and a mock can't show it.
-- [ ] A10: The story-card export still renders the brand, using the new mark, and waits for it.
+- [ ] A10: _(implemented 2026-10-14: the credit uses `public/brand/mark-small-96.png`, the small cut; owner check pending)_ The story-card export still renders the brand, using the new mark, and waits for it.
 
 **Phase 4 — native (feeds T0039)**
 - [x] A11: Phase 2 native outputs are wired in.
   - `colors.xml` `colorPrimary`, `LocalNotifications.iconColor` and the FCM `default_notification_color` use `#155DFC`.
   - The splash background matches across `capacitor.config.ts`, `styles.xml` and the iOS LaunchScreen.
   - Done as: `splash_background` (`#FFFFFF`, night `#0F172B`) in `colors.xml` drives `windowSplashScreenBackground` with `windowSplashScreenAnimatedIcon` = `splash_icon`; the iOS LaunchScreen centres the 288pt `Splash` on the `SplashBackground` colour set (same two colours). `SplashScreen.backgroundColor` was removed from `capacitor.config.ts`, because on iOS it would override the dark-aware storyboard colour.
-- [ ] A12: On a device, both a fresh install and an upgrade over the previous build show:
+- [ ] A12: _(handed to T0039 step 2 and the first iPhone build)_ On a device, both a fresh install and an upgrade over the previous build show:
   - the new home-screen icon;
   - the Android themed icon;
   - the notification icon;
@@ -152,9 +146,22 @@ _As of 2026-10-14._
 | A1 | Extend `tests/email.test.ts`: the code block is present, and the text part has the code before the link | Passed 2026-10-14: new test `signup confirmation leads with the code…`; `pnpm -s test:email` 11/11 |
 | A2 | Approval board and owner sign-off, 2026-10-14 | Passed |
 | A3–A6 | Run the generator twice: no diff. Inspect each output's size, opacity and alpha against the table | Passed 2026-10-14: `pnpm brand:assets` twice → identical hashes; favicon.ico frames 16/32 equal the hand-cut renders; sizes and modes match the table; previews in `_ops/artifacts/t0043/p2/`. Android XML only parsed for well-formedness (no SDK here); aapt compile happens in the T0039 build |
-| A7, A8, A10 | Visual mode: Playwright screenshots of the header, auth shell and splash (web and mobile), the Today tab (all four states) and a story-card export, in light and dark → `_ops/artifacts/t0043/after/`. Plus a meta-tag check | Pending |
+| A7, A8, A10 | Visual mode, run by the owner with the checklist below. Claude's spot check: the login (web and 390px) and the native auth splash render the lockup, wordmark and tagline (`_ops/artifacts/t0043/after/`) | Pending owner check |
 | A9 | `pnpm test:email`. Send each template to a test inbox; screenshot Gmail web, iOS Mail and Outlook in light and forced dark, with images on and off. Owner signs off on the screenshots | Pending |
 | A11, A12 | Device session (human, with T0039): fresh install and upgrade on iOS and Android | Pending |
+
+### Owner visual checklist (A7, A8, A10)
+
+Run `./agent dev root`. Check each item in light and dark (the app theme toggle) unless it says otherwise.
+1. `/login` and `/signup`, at desktop width and 390px: the horizontal lockup (mark plus "All My Days" in Varela Round) is centred above the card, sharp, and no larger than the card. The auth screens stay light by design.
+2. `/forgot-password` and `/update-password`: no lockup, the plain title (expected).
+3. `/dev/auth-first-load` at 390px (and `?loading=1`): the mark on a white rounded tile, the white wordmark, "Keep your days. / See your story." on two lines; no full-colour mark on blue.
+4. Web loading splash: hard-reload `/app` while signed in. The lockup is centred with the tagline below; no divider; no "under 20 seconds".
+5. App header (desktop, signed in): the mark is 24px tall with correct proportions, not squashed or letterboxed, next to the breadcrumb. Check dark mode.
+6. Mobile Today tab (390px, `?mobileShell=1`): the one-colour glyph in active and inactive states, light and dark; the sun hole sits just under the bar's top border.
+7. Favicon in a browser tab, light and dark browser chrome: the new mark (a hard refresh may be needed).
+8. Story-card export (My Story → share a card, or a resurfacing card → export): the "Made with [mark] All My Days" credit shows the small-cut mark crisply in the image.
+9. Share meta: view the source of `/` and check that `og:image` / `twitter:image` are absolute URLs ending `/brand/og-v1.png`. Open that URL: the 1200×630 card. After the next preview deploy, a link-preview checker (or pasting the link in a chat app) shows the card.
 
 ### Development plan
 

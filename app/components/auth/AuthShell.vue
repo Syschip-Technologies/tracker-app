@@ -54,10 +54,10 @@ onBeforeUnmount(() => {
       :class="props.compact ? 'sm:!pt-[clamp(1.5rem,5vh,3.5rem)]' : ''"
     >
       <div class="mb-6 text-center [@media(max-height:680px)]:mb-4">
-        <div v-if="props.showBrand" class="flex items-center justify-center gap-2.5">
-          <Logo class="size-9 rounded-xl shadow-[0_12px_24px_-16px_color-mix(in_srgb,var(--auth-primary)_42%,transparent)]" />
-          <h1 class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">All My Days</h1>
-        </div>
+        <h1 v-if="props.showBrand" class="flex justify-center">
+          <span class="sr-only">All My Days</span>
+          <BrandLockup class="h-10 sm:h-11" />
+        </h1>
         <slot name="leading" />
         <h1 v-if="!props.showBrand" class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">{{ props.title }}</h1>
         <p v-if="props.description" class="mx-auto mt-2 max-w-[23rem] text-sm leading-[1.45] text-[var(--auth-text-muted)] sm:text-[15px]">{{ props.description }}</p>

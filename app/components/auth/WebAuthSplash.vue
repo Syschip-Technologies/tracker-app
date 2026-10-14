@@ -6,17 +6,14 @@
       aria-label="Loading All My Days"
       aria-live="polite"
     >
-      <div class="web-auth-splash-lockup flex flex-col items-center gap-5 text-center sm:flex-row sm:gap-6 sm:text-left">
-        <Logo class="size-[4.75rem] shrink-0 rounded-[1.15rem] [filter:drop-shadow(0_14px_22px_rgb(15_23_42/0.14))]" />
-        <span aria-hidden="true" class="hidden h-14 w-px bg-[var(--auth-border)] sm:block" />
-        <div>
-          <h1 class="font-display text-[2rem] font-bold leading-none tracking-[-0.03em] text-[var(--auth-text)] sm:text-[2.25rem]">
-            All My Days
-          </h1>
-          <p class="mt-2 text-sm font-medium leading-relaxed text-[var(--auth-text-muted)] sm:text-[15px]">
-            Build a joyful daily record in under 20 seconds
-          </p>
-        </div>
+      <div class="web-auth-splash-lockup flex flex-col items-center gap-5 text-center">
+        <h1>
+          <span class="sr-only">All My Days</span>
+          <BrandLockup class="h-14 sm:h-16" />
+        </h1>
+        <p class="text-sm font-medium leading-relaxed text-[var(--auth-text-muted)] sm:text-[15px]">
+          Keep your days. See your story.
+        </p>
       </div>
 
       <UIcon

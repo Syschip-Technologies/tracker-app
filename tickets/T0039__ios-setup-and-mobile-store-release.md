@@ -58,6 +58,7 @@ Do one short packaged-build check:
 - Photo/video upload.
 - Habit/check-in notifications and rich previews while backgrounded/closed; notification tap routing.
 - Purchase/restore, offline recovery and update installation.
+- Brand assets (T0043 A12), on a fresh install and on an upgrade over the previous build: the new home-screen icon, the Android themed (monochrome) icon, the notification icon, and the launch splash in light and dark. Then the same on the first iPhone build, including the iOS 18 dark and tinted icons. Record results in T0043 A12. The Android resources have never been compiled (no SDK in WSL), so a resource error in the first Gradle build points at T0043's generated drawables or `styles.xml`.
 
 Android **Force stop** is different from closing/swiping away the app: notification suppression after Force stop is expected.
 

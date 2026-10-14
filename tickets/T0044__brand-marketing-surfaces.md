@@ -61,10 +61,10 @@ _As of 2026-10-14._
 
 ### Owners and contracts
 
-- **Landing:** `app/pages/index.vue` (hero copy at about line 80 still says "built for speed… under 20 seconds") and `app/layouts/landing.vue` (live-text brand name next to `Logo`). Use the outlined horizontal lockup (`design/brand/final/lockup-horizontal(-dark).svg`) for brand placements.
+- **Landing:** `app/pages/index.vue` (hero copy at about line 80 still says "built for speed… under 20 seconds") and `app/layouts/landing.vue` (live-text brand name next to `Logo`). For brand placements, use `BrandLockup` (light surfaces; served from `public/brand/lockup-horizontal.svg`) or `Logo` plus `BrandWordmark` where the ink must change colour, for example in dark mode. Both come from T0043, and `pnpm brand:assets` regenerates their files.
 - **Meta:** `app/app.vue` `useSeoMeta` `description`. T0043 owns `og:image`.
 - **Brand assets:** `design/brand/`.
-  - New compositions (store screenshots frame, social avatar and banner) are added to `gen_kit.py`, not hand-made, so they stay reproducible.
+  - New compositions (store screenshots frame, social avatar and banner) are added to `gen_kit.py` and rendered by `build_assets.py` (`pnpm brand:assets`), not hand-made, so they stay reproducible.
   - Rule from T0043: never put the full-colour mark on the brand blue. Use a pale sky tint or white.
 - **Checkout:** the Cashfree dashboard (logo, brand colour `#155DFC`, display name, statement descriptor `ALLMYDAYS`), per Keep-in-mind K12 and T0041.
 
