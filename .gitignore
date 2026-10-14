@@ -40,6 +40,12 @@ logs
 .env.sentry-build-plugin
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
+ios/App/mobile.xcconfig
+android/mobile-build.properties
+*.keystore
+*.jks
+*.p8
+*.p12
 
 # agent-kit state (slots, codex homes, browser profiles, artifacts)
 _slots

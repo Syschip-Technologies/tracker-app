@@ -11,10 +11,12 @@ export type AccountDataOperation =
   | 'retry-export'
   | 'request-deletion-code'
   | 'verify-deletion-code'
+  | 'reauth-deletion'
   | 'delete-account';
 
 export function useAccountData() {
   const api = useAppApi();
+  const reauth = useOAuthReauth();
   const user = useSupabaseUser();
   const config = useRuntimeConfig();
   const exportsUiEnabled = computed(() => String(config.public.accountExportUiEnabled) === 'true');
@@ -181,6 +183,29 @@ export function useAccountData() {
     } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
 
+  /** Confirms deletion by signing in again with the account's Apple/Google login instead of an email code. */
+  const confirmDeletionBySignIn = async () => {
+    if (busy.value || !reauth.provider.value) return false;
+    const operation = operationContext();
+    if (!operation.owner) return false;
+    activeOperation.value = 'reauth-deletion'; error.value = null; deletionProof.value = null;
+    try {
+      if (!await reauth.reauthenticate()) return false;
+      // Signing in as a different account resets this flow through the account watcher.
+      if (!operationIsCurrent(operation)) return false;
+      const result = await api.fetchApi<{ challengeId: string; proof: string; expiresInSeconds: number }>(
+        '/api/account/deletion/reauth', { method: 'POST' }
+      );
+      if (!operationIsCurrent(operation)) return false;
+      challenge.value = { id: result.challengeId, expiresAt: new Date(Date.now() + result.expiresInSeconds * 1000).toISOString() };
+      deletionProof.value = result.proof;
+      return true;
+    } catch (reason: any) {
+      if (operationIsCurrent(operation)) error.value = reason?.statusMessage || reason?.message || 'Sign-in could not be confirmed. Try again.';
+      return false;
+    } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
+  };
+
   const cancelDeletionVerification = () => {
     challenge.value = null;
     deletionProof.value = null;
@@ -233,6 +258,6 @@ export function useAccountData() {
     exportsUiEnabled, exportStatus, availableExport, pending, initialStatusPending, statusError,
     busy, operation: activeOperation, error, challenge, deletionProof, refresh,
     requestExport, retryExport, downloadExport, downloadAvailableExport, startDeletionVerification,
-    verifyDeletionCode, cancelDeletionVerification, clearError, permanentlyDelete
+    reauthProvider: reauth.provider, confirmDeletionBySignIn, verifyDeletionCode, cancelDeletionVerification, clearError, permanentlyDelete
   };
 }

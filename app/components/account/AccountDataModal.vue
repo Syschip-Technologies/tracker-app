@@ -3,7 +3,7 @@
   Launch: Settings Export/Delete actions open the matching view via useAccountDataModal.launch(); the layout remounts this modal per request, so `view` reads initialView once.
   Stable title with an Export / Delete segmented switch below the header boundary; Delete uses the shared error color. Switching away from Delete clears verification; the switch is locked while a request runs.
   Export polling runs only while open on Export with an export in progress and no request running (5s backing off to 30s). Create export is disabled while a failed export is retryable, so retry happens from the status section.
-  Deletion keeps email verification plus an acknowledgment. Active subscriptions are shown per source before deleting: a renewing web subscription offers "Stop renewal instead" (keeps the account; cancelling a subscription is Settings → Plan, deletion is separate). Deletion stops web renewal and ends remaining Pro time with no automatic refund; App Store / Google Play subscriptions must be cancelled in the store.
+  Deletion needs verification (email code, or a fresh Apple/Google sign-in for accounts using that login) plus an acknowledgment. Active subscriptions are shown per source before deleting: a renewing web subscription offers "Stop renewal instead" (keeps the account; cancelling a subscription is Settings → Plan, deletion is separate). Deletion stops web renewal and ends remaining Pro time with no automatic refund; App Store / Google Play subscriptions must be cancelled in the store.
 -->
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
@@ -233,6 +233,11 @@ const afterLeave = () => {
 const startDeletionVerification = async () => {
   if (account.busy.value || !subscriptionAcknowledged.value) return
   await account.startDeletionVerification()
+}
+
+const confirmBySignIn = async () => {
+  if (account.busy.value || !subscriptionAcknowledged.value) return
+  if (await account.confirmDeletionBySignIn()) confirmation.value = ''
 }
 
 const verifyCode = async () => {
@@ -527,7 +532,15 @@ watch(
 
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
 
-          <div class="flex justify-end">
+          <div class="flex flex-wrap justify-end gap-2">
+            <UButton
+              v-if="account.reauthProvider.value"
+              color="neutral" variant="outline"
+              :icon="account.reauthProvider.value === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google'"
+              :loading="account.operation.value === 'reauth-deletion'"
+              :disabled="account.busy.value || !subscriptionAcknowledged"
+              @click="confirmBySignIn"
+            >Confirm with {{ account.reauthProvider.value === 'apple' ? 'Apple' : 'Google' }}</UButton>
             <AppButton
               tone="danger" icon="i-lucide-mail-check"
               :loading="account.operation.value === 'request-deletion-code'"

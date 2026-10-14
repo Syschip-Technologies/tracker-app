@@ -91,6 +91,9 @@ importers:
       '@sentry/nuxt':
         specifier: ^10
         version: 10.46.0(4ca7c07ff094d11f6a70a8599f4a252d)
+      '@supabase/ssr':
+        specifier: 0.12.7
+        version: 0.12.7(@supabase/supabase-js@2.117.3(@opentelemetry/api@1.9.0))
       '@supabase/supabase-js':
         specifier: 2.117.3
         version: 2.117.3(@opentelemetry/api@1.9.0)

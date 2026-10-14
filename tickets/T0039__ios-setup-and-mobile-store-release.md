@@ -2,31 +2,61 @@
 
 Renumbered on 2026-10-12 from T0037 (T0037 now owns backup/restore readiness), then from T0038 so backend hardening keeps T0038. Historical implementation commits still use T0037.
 
-Status: Open — shared release foundations implemented in w5; integration, signed packages, iOS setup and store qualification remain pending.
+Status: Open — repo work that current credentials allow is done (2026-10-14, landed on `dev` via PR #58; preview flag flip follows). Remaining work needs owner setup in Apple/Play/Supabase, a Mac, or deployment approval.
 Created: 2026-10-07
 
-## Current status — 2026-10-12
+## Current status — 2026-10-14
 
-- **Implemented in w5:** explicit preview/production mobile build and sync commands, public-only build inputs, shared version/build numbering, Android release-signing inputs, iOS signing/team inputs, release guards against live-server assets and version mismatches, and secure native Supabase session/PKCE storage with legacy-session migration. Commits: `857106269` (guide), `7925ce052` (release foundations).
-- **Verification recorded on 2026-10-07:** preview Android and production iOS web bundles generated; 17 focused release/auth/billing/deletion checks passed. Gradle configuration and release-signing validation passed. These do not establish signed-package or physical-iPhone qualification.
-- **External setup completed:** Android upload key generated outside the repo at `/home/myuser/.local/share/allmydays-signing/upload-keystore.p12`; credentials are in the adjacent private `signing.env`. Gradle accepted those inputs; secure backup and Play Console registration still need confirmation. Android live-app testing is complete.
-- **Root versus w5:** this ticket's release foundations have not landed in root. Root has a valid `ios/App/App/GoogleService-Info.plist` for `all-my-days` / `co.allmydays.app`, confirmed on 2026-10-07; w5 still lacks it. Root currently has an unfinished merge; integration is a separate operation, not authorized by this status update. Root's separate legal-launch ticket is T0040 after renumbering; it is not this mobile ticket.
-- **Credentials previously verified:** FCM credentials existed in root/w5, Google accepted the root service-account key, and preview had its deployed FCM secret. Production lacked it at that check. Recheck deployment state during rollout; this is historical evidence, not a current production inspection.
-- **Apple membership:** purchased by the owner. Activation, Team ID, app/extension registrations, APNs configuration and App Store Connect setup still require confirmation.
+- **Built:** Sign in with Apple — native iOS sheet, web/Android OAuth, hidden behind `NUXT_PUBLIC_AUTH_APPLE_ENABLED`; Apple token capture (AES-GCM) and revocation in the deletion job; deletion confirmation by fresh Apple/Google sign-in; iOS sign-out on revoked Apple ID; Supabase Apple-secret renewal script and dormant monthly workflow; Xcode Cloud post-clone script and shared scheme; iOS privacy manifest.
+- **Fixed:** mobile bundles shipped `.gz` copies that broke Android packaging; first signed AAB (1.0.0 build 1, preview) built and verified: `_ops/artifacts/w5/T0039/allmydays-1.0.0-1-preview.aab`.
+- **Checks:** full gate, account-data, security-privacy, mobile-release tests pass. Swift code is uncompiled until the Mac.
+- **Preview owner setup done (2026-10-14):** Apple App ID, Services ID, Sign in with Apple key `5H62N5TMFV`, APNs key `M4GGX55GVV`, Supabase preview Apple provider and secret (expires 2027-04-13), relay sender SPF record. Migration 0056 applied to preview; preview Worker Apple secrets confirmed live after PR #58; `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` on preview (web) and in local `.env.mobile.preview`. Next: owner signs in with Apple on preview web (also with Hide My Email), then the Mac day.
+- **Needs approval:** production steps (T0035 A4); setting the production FCM secret.
+- **Blocked on owner:** steps in A/B below; Play registration (D-U-N-S).
 
-### Missing for completion
+## Goals
 
-1. Integrate the w5 release foundations into the chosen candidate branch, reconcile its current release tooling, and supply the iOS Firebase file there. Confirm Android upload-key backup and Play App Signing.
-2. Build a signed Android AAB, distribute through Play Internal testing and run the small packaged checklist below. Then start closed user testing and satisfy any account-specific production-access requirements.
-3. Implement Sign in with Apple; configure Apple/Supabase callbacks, Team ID, APNs/Firebase and app/extension signing. Bootstrap and test a bundled physical-iPhone build on the Mac, including the rich-notification extension.
-4. Add Xcode Cloud scripts/shared scheme and configure archive/signing/TestFlight distribution; qualify internal then external TestFlight builds.
-5. Complete store products/RevenueCat setup and actual purchase/restore/manage tests through T0034. Its subscription cancellation/deleted-purchaser recovery work remains open. Web-provider selection is unresolved and should not be inferred from this guide's original Paddle wording.
-6. Review privacy manifests, publish the required policy/support/request URLs, complete store disclosures, and qualify export/deletion, production backend configuration, migrations and credentials through T0035 and the relevant account-data tickets.
-7. Submit tested store candidates, release only when explicitly authorized, and observe launch behavior. No signed AAB/Xcode archive, store upload or public release has been completed as part of this ticket.
+### A. iPhone test setup with Apple login working
 
-For packaged setup, use `pnpm mobile:sync:preview android` or `pnpm mobile:sync:preview ios` (and the corresponding production command for release candidates), rather than the original generic generate/sync sequence below. Supply signing/environment inputs first; set a new build number for each store upload. Keep the original guide below as the sequence, with this status section authoritative for completed work and remaining prerequisites.
+The Mac is borrowed (owner's iPhone, brother's Mac), so the Mac is a build machine only: one session, then everyday testing from WSL. Target: a **dev build** that loads a WSL slot dev server over Tailscale (HMR, like Android), plus **preview builds** from Xcode Cloud through internal TestFlight. Both have the same bundle ID; switch between them in TestFlight → Previous Builds.
 
-I’d run **Android packaged testing now, while preparing iOS**, rather than wait for iOS to catch up. Keep Windows/WSL as your development machine; use the Mac for initial setup and native debugging, then Xcode Cloud for routine iPhone builds.
+Owner, outside the repo:
+1–4. Done 2026-10-14: identifiers, both keys, relay senders (SPF record on `notify` verified), Supabase preview Apple provider; GitHub renewal secrets and variable set.
+5. Not yet confirmed: Firebase APNs key upload (`M4GGX55GVV`); App Store Connect app record and internal tester.
+6. Tailscale: on Windows (signed in as `rohit-vivobook.tail884ad5.ts.net`) and on the iPhone, same account; enable HTTPS certificates in the admin console (DNS page). Then `./agent mobile <slot> ios-live` and open the URL in iPhone Safari.
+7. Mac session: Xcode 26+, Node 24, pnpm 10.12.1; clone `dev`; copy `GoogleService-Info.plist`; `.env.mobile.preview`; `pnpm install --frozen-lockfile && pnpm mobile:sync:preview ios && pnpm mobile:open:ios`; signing for both targets; Developer Mode; Run the preview build and test it; then `pnpm mobile:dev-shell:ios https://rohit-vivobook.tail884ad5.ts.net` and Run again for the dev build.
+8. Xcode Cloud: two manual workflows. **Preview** (variables below; internal TestFlight; the only source for external testers) and **Dev build** (same plus `AMD_DEV_SERVER_URL`; internal only). Install one build of each before returning the Mac.
+
+Xcode Cloud variables: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `SUPABASE_URL`, `SUPABASE_KEY`, `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`, `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true`; Dev build adds `AMD_DEV_SERVER_URL`.
+
+Repo work (agent), remaining: fix anything the first Mac/Xcode build reports (Swift is uncompiled); run the Apple-login test pass below on device.
+
+### B. Closed testing
+
+iOS closed testing = **external TestFlight** (needs Beta App Review). Android closed testing follows Play registration.
+
+Owner, outside the repo:
+1. App Store Connect: Paid Apps agreement, banking, tax; subscription group with `co.allmydays.pro.monthly` and `co.allmydays.pro.annual`; Sandbox tester; App Store Server Notifications V2 URL from RevenueCat (Production and Sandbox); App Store Connect API key for RevenueCat.
+2. RevenueCat: confirm the IAP key validates; attach both products to entitlement `pro` and a current offering; copy the `appl_` public key into the build inputs.
+3. TestFlight Test Information: beta description, feedback email, review contact, a working **demo account** for reviewers, privacy policy URL (T0040); create the external group with **Preview** workflow builds only and submit for Beta App Review. Export compliance is answered by `ITSAppUsesNonExemptEncryption=false` in `Info.plist`.
+4. Before any production-backed build: set the production FCM secret.
+5. Android, once D-U-N-S clears: Play Console organisation account → Play App Signing → register app-signing fingerprints with Firebase/Google → Play products/RevenueCat → Internal testing → closed testing. The 12-testers/14-days rule applies only to new **personal** accounts; an organisation account (D-U-N-S) is exempt — confirm in Play Console.
+
+Repo work (agent): the iOS launch blockers below are implemented (unqualified until device tests); remaining are purchase/restore/manage qualification and the packaged checklist on both platforms. The privacy manifest (`ios/App/App/PrivacyInfo.xcprivacy`) must match the App Store Connect privacy answers; review both together.
+
+After closed testing: store products/disclosures, privacy manifests, policy/support URLs, production config/migrations/credentials (T0035), submission only when explicitly authorized.
+
+## Sign in with Apple — decided 2026-10-13 (Astra consulted)
+
+- **Platforms:** native Apple sheet on iOS (`signInWithIdToken` with a fresh raw nonce; send its SHA-256 to Apple and avoid double-hashing in the plugin); Supabase OAuth (`provider: 'apple'`) on web and Android, reusing the Google popup/deep-link path without Google's `prompt=select_account`. Apple button first on iOS, below Google on web/Android. All paths must yield the same Supabase user ID.
+- **iOS launch blockers:**
+  - Apple token revocation on account deletion. Supabase does not revoke and our deletion job only calls `auth.admin.deleteUser`. Store encrypted Apple tokens with their client ID: native exchanges the authorization code server-side (single-use, 5 minutes); web/Android keep the `provider_refresh_token` from the first exchange. Deletion durably schedules `/auth/revoke` with retries; if tokens are unavailable, delete anyway and tell the user to remove the app in Apple ID settings (TN3194).
+  - Deletion confirmation without email: the deletion challenge currently requires an email OTP, which fails if relay forwarding is disabled. Accept a fresh Apple re-authentication bound to the same account and challenge.
+- **Operations:** the server holds the Sign in with Apple key for revocation; reuse that signing code for a scheduled Supabase Apple-secret renewal (Management API) with failure alerts and an independent expiry alert.
+- **Profile/identity:** save a non-empty name from the first native authorization, never overwrite it with null; show the sign-in method in Account settings. Relay addresses won't auto-link to Google/email accounts; identity linking is deferred. Never ask relay users for their real email.
+- **Tests:** same user across platforms in both signup directions, hidden/shared email, cancelled sign-in, cold-start Android callback, missing name, disabled relay, deletion/revocation retries, signup after deletion.
+
+For packaged setup, use `pnpm mobile:sync:preview <platform>` (production command for release candidates). Supply signing/environment inputs first; set a new build number for each store upload. The guide below is the original sequence; the sections above are authoritative for status, decisions and remaining work.
 
 ## 1. Prepare the shared release foundation — Windows/WSL
 
@@ -95,7 +125,7 @@ Keep these identifiers; there is no reason to invent new ones.
 
 **Authentication**
 
-Implement Sign in with Apple through the existing Supabase authentication structure, configure the required Apple/Supabase callbacks, and test returning users, private-relay email and deletion. Google login already exists; simply enabling an Apple capability will not add Apple login.
+See **Sign in with Apple — decided 2026-10-13** above. Google login already exists; enabling the Apple capability alone does not add Apple login.
 
 **Subscriptions**
 
@@ -166,7 +196,7 @@ Native changes work through this workflow too; they require a new build, not HMR
 
 Run the same small packaged checklist as Android, adding:
 
-- Apple login.
+- Apple login (native sheet) and Google login (system browser, deep-link return) on iOS; Apple first.
 - iPhone keyboard/safe areas.
 - Notification extension and foreground/background/terminated behavior.
 - Apple purchase/restore and subscription management.

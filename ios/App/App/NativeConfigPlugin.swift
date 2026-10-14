@@ -24,5 +24,6 @@ public class AllMyDaysNativeConfigPlugin: CAPPlugin, CAPBridgedPlugin {
 class AllMyDaysBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(AllMyDaysNativeConfigPlugin())
+        bridge?.registerPluginInstance(AllMyDaysAppleSignInPlugin())
     }
 }

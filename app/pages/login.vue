@@ -5,6 +5,7 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
 import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonClass } from '~/utils/authUi';
+import { isAppleSignInCancel, markAppleOAuthStarted } from '~/utils/appleSignIn';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
@@ -24,9 +25,12 @@ const {
 } = useAuthBootstrap();
 const route = useRoute();
 const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
+// Apple's TN3194 fallback: users can always remove the app from their Apple ID themselves.
+const accountDeletionDescription = 'You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background. If you used Sign in with Apple, you can also remove All My Days under Sign in with Apple in your Apple ID settings (or at account.apple.com).';
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
 const analyticsConsent = useAnalyticsConsent();
+const appleSignIn = useAppleSignIn();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
@@ -90,8 +94,8 @@ watchEffect(() => {
 
 const loading = ref(false);
 // Which control the shared loading state belongs to, so only that button spins.
-const loadingProvider = ref<'google' | null>(null);
-const googleLoading = computed(() => loading.value && loadingProvider.value === 'google');
+const loadingProvider = ref<'google' | 'apple' | null>(null);
+const oauthLoading = computed(() => loading.value && loadingProvider.value !== null);
 const error = ref('');
 
 const currentEmail = ref('');
@@ -250,7 +254,8 @@ const handleNativeAuthCallback = async (url: string) => {
   }
 
   loading.value = true;
-  loadingProvider.value = 'google';
+  // The callback does not say which provider; keep the one this page started, if any.
+  loadingProvider.value ??= 'google';
   nativeOAuthCompleting.value = true;
   nativeAuthCallbackInFlight = callbackKey;
   error.value = '';
@@ -267,6 +272,7 @@ const handleNativeAuthCallback = async (url: string) => {
     if (code) {
       const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
+      await appleSignIn.captureOAuthCredential(data.session);
       if (signupCandidate) await trackSignupCandidate(data.session?.user?.id);
       markNativeCallbackHandled(callbackKey);
       clearNativeAuthPending();
@@ -297,7 +303,7 @@ const handleNativeAuthCallback = async (url: string) => {
       return;
     }
 
-    error.value = normalizeAuthError(err, 'Failed to finish Google sign-in');
+    error.value = normalizeAuthError(err, 'Failed to finish sign-in');
     clearNativeAuthPending();
     await closeNativeBrowser();
   } finally {
@@ -318,7 +324,7 @@ const handleOAuthResult = (payload?: { type?: string; status?: string; message?:
   }
 
   if (payload.status === 'success') {
-    // The Google button keeps spinning until the app replaces this page.
+    // The provider button keeps spinning until the app replaces this page.
     void navigateTo(authRedirectTarget.value, { replace: true });
     return;
   }
@@ -583,28 +589,52 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
   }
 };
 
-const handleGoogleSignIn = async () => {
+type OAuthProvider = 'google' | 'apple';
+const providerLabel = (provider: OAuthProvider) => provider === 'apple' ? 'Apple' : 'Google';
+// Google's account chooser only; Apple takes no prompt parameter.
+const providerQueryParams = (provider: OAuthProvider) => provider === 'google' ? { prompt: 'select_account' } : undefined;
+
+const handleNativeAppleSignIn = async () => {
+  error.value = '';
+  loading.value = true;
+  loadingProvider.value = 'apple';
+  try {
+    const signupCandidate = activeTab.value === 1;
+    const data = await appleSignIn.signInNative();
+    if (signupCandidate) await trackSignupCandidate(data.user?.id);
+    await navigateTo(authRedirectTarget.value, { replace: true });
+  } catch (err) {
+    if (!isAppleSignInCancel(err)) error.value = normalizeAuthError(err, 'Failed to sign in with Apple');
+  } finally {
+    loading.value = false;
+  }
+};
+
+const handleOAuthSignIn = async (provider: OAuthProvider) => {
+  if (provider === 'apple' && runtimePlatform.value === 'ios') {
+    await handleNativeAppleSignIn();
+    return;
+  }
   // Clear all previous error and success states
   error.value = '';
   loading.value = true;
-  loadingProvider.value = 'google';
+  loadingProvider.value = provider;
+  if (provider === 'apple') markAppleOAuthStarted();
 
   try {
     if (isCapacitorNativeRuntime()) {
       const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
+        provider,
         options: {
           redirectTo: NATIVE_AUTH_CALLBACK_URL,
           skipBrowserRedirect: true,
-          queryParams: {
-            prompt: 'select_account'
-          }
+          queryParams: providerQueryParams(provider)
         }
       });
 
       if (oauthError) throw oauthError;
       if (!data?.url) {
-        throw new Error('Unable to start Google sign-in. Please try again.');
+        throw new Error(`Unable to start ${providerLabel(provider)} sign-in. Please try again.`);
       }
 
       setNativeAuthPending();
@@ -624,21 +654,18 @@ const handleGoogleSignIn = async () => {
     }
     const redirectTo = callbackUrl.toString();
     const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
+      provider,
       options: {
         redirectTo,
         skipBrowserRedirect: true,
-        // Force Google to show the account chooser even if a session exists
-        queryParams: {
-          prompt: 'select_account'
-        }
+        queryParams: providerQueryParams(provider)
       }
     });
 
     if (oauthError) throw oauthError;
 
     if (!data?.url) {
-      throw new Error('Unable to start Google sign-in. Please try again.');
+      throw new Error(`Unable to start ${providerLabel(provider)} sign-in. Please try again.`);
     }
 
     const width = 480;
@@ -653,7 +680,7 @@ const handleGoogleSignIn = async () => {
     );
 
     if (!popup) {
-      throw new Error('Please allow pop-ups to continue with Google sign-in.');
+      throw new Error(`Please allow pop-ups to continue with ${providerLabel(provider)} sign-in.`);
     }
 
     popup.focus();
@@ -670,7 +697,7 @@ const handleGoogleSignIn = async () => {
       }
     }, 600);
   } catch (err) {
-    error.value = normalizeAuthError(err, 'Failed to sign in with Google');
+    error.value = normalizeAuthError(err, `Failed to sign in with ${providerLabel(provider)}`);
     clearNativeAuthPending();
     if (oauthPopupMonitor) {
       clearInterval(oauthPopupMonitor);
@@ -729,19 +756,27 @@ const signUpFields = [
   },
 ];
 
-const providers = computed(() => runtimePlatform.value === 'ios' ? [] : [
-  {
-    label: 'Google',
-    icon: 'i-simple-icons-google',
-    color: 'primary' as const,
-    variant: 'solid' as const,
-    size: 'lg' as const,
-    class: authProviderPrimaryButtonClass,
-    loading: googleLoading.value,
-    loadingIcon: 'i-lucide-circle-dashed',
-    onClick: handleGoogleSignIn,
-  },
-]);
+// Apple's allowed button titles include "Sign up with Apple" and "Continue with Apple"; Google matches.
+const providerButton = (provider: OAuthProvider) => ({
+  label: `${activeTab.value === 1 ? 'Sign up' : 'Continue'} with ${providerLabel(provider)}`,
+  icon: provider === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google',
+  color: 'primary' as const,
+  variant: 'solid' as const,
+  size: 'lg' as const,
+  // Apple's guidelines require its logo to match the button title colour.
+  class: provider === 'apple' ? `${authPrimaryButtonClass} py-3` : authProviderPrimaryButtonClass,
+  loading: loading.value && loadingProvider.value === provider,
+  loadingIcon: 'i-lucide-circle-dashed',
+  onClick: () => handleOAuthSignIn(provider),
+});
+
+// App Store guideline 4.8: iOS offers Google only alongside Sign in with Apple, which comes first there.
+const providers = computed(() => {
+  if (!appleSignIn.enabled.value) return runtimePlatform.value === 'ios' ? [] : [providerButton('google')];
+  return runtimePlatform.value === 'ios'
+    ? [providerButton('apple'), providerButton('google')]
+    : [providerButton('google'), providerButton('apple')];
+});
 
 watch(activeTab, () => {
   error.value = '';
@@ -787,7 +822,7 @@ watch(activeTab, () => {
         variant="subtle"
         icon="i-lucide-circle-check"
         title="Account deletion started"
-        description="You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background."
+        :description="accountDeletionDescription"
       />
       <UAlert
         v-if="error"
@@ -826,7 +861,7 @@ watch(activeTab, () => {
                 color="primary"
                 variant="solid"
                 size="xl"
-                :loading="loading && !googleLoading"
+                :loading="loading && !oauthLoading"
                 :class="authPrimaryButtonClass"
                 loading-icon="i-lucide-circle-dashed"
               >
@@ -875,7 +910,7 @@ watch(activeTab, () => {
                   color="primary"
                   variant="solid"
                   size="xl"
-                  :loading="loading && !googleLoading"
+                  :loading="loading && !oauthLoading"
                   :class="authPrimaryButtonClass"
                   loading-icon="i-lucide-circle-dashed"
                 >
