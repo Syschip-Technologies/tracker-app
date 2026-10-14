@@ -724,20 +724,28 @@ agent_cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|status] [api-origin]"
+  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-bundled|status] [api-origin]"
   [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, status)"
-  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
+  [[ "$slot" == "root" || " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile target. Use: root or ${SLOTS[*]}"
 
-  local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
-  if [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]]; then
-    need pnpm
-    ensure_slot_env_files "$wt_path"
+  # root uses the repo checkout on port 3000 (same as ./agent dev root); slots use their clone and port.
+  local wt_path port
+  if [[ "$slot" == "root" ]]; then
+    wt_path="$REPO_ROOT"
+    port="3000"
+    [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]] && need pnpm
+  else
+    wt_path="$SLOT_BASE/$slot"
+    [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
+    if [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]]; then
+      need pnpm
+      ensure_slot_env_files "$wt_path"
+    fi
+    port="$(slot_port "$slot")"
+    [[ -n "$port" ]] || die "Invalid slot: $slot"
   fi
 
-  local port base_url phone_base_url dev_log_file
-  port="$(slot_port "$slot")"
-  [[ -n "$port" ]] || die "Invalid slot: $slot"
+  local base_url phone_base_url dev_log_file
   base_url="http://127.0.0.1:$port"
   phone_base_url="http://localhost:$port"
   dev_log_file="$OPS_DIR/dev_logs/$slot.log"

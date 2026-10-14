@@ -80,7 +80,7 @@ Missing backend FCM secrets disable server sends without breaking web builds, mo
 
 ```bash
 NUXT_PUBLIC_MOBILE_API_ORIGIN=https://<qualified-api-origin> pnpm mobile:sync
-./agent mobile <slot> android-bundled
+./agent mobile <root|slot> android-bundled
 ```
 
 Useful checks:
