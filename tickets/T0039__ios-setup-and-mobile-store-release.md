@@ -199,7 +199,7 @@ Native changes work through this workflow too; they require a new build, not HMR
 
 Run the same small packaged checklist as Android, adding:
 
-- Apple login.
+- Apple login (native sheet) and Google login (system browser, deep-link return) on iOS; Apple first.
 - iPhone keyboard/safe areas.
 - Notification extension and foreground/background/terminated behavior.
 - Apple purchase/restore and subscription management.
