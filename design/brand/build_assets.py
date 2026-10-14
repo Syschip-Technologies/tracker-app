@@ -12,7 +12,8 @@ Input (design/brand/final/)         Output
   web/favicon-32                    public/favicon-32x32.png
   web/apple-touch-icon              public/apple-touch-icon.png (180, opaque white)
   web/icon                          public/icon-192.png, icon-512.png (transparent; story-card export uses 192)
-  mark                              public/brand/mark.svg (copy)
+  mark, lockup-horizontal, wordmark public/brand/*.svg (copies; the wordmark is used as a CSS mask)
+  web/favicon-32                    public/brand/mark-small-96.png (small cut; the 18px story-card export credit)
   og-image                          public/brand/og-v1.png (1200x630, opaque)
   email-header(-dark)               public/email/logo-v1@2x.png, logo-dark-v1@2x.png (2x of 269x56)
   icon-ios(-dark, -tinted)          ios AppIcon.appiconset AppIcon-1024(-dark, -tinted).png (opaque) + Contents.json
@@ -97,7 +98,9 @@ def web():
     for size in (192, 512):
         save(render('web/icon', size), PUBLIC / f'icon-{size}.png')
     (PUBLIC / 'brand').mkdir(exist_ok=True)
-    shutil.copyfile(FINAL / 'mark.svg', PUBLIC / 'brand/mark.svg')
+    for name in ('mark', 'lockup-horizontal', 'wordmark'):
+        shutil.copyfile(FINAL / f'{name}.svg', PUBLIC / f'brand/{name}.svg')
+    save(render('web/favicon-32', 96), PUBLIC / 'brand/mark-small-96.png')
     save(render('og-image', 1200, 630), PUBLIC / 'brand/og-v1.png', opaque=True)
     for suffix in ('', '-dark'):
         save(render(f'email-header{suffix}', 538, 112), PUBLIC / f'email/logo{suffix}-v1@2x.png')

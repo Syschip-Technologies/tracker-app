@@ -21,6 +21,7 @@ from io import BytesIO
 from pathlib import Path
 
 import uharfbuzz as hb
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
@@ -106,6 +107,18 @@ def wordmark(text='All My Days', tracking=0.0):
     return pen.getCommands(), x - tracking * upm, cap
 
 
+def ink_extent(text='All My Days'):
+    """(top, bottom) of the wordmark ink in font units, y down, baseline at 0."""
+    inst = TTFont(FONT)
+    glyphs, cmap = inst.getGlyphSet(), inst.getBestCmap()
+    tops, bottoms = [], []
+    for ch in set(text) - {' '}:
+        pen = BoundsPen(glyphs)
+        glyphs[cmap[ord(ch)]].draw(pen)
+        bottoms.append(-pen.bounds[1]); tops.append(-pen.bounds[3])
+    return min(tops), max(bottoms)
+
+
 def lockup(dark=False, stacked=False, gap_ratio=0.26, halo=0.0):
     """halo: width (in mark units) of a paper-coloured edge behind the wordmark, so dark ink stays
     legible when an email client forces dark mode without swapping the image."""
@@ -165,7 +178,9 @@ def main():
     write('mark-small', colour_body(SMALL), vb, 'All My Days mark, small-size cut')
     write('mark-small-mono', mono_body(SMALL, '#000'), vb, 'All My Days mark, small-size cut, one colour')
     d, w, cap = wordmark()
-    write('wordmark', f'<path fill="{INK}" transform="translate(0 {cap:.0f})" d="{d}"/>', (0, 0, w, cap * 1.32), 'All My Days wordmark')
+    top, bottom = ink_extent()
+    # Baseline at y=0; the box is the ink extent (the l ascender and y descender), so nothing clips.
+    write('wordmark', f'<path fill="{INK}" d="{d}"/>', (0, top, w, bottom - top), 'All My Days wordmark')
     for stacked in (False, True):
         for dark in (False, True):
             lw, lh, body = lockup(dark, stacked)

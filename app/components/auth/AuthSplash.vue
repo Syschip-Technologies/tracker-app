@@ -25,10 +25,16 @@ onMounted(async () => {
 
       <div class="mt-auto text-center">
         <div class="auth-splash-logo-wrap relative mx-auto mb-7 grid size-[7.5rem] place-items-center [@media(max-height:680px)]:mb-[1.4rem] [@media(max-height:680px)]:size-[6.75rem]">
-          <Logo class="relative z-[1] size-[5.25rem] rounded-[1.25rem] [filter:drop-shadow(0_0_0.85rem_rgb(255_255_255/0.2))_drop-shadow(0_0.75rem_1rem_rgb(30_64_175/0.28))] [@media(max-height:680px)]:size-[4.75rem]" />
+          <!-- The full-colour mark never sits on brand blue: it gets the app-icon white tile. -->
+          <span class="relative z-[1] grid size-[5.25rem] place-items-center rounded-[1.4rem] bg-white shadow-[0_0.75rem_1.5rem_-0.5rem_rgb(15_23_42/0.45)] [@media(max-height:680px)]:size-[4.75rem]">
+            <Logo class="h-[60%]" />
+          </span>
         </div>
-        <h1 class="auth-splash-rise font-display text-[1.875rem] font-extrabold leading-[1.05] tracking-[0.025em] sm:text-[2.125rem]">All My Days</h1>
-        <p class="auth-splash-rise-delayed mt-3.5 text-sm leading-[1.6] tracking-[0.035em] text-white/75 sm:text-[15px] sm:leading-[1.65]">Build a joyful daily record<br>in under 20 seconds</p>
+        <h1 class="auth-splash-rise flex justify-center">
+          <span class="sr-only">All My Days</span>
+          <BrandWordmark class="h-[1.9rem] sm:h-[2.15rem]" />
+        </h1>
+        <p class="auth-splash-rise-delayed mt-3.5 text-sm leading-[1.6] tracking-[0.035em] text-white/75 sm:text-[15px] sm:leading-[1.65]">Keep your days.<br>See your story.</p>
       </div>
 
       <div v-if="props.loading" class="mb-auto mt-5 flex min-h-8 w-[min(100%,24rem)] flex-col items-center justify-start gap-3.5 text-center text-[0] text-white/75" role="status" aria-live="polite">
