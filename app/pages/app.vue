@@ -6,8 +6,6 @@ definePageMeta({
 const user = useSupabaseUser()
 const session = useSupabaseSession()
 const { ssrPending } = useAuthBootstrap()
-const config = useRuntimeConfig()
-const isCapacitorBuild = config.public.appTarget === 'capacitor'
 // No session, no app: during sign-out the views unmount as soon as the session clears, so nothing refetches
 // or renders 401 errors while the login page loads; the auth splash covers that gap.
 const canRenderApp = computed(() => !ssrPending.value && (!!user.value || !!session.value))
@@ -60,7 +58,6 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
       />
     </template>
 
-    <AuthSplash v-else-if="isCapacitorBuild" loading />
-    <WebAuthSplash v-else />
+    <AuthSplash v-else loading />
   </div>
 </template>

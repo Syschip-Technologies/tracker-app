@@ -3,7 +3,7 @@
   Auth is always light: pins color-scheme light and remaps Nuxt UI tokens; on native it forces a light status-bar style on mount and restores it on unmount.
   Outfit throughout, low color load, one clear primary action, shared semantic action/error/success styling on every auth route.
   Phone: one-step tighter type than tablet/desktop, but inputs stay 16px (smaller triggers iOS focus zoom); logo/title block starts near the top safe area.
-  Elsewhere: full-viewport splash is WebAuthSplash/AuthSplash (chosen in pages/login.vue); password requirements stay quiet until a failed Create account, then remain until valid (login.vue).
+  Elsewhere: full-viewport splash is AuthSplash (one loading screen for web and native: launch, session check, login → app); password requirements stay quiet until a failed Create account, then remain until valid (login.vue).
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{

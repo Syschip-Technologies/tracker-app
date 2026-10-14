@@ -1,6 +1,6 @@
 <!-- One-colour brand mark (design/brand/final/mark-mono.svg) for the Today tab. The sun is a true
      hole; the gaps between sky and pages are painted in --app-home-mark-cutout so they read as cuts
-     on the tab bar. main.css positions the glyph so the hole's top (y 58) meets the bar's border. -->
+     on the tab bar. main.css positions the glyph so the hole's top (y 58) meets the bar's top edge. -->
 <template>
   <svg viewBox="56 27 144 201.6" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path

@@ -67,8 +67,8 @@ _As of 2026-10-14._
   - `gen_arch.py` holds the geometry, `gen_kit.py` the masters and exports, `build_approval.py` the board and `contrast.py` the contrast check.
   - Masters are the source of truth. Every raster is generated from them, never edited by hand.
 - **Web surfaces:**
-  - `app/components/app/Logo.vue`, the mark: used by `AppHeader`, `AuthShell`, `AuthSplash`, `WebAuthSplash` and `layouts/landing.vue`.
-  - `app/components/AppHomeMark.vue` plus the `.mobile-bottom-tabs` / `.mobile-tab-primary-*` rules in `app/assets/css/main.css`: the Today glyph and the bar-line cut.
+  - `app/components/app/Logo.vue`, the mark: used by `AppHeader`, `AuthShell`, `AuthSplash` and `layouts/landing.vue`.
+  - `app/components/AppHomeMark.vue` plus the `.mobile-bottom-tabs` / `.mobile-tab-primary-*` rules in `app/assets/css/main.css`: the Today glyph (the bar has no top border since 2026-10-14).
   - `nuxt.config.ts` `app.head.link`: icons. `app/app.vue` `useSeoMeta`: site meta.
 - **Export:** `app/components/ui/AppExportBrand.vue` keeps a locally bundled `<img data-export-required="true">`; `useStoryCardExport.ts` waits for it. Do not inline it as SVG.
 - **Email:** `server/utils/email/templates.ts`, the layout and every template. Keep its invariants comment: no journal content, only the single link or code an email exists for. See also `supabaseHook.ts` and `docs/email-operations.md`.
@@ -112,7 +112,8 @@ _As of 2026-10-14._
 
 **Phase 3 — web, export and email**
 - [ ] A7: **In-app brand surfaces:** _(implemented 2026-10-14; owner visual check pending)_
-  - `AuthShell`, `AuthSplash` and `WebAuthSplash` show the outlined lockup (SVG, with "All My Days" kept as accessible heading text) instead of live Outfit text, with the tagline "Keep your days. See your story." where a tagline appears.
+  - `AuthShell` and `AuthSplash` show the outlined lockup (SVG, with "All My Days" kept as accessible heading text) instead of live Outfit text, with the tagline "Keep your days. See your story." where a tagline appears.
+  - Since 2026-10-14 (owner): `AuthSplash` is the only full-screen loading screen, on web and native (launch, session check, login → app, sign-out), with the three-dot loader under the tagline; `WebAuthSplash` was removed.
   - The old blue tile shadows and rounding on `Logo` usages are removed or adjusted for a transparent mark.
   - `AppHeader` shows the mark at a size that holds; the breadcrumb text is unchanged.
   - Light and dark both hold.
@@ -157,9 +158,9 @@ Run `./agent dev root`. Check each item in light and dark (the app theme toggle)
 1. `/login` and `/signup` (redirects to the sign-up tab), at desktop width and 390px: the horizontal lockup (mark plus "All My Days" in Varela Round) is centred above the card, sharp, and no larger than the card. The auth screens stay light by design.
 2. `/forgot-password` and `/update-password`: no lockup, the plain title (expected).
 3. `/dev/auth-first-load` at 390px (and `?loading=1`): the mark on a white rounded tile, the white wordmark, "Keep your days. / See your story." on two lines; no full-colour mark on blue.
-4. Web loading splash: hard-reload `/app` while signed in. The lockup is centred with the tagline below; no divider; no "under 20 seconds".
+4. Loading screen (one design everywhere): hard-reload `/app` while signed in, sign in with Google and with email, and sign out. Each shows the blue `AuthSplash` (tile, name, tagline, three dots directly under the tagline; no spinner), and sign-out shows no 401 text.
 5. App header (desktop, signed in): the mark is 24px tall with correct proportions, not squashed or letterboxed, next to the breadcrumb. Check dark mode.
-6. Mobile Today tab (390px, `?mobileShell=1`): the one-colour glyph in active and inactive states, light and dark; the sun hole sits just under the bar's top border.
+6. Mobile Today tab (390px, `?mobileShell=1`): no top border on the bar; the one-colour glyph in active and inactive states, light and dark; the top of the sun hole meets the bar's top edge.
 7. Favicon in a browser tab, light and dark browser chrome: the new mark (a hard refresh may be needed).
 8. Story-card export (My Story → share a card, or a resurfacing card → export): the "Made with [mark] All My Days" credit shows the small-cut mark crisply in the image.
 9. Share meta: view the source of `/` and check that `og:image` / `twitter:image` are absolute URLs ending `/brand/og-v1.png`. Open that URL: the 1200×630 card. After the next preview deploy, a link-preview checker (or pasting the link in a chat app) shows the card.
