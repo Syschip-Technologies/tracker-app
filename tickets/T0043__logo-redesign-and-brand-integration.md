@@ -100,7 +100,7 @@ _As of 2026-10-14._
   - `favicon-32x32.png`, `apple-touch-icon.png` (180, opaque white), `icon-192/512.png` and `public/brand/mark.svg`;
   - a versioned `public/brand/og-v1.png` and a versioned email logo `public/email/logo-v1-2x.png`.
   - `public/logo-master.png` and other unused brand rasters are removed.
-  - Also: `public/email/logo-dark-v1-2x.png` for clients that honour `prefers-color-scheme`. The light logo carries a 1.5px white halo behind the wordmark, for clients that invert the page but not images.
+  - Revised (owner, after Gmail dark-mode review, 2026-10-14): the email header is `public/email/mark-v1-2x.png` beside the name as live text (Varela Round, falling back to the body font), not a lockup image. Gmail recolours text but not images, so the halo and dark-logo swap are gone. Email body text uses the app body font Source Sans 3 (`@import`; Gmail falls back to system fonts).
 - [x] A5: **iOS outputs:**
   - `AppIcon` at 1024, opaque, plus iOS 18 dark and tinted appearances in `Contents.json`;
   - `Splash.imageset` with the mark centred on white and a dark appearance on `#0F172B`.

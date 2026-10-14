@@ -134,11 +134,9 @@ def ink_extent(text='All My Days'):
     return min(tops), max(bottoms)
 
 
-def lockup(dark=False, stacked=False, gap_ratio=0.32, halo=0.0, cap_ratio=0.38):
+def lockup(dark=False, stacked=False, gap_ratio=0.32, cap_ratio=0.38):
     """Horizontal: cap height cap_ratio and gap gap_ratio of the mark height (owner, 2026-10-14: one type
-    step below the first 46% / 26%, with a wider gap). halo: width (in mark units) of a paper-coloured edge
-    behind the wordmark, so dark ink stays legible when an email client forces dark mode without swapping
-    the image."""
+    step below the first 46% / 26%, with a wider gap)."""
     d, w, cap = wordmark()
     ink = PAPER if dark else INK
     H = BOX[3]
@@ -152,9 +150,6 @@ def lockup(dark=False, stacked=False, gap_ratio=0.32, halo=0.0, cap_ratio=0.38):
     x0 = mark_width(H) + gap
     base = H / 2 + ch / 2  # cap-height centre on the mark's centre
     word = f'<path fill="{ink}" transform="translate({x0:.2f} {base:.2f}) scale({s:.5f})" d="{d}"/>'
-    if halo:
-        word = (f'<path fill="{PAPER}" stroke="{PAPER}" stroke-width="{2 * halo / s:.1f}" stroke-linejoin="round" '
-                f'transform="translate({x0:.2f} {base:.2f}) scale({s:.5f})" d="{d}"/>') + word
     return x0 + w * s, H, place(colour_body(), 0, 0, H) + word
 
 
@@ -232,11 +227,10 @@ def main():
     write('android-monochrome', tile(None, mono_body(fill='#000'), 108, 0.48, circle=True), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
     write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84), (0, 0, 24, 24), 'Android notification icon', 96)
     write('splash', splash_body(), (0, 0, 288, 288), 'Splash icon', 288)
-    # Email header: wider mark-to-name gap (42%), because at ~28px the standard gap looks cramped.
-    # The light one carries a 1.5px (at 56px tall) white halo for clients that invert the page but
-    # not images (Gmail apps); clients honouring prefers-color-scheme get the dark one instead.
+    # Email-proportioned lockups (gap 42%, cap 46%) for exports; the sent emails use the mark image plus
+    # live text instead (server/utils/email/templates.ts), because Gmail recolours text but not images.
     for dark in (False, True):
-        lw, lh, body = lockup(dark, gap_ratio=0.42, halo=0 if dark else 1.5 * BOX[3] / 56, cap_ratio=0.46)
+        lw, lh, body = lockup(dark, gap_ratio=0.42, cap_ratio=0.46)
         write(f'email-header{"-dark" if dark else ""}', body, (0, 0, lw, lh), 'All My Days')
     write('store-icon', tile(PAPER, colour_body(), 512), (0, 0, 512, 512), 'Store icon', 512)
     write('og-image', composition(1200, 630, ((0, '#F3F7FF'), (1, '#E6EFFF')), 150), (0, 0, 1200, 630), 'All My Days', None)

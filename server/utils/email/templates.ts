@@ -33,15 +33,21 @@ const AUTH_REASON = `You’re receiving this because this email address was used
 const BILLING_REASON = `You’re receiving this because of your ${APP_NAME} Pro plan.`;
 const webOrigin = () => (runtimeEnv('NUXT_PUBLIC_WEB_ORIGIN') || 'https://allmydays.co').replace(/\/+$/, '');
 
-/** Brand header: versioned 2x PNGs from design/brand/build_assets.py, served from our origin (add a new
- * version instead of replacing one: sent emails keep pointing at the old file). The light logo has a white
- * halo for clients that invert the page but not images (Gmail apps); clients that honour
- * prefers-color-scheme (Apple Mail, Outlook for Mac/iOS) swap in the dark logo. Images off: the alt text. */
+// App body font (Source Sans 3) where the client loads web fonts (Apple Mail, iOS Mail); Gmail and Outlook
+// fall back to the system stack. The name uses the wordmark face, Varela Round, on the same terms.
+// @import, not <link href>: the only href in an email is the action it exists for.
+const FONT_IMPORT = `@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Varela+Round&display=swap');`;
+const BODY_FONT = `'Source Sans 3',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
+
+/** Brand header: the mark as a versioned 2x PNG from design/brand/build_assets.py, served from our origin (add
+ * a new version instead of replacing one: sent emails keep pointing at the old file), beside the name as live
+ * text. The mark reads on light and dark; the text lets every client, including Gmail's forced dark mode,
+ * recolour the name, and it still shows with images off. Gap 42% and cap height 46% of the 40px mark. */
 function header() {
-  const img = (file: string, cls: string, style: string) =>
-    `<img class="${cls}" src="${webOrigin()}/email/${file}" width="268" height="56" alt="${APP_NAME}" style="${style}">`;
-  return `<div style="margin:0 0 28px">${img('logo-v1-2x.png', 'logo-light', 'display:block;border:0;height:56px;width:268px;font-size:20px;font-weight:700;color:#0f172b')}`
-    + `<!--[if !mso]><!-->${img('logo-dark-v1-2x.png', 'logo-dark', 'display:none;max-height:0;overflow:hidden;border:0;height:56px;width:268px')}<!--<![endif]--></div>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 28px"><tr>`
+    + `<td style="vertical-align:middle;padding:0 17px 0 0"><img src="${webOrigin()}/email/mark-v1-2x.png" width="29" height="40" alt="" style="display:block;border:0;width:29px;height:40px"></td>`
+    + `<td class="ink" style="vertical-align:middle;font-family:'Varela Round',${BODY_FONT};font-size:26px;line-height:1;color:#0f172b">${APP_NAME}</td>`
+    + `</tr></table>`;
 }
 
 // Apple Mail and Outlook for Mac/iOS apply this; Gmail ignores the media query and inverts on its own.
@@ -51,30 +57,29 @@ const DARK_CSS = `@media (prefers-color-scheme: dark) {
 .ink { color:#f8fafc !important; }
 .body { color:#cbd5e1 !important; }
 .muted { color:#94a3b8 !important; }
-.logo-light { display:none !important; }
-.logo-dark { display:block !important; max-height:none !important; }
 }`;
 
 function layout(parts: LayoutParts): Pick<RenderedEmail, 'html' | 'text'> {
-  const p = (text: string) => `<p class="body" style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#334155">${escapeHtml(text)}</p>`;
+  const p = (text: string) => `<p class="body" style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#334155">${escapeHtml(text)}</p>`;
   const button = parts.action
-    ? `<p style="margin:24px 0"><a href="${escapeHtml(parts.action.url)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#155dfc;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none">${escapeHtml(parts.action.label)}</a></p>`
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(parts.action.url)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#155dfc;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none">${escapeHtml(parts.action.label)}</a></p>`
     : '';
   const code = parts.code
     ? `<p class="ink" style="margin:24px 0;font-size:30px;font-weight:700;letter-spacing:6px;color:#0f172b;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(parts.code)}</p>`
     : '';
   const footnote = parts.footnote ? `<p class="muted" style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#64748b">${escapeHtml(parts.footnote)}</p>` : '';
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>${DARK_CSS}</style></head>
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>${FONT_IMPORT}
+${DARK_CSS}</style></head>
 <body class="page" style="margin:0;padding:0;background:#f8fafc">
 <table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:32px 16px"><tr><td align="center">
-<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;padding:32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;padding:32px;font-family:${BODY_FONT}">
 <tr><td>
 ${header()}
 <h1 class="ink" style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#0f172b">${escapeHtml(parts.heading)}</h1>
 ${parts.paragraphs.map(p).join('\n')}${code}${parts.actionIntro ? p(parts.actionIntro) : ''}${button}${footnote}
 </td></tr></table>
-<p class="muted" style="max-width:520px;margin:20px auto 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#64748b">${escapeHtml(parts.reason)}<br>Questions? Write to ${SUPPORT_EMAIL}</p>
+<p class="muted" style="max-width:520px;margin:20px auto 0;font-family:${BODY_FONT};font-size:12px;line-height:1.6;color:#64748b">${escapeHtml(parts.reason)}<br>Questions? Write to ${SUPPORT_EMAIL}</p>
 </td></tr></table></body></html>`;
   const text = [
     parts.heading,
