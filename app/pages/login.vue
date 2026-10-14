@@ -738,8 +738,9 @@ const signUpFields = [
   },
 ];
 
+// Apple's allowed button titles include "Sign up with Apple" and "Continue with Apple"; Google matches.
 const providerButton = (provider: OAuthProvider) => ({
-  label: `Continue with ${providerLabel(provider)}`,
+  label: `${activeTab.value === 1 ? 'Sign up' : 'Continue'} with ${providerLabel(provider)}`,
   icon: provider === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google',
   color: 'primary' as const,
   variant: 'solid' as const,
