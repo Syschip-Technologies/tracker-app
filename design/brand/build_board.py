@@ -17,47 +17,30 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / '_ops/artifacts/t0043/b
 #   cut    the border stops short either side of the mark; anchor = viewBox y on the border
 #   inside the mark sits within the bar (top = px below the border)
 ITEMS = [
-    dict(file='n-current-recolour-v2.svg', label='E · Current', crop='50 22 156 212', color=True,
+    dict(file='n-current-light-both-v1.svg', label='E · Current, periwinkle hills', crop='50 22 156 212', color=True,
          tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='Your current arch, sun and hills as a clean vector: app-blue sky, amber sun (today), two blue-family hills, and gaps of one constant width.',
-         fit=['Keeps all the equity of the mark you like; the amber sun gives "today" its own colour.',
-              'Two hill tones: the hills overlap, so contrast is what gives them depth.'],
-         risk='Navy hill sinks on dark backgrounds; reads closest to a generic image icon; asymmetric.'),
-    dict(file='o-journal-window-v6.svg', label='F · Journal window', crop='50 22 156 212', color=True,
+         idea='Your current arch, sun and hills; both hills in the light periwinkle.',
+         fit=['Closest to the mark you already have; one light tone keeps the lower half calm and lets the overlap of the hills carry the depth.',
+              'Light hills hold on dark backgrounds.'],
+         risk='Asymmetric; reads closest to a generic landscape icon.'),
+    dict(file='n-current-aqua-both-v1.svg', label='E4 · Current, aqua hills', crop='50 22 156 212', color=True,
          tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='The same arch made symmetric: the hills become the open pages of a journal, both in light periwinkle, and the sun sits at the centre of the sky.',
+         idea='The same, with both hills in light aqua.',
+         fit=['Aqua against the blue sky adds a second hue, so the lower half separates from the sky by colour as well as brightness.',
+              'Fresher and a little greener; still a cool, calm palette.'],
+         risk='Asymmetric; aqua and blue are close enough that some viewers may read it as a slightly off blue.'),
+    dict(file='o-journal-window-v6.svg', label='F · Journal window, periwinkle pages', crop='50 22 156 212', color=True,
+         tab=dict(mode='cut', anchor=67.4, h=42),
+         idea='The symmetric arch: the hills become the open pages of a journal, both in light periwinkle, with the sun at the centre of the sky.',
          fit=['Two readings in one simple shape: a window onto the day, and a journal opening onto it.',
-              'An evolution of the current mark rather than a change.'],
-         risk='Light pages against the blue sky are lower contrast than a dark page would be; the book reading is subtle at 16px.'),
-    dict(file='n-current-aqua-v1.svg', label='E4 · Current, aqua hill', crop='50 22 156 212', color=True,
+              'One blue family throughout: the calmest, most unified option.'],
+         risk='The book reading is subtle at 16px, where it reads as an arch with a sun.'),
+    dict(file='o-journal-window-aqua-v1.svg', label='F4 · Journal window, aqua pages', crop='50 22 156 212', color=True,
          tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='E with the near hill in a light aqua at the same brightness as the periwinkle far hill.',
-         fit=['Both hills are light, so they read against the blue sky and on dark backgrounds; aqua and periwinkle separate them by hue.',
-              'Fresher and lighter than the navy original, while staying in the cool blue family.'],
-         risk='With equal brightness the hills separate by hue only, which is weaker in greyscale; the constant-width gap still divides them.'),    dict(file='n-current-dusk-v1.svg', label='E2 · Current, Dusk palette', crop='50 22 156 212', color=True, primary=('#6D5DFC', '#9A90FF'),
-         tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='E in the Dusk palette: violet evening sky, amber sun, raspberry and tangerine hills.',
-         fit=['The end of the day, when you write it down: warm, personal and unlike the blue of most productivity apps.',
-              'Every colour sits at mid brightness, so the full-colour mark holds on white and on dark without a reversed version.'],
-         risk='A bigger departure from the current blue; the app primary would move to violet.'),
-    dict(file='o-journal-window-dusk-v1.svg', label='F2 · Journal window, Dusk palette', crop='50 22 156 212', color=True, rec=True, primary=('#6D5DFC', '#9A90FF'),
-         tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='F in the Dusk palette, with both pages in one raspberry tone.',
-         fit=['One tone for both pages: the gap already separates them, so a single colour strengthens the symmetry and the open-journal reading.',
-              'Three colours, all mid brightness: simple, memorable, and works on light and dark.'],
-         risk='A bigger departure from the current blue; the app primary would move to violet.'),
-    dict(file='n-current-evergreen-v1.svg', label='E3 · Current, Evergreen palette', crop='50 22 156 212', color=True, primary=('#0E8466', '#3FC59A'),
-         tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='E in the Evergreen palette: one green in three tones, with an ember sun as the only warm colour.',
-         fit=['A different philosophy from Dusk: restraint instead of a spectrum. Everything is quiet except today, which is the one thing that glows.',
-              'Evergreen means enduring, a growing archive that stays alive; green is also rare among journaling and habit apps.'],
-         risk='Green leans toward health, finance and outdoors; the ember sun and the arch keep it personal.'),
-    dict(file='o-journal-window-evergreen-v1.svg', label='F3 · Journal window, Evergreen palette', crop='50 22 156 212', color=True, primary=('#0E8466', '#3FC59A'),
-         tab=dict(mode='cut', anchor=67.4, h=42),
-         idea='F in the Evergreen palette: deep green sky, both pages in a lighter, sunlit green, and an ember sun.',
-         fit=['Tonal and calm, with a single accent: the most restrained of the three palettes and the easiest to build a UI around.',
-              'Pages one tone lighter than the sky, as if lit by the sun; all colours stay readable on light and dark.'],
-         risk='Green leans toward health, finance and outdoors; the ember sun and the arch keep it personal.'),
+         idea='The symmetric journal window with both pages in light aqua.',
+         fit=['The pages separate from the sky by hue, which makes the open-book reading a little clearer.',
+              'A touch of green suggests growth and freshness without leaving the cool palette.'],
+         risk='Aqua and blue sit close; the pairing is less unified than all-periwinkle.'),
 ]
 
 LUCIDE = json.loads(next(ROOT.glob('node_modules/.pnpm/@iconify-json+lucide@*/node_modules/@iconify-json/lucide/icons.json')).read_text())
@@ -198,7 +181,7 @@ h3 {{ font: 600 11px/1 "Source Sans 3", sans-serif; letter-spacing: .12em; text-
 .compare {{ display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 32px; }} .cmp {{ display: grid; gap: 6px; justify-items: center; }} .cmp small {{ color: var(--muted); }}
 </style></head><body><main>
 <h1>All My Days · logo concepts</h1>
-<p class="lead">The current logo redrawn (E) and its symmetric evolution (F), each in the calm palette and two bold palettes with different philosophies: Dusk (E2, F2), a warm spectrum, and Evergreen (E3, F3), one hue with today as the only accent. All gaps are one constant width. Bold concepts show the app primary moved to their sky colour. The Today glyph is designed with the bar&rsquo;s top line; the third hero shows an ink + amber one-colour version. The wordmark is Outfit for now (live text; it gets outlined for the final).</p>
+<p class="lead">Final options: the current arch (E) and its symmetric journal-window evolution (F), each with both lower shapes in one light tone, periwinkle or aqua. Sky and sun stay in the calm palette, and every gap is one constant width. The Today glyph is designed with the bar&rsquo;s top line; the third hero shows the one-colour version on ink. The wordmark here is placeholder live text.</p>
 <h3>Side by side · Today button active</h3>
 <div class="compare">{compare}</div>
 {"".join(concept_block(i) for i in ITEMS)}

@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""T0043 brand kit masters for the chosen mark (F, Journal window).
+
+Usage: _ops/brand-venv/bin/python design/brand/gen_kit.py   (needs shapely, fonttools, uharfbuzz)
+Writes design/brand/final/*.svg. Geometry comes from gen_arch.py; the wordmark is Figtree 600
+(design/brand/fonts, SIL OFL 1.1) shaped with HarfBuzz and outlined, so no font ships with the logo.
+
+Outputs
+  mark, mark-mono, mark-small, mark-small-mono  the symbol (small = 16-32px cut: wider gaps, bigger sun)
+  wordmark, lockup-horizontal(-dark), lockup-stacked(-dark)
+  icon-ios, icon-ios-dark, icon-ios-tinted       1024 tiles
+  android-foreground, android-monochrome          adaptive layers (108dp canvas; background is plain white)
+  notification                                    24dp white silhouette (ic_stat_notify)
+  splash                                          splash icon canvas (288dp; background white or NIGHT)
+"""
+from io import BytesIO
+from pathlib import Path
+
+import uharfbuzz as hb
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+from shapely.geometry import Point
+from shapely.ops import unary_union
+
+from gen_arch import STEM_F, path_d, pieces
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / 'final'
+FONT = HERE / 'fonts/Figtree[wght].ttf'
+
+# Sky is the app primary (Tailwind blue-600) so the logo and the active Today tab match exactly.
+SKY, PAGE, SUN = '#155DFC', '#8DAEFF', '#FFC247'
+INK, PAPER, NIGHT = '#0F172B', '#FFFFFF', '#0F172B'  # wordmark ink = slate-900; dark tiles use the same
+BOX = (56, 27, 144, 201.6)  # tight bounds of the mark in the 256 design canvas
+
+REGULAR = dict(sun=(128, 82, 24), gap=9, ring=9)
+SMALL = dict(sun=(128, 84, 28), gap=14, ring=12)
+
+
+def shapes(cut):
+    sky, sun, left, right = pieces(STEM_F, cut['sun'][:2], cut['sun'][2], cut['gap'])
+    return sky, sun, left, right
+
+
+def colour_body(cut=REGULAR):
+    sky, sun, left, right = shapes(cut)
+    return ''.join(f'<path fill="{c}" d="{path_d(g)}"/>' for c, g in
+                   ((SKY, sky.difference(sun)), (SUN, sun), (PAGE, left), (PAGE, right)))
+
+
+def mono_shape(cut=REGULAR):
+    sky, sun, left, right = shapes(cut)
+    return unary_union([sky.difference(sun.buffer(cut['ring'], 64)), sun, left, right])
+
+
+def mono_body(cut=REGULAR, fill='currentColor'):
+    return f'<path fill="{fill}" fill-rule="evenodd" d="{path_d(mono_shape(cut))}"/>'
+
+
+def place(body, x, y, h):
+    """Mark body (256 design units) scaled so its tight box is h tall with its top-left at (x, y)."""
+    s = h / BOX[3]
+    return f'<g transform="translate({x:.2f} {y:.2f}) scale({s:.5f}) translate({-BOX[0]} {-BOX[1]})">{body}</g>'
+
+
+def mark_width(h):
+    return h * BOX[2] / BOX[3]
+
+
+def wordmark(text='All My Days', wght=600, tracking=-0.01):
+    """Outlined wordmark: (path d in font units with y down, width, cap height)."""
+    font = TTFont(FONT)
+    inst = instantiateVariableFont(font, {'wght': wght})
+    buf = BytesIO(); inst.save(buf)
+    upm, cap = inst['head'].unitsPerEm, inst['OS/2'].sCapHeight
+    hbf = hb.Font(hb.Face(buf.getvalue()))
+    b = hb.Buffer(); b.add_str(text); b.guess_segment_properties()
+    hb.shape(hbf, b, {})
+    glyphs, order = inst.getGlyphSet(), inst.getGlyphOrder()
+    pen = SVGPathPen(glyphs)
+    x = 0
+    for info, pos in zip(b.glyph_infos, b.glyph_positions):
+        glyphs[order[info.codepoint]].draw(TransformPen(pen, (1, 0, 0, -1, x + pos.x_offset, -pos.y_offset)))
+        x += pos.x_advance + tracking * upm
+    return pen.getCommands(), x - tracking * upm, cap
+
+
+def lockup(dark=False, stacked=False):
+    d, w, cap = wordmark()
+    ink = PAPER if dark else INK
+    H = BOX[3]
+    if stacked:
+        ch = 0.28 * H; s = ch / cap; ww = w * s
+        width = max(mark_width(H), ww); gap = 0.22 * H
+        mx = (width - mark_width(H)) / 2
+        word = f'<path fill="{ink}" transform="translate({(width - ww) / 2:.2f} {H + gap + ch:.2f}) scale({s:.5f})" d="{d}"/>'
+        return width, H + gap + ch * 1.32, place(colour_body(), mx, 0, H) + word
+    ch = 0.46 * H; s = ch / cap; gap = 0.26 * H
+    x0 = mark_width(H) + gap
+    base = H / 2 + ch / 2  # cap-height centre on the mark's centre
+    word = f'<path fill="{ink}" transform="translate({x0:.2f} {base:.2f}) scale({s:.5f})" d="{d}"/>'
+    return x0 + w * s, H, place(colour_body(), 0, 0, H) + word
+
+
+def write(name, body, vb, title, size=None):
+    w, h = vb[2], vb[3]
+    attrs = f'width="{size}" height="{size}"' if size else f'width="{w:.0f}" height="{h:.0f}"'
+    (OUT / f'{name}.svg').write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(f"{v:g}" for v in vb)}" {attrs}><title>{title}</title>{body}</svg>\n')
+
+
+def tile(bg, body, size=1024, mark_h=0.60):
+    h = size * mark_h
+    return (f'<rect width="{size}" height="{size}" fill="{bg}"/>' if bg else '') + place(body, (size - mark_width(h)) / 2, (size - h) / 2, h)
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    vb = (BOX[0], BOX[1], BOX[2], BOX[3])
+    write('mark', colour_body(), vb, 'All My Days mark')
+    write('mark-mono', mono_body(fill='#000'), vb, 'All My Days mark, one colour')
+    write('mark-small', colour_body(SMALL), vb, 'All My Days mark, small-size cut')
+    write('mark-small-mono', mono_body(SMALL, '#000'), vb, 'All My Days mark, small-size cut, one colour')
+    d, w, cap = wordmark()
+    write('wordmark', f'<path fill="{INK}" transform="translate(0 {cap:.0f})" d="{d}"/>', (0, 0, w, cap * 1.32), 'All My Days wordmark')
+    for stacked in (False, True):
+        for dark in (False, True):
+            lw, lh, body = lockup(dark, stacked)
+            name = f'lockup-{"stacked" if stacked else "horizontal"}{"-dark" if dark else ""}'
+            write(name, body, (0, 0, lw, lh), f'All My Days lockup')
+    write('icon-ios', tile(PAPER, colour_body()), (0, 0, 1024, 1024), 'iOS app icon', 1024)
+    write('icon-ios-dark', tile(NIGHT, colour_body()), (0, 0, 1024, 1024), 'iOS app icon, dark', 1024)
+    write('icon-ios-tinted', tile('#000', mono_body(fill='#fff')), (0, 0, 1024, 1024), 'iOS app icon, tinted (greyscale source)', 1024)
+    # Adaptive icon: 108dp canvas; the mark's diagonal stays inside the 66dp safe circle.
+    write('android-foreground', tile(None, colour_body(), 108, 0.48), (0, 0, 108, 108), 'Android adaptive foreground', 432)
+    write('android-monochrome', tile(None, mono_body(fill='#000'), 108, 0.48), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
+    write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84), (0, 0, 24, 24), 'Android notification icon', 96)
+    write('splash', tile(None, colour_body(), 288, 0.52), (0, 0, 288, 288), 'Splash icon', 288)
+    print('wrote', ', '.join(sorted(p.stem for p in OUT.glob('*.svg'))))
+
+
+if __name__ == '__main__':
+    main()

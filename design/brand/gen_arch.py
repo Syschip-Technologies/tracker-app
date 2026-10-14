@@ -46,42 +46,61 @@ def arch():
     return Polygon(top + brq + blq)
 
 
-def gap(stem):
+def gap(stem, width=GAP):
     left = [(30, 127.8)] + cubic((L, 126.3), (84.8, 124.6), (110.2, 133.6), (JX, JY))
     right = [(256 - x, y) for x, y in left]
-    return MultiLineString([left, right, stem]).buffer(GAP / 2, 32)
+    return MultiLineString([left, right, stem]).buffer(width / 2, 32)
 
 
-def path_d(poly):
-    rings = [poly.exterior] + list(poly.interiors)
+def path_d(geom):
+    polys = getattr(geom, 'geoms', [geom])
+    rings = [r for poly in polys for r in [poly.exterior, *poly.interiors]]
     return ' '.join('M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in r.simplify(0.04).coords[:-1]) + 'Z' for r in rings)
 
 
+def pieces(stem, sun_c, sun_r, gap_w=GAP):
+    """Sky (sun not yet removed), sun disc, left and right lower shapes."""
+    parts = arch().difference(gap(stem, gap_w))
+    ordered = sorted(parts.geoms, key=lambda g: g.centroid.y)
+    rest = sorted(ordered[1:], key=lambda g: g.centroid.x)
+    return ordered[0], Point(*sun_c).buffer(sun_r, 64), rest[0], rest[1]
+
+
+def svg(title, body, vb='0 0 256 256', size=256):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}" width="{size}" height="{size}"><title>{title}</title>{body}</svg>\n'
+
+
 def build(name, title, stem, pal, one_tone=False):
-    sun = Point(*sun_at[name]).buffer(sun_at[name][2], 64)
-    parts = arch().difference(gap(stem))
-    pieces = sorted(parts.geoms, key=lambda g: g.centroid.y)
-    sky, rest = pieces[0], sorted(pieces[1:], key=lambda g: g.centroid.x)
-    sky = sky.difference(sun)
-    fills = [(pal['sky'], sky), (pal['sun'], sun), (pal.get('page', pal['near']) if one_tone else pal['near'], rest[0]), (pal.get('page', pal['near']) if one_tone else pal['far'], rest[1])]
+    sky, sun, left, right = pieces(stem, sun_at[name][:2], sun_at[name][2])
+    page = pal.get('page', pal['near'])
+    fills = [(pal['sky'], sky.difference(sun)), (pal['sun'], sun), (page if one_tone else pal['near'], left), (page if one_tone else pal['far'], right)]
     body = ''.join(f'<path fill="{c}" d="{path_d(g)}"/>' for c, g in fills)
-    (OUT / name).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>{title}</title>{body}</svg>\n')
+    (OUT / name).write_text(svg(title, body))
 
 
 # E: the left hill's edge flows into a path that curves right between the hills.
 STEM_E = cubic((JX, JY), (145, 172), (156.9, 196.4), (161.7, 228.6)) + [(163.2, 245)]
 # F: a straight spine between two open pages.
 STEM_F = [(JX, JY), (JX, 245)]
-NAMES = {'calm': ('n-current-recolour-v2.svg', 'o-journal-window-v6.svg'),
-         'aqua': ('n-current-aqua-v1.svg', None),
-         'dusk': ('n-current-dusk-v1.svg', 'o-journal-window-dusk-v1.svg'),
-         'evergreen': ('n-current-evergreen-v1.svg', 'o-journal-window-evergreen-v1.svg')}
-sun_at = {}
-for pal_name, pal in PALETTES.items():
-    e, f = NAMES[pal_name]
-    sun_at[e] = (128, 82.7, 22.7)
-    sun_at[f] = (128, 82, 24)
-    build(e, f'Current ({pal_name})', STEM_E, pal)
-    if f:
-        build(f, f'Journal window ({pal_name})', STEM_F, pal, one_tone=True)
-    print(e, f)
+if __name__ == '__main__':
+    NAMES = {'calm': ('n-current-recolour-v2.svg', 'o-journal-window-v6.svg'),
+             'aqua': ('n-current-aqua-v1.svg', None),
+             'dusk': ('n-current-dusk-v1.svg', 'o-journal-window-dusk-v1.svg'),
+             'evergreen': ('n-current-evergreen-v1.svg', 'o-journal-window-evergreen-v1.svg')}
+    sun_at = {}
+    for pal_name, pal in PALETTES.items():
+        e, f = NAMES[pal_name]
+        sun_at[e] = (128, 82.7, 22.7)
+        sun_at[f] = (128, 82, 24)
+        build(e, f'Current ({pal_name})', STEM_E, pal)
+        if f:
+            build(f, f'Journal window ({pal_name})', STEM_F, pal, one_tone=True)
+        print(e, f)
+    # Final options (2026-10-14): calm sky and sun, both lower shapes in one light tone.
+    for name, title, stem, sun, tone in (
+            ('n-current-light-both-v1.svg', 'Current, periwinkle hills', STEM_E, (128, 82.7, 22.7), '#8DAEFF'),
+            ('n-current-aqua-both-v1.svg', 'Current, aqua hills', STEM_E, (128, 82.7, 22.7), '#66BCCB'),
+            ('o-journal-window-aqua-v1.svg', 'Journal window, aqua pages', STEM_F, (128, 82, 24), '#66BCCB')):
+        sun_at[name] = sun
+        build(name, title, stem, dict(PALETTES['calm'], page=tone), one_tone=True)
+        print(name)

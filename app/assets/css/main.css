@@ -643,7 +643,18 @@ html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-ba
   padding-bottom: var(--native-safe-area-bottom);
 }
 
+/* The raised Today mark breaks the bar's top border: the line stops 6px either side of the
+   30px-wide glyph (42px tall, 5:7), so the mark reads as cut into the bar, not laid over it. */
 .mobile-bottom-tabs {
+  --mobile-tab-primary-cut: 21px;
+  border-top-color: transparent;
+  background-image: linear-gradient(to right,
+    var(--mobile-surface-boundary) calc(50% - var(--mobile-tab-primary-cut)),
+    transparent 0 calc(50% + var(--mobile-tab-primary-cut)),
+    var(--mobile-surface-boundary) 0);
+  background-origin: border-box;
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
   min-height: calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   padding-bottom: calc(var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   -webkit-tap-highlight-color: transparent;
@@ -756,7 +767,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   height: 44px;
   display: grid;
   place-items: center;
-  color: color-mix(in srgb, var(--ui-primary) 14%, var(--mobile-ledger-card));
+  color: var(--mobile-tab-inactive);
   transform-origin: 50% 70%;
   transition: transform 160ms cubic-bezier(.2, .8, .2, 1), color 120ms ease-out;
 }
@@ -764,7 +775,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-tab-primary-glyph {
   width: auto;
   height: 42px;
-  aspect-ratio: 6 / 7;
+  aspect-ratio: 5 / 7;
 }
 
 .mobile-tab-button-primary {
@@ -780,10 +791,6 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-tab-button-active .mobile-tab-primary-icon {
   color: var(--ui-primary);
-}
-
-.dark .mobile-tab-button-primary:not(.mobile-tab-button-active) .mobile-tab-primary-icon {
-  color: color-mix(in srgb, var(--ui-primary) 30%, var(--mobile-ledger-card));
 }
 
 .mobile-scroll-surface {
