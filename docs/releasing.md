@@ -56,11 +56,11 @@ identified in review, including tests not included in these critical suites.
    server credentials belong in Worker secrets. Do not load local `.env` for a
    release build. The wrappers use an empty dotenv file, reviewed Wrangler vars,
    an environment allowlist and the committed revision for release identification.
-   Public inputs not owned by Wrangler vars (Supabase URL/key, Sentry DSN, PostHog,
-   RevenueCat public keys, analytics maps; see `buildSuppliedInputs` in
+   Public inputs not owned by Wrangler vars (the Supabase URL/key and any
+   `NUXT_PUBLIC_*` set in the build settings; see `isBuildSuppliedInput` in
    `scripts/lib/release.mjs`) are accepted only when `RELEASE_BUILD_ENVIRONMENT`
    equals the build target (`production` or `preview`); set it per Workers Builds
-   environment. Any other `NUXT_PUBLIC_*` in the build environment blocks the build.
+   environment.
 5. Before first public launch, finish the full security/privacy audit, a full-history
    secret scan, preview journeys/capacity check, provider controls, and recovery
    rehearsal below. Store the baseline evidence privately and reference it in reviews.

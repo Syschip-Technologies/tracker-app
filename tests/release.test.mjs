@@ -26,7 +26,8 @@ test('release builds refuse unconfirmed or unrecognized public build inputs', ()
   const config = { vars: { NUXT_PUBLIC_APP_ENV: 'production', NUXT_PUBLIC_WEB_ORIGIN: 'https://allmydays.co' } };
   assert.throws(() => buildEnvironment({ NUXT_PUBLIC_POSTHOG_KEY: 'phc_preview' }, config, 'abc', 'production'), /RELEASE_BUILD_ENVIRONMENT/);
   assert.throws(() => buildEnvironment({ NUXT_PUBLIC_POSTHOG_KEY: 'k', RELEASE_BUILD_ENVIRONMENT: 'preview' }, config, 'abc', 'production'), /RELEASE_BUILD_ENVIRONMENT/);
-  assert.throws(() => buildEnvironment({ NUXT_PUBLIC_STALE_FLAG: '1' }, config, 'abc', 'production'), /Unrecognized/);
+  assert.throws(() => buildEnvironment({ NUXT_PUBLIC_STALE_FLAG: '1' }, config, 'abc', 'production'), /RELEASE_BUILD_ENVIRONMENT/);
+  assert.equal(buildEnvironment({ NUXT_PUBLIC_NEW_FLAG: '1', RELEASE_BUILD_ENVIRONMENT: 'production' }, config, 'abc', 'production').NUXT_PUBLIC_NEW_FLAG, '1');
   const env = buildEnvironment({ NUXT_PUBLIC_POSTHOG_KEY: 'k', RELEASE_BUILD_ENVIRONMENT: 'production', NUXT_PUBLIC_APP_ENV: 'development' }, config, 'abc', 'production');
   assert.equal(env.NUXT_PUBLIC_POSTHOG_KEY, 'k');
   assert.equal(env.NUXT_PUBLIC_APP_ENV, 'production');
