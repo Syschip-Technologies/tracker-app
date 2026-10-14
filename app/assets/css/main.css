@@ -779,7 +779,9 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-tab-button-primary {
-  --mobile-tab-primary-top: -9px;
+  /* The 42px glyph sits 1px into its 44px box; its sun hole starts 31/201.6 of the way down.
+     This puts the top of the hole exactly on the underside of the bar's 1px top border. */
+  --mobile-tab-primary-top: calc(-1px - 42px * 31 / 201.6);
   justify-content: flex-start;
   gap: 0;
 }

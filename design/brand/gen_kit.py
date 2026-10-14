@@ -6,7 +6,7 @@ Writes design/brand/final/*.svg. Geometry comes from gen_arch.py; the wordmark i
 (design/brand/fonts, SIL OFL 1.1) shaped with HarfBuzz and outlined, so no font ships with the logo.
 
 Outputs
-  mark, mark-mono, mark-small, mark-small-mono  the symbol (small = 16-32px cut: wider gaps, bigger sun)
+  mark, mark-mono, mark-small, mark-small-mono  the symbol (small = 16-32px cut: wider gaps); mono = sun as a hole
   wordmark, lockup-horizontal(-dark), lockup-stacked(-dark)
   icon-ios, icon-ios-dark, icon-ios-tinted       1024 tiles
   android-foreground, android-monochrome          adaptive layers (108dp canvas; background is plain white)
@@ -37,8 +37,8 @@ SKY, PAGE, SUN = '#155DFC', '#66BCCB', '#FFC247'  # F4: aqua pages (owner, 2026-
 INK, PAPER, NIGHT = '#0F172B', '#FFFFFF', '#0F172B'  # wordmark ink = slate-900; dark tiles use the same
 BOX = (56, 27, 144, 201.6)  # tight bounds of the mark in the 256 design canvas
 
-REGULAR = dict(sun=(128, 82, 24), gap=9, ring=9)
-SMALL = dict(sun=(128, 84, 28), gap=14, ring=12)
+REGULAR = dict(sun=(128, 82, 24), gap=9)
+SMALL = dict(sun=(128, 82, 24), gap=14)  # wider gaps only; the sun keeps its proportion
 
 
 def shapes(cut):
@@ -54,7 +54,8 @@ def colour_body(cut=REGULAR):
 
 def mono_shape(cut=REGULAR):
     sky, sun, left, right = shapes(cut)
-    return unary_union([sky.difference(sun.buffer(cut['ring'], 64)), sun, left, right])
+    # One colour: the sun is an empty hole, so whatever sits behind the mark shows through it.
+    return unary_union([sky.difference(sun), left, right])
 
 
 def mono_body(cut=REGULAR, fill='currentColor'):

@@ -16,7 +16,6 @@ ROOT = HERE.parents[1]
 FINAL = HERE / 'final'
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / '_ops/artifacts/t0043/approval.html'
 WEB = ROOT / '_ops/artifacts/t0043/web'  # rasters rendered from final/web (see gen_kit.py)
-TAGLINE = 'Build a joyful daily record in under 20 seconds'
 LUCIDE = json.loads(next(ROOT.glob('node_modules/.pnpm/@iconify-json+lucide@*/node_modules/@iconify-json/lucide/icons.json')).read_text())
 
 
@@ -68,30 +67,64 @@ def contrast_table():
     return f'<table class="ct"><tr><th></th>{head}</tr>{body}</table>'
 
 
+# Wordmark candidates for the live switcher: (family, weights, default weight, note). Live text only;
+# the chosen font gets outlined into the masters by gen_kit.py.
+FONTS = [
+    ('Nunito', (600, 700, 800), 700, 'recommended: soft rounded ends'),
+    ('Nunito Sans', (600, 700, 800), 700, 'round shapes, crisp ends'),
+    ('Readex Pro', (400, 500, 600), 500, 'soft modern geometric'),
+    ('Varela Round', (400,), 400, 'rounded, lighter'),
+    ('M PLUS Rounded 1c', (500, 700, 800), 700, 'rounded, compact'),
+    ('Quicksand', (600, 700), 700, 'roundest'),
+    ('Mulish', (600, 700, 800), 700, ''),
+    ('Poppins', (500, 600), 500, ''),
+    ('Lexend', (400, 500, 600), 500, ''),
+    ('Figtree', (500, 600, 700), 600, 'previous pick'),
+    ('Outfit', (500, 600, 700), 600, 'original'),
+]
+# Astra consult (2026-10-14): ranked tagline candidates; the descriptor says what the app is on acquisition surfaces.
+TAGLINES = ['Keep your days. See your story.', 'Your whole life, coming into view.', 'The everyday belongs in your story.']
+DESCRIPTOR = 'A daily journal and a timeline of your life.'
+
+
+def lockup(h, kind='', dark=False):
+    return (f'<span class="lockup {kind} {"dark" if dark else ""}" style="--h:{h}px">{art("mark", "m")}'
+            f'<span class="wm">All My Days</span></span>')
+
+
+def switcher():
+    fonts = ''.join(f'<button type="button" data-font="{f}" data-weights="{",".join(map(str, w))}" data-default="{d}" title="{n}">'
+                    f'{f}{"<em>" + n + "</em>" if n else ""}</button>' for f, w, d, n in FONTS)
+    tags = ''.join(f'<button type="button" data-tagline="{i}">{t}</button>' for i, t in enumerate(TAGLINES))
+    return (f'<div class="switch"><div><b>Wordmark font</b><div class="chips fonts">{fonts}</div></div>'
+            f'<div><b>Weight</b><div class="chips weights"></div><b>Spacing</b><input type="range" min="-30" max="30" step="5" value="0" class="track"><span class="tv"></span></div>'
+            f'<div class="tags-row"><b>Tagline</b><div class="chips tags">{tags}</div></div></div>')
+
+
 def build():
-    hz, hzd, st, std = (art(n, 'lk') for n in ('lockup-horizontal', 'lockup-horizontal-dark', 'lockup-stacked', 'lockup-stacked-dark'))
-    sizes = ''.join(f'<div class="ms"><div style="height:{h}px">{art("lockup-horizontal", "fit")}</div><small>{h}px mark</small></div>' for h in (40, 28, 20, 16))
-
-    s1 = section(1, 'Lockups: logo and name', 'Figtree 600 wordmark (outlined, so no font ships with the logo; SIL Open Font License). '
-                 'Horizontal: name cap height 46% of the mark, gap 26%. Stacked: cap height 28%. Ink is slate-900 on light, white on dark. '
+    sizes = ''.join(f'<div class="ms">{lockup(h)}<small>{h}px mark</small></div>' for h in (40, 28, 20, 16))
+    s1 = section(1, 'Lockups: logo and name', 'Pick the wordmark font with the switcher at the top (live text here; your pick gets outlined into the masters). '
+                 'Proportions are approved: horizontal name cap height 46% of the mark, gap 26%; stacked cap height 28%. Ink is slate-900 on light, white on dark. '
                  'Clear space on every side = the sun&rsquo;s diameter. Smallest horizontal lockup: 16px mark.',
-                 f'''<div class="row"><div class="tile w">{hz}</div><div class="tile p">{hz}</div><div class="tile d">{hzd}</div></div>
-<div class="row"><div class="tile w tall">{st}</div><div class="tile d tall">{std}</div>
-<div class="tile w clear"><div class="cs">{hz}</div><small>Clear space: one sun diameter</small></div></div>
-<div class="row sizes">{sizes}</div>''')
+                 f'<div class="row"><div class="tile w">{lockup(64)}</div><div class="tile p">{lockup(64)}</div><div class="tile d">{lockup(64, dark=True)}</div></div>'
+                 f'<div class="row"><div class="tile w tall">{lockup(110, "stacked")}</div><div class="tile d tall">{lockup(110, "stacked", True)}</div>'
+                 f'<div class="tile w clear"><div class="cs">{lockup(64)}</div><small>Clear space: one sun diameter</small></div></div>'
+                 f'<div class="row sizes">{sizes}</div>')
 
+    smalls = ''.join(f'<span style="height:{h}px">{art("mark-small-mono", "mk")}</span>' for h in (32, 24, 16))
     mono = (f'<div class="row"><div class="tile w sq">{art("mark-mono", "mk")}</div>'
             f'<div class="tile n sq">{art("mark-mono", "mk white")}</div>'
             f'<div class="tile w sq">{art("mark-mono", "mk blue")}</div>'
-            f'<div class="tile w sq smalls">{"".join(f"<span style=height:{h}px>{art(n, a)}</span>" for h, n, a in ((24, "mark-mono", "mk"), (16, "mark-small-mono", "mk")))}</div></div>')
+            f'<div class="tile p sq smalls">{smalls}</div></div>')
     tabs = f'<div class="tabs">{tabbar(False, False)}{tabbar(False, True)}{tabbar(True, False)}{tabbar(True, True)}</div>'
     notif = (f'<div class="row"><div class="status"><span class="time">9:41</span><span class="ni">{art("notification", "nf")}</span></div>'
              f'<div class="shade"><span class="nc">{art("notification", "nf")}</span><div><b>All My Days</b><br>Time for your evening check-in</div></div>'
              f'<div class="themed">{art("android-monochrome", "am")}</div></div>')
-    s2 = section(2, 'One-colour versions', 'One solid shape with the gaps cut out and the sun as a solid disc inside a ring, so it never reads as a hole or a face. '
-                 'Used for the Today tab, the Android notification icon (white), Android themed icons and iOS tinted icons. '
-                 'Today tab: the bar&rsquo;s top line stops 6px either side of the mark; inactive uses the same grey as the other tabs (it was a 14% blue tint at 1.2:1, nearly invisible).',
-                 mono + '<h3>Today tab (exact app component) · light inactive, light active, dark inactive, dark active</h3>' + tabs +
+    s2 = section(2, 'One-colour versions', 'One solid shape with the gaps cut out and the sun as an empty hole, so the background shows through. '
+                 'Small sizes keep the same hole proportion. Used for the Today tab, the Android notification icon (white), Android themed icons and iOS tinted icons. '
+                 'Today tab: the top of the sun hole sits exactly on the underside of the bar&rsquo;s top border, so the hole lies fully inside the bar; '
+                 'the line stops 6px either side of the mark; inactive uses the same grey as the other tabs.',
+                 mono + '<h3>Today tab (exact app component and position) · light inactive, light active, dark inactive, dark active</h3>' + tabs +
                  '<h3>Android status bar, notification and themed icon</h3>' + notif)
 
     ios = ''.join(f'<figure><div class="ios {c}">{art(n, "ic")}</div><figcaption>{t}</figcaption></figure>'
@@ -100,50 +133,77 @@ def build():
                     for c, t in (('circle', 'Android circle'), ('squircle', 'Android squircle'), ('circle safe', '66dp safe zone')))
     home = ''.join(f'<div class="app"><div class="ai {c}">{x}</div><span>{n}</span></div>' for c, x, n in
                    (('g1', '', 'Calendar'), ('', art('icon-ios', 'ic'), 'All My Days'), ('g2', '', 'Photos'), ('g3', '', 'Notes')))
-    splash = (f'<div class="splash">{art("splash", "sp")}</div><div class="splash dk">{art("splash", "sp")}</div>')
-    s3 = section(3, 'App icons and splash', 'White tile with the full-colour mark at 60% of the height (a blue tile would swallow the blue arch). '
-                 'iOS dark icon on slate-900; iOS tinted from the one-colour mark. Android adaptive: white background, mark inside the 66dp safe circle, plus a monochrome layer. '
-                 'Splash: the same mark centred on white (light) or slate-900 (dark).',
+    splash = f'<div class="splash">{art("splash", "sp")}</div><div class="splash dk">{art("splash", "sp")}</div>'
+    s3 = section(3, 'App icons and splash', 'Approved. White tile with the full-colour mark; iOS dark and tinted; Android adaptive inside the 66dp safe circle; splash on white or slate-900.',
                  f'<div class="row icons">{ios}{droid}</div><h3>Home screen and splash</h3><div class="row"><div class="home">{home}</div>{splash}</div>')
 
-    reg16 = WEB / 'r16.png'
     zoom = ''.join(f'<figure><img class="px" src="{png(p)}" width="64" height="64"><figcaption>{t}</figcaption></figure>'
-                   for p, t in ((reg16, 'regular at 16px'), (WEB / 'f16.png', 'small cut at 16px'), (WEB / 'f32.png', 'small cut at 32px')) if p.exists())
+                   for p, t in ((WEB / 'r16.png', 'regular at 16px'), (WEB / 'f16.png', 'small cut at 16px'), (WEB / 'f32.png', 'small cut at 32px')) if p.exists())
     ladder = ''.join(f'<span style="height:{h}px">{art(n, "mk")}</span>' for n in ('mark', 'mark-small') for h in (32, 24, 16))
-    tabs_b = ''.join(f'<div class="browser {m}"><div class="btab"><img src="{png(WEB / "f32.png")}" width="16" height="16">All My Days</div><div class="btab dim"><span class="blank"></span>Inbox</div></div>' for m in ('', 'dk'))
-    s4 = section(4, 'Small-size cut', 'Below 32px the mark switches to a cut with wider gaps (14 instead of 9) and a bigger sun (28 instead of 24), so it does not blur into a blob. '
+    tabs_b = ''.join(f'<div class="browser {m}"><div class="btab"><img src="{png(WEB / "f32.png")}" width="16" height="16">All My Days</div>'
+                     f'<div class="btab dim"><span class="blank"></span>Inbox</div></div>' for m in ('', 'dk'))
+    s4 = section(4, 'Small-size cut', 'Below 32px the mark switches to a cut with wider gaps (14 instead of 9) and the same sun proportion as the regular mark. '
                  'Used for the favicon (16, 32) and the notification icon; the regular mark from 48px up.',
                  f'<div class="row"><div class="tile w ladder">{ladder}<small>regular 32/24/16 · small cut 32/24/16</small></div>'
                  f'<div class="tile d ladder">{ladder}</div></div><div class="row">{zoom}</div><div class="row">{tabs_b}</div>')
 
-    og = f'<div class="og"><div class="ogl">{hz}</div><p>{TAGLINE}</p></div>'
-    mail = ''.join(f'''<div class="mail {m}"><div class="card"><div class="mh">{hzd if m else hz}</div><hr>
-<h4>Your sign-in code</h4><div class="code">482 913</div><p>Enter this code in the app, or use the button below.</p><span class="btn">Confirm email</span></div></div>''' for m in ('', 'dk'))
-    play = f'<div class="play"><div class="pl">{hz}</div><p>{TAGLINE}</p></div>'
-    s5 = section(5, 'Applied layouts', 'Social share image 1200&times;630 (shown at half size), email header on a 520px card (light and dark mail clients), and the Google Play feature graphic 1024&times;500 (half size). '
-                 'All use the horizontal lockup on a pale sky tint, never on the brand blue, which would hide the arch.',
-                 f'<div class="row">{og}{play}</div><div class="row">{mail}</div>')
+    mail = ''.join(f'<div class="mail {m}"><div class="card"><div class="mh">{lockup(28, "roomy", bool(m))}</div><hr>'
+                   f'<h4>Your sign-in code</h4><div class="code">482 913</div><p>Enter this code in the app, or use the button below.</p>'
+                   f'<span class="btn">Confirm email</span></div></div>' for m in ('', 'dk'))
+    s5 = section(5, 'Applied layouts', 'Social share image 1200&times;630 (half size), email header on a 520px card (light and dark mail clients) and the Google Play feature graphic 1024&times;500 (half size). '
+                 'Pick the tagline with the switcher at the top (ranked by Astra; the descriptor under it says what the app is). The email header uses a wider gap between mark and name (42%), because at 28px the standard gap looks cramped.',
+                 f'<div class="row"><div class="og">{lockup(84)}<div class="copy"><p class="tl">{TAGLINES[0]}</p><p class="ds">{DESCRIPTOR}</p></div></div>'
+                 f'<div class="play">{lockup(70)}<div class="copy"><p class="tl">{TAGLINES[0]}</p><p class="ds">{DESCRIPTOR}</p></div></div></div><div class="row">{mail}</div>')
 
     sw = ''.join(f'<div class="sw"><i style="background:{c}"></i><b>{n}</b><span>{c}<br>{r}</span></div>' for n, c, r in (
         ('Sky', '#155DFC', 'app primary (blue-600), so the logo and the active Today tab match'),
         ('Aqua pages', '#66BCCB', 'the journal pages'), ('Sun', '#FFC247', 'today'), ('Ink', '#0F172B', 'wordmark on light (slate-900)')))
-    s6 = section(6, 'Colour and contrast', 'Sky moves from the calm board blue #2F5FE8 to the app primary #155DFC, so the brand and the UI share one blue. '
-                 'On light backgrounds the sky outlines the mark (4.9:1 or more); on dark ones the aqua pages do (6.7:1 or more). '
-                 'Contrast ratios against every app background, all five neutral palettes (amber cells are under 3:1: the sun and pages on light sit inside the sky&rsquo;s outline; the inactive tab colour is the app&rsquo;s existing grey for every inactive tab, always paired with a text label):',
+    s6 = section(6, 'Colour and contrast', 'Approved. On light backgrounds the sky outlines the mark (4.9:1 or more); on dark ones the aqua pages do (6.7:1 or more). '
+                 'Amber cells are under 3:1: the sun and pages on light sit inside the sky&rsquo;s outline; the inactive tab colour is the app&rsquo;s existing grey for every inactive tab, always paired with a text label.',
                  f'<div class="row">{sw}</div>{contrast_table()}')
 
-    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Brand Approval</title>
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-<style>{CSS}</style></head><body><main>
-<h1>All My Days · brand approval</h1>
-<p class="lead">F4, the journal window with aqua pages, in every version that needs a decision. Each section states the default I chose; approve it or tell me what to change. Everything else (icon sets for every density, splash images, store icons, black/white masters) is generated from these.</p>
-{s1}{s2}{s3}{s4}{s5}{s6}
-</main></body></html>'''
+    families = '&'.join('family=' + f.replace(' ', '+') + ':wght@' + ';'.join(map(str, w)) for f, w, _, _ in FONTS)
+    head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>Brand Approval</title><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&{families}&display=swap" rel="stylesheet">'
+            f'<style>{CSS}</style></head>')
+    return (head + f'<body>{switcher()}<main><h1>All My Days · brand approval</h1>'
+            '<p class="lead">F4, the journal window with aqua pages. Open decisions: the wordmark font and the tagline (switchers above), '
+            'the one-colour hole, and the email header gap. Everything else is approved.</p>'
+            f'{s1}{s2}{s3}{s4}{s5}{s6}</main><script>{JS}</script></body></html>')
+
+
+JS = r"""
+const root = document.documentElement, weights = document.querySelector('.weights'), track = document.querySelector('.track'), tv = document.querySelector('.tv');
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+function setWeight(w) {
+  root.style.setProperty('--wm-weight', w); store.set('wm-weight', w);
+  weights.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.w === String(w)));
+}
+function setFont(btn, keepWeight) {
+  document.querySelectorAll('.fonts button').forEach(b => b.classList.toggle('on', b === btn));
+  root.style.setProperty('--wm-font', `"${btn.dataset.font}"`); store.set('wm-font', btn.dataset.font);
+  const ws = btn.dataset.weights.split(',');
+  weights.innerHTML = ws.map(w => `<button type="button" data-w="${w}">${w}</button>`).join('');
+  setWeight(keepWeight && ws.includes(keepWeight) ? keepWeight : btn.dataset.default);
+}
+function setTrack(v) { root.style.setProperty('--wm-track', (v / 1000) + 'em'); tv.textContent = (v / 1000).toFixed(3) + 'em'; store.set('wm-track', v); }
+function setTagline(btn) {
+  document.querySelectorAll('.tags button').forEach(b => b.classList.toggle('on', b === btn));
+  document.querySelectorAll('.tl').forEach(p => { p.textContent = btn.textContent; }); store.set('tagline', btn.dataset.tagline);
+}
+document.querySelector('.fonts').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFont(b); });
+weights.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setWeight(b.dataset.w); });
+document.querySelector('.tags').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTagline(b); });
+track.addEventListener('input', () => setTrack(+track.value));
+const saved = [...document.querySelectorAll('.fonts button')].find(b => b.dataset.font === store.get('wm-font'));
+setFont(saved || document.querySelector('.fonts button'), store.get('wm-weight'));
+track.value = store.get('wm-track') ?? 0; setTrack(+track.value);
+const tagBtns = document.querySelectorAll('.tags button'); setTagline(tagBtns[+store.get('tagline')] || tagBtns[0]);
+"""
 
 
 CSS = '''
-:root { --sky: #155DFC; --ink: #0F172B; --page: #f6f7f9; --text: #172033; --muted: #5b6475; --line: #e6e8ee; --amber: #b45309; }
+:root { --wm-font: "Nunito"; --wm-weight: 700; --wm-track: 0em; --sky: #155DFC; --ink: #0F172B; --page: #f6f7f9; --text: #172033; --muted: #5b6475; --line: #e6e8ee; --amber: #b45309; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 "Source Sans 3", system-ui, sans-serif; }
 main { max-width: 1180px; margin: 0 auto; padding: 40px 16px 80px; }
@@ -168,14 +228,15 @@ h3 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: va
 .phone { --card: #fff; --pg: #f8fafc; --bd: #dfe5ee; --in: oklch(70.4% 0.04 256.788); --on: var(--sky); background: var(--pg); padding-top: 34px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
 .phone.dark { --card: #262626; --pg: #121212; --bd: rgb(255 255 255 / .12); --in: rgb(255 255 255 / .32); --on: oklch(70.7% 0.165 254.624); border-color: #333; }
 .tabbar { position: relative; height: 72px; padding-bottom: 10px; background: var(--card); display: grid; grid-template-columns: repeat(5, 1fr);
+  border-top: 1px solid transparent; background-origin: border-box;
   background-image: linear-gradient(to right, var(--bd) calc(50% - 21px), transparent 0 calc(50% + 21px), var(--bd) 0); background-size: 100% 1px; background-repeat: no-repeat; }
 .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--in); }
 .tab svg { fill: none; stroke: currentColor; } .tab.on { color: var(--on); }
 .lbl { font-size: 9.5px; font-weight: 500; line-height: 1; } .tab.on .lbl, .today .lbl { font-weight: 600; }
 .today { justify-content: flex-start; --app-home-mark-cutout: var(--card); }
-.today .tg { position: absolute; top: -9px; height: 42px; width: 30px; stroke: none; }
+.today .tg { position: absolute; top: calc(-42px * 31 / 201.6); height: 42px; width: 30px; stroke: none; }  /* hole top on the border's underside, as in main.css */
 .today .tg .cut { fill: none; stroke: var(--card); stroke-width: 9; stroke-linejoin: round; }
-.today .lbl { position: absolute; top: 38px; }
+.today .lbl { position: absolute; top: calc(42px - 42px * 31 / 201.6 + 5px); }
 .status { flex: 0 0 300px; height: 40px; background: #111; color: #fff; border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font-weight: 600; }
 .status .nf, .nc .nf { height: 18px; width: 18px; display: block; }
 .shade { flex: 1 1 360px; display: flex; gap: 12px; align-items: center; background: #eef1f6; border-radius: 16px; padding: 12px 14px; font-size: 14px; }
@@ -202,7 +263,7 @@ h3 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: va
 .browser.dk { background: #2a2b2f; } .btab { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 8px 8px 0 0; padding: 8px 14px; font-size: 13px; }
 .browser.dk .btab { background: #3c3d42; color: #eee; } .btab.dim { background: transparent; color: #667; } .blank { width: 16px; height: 16px; border-radius: 3px; background: #b8bec8; }
 .og { flex: 0 0 600px; height: 315px; border-radius: 10px; background: linear-gradient(180deg, #f3f7ff, #e6efff); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; border: 1px solid var(--line); }
-.og .lk { height: 84px; } .og p, .play p { margin: 0; color: #334155; font-size: 18px; }
+.copy { text-align: center; } .copy p { margin: 0; } .tl { color: var(--ink); font: 600 22px/1.25 var(--wm-font), sans-serif; } .ds { color: #475569; font-size: 15px; margin-top: 6px !important; }
 .play { flex: 0 0 512px; height: 250px; border-radius: 10px; background: linear-gradient(135deg, #eef4ff, #e3f4f6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; border: 1px solid var(--line); }
 .play .lk { height: 70px; }
 .mail { flex: 1 1 420px; background: #f1f5f9; padding: 24px; border-radius: 12px; } .mail.dk { background: #0b0b0c; }
@@ -214,6 +275,22 @@ h3 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: va
 .sw i { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); } .sw b { color: var(--text); font-size: 14px; }
 .ct { border-collapse: collapse; font-size: 13px; width: 100%; } .ct th, .ct td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
 .ct tr > th:first-child { text-align: left; font-weight: 600; } .ct td.lo { color: var(--amber); }
+.switch { position: sticky; top: 0; z-index: 5; background: rgb(255 255 255 / .96); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: flex-start; }
+.switch b { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-right: 8px; }
+.switch > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .tags-row { flex-basis: 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font: 500 13px/1 "Source Sans 3", sans-serif; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 12px; cursor: pointer; color: var(--text); }
+.chips button em { font-style: normal; color: var(--muted); margin-left: 6px; font-size: 12px; }
+.chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; } .chips button.on em { color: #cbd5e1; }
+.track { width: 120px; } .tv { font-size: 12px; color: var(--muted); }
+.lockup { display: inline-flex; align-items: center; gap: calc(var(--h) * .26); }
+.lockup .m { height: var(--h); width: auto; display: block; flex: none; }
+.wm { font-family: var(--wm-font), sans-serif; font-weight: var(--wm-weight); letter-spacing: var(--wm-track); color: var(--ink);
+  font-size: calc(var(--h) * .46 / .7); font-size-adjust: cap-height .7; line-height: 1; text-box: trim-both cap alphabetic; white-space: nowrap; }
+.lockup.dark .wm { color: #fff; }
+.lockup.stacked { flex-direction: column; gap: calc(var(--h) * .22); } .lockup.stacked .wm { font-size: calc(var(--h) * .28 / .7); }
+.lockup.roomy { gap: calc(var(--h) * .42); }
+.ms .lockup { display: flex; }
 @media (max-width: 700px) { .tabs { grid-template-columns: 1fr; } .og, .play { flex: 1 1 100%; height: auto; padding: 24px 12px; } }
 '''
 
