@@ -73,6 +73,17 @@ test('signup and recovery emails link through Supabase verify with the original 
   assert.equal(reset.searchParams.get('type'), 'recovery');
 });
 
+test('signup confirmation leads with the code; the link is the alternative', () => {
+  const [signup] = buildHookEmails(payload('signup'), config);
+  const html = signup!.html;
+  assert.match(html, /font-size:30px[^>]*>123456</, 'code renders in the large code block');
+  assert.ok(html.indexOf('123456') < html.indexOf('href='), 'code appears before the button');
+  const lines = signup!.text.split('\n');
+  const codeLine = lines.indexOf('123456');
+  assert.ok(codeLine >= 0, 'code sits on its own line in the text part');
+  assert.ok(codeLine < lines.findIndex(line => line.includes('hash-a')), 'code comes before the link');
+});
+
 test('one-time codes carry no sign-in link', () => {
   for (const action of ['magiclink', 'email', 'reauthentication']) {
     const [message] = buildHookEmails(payload(action), config);

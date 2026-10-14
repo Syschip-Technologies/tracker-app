@@ -16,7 +16,8 @@ _As of 2026-10-14._
   - `Logo.vue` shows the new mark;
   - `AppHomeMark` is the one-colour Today glyph, with the sun hole aligned to the tab bar's border, the line cut and the shared inactive grey;
   - web favicons and icons are regenerated (`?v=3`).
-- **Next:** Phase 0, then Phase 2 (reproducible platform assets) and Phase 3 (web, export and email). Phase 4 (native) feeds T0039. Landing page, store listings, checkout branding and the social kit are in [T0044](T0044__brand-marketing-surfaces.md).
+- **Phase 0 done (2026-10-14):** the signup email is code-first (A1, tested). Email change stays link-first: there is no in-app code entry for it.
+- **Next:** Phase 2 (reproducible platform assets) and Phase 3 (web, export and email). Phase 4 (native) feeds T0039. Landing page, store listings, checkout branding and the social kit are in [T0044](T0044__brand-marketing-surfaces.md).
 - **Risks:**
   - email dark-mode rendering and native icon caching are unverified until the checks in A9 and A12;
   - the outlined masters are polygons (dense nodes); fitting curves to them is optional polish.
@@ -86,10 +87,8 @@ _As of 2026-10-14._
 ### Acceptance criteria
 
 **Phase 0 — signup code prominence (independent)**
-- [ ] A1: `confirmSignup` and `confirmEmailChange` show the code in the large code block, at the same weight as the button.
-  - The copy leads with "Enter this code in the app".
-  - The code is selectable text.
-  - In the plain-text part, the code is on its own line, before the link.
+- [x] A1: `confirmSignup` leads with "Enter this code in the app" and shows the code in the large code block, followed by "Or confirm with one tap:" and the button. The code is selectable text; in the plain-text part it is on its own line, before the link.
+  - `confirmEmailChange` deliberately keeps the button first. There is no in-app email change or code entry (K11), so "enter this code in the app" would mislead; its copy is revisited with the email design pass (A9).
 
 **Phase 1 — design (done 2026-10-14)**
 - [x] A2: Masters, lockups, one-colour and small cuts, icon and splash compositions, the social image, the email header and the contrast check are approved. Evidence: `design/brand/final/`, `design/brand/export/`, the approval board.
@@ -145,7 +144,7 @@ _As of 2026-10-14._
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1 | Extend `tests/email.test.ts`: the code block is present, and the text part has the code before the link | Pending |
+| A1 | Extend `tests/email.test.ts`: the code block is present, and the text part has the code before the link | Passed 2026-10-14: new test `signup confirmation leads with the code…`; `pnpm -s test:email` 11/11 |
 | A2 | Approval board and owner sign-off, 2026-10-14 | Passed |
 | A3–A6 | Run the generator twice: no diff. Inspect each output's size, opacity and alpha against the table | Pending |
 | A7, A8, A10 | Visual mode: Playwright screenshots of the header, auth shell and splash (web and mobile), the Today tab (all four states) and a story-card export, in light and dark → `_ops/artifacts/t0043/after/`. Plus a meta-tag check | Pending |

@@ -20,6 +20,8 @@ interface LayoutParts {
   heading: string;
   paragraphs: string[];
   action?: { label: string; url: string };
+  /** Shown before the button when the email also carries a code; the code always comes first. */
+  actionIntro?: string;
   code?: string;
   footnote?: string;
 }
@@ -39,14 +41,15 @@ function layout(parts: LayoutParts): Pick<RenderedEmail, 'html' | 'text'> {
 <tr><td>
 <p style="margin:0 0 24px;font-size:13px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#64748b">${APP_NAME}</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#0f172a">${escapeHtml(parts.heading)}</h1>
-${parts.paragraphs.map(p).join('\n')}${button}${code}${footnote}
+${parts.paragraphs.map(p).join('\n')}${code}${parts.actionIntro ? p(parts.actionIntro) : ''}${button}${footnote}
 </td></tr></table></td></tr></table></body></html>`;
   const text = [
     parts.heading,
     '',
     ...parts.paragraphs.flatMap(paragraph => [paragraph, '']),
-    ...(parts.action ? [`${parts.action.label}: ${parts.action.url}`, ''] : []),
     ...(parts.code ? [parts.code, ''] : []),
+    ...(parts.actionIntro ? [parts.actionIntro, ''] : []),
+    ...(parts.action ? [`${parts.action.label}: ${parts.action.url}`, ''] : []),
     ...(parts.footnote ? [parts.footnote, ''] : []),
     `— ${APP_NAME}`
   ].join('\n');
@@ -61,9 +64,11 @@ export const authTemplates = {
     subject: `Confirm your email for ${APP_NAME}`,
     ...layout({
       heading: 'Confirm your email',
-      paragraphs: ['Tap the button to confirm your email address and finish creating your account.'],
+      paragraphs: ['Enter this code in the app to confirm your email address and finish creating your account.'],
+      code: data.code,
+      actionIntro: 'Or confirm with one tap:',
       action: { label: 'Confirm email', url: data.url },
-      footnote: `Or enter this code in the app: ${data.code}. ${IGNORE}`
+      footnote: IGNORE
     })
   }),
   invite: (data: { url: string }): RenderedEmail => ({
