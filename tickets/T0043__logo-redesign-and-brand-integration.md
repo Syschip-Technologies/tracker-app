@@ -149,7 +149,7 @@ _As of 2026-10-14._
 | A2 | Approval board and owner sign-off, 2026-10-14 | Passed |
 | A3–A6 | Run the generator twice: no diff. Inspect each output's size, opacity and alpha against the table | Passed 2026-10-14: `pnpm brand:assets` twice → identical hashes; favicon.ico frames 16/32 equal the hand-cut renders; sizes and modes match the table; previews in `_ops/artifacts/t0043/p2/`. Android XML only parsed for well-formedness (no SDK here); aapt compile happens in the T0039 build |
 | A7, A8, A10 | Visual mode, run by the owner with the checklist below. Claude's spot check: the login (web and 390px) and the native auth splash render the lockup, wordmark and tagline (`_ops/artifacts/t0043/after/`) | Pending owner check |
-| A9 | `pnpm test:email`. Send each template to a test inbox; screenshot Gmail web, iOS Mail and Outlook in light and forced dark, with images on and off. Owner signs off on the screenshots | Pending |
+| A9 | `pnpm test:email`. Send each template to a test inbox; screenshot Gmail web, iOS Mail and Outlook in light and forced dark, with images on and off. Owner signs off on the screenshots | 2026-10-14: deployed to preview (logos `/email/logo(-dark)-v1-2x.png` 200). Sent through the preview Supabase project to the owner's inbox: password reset, sign-in code, and sign-up confirmation (test account `+t0043brand`, unconfirmed; delete after the check). Preview logs show 2 hook calls (200) for the 3 sends. Owner inbox review pending |
 | A11, A12 | Device session (human, with T0039): fresh install and upgrade on iOS and Android | Pending |
 
 ### Owner visual checklist (A7, A8, A10)
