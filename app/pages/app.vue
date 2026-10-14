@@ -6,8 +6,8 @@ definePageMeta({
 const user = useSupabaseUser()
 const session = useSupabaseSession()
 const { ssrPending } = useAuthBootstrap()
-// No session, no app: during sign-out the views unmount as soon as the session clears, so nothing refetches
-// or renders 401 errors while the login page loads; the auth splash covers that gap.
+// No session, no app. Sign-out normally leaves /app before the session clears (useSignOut); if it
+// could not, the views still unmount here rather than refetch into 401s.
 const canRenderApp = computed(() => !ssrPending.value && (!!user.value || !!session.value))
 const route = useRoute()
 const acquisition = useAcquisitionOffer()

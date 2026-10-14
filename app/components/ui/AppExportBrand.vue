@@ -23,10 +23,11 @@ withDefaults(defineProps<{
 </template>
 
 <style scoped>
+/* The two labels differ in size and face, so they share a baseline; the mark stays centred. */
 .app-export-brand {
   display: flex;
   min-height: 20px;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   color: var(--story-export-muted, var(--ui-text-muted));
 }
@@ -41,6 +42,7 @@ withDefaults(defineProps<{
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
+  align-self: center;
   object-fit: contain;
 }
 
