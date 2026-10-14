@@ -2,7 +2,7 @@
 
 Renumbered on 2026-10-12 from T0037 (T0037 now owns backup/restore readiness), then from T0038 so backend hardening keeps T0038. Historical implementation commits still use T0037.
 
-Status: Open — repo work that current credentials allow is done (2026-10-14, branch `agent/T0031`, PR to `dev` opened). Remaining work needs owner setup in Apple/Play/Supabase, a Mac, or deployment approval.
+Status: Open — repo work that current credentials allow is done (2026-10-14, landed on `dev` via PR #58; preview flag flip follows). Remaining work needs owner setup in Apple/Play/Supabase, a Mac, or deployment approval.
 Created: 2026-10-07
 
 ## Current status — 2026-10-14
@@ -10,7 +10,7 @@ Created: 2026-10-07
 - **Built:** Sign in with Apple — native iOS sheet, web/Android OAuth, hidden behind `NUXT_PUBLIC_AUTH_APPLE_ENABLED`; Apple token capture (AES-GCM) and revocation in the deletion job; deletion confirmation by fresh Apple/Google sign-in; iOS sign-out on revoked Apple ID; Supabase Apple-secret renewal script and dormant monthly workflow; Xcode Cloud post-clone script and shared scheme; iOS privacy manifest.
 - **Fixed:** mobile bundles shipped `.gz` copies that broke Android packaging; first signed AAB (1.0.0 build 1, preview) built and verified: `_ops/artifacts/w5/T0039/allmydays-1.0.0-1-preview.aab`.
 - **Checks:** full gate, account-data, security-privacy, mobile-release tests pass. Swift code is uncompiled until the Mac.
-- **Preview owner setup done (2026-10-14):** Apple App ID, Services ID, Sign in with Apple key `5H62N5TMFV`, APNs key `M4GGX55GVV`, Supabase preview Apple provider and secret (expires 2027-04-13), relay sender SPF record. Migration 0056 applied to preview; preview Worker Apple secrets attached to undeployed version `fa44b6c0` (latest ≠ deployed); confirm they survive the next `dev` deploy, then flip `NUXT_PUBLIC_AUTH_APPLE_ENABLED` for preview.
+- **Preview owner setup done (2026-10-14):** Apple App ID, Services ID, Sign in with Apple key `5H62N5TMFV`, APNs key `M4GGX55GVV`, Supabase preview Apple provider and secret (expires 2027-04-13), relay sender SPF record. Migration 0056 applied to preview; preview Worker Apple secrets confirmed live after PR #58; `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` on preview (web) and in local `.env.mobile.preview`. Next: owner signs in with Apple on preview web (also with Hide My Email), then the Mac day.
 - **Needs approval:** production steps (T0035 A4); setting the production FCM secret.
 - **Blocked on owner:** steps in A/B below; Play registration (D-U-N-S).
 
