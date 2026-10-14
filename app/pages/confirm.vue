@@ -7,6 +7,7 @@ definePageMeta({
 });
 
 const supabase = useSupabaseClient();
+const appleSignIn = useAppleSignIn();
 const user = useSupabaseUser();
 const analyticsConsent = useAnalyticsConsent();
 const { ready: authBootstrapReady } = useAuthBootstrap();
@@ -357,6 +358,8 @@ const handleLinkVerification = async () => {
 
       // Check final session status
       if (session) {
+        // Before the popup closes: keeps Apple's token so account deletion can revoke it.
+        await appleSignIn.captureOAuthCredential(session);
         const verifiedUserId = (session.user as { id?: string } | undefined)?.id;
         void trackSignupCompleted(verifiedUserId);
         isVerified.value = true;

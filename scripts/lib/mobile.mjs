@@ -7,7 +7,7 @@ const publicKeys = [
   'NUXT_PUBLIC_ANALYTICS_ENABLED', 'NUXT_PUBLIC_POSTHOG_KEY', 'NUXT_PUBLIC_POSTHOG_HOST',
   'NUXT_PUBLIC_ANALYTICS_SOURCES', 'NUXT_PUBLIC_ANALYTICS_MEDIA', 'NUXT_PUBLIC_ANALYTICS_CAMPAIGNS',
   'NUXT_PUBLIC_ANALYTICS_REFERRER_MAP', 'NUXT_PUBLIC_ANALYTICS_PRODUCT_IDS', 'NUXT_PUBLIC_ANALYTICS_OFFERING_IDS',
-  'NUXT_PUBLIC_SENTRY_DSN', 'NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED',
+  'NUXT_PUBLIC_SENTRY_DSN', 'NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED', 'NUXT_PUBLIC_AUTH_APPLE_ENABLED',
   'NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY', 'NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY',
   'NUXT_BILLING_ENABLED', 'NUXT_BILLING_APPLE_ENABLED', 'NUXT_BILLING_GOOGLE_ENABLED'
 ];
@@ -82,6 +82,7 @@ function validateMobileAssetDirectory(directory) {
 }
 
 function validateMobileAssetFile(path) {
+  if (/\.(?:gz|br)$/.test(path)) throw new Error('Precompressed assets were generated for the mobile bundle; Android rejects them as duplicates.');
   if (!/\.(?:js|mjs|json|html|map)$/.test(path)) return;
   const text = readFileSync(path, 'utf8');
   const hasServiceRole = [...text.matchAll(/eyJ[A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+/g)].some(match => {
