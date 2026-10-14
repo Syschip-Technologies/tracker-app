@@ -16,7 +16,9 @@ L, R, TOP, BOT, RC = 56.0, 200.0, 27.0, 228.6, 9.1
 JX, JY = 128.0, 152.0  # where the two horizon arms meet
 
 PALETTES = {
-    'calm': dict(sky='#2F5FE8', sun='#FFC247', near='#1A3787', far='#8DAEFF'),
+    'calm': dict(sky='#2F5FE8', sun='#FFC247', near='#1A3787', far='#8DAEFF', page='#8DAEFF'),
+    # Calm with a petrol near hill: a hue step away from the sky, and lighter than navy so it holds on dark.
+    'petrol': dict(sky='#2F5FE8', sun='#FFC247', near='#16596E', far='#8DAEFF'),
     # Dusk: every colour sits at mid luminance (>= 2.6:1 on white and on neutral-900),
     # so the mark holds on light and dark without a reversed version.
     'dusk': dict(sky='#6D5DFC', sun='#FFC24B', near='#E8475F', far='#FB7D52'),
@@ -70,7 +72,8 @@ def build(name, title, stem, pal, one_tone=False):
 STEM_E = cubic((JX, JY), (145, 172), (156.9, 196.4), (161.7, 228.6)) + [(163.2, 245)]
 # F: a straight spine between two open pages.
 STEM_F = [(JX, JY), (JX, 245)]
-NAMES = {'calm': ('n-current-recolour-v2.svg', 'o-journal-window-v5.svg'),
+NAMES = {'calm': ('n-current-recolour-v2.svg', 'o-journal-window-v6.svg'),
+         'petrol': ('n-current-petrol-v1.svg', None),
          'dusk': ('n-current-dusk-v1.svg', 'o-journal-window-dusk-v1.svg'),
          'evergreen': ('n-current-evergreen-v1.svg', 'o-journal-window-evergreen-v1.svg')}
 sun_at = {}
@@ -79,5 +82,6 @@ for pal_name, pal in PALETTES.items():
     sun_at[e] = (128, 82.7, 22.7)
     sun_at[f] = (128, 82, 24)
     build(e, f'Current ({pal_name})', STEM_E, pal)
-    build(f, f'Journal window ({pal_name})', STEM_F, pal, one_tone=(pal_name != 'calm'))
+    if f:
+        build(f, f'Journal window ({pal_name})', STEM_F, pal, one_tone=True)
     print(e, f)
