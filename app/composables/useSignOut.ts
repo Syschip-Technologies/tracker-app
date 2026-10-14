@@ -85,8 +85,7 @@ export const useSignOut = () => {
   const router = useRouter()
   const native = useNativeCapabilities()
 
-  // App-wide so the protected shell can remain mounted between local session
-  // clearing and the final route transition.
+  // App-wide: sign-out buttons and settings guards read it while the flow runs.
   const signingOut = useState<boolean>('auth.signing-out', () => false)
   // Opens the single unsynced-changes confirmation (SignOutUnsyncedDialog in app.vue).
   const unsyncedConfirmOpen = useState<boolean>('auth.signout-unsynced', () => false)
@@ -103,8 +102,22 @@ export const useSignOut = () => {
     return !preferences.pendingSync.value
   }
 
+  const loginTarget = () => isCapacitorNativeRuntime() ? '/native-launch' : '/login'
+
+  // Leave the app while the session still exists: its views unmount before the session clears, so nothing
+  // refetches or renders 401s, and the clicked button's spinner covers the wait instead of a splash.
+  // The guest middleware, login page and native launch page let a signing-out session through.
+  const leaveApp = async () => {
+    if (!import.meta.client) return false
+    try {
+      return !(await router.replace(loginTarget()))
+    } catch {
+      return false
+    }
+  }
+
   const redirectToLogin = async () => {
-    const target = isCapacitorNativeRuntime() ? '/native-launch' : '/login'
+    const target = loginTarget()
     if (import.meta.client) {
       try {
         await router.replace(target)
@@ -138,6 +151,8 @@ export const useSignOut = () => {
     }
 
     signingOut.value = true
+    // Load the login route during the pending-changes flush, so leaving the app is immediate.
+    if (import.meta.client) void preloadRouteComponents(loginTarget()).catch(() => undefined)
     if (!options.force && !(await flushPendingChanges())) {
       signingOut.value = false
       unsyncedConfirmOpen.value = true
@@ -164,6 +179,7 @@ export const useSignOut = () => {
       }
 
       const nativeCleanup = cleanupNativeSignOutState(native, sessionResult.data.session.access_token)
+      const left = await leaveApp()
 
       // Fast local sign-out to avoid network hangs
       try {
@@ -184,7 +200,7 @@ export const useSignOut = () => {
       clearClientAuthState()
       void nativeCleanup
 
-      await redirectToLogin()
+      if (!left) await redirectToLogin()
       return 'success'
     } catch {
       console.error('[signout] request_failed')

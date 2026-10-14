@@ -85,26 +85,21 @@ export function checkConfigs(prod, preview) {
     .some(key => prod.vars[key] === 'true') && prod.vars.NUXT_BILLING_ENABLED !== 'true') fail('payment providers require billing enabled');
 }
 
-// Public build inputs nuxt.config reads that Wrangler vars do not own. Each must
-// come from the target environment's build settings, never a stale dev shell.
-export const buildSuppliedInputs = ['SUPABASE_URL', 'SUPABASE_KEY', 'NUXT_PUBLIC_SENTRY_DSN',
-  'NUXT_PUBLIC_POSTHOG_KEY', 'NUXT_PUBLIC_POSTHOG_HOST', 'NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY',
-  'NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY', 'NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY',
-  'NUXT_PUBLIC_ANALYTICS_CAMPAIGNS', 'NUXT_PUBLIC_ANALYTICS_MEDIA', 'NUXT_PUBLIC_ANALYTICS_OFFERING_IDS',
-  'NUXT_PUBLIC_ANALYTICS_PRODUCT_IDS', 'NUXT_PUBLIC_ANALYTICS_REFERRER_MAP', 'NUXT_PUBLIC_ANALYTICS_SOURCES'];
 // Public values the release wrapper itself controls; shell copies are discarded.
 const wrapperOwnedPublic = ['NUXT_PUBLIC_APP_TARGET', 'NUXT_PUBLIC_MOBILE_API_ORIGIN',
   'NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL', 'NUXT_PUBLIC_RELEASE'];
+// Build inputs Wrangler vars do not own: the Supabase pair and any NUXT_PUBLIC_* set in the build settings
+// (owner, 2026-10-14: build variables are set deliberately, so no per-name allowlist). They reach the build
+// only when RELEASE_BUILD_ENVIRONMENT names the target, so a dev shell's values never ship by accident.
+export const isBuildSuppliedInput = key => key === 'SUPABASE_URL' || key === 'SUPABASE_KEY'
+  || (key.startsWith('NUXT_PUBLIC_') && !wrapperOwnedPublic.includes(key));
 
 export function buildEnvironment(source, config, revision, environment) {
-  const supplied = buildSuppliedInputs.filter(key => source[key] && !(key in (config.vars || {})));
+  const supplied = Object.keys(source).filter(key => isBuildSuppliedInput(key) && source[key] && !(key in (config.vars || {})));
   if (supplied.length && source.RELEASE_BUILD_ENVIRONMENT !== environment) {
     throw new Error(`Build inputs ${supplied.join(', ')} are set but RELEASE_BUILD_ENVIRONMENT is not '${environment}'. `
       + 'Set it in the target environment\'s build settings (or a fresh shell) to confirm these values belong to that environment.');
   }
-  const stray = Object.keys(source).filter(key => key.startsWith('NUXT_PUBLIC_')
-    && !buildSuppliedInputs.includes(key) && !wrapperOwnedPublic.includes(key) && !(key in (config.vars || {})));
-  if (stray.length) throw new Error(`Unrecognized public build settings would leak into the bundle: ${stray.join(', ')}. Unset them or own them in Wrangler vars.`);
   const env = Object.fromEntries(Object.entries(source).filter(([key]) =>
     ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'TZ', 'TMPDIR', 'TMP', 'TEMP', 'CI', 'XDG_CACHE_HOME',
       'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_DIST',

@@ -292,12 +292,12 @@ export default defineNuxtConfig({
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }
       ],
       link: [
-        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=2' },
-        { rel: 'shortcut icon', href: '/favicon.ico?v=2' },
-        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png?v=2' },
-        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png?v=2' },
-        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png?v=2' },
-        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/icon-512.png?v=2' }
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=3' },
+        { rel: 'shortcut icon', href: '/favicon.ico?v=3' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png?v=3' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png?v=3' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png?v=3' },
+        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/icon-512.png?v=3' }
       ],
       script: []
     }
@@ -572,6 +572,8 @@ export default defineNuxtConfig({
         ]
   },
   routeRules: {
+    // Sign-up lives on the login page's second tab; /signup is the shareable address for it.
+    '/signup': { redirect: '/login?tab=signup' },
     '/sentry-example-page': {
       ssr: false,
       robots: { indexable: false }

@@ -12,7 +12,7 @@ import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/d
 import { claimDueEmails, cleanupEmailOutbox, enqueueEmail, finishEmail, EMAIL_MAX_ATTEMPTS } from '../server/db/repositories/emailOutbox';
 import { buildHookEmails, hookPayloadSchema, UnsupportedHookAction, verifyHookSignature } from '../server/utils/email/supabaseHook';
 import { processEmailOutbox } from '../server/utils/email/outbox';
-import { queuedTemplates } from '../server/utils/email/templates';
+import { authTemplates, queuedTemplates } from '../server/utils/email/templates';
 import { setEmailTransportForTesting, EmailDeliveryError, type OutgoingEmail } from '../server/utils/email/transport';
 import type { EmailConfig } from '../server/utils/email/config';
 
@@ -73,6 +73,17 @@ test('signup and recovery emails link through Supabase verify with the original 
   assert.equal(reset.searchParams.get('type'), 'recovery');
 });
 
+test('signup confirmation leads with the code; the link is the alternative', () => {
+  const [signup] = buildHookEmails(payload('signup'), config);
+  const html = signup!.html;
+  assert.match(html, /font-size:30px[^>]*>123456</, 'code renders in the large code block');
+  assert.ok(html.indexOf('123456') < html.indexOf('href='), 'code appears before the button');
+  const lines = signup!.text.split('\n');
+  const codeLine = lines.indexOf('123456');
+  assert.ok(codeLine >= 0, 'code sits on its own line in the text part');
+  assert.ok(codeLine < lines.findIndex(line => line.includes('hash-a')), 'code comes before the link');
+});
+
 test('one-time codes carry no sign-in link', () => {
   for (const action of ['magiclink', 'email', 'reauthentication']) {
     const [message] = buildHookEmails(payload(action), config);
@@ -130,6 +141,27 @@ test('billing notice templates render money, dates and plain text', () => {
   }
   assert.match(queuedTemplates['billing.receipt']!(samples['billing.receipt']!).text, /₹1,999/);
   assert.match(queuedTemplates['billing.renewal_reminder']!(samples['billing.renewal_reminder']!).text, /\$49\.99[\s\S]*1 January 2027|1 January 2027[\s\S]*\$49\.99/);
+});
+
+test('every template carries the brand header (mark image + live name), the reason and the support line', () => {
+  const rendered = [
+    authTemplates.confirmSignup({ url: 'https://x.test/a', code: '123456' }),
+    authTemplates.invite({ url: 'https://x.test/a' }),
+    authTemplates.verificationCode({ code: '123456' }),
+    authTemplates.resetPassword({ url: 'https://x.test/a' }),
+    authTemplates.confirmEmailChange({ url: 'https://x.test/a', code: '123456', target: 'current', newEmail: 'n@x.test' }),
+    authTemplates.reauthentication({ code: '123456' }),
+    authTemplates.securityNotice({ message: 'Your password changed.' }),
+    queuedTemplates['billing.renewal_stopped']!({ accessUntil: '2026-02-01T00:00:00.000Z' })
+  ];
+  for (const email of rendered) {
+    assert.match(email.html, /<img src="https?:\/\/[^"]+\/email\/mark-v1-2x\.png" width="29" height="40" alt=""/, email.subject);
+    assert.match(email.html, /<td class="ink"[^>]*>All My Days<\/td>/, email.subject);
+    assert.match(email.html, /prefers-color-scheme: dark/, email.subject);
+    assert.match(email.html, /You’re receiving this because[^<]+<br>Questions\? Write to support@allmydays\.co/, email.subject);
+    assert.match(email.text, /You’re receiving this because.+\nQuestions\? Write to support@allmydays\.co$/, email.subject);
+    assert.doesNotMatch(email.html + email.text, /replying to this email/, email.subject);
+  }
 });
 
 async function setup() {

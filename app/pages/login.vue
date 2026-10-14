@@ -24,8 +24,6 @@ const {
   serviceUnavailable
 } = useAuthBootstrap();
 const route = useRoute();
-const config = useRuntimeConfig();
-const isCapacitorBuild = config.public.appTarget === 'capacitor';
 const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
 // Apple's TN3194 fallback: users can always remove the app from their Apple ID themselves.
 const accountDeletionDescription = 'You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background. If you used Sign in with Apple, you can also remove All My Days under Sign in with Apple in your Apple ID settings (or at account.apple.com).';
@@ -39,9 +37,12 @@ const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redir
 
 const nativeOAuthCompleting = ref(false);
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
+const { signingOut } = useSignOut();
+// Sign-in and sign-out show the clicked button's spinner, not a full-screen splash (owner, 2026-10-14).
+// The splash only covers a launch whose existing session is still being resolved or redirected.
 const shouldHoldLoginScreen = computed(() => {
-  if (nativeOAuthCompleting.value) {
-    return true;
+  if (loading.value || signingOut.value) {
+    return false;
   }
 
   if (authResolving.value || ssrPending.value) {
@@ -61,6 +62,11 @@ watch([authBootstrapReady, user, session], ([ready]) => {
   }
 
   if (isCapacitorNativeRuntime() && nativeOAuthCompleting.value) {
+    return;
+  }
+
+  // Sign-out leaves the app before clearing the session (useSignOut); don't send it back.
+  if (signingOut.value) {
     return;
   }
 
@@ -87,6 +93,9 @@ watchEffect(() => {
 });
 
 const loading = ref(false);
+// Which control the shared loading state belongs to, so only that button spins.
+const loadingProvider = ref<'google' | 'apple' | null>(null);
+const oauthLoading = computed(() => loading.value && loadingProvider.value !== null);
 const error = ref('');
 
 const currentEmail = ref('');
@@ -245,6 +254,8 @@ const handleNativeAuthCallback = async (url: string) => {
   }
 
   loading.value = true;
+  // The callback does not say which provider; keep the one this page started, if any.
+  loadingProvider.value ??= 'google';
   nativeOAuthCompleting.value = true;
   nativeAuthCallbackInFlight = callbackKey;
   error.value = '';
@@ -307,15 +318,18 @@ const handleOAuthResult = (payload?: { type?: string; status?: string; message?:
     return;
   }
 
-  loading.value = false;
   if (oauthPopupMonitor) {
     clearInterval(oauthPopupMonitor);
     oauthPopupMonitor = null;
   }
 
   if (payload.status === 'success') {
+    // The provider button keeps spinning until the app replaces this page.
     void navigateTo(authRedirectTarget.value, { replace: true });
-  } else if (payload.status === 'error' && payload.message) {
+    return;
+  }
+  loading.value = false;
+  if (payload.status === 'error' && payload.message) {
     error.value = payload.message;
   } else {
     error.value = 'Sign-in was cancelled. Please try again.';
@@ -482,6 +496,7 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
   loading.value = true;
+  loadingProvider.value = null;
 
   try {
     const parsed = signInSchema.safeParse(event?.data ?? {});
@@ -513,6 +528,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
   error.value = '';
   passwordRequirementsRequested.value = false;
   loading.value = true;
+  loadingProvider.value = null;
 
   try {
     const parsed = signUpSchema.safeParse(event?.data ?? {});
@@ -581,6 +597,7 @@ const providerQueryParams = (provider: OAuthProvider) => provider === 'google' ?
 const handleNativeAppleSignIn = async () => {
   error.value = '';
   loading.value = true;
+  loadingProvider.value = 'apple';
   try {
     const signupCandidate = activeTab.value === 1;
     const data = await appleSignIn.signInNative();
@@ -601,6 +618,7 @@ const handleOAuthSignIn = async (provider: OAuthProvider) => {
   // Clear all previous error and success states
   error.value = '';
   loading.value = true;
+  loadingProvider.value = provider;
   if (provider === 'apple') markAppleOAuthStarted();
 
   try {
@@ -747,6 +765,8 @@ const providerButton = (provider: OAuthProvider) => ({
   size: 'lg' as const,
   // Apple's guidelines require its logo to match the button title colour.
   class: provider === 'apple' ? `${authPrimaryButtonClass} py-3` : authProviderPrimaryButtonClass,
+  loading: loading.value && loadingProvider.value === provider,
+  loadingIcon: 'i-lucide-circle-dashed',
   onClick: () => handleOAuthSignIn(provider),
 });
 
@@ -767,8 +787,7 @@ watch(activeTab, () => {
 </script>
 
 <template>
-  <AuthSplash v-if="shouldHoldLoginScreen && isCapacitorBuild" loading />
-  <WebAuthSplash v-else-if="shouldHoldLoginScreen" />
+  <AuthSplash v-if="shouldHoldLoginScreen" loading />
 
   <AuthShell
     v-else
@@ -842,7 +861,7 @@ watch(activeTab, () => {
                 color="primary"
                 variant="solid"
                 size="xl"
-                :loading="loading"
+                :loading="loading && !oauthLoading"
                 :class="authPrimaryButtonClass"
                 loading-icon="i-lucide-circle-dashed"
               >
@@ -891,7 +910,7 @@ watch(activeTab, () => {
                   color="primary"
                   variant="solid"
                   size="xl"
-                  :loading="loading"
+                  :loading="loading && !oauthLoading"
                   :class="authPrimaryButtonClass"
                   loading-icon="i-lucide-circle-dashed"
                 >

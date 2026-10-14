@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nuxt'
 
 export default defineNuxtPlugin(() => {
+  if (isOAuthPopupWindow()) return
   const user = useSupabaseUser()
   const consent = useAnalyticsConsent()
   const { ready: authReady } = useAuthBootstrap()

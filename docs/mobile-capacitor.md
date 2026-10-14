@@ -82,7 +82,7 @@ Missing backend FCM secrets disable server sends without breaking web builds, mo
 
 ```bash
 pnpm mobile:sync:preview android
-./agent mobile <slot> android-bundled
+./agent mobile <root|slot> android-bundled
 ```
 
 Useful checks:

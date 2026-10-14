@@ -40,3 +40,10 @@ export const hasSupabaseAuthCookie = () => {
     return name === prefix || name?.startsWith(`${prefix}.`)
   })
 }
+
+/** The Google sign-in popup (`/confirm?popup=1`, opened by login.vue) only exchanges the code, hands the
+ * session to its opener and closes. Account side effects (claims refresh, consent sync, activity pings)
+ * must not start there: the opener runs them, and closing the popup would abort them as "Failed to fetch". */
+export const isOAuthPopupWindow = () => import.meta.client
+  && window.location.pathname === '/confirm'
+  && new URLSearchParams(window.location.search).get('popup') === '1'

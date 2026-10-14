@@ -6,12 +6,9 @@ definePageMeta({
 const user = useSupabaseUser()
 const session = useSupabaseSession()
 const { ssrPending } = useAuthBootstrap()
-const { signingOut } = useSignOut()
-const config = useRuntimeConfig()
-const isCapacitorBuild = config.public.appTarget === 'capacitor'
-const canRenderApp = computed(() =>
-  signingOut.value || (!ssrPending.value && (!!user.value || !!session.value))
-)
+// No session, no app. Sign-out normally leaves /app before the session clears (useSignOut); if it
+// could not, the views still unmount here rather than refetch into 401s.
+const canRenderApp = computed(() => !ssrPending.value && (!!user.value || !!session.value))
 const route = useRoute()
 const acquisition = useAcquisitionOffer()
 const contextualPaywall = useBillingPaywall()
@@ -61,7 +58,6 @@ watch(() => route.fullPath, (path) => { void acquisition.check(path) })
       />
     </template>
 
-    <AuthSplash v-else-if="isCapacitorBuild" loading />
-    <WebAuthSplash v-else />
+    <AuthSplash v-else loading />
   </div>
 </template>

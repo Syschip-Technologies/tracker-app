@@ -27,8 +27,8 @@ const config: CapacitorConfig = {
     },
     SplashScreen: {
       launchAutoHide: false,
-      launchFadeOutDuration: 220,
-      backgroundColor: '#F8FAFC'
+      // No backgroundColor: on iOS it would override the LaunchScreen's SplashBackground colour set.
+      launchFadeOutDuration: 220
     },
     Keyboard: {
       resize: 'body',
@@ -37,7 +37,7 @@ const config: CapacitorConfig = {
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_notify',
-      iconColor: '#5B5BD6',
+      iconColor: '#155DFC',
       presentationOptions: ['banner', 'list']
     },
     FirebaseMessaging: {

@@ -13,7 +13,7 @@ AGENT_SLOT_COPY_FILES=(AGENTS.override.md docs/STRUCTURE.md)
 AGENT_INSTALL_CMD="pnpm install --frozen-lockfile"
 AGENT_PW_DEFAULT_PATH="/app"
 AGENT_PW_LOGIN_PATH="/login"
-AGENT_GATE_HINT="pnpm -s gate --dev (full gate for build/config/dependency/native changes)"
+AGENT_GATE_HINT="pnpm -s gate --dev (no local web build: the Cloudflare preview build checks it after the PR lands)"
 
 # Optional repo-local defaults (empty = use the per-slot config.toml values).
 AGENT_PLANNER_MODEL_DEFAULT="gpt-6.1-sol"
@@ -73,7 +73,7 @@ $execution_guidance
 
 ## End process (only when requested)
 1. Run \`./agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
-2. Run \`pnpm -s gate --dev\` and retain the ticket's focused-test evidence. Add a full build for build/config/dependency/native changes. Fix failures before landing; production qualification is separate (\`docs/releasing.md\`).
+2. Run \`pnpm -s gate --dev\` (lockfile check, lint, incremental typecheck) and retain the ticket's focused-test evidence. No local web build: Cloudflare builds \`dev\` after the PR merges and a failed build does not deploy; add the affected native build only for native packaging changes. Fix failures before landing; production qualification is separate (\`docs/releasing.md\`).
 3. Run requested runtime or UI checks, then \`./agent pr $slot\`.
 4. Report the PR, files changed, verification results, decisions, and remaining risks concisely.
 EOF
@@ -153,7 +153,7 @@ EOF
 agent_usage_extra() {
   cat <<EOF
   ./agent dev <root|${SLOT_RANGE}> [--force]
-  ./agent mobile <${SLOT_RANGE}> [android-live|android-connect|android-bundled|ios-live|status] [api-origin]
+  ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-bundled|ios-live|status] [api-origin]
   ./agent mobile-gate-android <root|${SLOT_RANGE}> [api-origin]
 
 Android env: ANDROID_ADB_EXE ANDROID_DEV_HOME ANDROID_ADB_TIMEOUT ANDROID_ADB_RETRIES
