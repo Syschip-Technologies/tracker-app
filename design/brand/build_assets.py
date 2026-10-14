@@ -131,15 +131,15 @@ def ios():
 def android():
     white = '#FFFFFF'
     mono = [(white, kit.mono_shape())]
-    vector(RES / 'drawable/ic_launcher_foreground.xml', kit.colour_layers(), 108, *kit.centred(108, 0.48))
-    vector(RES / 'drawable/ic_launcher_monochrome.xml', mono, 108, *kit.centred(108, 0.48))
+    vector(RES / 'drawable/ic_launcher_foreground.xml', kit.colour_layers(), 108, *kit.circle_centred(108, 0.48))
+    vector(RES / 'drawable/ic_launcher_monochrome.xml', mono, 108, *kit.circle_centred(108, 0.48))
     vector(RES / 'drawable/ic_stat_notify.xml', [(white, kit.mono_shape(kit.SMALL))], 24, *kit.centred(24, 0.84))
     vector(RES / 'drawable/splash_icon.xml', kit.colour_layers(), 288, *kit.centred(288, kit.SPLASH_MARK * kit.SPLASH_TILE / 288),
            backdrop=(white, kit.rounded_square(288, kit.SPLASH_TILE, kit.SPLASH_RADIUS)))
     body = kit.colour_body()
     for density, px in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
         square = f'<rect x="2" y="2" width="44" height="44" rx="8" fill="{white}"/>' + kit.place(body, *kit.centred(48, 0.56))
-        rnd = f'<circle cx="24" cy="24" r="22" fill="{white}"/>' + kit.place(body, *kit.centred(48, 0.52))
+        rnd = f'<circle cx="24" cy="24" r="22" fill="{white}"/>' + kit.place(body, *kit.circle_centred(48, 0.52))
         save(render_svg(svg_doc(48, square), px), RES / f'mipmap-{density}/ic_launcher.png')
         save(render_svg(svg_doc(48, rnd), px), RES / f'mipmap-{density}/ic_launcher_round.png')
 

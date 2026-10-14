@@ -86,6 +86,21 @@ def centred(size, mark_h):
     return (size - mark_width(h)) / 2, (size - h) / 2, h
 
 
+def circle_lift():
+    """Fraction of the mark height its smallest enclosing circle sits below the box centre (about 5%):
+    the arch narrows at the top while the base corners reach out."""
+    import shapely
+    centre = shapely.minimum_bounding_circle(unary_union([g for _, g in colour_layers()])).centroid.y
+    return (centre - (BOX[1] + BOX[3] / 2)) / BOX[3]
+
+
+def circle_centred(size, mark_h):
+    """centred() for circular masks (owner, 2026-10-14): centres the mark's enclosing circle instead of its
+    box, so the base corners are no closer to the edge than the top of the arch."""
+    x, y, h = centred(size, mark_h)
+    return x, y - circle_lift() * h, h
+
+
 def mark_width(h):
     return h * BOX[2] / BOX[3]
 
@@ -188,8 +203,9 @@ def write(name, body, vb, title, size=None):
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(f"{v:g}" for v in vb)}" {attrs}><title>{title}</title>{body}</svg>\n')
 
 
-def tile(bg, body, size=1024, mark_h=0.60):
-    return (f'<rect width="{size}" height="{size}" fill="{bg}"/>' if bg else '') + place(body, *centred(size, mark_h))
+def tile(bg, body, size=1024, mark_h=0.60, circle=False):
+    at = circle_centred(size, mark_h) if circle else centred(size, mark_h)
+    return (f'<rect width="{size}" height="{size}" fill="{bg}"/>' if bg else '') + place(body, *at)
 
 
 def main():
@@ -212,8 +228,8 @@ def main():
     write('icon-ios-dark', tile(NIGHT, colour_body()), (0, 0, 1024, 1024), 'iOS app icon, dark', 1024)
     write('icon-ios-tinted', tile('#000', mono_body(fill='#fff')), (0, 0, 1024, 1024), 'iOS app icon, tinted (greyscale source)', 1024)
     # Adaptive icon: 108dp canvas; the mark's diagonal stays inside the 66dp safe circle.
-    write('android-foreground', tile(None, colour_body(), 108, 0.48), (0, 0, 108, 108), 'Android adaptive foreground', 432)
-    write('android-monochrome', tile(None, mono_body(fill='#000'), 108, 0.48), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
+    write('android-foreground', tile(None, colour_body(), 108, 0.48, circle=True), (0, 0, 108, 108), 'Android adaptive foreground', 432)
+    write('android-monochrome', tile(None, mono_body(fill='#000'), 108, 0.48, circle=True), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
     write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84), (0, 0, 24, 24), 'Android notification icon', 96)
     write('splash', splash_body(), (0, 0, 288, 288), 'Splash icon', 288)
     # Email header: wider mark-to-name gap (42%), because at ~28px the standard gap looks cramped.
