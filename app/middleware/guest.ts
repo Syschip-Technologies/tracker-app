@@ -7,8 +7,10 @@ export default defineNuxtRouteMiddleware((to) => {
     ssrPending
   } = useAuthBootstrap()
   const redirectTarget = sanitizeAuthRedirect(to.query.redirect)
+  // useSignOut navigates here before clearing the session; let it through.
+  const signingOut = useState<boolean>('auth.signing-out', () => false)
 
-  if (user.value || session.value) {
+  if ((user.value || session.value) && !signingOut.value) {
     authBootstrapReady.value = true
     authResolving.value = false
     if (import.meta.server || !useNuxtApp().isHydrating) {

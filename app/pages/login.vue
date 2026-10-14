@@ -33,9 +33,12 @@ const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redir
 
 const nativeOAuthCompleting = ref(false);
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
+const { signingOut } = useSignOut();
+// Sign-in and sign-out show the clicked button's spinner, not a full-screen splash (owner, 2026-10-14).
+// The splash only covers a launch whose existing session is still being resolved or redirected.
 const shouldHoldLoginScreen = computed(() => {
-  if (nativeOAuthCompleting.value) {
-    return true;
+  if (loading.value || signingOut.value) {
+    return false;
   }
 
   if (authResolving.value || ssrPending.value) {
@@ -55,6 +58,11 @@ watch([authBootstrapReady, user, session], ([ready]) => {
   }
 
   if (isCapacitorNativeRuntime() && nativeOAuthCompleting.value) {
+    return;
+  }
+
+  // Sign-out leaves the app before clearing the session (useSignOut); don't send it back.
+  if (signingOut.value) {
     return;
   }
 
@@ -81,6 +89,9 @@ watchEffect(() => {
 });
 
 const loading = ref(false);
+// Which control the shared loading state belongs to, so only that button spins.
+const loadingProvider = ref<'google' | null>(null);
+const googleLoading = computed(() => loading.value && loadingProvider.value === 'google');
 const error = ref('');
 
 const currentEmail = ref('');
@@ -239,6 +250,7 @@ const handleNativeAuthCallback = async (url: string) => {
   }
 
   loading.value = true;
+  loadingProvider.value = 'google';
   nativeOAuthCompleting.value = true;
   nativeAuthCallbackInFlight = callbackKey;
   error.value = '';
@@ -300,15 +312,18 @@ const handleOAuthResult = (payload?: { type?: string; status?: string; message?:
     return;
   }
 
-  loading.value = false;
   if (oauthPopupMonitor) {
     clearInterval(oauthPopupMonitor);
     oauthPopupMonitor = null;
   }
 
   if (payload.status === 'success') {
+    // The Google button keeps spinning until the app replaces this page.
     void navigateTo(authRedirectTarget.value, { replace: true });
-  } else if (payload.status === 'error' && payload.message) {
+    return;
+  }
+  loading.value = false;
+  if (payload.status === 'error' && payload.message) {
     error.value = payload.message;
   } else {
     error.value = 'Sign-in was cancelled. Please try again.';
@@ -475,6 +490,7 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
   loading.value = true;
+  loadingProvider.value = null;
 
   try {
     const parsed = signInSchema.safeParse(event?.data ?? {});
@@ -506,6 +522,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
   error.value = '';
   passwordRequirementsRequested.value = false;
   loading.value = true;
+  loadingProvider.value = null;
 
   try {
     const parsed = signUpSchema.safeParse(event?.data ?? {});
@@ -570,6 +587,7 @@ const handleGoogleSignIn = async () => {
   // Clear all previous error and success states
   error.value = '';
   loading.value = true;
+  loadingProvider.value = 'google';
 
   try {
     if (isCapacitorNativeRuntime()) {
@@ -719,6 +737,8 @@ const providers = computed(() => runtimePlatform.value === 'ios' ? [] : [
     variant: 'solid' as const,
     size: 'lg' as const,
     class: authProviderPrimaryButtonClass,
+    loading: googleLoading.value,
+    loadingIcon: 'i-lucide-circle-dashed',
     onClick: handleGoogleSignIn,
   },
 ]);
@@ -806,7 +826,7 @@ watch(activeTab, () => {
                 color="primary"
                 variant="solid"
                 size="xl"
-                :loading="loading"
+                :loading="loading && !googleLoading"
                 :class="authPrimaryButtonClass"
                 loading-icon="i-lucide-circle-dashed"
               >
@@ -855,7 +875,7 @@ watch(activeTab, () => {
                   color="primary"
                   variant="solid"
                   size="xl"
-                  :loading="loading"
+                  :loading="loading && !googleLoading"
                   :class="authPrimaryButtonClass"
                   loading-icon="i-lucide-circle-dashed"
                 >
