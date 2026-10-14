@@ -82,8 +82,16 @@ FONTS = [
     ('Figtree', (500, 600, 700), 600, 'previous pick'),
     ('Outfit', (500, 600, 700), 600, 'original'),
 ]
-# Astra consult (2026-10-14): ranked tagline candidates; the descriptor says what the app is on acquisition surfaces.
-TAGLINES = ['Keep your days. See your story.', 'Your whole life, coming into view.', 'The everyday belongs in your story.']
+# Tagline candidates: (line, source). Astra's ranked three (2026-10-14), then Claude's.
+TAGLINES = [
+    ('Keep your days. See your story.', 'Astra #1'),
+    ('Your whole life, coming into view.', 'Astra #2'),
+    ('The everyday belongs in your story.', 'Astra #3'),
+    ('Where your days add up.', 'Claude'),
+    ('Today, kept. Your life, in view.', 'Claude'),
+    ('One day at a time. All of them.', 'Claude'),
+    ('Every day has a place.', 'Claude'),
+]
 DESCRIPTOR = 'A daily journal and a timeline of your life.'
 
 
@@ -95,7 +103,7 @@ def lockup(h, kind='', dark=False):
 def switcher():
     fonts = ''.join(f'<button type="button" data-font="{f}" data-weights="{",".join(map(str, w))}" data-default="{d}" title="{n}">'
                     f'{f}{"<em>" + n + "</em>" if n else ""}</button>' for f, w, d, n in FONTS)
-    tags = ''.join(f'<button type="button" data-tagline="{i}">{t}</button>' for i, t in enumerate(TAGLINES))
+    tags = ''.join(f'<button type="button" data-tagline="{i}"><span>{t}</span><em>{src}</em></button>' for i, (t, src) in enumerate(TAGLINES))
     return (f'<div class="switch"><div><b>Wordmark font</b><div class="chips fonts">{fonts}</div></div>'
             f'<div><b>Weight</b><div class="chips weights"></div><b>Spacing</b><input type="range" min="-30" max="30" step="5" value="0" class="track"><span class="tv"></span></div>'
             f'<div class="tags-row"><b>Tagline</b><div class="chips tags">{tags}</div></div></div>')
@@ -151,9 +159,9 @@ def build():
                    f'<h4>Your sign-in code</h4><div class="code">482 913</div><p>Enter this code in the app, or use the button below.</p>'
                    f'<span class="btn">Confirm email</span></div></div>' for m in ('', 'dk'))
     s5 = section(5, 'Applied layouts', 'Social share image 1200&times;630 (half size), email header on a 520px card (light and dark mail clients) and the Google Play feature graphic 1024&times;500 (half size). '
-                 'Pick the tagline with the switcher at the top (ranked by Astra; the descriptor under it says what the app is). The email header uses a wider gap between mark and name (42%), because at 28px the standard gap looks cramped.',
-                 f'<div class="row"><div class="og">{lockup(84)}<div class="copy"><p class="tl">{TAGLINES[0]}</p><p class="ds">{DESCRIPTOR}</p></div></div>'
-                 f'<div class="play">{lockup(70)}<div class="copy"><p class="tl">{TAGLINES[0]}</p><p class="ds">{DESCRIPTOR}</p></div></div></div><div class="row">{mail}</div>')
+                 'Pick the tagline with the switcher at the top (Astra&rsquo;s ranked three, then mine; the descriptor under it says what the app is). The email header uses a wider gap between mark and name (42%), because at 28px the standard gap looks cramped.',
+                 f'<div class="row"><div class="og">{lockup(84)}<div class="copy"><p class="tl">{TAGLINES[0][0]}</p><p class="ds">{DESCRIPTOR}</p></div></div>'
+                 f'<div class="play">{lockup(70)}<div class="copy"><p class="tl">{TAGLINES[0][0]}</p><p class="ds">{DESCRIPTOR}</p></div></div></div><div class="row">{mail}</div>')
 
     sw = ''.join(f'<div class="sw"><i style="background:{c}"></i><b>{n}</b><span>{c}<br>{r}</span></div>' for n, c, r in (
         ('Sky', '#155DFC', 'app primary (blue-600), so the logo and the active Today tab match'),
@@ -189,7 +197,7 @@ function setFont(btn, keepWeight) {
 function setTrack(v) { root.style.setProperty('--wm-track', (v / 1000) + 'em'); tv.textContent = (v / 1000).toFixed(3) + 'em'; store.set('wm-track', v); }
 function setTagline(btn) {
   document.querySelectorAll('.tags button').forEach(b => b.classList.toggle('on', b === btn));
-  document.querySelectorAll('.tl').forEach(p => { p.textContent = btn.textContent; }); store.set('tagline', btn.dataset.tagline);
+  document.querySelectorAll('.tl').forEach(p => { p.textContent = btn.querySelector('span').textContent; }); store.set('tagline', btn.dataset.tagline);
 }
 document.querySelector('.fonts').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFont(b); });
 weights.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setWeight(b.dataset.w); });
