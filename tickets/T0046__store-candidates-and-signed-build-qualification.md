@@ -1,0 +1,65 @@
+# Ticket T0046 — Store candidates and signed-build qualification (stage 3)
+
+Type: operations; fixes only for demonstrated blockers.
+Created: 2026-10-14 18:45 · Split from [T0039](T0039__ios-setup-and-mobile-store-release.md) (closed-testing setup, sections 8–10)
+
+## Status
+
+_As of 2026-10-14._
+- **Outcome so far:** split from T0039; nothing run yet. Stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds on iOS and Android pass the packaged checklist, and the stores are ready for the external beta.
+- **Needs first:** T0039 (personal testing, store accounts, Xcode Cloud), T0035 A1–A4 (production environment and the production FCM secret), T0034's sandbox policy, T0040 (privacy URL, deletion URL).
+- **Scope notes:** includes T0036 and T0043 A12 device checks on signed builds; T0033 is not in v1. Final store screenshots and text are T0044 (stage 5); only listing basics are needed here.
+- **Remaining:** everything below. Store submission happens only on an explicit instruction, in T0045.
+
+## Acceptance criteria
+
+- [ ] Production Xcode Cloud workflow (`AMD_MOBILE_ENV=production`) and a signed production AAB build, install and pass the packaged checklist below on a real iPhone and Android phone.
+- [ ] App Store Connect and Play are ready for the beta: subscriptions, RevenueCat wiring, Test Information with a demo account, Apple App Privacy matching `PrivacyInfo.xcprivacy`, Play Data safety, deletion URL and listing basics.
+- [ ] External TestFlight group created and Beta App Review passed; Play closed track created with testers.
+
+## Store setup for closed testing
+
+iOS closed testing = **external TestFlight** (needs Beta App Review). Android closed testing follows Play registration.
+
+Owner, outside the repo:
+1. App Store Connect (Paid Apps agreement and banking are T0039 stage 1): subscription group with `co.allmydays.pro.monthly` and `co.allmydays.pro.annual`; Sandbox tester; App Store Server Notifications V2 URL from RevenueCat (Production and Sandbox); App Store Connect API key for RevenueCat.
+2. RevenueCat: confirm the IAP key validates; attach both products to entitlement `pro` and a current offering; copy the `appl_` public key into the build inputs.
+3. TestFlight Test Information: beta description, feedback email, review contact, a working **demo account** for reviewers, privacy policy URL (T0040); create the external group with builds from a **Production** Xcode Cloud workflow only (`AMD_MOBILE_ENV=production`, after T0035 production bring-up; sequence in [T0045](T0045__production-beta-and-public-release.md)) and submit for Beta App Review. Export compliance is answered by `ITSAppUsesNonExemptEncryption=false` in `Info.plist`.
+4. Before any production-backed build: set the production FCM secret.
+5. Android, once the Play organisation account exists (T0039): Play App Signing → register app-signing fingerprints with Firebase/Google → Play products/RevenueCat → Internal testing → closed testing. Play requires the store listing basics (icon, feature graphic, two or more screenshots, descriptions), Data safety and a deletion URL before any closed track.
+
+Repo work (agent): the iOS launch blockers below are implemented (unqualified until device tests); remaining are purchase/restore/manage qualification and the packaged checklist on both platforms. The privacy manifest (`ios/App/App/PrivacyInfo.xcprivacy`) must match the App Store Connect privacy answers; review both together.
+
+
+
+## Signed-build qualification (both platforms)
+
+Run the Android packaged checklist ([T0039](T0039__ios-setup-and-mobile-store-release.md) §2) on both platforms' production builds; on iOS add:
+
+- Apple login (native sheet) and Google login (system browser, deep-link return) on iOS; Apple first.
+- iPhone keyboard/safe areas.
+- Notification extension and foreground/background/terminated behavior.
+- Apple purchase/restore and subscription management.
+
+Borrow the Mac again only for native problems requiring Xcode diagnostics.
+
+Then invite external testers through **external TestFlight**, which requires beta review. Don’t use an “internal-only” build configuration for a candidate intended for external testing or App Store submission.
+
+## Store candidates
+
+Before public release:
+
+- Build against the **production backend**, and qualify that configuration; a preview-backed beta is not the final candidate.
+- Run the repository release process: `pnpm release:prepare android,ios`, required checks, and `pnpm release:verify`.
+- Verify migrations and backend compatibility with already-installed app versions.
+- Complete store screenshots, descriptions, support/privacy URLs, age/content ratings, encryption declarations, Apple privacy disclosures and Google Data Safety.
+- Review app/dependency privacy manifests and provide working reviewer access and subscription details.
+
+Submit the **tested production candidates**. Android and iOS need not launch together.
+
+## Release and observe (run in T0045 stage 5)
+
+Choose manual publication initially. Monitor crashes, authentication, uploads, notification delivery and billing after release. Keep backend rollback available; mobile binary fixes still require store distribution.
+
+Official references: [Apple build requirements](https://developer.apple.com/news/upcoming-requirements/), [Xcode Cloud](https://developer.apple.com/xcode-cloud/), [Google testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465).
+
