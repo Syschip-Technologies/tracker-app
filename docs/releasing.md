@@ -5,9 +5,9 @@ Scope: web/backend by default; Android/iOS qualification when releasing a binary
 "Release this" authorizes the agent to complete this sequence. Implementing this
 workflow alone does not authorize a current production deployment.
 
-First-launch qualification and remaining environment-promotion hardening are tracked
-in [T0035](../tickets/T0035__launch-readiness-and-production-release.md). Its two
-sections distinguish baseline preparation from each authorized release. Pending
+First-launch work is tracked in [T0035](../tickets/T0035__launch-readiness-and-production-release.md)
+(production environment) and [T0047](../tickets/T0047__first-production-release-gate.md)
+(release checks and this gate's hardening). Pending
 ticket requirements are not evidence that the tooling or live settings satisfy them.
 
 ## Commands and Gate Ownership

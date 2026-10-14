@@ -32,20 +32,12 @@ Xcode Cloud variables: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_
 
 Repo work (agent), remaining: fix anything the first Mac/Xcode build reports (Swift is uncompiled); run the Apple-login test pass below on device.
 
-### B. Closed testing
+### B. Store accounts (stage 1, long lead)
 
-iOS closed testing = **external TestFlight** (needs Beta App Review). Android closed testing follows Play registration.
+1. App Store Connect → Business: Paid Apps agreement, banking and tax.
+2. Play: organisation developer account once the D-U-N-S number arrives (exempt from the 12-testers/14-days rule; confirm in Play Console).
 
-Owner, outside the repo:
-1. App Store Connect: Paid Apps agreement, banking, tax; subscription group with `co.allmydays.pro.monthly` and `co.allmydays.pro.annual`; Sandbox tester; App Store Server Notifications V2 URL from RevenueCat (Production and Sandbox); App Store Connect API key for RevenueCat.
-2. RevenueCat: confirm the IAP key validates; attach both products to entitlement `pro` and a current offering; copy the `appl_` public key into the build inputs.
-3. TestFlight Test Information: beta description, feedback email, review contact, a working **demo account** for reviewers, privacy policy URL (T0040); create the external group with builds from a **Production** Xcode Cloud workflow only (`AMD_MOBILE_ENV=production`, after T0035 production bring-up; sequence in [T0045](T0045__production-beta-and-public-release.md)) and submit for Beta App Review. Export compliance is answered by `ITSAppUsesNonExemptEncryption=false` in `Info.plist`.
-4. Before any production-backed build: set the production FCM secret.
-5. Android, once D-U-N-S clears: Play Console organisation account → Play App Signing → register app-signing fingerprints with Firebase/Google → Play products/RevenueCat → Internal testing → closed testing. The 12-testers/14-days rule applies only to new **personal** accounts; an organisation account (D-U-N-S) is exempt — confirm in Play Console.
-
-Repo work (agent): the iOS launch blockers below are implemented (unqualified until device tests); remaining are purchase/restore/manage qualification and the packaged checklist on both platforms. The privacy manifest (`ios/App/App/PrivacyInfo.xcprivacy`) must match the App Store Connect privacy answers; review both together.
-
-After closed testing: store products/disclosures, privacy manifests, policy/support URLs, production config/migrations/credentials (T0035), submission only when explicitly authorized.
+Signed production builds, store products, listing basics, disclosures and the external beta setup moved to [T0046](T0046__store-candidates-and-signed-build-qualification.md) on 2026-10-14.
 
 ## Sign in with Apple — decided 2026-10-13 (Astra consulted)
 
@@ -192,38 +184,9 @@ Routine workflow is then:
 
 Native changes work through this workflow too; they require a new build, not HMR.
 
-## 8. iOS qualification, then external TestFlight
+## 8–10. Moved
 
-Run the same small packaged checklist as Android, adding:
-
-- Apple login (native sheet) and Google login (system browser, deep-link return) on iOS; Apple first.
-- iPhone keyboard/safe areas.
-- Notification extension and foreground/background/terminated behavior.
-- Apple purchase/restore and subscription management.
-
-Borrow the Mac again only for native problems requiring Xcode diagnostics.
-
-Then invite external testers through **external TestFlight**, which requires beta review. Don’t use an “internal-only” build configuration for a candidate intended for external testing or App Store submission.
-
-## 9. Prepare the actual store candidates
-
-Before public release:
-
-- Build against the **production backend**, and qualify that configuration; a preview-backed beta is not the final candidate.
-- Run the repository release process: `pnpm release:prepare android,ios`, required checks, and `pnpm release:verify`.
-- Verify migrations and backend compatibility with already-installed app versions.
-- Complete store screenshots, descriptions, support/privacy URLs, age/content ratings, encryption declarations, Apple privacy disclosures and Google Data Safety.
-- Review app/dependency privacy manifests and provide working reviewer access and subscription details.
-
-Submit the **tested production candidates**. Android and iOS need not launch together.
-
-## 10. Release and observe
-
-Choose manual publication initially. Monitor crashes, authentication, uploads, notification delivery and billing after release. Keep backend rollback available; mobile binary fixes still require store distribution.
-
-**My recommended order:** Android internal package → Android closed testing → iOS Mac bootstrap → Xcode Cloud/internal TestFlight → external TestFlight → independent store launches.
-
-Official references: [Apple build requirements](https://developer.apple.com/news/upcoming-requirements/), [Xcode Cloud](https://developer.apple.com/xcode-cloud/), [Google testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465).
+iOS qualification on signed builds, store candidates and release moved to [T0046](T0046__store-candidates-and-signed-build-qualification.md) (2026-10-14); the release itself is [T0045](T0045__production-beta-and-public-release.md) stage 5.
 
 ## Step 1 implementation evidence — 2026-10-07
 
