@@ -38,7 +38,7 @@ Each stage lists its owners; work within a stage runs in parallel.
    - Feedback channel: TestFlight feedback plus a support email. Triage weekly.
    - Every fix goes through Part B and a new build; retest only the affected behaviour.
 5. **Public release (this ticket).**
-   - T0044 in full: landing refresh with real screenshots, final store screenshots and text, Cashfree branding, social kit.
+   - T0044 in full: landing refresh with real screenshots, final store screenshots and text, Cashfree branding. Social work is T0048 (not in v1).
    - Submit the last verified build for App Store review; promote the Play build; observe production per `docs/releasing.md`.
 
 ### Acceptance criteria
