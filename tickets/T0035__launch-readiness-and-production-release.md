@@ -1,4 +1,4 @@
-# T0035 - First-launch checklist and the pre-main release gate
+# T0035 - Production environment bring-up (first-launch checklist A1–A4)
 
 Type: api+operations; UI fixes only for demonstrated launch blockers.
 Created: 2026-10-05 · Rescoped: 2026-10-12 (after T0038 and the T0031 merge; Astra-reviewed)
@@ -6,10 +6,11 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 
 ## Status
 
-_As of 2026-10-12._
-- **Outcome so far:** Rescoped. Part A is the one-time first-launch checklist; Part B is the gate preview must pass before any merge to `main`. Reusable groundwork already exists: the T0032 and T0038 code reviews (no open findings), the release tooling (allowlisted build inputs, binding/placement/CPU/log checks, evidence freshness), the `_hub_migrations` runner, a reconciled preview ledger, and green suites on dev `729af2ee1`.
-- **Verified evidence:** none live yet. 0 of 6 boxes checked.
-- **Remaining:** A1–A9 and B1–B3 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
+_As of 2026-10-14._
+- **Split 2026-10-14:** this ticket is now stage 2 of [T0045](T0045__production-beta-and-public-release.md), production bring-up (A1–A4). A5–A9 and the Part B gate moved to [T0047](T0047__first-production-release-gate.md).
+- **Outcome so far:** Rescoped. Reusable groundwork already exists: the T0032 and T0038 code reviews (no open findings), the release tooling (allowlisted build inputs, binding/placement/CPU/log checks, evidence freshness), the `_hub_migrations` runner, a reconciled preview ledger, and green suites on dev `729af2ee1`.
+- **Verified evidence:** none live yet. 0 of 2 boxes checked.
+- **Remaining:** A1–A4 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
 - **Decided 2026-10-12 (owner):**
   - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. Exception (2026-10-14): T0033 voice dictation is not in v1 and is not on dev. This is one of the last tickets: T0034, T0037, T0039, T0040, T0041 and T0042 all block launch.
   - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
@@ -17,14 +18,12 @@ _As of 2026-10-12._
 - **Decisions needed from the human:**
   - Supabase split, Astra-reviewed: owner approved B on 2026-10-12, a new production project (the existing one stays dev/preview/slots). Fall back to C (promote the existing project, retire test users selectively) only if the auth-move rehearsal can't preserve the Google identity. A shared project is rejected because account deletion's `admin.deleteUser` acts on whichever project an environment points at.
   - Plan (revised 2026-10-14, owner): stay on **Free** through launch. Pausing is covered by the weekly keep-alive (both projects), backups by T0037's scheduled auth backup, and Google's consent screen by **brand verification** (app name and logo instead of the project ID) rather than a paid custom domain. Upgrade triggers are in KIM K9.
-  - Sequencing (2026-10-14, [T0045](T0045__production-beta-and-public-release.md)): the external beta runs on production and **is the first production release**, so Part A (A1 scope) and the Part B gate complete before testers are invited. A8 analytics may stay off for the beta.
+  - Sequencing (2026-10-14, [T0045](T0045__production-beta-and-public-release.md)): the external beta runs on production and **is the first production release**, so this ticket and T0047 complete before testers are invited.
   - An explicit release instruction when ready; none is implied.
 
 ## Objective
 
-Make the first public launch safe and repeatable. Part A is done once. Part B is the
-gate every candidate passes on preview before it merges to `main`; `docs/releasing.md`
-owns its steps, and this ticket closes that doc's gaps and runs the gate the first time.
+Stand up the production environment once (A1–A4) so the first production release (T0047) has a correct target.
 Starting this ticket authorizes preparation, focused fixes and synthetic checks on
 preview. It never authorizes a merge to `main`, a production deploy, a production
 migration, destructive operations, new paid services or real transactions.
@@ -84,50 +83,9 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
     - Sign in with Apple (Apple Developer items are shared and already done in T0039): add `<prod-ref>.supabase.co` and its `/auth/v1/callback` to the Services ID `co.allmydays.app.auth`; enable the Apple provider with Client IDs `co.allmydays.app.auth,co.allmydays.app` and a secret from `scripts/apple-client-secret.mjs --print`; append the ref to the GitHub secret `SUPABASE_PROJECT_REFS`; production Worker secrets `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY`, `APPLE_CREDENTIAL_ENCRYPTION_KEY` (a separate key from preview's); migration 0056.
     - The domain and TLS; Workers Builds environment variables and `RELEASE_BUILD_ENVIRONMENT`; the Workers Paid plan; error alerts reaching an operator.
   - Record timestamped results in this ticket, never values.
-- **A5 Security baseline.**
-  - Run the `codex-security` standard workflow once (`~/.agents/skills/codex-security/SKILL.md`), seeded with the T0032 and T0038 findings and coverage. Spend fresh effort on code changed since those reviews and on gaps they name.
-  - Run one full-history secret scan; rotate anything found.
-- **A6 Telemetry privacy.**
-  - On preview, push one synthetic canary through each capture path: a server error (Sentry Cloudflare plugin), the client Sentry bridge, and PostHog with consent allowed, denied and revoked.
-  - Preview has analytics off and the only PostHog project is production's ("All My Days"; `docs/lean-analytics.md`). For the PostHog canary, point preview temporarily at a separate throwaway PostHog project, then turn preview analytics back off and delete that project. Preview traffic never goes to the production project.
-  - Confirm the provider events carry no content, names, media/capability URLs or tokens, and that denied/revoked consent sends nothing.
-- **A7 Performance baseline.**
-  - Run the one-time k6 baseline defined in `releasing.md` Minimum Qualification on preview with synthetic multi-year accounts. Record the achieved rate, p95, errors and CPU/D1 work.
-  - Take one desktop and mobile cold-load snapshot (route load, layout shift, long tasks).
-  - Fix demonstrated blockers only.
-- **A8 Product analytics on.** After A6 passes and the privacy policy's analytics wording is final (T0040), set `NUXT_PUBLIC_ANALYTICS_ENABLED` to `"true"` in `wrangler.jsonc` in the launch PR. The production PostHog key and project settings are already in place; collection still needs each user's consent.
-- **A9 Launch dependencies.** For the A1 scope, record the evidence or the blocking status of T0037 (always required), T0040 (always required), T0041 and T0034 (paid only) and T0039 (native only).
-
-## Part B - Pre-main gate (every release)
-
-`docs/releasing.md` (Agent Sequence and Minimum Qualification) is the executable gate. This ticket makes it complete:
-
-- **B1 A stable candidate.** Workers Builds redeploys preview on every `dev` push, so `releasing.md` must:
-  - Freeze the candidate SHA and hold `dev` pushes during qualification.
-  - Verify that preview's active version was built from that SHA before and after the checks; requalify if it changed.
-  - Use a version-specific preview URL instead if one is available.
-  - Have `release:verify` require that the recorded preview version is attested as built from the candidate SHA, so a non-empty ID alone no longer passes.
-- **B2 Gate contents.** Make the Minimum Qualification table say this, and no more:
-  - `pnpm release:check` (the security umbrella, media and Cloudflare suites, plus the dependency audit).
-  - A Codex Security diff review against `main`.
-  - `release:config --live` for both environments.
-  - A migration plan and backup bookmark, with schema applied before the Worker.
-  - On the pinned preview, the compact journey set: sign in and reopen; journal and habit write and reload; My Story; media upload, read and delete; second-account isolation; export and deletion where enabled; sign out; plus the changed failure path and production-off behaviour.
-  - A k6 rerun only when queries, limits or jobs change.
-  - Native, billing and telemetry checks only when their scope changed.
-- **B3 First run.** Execute the gate on the first launch candidate and record it in `release/qualification.json` and here. The merge and production release follow only on an explicit instruction (releasing.md steps 6–9).
-
-## Minimal verification
-
-- Release-helper changes: extend `tests/release.test.mjs`. Cover wrong or missing identity, unexpected public inputs, required secret names per enabled feature, a preview version not tied to the SHA, and secret-free output.
-- Everything else reuses the suites `release:check` already runs. Live checks are evidence, not new test suites.
+- **A5–A9 and Part B moved (2026-10-14)** to [T0047](T0047__first-production-release-gate.md), which runs them in stage 3 of [T0045](T0045__production-beta-and-public-release.md). This ticket is now the stage 2 production bring-up (A1–A4).
 
 ## Acceptance Criteria
 
 - [ ] A1 scope and the A2 database decision are recorded by the owner. Production D1 is fresh, migrated by the runner and reconciled with R2/KV/Supabase, with the old target preserved.
 - [ ] A3/A4: deploy ownership, main protection, live secret names, public artifact identity and the dashboard checklist are verified with timestamps and no values. Repository checks are never presented as live proof.
-- [ ] A5–A7: the full security workflow, secret scan, telemetry canaries and k6/cold-load baseline have recorded results, with no launch-blocking finding open.
-- [ ] A8: production analytics is enabled in the launch PR only after the A6 PostHog canary passes and T0040's analytics wording is final.
-- [ ] A9: the dependencies for the chosen scope (T0037, T0040, and T0041/T0034/T0039 when in scope) are passed or explicitly block launch.
-- [ ] B1/B2: `docs/releasing.md` defines a pinned-candidate gate that another agent can run with no inferred owner, secret copying or ordering; `release:verify` rejects an unattested preview version; release tests pass.
-- [ ] B3: the first candidate's gate is recorded. No merge to `main` or production deploy happens without an explicit release instruction.
