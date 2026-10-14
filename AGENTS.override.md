@@ -40,6 +40,10 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 | Cloudflare changes / live provider state | `wrangler` and project scripts; read-only provider MCPs where configured (`supabase-dev`, `cloudflare-builds`, `cloudflare-observability`, `sentry`, `posthog`) |
 | Anything else | `./agent --help` |
 
+## Advisor note
+
+* Any reply may end with a short **Advisor note** (2–3 lines): what you would tell the developer as a mentor. For example: a path that looks unfruitful, inefficient or wrong; a better option; something overlooked or a trade-off not weighed; how a decision is likely to play out. Include it only when it adds real insight, and never as a substitute for doing the work.
+
 ## Consult Astra
 
 On "Consult Astra", get a second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision. Astra investigates, runs tests and searches the web, but never changes the project.
