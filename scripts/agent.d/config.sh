@@ -13,7 +13,7 @@ AGENT_SLOT_COPY_FILES=(AGENTS.override.md docs/STRUCTURE.md)
 AGENT_INSTALL_CMD="pnpm install --frozen-lockfile"
 AGENT_PW_DEFAULT_PATH="/app"
 AGENT_PW_LOGIN_PATH="/login"
-AGENT_GATE_HINT="pnpm -s gate --dev (full gate for build/config/dependency/native changes)"
+AGENT_GATE_HINT="pnpm -s gate --dev (no local web build: the Cloudflare preview build checks it after the PR lands)"
 
 # Optional repo-local defaults (empty = use the per-slot config.toml values).
 AGENT_PLANNER_MODEL_DEFAULT="gpt-6.1-sol"
@@ -73,7 +73,7 @@ $execution_guidance
 
 ## End process (only when requested)
 1. Run \`./agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
-2. Run \`pnpm -s gate --dev\` and retain the ticket's focused-test evidence. Add a full build for build/config/dependency/native changes. Fix failures before landing; production qualification is separate (\`docs/releasing.md\`).
+2. Run \`pnpm -s gate --dev\` (lockfile check, lint, incremental typecheck) and retain the ticket's focused-test evidence. No local web build: Cloudflare builds \`dev\` after the PR merges and a failed build does not deploy; add the affected native build only for native packaging changes. Fix failures before landing; production qualification is separate (\`docs/releasing.md\`).
 3. Run requested runtime or UI checks, then \`./agent pr $slot\`.
 4. Report the PR, files changed, verification results, decisions, and remaining risks concisely.
 EOF
