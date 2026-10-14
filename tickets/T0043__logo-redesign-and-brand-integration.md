@@ -41,8 +41,9 @@ _As of 2026-10-14._
   - Colours: sky `#155DFC` (= app primary blue-600), pages `#66BCCB`, sun `#FFC247`, ink `#0F172B`.
   - One-colour: the sun is an empty hole. Below 32px, the small cut has wider gaps (14) and the same sun proportion.
 - Settled (owner, 2026-10-14): **Wordmark.** Varela Round 400, outlined (SIL OFL 1.1; licence in `design/brand/fonts/`).
-  - Horizontal lockup: cap height 46% of the mark height, gap 26%. Stacked: 28%.
-  - Email header gap: 42%.
+  - Horizontal lockup: cap height 38% of the mark height, gap 32% (owner, 2026-10-14: one type step down from 46%/26%, wider gap). Stacked: 28%.
+  - Email header: cap 46%, gap 42% (unchanged).
+  - UI marks under 32px tall use the small cut (`Logo cut="small"`: header, landing), because the regular gaps fill in there (owner, 2026-10-14).
   - Clear space: one sun diameter. Minimum size: 16px mark.
 - Settled (Claude, owner-delegated, 2026-10-14): **Varela Round is not added to the app's selectable fonts.**
   - It has a single weight and is a display face, not a reading face.
@@ -53,7 +54,7 @@ _As of 2026-10-14._
   - App icon: white tile, mark at 60% of the height.
   - iOS dark icon on `#0F172B`; iOS tinted icon from the one-colour mark.
   - Android adaptive: white background, mark within the 66dp safe circle, plus a monochrome layer.
-  - Splash: the mark on white (light) or `#0F172B` (dark).
+  - Splash: ~~the mark on white (light) or `#0F172B` (dark)~~. Revised (owner feedback, 2026-10-14): the system splash cannot show the name or a loading animation, so it previews the in-app AuthSplash. It uses the AuthSplash blue `#143FC6` in light and dark, with the same 84px white tile and the mark at 60%. The AuthSplash then adds the name, tagline and loading dots around the same tile.
 - Settled (owner, 2026-10-14): **Web, email and verification.**
   - No web app manifest.
   - Email footer: "Questions? Write to operator-10@example.invalid" (no-reply sender; replies are not promised).
@@ -132,7 +133,7 @@ _As of 2026-10-14._
 - [x] A11: Phase 2 native outputs are wired in.
   - `colors.xml` `colorPrimary`, `LocalNotifications.iconColor` and the FCM `default_notification_color` use `#155DFC`.
   - The splash background matches across `capacitor.config.ts`, `styles.xml` and the iOS LaunchScreen.
-  - Done as: `splash_background` (`#FFFFFF`, night `#0F172B`) in `colors.xml` drives `windowSplashScreenBackground` with `windowSplashScreenAnimatedIcon` = `splash_icon`; the iOS LaunchScreen centres the 288pt `Splash` on the `SplashBackground` colour set (same two colours). `SplashScreen.backgroundColor` was removed from `capacitor.config.ts`, because on iOS it would override the dark-aware storyboard colour.
+  - Done as: `splash_background` (`#143FC6`, the same at night) in `colors.xml` drives `windowSplashScreenBackground` with `windowSplashScreenAnimatedIcon` = `splash_icon`; the iOS LaunchScreen centres the 288pt `Splash` on the `SplashBackground` colour set (the same blue). `SplashScreen.backgroundColor` was removed from `capacitor.config.ts`, because on iOS it would override the dark-aware storyboard colour.
 - [ ] A12: _(handed to T0039 step 2 and the first iPhone build)_ On a device, both a fresh install and an upgrade over the previous build show:
   - the new home-screen icon;
   - the Android themed icon;
@@ -153,7 +154,7 @@ _As of 2026-10-14._
 ### Owner visual checklist (A7, A8, A10)
 
 Run `./agent dev root`. Check each item in light and dark (the app theme toggle) unless it says otherwise.
-1. `/login` and `/signup`, at desktop width and 390px: the horizontal lockup (mark plus "All My Days" in Varela Round) is centred above the card, sharp, and no larger than the card. The auth screens stay light by design.
+1. `/login` and `/signup` (redirects to the sign-up tab), at desktop width and 390px: the horizontal lockup (mark plus "All My Days" in Varela Round) is centred above the card, sharp, and no larger than the card. The auth screens stay light by design.
 2. `/forgot-password` and `/update-password`: no lockup, the plain title (expected).
 3. `/dev/auth-first-load` at 390px (and `?loading=1`): the mark on a white rounded tile, the white wordmark, "Keep your days. / See your story." on two lines; no full-colour mark on blue.
 4. Web loading splash: hard-reload `/app` while signed in. The lockup is centred with the tagline below; no divider; no "under 20 seconds".
