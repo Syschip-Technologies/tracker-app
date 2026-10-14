@@ -70,11 +70,16 @@ def contrast_table():
 # Wordmark candidates for the live switcher: (family, weights, default weight, note). Live text only;
 # the chosen font gets outlined into the masters by gen_kit.py.
 FONTS = [
-    ('Nunito', (600, 700, 800), 700, 'recommended: soft rounded ends'),
+    # Varela Round ships one weight; heavier steps are a same-colour stroke (w*:stroke em), which the
+    # outlined master reproduces by offsetting the glyph outlines.
+    ('Varela Round', ('400', '500*:0.012', '600*:0.024', '700*:0.036'), '500*:0.012', 'rounded, calm; * = synthetic weight'),
+    ('M PLUS Rounded 1c', (500, 700, 800), 700, 'rounded, compact'),
+    ('Zen Maru Gothic', (500, 700, 900), 700, 'my pick: rounded, refined'),
+    ('Fredoka', (400, 500, 600), 500, 'rounded, friendlier, slightly playful'),
+    ('Nunito', (600, 700, 800), 700, 'soft rounded ends'),
+    ('Rubik', (400, 500, 600), 500, 'softened corners, less round'),
     ('Nunito Sans', (600, 700, 800), 700, 'round shapes, crisp ends'),
     ('Readex Pro', (400, 500, 600), 500, 'soft modern geometric'),
-    ('Varela Round', (400,), 400, 'rounded, lighter'),
-    ('M PLUS Rounded 1c', (500, 700, 800), 700, 'rounded, compact'),
     ('Quicksand', (600, 700), 700, 'roundest'),
     ('Mulish', (600, 700, 800), 700, ''),
     ('Poppins', (500, 600), 500, ''),
@@ -91,6 +96,7 @@ TAGLINES = [
     ('Today, kept. Your life, in view.', 'Claude'),
     ('One day at a time. All of them.', 'Claude'),
     ('Every day has a place.', 'Claude'),
+    ('Turn your days into a story.', 'you'),
 ]
 DESCRIPTOR = 'A daily journal and a timeline of your life.'
 
@@ -101,12 +107,12 @@ def lockup(h, kind='', dark=False):
 
 
 def switcher():
-    fonts = ''.join(f'<button type="button" data-font="{f}" data-weights="{",".join(map(str, w))}" data-default="{d}" title="{n}">'
+    fonts = ''.join(f'<button type="button" data-font="{f}" data-weights="{",".join(map(str, w))}" data-default="{d}" title="{n}" style="font-family:\'{f}\'">'
                     f'{f}{"<em>" + n + "</em>" if n else ""}</button>' for f, w, d, n in FONTS)
     tags = ''.join(f'<button type="button" data-tagline="{i}"><span>{t}</span><em>{src}</em></button>' for i, (t, src) in enumerate(TAGLINES))
     return (f'<div class="switch"><div><b>Wordmark font</b><div class="chips fonts">{fonts}</div></div>'
             f'<div><b>Weight</b><div class="chips weights"></div><b>Spacing</b><input type="range" min="-30" max="30" step="5" value="0" class="track"><span class="tv"></span></div>'
-            f'<div class="tags-row"><b>Tagline</b><div class="chips tags">{tags}</div></div></div>')
+            f'<div class="tags-row"><b>Tagline</b><div class="chips tags">{tags}<input class="custom" type="text" placeholder="Write your own…" aria-label="Custom tagline"></div></div></div>')
 
 
 def build():
@@ -170,7 +176,8 @@ def build():
                  'Amber cells are under 3:1: the sun and pages on light sit inside the sky&rsquo;s outline; the inactive tab colour is the app&rsquo;s existing grey for every inactive tab, always paired with a text label.',
                  f'<div class="row">{sw}</div>{contrast_table()}')
 
-    families = '&'.join('family=' + f.replace(' ', '+') + ':wght@' + ';'.join(map(str, w)) for f, w, _, _ in FONTS)
+    families = '&'.join('family=' + f.replace(' ', '+') + ':wght@' + ';'.join(sorted({str(x).split('*')[0].split(':')[0] for x in w}))
+                        for f, w, _, _ in FONTS)
     head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>Brand Approval</title><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&{families}&display=swap" rel="stylesheet">'
             f'<style>{CSS}</style></head>')
@@ -183,22 +190,30 @@ def build():
 JS = r"""
 const root = document.documentElement, weights = document.querySelector('.weights'), track = document.querySelector('.track'), tv = document.querySelector('.tv');
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-function setWeight(w) {
-  root.style.setProperty('--wm-weight', w); store.set('wm-weight', w);
-  weights.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.w === String(w)));
+function setWeight(code) {
+  const [w, stroke] = String(code).replace('*', '').split(':');
+  root.style.setProperty('--wm-weight', w); root.style.setProperty('--wm-stroke', (stroke || 0) + 'em'); store.set('wm-weight', code);
+  weights.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.w === String(code)));
 }
 function setFont(btn, keepWeight) {
   document.querySelectorAll('.fonts button').forEach(b => b.classList.toggle('on', b === btn));
   root.style.setProperty('--wm-font', `"${btn.dataset.font}"`); store.set('wm-font', btn.dataset.font);
   const ws = btn.dataset.weights.split(',');
-  weights.innerHTML = ws.map(w => `<button type="button" data-w="${w}">${w}</button>`).join('');
+  weights.innerHTML = ws.map(w => `<button type="button" data-w="${w}">${w.split(':')[0]}</button>`).join('');
   setWeight(keepWeight && ws.includes(keepWeight) ? keepWeight : btn.dataset.default);
 }
 function setTrack(v) { root.style.setProperty('--wm-track', (v / 1000) + 'em'); tv.textContent = (v / 1000).toFixed(3) + 'em'; store.set('wm-track', v); }
+const custom = document.querySelector('.custom');
+function showTagline(text) { document.querySelectorAll('.tl').forEach(p => { p.textContent = text; }); }
 function setTagline(btn) {
-  document.querySelectorAll('.tags button').forEach(b => b.classList.toggle('on', b === btn));
-  document.querySelectorAll('.tl').forEach(p => { p.textContent = btn.querySelector('span').textContent; }); store.set('tagline', btn.dataset.tagline);
+  document.querySelectorAll('.tags button').forEach(b => b.classList.toggle('on', b === btn)); custom.classList.remove('on');
+  showTagline(btn.querySelector('span').textContent); store.set('tagline', btn.dataset.tagline);
 }
+function setCustom(text) {
+  document.querySelectorAll('.tags button').forEach(b => b.classList.remove('on')); custom.classList.add('on');
+  showTagline(text); store.set('tagline', 'custom'); store.set('tagline-custom', text);
+}
+custom.addEventListener('input', () => setCustom(custom.value));
 document.querySelector('.fonts').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFont(b); });
 weights.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setWeight(b.dataset.w); });
 document.querySelector('.tags').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTagline(b); });
@@ -206,12 +221,14 @@ track.addEventListener('input', () => setTrack(+track.value));
 const saved = [...document.querySelectorAll('.fonts button')].find(b => b.dataset.font === store.get('wm-font'));
 setFont(saved || document.querySelector('.fonts button'), store.get('wm-weight'));
 track.value = store.get('wm-track') ?? 0; setTrack(+track.value);
-const tagBtns = document.querySelectorAll('.tags button'); setTagline(tagBtns[+store.get('tagline')] || tagBtns[0]);
+const tagBtns = document.querySelectorAll('.tags button');
+if (store.get('tagline') === 'custom' && store.get('tagline-custom')) { custom.value = store.get('tagline-custom'); setCustom(custom.value); }
+else setTagline(tagBtns[+store.get('tagline')] || tagBtns[0]);
 """
 
 
 CSS = '''
-:root { --wm-font: "Nunito"; --wm-weight: 700; --wm-track: 0em; --sky: #155DFC; --ink: #0F172B; --page: #f6f7f9; --text: #172033; --muted: #5b6475; --line: #e6e8ee; --amber: #b45309; }
+:root { --wm-font: "Varela Round"; --wm-weight: 400; --wm-stroke: 0.012em; --wm-track: 0em; --sky: #155DFC; --ink: #0F172B; --page: #f6f7f9; --text: #172033; --muted: #5b6475; --line: #e6e8ee; --amber: #b45309; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 "Source Sans 3", system-ui, sans-serif; }
 main { max-width: 1180px; margin: 0 auto; padding: 40px 16px 80px; }
@@ -290,11 +307,13 @@ h3 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: va
 .chips button { font: 500 13px/1 "Source Sans 3", sans-serif; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 12px; cursor: pointer; color: var(--text); }
 .chips button em { font-style: normal; color: var(--muted); margin-left: 6px; font-size: 12px; }
 .chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; } .chips button.on em { color: #cbd5e1; }
+.custom { font: 13px/1 "Source Sans 3", sans-serif; border: 1px dashed #94a3b8; border-radius: 999px; padding: 7px 12px; min-width: 220px; }
+.custom.on { border-style: solid; border-color: var(--ink); }
 .track { width: 120px; } .tv { font-size: 12px; color: var(--muted); }
 .lockup { display: inline-flex; align-items: center; gap: calc(var(--h) * .26); }
 .lockup .m { height: var(--h); width: auto; display: block; flex: none; }
 .wm { font-family: var(--wm-font), sans-serif; font-weight: var(--wm-weight); letter-spacing: var(--wm-track); color: var(--ink);
-  font-size: calc(var(--h) * .46 / .7); font-size-adjust: cap-height .7; line-height: 1; text-box: trim-both cap alphabetic; white-space: nowrap; }
+  -webkit-text-stroke: var(--wm-stroke, 0) currentColor; font-size: calc(var(--h) * .46 / .7); font-size-adjust: cap-height .7; line-height: 1; text-box: trim-both cap alphabetic; white-space: nowrap; }
 .lockup.dark .wm { color: #fff; }
 .lockup.stacked { flex-direction: column; gap: calc(var(--h) * .22); } .lockup.stacked .wm { font-size: calc(var(--h) * .28 / .7); }
 .lockup.roomy { gap: calc(var(--h) * .42); }
