@@ -22,6 +22,8 @@
     "NUXT_BILLING_WEB_ENABLED": "false",
     "NUXT_BILLING_APPLE_ENABLED": "false",
     "NUXT_BILLING_GOOGLE_ENABLED": "false",
+    "NUXT_PUBLIC_AUTH_APPLE_ENABLED": "false",
+    "APPLE_TEAM_ID": "offline-review-1",
     "NUXT_REMINDERS_ENABLED": "false",
     "NUXT_STORY_LIFE_SETUP_ENABLED": "false",
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",

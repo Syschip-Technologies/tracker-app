@@ -5,6 +5,8 @@ import { serverSupabaseClient } from '#supabase/server';
 import { useRuntimeConfig } from '#imports';
 import { assertAccountArchiveDeletionCapabilities } from './accountArchiveStorage';
 import { assertRevenueCatDeletionConfigured } from './revenueCat';
+import { appleSignInConfig } from './appleSignIn';
+import { listAppleCredentials } from '../db/repositories/appleSignIn';
 
 type VerifiedIdentity = { id: string; email: string };
 let testClientFactory: ((kind: 'anonymous' | 'admin') => SupabaseClient) | null = null;
@@ -96,6 +98,31 @@ export async function verifiedAccountIdentity(event: H3Event, expectedUserId: st
   return { id: user.id, email: user.email };
 }
 
+const REAUTH_WINDOW_SECONDS = 10 * 60;
+
+/**
+ * True when the verified access token of this request came from an OAuth or Apple ID-token sign-in
+ * within the last ten minutes. This is recent authentication, not a deletion-specific intent; the
+ * final DELETE confirmation remains required.
+ */
+export async function hasRecentOAuthSignIn(event: H3Event, expectedUserId: string, now = Date.now()) {
+  const client = await serverSupabaseClient(event);
+  const bearer = /^Bearer\s+(.+)$/i.exec(String(getHeader(event, 'authorization') || '').trim())?.[1]?.trim();
+  const token = bearer || (await client.auth.getSession().catch(() => ({ data: { session: null } } as any))).data.session?.access_token;
+  if (!token) return false;
+  const { data, error } = await client.auth.getUser(token);
+  if (error || data.user?.id !== expectedUserId) return false;
+  let amr: Array<{ method?: unknown; timestamp?: unknown }> = [];
+  try {
+    amr = JSON.parse(Buffer.from(token.split('.')[1] || '', 'base64url').toString('utf8')).amr ?? [];
+  } catch {
+    return false;
+  }
+  const nowSeconds = Math.floor(now / 1000);
+  return Array.isArray(amr) && amr.some(entry => entry?.method === 'oauth' && typeof entry.timestamp === 'number'
+    && entry.timestamp >= nowSeconds - REAUTH_WINDOW_SECONDS && entry.timestamp <= nowSeconds + 60);
+}
+
 export async function sendAccountDeletionOtp(email: string) {
   const { error } = await isolatedClient('anonymous').auth.signInWithOtp({
     email,
@@ -132,6 +159,12 @@ export function assertAccountDeletionCapabilities() {
   // A provider outage is recoverable after acceptance, but missing credentials
   // are a deployment error and must not create deletion work that can never run.
   assertRevenueCatDeletionConfigured();
+}
+
+/** Stored Apple tokens can only be revoked with the Apple key, whatever the button's visibility flag. */
+export async function assertAppleRevocationReady(userId: string) {
+  if (appleSignInConfig() || !(await listAppleCredentials(userId)).length) return;
+  throw createError({ statusCode: 503, statusMessage: 'Account deletion is not configured' });
 }
 
 export function requireAccountDataOperator(event: H3Event) {

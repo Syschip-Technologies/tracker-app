@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { createHmac } from 'node:crypto';
+import { createHmac, generateKeyPairSync, randomBytes, verify as verifySignature } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -29,15 +29,19 @@ import {
 } from '../server/db/repositories/accountLifecycle';
 import {
   ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob,
-  resolveSharedDeletionProviderIdentity, retryAccountDeletionJob, setAccountDeletionRevenueCatDeleterForTesting
+  resolveSharedDeletionProviderIdentity, retryAccountDeletionJob, setAccountDeletionAppleRevokerForTesting,
+  setAccountDeletionRevenueCatDeleterForTesting
 } from '../server/utils/accountDeletionJobs';
+import { appleSignInConfig, openAppleToken, sealAppleToken, AppleRequestError } from '../server/utils/appleSignIn';
+import { createAppleClientSecret } from '../lib/auth/appleClientSecret';
+import { saveAppleCredential } from '../server/db/repositories/appleSignIn';
 import { chooseMultipartPartSize, processAccountExportJobs, processOneAccountExportJob } from '../server/utils/accountExportJobs';
 import { runScheduledMinute } from '../server/utils/scheduledWork';
 import { scheduledWorkFailureDiagnostic } from '../server/utils/scheduledWorkFailure';
 import {
   getAccountArchiveStorage, setAccountArchiveStorageForTesting, type AccountArchiveStorage
 } from '../server/utils/accountArchiveStorage';
-import { setAccountDeletionClientFactoryForTesting } from '../server/utils/accountDeletionSecurity';
+import { hasRecentOAuthSignIn, setAccountDeletionClientFactoryForTesting } from '../server/utils/accountDeletionSecurity';
 import { combineCrc32, crc32, planZipEntries, zipCentralRecord, zipFooter, zipLocalHeader } from '../lib/archive/zipStore';
 import { mediaHeaderMatchesContentType } from '../server/utils/mediaFormatValidation';
 import { parseSingleByteRange } from '../lib/http/singleByteRange';
@@ -105,6 +109,7 @@ async function setup() {
       setAccountArchiveStorageForTesting(null);
       setAccountDeletionClientFactoryForTesting(null);
       setAccountDeletionRevenueCatDeleterForTesting(null);
+      setAccountDeletionAppleRevokerForTesting(null);
       setSupabaseServerAuthForTesting(null);
       setBlobUploadPartForTesting(null);
       client.close();
@@ -2443,7 +2448,7 @@ test('ownership inventory classifies every user-scoped reset table', () => {
   const deletionOwned = new Set<string>(ACCOUNT_DELETION_DATABASE_TABLES);
   const separatelyOwned = new Set([
     'account_lifecycle', 'account_deletion_jobs', 'account_storage_producers', 'media_storage_objects', 'media_upload_reservations',
-    'analytics_erasure_handoffs', 'billing_web_subscriptions', 'billing_web_payments'
+    'analytics_erasure_handoffs', 'billing_web_subscriptions', 'billing_web_payments', 'apple_sign_in_credentials'
   ]);
   assert.deepEqual(
     Object.keys(inventory.userScopedTables).filter(name => !deletionOwned.has(name) && !separatelyOwned.has(name)),
@@ -2553,4 +2558,118 @@ test('media unlink, orphan reconciliation and abandoned drafts keep the storage 
   } finally {
     state.close();
   }
+});
+
+const appleKeys = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+function useAppleTestConfig() {
+  Object.assign(process.env, {
+    APPLE_TEAM_ID: 'TEAM123456', APPLE_SIGN_IN_KEY_ID: 'KEY1234567',
+    APPLE_SIGN_IN_PRIVATE_KEY: appleKeys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    APPLE_BUNDLE_ID: 'co.allmydays.app', APPLE_SERVICES_ID: 'co.allmydays.app.auth',
+    APPLE_CREDENTIAL_ENCRYPTION_KEY: randomBytes(32).toString('base64')
+  });
+  const config = appleSignInConfig();
+  assert.ok(config);
+  return config;
+}
+
+test('Apple client secret is an ES256 JWT Apple can verify with the key', async () => {
+  const config = useAppleTestConfig();
+  const { secret, expiresAt } = await createAppleClientSecret(config, 'co.allmydays.app.auth', { ttlSeconds: 400 * 24 * 3600, now: 0 });
+  const [header, payload, signature] = secret.split('.');
+  assert.deepEqual(JSON.parse(Buffer.from(header!, 'base64url').toString()), { alg: 'ES256', kid: 'KEY1234567' });
+  const claims = JSON.parse(Buffer.from(payload!, 'base64url').toString());
+  assert.equal(claims.iss, 'TEAM123456');
+  assert.equal(claims.sub, 'co.allmydays.app.auth');
+  assert.equal(claims.aud, 'https://appleid.apple.com');
+  assert.equal(claims.exp - claims.iat, 15_777_000, 'lifetime is capped at Apple\'s six months');
+  assert.equal(expiresAt.getTime(), 15_777_000_000);
+  assert.ok(verifySignature('sha256', Buffer.from(`${header}.${payload}`),
+    { key: appleKeys.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature!, 'base64url')));
+});
+
+test('Apple refresh tokens are sealed at rest and readable only with the configured key', async () => {
+  const config = useAppleTestConfig();
+  const sealed = await sealAppleToken(config, 'apple-refresh-token');
+  assert.match(sealed, /^v1\./);
+  assert.ok(!sealed.includes('apple-refresh-token'));
+  assert.equal(await openAppleToken(config, sealed), 'apple-refresh-token');
+  await assert.rejects(openAppleToken({ ...config, encryptionKey: randomBytes(32).toString('base64') }, sealed));
+});
+
+test('deletion revokes Apple sign-in, retries failures and completes only after revocation', async () => {
+  const state = await setup();
+  const config = useAppleTestConfig();
+  setAccountArchiveStorageForTesting(memoryArchiveStorage().storage);
+  setAccountDeletionClientFactoryForTesting(() => ({
+    auth: { admin: { deleteUser: async () => ({ data: {}, error: null }) } }
+  } as any));
+  setAccountDeletionRevenueCatDeleterForTesting(async () => undefined);
+  const revoked: Array<[string, string]> = [];
+  let appleAvailable = false;
+  setAccountDeletionAppleRevokerForTesting(async (_config, clientId, token) => {
+    if (!appleAvailable) throw new AppleRequestError('unavailable', true);
+    revoked.push([clientId, token]);
+  });
+  try {
+    const now = new Date('2026-10-14T00:00:00.000Z');
+    await state.client.execute({ sql: "INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES ('u1','active',0,?,?)",
+      args: [now.toISOString(), now.toISOString()] });
+    await saveAppleCredential({ userId: 'u1', clientId: config.bundleId, appleSub: 'apple-sub',
+      refreshToken: await sealAppleToken(config, 'native-token') });
+    const proofExpiresAt = new Date(now.getTime() + 5 * 60_000).toISOString();
+    await state.client.execute({
+      sql: `INSERT INTO account_deletion_challenges(id,user_id,session_digest,email_digest,state,verify_attempts,
+        proof_digest,proof_expires_at,expires_at,created_at,updated_at) VALUES ('c1','u1','session','email','verified',1,'proof',?,?,?,?)`,
+      args: [proofExpiresAt, proofExpiresAt, now.toISOString(), now.toISOString()]
+    });
+    const accepted = await acceptAccountDeletion({
+      userId: 'u1', jobId: '22222222-2222-4222-8222-222222222222', requestKey: 'apple-request',
+      challengeId: 'c1', proofDigest: 'proof', sessionDigest: 'session', now: now.toISOString()
+    });
+    // The deleting gate stops a late credential capture from creating a token nobody revokes.
+    await assert.rejects(saveAppleCredential({ userId: 'u1', clientId: config.servicesId, appleSub: 'apple-sub',
+      refreshToken: 'late' }), (error: any) => /account_inactive/.test(String(error?.cause?.message ?? error?.message)));
+
+    for (let step = 0; step < 20; step += 1) {
+      await processOneAccountDeletionJob();
+      await state.client.execute({ sql: "UPDATE account_deletion_jobs SET next_attempt_at=NULL WHERE id=? AND state='retrying'", args: [accepted.jobId] });
+    }
+    const blocked = await state.client.execute({ sql: 'SELECT state,error_code FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId] });
+    assert.notEqual(blocked.rows[0]?.state, 'complete');
+    assert.equal(blocked.rows[0]?.error_code, 'apple_revoke_failed');
+    assert.equal((await state.client.execute("SELECT count(*) AS n FROM apple_sign_in_credentials WHERE user_id='u1'")).rows[0]?.n, 1);
+    assert.equal((await state.client.execute("SELECT count(*) AS n FROM days WHERE user_id='u1'")).rows[0]?.n, 0);
+
+    appleAvailable = true;
+    await retryAccountDeletionJob(accepted.jobId);
+    for (let step = 0; step < 20; step += 1) {
+      await processOneAccountDeletionJob();
+      const row = await state.client.execute({ sql: 'SELECT state FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId] });
+      if (row.rows[0]?.state === 'complete') break;
+      await state.client.execute({ sql: "UPDATE account_deletion_jobs SET next_attempt_at=NULL WHERE id=?", args: [accepted.jobId] });
+    }
+    const completed = await state.client.execute({ sql: 'SELECT state FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId] });
+    assert.equal(completed.rows[0]?.state, 'complete');
+    assert.deepEqual(revoked, [[config.bundleId, 'native-token']]);
+    assert.equal((await state.client.execute("SELECT count(*) AS n FROM apple_sign_in_credentials")).rows[0]?.n, 0);
+  } finally {
+    state.close();
+  }
+});
+
+test('deletion re-authentication accepts only a recent OAuth sign-in of the same user', async () => {
+  const token = (amr: unknown) => `h.${Buffer.from(JSON.stringify({ amr })).toString('base64url')}.s`;
+  const now = Date.parse('2026-10-14T00:00:00.000Z');
+  const seconds = Math.floor(now / 1000);
+  const check = async (bearer: string, userId = 'u1') => {
+    setSupabaseServerAuthForTesting({ client: { auth: { getUser: async () => ({ data: { user: { id: userId } }, error: null }) } } });
+    const event = createH3Event({ headers: { authorization: `Bearer ${bearer}` } } as any, {} as any);
+    try { return await hasRecentOAuthSignIn(event, 'u1', now); } finally { setSupabaseServerAuthForTesting(null); }
+  };
+  assert.equal(await check(token([{ method: 'oauth', timestamp: seconds - 60 }])), true);
+  assert.equal(await check(token([{ method: 'oauth', timestamp: seconds - 11 * 60 }])), false);
+  assert.equal(await check(token([{ method: 'password', timestamp: seconds }])), false);
+  assert.equal(await check(token([{ method: 'oauth', timestamp: seconds }]), 'u2'), false);
+  assert.equal(await check('not-a-jwt'), false);
 });

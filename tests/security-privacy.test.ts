@@ -170,7 +170,7 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 150)
+  assert.equal(routes.length, 152)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }

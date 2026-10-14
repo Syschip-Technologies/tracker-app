@@ -21,7 +21,7 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 
 ## Cross-cutting owners
 
-- Identity: `server/utils/auth.ts` (`requireUserId`; bearer before cookie), mutation origin `mutationOrigin.ts`, abuse limits `burstRateLimit.ts`. Client requests (incl. native bearer/origin) go through `app/composables/useAppApi.ts`.
+- Identity: `server/utils/auth.ts` (`requireUserId`; bearer before cookie), mutation origin `mutationOrigin.ts`, abuse limits `burstRateLimit.ts`. Client requests (incl. native bearer/origin) go through `app/composables/useAppApi.ts`. Sign in with Apple: client `useAppleSignIn.ts`, token storage/revocation `server/utils/appleSignIn.ts` (revoked by the deletion job).
 - Media: `server/utils/blobMedia.ts`, `mediaUploadSession.ts` (QR phone uploads), `privateMediaResponse.ts`; repository `media.ts`; cleanup `mediaCleanup.ts`.
 - Billing and limits: server authority `server/utils/entitlements.ts`; client `useBilling.ts`, `useBillingPaywall.ts`; contracts `lib/domain/billing.ts`.
 - Web billing (Cashfree): `server/utils/billing/` (pure ledger `webLedger.ts`, `webSync.ts` is the only state writer, adapter `providers/cashfree.ts`, RevenueCat External bridge); ledger repository `server/db/repositories/webBilling.ts`.

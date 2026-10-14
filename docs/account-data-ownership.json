@@ -52,6 +52,7 @@
     "account_deletion_challenges": "delete-temporary",
     "account_deletion_jobs": "retain-until-tombstone-retirement",
     "email_outbox": "delete-temporary",
+    "apple_sign_in_credentials": "revoke-at-provider-then-delete",
     "billing_web_subscriptions": "retain-financial-record",
     "billing_web_payments": "retain-financial-record"
   },
