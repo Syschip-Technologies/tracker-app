@@ -6,7 +6,7 @@ Created: 2026-10-14 12:40
 ## Status
 
 _As of 2026-10-14._
-- **Not started.** It applies the brand approved in [T0043](T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
+- **Not started.** It applies the brand approved in [T0043](archive/T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
 - **Brand inputs:**
   - mark F4;
   - Varela Round 400 wordmark (outlined);
@@ -33,7 +33,7 @@ _As of 2026-10-14._
   - App Store and Play listing assets and text;
   - Cashfree hosted checkout branding;
 - **Out:**
-  - in-app brand surfaces, email, native icons and splash ([T0043](T0043__logo-redesign-and-brand-integration.md));
+  - in-app brand surfaces, email, native icons and splash ([T0043](archive/T0043__logo-redesign-and-brand-integration.md));
   - store signing, builds and submission (T0039);
   - pricing and plan copy;
   - legal pages (T0040).
