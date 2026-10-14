@@ -754,7 +754,11 @@ export default defineNuxtConfig({
         { find: /^vidstack\/player\/layouts\/plyr$/, replacement: vidstackProdPlyrLayout },
       ],
     },
-    server: disableHmr ? { hmr: false, ws: false } : undefined,
+    server: {
+      // The iPhone dev build reaches a slot dev server through `tailscale serve` (`./agent mobile <slot> ios-live`).
+      allowedHosts: ['.ts.net'],
+      ...(disableHmr ? { hmr: false, ws: false } : {})
+    },
     optimizeDeps: {
       include: VITE_OPTIMIZE_DEPS_INCLUDE,
     },

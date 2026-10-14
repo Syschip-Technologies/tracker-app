@@ -10,7 +10,7 @@ const POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result'
  * Fresh sign-in with the account's own OAuth provider, used to confirm account deletion without email.
  * Invariants:
  * - Resolves true only after a new session exists in this client; false when the user cancels.
- * - iOS offers Apple only (native sheet), matching the login page; Google stays web/Android.
+ * - Apple is preferred when linked (native sheet on iOS); otherwise the account's Google identity.
  * - The caller must check the signed-in account is still the one that started the action.
  */
 export function useOAuthReauth() {
@@ -22,9 +22,8 @@ export function useOAuthReauth() {
     if (!import.meta.client) return null
     const providers = (user.value as { app_metadata?: { providers?: unknown } } | null)?.app_metadata?.providers
     const linked = Array.isArray(providers) ? providers : []
-    const platform = isCapacitorNativeRuntime() ? getCapacitorNativePlatform() : 'web'
     if (linked.includes('apple') && appleSignIn.enabled.value) return 'apple'
-    if (linked.includes('google') && platform !== 'ios') return 'google'
+    if (linked.includes('google')) return 'google'
     return null
   })
 

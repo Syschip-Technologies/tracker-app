@@ -18,22 +18,18 @@ Created: 2026-10-07
 
 ### A. iPhone test setup with Apple login working
 
-The owner has only occasional Mac access, so the target is an **internal TestFlight build against preview**, built by Xcode Cloud, after one Mac bootstrap.
+The Mac is borrowed (owner's iPhone, brother's Mac), so the Mac is a build machine only: one session, then everyday testing from WSL. Target: a **dev build** that loads a WSL slot dev server over Tailscale (HMR, like Android), plus **preview builds** from Xcode Cloud through internal TestFlight. Both have the same bundle ID; switch between them in TestFlight → Previous Builds.
 
 Owner, outside the repo:
-1. Apple Developer: confirm membership/agreements. Identifiers: `co.allmydays.app` (Push Notifications, Sign in with Apple) and `co.allmydays.app.NotificationService`; Services ID `co.allmydays.app.auth` with Sign in with Apple **grouped under primary App ID `co.allmydays.app`**, return URL `https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/callback`. Keys: one APNs key and one Sign in with Apple key (`.p8`, download once, keep under `~/.local/share/allmydays-signing/apple/` with a backup; note Key IDs).
-2. Sign in with Apple for Email Communication: register `notify.allmydays.co` and its sender addresses (`no-reply@`, `billing@`); SPF/DKIM must align with that exact domain.
-3. Firebase (`all-my-days`) → Cloud Messaging → iOS app: upload the APNs key (Key ID, Team ID).
-4. Supabase → Auth → Apple: enable; Client IDs `co.allmydays.app.auth,co.allmydays.app` (**Services ID first**); secret JWT from the Sign in with Apple key (expires ≤6 months; renewal job is repo work).
-5. App Store Connect: create the app record (needed for TestFlight); add yourself as internal tester.
-6. Mac bootstrap: Xcode 26+ (iOS 26 SDK), Node 24, pnpm 10.12.1; clone `dev`; copy `ios/App/App/GoogleService-Info.plist` from root; create `.env.mobile.preview` with `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`; `pnpm install --frozen-lockfile && pnpm mobile:sync:preview ios && pnpm mobile:open:ios`; automatic signing for both targets; iPhone Developer Mode; Run. Then connect Xcode Cloud to GitHub, create a manual-trigger archive workflow to internal TestFlight, and install one cloud build before returning the Mac.
+1–4. Done 2026-10-14: identifiers, both keys, relay senders (SPF record on `notify` verified), Supabase preview Apple provider; GitHub renewal secrets and variable set.
+5. Not yet confirmed: Firebase APNs key upload (`M4GGX55GVV`); App Store Connect app record and internal tester.
+6. Tailscale: on Windows (signed in as `rohit-vivobook.tail884ad5.ts.net`) and on the iPhone, same account; enable HTTPS certificates in the admin console (DNS page). Then `./agent mobile <slot> ios-live` and open the URL in iPhone Safari.
+7. Mac session: Xcode 26+, Node 24, pnpm 10.12.1; clone `dev`; copy `GoogleService-Info.plist`; `.env.mobile.preview`; `pnpm install --frozen-lockfile && pnpm mobile:sync:preview ios && pnpm mobile:open:ios`; signing for both targets; Developer Mode; Run the preview build and test it; then `pnpm mobile:dev-shell:ios https://rohit-vivobook.tail884ad5.ts.net` and Run again for the dev build.
+8. Xcode Cloud: two manual workflows. **Preview** (variables below; internal TestFlight; the only source for external testers) and **Dev build** (same plus `AMD_DEV_SERVER_URL`; internal only). Install one build of each before returning the Mac.
 
-Owner, once the Apple key exists (exact names in `docs/mobile-capacitor.md`):
-7. Supabase secret: `node scripts/apple-client-secret.mjs --print` with `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY` set. For renewal, add GitHub secrets (same three plus `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REFS` = the preview ref now; append the production ref, comma-separated, when T0035 A4 creates that project) and variable `APPLE_SECRET_ROTATION=enabled`.
-8. Worker secrets (preview first): `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY`, `APPLE_CREDENTIAL_ENCRYPTION_KEY`; then set `NUXT_PUBLIC_AUTH_APPLE_ENABLED` to `true` in Wrangler and the mobile build inputs.
-9. Xcode Cloud workflow environment: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `SUPABASE_URL`, `SUPABASE_KEY`, `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`, `NUXT_PUBLIC_AUTH_APPLE_ENABLED`.
+Xcode Cloud variables: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `SUPABASE_URL`, `SUPABASE_KEY`, `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`, `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true`; Dev build adds `AMD_DEV_SERVER_URL`.
 
-Repo work (agent), remaining: land this branch and apply migration 0056 (with approval); fix anything the first Mac/Xcode build reports (Swift is uncompiled); run the Apple-login test pass below on device.
+Repo work (agent), remaining: fix anything the first Mac/Xcode build reports (Swift is uncompiled); run the Apple-login test pass below on device.
 
 ### B. Closed testing
 
@@ -42,7 +38,7 @@ iOS closed testing = **external TestFlight** (needs Beta App Review). Android cl
 Owner, outside the repo:
 1. App Store Connect: Paid Apps agreement, banking, tax; subscription group with `co.allmydays.pro.monthly` and `co.allmydays.pro.annual`; Sandbox tester; App Store Server Notifications V2 URL from RevenueCat (Production and Sandbox); App Store Connect API key for RevenueCat.
 2. RevenueCat: confirm the IAP key validates; attach both products to entitlement `pro` and a current offering; copy the `appl_` public key into the build inputs.
-3. TestFlight Test Information: beta description, feedback email, review contact, a working **demo account** for reviewers, export-compliance answer, privacy policy URL (T0040); create the external group and submit for Beta App Review.
+3. TestFlight Test Information: beta description, feedback email, review contact, a working **demo account** for reviewers, privacy policy URL (T0040); create the external group with **Preview** workflow builds only and submit for Beta App Review. Export compliance is answered by `ITSAppUsesNonExemptEncryption=false` in `Info.plist`.
 4. Before any production-backed build: set the production FCM secret.
 5. Android, once D-U-N-S clears: Play Console organisation account → Play App Signing → register app-signing fingerprints with Firebase/Google → Play products/RevenueCat → Internal testing → closed testing. The 12-testers/14-days rule applies only to new **personal** accounts; an organisation account (D-U-N-S) is exempt — confirm in Play Console.
 
@@ -199,7 +195,7 @@ Native changes work through this workflow too; they require a new build, not HMR
 
 Run the same small packaged checklist as Android, adding:
 
-- Apple login.
+- Apple login (native sheet) and Google login (system browser, deep-link return) on iOS; Apple first.
 - iPhone keyboard/safe areas.
 - Notification extension and foreground/background/terminated behavior.
 - Apple purchase/restore and subscription management.

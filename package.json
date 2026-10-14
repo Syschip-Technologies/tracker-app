@@ -12,6 +12,7 @@
     "mobile:build:production": "node scripts/mobile.mjs build production",
     "mobile:sync:preview": "node scripts/mobile.mjs sync preview",
     "mobile:sync:production": "node scripts/mobile.mjs sync production",
+    "mobile:dev-shell:ios": "node scripts/mobile.mjs dev-shell ios",
     "mobile:open:ios": "pnpm exec cap open ios",
     "mobile:open:android": "pnpm exec cap open android",
     "preview": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler dev --remote --config wrangler.staging.jsonc",

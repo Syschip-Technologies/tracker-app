@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,26 @@ function run(executable, args, env) {
   if (result.error || result.status !== 0) throw new Error(`${executable} failed (${result.error?.code || result.status || result.signal}).`);
 }
 
+// iOS dev build: the packaged shell from `sync preview ios`, re-pointed at a slot dev server reached over
+// Tailscale (`./agent mobile <slot> ios-live`). Internal testing only; the next `sync` removes the URL again.
+function devShell(platformArg, url) {
+  let parsed;
+  try { parsed = new URL(url || ''); } catch { /* reported below */ }
+  if (platformArg !== 'ios' || parsed?.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || extra.length) {
+    throw new Error('Usage: node scripts/mobile.mjs dev-shell ios https://<device>.<tailnet>.ts.net');
+  }
+  if (!existsSync('.output/public/mobile-build.json')) throw new Error('Run `pnpm mobile:sync:preview ios` first; the dev build reuses its native project.');
+  run('pnpm', ['exec', 'cap', 'sync', 'ios'], { ...process.env, CAPACITOR_DEV_SERVER_URL: parsed.origin });
+  const nativeConfig = JSON.parse(readFileSync('ios/App/App/capacitor.config.json', 'utf8'));
+  if (nativeConfig.server?.url !== parsed.origin) throw new Error('The dev server URL did not reach the iOS config.');
+  console.log(`[mobile] iOS dev build loads ${parsed.origin}. Not for external testers; \`pnpm mobile:sync:preview ios\` restores the packaged app.`);
+}
+
 try {
+  if (command === 'dev-shell') {
+    devShell(environment, platform);
+    process.exit();
+  }
   if (!['build', 'sync'].includes(command) || !['preview', 'production'].includes(environment)
       || !['android', 'ios'].includes(platform) || extra.length) {
     throw new Error('Usage: node scripts/mobile.mjs <build|sync> <preview|production> <android|ios>');
