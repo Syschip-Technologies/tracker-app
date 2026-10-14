@@ -28,7 +28,7 @@ Owner, outside the repo:
 6. Mac bootstrap: Xcode 26+ (iOS 26 SDK), Node 24, pnpm 10.12.1; clone `dev`; copy `ios/App/App/GoogleService-Info.plist` from root; create `.env.mobile.preview` with `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`; `pnpm install --frozen-lockfile && pnpm mobile:sync:preview ios && pnpm mobile:open:ios`; automatic signing for both targets; iPhone Developer Mode; Run. Then connect Xcode Cloud to GitHub, create a manual-trigger archive workflow to internal TestFlight, and install one cloud build before returning the Mac.
 
 Owner, once the Apple key exists (exact names in `docs/mobile-capacitor.md`):
-7. Supabase secret: `node scripts/apple-client-secret.mjs --print` with `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY` set. For renewal, add GitHub secrets (same three plus `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`) and variable `APPLE_SECRET_ROTATION=enabled`.
+7. Supabase secret: `node scripts/apple-client-secret.mjs --print` with `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY` set. For renewal, add GitHub secrets (same three plus `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REFS` = preview and production refs, comma-separated) and variable `APPLE_SECRET_ROTATION=enabled`.
 8. Worker secrets (preview first): `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY`, `APPLE_CREDENTIAL_ENCRYPTION_KEY`; then set `NUXT_PUBLIC_AUTH_APPLE_ENABLED` to `true` in Wrangler and the mobile build inputs.
 9. Xcode Cloud workflow environment: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `SUPABASE_URL`, `SUPABASE_KEY`, `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`, `NUXT_PUBLIC_AUTH_APPLE_ENABLED`.
 
