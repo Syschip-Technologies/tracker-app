@@ -28,7 +28,7 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "postinstall": "node ./node_modules/nuxt/bin/nuxt.mjs prepare",
     "lint": "bash scripts/lint",
-    "typecheck": "node ./node_modules/nuxt/bin/nuxt.mjs typecheck",
+    "typecheck": "node scripts/typecheck.mjs",
     "test:life-setup": "bash scripts/test-life-setup",
     "test:billing": "bash scripts/test-billing",
     "test:email": "bash scripts/test-email",

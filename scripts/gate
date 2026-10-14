@@ -207,6 +207,13 @@ report_check() {
   return 1
 }
 
+# Installed packages must match the lockfile (a merge can add dependencies); pnpm keeps a copy of the lock it
+# installed. Fail early with the fix rather than through a confusing typecheck error.
+if ! cmp -s pnpm-lock.yaml node_modules/.pnpm/lock.yaml; then
+  echo "ERROR: node_modules does not match pnpm-lock.yaml. Run: pnpm install --frozen-lockfile" >&2
+  exit 1
+fi
+
 if [[ "$SERIAL" == "1" ]]; then
   echo "== gate: static checks (serial) =="
   start_check lint pnpm -s lint -- --cache --cache-strategy content --cache-location "$CACHE_ROOT/eslint/.eslintcache"
