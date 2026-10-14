@@ -13,6 +13,7 @@ Created: 2026-10-07
 - **Preview owner setup done (2026-10-14):** Apple App ID, Services ID, Sign in with Apple key `5H62N5TMFV`, APNs key `M4GGX55GVV`, Supabase preview Apple provider and secret (expires 2027-04-13), relay sender SPF record. Migration 0056 applied to preview; preview Worker Apple secrets confirmed live after PR #58; `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` on preview (web) and in local `.env.mobile.preview`. Next: owner signs in with Apple on preview web (also with Hide My Email), then the Mac day.
 - **Needs approval:** production steps (T0035 A4); setting the production FCM secret.
 - **Blocked on owner:** steps in A/B below; Play registration (D-U-N-S).
+- **Sequence:** this ticket is stage 1 (personal testing) and supplies store accounts and the packaged checklist to [T0045](T0045__production-beta-and-public-release.md); external testers use production builds.
 
 ## Goals
 
@@ -25,7 +26,7 @@ Owner, outside the repo:
 5. Not yet confirmed: Firebase APNs key upload (`M4GGX55GVV`); App Store Connect app record and internal tester.
 6. Tailscale: on Windows (signed in as `rohit-vivobook.tail884ad5.ts.net`) and on the iPhone, same account; enable HTTPS certificates in the admin console (DNS page). Then `./agent mobile <slot> ios-live` and open the URL in iPhone Safari.
 7. Mac session: Xcode 26+, Node 24, pnpm 10.12.1; clone `dev`; copy `GoogleService-Info.plist`; `.env.mobile.preview`; `pnpm install --frozen-lockfile && pnpm mobile:sync:preview ios && pnpm mobile:open:ios`; signing for both targets; Developer Mode; Run the preview build and test it; then `pnpm mobile:dev-shell:ios https://rohit-vivobook.tail884ad5.ts.net` and Run again for the dev build.
-8. Xcode Cloud: two manual workflows. **Preview** (variables below; internal TestFlight; the only source for external testers) and **Dev build** (same plus `AMD_DEV_SERVER_URL`; internal only). Install one build of each before returning the Mac.
+8. Xcode Cloud: two manual workflows. **Preview** (variables below; internal TestFlight only) and **Dev build** (same plus `AMD_DEV_SERVER_URL`; internal only). Install one build of each before returning the Mac.
 
 Xcode Cloud variables: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `SUPABASE_URL`, `SUPABASE_KEY`, `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`, `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true`; Dev build adds `AMD_DEV_SERVER_URL`.
 
@@ -38,7 +39,7 @@ iOS closed testing = **external TestFlight** (needs Beta App Review). Android cl
 Owner, outside the repo:
 1. App Store Connect: Paid Apps agreement, banking, tax; subscription group with `co.allmydays.pro.monthly` and `co.allmydays.pro.annual`; Sandbox tester; App Store Server Notifications V2 URL from RevenueCat (Production and Sandbox); App Store Connect API key for RevenueCat.
 2. RevenueCat: confirm the IAP key validates; attach both products to entitlement `pro` and a current offering; copy the `appl_` public key into the build inputs.
-3. TestFlight Test Information: beta description, feedback email, review contact, a working **demo account** for reviewers, privacy policy URL (T0040); create the external group with **Preview** workflow builds only and submit for Beta App Review. Export compliance is answered by `ITSAppUsesNonExemptEncryption=false` in `Info.plist`.
+3. TestFlight Test Information: beta description, feedback email, review contact, a working **demo account** for reviewers, privacy policy URL (T0040); create the external group with builds from a **Production** Xcode Cloud workflow only (`AMD_MOBILE_ENV=production`, after T0035 production bring-up; sequence in [T0045](T0045__production-beta-and-public-release.md)) and submit for Beta App Review. Export compliance is answered by `ITSAppUsesNonExemptEncryption=false` in `Info.plist`.
 4. Before any production-backed build: set the production FCM secret.
 5. Android, once D-U-N-S clears: Play Console organisation account → Play App Signing → register app-signing fingerprints with Firebase/Google → Play products/RevenueCat → Internal testing → closed testing. The 12-testers/14-days rule applies only to new **personal** accounts; an organisation account (D-U-N-S) is exempt — confirm in Play Console.
 

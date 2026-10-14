@@ -1,0 +1,59 @@
+# Ticket T0045 — Production beta and public release (sequence owner)
+
+Type: operations
+Created: 2026-10-14 18:30
+
+## Status
+
+_As of 2026-10-14._
+- **Plan agreed in shape (owner, Astra-reviewed):** one external testing stage, on production. Starting the beta **is the first production release**: T0035 Part A and the Part B gate run before it. Fixes during the beta ship as new production builds to the same testers. The last verified build goes public.
+- **Supabase stays on Free** (owner, 2026-10-14): keep-alive (T0035), auth backups (T0037) and Google brand verification instead of a paid custom domain.
+- **Next:** Stage 1 work in parallel (below). Nothing in this ticket is started.
+- **Decisions needed:**
+  - T0033 voice dictation: land the w4 branch before the beta, or cut it from launch scope (T0035 A1 says all features on).
+  - Sandbox purchases on production (T0034): required for App Review and TestFlight; choose the policy there.
+
+## User Summary
+
+- Get from today's preview-only state to a public App Store, Play and web release in the fewest steps, with one closed beta on production in between.
+- Testers' accounts and data survive into the public release.
+
+## Worker Instructions
+
+### Sequence
+
+Each stage lists its owners; work within a stage runs in parallel.
+
+1. **Now: long-lead and owner work.**
+   - T0039: Mac day, personal testing on iPhone and Android (dev and preview builds), store accounts. Apple Paid Apps agreement, banking and tax; Play organisation account once the D-U-N-S number arrives.
+   - T0043: owner visual checks; A9 email after a deploy.
+   - T0040: owner decisions, then the pages and controls (privacy, terms, support, deletion-request URL, Gemini permission step).
+   - T0044 landing part only: an accurate public homepage with policy links (needed for Google brand verification and store URLs). Social kit whenever convenient.
+   - Decide T0033.
+2. **Production bring-up.** T0035 A2–A4 (new production Supabase project on Free, keep-alive, Google brand verification, provider callbacks, fresh D1, secrets, email hook) and T0037 (backups including auth, deletion intents, timed restore rehearsal). The owner account move can happen here for dogfooding, or later; it does not block testers.
+3. **Release candidate.**
+   - T0034 with T0041: sandbox-on-production policy, then purchase, restore and cancellation qualification per channel.
+   - T0039 packaged checklist on signed builds, including T0036 and T0033 device checks.
+   - Minimum store metadata and disclosures: Apple App Privacy, Play Data safety, deletion URL, permission strings.
+   - T0035 A5–A7, then the Part B gate. Deploy production; run an operator smoke test.
+4. **One external beta (this ticket).**
+   - iOS external TestFlight from a **Production** Xcode Cloud workflow (`AMD_MOBILE_ENV=production`); Preview builds stay internal. Play closed testing track. Production web.
+   - Feedback channel: TestFlight feedback plus a support email. Triage weekly.
+   - Every fix goes through Part B and a new build; retest only the affected behaviour.
+5. **Public release (this ticket).**
+   - T0044 store part: final screenshots and listing text from the post-beta UI.
+   - Submit the last verified build for App Store review; promote the Play build; observe production per `docs/releasing.md`.
+
+### Acceptance criteria
+
+- [ ] A1: Before the first external invitation, T0035 Part A items required for the A1 scope and its Part B gate have evidence, and T0037's restore rehearsal passed.
+- [ ] A2: External testers use production builds only; at least one full fix cycle (report, fix, new build, retest) is recorded.
+- [ ] A3: The public release is the last build that passed Part B; testers' accounts still sign in afterwards with their data intact.
+
+### Verification and evidence
+
+| Criteria | Check and expected result | Actual evidence |
+| --- | --- | --- |
+| A1 | Links to T0035 and T0037 evidence rows | Pending |
+| A2 | TestFlight and Play track build list; fix-cycle notes | Pending |
+| A3 | Release record in `release/qualification.json`; a tester account checked after release | Pending |
