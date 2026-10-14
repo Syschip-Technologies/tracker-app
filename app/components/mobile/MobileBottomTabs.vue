@@ -38,7 +38,7 @@ const handleTabPress = (tab: MobileTabItem) => {
 
 <template>
   <nav
-    class="mobile-bottom-tabs mobile-surface-footer fixed inset-x-0 bottom-0 z-40 bg-[color:var(--mobile-ledger-card)]"
+    class="mobile-bottom-tabs fixed inset-x-0 bottom-0 z-40 bg-[color:var(--mobile-ledger-card)]"
     aria-label="Primary mobile navigation"
   >
     <div class="mobile-bottom-tabs-inner">

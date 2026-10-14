@@ -643,18 +643,9 @@ html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-ba
   padding-bottom: var(--native-safe-area-bottom);
 }
 
-/* The raised Today mark breaks the bar's top border: the line stops 6px either side of the
-   30px-wide glyph (42px tall, 5:7), so the mark reads as cut into the bar, not laid over it. */
+/* No top border (owner, 2026-10-14), so it does not take .mobile-surface-footer: the bar's own
+   surface colour separates it from the page. */
 .mobile-bottom-tabs {
-  --mobile-tab-primary-cut: 21px;
-  border-top-color: transparent;
-  background-image: linear-gradient(to right,
-    var(--mobile-surface-boundary) calc(50% - var(--mobile-tab-primary-cut)),
-    transparent 0 calc(50% + var(--mobile-tab-primary-cut)),
-    var(--mobile-surface-boundary) 0);
-  background-origin: border-box;
-  background-size: 100% 1px;
-  background-repeat: no-repeat;
   min-height: calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   padding-bottom: calc(var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   -webkit-tap-highlight-color: transparent;
@@ -780,7 +771,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-tab-button-primary {
   /* The 42px glyph sits 1px into its 44px box; its sun hole starts 31/201.6 of the way down.
-     This puts the top of the hole exactly on the underside of the bar's 1px top border. */
+     This puts the top of the hole exactly on the bar's top edge. */
   --mobile-tab-primary-top: calc(-1px - 42px * 31 / 201.6);
   justify-content: flex-start;
   gap: 0;
