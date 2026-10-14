@@ -27,6 +27,8 @@
     "REVENUECAT_EXTERNAL_APP_ID": "app72c6344ce2",
     "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
     "NUXT_REMINDERS_ENABLED": "true",
+    "NUXT_PUBLIC_AUTH_APPLE_ENABLED": "false",
+    "APPLE_TEAM_ID": "4W9DLV478W",
     "FCM_PROJECT_ID": "all-my-days",
     "FCM_CLIENT_EMAIL": "firebase-adminsdk-fbsvc@all-my-days.iam.gserviceaccount.com",
     "NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED": "true",

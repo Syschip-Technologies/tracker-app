@@ -839,6 +839,18 @@ export const expectedSchema = {
       updated_at TEXT NOT NULL
     )`
   },
+  apple_sign_in_credentials: {
+    columns: ['user_id', 'client_id', 'apple_sub', 'refresh_token', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE apple_sign_in_credentials (
+      user_id TEXT NOT NULL,
+      client_id TEXT NOT NULL,
+      apple_sub TEXT NOT NULL,
+      refresh_token TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, client_id)
+    )`
+  },
   reminder_delivery_outbox: {
     columns: [
       'id', 'occurrence_key', 'schedule_id', 'schedule_revision', 'user_id', 'kind', 'local_day',
@@ -1122,7 +1134,7 @@ const accountProducerInsertGuardTables = [
   'story_event_media_drafts', 'story_mutation_versions', 'story_commit_guards',
   'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen', 'home_resurfacing_suppressions',
   'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents',
-  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
+  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement', 'apple_sign_in_credentials'
 ] as const;
 
 const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
@@ -1136,7 +1148,7 @@ const accountProducerUpdateGuardTables = [
   'story_ingestion_drafts', 'story_event_media_drafts', 'story_mutation_versions',
   'home_resurfacing_daily_cache', 'home_resurfacing_seen', 'home_resurfacing_suppressions', 'retention_activity_state',
   'retention_activity_intents',
-  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
+  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement', 'apple_sign_in_credentials'
 ] as const;
 
 const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table) => (
@@ -1754,6 +1766,7 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS billing_web_payments',
   'DROP TABLE IF EXISTS billing_web_subscriptions',
   'DROP TABLE IF EXISTS email_outbox',
+  'DROP TABLE IF EXISTS apple_sign_in_credentials',
   'DROP TABLE IF EXISTS reminder_delivery_outbox',
   'DROP TABLE IF EXISTS reminder_schedules',
   'DROP TABLE IF EXISTS push_device_tokens',

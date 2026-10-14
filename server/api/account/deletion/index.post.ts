@@ -6,7 +6,7 @@ import {
   acceptAccountDeletion, getAccountDataFeatureFlags, getDeletionChallenge, latestDeletionJob
 } from '~~/server/db/repositories/accountLifecycle';
 import {
-  accountDeletionProofDigest, accountDeletionSessionDigest, assertAccountDeletionCapabilities,
+  accountDeletionProofDigest, accountDeletionSessionDigest, assertAccountDeletionCapabilities, assertAppleRevocationReady,
   accountDeletionEmailDigest, verifiedAccountIdentity
 } from '~~/server/utils/accountDeletionSecurity';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
@@ -40,6 +40,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: 'Account deletion is temporarily unavailable' });
   }
   assertAccountDeletionCapabilities();
+  await assertAppleRevocationReady(userId);
   const identity = await verifiedAccountIdentity(event, userId);
   const challenge = await getDeletionChallenge(userId, body.challengeId);
   if (!challenge || challenge.emailDigest !== accountDeletionEmailDigest(identity.email)) {

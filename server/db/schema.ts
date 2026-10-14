@@ -767,6 +767,17 @@ export const emailOutbox = sqliteTable('email_outbox', {
   cleanupIdx: index('idx_email_outbox_cleanup').on(table.status, table.updatedAt)
 }));
 
+export const appleSignInCredentials = sqliteTable('apple_sign_in_credentials', {
+  userId: text('user_id').notNull(),
+  clientId: text('client_id').notNull(),
+  appleSub: text('apple_sub').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.clientId] })
+}));
+
 export const mediaStorageObjects = sqliteTable('media_storage_objects', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
