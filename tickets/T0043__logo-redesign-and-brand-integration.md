@@ -97,9 +97,9 @@ _As of 2026-10-14._
 - [x] A4: **Web outputs:**
   - `favicon.ico` with hand-cut 16 and 32 from `web/favicon-16/32` and 48 from `favicon-48`;
   - `favicon-32x32.png`, `apple-touch-icon.png` (180, opaque white), `icon-192/512.png` and `public/brand/mark.svg`;
-  - a versioned `public/brand/og-v1.png` and a versioned email logo `public/email/logo-v1@2x.png`.
+  - a versioned `public/brand/og-v1.png` and a versioned email logo `public/email/logo-v1-2x.png`.
   - `public/logo-master.png` and other unused brand rasters are removed.
-  - Also: `public/email/logo-dark-v1@2x.png` for clients that honour `prefers-color-scheme`. The light logo carries a 1.5px white halo behind the wordmark, for clients that invert the page but not images.
+  - Also: `public/email/logo-dark-v1-2x.png` for clients that honour `prefers-color-scheme`. The light logo carries a 1.5px white halo behind the wordmark, for clients that invert the page but not images.
 - [x] A5: **iOS outputs:**
   - `AppIcon` at 1024, opaque, plus iOS 18 dark and tinted appearances in `Contents.json`;
   - `Splash.imageset` with the mark centred on white and a dark appearance on `#0F172B`.

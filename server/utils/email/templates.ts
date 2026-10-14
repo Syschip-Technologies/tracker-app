@@ -40,8 +40,8 @@ const webOrigin = () => (runtimeEnv('NUXT_PUBLIC_WEB_ORIGIN') || 'https://allmyd
 function header() {
   const img = (file: string, cls: string, style: string) =>
     `<img class="${cls}" src="${webOrigin()}/email/${file}" width="268" height="56" alt="${APP_NAME}" style="${style}">`;
-  return `<div style="margin:0 0 28px">${img('logo-v1@2x.png', 'logo-light', 'display:block;border:0;height:56px;width:268px;font-size:20px;font-weight:700;color:#0f172b')}`
-    + `<!--[if !mso]><!-->${img('logo-dark-v1@2x.png', 'logo-dark', 'display:none;max-height:0;overflow:hidden;border:0;height:56px;width:268px')}<!--<![endif]--></div>`;
+  return `<div style="margin:0 0 28px">${img('logo-v1-2x.png', 'logo-light', 'display:block;border:0;height:56px;width:268px;font-size:20px;font-weight:700;color:#0f172b')}`
+    + `<!--[if !mso]><!-->${img('logo-dark-v1-2x.png', 'logo-dark', 'display:none;max-height:0;overflow:hidden;border:0;height:56px;width:268px')}<!--<![endif]--></div>`;
 }
 
 // Apple Mail and Outlook for Mac/iOS apply this; Gmail ignores the media query and inverts on its own.

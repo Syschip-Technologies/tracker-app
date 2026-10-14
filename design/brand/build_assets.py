@@ -16,7 +16,7 @@ Input (design/brand/final/)         Output
                                     public/brand/*.svg (copies; the wordmark is used as a CSS mask)
   web/favicon-32                    public/brand/mark-small-96.png (small cut; the 18px story-card export credit)
   og-image                          public/brand/og-v1.png (1200x630, opaque)
-  email-header(-dark)               public/email/logo-v1@2x.png, logo-dark-v1@2x.png (2x of 269x56)
+  email-header(-dark)               public/email/logo-v1-2x.png, logo-dark-v1-2x.png (2x of 268x56; no "@": the host redirects it)
   icon-ios(-dark, -tinted)          ios AppIcon.appiconset AppIcon-1024(-dark, -tinted).png (opaque) + Contents.json
   splash                            ios Splash.imageset splash@1x/2x/3x.png (288pt, transparent) + Contents.json
   (geometry) android-foreground     android drawable/ic_launcher_foreground.xml (108dp vector)
@@ -106,7 +106,7 @@ def web():
     save(render('web/favicon-32', 96), PUBLIC / 'brand/mark-small-96.png')
     save(render('og-image', 1200, 630), PUBLIC / 'brand/og-v1.png', opaque=True)
     for suffix in ('', '-dark'):
-        save(render(f'email-header{suffix}', 538, 112), PUBLIC / f'email/logo{suffix}-v1@2x.png')
+        save(render(f'email-header{suffix}', 538, 112), PUBLIC / f'email/logo{suffix}-v1-2x.png')
 
 
 def ios():

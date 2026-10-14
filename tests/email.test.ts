@@ -155,7 +155,7 @@ test('every template carries the brand header, the reason and the support line',
     queuedTemplates['billing.renewal_stopped']!({ accessUntil: '2026-02-01T00:00:00.000Z' })
   ];
   for (const email of rendered) {
-    assert.match(email.html, /<img class="logo-light" src="https?:\/\/[^"]+\/email\/logo-v1@2x\.png" width="268" height="56" alt="All My Days"/, email.subject);
+    assert.match(email.html, /<img class="logo-light" src="https?:\/\/[^"]+\/email\/logo-v1-2x\.png" width="268" height="56" alt="All My Days"/, email.subject);
     assert.match(email.html, /prefers-color-scheme: dark/, email.subject);
     assert.match(email.html, /You’re receiving this because[^<]+<br>Questions\? Write to support@allmydays\.co/, email.subject);
     assert.match(email.text, /You’re receiving this because.+\nQuestions\? Write to support@allmydays\.co$/, email.subject);
