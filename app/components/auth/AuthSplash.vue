@@ -27,8 +27,8 @@ onMounted(async () => {
         <div class="auth-splash-logo-wrap relative mx-auto mb-7 grid size-[7.5rem] place-items-center [@media(max-height:680px)]:mb-[1.4rem] [@media(max-height:680px)]:size-[6.75rem]">
           <!-- The full-colour mark never sits on brand blue: it gets the app-icon white tile. Same tile and
                mark size as the native launch splash (design/brand/gen_kit.py SPLASH_TILE), which hands off here. -->
-          <span class="relative z-[1] grid size-[5.25rem] place-items-center rounded-[1.4rem] bg-white shadow-[0_0.75rem_1.5rem_-0.5rem_rgb(15_23_42/0.45)] [@media(max-height:680px)]:size-[4.75rem]">
-            <Logo class="h-[3.15rem] [@media(max-height:680px)]:h-[2.85rem]" />
+          <span class="relative z-[1] grid size-[6rem] place-items-center rounded-[1.6rem] bg-white shadow-[0_0.75rem_1.5rem_-0.5rem_rgb(15_23_42/0.45)] [@media(max-height:680px)]:size-[5.25rem] [@media(max-height:680px)]:rounded-[1.4rem]">
+            <Logo class="h-[4.32rem] [@media(max-height:680px)]:h-[3.78rem]" />
           </span>
         </div>
         <h1 class="auth-splash-rise flex justify-center">

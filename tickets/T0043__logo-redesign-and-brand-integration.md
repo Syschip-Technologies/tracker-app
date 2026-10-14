@@ -54,7 +54,7 @@ _As of 2026-10-14._
   - App icon: white tile, mark at 60% of the height.
   - iOS dark icon on `#0F172B`; iOS tinted icon from the one-colour mark.
   - Android adaptive: white background, mark within the 66dp safe circle, plus a monochrome layer.
-  - Splash: ~~the mark on white (light) or `#0F172B` (dark)~~. Revised (owner feedback, 2026-10-14): the system splash cannot show the name or a loading animation, so it previews the in-app AuthSplash. It uses the AuthSplash blue `#143FC6` in light and dark, with the same 84px white tile and the mark at 60%. The AuthSplash then adds the name, tagline and loading dots around the same tile.
+  - Splash: ~~the mark on white (light) or `#0F172B` (dark)~~. Revised (owner feedback, 2026-10-14): the system splash cannot show the name or a loading animation, so it previews the in-app AuthSplash. It uses the AuthSplash blue `#143FC6` in light and dark, with the same 96px white tile and the mark at 72% (enlarged from 84px / 60% at the owner's request). The AuthSplash then adds the name, tagline and loading dots around the same tile.
 - Settled (owner, 2026-10-14): **Web, email and verification.**
   - No web app manifest.
   - Email footer: "Questions? Write to operator-10@example.invalid" (no-reply sender; replies are not promised).
