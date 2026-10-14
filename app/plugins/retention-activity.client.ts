@@ -1,6 +1,7 @@
 const REPORT_INTERVAL_MS = 5 * 60_000
 
 export default defineNuxtPlugin((nuxtApp) => {
+  if (isOAuthPopupWindow()) return
   const api = useAppApi()
   const user = useSupabaseUser()
   const router = useRouter()
