@@ -9,6 +9,8 @@ import {
 import { getAccountArchiveStorage } from './accountArchiveStorage';
 import { getAccountDeletionAdminClient } from './accountDeletionSecurity';
 import { deleteRevenueCatCustomer } from './revenueCat';
+import { appleSignInConfig, openAppleToken, revokeAppleRefreshToken } from './appleSignIn';
+import { deleteRevokedAppleCredential, listAppleCredentials } from '../db/repositories/appleSignIn';
 
 type DeletionJob = typeof accountDeletionJobs.$inferSelect;
 const LEASE_MS = 2 * 60 * 1000;
@@ -17,6 +19,7 @@ const TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PRODUCER_QUIESCENCE_MS = 20 * 60 * 1000;
 const nowIso = () => new Date().toISOString();
 let revenueCatCustomerDeleter = deleteRevenueCatCustomer;
+let appleTokenRevoker = revokeAppleRefreshToken;
 
 function ownedLease(job: DeletionJob) {
   if (!job.leaseToken) throw new Error('deletion_lease_missing');
@@ -58,6 +61,9 @@ async function deleteAuthIdentity(job: DeletionJob) {
 }
 
 async function revokeAuth(job: DeletionJob) {
+  // Revoke Apple before the Supabase identity disappears, so an immediate re-registration with the same
+  // Apple ID is not revoked later by this job. A failure here is retried by the provider phase.
+  await revokeAppleSignIn(job.userId).catch(() => undefined);
   await deleteAuthIdentity(job);
   await getDb().update(accountDeletionJobs).set({
     authUserDeleted: 1, phase: 'storage', updatedAt: nowIso(), nextAttemptAt: nowIso()
@@ -333,6 +339,19 @@ async function webCustomersAwaitingCleanup(appUserIds: string[]) {
   return new Set(rows.map(row => row.app_user_id));
 }
 
+// Apple requires revoking Sign in with Apple on deletion (TN3194). Rows survive the content purge
+// and each is removed only after Apple confirms its token is no longer valid.
+async function revokeAppleSignIn(userId: string) {
+  const credentials = await listAppleCredentials(userId);
+  if (!credentials.length) return;
+  const config = appleSignInConfig();
+  if (!config) throw new Error('apple_revoke_not_configured');
+  for (const credential of credentials) {
+    await appleTokenRevoker(config, credential.clientId, await openAppleToken(config, credential.refreshToken));
+    await deleteRevokedAppleCredential(userId, credential.clientId, credential.refreshToken);
+  }
+}
+
 async function purgeProviders(job: DeletionJob) {
   const refs = providerRefs(job);
   // A failed first auth attempt must not hold up reachable storage/content.
@@ -343,12 +362,15 @@ async function purgeProviders(job: DeletionJob) {
     await getDb().update(accountDeletionJobs).set({ authUserDeleted: 1, updatedAt: nowIso() })
       .where(ownedLease(job)).run();
   } catch (error) { authFailure = error; }
+  let appleFailure: unknown;
+  try { await revokeAppleSignIn(job.userId); } catch (error) { appleFailure = error; }
   // A customer whose web subscription is still being cancelled or holds paid time keeps its
   // RevenueCat profile; the web billing cleanup deletes it once that subscription ends.
   const deferred = await webCustomersAwaitingCleanup(refs.map(ref => ref.appUserId));
   for (const ref of refs.filter(item => !item.shared && !deferred.has(item.appUserId))) await revenueCatCustomerDeleter(ref.appUserId);
   if (refs.some(ref => ref.shared && !ref.preserveShared)) throw new Error('revenuecat_alias_conflict_rejected');
   if (authFailure) throw authFailure;
+  if (appleFailure) throw appleFailure;
   await getDb().update(accountDeletionJobs).set({
     revenueCatDeleted: 1, phase: 'verify', updatedAt: nowIso(), nextAttemptAt: nowIso()
   }).where(ownedLease(job)).run();
@@ -356,6 +378,7 @@ async function purgeProviders(job: DeletionJob) {
 
 async function verifyAndComplete(job: DeletionJob) {
   if (!job.authUserDeleted || !job.revenueCatDeleted) throw new Error('deletion_verification_failed');
+  if ((await listAppleCredentials(job.userId)).length) throw new Error('deletion_verification_failed');
   if (!job.lateStorageSweep) {
     const quiescesAt = new Date(Date.parse(job.acceptedAt) + PRODUCER_QUIESCENCE_MS).toISOString();
     await getDb().update(accountDeletionJobs).set({
@@ -413,6 +436,7 @@ function deletionErrorCode(error: unknown) {
   const message = String((error as Error)?.message || '');
   if (message.includes('auth')) return 'auth_cleanup_failed';
   if (message.includes('revenuecat')) return 'billing_cleanup_failed';
+  if (message.includes('apple')) return 'apple_revoke_failed';
   if (message.includes('storage') || message.includes('blob') || message.includes('R2')) return 'storage_cleanup_failed';
   if (message.includes('verification')) return 'completion_verification_failed';
   return 'cleanup_failed';
@@ -512,4 +536,9 @@ export function setAccountDeletionRevenueCatDeleterForTesting(
 ) {
   if (process.env.NODE_ENV !== 'test') throw new Error('Test RevenueCat deletion injection is disabled outside tests');
   revenueCatCustomerDeleter = deleter ?? deleteRevenueCatCustomer;
+}
+
+export function setAccountDeletionAppleRevokerForTesting(revoker: typeof revokeAppleRefreshToken | null) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Test Apple revocation injection is disabled outside tests');
+  appleTokenRevoker = revoker ?? revokeAppleRefreshToken;
 }

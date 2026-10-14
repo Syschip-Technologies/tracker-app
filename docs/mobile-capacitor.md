@@ -2,24 +2,20 @@
 
 Purpose: native environment, Firebase/push setup and native builds. Owners: `capacitor.config.ts`, `app/composables/useNativeCapabilities.ts`, `app/plugins/capacitor-native.client.ts`, `server/middleware/01.native-cors.ts`, `scripts/agent.d/mobile.sh` (`./agent mobile`). Read before mobile builds, native auth/push changes, or store releases. Local iOS needs Xcode/simulator; Android needs the SDK and a device or emulator.
 
-## Required Environment
-
-- `NUXT_PUBLIC_APP_TARGET=capacitor` is set by the mobile scripts.
-- `NUXT_PUBLIC_MOBILE_API_ORIGIN` must be set by the caller for every mobile build/sync. Use the deployed web/API origin, for example `https://allmydays.co`.
-- Normal web builds do not require `NUXT_PUBLIC_MOBILE_API_ORIGIN` and keep SSR/NuxtHub behavior.
-
-## Commands
+## Packaged builds
 
 ```bash
-pnpm install
-NUXT_PUBLIC_MOBILE_API_ORIGIN=https://allmydays.co pnpm mobile:generate
-NUXT_PUBLIC_MOBILE_API_ORIGIN=https://allmydays.co pnpm mobile:sync
-pnpm mobile:open:ios
-pnpm mobile:open:android
+pnpm mobile:sync:preview <android|ios>      # or mobile:sync:production for store candidates
+pnpm mobile:open:ios                        # Xcode; Android: cd android && ./gradlew bundleRelease
 ```
 
-`mobile:generate` creates a client-rendered static bundle in `.output/public` and does not require Firebase files. `mobile:sync` validates both ignored Firebase app configuration files before copying that bundle into `ios/` and `android/`; this prevents Firebase Messaging from initializing an unconfigured native package.
+`scripts/mobile.mjs` takes the backend origin from the matching Wrangler config and passes only allowlisted public inputs (`.env`, `.env.local`, `.env.mobile.<env>`, then the shell) to a bundled, client-rendered build. Store uploads need a new `MOBILE_BUILD_NUMBER` each time; Android signing reads `ANDROID_KEYSTORE_*`/`ANDROID_KEY_*`, iOS reads `APPLE_TEAM_ID`. Sync validates the platform's ignored Firebase file first.
+Xcode Cloud runs `ios/App/ci_scripts/ci_post_clone.sh`, whose header lists the workflow environment it needs. The legacy `mobile:generate`/`mobile:sync` scripts are for live development only.
 The checked-in Capacitor configuration also keeps the Firebase Messaging Swift package behind a symlink, as required by the installed plugin to avoid an iOS package-name collision.
+
+### iPhone dev build (live reload from WSL)
+
+`./agent mobile <slot> ios-live` points Tailscale's tailnet-only `https://<pc>.<tailnet>.ts.net` at that slot's dev server (needs MagicDNS and HTTPS certificates enabled for the tailnet). A dev build bakes that URL, so it is built once and switching slots only re-points Tailscale: on a Mac, `pnpm mobile:sync:preview ios && pnpm mobile:dev-shell:ios <url>`; or an Xcode Cloud workflow with `AMD_DEV_SERVER_URL` (internal TestFlight only). Native code changes still need a new build. Like `android-live`, a slot's dev server serves one phone at a time; use separate slots for both.
 
 ## Auth Redirects
 
@@ -29,7 +25,13 @@ Add this redirect URL to the target Supabase project's allowlist:
 allmydays://auth/callback
 ```
 
-Native Google OAuth uses Capacitor Browser and the App `appUrlOpen` event. Email/password auth uses the Supabase client session stored in the native WebView.
+Native Google OAuth (and Apple OAuth on Android) uses Capacitor Browser and the App `appUrlOpen` event. iOS Sign in with Apple uses the native sheet (`ios/App/App/AppleSignInPlugin.swift`) and `signInWithIdToken`.
+
+Sign in with Apple stays hidden until `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` (Worker var and mobile build input). Before enabling it:
+
+- Apple: App ID `co.allmydays.app` with Sign in with Apple; Services ID `co.allmydays.app.auth` grouped under that App ID, return URL `https://<supabase-ref>.supabase.co/auth/v1/callback`; a Sign in with Apple key; Private Email Relay sender domain `notify.allmydays.co` and its sender addresses.
+- Supabase Apple provider: Client IDs `co.allmydays.app.auth,co.allmydays.app` (Services ID first) and a secret from `node scripts/apple-client-secret.mjs --print`. The `Renew Apple sign-in secret` workflow renews it monthly for every project in the `SUPABASE_PROJECT_REFS` repository secret once the repository variable `APPLE_SECRET_ROTATION=enabled` and its secrets are set; each Supabase project also needs its own callback URL on the Services ID.
+- Worker secrets `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY`, `APPLE_CREDENTIAL_ENCRYPTION_KEY` (32 random bytes, base64). Without them account deletion refuses Apple-linked accounts, because their Apple tokens must be revoked.
 
 ## Backend Origin
 
@@ -46,7 +48,7 @@ Native requests attach `Authorization: Bearer <supabase access token>`. The serv
 
 - Native-only calls no-op in the browser. Notification permission is never requested on first launch; call `useNativeCapabilities().requestAndRegisterPushDevice()` only from an explicit user action.
 - Feature code uses the native composables in `app/composables/useMobileNativeContracts.ts` (`useNativeNetworkState`, `useNativeKeyboardState`, `useNativeHaptics`, `usePushRegistration`, `useNativeLifecycle`, `useOfflineCaptureQueue`, `useNotificationPreferences`) instead of importing Capacitor plugins, unless its ticket owns that platform integration.
-- Supabase sessions persist through the Supabase client storage in the WebView; app-owned secure storage must not duplicate access/refresh tokens.
+- Native Supabase sessions live in secure device storage via `app/plugins/native-auth-storage.client.ts`; nothing else stores access/refresh tokens.
 
 ## Push Setup
 
@@ -64,7 +66,7 @@ Required iOS setup:
 - Add `GoogleService-Info.plist` to the App target in Xcode when the Firebase app is ready.
 - In Apple Developer/Xcode, enable Push Notifications for the app id.
 - Create/upload an APNs key or certificate to Firebase Cloud Messaging.
-- Keep `ios/App/App/App.entitlements` in development until release signing is ready, then switch `aps-environment` to `production` for release builds.
+- `ios/App/App/App.entitlements` keeps `aps-environment` at `development`; confirm that a TestFlight archive is exported with the production APNs entitlement.
 
 Required backend secrets:
 
@@ -79,7 +81,7 @@ Missing backend FCM secrets disable server sends without breaking web builds, mo
 ## Native Verification
 
 ```bash
-NUXT_PUBLIC_MOBILE_API_ORIGIN=https://<qualified-api-origin> pnpm mobile:sync
+pnpm mobile:sync:preview android
 ./agent mobile <root|slot> android-bundled
 ```
 

@@ -1,7 +1,7 @@
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { getAccountDataFeatureFlags, createDeletionChallenge, expireDeletionChallenge } from '~~/server/db/repositories/accountLifecycle';
 import {
-  accountDeletionEmailDigest, accountDeletionSessionDigest, assertAccountDeletionCapabilities,
+  accountDeletionEmailDigest, accountDeletionSessionDigest, assertAccountDeletionCapabilities, assertAppleRevocationReady,
   sendAccountDeletionOtp, verifiedAccountIdentity
 } from '~~/server/utils/accountDeletionSecurity';
 import { createError, setResponseStatus } from 'h3';
@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: 'Account deletion is temporarily unavailable' });
   }
   assertAccountDeletionCapabilities();
+  await assertAppleRevocationReady(userId);
   const identity = await verifiedAccountIdentity(event, userId);
   const challenge = await createDeletionChallenge({
     userId,

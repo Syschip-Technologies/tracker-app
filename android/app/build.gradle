@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+def mobileVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../release/mobile.json'))
+def mobileBuild = new Properties()
+def mobileBuildFile = rootProject.file('mobile-build.properties')
+if (mobileBuildFile.exists()) mobileBuildFile.withInputStream { mobileBuild.load(it) }
+def nativeVersionName = mobileBuild.getProperty('versionName', mobileVersion.version)
+def nativeVersionCode = mobileBuild.getProperty('versionCode', mobileVersion.buildNumber.toString()).toInteger()
+def signingNames = ['ANDROID_KEYSTORE_PATH', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']
+def releaseSigning = signingNames.collectEntries { name -> [(name): providers.environmentVariable(name).orNull] }
+
 android {
     namespace = "co.allmydays.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -8,8 +17,8 @@ android {
         applicationId "co.allmydays.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode nativeVersionCode
+        versionName nativeVersionName
         // Enable only after signed-device qualification; OTA cannot change this.
         buildConfigField "int", "NOTIFICATION_MEDIA_VERSION", project.findProperty('reminderMediaQualified') == 'true' ? "1" : "0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -19,11 +28,39 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseSigning.ANDROID_KEYSTORE_PATH) storeFile file(releaseSigning.ANDROID_KEYSTORE_PATH)
+            storePassword releaseSigning.ANDROID_KEYSTORE_PASSWORD
+            keyAlias releaseSigning.ANDROID_KEY_ALIAS
+            keyPassword releaseSigning.ANDROID_KEY_PASSWORD
+        }
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.project == project && it.name in ['packageRelease', 'bundleRelease', 'assembleRelease'] }) {
+        def missing = signingNames.findAll { !releaseSigning[it] }
+        if (missing) throw new GradleException("Release signing requires: ${missing.join(', ')}")
+        if (!mobileBuildFile.exists()) throw new GradleException('Prepare bundled assets with pnpm mobile:sync:preview android or mobile:sync:production android before packaging.')
+        def capacitorConfig = file('src/main/assets/capacitor.config.json')
+        if (!capacitorConfig.exists()) throw new GradleException('Missing bundled Capacitor configuration. Run the environment-specific mobile sync.')
+        def server = new groovy.json.JsonSlurper().parse(capacitorConfig).server
+        if (server?.url || server?.cleartext) throw new GradleException('Release packages cannot use a development server URL or cleartext override.')
+        def metadataFile = file('src/main/assets/public/mobile-build.json')
+        if (!metadataFile.exists()) throw new GradleException('Missing mobile build metadata. Run the environment-specific mobile sync.')
+        def metadata = new groovy.json.JsonSlurper().parse(metadataFile)
+        if (metadata.version != nativeVersionName || metadata.buildNumber != nativeVersionCode) {
+            throw new GradleException('Native version and bundled assets differ. Run the environment-specific mobile sync again.')
+        }
+        if (!file('google-services.json').exists()) throw new GradleException('Release push notifications require google-services.json.')
     }
 }
 

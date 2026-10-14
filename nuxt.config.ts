@@ -405,6 +405,14 @@ export default defineNuxtConfig({
       richMediaEnabled: process.env.NUXT_REMINDERS_RICH_MEDIA_ENABLED === 'true',
       mediaSigningSecret: process.env.REMINDER_MEDIA_SIGNING_SECRET || ''
     },
+    appleSignIn: {
+      teamId: process.env.APPLE_TEAM_ID || '',
+      keyId: process.env.APPLE_SIGN_IN_KEY_ID || '',
+      privateKey: process.env.APPLE_SIGN_IN_PRIVATE_KEY || '',
+      bundleId: process.env.APPLE_BUNDLE_ID || 'co.allmydays.app',
+      servicesId: process.env.APPLE_SERVICES_ID || 'co.allmydays.app.auth',
+      encryptionKey: process.env.APPLE_CREDENTIAL_ENCRYPTION_KEY || ''
+    },
     accountData: {
       ...ACCOUNT_DATA_RUNTIME_DEFAULTS,
       operationsSecret: process.env.ACCOUNT_DATA_OPERATIONS_SECRET || '',
@@ -442,6 +450,10 @@ export default defineNuxtConfig({
       accountExportUiEnabled: process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === undefined
         ? !isProductionApp
         : process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true',
+      auth: {
+        // Shown only once Apple, Supabase and the server revocation key are configured (T0039).
+        appleEnabled: process.env.NUXT_PUBLIC_AUTH_APPLE_ENABLED === 'true'
+      },
       billing: {
         enabled: process.env.NUXT_BILLING_ENABLED === 'true',
         webEnabled: process.env.NUXT_BILLING_WEB_ENABLED === 'true',
@@ -682,7 +694,9 @@ export default defineNuxtConfig({
 
   nitro: {
     errorHandler: apiErrorHandler,
-    compressPublicAssets: true,
+    // Precompressed copies serve the web; in a native bundle they only add size, and Android's
+    // asset merger rejects `x.js.gz` beside `x.js` as a duplicate resource.
+    compressPublicAssets: !isCapacitorTarget,
     experimental: {
       openAPI: false,
     },
@@ -742,7 +756,11 @@ export default defineNuxtConfig({
         { find: /^vidstack\/player\/layouts\/plyr$/, replacement: vidstackProdPlyrLayout },
       ],
     },
-    server: disableHmr ? { hmr: false, ws: false } : undefined,
+    server: {
+      // The iPhone dev build reaches a slot dev server through `tailscale serve` (`./agent mobile <slot> ios-live`).
+      allowedHosts: ['.ts.net'],
+      ...(disableHmr ? { hmr: false, ws: false } : {})
+    },
     optimizeDeps: {
       include: VITE_OPTIMIZE_DEPS_INCLUDE,
     },
