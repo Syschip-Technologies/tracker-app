@@ -17,7 +17,7 @@ _As of 2026-10-14._
 
 ### Scope
 
-- In: social avatar (the mark on white, safe for circular crops) and banners in the common sizes with the lockup and tagline, added to `gen_kit.py` and rendered by `build_assets.py` (`pnpm brand:assets`) so they stay reproducible; a short checklist for setting up each profile.
+- In: social avatar (the mark on white, safe for circular crops and placed with `gen_kit.circle_centred`, which centres its enclosing circle so the base corners sit no closer to the edge than the arch, as on the round app icons) and banners in the common sizes with the lockup and tagline, added to `gen_kit.py` and rendered by `build_assets.py` (`pnpm brand:assets`) so they stay reproducible; a short checklist for setting up each profile.
 - Out: landing page, store listings and checkout branding (T0044); the link share image (T0043).
 
 ### Acceptance criteria

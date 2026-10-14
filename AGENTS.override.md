@@ -42,7 +42,7 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 
 ## Advisor note
 
-* Any reply may end with a short **Advisor note** (2–3 lines): what you would tell the developer as a mentor. For example: a path that looks unfruitful, inefficient or wrong; a better option; something overlooked or a trade-off not weighed; how a decision is likely to play out. Include it only when it adds real insight, and never as a substitute for doing the work.
+* Any reply may end with a short **Advisor note** (2–3 lines): what a candid, experienced mentor watching this work would want the developer to hear. Step back from the task at hand and think ahead — where the current path is likely to lead, what is being assumed or overlooked, a better route, a consequence that hasn't surfaced yet — or anything else you judge worth saying. Be specific and direct, and disagree when warranted. Write one only when you have something genuinely worth the developer's attention.
 
 ## Consult Astra
 
