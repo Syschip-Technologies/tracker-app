@@ -11,7 +11,7 @@ Scope extension (2026-10-05): complete account deletion, provider cancellation a
 
 ## Status
 
-_As of 2026-10-12._
+_As of 2026-10-14._
 - **Outcome so far:** Planning only. The 2026-10-12 provider change moves web billing from Paddle to **Cashfree + RevenueCat External Purchases**. [T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md) now owns that implementation, including Cashfree cancellation on deletion and support-assisted recovery. T0034 keeps:
   - real-provider qualification on every channel;
   - deletion/cancellation ordering and the Apple/Google paths;
@@ -25,7 +25,9 @@ _As of 2026-10-12._
   - USD $7.99/$49.99 and INR ₹299/₹1,999;
   - **no trials at launch on any channel** (no store intro offers);
   - expiry follows the existing downgrade contract.
-- **Decisions needed from the human:** after T0041:
+- **New blocker (2026-10-14, Astra finding, verified in code):** production rejects sandbox RevenueCat webhooks (`server/api/billing/webhooks/revenuecat.post.ts` environment check) and ignores sandbox subscriptions (`environmentMatches` in `server/utils/revenueCat.ts`). Apple App Review and TestFlight testers buy in **sandbox** against the production backend, so Pro would never unlock: a review rejection and a broken beta. Play test tracks charge real money unless the buyer is a license tester. Needs a server-controlled policy that accepts verified sandbox purchases on production for approved accounts (beta testers, the review demo account) while keeping them out of live financial records. Trace webhook admission, entitlement normalization, reconciliation and identity together. Required before the production beta ([T0045](T0045__production-beta-and-public-release.md)).
+- **Reconcile first:** T0041's newer decisions (store subscriptions cancelled in-store, deletion ends remaining paid time, support-assisted recovery deferred, ON_DEMAND renewals) override older scope in §5 here; do not implement superseded recovery or cancellation work.
+- **Decisions needed from the human:** the sandbox-on-production policy above (who counts as approved); after T0041:
   - signed sandbox builds;
   - disposable subscribed accounts;
   - store setup;
