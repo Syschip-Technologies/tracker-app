@@ -128,6 +128,7 @@ _As of 2026-10-14._
   - It survives forced dark mode in Gmail and Apple Mail, and stays readable with images off.
   - Footer: the reason for the email plus "Questions? Write to operator-10@example.invalid".
   - Escaping and the plain-text parts are kept.
+  - Sign-off (Claude, owner-delegated, 2026-10-14): no separate approval board. The owner approves from the real-inbox screenshots in the A9 verification row before A9 is checked, because client rendering (forced dark, images off) is what needs judging and a mock can't show it.
 - [ ] A10: The story-card export still renders the brand, using the new mark, and waits for it.
 
 **Phase 4 — native (feeds T0039)**
@@ -148,7 +149,7 @@ _As of 2026-10-14._
 | A2 | Approval board and owner sign-off, 2026-10-14 | Passed |
 | A3–A6 | Run the generator twice: no diff. Inspect each output's size, opacity and alpha against the table | Pending |
 | A7, A8, A10 | Visual mode: Playwright screenshots of the header, auth shell and splash (web and mobile), the Today tab (all four states) and a story-card export, in light and dark → `_ops/artifacts/t0043/after/`. Plus a meta-tag check | Pending |
-| A9 | `pnpm test:email`. Send each template to a test inbox; screenshot Gmail web, iOS Mail and Outlook in light and forced dark, with images on and off | Pending |
+| A9 | `pnpm test:email`. Send each template to a test inbox; screenshot Gmail web, iOS Mail and Outlook in light and forced dark, with images on and off. Owner signs off on the screenshots | Pending |
 | A11, A12 | Device session (human, with T0039): fresh install and upgrade on iOS and Android | Pending |
 
 ### Development plan
