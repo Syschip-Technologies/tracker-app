@@ -7,12 +7,16 @@ const nativeUser = useSupabaseUser()
 const nativeSession = useSupabaseSession()
 const { ready: nativeAuthReady } = useAuthBootstrap()
 const hasMounted = ref(false)
+// useSignOut navigates here before clearing the session: show the sign-in choices, not the loading
+// splash, and don't route back into the app.
+const { signingOut } = useSignOut()
 const showLaunchLoading = computed(() =>
-  !hasMounted.value || !nativeAuthReady.value || !!nativeUser.value || !!nativeSession.value
+  !hasMounted.value || !nativeAuthReady.value
+  || (!signingOut.value && (!!nativeUser.value || !!nativeSession.value))
 )
 
 const routeNativeLaunch = () => {
-  if (import.meta.server || !nativeAuthReady.value) {
+  if (import.meta.server || !nativeAuthReady.value || signingOut.value) {
     return
   }
 

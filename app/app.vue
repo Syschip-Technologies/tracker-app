@@ -1,7 +1,20 @@
 <script setup lang="ts">
+// Share previews need an absolute image URL; the request origin keeps preview and production on their own host.
+// og-v1.png is versioned (design/brand/build_assets.py): add og-v2 rather than changing it.
+const shareImage = `${useRequestURL().origin}/brand/og-v1.png`
 useSeoMeta({
   title: 'All My Days',
-  description: 'A personal life logging, memory, and habit tracking app.'
+  description: 'A personal life logging, memory, and habit tracking app.',
+  ogType: 'website',
+  ogSiteName: 'All My Days',
+  ogTitle: 'All My Days',
+  ogDescription: 'Keep your days. See your story.',
+  ogImage: shareImage,
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageAlt: 'All My Days: Keep your days. See your story.',
+  twitterCard: 'summary_large_image',
+  twitterImage: shareImage
 })
 
 const overlayScrollBody = { padding: 0, margin: 0 } as const;

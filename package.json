@@ -8,6 +8,7 @@
     "build": "node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs build",
     "mobile:generate": "NUXT_PUBLIC_APP_TARGET=capacitor node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs generate",
     "mobile:sync": "pnpm mobile:generate && node scripts/validate-mobile-firebase-config.mjs && pnpm exec cap sync && node scripts/normalize-capacitor-android.mjs",
+
     "mobile:build:preview": "node scripts/mobile.mjs build preview",
     "mobile:build:production": "node scripts/mobile.mjs build production",
     "mobile:sync:preview": "node scripts/mobile.mjs sync preview",
@@ -27,7 +28,7 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "postinstall": "node ./node_modules/nuxt/bin/nuxt.mjs prepare",
     "lint": "bash scripts/lint",
-    "typecheck": "node ./node_modules/nuxt/bin/nuxt.mjs typecheck",
+    "typecheck": "node scripts/typecheck.mjs",
     "test:life-setup": "bash scripts/test-life-setup",
     "test:billing": "bash scripts/test-billing",
     "test:email": "bash scripts/test-email",
