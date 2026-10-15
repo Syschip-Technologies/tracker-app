@@ -368,7 +368,7 @@ const openHabit = (habitId: string) => {
     <div v-else-if="!props.emptyDismissed" class="flex min-h-[58px] items-center justify-between gap-3 px-3.5 py-3 text-[var(--mobile-ledger-muted)]">
       <div class="min-w-0 flex-1 space-y-0.5">
         <strong class="block text-sm font-semibold leading-snug text-[var(--mobile-ledger-heading)]">No habits added yet</strong>
-        <p class="text-note text-[var(--mobile-ledger-muted)]">Add a habit to start tracking today.</p>
+        <p class="text-xs leading-relaxed text-[var(--mobile-ledger-muted)]">Add a habit to start tracking today.</p>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <AppButton

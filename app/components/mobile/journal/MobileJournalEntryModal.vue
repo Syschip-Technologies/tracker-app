@@ -1274,7 +1274,7 @@ watch(exampleGuide, (element) => {
         </MobileSegmentedControl>
       </div>
 
-    <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-[var(--mobile-page-x)] py-2 text-note text-error">
+    <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-[var(--mobile-page-x)] py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>
       <UButton
@@ -1469,7 +1469,7 @@ watch(exampleGuide, (element) => {
           <MediaUploadProgress :progress="mediaUploadProgress" />
         </div>
         <MobileErrorState v-if="failedUploadFiles.length" class="mb-3" title="Some uploads failed" :message="uploadFailureSummary" role="status" aria-live="polite">
-          <div class="col-start-2 min-w-0 text-note text-error">
+          <div class="col-start-2 min-w-0 text-xs text-error">
             <ul class="space-y-0.5 font-medium">
               <li v-for="(failure, index) in failedUploadFiles" :key="`${failure.file.name}-${failure.stage}-${index}`" class="break-words">
                 {{ failure.file.name || 'Unnamed file' }}: {{ failure.reason }}
@@ -1523,7 +1523,7 @@ watch(exampleGuide, (element) => {
         <div v-if="!mediaLoading && !mediaItems.length" class="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
           <UIcon :name="appIcons.media" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
           <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
-          <p class="text-note text-[color:var(--mobile-ledger-muted)]">Use Add to choose photos or videos.</p>
+          <p class="text-xs text-[color:var(--mobile-ledger-muted)]">Use Add to choose photos or videos.</p>
         </div>
         <p v-if="!props.example && mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
         <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-card border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">

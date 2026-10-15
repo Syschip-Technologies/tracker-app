@@ -158,13 +158,13 @@ onBeforeUnmount(() => {
         v-for="year in markerYears"
         v-show="scrubbing"
         :key="year"
-        class="absolute right-10 -translate-y-1/2 rounded-full px-2.5 py-1 text-micro font-extrabold tabular-nums shadow-sm"
+        class="absolute right-10 -translate-y-1/2 rounded-full px-2.5 py-1 text-[10px] font-extrabold tabular-nums shadow-sm"
         :class="year === activeYear ? 'bg-[color:var(--story-scroll-marker-active)] text-[color:var(--story-scroll-marker-active-text)]' : 'bg-[color:var(--story-scroll-marker)] text-[color:var(--story-scroll-marker-text)]'"
         :style="markerStyle(year)"
       >{{ year }}</span>
       <span
         v-if="scrubbing && !activeYearIsMarker"
-        class="absolute right-10 -translate-y-1/2 rounded-full bg-primary px-2.5 py-1 text-micro font-extrabold tabular-nums text-[color:var(--ui-primary-foreground)] shadow-sm"
+        class="absolute right-10 -translate-y-1/2 rounded-full bg-primary px-2.5 py-1 text-[10px] font-extrabold tabular-nums text-[color:var(--ui-primary-foreground)] shadow-sm"
         :style="thumbLabelStyle"
       >{{ activeYear }}</span>
       <button

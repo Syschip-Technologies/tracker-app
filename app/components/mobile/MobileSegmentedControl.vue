@@ -62,7 +62,10 @@ function itemRole() {
 <template>
   <div
     class="max-w-full items-stretch gap-0.5 overflow-hidden rounded-lg bg-[var(--mobile-segmented-bg)] p-1"
-    :class="props.block ? 'grid min-h-11 w-full' : 'flex min-h-10 w-fit'"
+    :class="[
+      props.block ? 'grid min-h-11 w-full' : 'flex min-h-10 w-fit',
+      props.compact ? 'mobile-segmented-control--compact' : ''
+    ]"
     :style="equalTrackStyle"
     :role="props.kind === 'tabs' ? 'tablist' : 'radiogroup'"
   >
@@ -124,3 +127,10 @@ function itemRole() {
     </template>
   </div>
 </template>
+
+<style scoped>
+.mobile-segmented-control--compact :deep([data-slot="base"]) {
+  font-size: 11px !important;
+  line-height: 1.3;
+}
+</style>

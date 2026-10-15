@@ -21,8 +21,8 @@ const emit = defineEmits<{
         <UIcon name="i-lucide-eye" class="size-4" />
       </span>
       <div class="min-w-0">
-        <p class="text-note font-semibold text-default">This is an example</p>
-        <p class="text-note leading-5 text-muted">View only — changes aren’t saved.</p>
+        <p class="text-xs font-semibold text-default">This is an example</p>
+        <p class="text-xs leading-5 text-muted">View only — changes aren’t saved.</p>
       </div>
     </div>
 

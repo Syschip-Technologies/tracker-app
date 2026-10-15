@@ -1906,15 +1906,20 @@ const selectedMobileBarValue = computed(() => {
   const value = barHoverText(bar);
   return bar.sourceCount > 1 ? `Avg ${value}` : value;
 });
-// One label size (phone floor, 12px): long dates wrap inside the label instead of shrinking.
+const selectedMobileBarLabelSize = computed(() => {
+  const units = selectedMobileBarValue.value.length + (selectedMobileBarDate.value.length * 0.65);
+  return units > 32 ? 'xs' : units > 24 ? 'sm' : 'md';
+});
 const MOBILE_VALUE_LABEL_GAP_PX = 5;
-const MOBILE_VALUE_LABEL_HEIGHT_PX = 38;
-const estimateMobileValueLabelWidth = (date: string, value: string) => {
+const mobileValueLabelHeightPx = (size: 'md' | 'sm' | 'xs') => (size === 'xs' ? 26 : size === 'sm' ? 30 : 34);
+const estimateMobileValueLabelWidth = (size: 'md' | 'sm' | 'xs', date: string, value: string) => {
+  const charW = size === 'xs' ? 5.2 : size === 'sm' ? 5.6 : 6;
   const longest = Math.max(date.length, value.length);
-  return Math.min(176, Math.max(50, longest * 6.6 + 14));
+  return Math.min(128, Math.max(50, longest * charW + 14));
 };
 const readMobileValueLabelSize = (
   column: HTMLElement,
+  size: 'md' | 'sm' | 'xs',
   date: string,
   value: string,
 ) => {
@@ -1926,8 +1931,8 @@ const readMobileValueLabelSize = (
     }
   }
   return {
-    width: estimateMobileValueLabelWidth(date, value),
-    height: MOBILE_VALUE_LABEL_HEIGHT_PX,
+    width: estimateMobileValueLabelWidth(size, date, value),
+    height: mobileValueLabelHeightPx(size),
   };
 };
 const pickMobileBarLabelPlacement = (index: number): 'above' | 'left' | 'right' => {
@@ -1942,8 +1947,10 @@ const pickMobileBarLabelPlacement = (index: number): 'above' | 'left' | 'right' 
   const drawableRect = drawable.getBoundingClientRect();
   const columnRect = column.getBoundingClientRect();
   const barRect = barEl.getBoundingClientRect();
+  const labelSize = selectedMobileBarLabelSize.value;
   const { width: labelWidth, height: labelHeight } = readMobileValueLabelSize(
     column,
+    labelSize,
     selectedMobileBarDate.value,
     selectedMobileBarValue.value,
   );
@@ -1981,7 +1988,7 @@ const refreshMobileBarLabelPlacement = async () => {
   selectedMobileBarLabelPlacement.value = pickMobileBarLabelPlacement(index);
 };
 watch(selectedMobileBarIndex, () => { void refreshMobileBarLabelPlacement(); });
-watch([selectedMobileBarValue, selectedMobileBarDate], () => {
+watch([selectedMobileBarLabelSize, selectedMobileBarValue, selectedMobileBarDate], () => {
   if (selectedMobileBarIndex.value != null) void refreshMobileBarLabelPlacement();
 });
 watch([mobileBars, yScale], () => {
@@ -2784,7 +2791,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
         <template #content>
           <div class="w-52 p-2.5">
             <section aria-labelledby="mobile-chart-range-title">
-              <h3 id="mobile-chart-range-title" class="px-1 pb-1.5 text-eyebrow font-extrabold uppercase text-muted">Range</h3>
+              <h3 id="mobile-chart-range-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Range</h3>
               <MobileSegmentedControl
                 v-model="rangeMode"
                 :items="mobileRangeModes"
@@ -2793,7 +2800,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               />
             </section>
             <section class="mt-2 border-t border-default pt-2" aria-labelledby="mobile-chart-display-title">
-              <h3 id="mobile-chart-display-title" class="px-1 pb-1.5 text-eyebrow font-extrabold uppercase text-muted">Display</h3>
+              <h3 id="mobile-chart-display-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Display</h3>
               <div class="grid gap-1 px-1 py-0.5">
                 <UCheckbox
                   v-model="showGoalLine"
@@ -2879,6 +2886,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
                 v-if="selectedMobileBarIndex === index"
                 class="mobile-embedded-chart-value-label"
                 :data-tone="showBarColors ? bar.color : 'neutral'"
+                :data-size="selectedMobileBarLabelSize"
                 :data-placement="selectedMobileBarLabelPlacement"
                 aria-hidden="true"
               >

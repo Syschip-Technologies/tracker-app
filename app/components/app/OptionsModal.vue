@@ -1179,12 +1179,12 @@ const openAccountData = (view: AccountDataView) => {
                       class="max-w-xs"
                       :ui="storyDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
                     />
-                    <div v-if="storyDobError" class="text-note text-error">
+                    <div v-if="storyDobError" class="text-xs text-error">
                       {{ storyDobError }}
                     </div>
 
                     <div v-if="isConfirmingStoryDob" class="space-y-2">
-                      <div class="rounded-card bg-muted/40 p-3 text-note text-muted border border-default/60">
+                      <div class="rounded-card bg-muted/40 p-3 text-xs text-muted border border-default/60">
                         This will re-anchor the life-weeks grid and age calculations. Existing story events and phases are not deleted.
                       </div>
                       <div class="flex items-center gap-2">

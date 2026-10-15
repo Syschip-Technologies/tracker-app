@@ -121,7 +121,7 @@ const visibleTags = computed(() => {
           : 'w-[4.25rem] min-h-[62px] px-2 py-3 after:absolute after:bottom-[15%] after:right-0 after:top-[15%] after:w-px after:bg-[color:var(--mobile-ledger-divider)]'"
         :style="badgeStyle"
       >
-        <span class="text-micro font-extrabold uppercase leading-none tracking-wide opacity-85">{{ weekday }}</span>
+        <span class="text-[9px] font-extrabold uppercase leading-none tracking-wide opacity-85">{{ weekday }}</span>
         <span class="mt-0.5 font-display text-[17px] font-black leading-none">{{ dayNumber }}</span>
       </div>
 
@@ -134,7 +134,7 @@ const visibleTags = computed(() => {
           <div v-if="hasWidePreview" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent" aria-hidden="true" />
           <span
             v-if="hasWidePreview && (props.entry?.mediaCount ?? 0) > 0"
-            class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-micro font-bold text-white"
+            class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold text-white"
           >
             <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
           </span>
@@ -144,7 +144,7 @@ const visibleTags = computed(() => {
           >
             <p
               v-if="!isPlaceholder || !hasPreview"
-              class="line-clamp-2 break-words text-sm leading-[1.35]"
+              class="line-clamp-2 break-words text-[13px] leading-[1.35]"
               :class="hasWidePreview ? 'font-semibold text-white' : isPlaceholder ? 'text-center font-medium text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
             >
               <span v-if="isPlaceholder" aria-hidden="true">. . .</span>
@@ -155,13 +155,13 @@ const visibleTags = computed(() => {
               <span
                 v-for="tag in visibleTags"
                 :key="tag.id"
-                class="inline-flex max-w-32 items-center gap-1 truncate rounded-full px-2 py-0.5 text-micro font-bold"
+                class="inline-flex max-w-24 items-center gap-1 truncate rounded-full px-2 py-0.5 text-[9px] font-bold"
                 :class="hasWidePreview ? 'bg-black/45 text-white' : 'bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-muted)]'"
               >
                 <span class="size-1 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />
                 {{ tag.label }}
               </span>
-              <span v-if="!hasWidePreview && (props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-micro font-bold text-[color:var(--mobile-ledger-muted)]">
+              <span v-if="!hasWidePreview && (props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
                 <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
               </span>
               <span v-if="hasLongJournal" class="inline-flex items-center" :class="hasWidePreview ? 'text-white' : 'text-[color:var(--mobile-ledger-muted)]'">
