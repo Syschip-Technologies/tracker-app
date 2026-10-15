@@ -177,11 +177,21 @@ const mediaError = ref('')
 const uploading = ref(false)
 const selectingMedia = ref(false)
 const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
+// Fraction (0–1) of each in-flight file, by its index: preparing → 15%, blob upload (byte-weighted across the
+// original, display and preview copies) → 90%, attach → done. Without it a single file sits at 0% until it finishes.
+const inFlightProgress = ref<Record<number, number>>({})
+const setFileProgress = (index: number, fraction: number | null) => {
+  const next = { ...inFlightProgress.value }
+  if (fraction === null) delete next[index]
+  else next[index] = Math.max(next[index] ?? 0, fraction)
+  inFlightProgress.value = next
+}
 const mediaUploadProgress = computed<MediaUploadProgressState>(() => ({
   completed: uploadProgress.value.completed,
   total: uploadProgress.value.total,
   percent: uploadProgress.value.total
-    ? Math.round((uploadProgress.value.completed / uploadProgress.value.total) * 100)
+    ? Math.min(100, Math.round(((uploadProgress.value.completed
+      + Object.values(inFlightProgress.value).reduce((sum, fraction) => sum + fraction, 0)) / uploadProgress.value.total) * 100))
     : 0,
   stage: uploadProgress.value.total > 0 && uploadProgress.value.completed === uploadProgress.value.total
     ? 'complete' : 'uploading'
@@ -455,12 +465,19 @@ const uploadMediaBlobs = async (prepared: PreparedMediaUpload): Promise<Uploaded
   const displayUpload = prepared.display ? uploader(prepared.display) : null
   const previewUpload = uploader(prepared.preview)
   const operations = [originalUpload, ...(displayUpload ? [displayUpload] : []), previewUpload]
+  const weighted = [[originalUpload, prepared.original.size], ...(displayUpload && prepared.display ? [[displayUpload, prepared.display.size] as const] : []), [previewUpload, prepared.preview.size]] as const
+  const totalBytes = weighted.reduce((sum, [, bytes]) => sum + bytes, 0) || 1
+  const stopProgress = watchEffect(() => {
+    const uploaded = weighted.reduce((sum, [operation, bytes]) => sum + bytes * operation.progress.value / 100, 0)
+    setFileProgress(prepared.index, 0.15 + 0.75 * (uploaded / totalBytes))
+  })
   const [originalResult, displayResult, thumbResult] = await Promise.allSettled([
     originalUpload.completed, displayUpload?.completed ?? Promise.resolve(null), previewUpload.completed
   ].map(completed => completed.catch(error => {
     for (const operation of operations) void operation.abort().catch(() => undefined)
     throw error
   })))
+  stopProgress()
   const originalPathname = originalResult.status === 'fulfilled' ? originalResult.value?.pathname ?? null : null
   const displayPathname = displayResult.status === 'fulfilled' ? displayResult.value?.pathname ?? null : null
   const thumbPathname = thumbResult.status === 'fulfilled' ? thumbResult.value?.pathname ?? null : null
@@ -497,6 +514,8 @@ const uploadFiles = async (files: File[]) => {
   const failures: UploadFailure[] = []
   const prepared: PreparedMediaUpload[] = []
   const recordFailure = (file: File, stage: UploadFailureStage, error?: unknown) => {
+    const failedIndex = files.indexOf(file)
+    if (failedIndex >= 0) setFileProgress(failedIndex, null)
     failures.push({ file, stage, reason: error instanceof MediaSizeLimitError ? error.message : friendlyUploadFailure(stage) })
     uploadProgress.value.failed += 1
     uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
@@ -505,6 +524,7 @@ const uploadFiles = async (files: File[]) => {
   for (const [index, file] of files.entries()) {
     try {
       prepared.push(await prepareMediaUpload(file, index))
+      setFileProgress(index, 0.15)
     } catch (error) {
       recordFailure(file, 'preparation', error)
     }
@@ -558,12 +578,14 @@ const uploadFiles = async (files: File[]) => {
           posterTimeMs: item.posterTimeMs
         }
       })
+      setFileProgress(item.index, null)
       uploadProgress.value.completed += 1
       uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
     } catch {
       try {
         const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
         if ((response.items ?? []).some(candidate => candidate.id === item.mediaId)) {
+          setFileProgress(item.index, null)
           uploadProgress.value.completed += 1
           uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
           continue
@@ -592,11 +614,13 @@ const runUploads = async (files: File[], retainedFailures: UploadFailure[] = [])
   mediaError.value = ''
   failedUploadFiles.value = retainedFailures
   uploadProgress.value = { current: 0, total: files.length, completed: 0, failed: 0 }
+  inFlightProgress.value = {}
   try {
     failedUploadFiles.value = [...retainedFailures, ...await uploadFiles(files)]
   } finally {
     uploading.value = false
     uploadProgress.value.current = 0
+    inFlightProgress.value = {}
   }
 }
 
