@@ -66,7 +66,7 @@ function toggleDay(day: number) {
     <!-- Ready -->
     <template v-else>
       <div v-if="editor.enabled.value" class="space-y-4">
-        <p v-if="editor.timeError.value" role="alert" class="text-xs text-error">{{ editor.timeError.value }}</p>
+        <p v-if="editor.timeError.value" role="alert" class="text-note text-error">{{ editor.timeError.value }}</p>
 
         <!-- Days of Week (Matching OptionsModal RemindersSettingsCard button style) -->
         <fieldset :disabled="disabled" class="space-y-2">
@@ -80,7 +80,7 @@ function toggleDay(day: number) {
                 type="button"
                 class="rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 :class="[
-                  useMobileShell ? 'size-8 shrink-0 text-[11px]' : 'size-9',
+                  useMobileShell ? 'size-8 shrink-0' : 'size-9',
                   editor.daysOfWeek.value.includes(day)
                     ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-xs font-bold'
                     : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default'
@@ -93,7 +93,7 @@ function toggleDay(day: number) {
               </button>
             </div>
           </div>
-          <p v-if="editor.daysError.value" role="alert" class="text-xs text-error">{{ editor.daysError.value }}</p>
+          <p v-if="editor.daysError.value" role="alert" class="text-note text-error">{{ editor.daysError.value }}</p>
         </fieldset>
 
         <!-- Notification permission card -->
@@ -103,7 +103,7 @@ function toggleDay(day: number) {
         >
           <div class="min-w-0 space-y-0.5">
             <p class="text-sm font-medium text-highlighted">Notification delivery</p>
-            <p role="status" class="text-xs text-muted">
+            <p role="status" class="text-note text-muted">
               {{ editor.permissionMessage.value || (!editor.deliveryOptIn.value ? 'Enables push delivery for all reminders across your account.' : 'Delivery active.') }}
             </p>
           </div>
@@ -119,7 +119,7 @@ function toggleDay(day: number) {
             Allow notifications
           </AppButton>
         </div>
-        <p v-if="isNative && editor.permissionMessage.value && editor.deliveryOptIn.value && !editor.permissionPending.value" role="status" class="text-xs text-muted">
+        <p v-if="isNative && editor.permissionMessage.value && editor.deliveryOptIn.value && !editor.permissionPending.value" role="status" class="text-note text-muted">
           {{ editor.permissionMessage.value }}
         </p>
 
@@ -130,7 +130,7 @@ function toggleDay(day: number) {
       </div>
 
       <!-- Save/conflict errors (post-load, not load errors) -->
-      <div v-if="editor.error.value" class="flex items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 p-3 text-xs text-error">
+      <div v-if="editor.error.value" class="flex items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 p-3 text-note text-error">
         <p role="alert">{{ editor.error.value }}</p>
         <AppButton v-if="editor.conflict.value" tone="secondary" size="xs" :disabled="disabled" @click="editor.reload()">
           Reload

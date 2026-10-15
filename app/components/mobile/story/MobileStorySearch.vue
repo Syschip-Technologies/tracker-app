@@ -153,7 +153,7 @@ watch(open, isOpen => {
               class="block w-full min-w-0 max-w-none border-b border-[color:var(--mobile-ledger-divider)] px-3.5 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)]"
               @click="selectResult(result)"
             >
-              <div class="flex min-w-0 items-center gap-2 leading-none">
+              <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 leading-none">
                 <time class="font-display text-micro font-extrabold uppercase tracking-wide text-primary">{{ dateFor(result) }}</time>
                 <span class="text-micro text-[color:var(--mobile-ledger-divider)]" aria-hidden="true">|</span>
                 <span class="text-micro font-bold uppercase tracking-wider text-[color:var(--mobile-ledger-muted)]">{{ result.kind === 'memory' ? 'Memory' : 'Phase' }}</span>

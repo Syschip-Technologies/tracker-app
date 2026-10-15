@@ -188,7 +188,7 @@ const sheetUi = computed(() => {
                 </h2>
                 <p
                   v-if="props.description"
-                  class="mt-1 line-clamp-2 text-pretty text-caption font-semibold leading-tight"
+                  class="mt-1 text-pretty text-note font-medium"
                   :class="props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-muted)]' : 'text-[color:var(--mobile-ledger-muted)]'"
                 >
                   {{ props.description }}

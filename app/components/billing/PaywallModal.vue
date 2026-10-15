@@ -198,7 +198,7 @@ async function complete(action: () => Promise<unknown>) {
               <UBadge v-if="offer.cadence === 'annual'" color="primary" variant="subtle" size="xs">Best value</UBadge>
             </span>
             <span class="block text-base font-bold text-highlighted font-display break-words">{{ offer.price }} / {{ offer.cadence === 'annual' ? 'year' : 'month' }}</span>
-            <span v-if="offer.trial" class="block text-xs text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
+            <span v-if="offer.trial" class="block text-note text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
           </span>
         </label>
       </fieldset>
@@ -263,10 +263,10 @@ async function complete(action: () => Promise<unknown>) {
 
       <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
-        <p v-if="selected && canBuy" class="text-caption text-muted">
+        <p v-if="selected && canBuy" class="text-note text-muted sm:text-caption">
           {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency === 'INR' ? ' Price includes GST.' : '' }}
         </p>
-        <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
+        <p v-if="error" role="status" class="text-note text-error">{{ error }}</p>
 
         <!-- Terms and Privacy moved to the right -->
         <div class="flex flex-wrap justify-end gap-3.5 border-t border-default/40 pt-2 text-xs text-muted">

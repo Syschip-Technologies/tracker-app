@@ -1002,7 +1002,7 @@ watch(
                   />
                 </div>
 
-                <p v-if="mode === 'draft'" class="rounded-md border border-default bg-default/70 px-3 py-2 text-xs leading-5 text-muted">
+                <p v-if="mode === 'draft'" class="rounded-md border border-default bg-default/70 px-3 py-2 text-note leading-5 text-muted">
                   You can add photos and videos after adding this item to My Story.
                 </p>
 
@@ -1123,7 +1123,7 @@ watch(
         />
 
         <template v-else-if="phoneSession">
-          <div class="text-xs text-muted">
+          <div class="text-note text-muted">
             <span v-if="phoneSessionExpired">This link has expired.</span>
             <span v-else>
               Expires at

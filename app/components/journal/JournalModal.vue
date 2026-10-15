@@ -2949,7 +2949,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <div class="flex min-h-0 flex-1 flex-col space-y-4 p-4 sm:p-5">
-                <div v-if="!canUpload" class="text-xs text-muted">
+                <div v-if="!canUpload" class="text-note text-muted">
                   {{ isReadonlyExample
                     ? 'Example media is read-only.'
                     : !authUserId
@@ -3032,7 +3032,7 @@ onBeforeUnmount(() => {
                     />
                   </div>
                 </div>
-                <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-error">{{ mediaError }}</div>
+                <div v-else-if="mediaError && mediaItems.length === 0" class="text-note text-error">{{ mediaError }}</div>
 
                 <div
                   v-if="mediaItems.length > 0"
@@ -3178,7 +3178,7 @@ onBeforeUnmount(() => {
         />
 
         <template v-else-if="phoneSession">
-          <div class="text-xs text-muted">
+          <div class="text-note text-muted">
             <span v-if="phoneSessionExpired">This link has expired.</span>
             <span v-else>
               Expires at

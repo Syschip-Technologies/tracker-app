@@ -55,9 +55,9 @@ onMounted(async () => {
         >
           Get Started
         </UButton>
-        <p class="mt-1 text-[13px] text-white/70 sm:text-sm">
+        <p class="mt-1 text-sm text-white/70">
           Already have an account?
-          <UButton color="neutral" variant="link" class="-ml-1.5 min-h-11 !px-1.5 text-[13px] font-bold !text-white sm:text-sm" @click="emit('signIn')">
+          <UButton color="neutral" variant="link" class="-ml-1.5 min-h-11 !px-1.5 text-sm font-bold !text-white" @click="emit('signIn')">
             Sign in
           </UButton>
         </p>

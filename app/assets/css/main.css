@@ -23,6 +23,9 @@
   --text-caption--line-height: 1.35;
   --text-micro: 0.625rem;
   --text-micro--line-height: 1.2;
+  /* Small reading text (descriptions, helper text, notices): text-xs on desktop, body size on phones. */
+  --text-note: 0.75rem;
+  --text-note--line-height: calc(1 / 0.75);
   --tracking-eyebrow: 0.12em;
   /* Grouped cards and sheets: web stays crisp; the mobile shell switches below. */
   --radius-card: calc(var(--ui-radius) * 1.5);
@@ -36,6 +39,29 @@ html.is-capacitor-native,
 html.is-mobile-shell-preview {
   --radius-card: var(--mobile-surface-radius);
   --radius-sheet: 22px;
+}
+
+/* Phone type minimums (owner, 2026-10-15): reading text ≥15px, labels ≥12px. Covers the native app and the
+   web app at phone widths; desktop keeps its denser scale. Literal sizes in feature CSS follow the same floors. */
+@media (max-width: 639px) {
+  :root {
+    --text-sm: 0.9375rem;
+    --text-note: 0.9375rem;
+    --text-note--line-height: 1.45;
+    --text-caption: 0.75rem;
+    --text-micro: 0.75rem;
+    --text-eyebrow: 0.75rem;
+  }
+}
+
+html.is-capacitor-native,
+html.is-mobile-shell-preview {
+  --text-sm: 0.9375rem;
+  --text-note: 0.9375rem;
+  --text-note--line-height: 1.45;
+  --text-caption: 0.75rem;
+  --text-micro: 0.75rem;
+  --text-eyebrow: 0.75rem;
 }
 
 /* Mobile text entry is never below 16px (iOS zooms smaller fields on focus). */
@@ -748,7 +774,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-tab-label {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1;
   color: currentColor;
@@ -1146,9 +1172,9 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 }
 .mobile-section-label {
   margin: 0 0 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ui-text-muted);
 }
@@ -1274,16 +1300,12 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 }
 
 .mobile-row-description {
-  display: -webkit-box;
+  display: block;
   margin-top: 2px;
-  overflow: hidden;
-  font-size: 12.5px;
-  line-height: 1.35;
+  font-size: 15px;
+  line-height: 1.4;
   color: var(--ui-text-muted);
-  text-overflow: ellipsis;
   white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -103,7 +103,7 @@ async function applyDevelopmentPlan() {
               · {{ status.cancelAtPeriodEnd ? 'Access until' : 'Renews' }} {{ new Date(status.currentPeriodEndsAt).toLocaleDateString() }}
             </span>
           </p>
-          <p v-else-if="status?.accessStatus === 'verification_unavailable'" class="text-xs text-muted">
+          <p v-else-if="status?.accessStatus === 'verification_unavailable'" class="text-note text-muted">
             Purchases could not be verified. Refresh to try again.
           </p>
         </div>
@@ -159,13 +159,13 @@ async function applyDevelopmentPlan() {
           </AppButton>
           <div v-if="webSubscription.canCancel" class="flex flex-wrap items-center gap-2">
             <template v-if="confirmingCancel">
-              <span class="text-xs text-muted">Stop renewal? No refund; you keep Pro until {{ webPaidThrough }} and can subscribe again after that.</span>
+              <span class="text-note text-muted">Stop renewal? No refund; you keep Pro until {{ webPaidThrough }} and can subscribe again after that.</span>
               <AppButton tone="secondary" size="sm" :disabled="cancelling" @click="confirmingCancel = false">Keep subscription</AppButton>
               <AppButton tone="danger" size="sm" :loading="cancelling" @click="stopRenewal">Stop renewal</AppButton>
             </template>
             <AppButton v-else tone="secondary" size="sm" @click="confirmingCancel = true">Stop renewal</AppButton>
           </div>
-          <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
+          <p v-if="error" role="status" class="text-note text-error">{{ error }}</p>
         </template>
       </div>
     </div>

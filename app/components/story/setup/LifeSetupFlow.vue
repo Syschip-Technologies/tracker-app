@@ -750,7 +750,7 @@ watch(sourceKind, async (kind) => {
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
           <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
-          <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">Analyzing key moments and timeframes…</p>
+          <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-sm text-muted">Analyzing key moments and timeframes…</p>
         </div>
         <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>
       </div>
@@ -770,7 +770,7 @@ watch(sourceKind, async (kind) => {
               @update:model-value="birthDateTouched = true; birthDateError = null; saveBirthDateIfChanged()"
             />
           </div>
-          <p v-if="birthDateError" class="text-xs text-error" aria-live="polite">{{ birthDateError }}</p>
+          <p v-if="birthDateError" class="text-note text-error" aria-live="polite">{{ birthDateError }}</p>
         </div>
 
         <div class="h-px w-full" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-[color:var(--ui-border)]'" />
@@ -778,7 +778,7 @@ watch(sourceKind, async (kind) => {
         <div class="space-y-3" :class="props.mobile ? 'pt-4' : 'pt-5'">
           <div class="space-y-1.5">
             <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
-            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
+            <p class="text-sm leading-6 text-muted">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
@@ -1028,7 +1028,7 @@ watch(sourceKind, async (kind) => {
               </h4>
 
               <!-- Body description & actions -->
-              <p v-if="item.description" class="mt-3 leading-relaxed text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">
+              <p v-if="item.description" class="mt-3 text-sm leading-relaxed text-muted">
                 {{ item.description }}
               </p>
 
@@ -1066,7 +1066,7 @@ watch(sourceKind, async (kind) => {
             <div
               v-if="itemHasIssues(item)"
               :id="`issues-${item.id}`"
-              class="-mx-px -mb-px flex items-center gap-2 rounded-b-md border-x border-b border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-warning"
+              class="-mx-px -mb-px flex items-center gap-2 rounded-b-md border-x border-b border-warning/40 bg-warning/10 px-2.5 py-1.5 text-note text-warning"
               :title="itemIssuesText(item)"
             >
               <UIcon name="i-lucide-alert-triangle" class="size-3.5 shrink-0 text-warning" />
@@ -1081,8 +1081,7 @@ watch(sourceKind, async (kind) => {
 
       <div
         v-if="props.error && !props.conflict"
-        class="mx-auto mt-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-error"
-        :class="props.mobile ? 'text-[13px]' : 'text-sm'"
+        class="mx-auto mt-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-sm text-error"
         role="alert"
         aria-live="assertive"
       >

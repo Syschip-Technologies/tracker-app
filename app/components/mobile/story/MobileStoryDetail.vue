@@ -287,7 +287,7 @@ async function shareCard() {
             :aria-label="`Dismiss suggestions for this ${kind}`"
             @click="emit('dismissDetailPrompt')"
           />
-          <p class="px-7 text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
+          <p class="px-7 text-note font-medium text-[color:var(--mobile-ledger-muted)]">
             Add photos, videos, or notes to bring this {{ kind === 'phase' ? 'phase' : 'memory' }} to life.
           </p>
           <div class="mt-3 flex items-center justify-center gap-2.5">

@@ -169,7 +169,7 @@ function afterLeave() {
         </div>
         <div class="min-w-0">
           <div class="text-sm font-semibold text-highlighted">Plan check unavailable</div>
-          <div class="text-xs text-muted">Your plan could not be verified right now.</div>
+          <div class="text-note text-muted">Your plan could not be verified right now.</div>
         </div>
       </div>
 

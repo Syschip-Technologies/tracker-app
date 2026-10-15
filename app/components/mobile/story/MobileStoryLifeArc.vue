@@ -49,7 +49,7 @@ useMobileOverlayBack(open, () => { open.value = false })
             </svg>
             <div class="absolute left-1/2 top-[68%] -translate-x-1/2 -translate-y-1/2 font-display text-2xl font-black tracking-tight tabular-nums text-primary">{{ arc.percent }}%</div>
           </div>
-          <div class="mx-auto mt-1 flex max-w-[220px] justify-between text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">
+          <div class="mx-auto mt-1 flex max-w-[220px] justify-between text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">
             <span>Birth</span>
             <span>{{ lifespanYears }} years</span>
           </div>
@@ -65,7 +65,7 @@ useMobileOverlayBack(open, () => { open.value = false })
             class="flex min-h-[52px] flex-col items-center justify-center gap-[3px] rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-2 shadow-[var(--mobile-ledger-shadow)]"
           >
             <strong class="font-display text-base font-extrabold tabular-nums text-[color:var(--mobile-ledger-heading)]">{{ stat.value }}</strong>
-            <span class="text-[9px] font-semibold text-[color:var(--mobile-ledger-muted)]">{{ stat.label }}</span>
+            <span class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">{{ stat.label }}</span>
           </div>
         </section>
       </div>

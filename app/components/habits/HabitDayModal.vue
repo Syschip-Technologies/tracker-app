@@ -1001,7 +1001,7 @@ watch(total, (value, previous) => {
                   @click="moveDate(-1)"
                 />
                 <div class="min-w-0 text-center">
-                  <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ mobileWeekdayLabel }}</p>
+                  <p class="whitespace-nowrap text-xs font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ mobileWeekdayLabel }}</p>
                   <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ mobileCalendarDateLabel }}</h2>
                 </div>
                 <UButton

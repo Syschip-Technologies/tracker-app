@@ -532,7 +532,7 @@ onUnmounted(() => {
               size="xl"
               :disabled="loading"
               class="w-full justify-center"
-              :ui="{ base: 'size-11 rounded-auth-control text-lg font-bold sm:size-12' }"
+              :ui="{ base: 'size-11 rounded-(--radius-auth-control) text-lg font-bold sm:size-12' }"
               aria-label="Six-digit verification code"
             />
           </div>
@@ -565,7 +565,7 @@ onUnmounted(() => {
             </UButton>
           </div>
 
-          <p class="text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
+          <p class="text-center text-note leading-relaxed text-[color:var(--auth-text-faint)]">
             You can also verify by opening the link in the same email.
           </p>
         </div>

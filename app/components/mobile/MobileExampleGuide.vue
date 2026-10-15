@@ -36,7 +36,7 @@ const placementClass = computed(() => {
   >
     <div class="flex min-w-0 flex-col justify-center px-3 py-2.5">
       <p class="text-sm font-semibold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ props.label }}</p>
-      <p v-if="props.description" class="mt-0.5 text-xs leading-snug text-[color:var(--mobile-ledger-muted)]">{{ props.description }}</p>
+      <p v-if="props.description" class="mt-0.5 text-note leading-snug text-[color:var(--mobile-ledger-muted)]">{{ props.description }}</p>
     </div>
 
     <div class="relative flex flex-col items-stretch justify-center gap-[0.5625rem] px-[0.5625rem] py-3">

@@ -152,7 +152,7 @@ const handleDelete = () => {
                 :invalid="dateInvalid"
                 aria-label="Select target date"
               />
-              <div class="text-xs text-muted">Optional — anchors the plan on the canvas.</div>
+              <div class="text-note text-muted">Optional — anchors the plan on the canvas.</div>
             </div>
             <div class="space-y-2">
               <label for="plan-status-select" class="block text-sm font-medium text-highlighted">Status</label>

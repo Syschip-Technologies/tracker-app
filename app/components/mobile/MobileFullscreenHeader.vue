@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  The one secondary header: 15px extrabold Outfit title, 11px semibold muted description; centred unless layout="title-leading" (search screens: chevron-left back in #leading, the search field in #title).
+  The one secondary header: 15px extrabold Outfit title, wrapping `text-note` medium muted description; centred unless layout="title-leading" (search screens: chevron-left back in #leading, the search field in #title).
   #title replaces the visible title block and keeps the title as a screen-reader heading.
 -->
 <script setup lang="ts">
@@ -76,7 +76,7 @@ const props = withDefaults(defineProps<{
         </div>
         <p
           v-if="props.description"
-          class="mt-1 line-clamp-2 text-pretty text-caption font-semibold leading-tight"
+          class="mt-1 text-pretty text-note font-medium"
           :class="[props.tone === 'ledger' ? 'text-[var(--mobile-ledger-header-muted)]' : 'text-[var(--mobile-ledger-muted)]', props.layout === 'title-leading' ? 'text-left' : 'text-center']"
         >
           {{ props.description }}

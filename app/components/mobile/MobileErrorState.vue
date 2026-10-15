@@ -28,7 +28,7 @@ withDefaults(defineProps<{
     </span>
     <div>
       <p class="text-sm font-bold" :class="offline ? 'text-[color:var(--mobile-ledger-behind-text)]' : 'text-error'">{{ title }}</p>
-      <p class="mt-1 text-xs leading-5 opacity-80" :class="offline ? 'text-[color:var(--mobile-ledger-behind-text)]' : 'text-error'">{{ message }}</p>
+      <p class="mt-1 text-note opacity-80" :class="offline ? 'text-[color:var(--mobile-ledger-behind-text)]' : 'text-error'">{{ message }}</p>
     </div>
     <slot />
   </div>

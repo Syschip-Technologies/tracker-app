@@ -104,7 +104,7 @@ async function download() {
             <UButton color="neutral" :variant="coverMode === 'full' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'full'">Stretch</UButton>
           </div>
         </div>
-        <p class="text-xs text-muted">{{ coverMode === 'fill' ? 'Fills the frame and may crop the image edges.' : 'Keeps the whole image inside a bounded frame.' }}</p>
+        <p class="text-note text-muted">{{ coverMode === 'fill' ? 'Fills the frame and may crop the image edges.' : 'Keeps the whole image inside a bounded frame.' }}</p>
       </div>
 
       <StoryShareNotesControl
