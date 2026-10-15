@@ -37,6 +37,7 @@ const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redir
 
 const nativeOAuthCompleting = ref(false);
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
+const runtimeConfig = useRuntimeConfig();
 const { signingOut } = useSignOut();
 // Sign-in and sign-out show the clicked button's spinner, not a full-screen splash (owner, 2026-10-14).
 // The splash only covers a launch whose existing session is still being resolved or redirected.
@@ -117,50 +118,10 @@ let oauthPopupMonitor: number | null = null;
 let nativeAuthUrlListener: PluginListenerHandle | null = null;
 let nativeBrowserListener: PluginListenerHandle | null = null;
 let nativeAuthCallbackInFlight: string | null = null;
-const NATIVE_AUTH_CALLBACK_SEEN_KEY = 'tracker.auth.native.callback.seen';
+const forwardedNativeAuthCallback = useState<string | null>('native-auth-callback-url', () => null);
 const NATIVE_AUTH_PENDING_KEY = 'tracker.auth.native.pending';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const isNativeAuthCallbackUrl = (url: string) => {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'allmydays:' && parsed.host === 'auth' && parsed.pathname.replace(/\/+$/, '') === '/callback';
-  } catch {
-    return false;
-  }
-};
-
-const getNativeAuthParams = (url: string) => {
-  const parsed = new URL(url);
-  const params = new URLSearchParams(parsed.search);
-  if (parsed.hash.startsWith('#')) {
-    const hashParams = new URLSearchParams(parsed.hash.slice(1));
-    hashParams.forEach((value, key) => {
-      if (!params.has(key)) {
-        params.set(key, value);
-      }
-    });
-  }
-  return params;
-};
-
-const getNativeCallbackKey = (url: string) => {
-  const params = getNativeAuthParams(url);
-  return params.get('code') || params.get('access_token') || params.get('error') || url;
-};
-
-const wasNativeCallbackHandled = (key: string) => {
-  if (!import.meta.client) {
-    return false;
-  }
-
-  try {
-    return sessionStorage.getItem(NATIVE_AUTH_CALLBACK_SEEN_KEY) === key;
-  } catch {
-    return false;
-  }
-};
 
 const markNativeCallbackHandled = (key: string) => {
   if (!import.meta.client) {
@@ -393,6 +354,11 @@ onMounted(() => {
         void handleNativeAuthCallback(launchUrl.url);
       }
     });
+
+    // A callback that arrived while native-launch.vue was showing.
+    const forwarded = forwardedNativeAuthCallback.value;
+    forwardedNativeAuthCallback.value = null;
+    if (forwarded) void handleNativeAuthCallback(forwarded);
   }
 });
 
@@ -539,7 +505,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
 
     const { email, password } = parsed.data;
 
-    const confirmationUrl = new URL('/confirm', window.location.origin);
+    const confirmationUrl = new URL('/confirm', authEmailOrigin(String(runtimeConfig.public.webOrigin || '')));
     confirmationUrl.searchParams.set('source', 'signup');
     if (authRedirectTarget.value !== '/app') {
       confirmationUrl.searchParams.set('redirect', authRedirectTarget.value);

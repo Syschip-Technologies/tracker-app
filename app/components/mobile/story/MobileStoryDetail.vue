@@ -15,6 +15,8 @@ import type { MobileStoryEditorFocusTarget } from '~/types/mobileStory'
 import { cacheBlobForSharing, downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
 import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel, hasExactStoryPhaseDuration } from '~/utils/storyPhaseDateDisplay'
 
+const mediaUrl = useMediaUrl()
+
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
   kind: 'memory' | 'phase'
@@ -340,7 +342,7 @@ async function shareCard() {
             <p class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">Cover image</p>
             <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto p-1">
               <button v-for="(entry, index) in media" :key="entry.id" type="button" class="relative size-14 shrink-0 overflow-hidden rounded-lg bg-[color:var(--mobile-ledger-field)] ring-offset-2 ring-offset-[color:var(--mobile-ledger-page)]" :class="shareCoverIndex === index ? 'ring-2 ring-primary' : ''" :aria-pressed="shareCoverIndex === index" :aria-label="`Use media ${index + 1} as cover`" @click="shareCoverIndex = index">
-                <img :src="entry.thumbUrl" class="size-full object-cover" alt="">
+                <img :src="mediaUrl(entry.thumbUrl)" class="size-full object-cover" alt="">
                 <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-4 fill-white text-white drop-shadow" aria-hidden="true" />
               </button>
             </div>

@@ -5,7 +5,6 @@ import {
   isAuthoritativeMissingAccountError,
   purgeCurrentAccountClientData
 } from '~/utils/accountDeletionClient'
-import { containsMediaPath, rewriteMediaPaths } from '~/utils/mediaAccessUrls'
 
 type AppApiOptions = {
   method?: string
@@ -22,10 +21,6 @@ const API_PATH_RE = /^\/api(\/|$)/
 let accountUnavailableCleanup: { userId: string, promise: Promise<void> } | null = null
 
 type RequestAccount = { userId: string, accessToken: string | null } | null
-type MediaAccess = { userId: string, token: string, expiresAt: number }
-
-// A rewritten media URL must outlive the screen showing it, so renew the token well before it expires.
-const MEDIA_ACCESS_MIN_REMAINING_MS = 2 * 60 * 60_000
 
 const isDeletingResponse = (error: any) => (
   Number(error?.statusCode ?? error?.response?.status) === 410
@@ -53,9 +48,7 @@ export function useAppApi() {
   const session = useSupabaseSession()
   const user = useSupabaseUser()
   const { resetAnalyticsUser } = useAnalytics()
-  const nuxtApp = useNuxtApp() as ReturnType<typeof useNuxtApp> & { __mediaAccessPending?: { userId: string, promise: Promise<MediaAccess> } }
-  const nuxtState = nuxtApp.payload.state as Record<string, unknown>
-  const mediaAccess = useState<MediaAccess | null>('app-api:media-access', () => null)
+  const nuxtState = useNuxtApp().payload.state as Record<string, unknown>
 
   const requestAccount = (): RequestAccount => {
     const currentSession = session.value as { access_token?: string, user?: { id?: string } } | null
@@ -146,32 +139,6 @@ export function useAppApi() {
     }
   }
 
-  const ensureMediaAccess = async (account: NonNullable<RequestAccount>) => {
-    const current = mediaAccess.value
-    if (current?.userId === account.userId && current.expiresAt - Date.now() > MEDIA_ACCESS_MIN_REMAINING_MS) return current
-    if (nuxtApp.__mediaAccessPending?.userId !== account.userId) {
-      const promise = $fetch<{ token: string, expiresAt: number }>(resolveUrl('/api/media/access'), withClientAuth({}, account.accessToken) as any)
-        .then(access => (mediaAccess.value = { userId: account.userId, ...access }))
-        .finally(() => {
-          if (nuxtApp.__mediaAccessPending?.promise === promise) nuxtApp.__mediaAccessPending = undefined
-        })
-      nuxtApp.__mediaAccessPending = { userId: account.userId, promise }
-    }
-    return await nuxtApp.__mediaAccessPending!.promise
-  }
-
-  // Native only: media paths in payloads become API-origin URLs carrying the signed media token.
-  const withNativeMediaAccess = async <T>(result: T, account: RequestAccount): Promise<T> => {
-    if (!account || !containsMediaPath(result)) return result
-    try {
-      const access = await ensureMediaAccess(account)
-      return rewriteMediaPaths(result, String(config.public.mobileApiOrigin || '').replace(/\/+$/, ''), access.token)
-    } catch {
-      console.warn('[useAppApi] media_access_failed')
-      return result
-    }
-  }
-
   const fetchApi = async <T = unknown>(path: string, options: AppApiOptions = {}): Promise<T> => {
     const account = import.meta.client ? requestAccount() : null
     const context = import.meta.client ? requestContext() : null
@@ -181,10 +148,7 @@ export function useAppApi() {
       if (context) assertRequestContext(context)
       const result = await fetcher<T>(resolveUrl(path), requestOptions as any)
       if (context) assertRequestContext(context)
-      if (!isCapacitorNativeRuntime()) return result as T
-      const withMedia = await withNativeMediaAccess(result, account)
-      if (context) assertRequestContext(context)
-      return withMedia as T
+      return result as T
     } catch (error) {
       if (!(error instanceof AccountClientOperationInvalidatedError)) {
         await handleAccountUnavailable(error, account)

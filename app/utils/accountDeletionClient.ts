@@ -38,6 +38,7 @@ const PRIVATE_ACCOUNT_STATE_PREFIXES = [
   'home.',
   'journal:',
   'journal.',
+  'media-access',
   'mobile.settings.status-',
   'native.pending-reminder-',
   'native.push.',

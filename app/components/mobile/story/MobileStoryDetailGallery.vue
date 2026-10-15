@@ -3,6 +3,8 @@ import type { StoryEventMediaItem } from '~~/lib/domain/story'
 import { buildStoryMediaMasonryColumns, storyMediaAspectRatio } from '~~/lib/domain/storyMediaLayout'
 import { appIcons } from '~/utils/appIcons'
 
+const mediaUrl = useMediaUrl()
+
 const props = defineProps<{ media: StoryEventMediaItem[]; title: string }>()
 const emit = defineEmits<{ activate: [index: number] }>()
 
@@ -41,7 +43,7 @@ async function collapse() {
           @click="emit('activate', originalIndex(entry))"
         >
           <img
-            :src="entry.thumbUrl"
+            :src="mediaUrl(entry.thumbUrl)"
             class="block size-full max-w-full object-cover"
             :alt="`${title} media ${originalIndex(entry) + 1}`"
             loading="lazy"

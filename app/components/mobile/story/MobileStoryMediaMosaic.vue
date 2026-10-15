@@ -2,6 +2,8 @@
 import type { StoryEventMediaItem } from '~~/lib/domain/story'
 import { storyMediaMosaicLayout } from '~~/lib/domain/storyMediaLayout'
 
+const mediaUrl = useMediaUrl()
+
 const props = defineProps<{ media: StoryEventMediaItem[]; alt: string }>()
 const visibleMedia = computed(() => props.media.slice(0, 3))
 const hiddenCount = computed(() => Math.max(0, props.media.length - visibleMedia.value.length))
@@ -15,7 +17,7 @@ const layout = computed(() => storyMediaMosaicLayout(visibleMedia.value))
       :key="entry.id"
       class="mobile-story-media-mosaic__item relative overflow-hidden bg-[color:var(--mobile-ledger-field)]"
     >
-      <img :src="entry.thumbUrl" class="size-full object-cover" :alt="`${alt} media ${index + 1}`" loading="lazy">
+      <img :src="mediaUrl(entry.thumbUrl)" class="size-full object-cover" :alt="`${alt} media ${index + 1}`" loading="lazy">
       <span v-if="entry.mediaKind === 'video'" class="absolute inset-0 grid place-items-center bg-black/10" aria-hidden="true">
         <UIcon name="i-lucide-play" class="size-6 fill-white text-white drop-shadow-lg" />
       </span>

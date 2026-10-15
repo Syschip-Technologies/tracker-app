@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { git, readConfig } from './lib/release.mjs';
-import { mobileInputs, mobileBuildEnvironment, mobileVersion, validateMobileAssets } from './lib/mobile.mjs';
+import { mobileInputs, mobileBuildEnvironment, mobileVersion, validateMobileAssets, validateNativeBundle } from './lib/mobile.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
@@ -56,6 +56,7 @@ try {
     mkdirSync('.output/public/native-launch', { recursive: true });
     copyFileSync('.output/public/index.html', '.output/public/native-launch/index.html');
     validateMobileAssets(join(root, '.output/public'));
+    validateNativeBundle(root, join(root, '.output/public'), env.NUXT_PUBLIC_MOBILE_API_ORIGIN);
     writeFileSync('.output/public/mobile-build.json', `${JSON.stringify({
       version: version.version, buildNumber: version.buildNumber,
       environment, apiOrigin: env.NUXT_PUBLIC_MOBILE_API_ORIGIN, revision: env.NUXT_PUBLIC_RELEASE

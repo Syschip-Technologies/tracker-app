@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
       // Media rows are immutable per id. Per-session (Vary) private caching avoids
       // re-downloading every grid thumbnail; originals remain no-store.
       'Cache-Control': 'private, max-age=86400',
-      Vary: 'Cookie, Authorization',
+      Vary: 'Origin, Cookie, Authorization',
       'Content-Security-Policy': "default-src 'none';",
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer'

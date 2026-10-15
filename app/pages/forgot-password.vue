@@ -23,6 +23,8 @@ const goToLogin = () => void navigateTo('/login')
 
 watch(() => state.email, rememberEmail)
 
+const runtimeConfig = useRuntimeConfig()
+
 const sendResetLink = async () => {
   error.value = ''
   loading.value = true
@@ -30,7 +32,7 @@ const sendResetLink = async () => {
   try {
     const parsed = schema.parse(state)
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(parsed.email, {
-      redirectTo: `${window.location.origin}/update-password`
+      redirectTo: `${authEmailOrigin(String(runtimeConfig.public.webOrigin || ''))}/update-password`
     })
     if (resetError) throw resetError
     sent.value = true
