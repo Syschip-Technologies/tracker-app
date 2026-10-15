@@ -263,8 +263,7 @@ const downloadCardImage = async () => {
 
   try {
     const blob = await renderBrandedCardImage()
-    await downloadBlob(blob, exportFileName.value)
-    showDownloadConfirmation()
+    if ((await downloadBlob(blob, exportFileName.value)).destination !== 'cancelled') showDownloadConfirmation()
   } catch (error) {
     toast.add({
       title: 'Download failed',

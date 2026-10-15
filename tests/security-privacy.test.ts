@@ -31,6 +31,7 @@ import {
   verifyMediaUploadToken
 } from '../server/utils/mediaUploadSession'
 import { createMediaAccessToken, MEDIA_ACCESS_WINDOW_MS, verifyMediaAccessToken } from '../server/utils/mediaAccess'
+import { accountTodayKey, earliestTodayKey, latestTodayKey } from '../server/utils/accountToday'
 import { sanitizeAuthRedirect } from '../app/utils/authRouting'
 import { createAnalyticsClientControl } from '../app/utils/analyticsClientControl'
 import { useAnalytics } from '../app/composables/useAnalytics'
@@ -370,6 +371,23 @@ test('app API calls go through useAppApi so native builds reach the API origin w
     .filter(path => /\.(vue|ts)$/.test(path) && !path.startsWith('pages/dev/') && !exempt.has(path))
     .filter(path => /(?:\$fetch(?:\.raw)?(?:<[^>]*>)?|\bfetch)\(\s*['"`]\/api\//.test(readFileSync(resolve(appRoot, path), 'utf8')))
   assert.deepEqual(offenders, [])
+})
+
+test('server today: account time zone for defaults, the worldwide range for validating client dates', async () => {
+  const now = Date.parse('2026-10-15T20:00:00.000Z') // 01:30 on Oct 16 in India, 20:00 on Oct 15 in UTC
+  assert.equal(latestTodayKey(now), '2026-10-16')
+  assert.equal(earliestTodayKey(now), '2026-10-15')
+  const db = await analyticsDb()
+  try {
+    assert.equal(await accountTodayKey('no-settings-user', new Date(now)), '2026-10-15', 'falls back to UTC')
+    const at = new Date(now).toISOString()
+    await db.client.execute({ sql: 'INSERT INTO reminder_account_settings (user_id, timezone, created_at, updated_at) VALUES (?, ?, ?, ?)', args: ['india-user', 'Asia/Kolkata', at, at] })
+    await db.client.execute({ sql: 'INSERT INTO reminder_account_settings (user_id, timezone, created_at, updated_at) VALUES (?, ?, ?, ?)', args: ['bad-zone-user', 'Not/AZone', at, at] })
+    assert.equal(await accountTodayKey('india-user', new Date(now)), '2026-10-16')
+    assert.equal(await accountTodayKey('bad-zone-user', new Date(now)), '2026-10-15', 'an unknown stored zone falls back to UTC')
+  } finally {
+    db.close()
+  }
 })
 
 test('native media access tokens are window-stable, bounded and tamper-proof', async () => {

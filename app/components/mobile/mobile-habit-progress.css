@@ -43,9 +43,9 @@
 }
 
 .mobile-habit-copy { position: relative; z-index: 1; min-width: 0; padding-inline-start: 1px; }
-.mobile-habit-title { display: -webkit-box; overflow: hidden; font-size: 12px; font-weight: 700; line-height: 1.2; color: var(--mobile-ledger-heading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.mobile-habit-meta { display: block; margin-top: 4px; font-size: 12px; line-height: 1.2; color: var(--mobile-ledger-muted); }
-.mobile-habit-value { position: relative; z-index: 1; font-size: 12px; font-weight: 800; line-height: 1.1; color: var(--mobile-ledger-text); white-space: nowrap; }
+.mobile-habit-title { display: -webkit-box; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--mobile-ledger-heading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.mobile-habit-meta { display: block; margin-top: 4px; font-size: 13px; line-height: 1.2; color: var(--mobile-ledger-muted); }
+.mobile-habit-value { position: relative; z-index: 1; font-size: 14px; font-weight: 800; line-height: 1.1; color: var(--mobile-ledger-text); white-space: nowrap; }
 .mobile-habit-pie { width: 20px; height: 20px; flex: 0 0 auto; color: var(--mobile-habit-fill-color); }
 .mobile-habit-pie svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .mobile-habit-pie-track { fill: color-mix(in srgb, var(--mobile-ledger-faint) 9%, var(--mobile-today-field)); }

@@ -178,7 +178,7 @@ const sheetUi = computed(() => {
               <div class="min-w-0 flex-1 text-center" :class="$slots.actions ? 'px-14' : ''">
                 <h2
                   v-if="props.title || $slots.title"
-                  class="mobile-header-title text-balance font-display text-[15px] font-extrabold"
+                  class="mobile-header-title text-balance font-display text-[17px] font-extrabold"
                   :class="[
                     $slots.title ? 'flex items-center justify-center gap-2' : '',
                     props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-text)]' : 'text-[color:var(--mobile-ledger-heading)]'

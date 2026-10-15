@@ -35,7 +35,7 @@ Phone type floors (owner, 2026-10-15): on phones (native shell and web under 640
 | Role | Web | Mobile |
 |---|---|---|
 | Page title | `h1` (Outfit) | `.mobile-root-title` in the root tab header |
-| Modal / card title | `text-base font-semibold text-highlighted` heading; large surfaces use the OptionsModal 64px bar | `MobileFullscreenHeader` (15px, centred); sheets match it |
+| Modal / card title | `text-base font-semibold text-highlighted` heading; large surfaces use the OptionsModal 64px bar | `MobileFullscreenHeader` (17px, centred); sheets match it |
 | Eyebrow | `text-eyebrow uppercase text-muted`; Home card headers `text-xs font-semibold uppercase tracking-eyebrow` | `.mobile-section-label` |
 | Meta / caption / counter | `text-xs text-muted` / `text-caption` / `text-micro` | `text-xs` meta; row descriptions are reading text (15px) / `text-caption` / `text-micro` |
 | Form | label `text-sm font-medium text-highlighted`, helper `text-note text-muted`, error `text-note text-error` (`text-note` is small reading text: 12px desktop, 15px on phones; `text-xs` stays for labels); `USelect` | `MobileSettingsField`; inputs ≥16px |

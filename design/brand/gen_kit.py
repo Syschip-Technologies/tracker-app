@@ -40,7 +40,7 @@ INK, PAPER, NIGHT = '#0F172B', '#FFFFFF', '#0F172B'  # wordmark ink = slate-900;
 # Ground of every light tile (owner, 2026-10-15): a top-to-bottom light sky gradient instead of flat white, so the
 # mark sits in its pill, squircle or circle as in a sky rather than on a white card. Mirrored in AuthSplash.vue
 # and the Android ic_launcher_background drawable.
-TILE_SKY = ('#F2F6FF', '#D3E1FF')
+TILE_SKY = ('#DFE9FF', '#B5CBFF')
 
 
 def sky_fill(gid='tile-sky'):
@@ -197,9 +197,10 @@ def composition(W, H, stops, lockup_h, tagline=TAGLINE):
 
 
 # Launch splash (owner, 2026-10-14): the system splash cannot show text or motion, so it previews the in-app
-# AuthSplash instead: its blue (sampled where the tile sits on the gradient) and its 96px white tile with
-# the mark at 72% (owner, 2026-10-14: bigger, less padding than the first 84px / 60%). The name, tagline and loading dots then appear around the same tile.
-SPLASH_BG = '#143FC6'
+# AuthSplash instead: its 96px tile at the centre of the screen, on AuthSplash's gradient colour at that point
+# (the centre of any box sits halfway along a linear gradient: blue-950 → blue-700 at 50/54, oklab). AuthSplash
+# keeps the tile there without animating it, and the name, tagline and loading dots appear below.
+SPLASH_BG = '#1445DA'
 # Mark height in every square/squircle tile (owner, 2026-10-15: bigger, less edge padding than 60%/72%).
 TILE_MARK = 0.76
 ADAPTIVE_MARK = 0.52  # Android adaptive icon, of the 108dp canvas: about the iOS proportion of the visible 72dp

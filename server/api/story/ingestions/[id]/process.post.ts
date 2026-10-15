@@ -16,6 +16,7 @@ import { captureServerAnalyticsEvent } from '~~/server/utils/analytics';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 import { parseStoryIngestionProcessParts } from '~~/server/utils/storyIngestionProcessRequest';
 import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
+import { accountTodayKey, latestTodayKey } from '~~/server/utils/accountToday';
 
 async function digestSource(source: StoryExtractionSource, birthDate: string) {
   const prefix = new TextEncoder().encode(`${source.kind}:${source.kind === 'life_setup_audio' ? source.mimeType : 'text'}:${birthDate}:`);
@@ -45,9 +46,10 @@ export default defineEventHandler(async (event) => {
     fetchUserPreferences(userId)
   ]);
   if (draft.sourceKind !== sourceKind) throw createError({ statusCode: 409, statusMessage: 'Draft source changed elsewhere' });
-  const currentDate = new Date().toISOString().slice(0, 10);
+  // The user's today for the extraction (prompt and future-date flags); the birth date only has to have happened.
+  const currentDate = await accountTodayKey(userId);
   const birthDate = prefs.storyBirthDate;
-  if (!birthDate || birthDate < '1900-01-01' || birthDate > currentDate) {
+  if (!birthDate || birthDate < '1900-01-01' || birthDate > latestTodayKey()) {
     throw createError({ statusCode: 400, statusMessage: 'Choose a valid birth date before creating a draft', data: { code: 'birth_date_required' } });
   }
   const contentDigest = await digestSource(source, birthDate);

@@ -8,7 +8,7 @@
     android:viewportHeight="288">
     <path android:pathData="M121.6 96 H166.4 A25.6 25.6 0 0 1 192 121.6 V166.4 A25.6 25.6 0 0 1 166.4 192 H121.6 A25.6 25.6 0 0 1 96 166.4 V121.6 A25.6 25.6 0 0 1 121.6 96Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="0" android:startY="96" android:endX="0" android:endY="192" android:startColor="#F2F6FF" android:endColor="#D3E1FF" />
+            <gradient android:type="linear" android:startX="0" android:startY="96" android:endX="0" android:endY="192" android:startColor="#DFE9FF" android:endColor="#B5CBFF" />
         </aapt:attr>
     </path>
     <group android:scaleX="0.36190" android:scaleY="0.36190" android:translateX="97.676" android:translateY="95.579">

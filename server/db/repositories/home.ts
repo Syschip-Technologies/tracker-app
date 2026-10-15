@@ -44,6 +44,7 @@ import {
   media,
   storyEvents
 } from '../schema';
+import { accountTodayKey } from '~~/server/utils/accountToday';
 
 const dayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -216,15 +217,6 @@ type SeenMarker = {
   sourceKind: ResurfacingCardPayload['sourceKind'];
   sourceId: string;
 };
-
-function todayKey(): string {
-  const now = new Date();
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0')
-  ].join('-');
-}
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -2159,7 +2151,7 @@ async function hasAnyStoryEvent(userId: string): Promise<boolean> {
 
 
 export async function fetchHomePayload(userId: string, requestedDate?: string | null): Promise<HomePayload> {
-  const loadDate = todayKey();
+  const loadDate = await accountTodayKey(userId);
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
     : loadDate;

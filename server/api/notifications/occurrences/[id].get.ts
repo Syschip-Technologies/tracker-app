@@ -6,6 +6,7 @@ import { reminderDestinationForSource, reminderOutboxPayloadSchema } from '~~/li
 import { getDb } from '~~/server/db/client'
 import { days, habits, reminderDeliveryOutbox, storyEvents, storyPhases } from '~~/server/db/schema'
 import { disableCache, requireUserId } from '~~/server/utils/auth'
+import { accountTodayKey } from '~~/server/utils/accountToday'
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)
@@ -23,7 +24,7 @@ export default defineEventHandler(async (event) => {
   disableCache(event)
   if (payload.kind === 'resurfacing' && payload.resurfacingKey) {
     const requestedDate = dateKeySchema.safeParse(getQuery(event).forDate)
-    const forDate = requestedDate.success ? requestedDate.data : new Date().toISOString().slice(0, 10)
+    const forDate = requestedDate.success ? requestedDate.data : await accountTodayKey(userId)
     const card = await fetchResurfacingCard(userId, forDate)
     if (card?.resurfacingKey === payload.resurfacingKey) {
       return { occurrenceId: row.id, target: { path: '/app' }, unavailable: false }
