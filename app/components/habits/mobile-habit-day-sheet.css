@@ -19,6 +19,7 @@
   align-items: flex-end;
   justify-content: center;
   padding-top: var(--native-safe-area-top);
+  padding-bottom: var(--native-keyboard-inset);
   background: rgb(31 41 55 / 0.62);
   backdrop-filter: blur(3px);
   pointer-events: auto;
@@ -26,7 +27,7 @@
 
 .mobile-habit-sheet {
   width: min(100%, 560px);
-  max-height: calc(100dvh - var(--native-safe-area-top) - 18px);
+  max-height: calc(100% - 18px);
   overflow-y: auto;
   border-radius: 22px 22px 0 0;
   padding: 8px 16px calc(16px + var(--native-safe-area-bottom));

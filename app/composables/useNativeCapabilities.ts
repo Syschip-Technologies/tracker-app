@@ -33,6 +33,7 @@ type NativeConfigCapabilities = {
 
 type NativeConfigPlugin = {
   getCapabilities: () => Promise<NativeConfigCapabilities>
+  getTextScale: () => Promise<{ dynamicType: number }>
 }
 
 const nativeConfigPlugin = registerPlugin<NativeConfigPlugin>('AllMyDaysNativeConfig')
@@ -153,22 +154,16 @@ export function useNativeCapabilities() {
     })
   }
 
-  // Type is designed once, in CSS px (docs/DESIGN.md "Type scale"). Android's WebView already scales it by the
-  // system font size (its default text zoom), but iOS's WKWebView ignores Dynamic Type for px text, so iOS
-  // applies it here: Dynamic Type (body size ÷ 17pt, the default "Large") × IOS_TEXT_SCALE, iOS's larger type
-  // norm (owner-calibrated on an iPhone 12 against a Pixel 9a). Every size keeps its designed proportion; never
-  // add per-platform font sizes in CSS.
-  const IOS_TEXT_SCALE = 1.15
-  const applyTextScale = () => {
+  // Type is designed once, in CSS px (docs/DESIGN.md "Type scale"). Android's WebView already scales text by the
+  // system font size (its default text zoom); iOS's WKWebView ignores Dynamic Type for px text, so iOS applies it
+  // here to text only, as Android does. Dynamic Type is read natively: a CSS probe would include this adjustment and
+  // compound it on every resume. The uniform iOS page zoom (text, icons, spacing) is native (NativeConfigPlugin.swift).
+  const applyTextScale = async () => {
     if (!isNative() || getCapacitorNativePlatform() !== 'ios') return
-    const probe = document.createElement('span')
-    probe.style.cssText = 'position:absolute;visibility:hidden;font:-apple-system-body'
-    document.body.appendChild(probe)
-    const bodyPx = Number.parseFloat(getComputedStyle(probe).fontSize) || 17
-    probe.remove()
+    const scale = await nativeConfigPlugin.getTextScale().catch(() => null)
     // Smaller Dynamic Type sizes are honoured down to 85%; the accessibility sizes are capped where layouts hold.
-    const dynamicType = Math.min(1.6, Math.max(0.85, bodyPx / 17))
-    document.documentElement.style.setProperty('-webkit-text-size-adjust', `${Math.round(dynamicType * IOS_TEXT_SCALE * 100)}%`)
+    const dynamicType = Math.min(1.6, Math.max(0.85, scale?.dynamicType || 1))
+    document.documentElement.style.setProperty('-webkit-text-size-adjust', `${Math.round(dynamicType * 100)}%`)
   }
 
   const attachSafeAreaClass = () => {
@@ -193,10 +188,12 @@ export function useNativeCapabilities() {
       Keyboard.addListener('keyboardWillShow', (info) => {
         keyboard.value = { visible: true, height: Math.max(0, info.keyboardHeight || 0) }
         document.documentElement.style.setProperty('--native-keyboard-height', `${keyboard.value.height}px`)
+        document.documentElement.classList.add('native-keyboard-open')
       }),
       Keyboard.addListener('keyboardWillHide', () => {
         keyboard.value = defaultKeyboardState()
         document.documentElement.style.setProperty('--native-keyboard-height', '0px')
+        document.documentElement.classList.remove('native-keyboard-open')
       })
     ])
 

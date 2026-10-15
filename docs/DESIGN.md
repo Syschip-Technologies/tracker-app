@@ -30,7 +30,7 @@ To build or change UI: find the pattern below → open its owner → read its `I
 
 Same role, same treatment. Tokens live in `main.css` `@theme`; `lint` warns on hard-coded type and radius (`scripts/eslint/no-arbitrary-design-values.mjs`).
 
-Type scale (owner, 2026-10-15): text is designed once, in CSS px, and each platform scales all of it uniformly, as native apps do. Android's WebView applies the system font size itself; iOS applies Dynamic Type × 1.15 (`applyTextScale` in `useNativeCapabilities.ts`, because WKWebView ignores Dynamic Type for px text); browsers use their own text settings. Never add platform- or screen-specific font sizes: a size that looks wrong on one phone is a scale problem, fixed in that one place. The one exception is the 16px minimum for mobile text entry, which stops iOS zooming on focus.
+Type scale (owner, 2026-10-15): text is designed once, in CSS px, and each platform scales all of it uniformly, as native apps do. Android's WebView applies the system font size itself; iOS applies Dynamic Type to text (`applyTextScale` in `useNativeCapabilities.ts`, because WKWebView ignores Dynamic Type for px text) and renders the whole UI at a uniform 110% page zoom (`NativeConfigPlugin.swift`), so icons and spacing scale with the text; browsers use their own text settings. Mobile keyboards: Android shrinks the WebView, iOS does not, so fixed bottom surfaces keep `--native-keyboard-inset` clear below them. Never add platform- or screen-specific font sizes: a size that looks wrong on one phone is a scale problem, fixed in that one place. The one exception is the 16px minimum for mobile text entry, which stops iOS zooming on focus.
 
 | Role | Web | Mobile |
 |---|---|---|

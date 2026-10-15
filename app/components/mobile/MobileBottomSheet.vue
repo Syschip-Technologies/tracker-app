@@ -33,7 +33,6 @@ const props = withDefaults(defineProps<{
 const accessibleTitle = computed(() => props.title || 'Mobile sheet')
 const accessibleDescription = computed(() => props.description || 'Bottom sheet dialog')
 const { visible: keyboardVisible } = useNativeKeyboardState()
-const nativePlatform = getCapacitorNativePlatform()
 const gestureSurface = ref<HTMLElement | null>(null)
 let pendingOutsideDismissal = false
 let outsideDismissTimer: number | undefined
@@ -104,11 +103,8 @@ const { direction: gestureDirection, offset: gestureOffset } = useVerticalSheetG
   onCommit: requestDismiss
 })
 
-const keyboardHeight = computed(() => nativePlatform === 'ios'
-  ? 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height))'
-  : 'calc(100dvh - var(--native-safe-area-top))')
 const contentStyle = computed(() => keyboardVisible.value
-  ? { height: keyboardHeight.value }
+  ? { height: 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-inset))' }
   : undefined)
 const sheetMaxHeightClass = computed(() => props.avoidTabBar
   ? '!max-h-[calc(100dvh-var(--mobile-tabbar-height)-var(--mobile-tabbar-overhang)-var(--mobile-home-indicator-height)-var(--native-safe-area-bottom))]'
