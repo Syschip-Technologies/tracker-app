@@ -87,6 +87,7 @@ html.is-mobile-shell-preview :is(input, textarea, select) {
   --native-keyboard-height: 0px;
   --mobile-tabbar-height: 62px;
   --mobile-tabbar-overhang: 8px;
+  /* Desktop mobile-shell preview only: stands in for the iPhone home indicator. */
   --mobile-home-indicator-height: 22px;
   --mobile-page-x: 18px;
   --mobile-surface-radius: 13px;
@@ -605,7 +606,9 @@ html:has(.mobile-app-frame) * {
   scrollbar-gutter: auto;
 }
 
-html.is-capacitor-android {
+/* On devices the system reports the real bottom inset through --native-safe-area-bottom (iPhone home indicator,
+   Android gesture handle or 3-button bar, whichever is in use), so the preview stand-in must not add to it. */
+html.is-capacitor-native {
   --mobile-home-indicator-height: 0px;
 }
 
@@ -699,7 +702,8 @@ html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-ba
   pointer-events: none;
 }
 
-html.is-capacitor-android .mobile-bottom-tabs::after {
+/* Preview-only home indicator pill; devices draw their own. */
+html.is-capacitor-native .mobile-bottom-tabs::after {
   display: none;
 }
 
