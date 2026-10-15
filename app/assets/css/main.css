@@ -67,9 +67,10 @@ html.is-mobile-shell-preview {
   --text-eyebrow: 0.75rem;
 }
 
-/* Mobile text entry is never below 16px (iOS zooms smaller fields on focus). */
-html.is-capacitor-native :is(input, textarea, select),
-html.is-mobile-shell-preview :is(input, textarea, select) {
+/* Mobile text entry is never below 16px (iOS zooms smaller fields on focus). Segmented fields such as UInputTime
+   edit spinbutton/contenteditable spans, not <input>, so they are included. */
+html.is-capacitor-native :is(input, textarea, select, [role="spinbutton"], [contenteditable]:not([contenteditable="false"])),
+html.is-mobile-shell-preview :is(input, textarea, select, [role="spinbutton"], [contenteditable]:not([contenteditable="false"])) {
   font-size: max(16px, 1em);
 }
 

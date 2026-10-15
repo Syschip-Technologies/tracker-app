@@ -26,7 +26,7 @@ const value = computed<TimeValue | undefined>({
     :highlight="invalid"
     class="shrink-0"
     :ui="{
-      base: useMobileShell ? '!px-2.5 !py-1.5 !text-[13px] leading-tight gap-0.5' : undefined,
+      base: useMobileShell ? '!px-2.5 !py-1.5 !text-base leading-tight gap-0.5' : undefined,
       segment: useMobileShell ? 'not-data-[segment=literal]:!w-6' : undefined
     }"
   />
