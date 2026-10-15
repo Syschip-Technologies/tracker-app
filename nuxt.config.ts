@@ -38,8 +38,12 @@ const originOf = (value: string | undefined) => {
 const supabaseOrigin = originOf(process.env.SUPABASE_URL) ?? 'https://*.supabase.co'
 const posthogOrigin = originOf(posthogHost)
 const cashfreeOrigins = ['https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://api.cashfree.com']
+// Bundled mobile builds run at capacitor://localhost (iOS) or https://localhost (Android), so their backend
+// (API, media, Sentry tunnel) is cross-origin and must be listed explicitly; on the web it is 'self'.
+const mobileApiSources = isCapacitorTarget && originOf(mobileApiOrigin) ? [originOf(mobileApiOrigin)!] : []
 const cspConnectSources = [
   "'self'",
+  ...mobileApiSources,
   supabaseOrigin,
   ...(analyticsEnabled && posthogOrigin ? [posthogOrigin, posthogOrigin.replace('.i.posthog.com', '-assets.i.posthog.com')] : []),
   // Cashfree hosted subscription checkout (cashfree.js) for web billing.
@@ -539,7 +543,7 @@ export default defineNuxtConfig({
       contentSecurityPolicy: {
         'default-src': ["'self'"],
         'connect-src': [...new Set(cspConnectSources)],
-        'media-src': ["'self'", 'blob:', 'data:'],
+        'media-src': ["'self'", ...mobileApiSources, 'blob:', 'data:'],
         'worker-src': ["'self'", 'blob:'],
         'manifest-src': ["'self'"],
         // Hosted checkout/OAuth frames are provider-owned; keep them HTTPS-only.
@@ -548,7 +552,7 @@ export default defineNuxtConfig({
         'font-src': ["'self'", 'https:', 'data:'],
         'form-action': ["'self'", ...cashfreeOrigins],
         'frame-ancestors': ["'self'"],
-        'img-src': ["'self'", 'data:', 'blob:'],
+        'img-src': ["'self'", ...mobileApiSources, 'data:', 'blob:'],
         'object-src': ["'none'"],
         'script-src-attr': ["'none'"],
         'style-src': ["'self'", 'https:', "'unsafe-inline'"],
