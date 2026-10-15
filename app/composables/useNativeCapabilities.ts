@@ -160,12 +160,6 @@ export function useNativeCapabilities() {
     if (platform !== 'unknown') {
       document.documentElement.classList.add(`is-capacitor-${platform}`)
     }
-    // No page zoom in the native shell (the web keeps it): iOS otherwise zooms on rapid taps (e.g. period
-    // chevrons) or small focused fields, and the shell's pan-y scroll surfaces then block pinching back out.
-    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]')
-    if (viewport && !viewport.content.includes('user-scalable=no')) {
-      viewport.content = `${viewport.content}, maximum-scale=1, user-scalable=no`
-    }
   }
 
   const setupKeyboard = async () => {

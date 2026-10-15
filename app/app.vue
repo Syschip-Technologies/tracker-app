@@ -17,6 +17,13 @@ useSeoMeta({
   twitterImage: shareImage
 })
 
+// Native shell: no page zoom (the web keeps it). iOS otherwise zooms on rapid taps or a focused field, and the
+// shell's pan-y scroll surfaces then block pinching back out. Declared through useHead so the head manager owns
+// the tag (nuxt.config.ts has the web value) instead of overwriting a direct DOM edit.
+if (import.meta.client && isCapacitorNativeRuntime()) {
+  useHead({ meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no' }] })
+}
+
 const overlayScrollBody = { padding: 0, margin: 0 } as const;
 const { useMobileShell } = useMobileShellRuntime()
 // Mounted only when sign-out could not sync pending changes (see useSignOut).
