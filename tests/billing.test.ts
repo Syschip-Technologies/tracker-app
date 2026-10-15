@@ -12,7 +12,8 @@ import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/d
 import { runNativeD1Batch, validateRemoteD1BatchResponse } from '../lib/database/d1Batch';
 import { syncBillingRuntimeProjection, claimEntitlementRefresh, saveBillingEntitlement,
   getBillingEntitlement, getOrCreateBillingCustomer, insertWebhookInboxEvent, recordAcquisitionOffer,
-  claimAcquisitionOffer, claimClientBillingRefresh, claimWebhookInboxEvent } from '../server/db/repositories/billing';
+  claimAcquisitionOffer, claimClientBillingRefresh, claimWebhookInboxEvent, revokeSandboxApproval } from '../server/db/repositories/billing';
+import { approveSandboxAccount, hasApprovedSandboxIdentity, sandboxPurchasesAllowed } from '../server/db/repositories/billingSandboxApprovals';
 import { setDevelopmentBillingPlan } from '../server/db/repositories/billingDevelopment';
 import { createHabit, createHabitEntryWithOutcome, getHabit, updateHabit } from '../server/db/repositories/habits';
 import { getHabitPeriodStatus } from '../lib/domain/habitProgress';
@@ -121,6 +122,7 @@ test('production migration and reset definitions expose the same billing, media,
     'billing_webhook_inbox',
     'billing_acquisition_offers',
     'billing_analytics_outbox',
+    'billing_sandbox_approvals',
     'analytics_consent',
     'account_analytics_measurement',
     'analytics_erasure_handoffs',
@@ -189,7 +191,8 @@ test('production migration and reset definitions expose the same billing, media,
       'analytics_consent_account_active_insert',
       'analytics_consent_account_active_update',
       'account_analytics_measurement_account_active_insert',
-      'account_analytics_measurement_account_active_update'
+      'account_analytics_measurement_account_active_update',
+      'billing_sandbox_approvals_account_active_insert'
     ];
     for (const required of requiredObjects) assert.ok(names.has(required), `missing migration invariant ${required}`);
 
@@ -1166,6 +1169,182 @@ test('provider normalization covers lifecycle, source union, environment isolati
 
   const free = normalizeCustomerInfo({ subscriber: { entitlements: {}, subscriptions: {} } }, config, now);
   assert.deepEqual([free.isPro, free.status], [false, 'expired']);
+});
+
+test('sandbox purchases count on production only when the caller resolved an approval; preview is unchanged', () => {
+  const config = getBillingConfig();
+  config.revenueCat.projectId = 'project';
+  const now = new Date('2026-06-15T12:00:00.000Z');
+  const future = '2026-07-15T12:00:00.000Z';
+  const later = '2026-08-15T12:00:00.000Z';
+  const sandboxApple = { store: 'app_store', is_sandbox: true, expires_date: later, period_type: 'trial',
+    purchase_date: '2026-06-14T12:00:00.000Z' };
+  const productionWeb = { store: 'external', is_sandbox: false, expires_date: future, purchase_date: '2026-06-01T12:00:00.000Z' };
+  const customer = (subscriptions: Record<string, unknown>, productId: string) => ({ subscriber: {
+    entitlements: { pro: { product_identifier: productId, purchase_date: '2026-06-14T12:00:00.000Z', expires_date: later } },
+    subscriptions
+  } });
+  const sandboxOnly = customer({ 'co.allmydays.pro.annual': sandboxApple }, 'co.allmydays.pro.annual');
+  const mixed = customer({ 'co.allmydays.pro.annual': sandboxApple, pro_monthly: productionWeb }, 'co.allmydays.pro.annual');
+
+  config.environment = 'production';
+  const unapproved = normalizeCustomerInfo(sandboxOnly, config, now);
+  assert.deepEqual([unapproved.isPro, unapproved.subscriptions.length], [false, 0]);
+  const approved = normalizeCustomerInfo(sandboxOnly, config, now, { allowSandbox: true });
+  assert.deepEqual([approved.isPro, approved.status, approved.source], [true, 'trial', 'apple']);
+  assert.deepEqual(approved.subscriptions.map(item => item.providerEnvironment), ['sandbox']);
+  // Unapproved: the production purchase still grants access; sandbox entitlement dates are not borrowed.
+  const mixedUnapproved = normalizeCustomerInfo(mixed, config, now);
+  assert.deepEqual([mixedUnapproved.isPro, mixedUnapproved.productId, mixedUnapproved.currentPeriodEndsAt],
+    [true, 'pro_monthly', future]);
+  assert.deepEqual([mixedUnapproved.trialStartsAt, mixedUnapproved.currentPeriodStartsAt], [null, null]);
+  assert.deepEqual(mixedUnapproved.subscriptions.map(item => item.providerEnvironment), ['production']);
+  const mixedApproved = normalizeCustomerInfo(mixed, config, now, { allowSandbox: true });
+  assert.deepEqual(mixedApproved.subscriptions.map(item => [item.productId, item.providerEnvironment]).sort(),
+    [['co.allmydays.pro.annual', 'sandbox'], ['pro_monthly', 'production']]);
+  assert.equal(mixedApproved.source, 'multiple');
+
+  // Preview/dev keep sandbox-only behaviour whatever the caller passes.
+  config.environment = 'staging';
+  assert.equal(normalizeCustomerInfo(sandboxOnly, config, now).isPro, true);
+  assert.equal(normalizeCustomerInfo(customer({ pro_monthly: productionWeb }, 'pro_monthly'), config, now,
+    { allowSandbox: true }).isPro, false);
+});
+
+async function withProductionBilling<T>(run: () => Promise<T>) {
+  const previous = { node: process.env.NODE_ENV, billing: process.env.NUXT_BILLING_ENVIRONMENT };
+  process.env.NODE_ENV = 'production';
+  process.env.NUXT_BILLING_ENVIRONMENT = 'production';
+  try {
+    return await run();
+  } finally {
+    process.env.NODE_ENV = previous.node;
+    if (previous.billing === undefined) delete process.env.NUXT_BILLING_ENVIRONMENT;
+    else process.env.NUXT_BILLING_ENVIRONMENT = previous.billing;
+  }
+}
+
+test('production sandbox approval: approved accounts only, no aliases, no analytics or conversion, revocation recomputes', async () => {
+  const db = await setup();
+  try {
+    await allowAnalytics(db, 'approved', 'other');
+    await withProductionBilling(async () => {
+      const approvedCustomer = await getOrCreateBillingCustomer('approved');
+      const otherCustomer = await getOrCreateBillingCustomer('other');
+      await recordAcquisitionOffer('approved', null);
+      assert.equal(await approveSandboxAccount({ userId: 'missing', environment: 'production', reason: 'beta' }), null);
+      assert.equal((await approveSandboxAccount({ userId: 'approved', environment: 'production', reason: 'review' }))?.reason, 'review');
+      assert.equal(await sandboxPurchasesAllowed('approved', 'production'), true);
+      assert.equal(await sandboxPurchasesAllowed('other', 'production'), false);
+      assert.equal(await sandboxPurchasesAllowed('other', 'staging'), true);
+      assert.equal(await hasApprovedSandboxIdentity('production', [otherCustomer.appUserId]), false);
+      assert.equal(await hasApprovedSandboxIdentity('production', [otherCustomer.appUserId, approvedCustomer.appUserId]), true);
+
+      const expires = new Date(Date.now() + 86_400_000).toISOString();
+      const productionExpires = new Date(Date.now() + 2 * 86_400_000).toISOString();
+      const sandboxSubscription = { source: 'apple' as const, providerEnvironment: 'sandbox' as const,
+        productId: 'co.allmydays.pro.annual', cadence: 'annual' as const, state: 'trial' as const,
+        currentPeriodEndsAt: expires, cancelAtPeriodEnd: false, isActive: true };
+      const fetched: Array<[string, boolean]> = [];
+      setRevenueCatCustomerFetcherForTesting(async (appUserId, options) => {
+        fetched.push([appUserId, options.allowSandbox]);
+        return options.allowSandbox
+          ? { ...snapshot(true), source: 'apple', status: 'trial', productId: sandboxSubscription.productId,
+            currentPeriodEndsAt: expires, trialStartsAt: '2026-06-14T12:00:00.000Z', subscriptions: [sandboxSubscription] }
+          : snapshot(false);
+      });
+      const sandboxEvent = async (eventId: string, appUserId: string, relatedAppUserIds: string[], eventType = 'INITIAL_PURCHASE') =>
+        await insertWebhookInboxEvent({ provider: 'revenuecat', projectId: '', environment: 'production', eventId, eventType,
+          eventTimestampAt: new Date().toISOString(), appUserId, relatedAppUserIds, userId: null,
+          productId: sandboxSubscription.productId,
+          metadata: { providerEnvironment: 'SANDBOX', periodType: 'TRIAL', transactionId: `${eventId}-tx` } });
+
+      // Approved account (with an unapproved alias in the same event): only the approved account reconciles.
+      const purchase = await sandboxEvent('sandbox-purchase', approvedCustomer.appUserId, [otherCustomer.appUserId]);
+      assert.equal((await processRevenueCatInboxEvent(purchase.id)).status, 'processed');
+      assert.deepEqual(fetched, [[approvedCustomer.appUserId, true]]);
+      const entitlement = await getBillingEntitlement('approved');
+      assert.equal(entitlement?.isPro, 1);
+      assert.deepEqual(JSON.parse(entitlement!.subscriptionsJson).map((item: any) => item.providerEnvironment), ['sandbox']);
+      assert.equal(entitlement?.trialEverStartedAt, null);
+      assert.equal(entitlement?.lastEventAt, null);
+      assert.equal(await getBillingEntitlement('other'), null);
+      assert.equal(await db.count('billing_analytics_outbox'), 0);
+      const offer = await db.client.execute("SELECT converted_at FROM billing_acquisition_offers WHERE user_id='approved'");
+      assert.equal(offer.rows[0]?.converted_at, null);
+      const projection = async (userId: string) => (await db.client.execute({
+        sql: 'SELECT plan, valid_until FROM billing_access_projection WHERE user_id=?', args: [userId] })).rows[0];
+      assert.equal((await projection('approved'))?.plan, 'pro');
+
+      // Unapproved account: acknowledged and ignored without provider reads or writes.
+      fetched.length = 0;
+      const ignored = await sandboxEvent('sandbox-other', otherCustomer.appUserId, []);
+      assert.equal((await processRevenueCatInboxEvent(ignored.id)).status, 'ignored');
+      assert.deepEqual(fetched, []);
+      const ignoredRow = await db.client.execute({ sql: 'SELECT diagnostic_code FROM billing_webhook_inbox WHERE id=?', args: [ignored.id] });
+      assert.equal(ignoredRow.rows[0]?.diagnostic_code, 'sandbox_unapproved');
+      assert.equal(await getBillingEntitlement('other'), null);
+
+      // Production purchase on the same account keeps its analytics.
+      const productionLease = await claimEntitlementRefresh('approved');
+      const productionInbox = await insertWebhookInboxEvent({ provider: 'revenuecat', projectId: '', environment: 'production',
+        eventId: 'production-renewal', eventType: 'RENEWAL', eventTimestampAt: new Date().toISOString(),
+        appUserId: approvedCustomer.appUserId, relatedAppUserIds: [], userId: 'approved', productId: 'pro_monthly',
+        metadata: { providerEnvironment: 'PRODUCTION' } });
+      const productionClaim = await claimWebhookInboxEvent(productionInbox.id);
+      const productionSubscription = { ...sandboxSubscription, source: 'web' as const, providerEnvironment: 'production' as const,
+        productId: 'pro_monthly', cadence: 'monthly' as const, state: 'active' as const, currentPeriodEndsAt: productionExpires };
+      assert.ok(productionLease && productionClaim);
+      assert.equal(await saveBillingEntitlement('approved', { ...snapshot(true), source: 'multiple', productId: 'pro_monthly',
+        currentPeriodEndsAt: productionExpires, subscriptions: [sandboxSubscription, productionSubscription] }, productionLease, {
+        id: productionInbox.id, leaseToken: productionClaim.token, eventTimestampAt: new Date().toISOString(),
+        eventType: 'RENEWAL', providerEnvironment: 'production' }), true);
+      assert.equal(await db.count('billing_analytics_outbox'), 1);
+
+      // Revocation invalidates an in-flight refresh and keeps only the production subscription.
+      const inFlight = await claimEntitlementRefresh('approved');
+      assert.ok(inFlight);
+      assert.equal(await revokeSandboxApproval('approved'), true);
+      assert.equal(await sandboxPurchasesAllowed('approved', 'production'), false);
+      assert.equal(await saveBillingEntitlement('approved', { ...snapshot(true), subscriptions: [sandboxSubscription] }, inFlight), false);
+      const revoked = await getBillingEntitlement('approved');
+      assert.deepEqual(JSON.parse(revoked!.subscriptionsJson).map((item: any) => item.providerEnvironment), ['production']);
+      assert.deepEqual([revoked?.isPro, revoked?.productId, revoked?.currentPeriodEndsAt, revoked?.refreshLeaseToken],
+        [1, 'pro_monthly', productionExpires, null]);
+      assert.deepEqual({ ...await projection('approved') }, { plan: 'pro', valid_until: productionExpires });
+
+      // Sandbox-only access ends entirely on revocation.
+      await approveSandboxAccount({ userId: 'approved', environment: 'production', reason: 'beta' });
+      const sandboxOnlyLease = await claimEntitlementRefresh('approved');
+      assert.ok(sandboxOnlyLease);
+      assert.equal(await saveBillingEntitlement('approved', { ...snapshot(true), source: 'apple', productId: sandboxSubscription.productId,
+        currentPeriodEndsAt: expires, subscriptions: [sandboxSubscription] }, sandboxOnlyLease), true);
+      assert.equal(await revokeSandboxApproval('approved'), true);
+      assert.deepEqual([(await getBillingEntitlement('approved'))?.isPro, (await projection('approved'))?.plan], [0, 'free']);
+    });
+  } finally {
+    setRevenueCatCustomerFetcherForTesting(null);
+    db.close();
+  }
+});
+
+test('preview deployments keep reconciling sandbox events without approvals', async () => {
+  const db = await setup();
+  try {
+    await allowAnalytics(db, 'preview');
+    const customer = await getOrCreateBillingCustomer('preview');
+    setRevenueCatCustomerFetcherForTesting(async () => snapshot(true));
+    const inbox = await insertWebhookInboxEvent({ provider: 'revenuecat', projectId: '', environment: 'test',
+      eventId: 'preview-sandbox', eventType: 'INITIAL_PURCHASE', eventTimestampAt: new Date().toISOString(),
+      appUserId: customer.appUserId, relatedAppUserIds: [], userId: null, productId: 'allmydays_pro_annual',
+      metadata: { providerEnvironment: 'SANDBOX', transactionId: 'preview-tx' } });
+    assert.equal((await processRevenueCatInboxEvent(inbox.id)).status, 'processed');
+    assert.equal((await getBillingEntitlement('preview'))?.isPro, 1);
+    assert.equal(await db.count('billing_analytics_outbox'), 1);
+  } finally {
+    setRevenueCatCustomerFetcherForTesting(null);
+    db.close();
+  }
 });
 
 test('duplicate webhook intake retains unfinished durable work', async () => {

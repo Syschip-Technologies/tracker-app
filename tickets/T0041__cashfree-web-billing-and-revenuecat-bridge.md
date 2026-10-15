@@ -15,6 +15,7 @@ _As of 2026-10-13._ **Paused by the owner (2026-10-13)** at this state; resume w
   - Web paywall fields, stop-renewal, billing-history and "use a different card" (replaces a failing mandate) UI; automatic dispute handling (lost/accepted chargebacks revoke); runbook `docs/web-billing-operations.md`.
 - **Changed from the plan (2026-10-13):** mandates are **ON_DEMAND**, not PERIODIC. Cashfree's periodic first charge must fall within 14 days, so AMD raises renewals and retries. Astra reviewed this.
 - **Verified evidence:** `test:web-billing` 16/16, `test:email` 10/10, billing 61/61, account-data 50/50, security-privacy, notification-retention; typecheck clean; lint 0 errors (no warnings in changed files). No sandbox or live run yet.
+- **Fixed 2026-10-15 (Astra finding):** operator refunds were recorded as successful on request, revoking access and emailing "refunded" before Cashfree confirmed. Refunds are now pending until a sync reads Cashfree's refund status (GET subscription refund; unknown after an hour = failed). Qualify that endpoint and its status values in the sandbox (T0034).
 - **Remaining:**
   - Sandbox credentials and qualification (T0034).
   - Numbered invoice and credit-note documents, once the accountant specifies the format.

@@ -49,7 +49,8 @@ const config: CapacitorConfig = {
         server: {
           appStartPath: '/native-launch',
           url: process.env.CAPACITOR_DEV_SERVER_URL,
-          cleartext: true
+          // Only LAN http dev servers need cleartext; the iOS dev build uses tailnet HTTPS.
+          ...(process.env.CAPACITOR_DEV_SERVER_URL.startsWith('http:') ? { cleartext: true } : {})
         }
       }
     : {})

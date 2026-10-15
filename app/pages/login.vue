@@ -31,6 +31,7 @@ const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
 const analyticsConsent = useAnalyticsConsent();
 const appleSignIn = useAppleSignIn();
+const legalLink = useLegalLink();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
@@ -921,10 +922,10 @@ watch(activeTab, () => {
           </UAuthForm>
 
           <p class="px-1 text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
-            By creating an account, you agree to our
-            <NuxtLink to="/terms" class="font-semibold text-[color:var(--auth-primary)]">Terms</NuxtLink>
-            and
-            <NuxtLink to="/privacy" class="font-semibold text-[color:var(--auth-primary)]">Privacy Policy</NuxtLink>.
+            By creating an account, you agree to the
+            <NuxtLink v-bind="legalLink('/terms')" class="font-semibold text-[color:var(--auth-primary)]">Terms of Service</NuxtLink>
+            and acknowledge the
+            <NuxtLink v-bind="legalLink('/privacy')" class="font-semibold text-[color:var(--auth-primary)]">Privacy Policy</NuxtLink>.
           </p>
         </div>
       </Transition>

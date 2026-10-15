@@ -2,10 +2,12 @@
 definePageMeta({ appView: 'settings' })
 const { useMobileShell } = useMobileShellRuntime()
 const accountData = useAccountDataModal()
+const route = useRoute()
 const launched = ref(false)
 
 onMounted(() => {
-  accountData.launch('deep-link')
+  // ?view=delete opens the deletion view (public /privacy/choices links here).
+  accountData.launch('deep-link', route.query.view === 'delete' ? 'delete' : 'export')
   launched.value = true
 })
 

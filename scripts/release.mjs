@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { buildEnvironment, checkConfigs, checkMigrationHistory, evidenceFile, git, readConfig, reviewNames, sourceFingerprint, validateEvidence } from './lib/release.mjs';
+import { buildEnvironment, checkConfigs, checkMigrationHistory, evidenceFile, git, readConfig, reviewNames, servedRevision, sourceFingerprint, validateEvidence } from './lib/release.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
@@ -34,9 +34,35 @@ function verify(merged = false) {
   const baseCommit = baseSha(merged ? record.baseCommit : undefined);
   checkMigrationHistory(baseCommit);
   git(['merge-base', '--is-ancestor', record.sourceCommit, 'HEAD']);
-  validateEvidence(record, { fingerprint: sourceFingerprint(), baseCommit });
+  const previewFingerprint = /^[0-9a-f]{40}$/.test(record.previewSourceCommit || '') ? sourceFingerprint(record.previewSourceCommit) : null;
+  validateEvidence(record, { fingerprint: sourceFingerprint(), baseCommit, previewFingerprint });
   if (sourceFingerprint(record.sourceCommit) !== record.sourceTree) throw new Error('Recorded source commit does not match the reviewed source tree.');
   console.log('Release evidence matches the committed candidate. CI checks and the referenced evidence must also pass.');
+}
+function activePreviewVersion() {
+  const result = spawnSync('pnpm', ['exec', 'wrangler', 'deployments', 'status', '--config', 'wrangler.staging.jsonc', '--json'], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error('Could not read the preview deployment (wrangler deployments status).');
+  const versions = JSON.parse(result.stdout).versions ?? [];
+  if (versions.length !== 1 || versions[0].percentage !== 100) throw new Error('Preview must serve one Worker version at 100%.');
+  return versions[0].version_id;
+}
+/** Binds the record to the preview that is qualified: the active version (read before and after) and
+ * the commit that version reports serving must be this candidate's source tree. Run it before and
+ * after preview qualification; a changed version means requalifying. */
+async function attestPreview() {
+  if (!existsSync(evidenceFile)) throw new Error('Run release:prepare first.');
+  const record = JSON.parse(readFileSync(evidenceFile, 'utf8'));
+  const before = activePreviewVersion();
+  const origin = configs().preview.vars.NUXT_PUBLIC_WEB_ORIGIN;
+  const response = await fetch(`${origin}/login?release-attest=${Date.now()}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(20_000) });
+  const revision = response.ok ? servedRevision(await response.text()) : null;
+  if (!revision) throw new Error('Preview did not report its build revision.');
+  if (activePreviewVersion() !== before) throw new Error('Preview changed during attestation; hold dev pushes and retry.');
+  if (record.previewVersion && record.previewVersion !== before) throw new Error('Preview changed since the last attestation; requalify, then run release:prepare again.');
+  if (sourceFingerprint(revision) !== record.sourceTree) throw new Error(`Preview serves ${revision.slice(0, 12)}, not this candidate's source tree.`);
+  Object.assign(record, { previewVersion: before, previewSourceCommit: revision, previewAttestedAt: new Date().toISOString() });
+  writeFileSync(evidenceFile, `${JSON.stringify(record, null, 2)}\n`);
+  console.log(`Preview version ${before} serves ${revision.slice(0, 12)}, matching this candidate.`);
 }
 function build(environment) {
   if (!['production', 'preview'].includes(environment)) throw new Error('Choose production or preview.');
@@ -58,12 +84,15 @@ try {
     const baseCommit = baseSha();
     const targets = ['web', ...(args[0]?.split(',') || [])];
     const record = { schemaVersion: 1, sourceCommit: git(['rev-parse', 'HEAD']), sourceTree: sourceFingerprint(), baseCommit,
-      preparedAt: new Date().toISOString(), targets, previewVersion: '', rollbackVersion: '',
+      preparedAt: new Date().toISOString(), targets, previewVersion: '', previewSourceCommit: '', rollbackVersion: '',
       blockers: ['Complete the pending qualification reviews.'], reviews: Object.fromEntries(
         [...reviewNames, ...targets.filter(target => target !== 'web')].map(name => [name, { status: 'pending', reviewer: '', evidence: '', summary: '' }])) };
     mkdirSync('release', { recursive: true });
     writeFileSync(evidenceFile, `${JSON.stringify(record, null, 2)}\n`);
     console.log(`Created pending ${evidenceFile}. Complete actual checks, retain private evidence, then commit this record. It does not certify readiness.`);
+  } else if (command === 'attest-preview') {
+    if (args.length) throw new Error('attest-preview takes no arguments.');
+    await attestPreview();
   } else if (command === 'verify') {
     if (args.length) throw new Error('verify takes no arguments.');
     verify();
@@ -93,7 +122,7 @@ try {
     build(environment);
     if (command === 'deploy') run('pnpm', ['exec', 'wrangler', 'deploy', '--config', environment === 'production' ? 'wrangler.jsonc' : 'wrangler.staging.jsonc']);
   } else {
-    console.log('Usage: node scripts/release.mjs prepare [android|ios|android,ios] | config | check | verify | build <production|preview> | deploy <production|preview>');
+    console.log('Usage: node scripts/release.mjs prepare [android|ios|android,ios] | attest-preview | config | check | verify | build <production|preview> | deploy <production|preview>');
     if (command && !['-h', '--help'].includes(command)) process.exitCode = 2;
   }
 } catch (error) { console.error(`Release blocked: ${error.message}`); process.exitCode = 1; }

@@ -11,28 +11,14 @@ Scope extension (2026-10-05): complete account deletion, provider cancellation a
 
 ## Status
 
-_As of 2026-10-14._
-- **Outcome so far:** Planning only. The 2026-10-12 provider change moves web billing from Paddle to **Cashfree + RevenueCat External Purchases**. [T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md) now owns that implementation, including Cashfree cancellation on deletion and support-assisted recovery. T0034 keeps:
-  - real-provider qualification on every channel;
-  - deletion/cancellation ordering and the Apple/Google paths;
-  - returning-purchaser recovery;
-  - the remaining T0029 reminder evidence;
-  - the evidence table.
-- **Verified evidence:** none. 0 of 11 acceptance boxes checked. As of 2026-10-13, T0041 has locally implemented web cancellation on deletion (durable intent, deferred RevenueCat customer deletion) and the operator refund endpoint; qualification is still owed here.
-- **Remaining:** everything below. Read "Paddle" in the sections below as "the web provider (Cashfree, per T0041)". T0041's decisions override any Paddle-specific step here, including web restore and portal.
-- **Decided 2026-10-12 (owner):**
-  - all channels at launch;
-  - USD $7.99/$49.99 and INR ₹299/₹1,999;
-  - **no trials at launch on any channel** (no store intro offers);
-  - expiry follows the existing downgrade contract.
-- **New blocker (2026-10-14, Astra finding, verified in code):** production rejects sandbox RevenueCat webhooks (`server/api/billing/webhooks/revenuecat.post.ts` environment check) and ignores sandbox subscriptions (`environmentMatches` in `server/utils/revenueCat.ts`). Apple App Review and TestFlight testers buy in **sandbox** against the production backend, so Pro would never unlock: a review rejection and a broken beta. Play test tracks charge real money unless the buyer is a license tester. Needs a server-controlled policy that accepts verified sandbox purchases on production for approved accounts (beta testers, the review demo account) while keeping them out of live financial records. Trace webhook admission, entitlement normalization, reconciliation and identity together. Required before the production beta ([T0045](T0045__production-beta-and-public-release.md)).
-- **Reconcile first:** T0041's newer decisions (store subscriptions cancelled in-store, deletion ends remaining paid time, support-assisted recovery deferred, ON_DEMAND renewals) override older scope in §5 here; do not implement superseded recovery or cancellation work.
-- **Decided 2026-10-14 (owner): sandbox-on-production policy.** Production honours verified sandbox purchases only for operator-approved accounts: the App Review demo account, the owner, and accepted beta testers. Those entitlements are flagged as sandbox, excluded from revenue and financial records, and end when the sandbox subscription lapses; any other account's sandbox purchase stays ignored. Approval is server-controlled, never client-claimed. Also check whether RevenueCat promotional grants reach the entitlement projection, in case testers get Pro for the whole beta that way.
-- **Decisions needed from the human:** after T0041:
-  - signed sandbox builds;
-  - disposable subscribed accounts;
-  - store setup;
-  - authorization to enable the deletion gates for qualification.
+_As of 2026-10-15._
+- **Outcome so far:** planning, plus the sandbox-on-production policy implemented locally (uncommitted). [T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md) owns Cashfree web billing, its deletion cancellation and refunds. T0034 keeps real-provider qualification on every channel, Apple/Google deletion ordering, returning-purchaser recovery, the remaining T0029 reminder evidence and the evidence table.
+- **Verified evidence:** none; 0 of 11 boxes. Billing, account-data and web-billing tests pass locally.
+- **Decided (owner):** all channels at launch; USD $7.99/$49.99, INR ₹299/₹1,999; no trials at launch; expiry follows the downgrade contract. Production honours verified sandbox purchases only for operator-approved accounts (review demo, owner, beta testers), flagged `providerEnvironment: 'sandbox'` and kept out of revenue, conversion and trial history.
+- **Sandbox policy:** approve or revoke with `POST /api/internal/billing/sandbox-approvals` (`{action, userId, reason}`; billing operator bearer) and list with `GET`. Revoking recomputes access immediately. Migration 0057 is not applied anywhere yet.
+- **Findings:** RevenueCat promotional grants do not unlock Pro. The v1 API keys purchases by product id, so qualify the same product bought in sandbox and production.
+- **Read first:** "Paddle" below means Cashfree; T0041's newer decisions override §5.
+- **Decisions needed from the human:** signed sandbox builds; disposable subscribed accounts; store setup; authorization to enable deletion gates for qualification.
 
 ## Objective
 

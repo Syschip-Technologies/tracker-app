@@ -9,6 +9,7 @@ import { INDIAN_STATES } from '~~/lib/domain/webBilling';
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
+const legalLink = useLegalLink();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
   canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription,
   webOffers, webCurrency, webDetails, applyWebCurrency, canReplaceWebMandate } = useBilling();
@@ -269,9 +270,13 @@ async function complete(action: () => Promise<unknown>) {
         <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
 
         <!-- Terms and Privacy moved to the right -->
+        <p v-if="selected && canBuy && channel === 'web'" class="text-caption text-muted">
+          Your first web purchase has a 14-day money-back guarantee.
+          <NuxtLink v-bind="legalLink('/terms#refunds', { newTab: true })" class="underline underline-offset-2 hover:text-default transition-colors">Refund terms</NuxtLink>
+        </p>
         <div class="flex flex-wrap justify-end gap-3.5 border-t border-default/40 pt-2 text-xs text-muted">
-          <NuxtLink to="/terms" class="underline underline-offset-2 hover:text-default transition-colors">Terms of Service</NuxtLink>
-          <NuxtLink to="/privacy" class="underline underline-offset-2 hover:text-default transition-colors">Privacy Policy</NuxtLink>
+          <NuxtLink v-bind="legalLink('/terms', { newTab: true })" class="underline underline-offset-2 hover:text-default transition-colors">Terms of Service</NuxtLink>
+          <NuxtLink v-bind="legalLink('/privacy', { newTab: true })" class="underline underline-offset-2 hover:text-default transition-colors">Privacy Policy</NuxtLink>
         </div>
       </div>
     </div>

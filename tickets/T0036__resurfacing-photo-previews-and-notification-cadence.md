@@ -2,7 +2,7 @@
 
 Type: ui+api+native
 Created: 2026-10-06
-Status: Preview migrations/deployment complete; Android text/API checks passed. Photo-capability 404 diagnosis and signed iOS qualification remain pending; rich media Off.
+Status: Preview migrations/deployment complete; Android text/API checks passed. Photo-capability 404 resolved (Web Crypto HMAC, `d36c40805`); Android photo delivery confirmed on device. Signed iOS qualification (moved to T0046 device checks) and cold-start/account-switch/opt-out checks pending; rich media Off.
 
 ## User Summary
 
