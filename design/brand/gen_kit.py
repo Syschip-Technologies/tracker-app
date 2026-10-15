@@ -37,6 +37,17 @@ FONT = HERE / 'fonts/VarelaRound-Regular.ttf'  # Varela Round 400 (owner, 2026-1
 # Sky is the app primary (Tailwind blue-600) so the logo and the active Today tab match exactly.
 SKY, PAGE, SUN = '#155DFC', '#66BCCB', '#FFC247'  # F4: aqua pages (owner, 2026-10-14)
 INK, PAPER, NIGHT = '#0F172B', '#FFFFFF', '#0F172B'  # wordmark ink = slate-900; dark tiles use the same
+# Ground of every light tile (owner, 2026-10-15): a top-to-bottom light sky gradient instead of flat white, so the
+# mark sits in its pill, squircle or circle as in a sky rather than on a white card. Mirrored in AuthSplash.vue
+# and the Android ic_launcher_background drawable.
+TILE_SKY = ('#F2F6FF', '#D3E1FF')
+
+
+def sky_fill(gid='tile-sky'):
+    """(defs, fill) for a TILE_SKY gradient on any shape (objectBoundingBox units)."""
+    top, bottom = TILE_SKY
+    return (f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/>'
+            f'<stop offset="1" stop-color="{bottom}"/></linearGradient></defs>', f'url(#{gid})')
 BOX = (56, 27, 144, 201.6)  # tight bounds of the mark in the 256 design canvas
 
 REGULAR = dict(sun=(128, 82, 24), gap=9)
@@ -204,7 +215,8 @@ def rounded_square(size, side, r):
 
 
 def splash_body():
-    return (f'<path fill="{PAPER}" d="{rounded_square(288, SPLASH_TILE, SPLASH_RADIUS)}"/>'
+    defs, fill = sky_fill()
+    return (f'{defs}<path fill="{fill}" d="{rounded_square(288, SPLASH_TILE, SPLASH_RADIUS)}"/>'
             + place(colour_body(), *optical_centred(288, SPLASH_MARK * SPLASH_TILE / 288)))
 
 
@@ -217,7 +229,12 @@ def write(name, body, vb, title, size=None):
 
 def tile(bg, body, size=1024, mark_h=TILE_MARK, centre=optical_centred):
     at = centre(size, mark_h)
-    return (f'<rect width="{size}" height="{size}" fill="{bg}"/>' if bg else '') + place(body, *at)
+    if bg == 'sky':
+        defs, fill = sky_fill()
+        ground = f'{defs}<rect width="{size}" height="{size}" fill="{fill}"/>'
+    else:
+        ground = f'<rect width="{size}" height="{size}" fill="{bg}"/>' if bg else ''
+    return ground + place(body, *at)
 
 
 def main():
@@ -236,7 +253,7 @@ def main():
             lw, lh, body = lockup(dark, stacked)
             name = f'lockup-{"stacked" if stacked else "horizontal"}{"-dark" if dark else ""}'
             write(name, body, (0, 0, lw, lh), f'All My Days lockup')
-    write('icon-ios', tile(PAPER, colour_body()), (0, 0, 1024, 1024), 'iOS app icon', 1024)
+    write('icon-ios', tile('sky', colour_body()), (0, 0, 1024, 1024), 'iOS app icon', 1024)
     write('icon-ios-dark', tile(NIGHT, colour_body()), (0, 0, 1024, 1024), 'iOS app icon, dark', 1024)
     write('icon-ios-tinted', tile('#000', mono_body(fill='#fff')), (0, 0, 1024, 1024), 'iOS app icon, tinted (greyscale source)', 1024)
     # Adaptive icon: 108dp canvas; the mark's enclosing circle (62dp) stays inside the 66dp safe circle.
@@ -249,14 +266,14 @@ def main():
     for dark in (False, True):
         lw, lh, body = lockup(dark, gap_ratio=0.42, cap_ratio=0.46)
         write(f'email-header{"-dark" if dark else ""}', body, (0, 0, lw, lh), 'All My Days')
-    write('store-icon', tile(PAPER, colour_body(), 512), (0, 0, 512, 512), 'Store icon', 512)
+    write('store-icon', tile('sky', colour_body(), 512), (0, 0, 512, 512), 'Store icon', 512)
     write('og-image', composition(1200, 630, ((0, '#F3F7FF'), (1, '#E6EFFF')), 150), (0, 0, 1200, 630), 'All My Days', None)
     write('play-feature', composition(1024, 500, ((0, '#EEF4FF'), (1, '#E3F4F6')), 128), (0, 0, 1024, 500), 'All My Days', None)
     (OUT / 'web').mkdir(exist_ok=True)
     for name, body, h in (('favicon-16', colour_body(SMALL), 1.0), ('favicon-32', colour_body(SMALL), 0.97),
                           ('favicon-48', colour_body(), 0.94), ('icon', colour_body(), 0.88)):
         write(f'web/{name}', tile(None, body, 256, h, centred), (0, 0, 256, 256), 'All My Days', 256)
-    write('web/apple-touch-icon', tile(PAPER, colour_body(), 180), (0, 0, 180, 180), 'All My Days', 180)
+    write('web/apple-touch-icon', tile('sky', colour_body(), 180), (0, 0, 180, 180), 'All My Days', 180)
     print('wrote', ', '.join(sorted(str(p.relative_to(OUT)) for p in OUT.rglob('*.svg'))))
 
 
