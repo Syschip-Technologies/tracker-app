@@ -26,7 +26,7 @@ defineProps<{
             :label="`About ${title}`"
           />
         </MobileSettingsLabelWithInfo>
-        <p v-if="detail" class="mt-1 text-xs leading-snug text-[var(--mobile-ledger-muted)]">{{ detail }}</p>
+        <p v-if="detail" class="mt-1 text-note leading-snug text-[var(--mobile-ledger-muted)]">{{ detail }}</p>
       </div>
       <div class="mobile-settings-control-row__control flex min-w-0 items-center justify-end">
         <slot />

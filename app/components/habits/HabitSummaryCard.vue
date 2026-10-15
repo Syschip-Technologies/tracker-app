@@ -704,7 +704,7 @@ const activeSingleDayChipClass = computed(() => {
               :ui="titleTooltipUi"
             >
               <template #content>
-                <div class="flex min-w-0 max-w-full flex-col gap-1 text-xs">
+                <div class="flex min-w-0 max-w-full flex-col gap-1 text-note">
                   <p v-if="titleTooltip.goal" class="break-words font-medium text-highlighted">
                     {{ titleTooltip.goal }}
                   </p>

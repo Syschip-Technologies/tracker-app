@@ -387,7 +387,7 @@ onBeforeUnmount(() => {
           </MobileSettingsControlRow>
           <MobileSettingsControlRow v-if="journalCardUsesTint" title="Tint source" description="Choose which status group colors tinted days in Journal and the journal card on Today.">
             <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
-            <span v-else class="max-w-[145px] text-right text-caption leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
+            <span v-else class="max-w-[145px] text-right text-note leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">

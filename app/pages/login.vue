@@ -902,7 +902,7 @@ watch(activeTab, () => {
                   <div class="-mt-1.5 grid grid-cols-4 gap-1" aria-hidden="true">
                     <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-slate-200 transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
                   </div>
-                  <p class="mt-1.5 text-xs text-[var(--auth-text-faint)]">{{ passwordStrengthLabel }}</p>
+                  <p class="mt-1.5 text-note text-[var(--auth-text-faint)]">{{ passwordStrengthLabel }}</p>
                 </div>
                 <UButton
                   type="submit"
@@ -920,7 +920,7 @@ watch(activeTab, () => {
             </template>
           </UAuthForm>
 
-          <p class="px-1 text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
+          <p class="px-1 text-center text-note leading-relaxed text-[color:var(--auth-text-faint)]">
             By creating an account, you agree to our
             <NuxtLink to="/terms" class="font-semibold text-[color:var(--auth-primary)]">Terms</NuxtLink>
             and

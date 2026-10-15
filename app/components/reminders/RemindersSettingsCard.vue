@@ -354,7 +354,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           </div>
         </div>
 
-        <div v-else-if="!reminders.isLoading.value && !nonHabitSchedules.length" class="mobile-group p-4 text-center text-xs text-[var(--mobile-ledger-muted)]">
+        <div v-else-if="!reminders.isLoading.value && !nonHabitSchedules.length" class="mobile-group p-4 text-center text-note text-[var(--mobile-ledger-muted)]">
           No notification schedules configured yet.
         </div>
 
@@ -585,10 +585,10 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                   </button>
                 </div>
               </div>
-              <p v-if="immutableDays" class="text-xs text-muted">This reminder runs every day.</p>
+              <p v-if="immutableDays" class="text-note text-muted">This reminder runs every day.</p>
             </fieldset>
 
-            <p v-if="formTimeValidation.error" role="alert" class="text-xs text-warning">{{ formTimeValidation.error }}</p>
+            <p v-if="formTimeValidation.error" role="alert" class="text-note text-warning">{{ formTimeValidation.error }}</p>
 
             <!-- Mode Row at the bottom -->
             <div v-if="formKind === 'habit'">

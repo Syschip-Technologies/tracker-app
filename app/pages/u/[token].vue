@@ -1182,7 +1182,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div v-if="u.error" class="mt-2 text-xs text-error whitespace-pre-wrap">{{ u.error }}</div>
+              <div v-if="u.error" class="mt-2 text-note text-error whitespace-pre-wrap">{{ u.error }}</div>
             </div>
           </div>
         </div>

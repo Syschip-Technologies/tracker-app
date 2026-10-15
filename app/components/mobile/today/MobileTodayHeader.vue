@@ -12,7 +12,7 @@ const storyDestination = computed(() => route.query.mobileShell === '1'
   : '/app/story')
 const compactDate = computed(() => props.date.replace(/\s+\d{4}$/, ''))
 const dateLayout = computed(() => props.phases.length <= 1 ? 'inline' : 'stacked')
-const isLongPhase = (title: string) => title.trim().length > 15
+const isLongPhase = (title: string) => title.trim().length > 12
 const phaseGridMode = computed(() => {
   const longPhaseCount = props.phases.filter((phase) => isLongPhase(phase.title)).length
   if (props.phases.length <= 1) return 'single'

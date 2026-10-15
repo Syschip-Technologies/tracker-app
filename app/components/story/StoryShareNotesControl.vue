@@ -71,7 +71,7 @@ function reset() {
 
       <p
         v-if="wasShortened"
-        class="text-xs leading-relaxed"
+        class="text-note leading-relaxed"
         :class="mobile ? 'text-[color:var(--mobile-ledger-muted)]' : 'text-muted'"
       >
         A short excerpt is included. Edit it for this card; your saved notes stay unchanged.

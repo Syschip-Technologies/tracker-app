@@ -242,7 +242,11 @@ export default defineNuxtConfig({
   },
   icon: {
     clientBundle: {
-      scan: false,
+      // Web fetches other icons from its server on demand. Bundled mobile builds have no server, so they bundle
+      // every icon the source names, plus Nuxt UI's built-in defaults (close, chevrons, loaders).
+      scan: isCapacitorTarget
+        ? { globInclude: ['app/**/*.{vue,ts}', 'node_modules/@nuxt/ui/dist/shared/*.mjs'], globExclude: ['app/pages/dev/**'] }
+        : false,
       icons: [
         ...new Set(Object.values(appIcons).map(icon => icon.replace(/^i-([^-]+)-/, '$1:'))),
         'ion:footsteps',

@@ -36,7 +36,7 @@ const update = (value: boolean) => { void consent.setAccountConsent(value ? 'all
         <USwitch :model-value="checked" :loading="consent.saving.value" :disabled="consent.loading.value" aria-label="Optional usage analytics" @update:model-value="update" />
       </div>
     </div>
-    <p v-if="consent.pendingChoice.value" class="text-xs text-muted">{{ detail }}</p>
+    <p v-if="consent.pendingChoice.value" class="text-note text-muted">{{ detail }}</p>
     <UAlert v-if="consent.error.value" color="error" variant="soft" :title="consent.error.value">
       <template v-if="consent.denialPending.value" #actions>
         <UButton color="neutral" variant="outline" size="sm" :loading="consent.saving.value" @click="update(false)">Retry save</UButton>
