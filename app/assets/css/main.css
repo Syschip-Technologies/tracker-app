@@ -63,6 +63,8 @@ html.is-mobile-shell-preview :is(input, textarea, select, [role="spinbutton"], [
   --native-safe-area-bottom: 0px;
   --native-safe-area-left: 0px;
   --native-keyboard-height: 0px;
+  /* Space fixed surfaces keep clear below them for the keyboard (non-zero only on iOS; see html.native-keyboard-open). */
+  --native-keyboard-inset: 0px;
   --mobile-tabbar-height: 62px;
   --mobile-tabbar-overhang: 8px;
   /* Desktop mobile-shell preview only: stands in for the iPhone home indicator. */
@@ -582,6 +584,14 @@ html:has(.mobile-app-frame) body {
 html.is-capacitor-native *,
 html:has(.mobile-app-frame) * {
   scrollbar-gutter: auto;
+}
+
+/* Android shrinks the WebView above the keyboard, so fixed surfaces follow it. iOS resizes only <body>, so fixed
+   surfaces pad by --native-keyboard-inset to sit above the keyboard the same way; the keyboard also covers the
+   home indicator, so the bottom safe area no longer applies. */
+html.is-capacitor-ios.native-keyboard-open {
+  --native-keyboard-inset: var(--native-keyboard-height);
+  --native-safe-area-bottom: 0px;
 }
 
 /* On devices the system reports the real bottom inset through --native-safe-area-bottom (iPhone home indicator,
