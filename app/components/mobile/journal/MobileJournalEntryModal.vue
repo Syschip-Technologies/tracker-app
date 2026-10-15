@@ -181,10 +181,10 @@ const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
 // original, display and preview copies) → 90%, attach → done. Without it a single file sits at 0% until it finishes.
 const inFlightProgress = ref<Record<number, number>>({})
 const setFileProgress = (index: number, fraction: number | null) => {
-  const next = { ...inFlightProgress.value }
-  if (fraction === null) delete next[index]
-  else next[index] = Math.max(next[index] ?? 0, fraction)
-  inFlightProgress.value = next
+  const others = Object.entries(inFlightProgress.value).filter(([key]) => Number(key) !== index)
+  inFlightProgress.value = Object.fromEntries(fraction === null
+    ? others
+    : [...others, [index, Math.max(inFlightProgress.value[index] ?? 0, fraction)]])
 }
 const mediaUploadProgress = computed<MediaUploadProgressState>(() => ({
   completed: uploadProgress.value.completed,
