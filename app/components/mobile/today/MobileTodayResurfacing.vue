@@ -147,15 +147,17 @@ const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   alt: ''
 })))
 
-const mediaSource = (item: ResurfacingMedia) => item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl
+const mediaUrl = useMediaUrl()
+const mediaSource = (item: ResurfacingMedia) => mediaUrl(item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl)
 const videoPreloader = useVideoPreloadPool(4)
 const videoUrls = computed(() => mediaItems.value
   .filter((item) => item.mediaKind === 'video')
-  .map((item) => item.originalUrl))
+  .map((item) => mediaUrl(item.originalUrl))
+  .filter((url): url is string => !!url))
 
 const activeVideoUrl = computed(() => {
   const item = mediaItems.value[cardMediaIndex.value]
-  return item?.mediaKind === 'video' ? item.originalUrl : null
+  return item?.mediaKind === 'video' ? mediaUrl(item.originalUrl) ?? null : null
 })
 
 const scheduleVideoWarmup = () => {
@@ -163,7 +165,8 @@ const scheduleVideoWarmup = () => {
 }
 
 const warmVideo = (item: ResurfacingMedia) => {
-  if (item.mediaKind === 'video') videoPreloader.preloadAuto(item.originalUrl)
+  const url = item.mediaKind === 'video' ? mediaUrl(item.originalUrl) : undefined
+  if (url) videoPreloader.preloadAuto(url)
 }
 
 const measureJournalQuote = () => {

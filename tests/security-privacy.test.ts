@@ -31,7 +31,6 @@ import {
   verifyMediaUploadToken
 } from '../server/utils/mediaUploadSession'
 import { createMediaAccessToken, MEDIA_ACCESS_WINDOW_MS, verifyMediaAccessToken } from '../server/utils/mediaAccess'
-import { containsMediaPath, rewriteMediaPaths } from '../app/utils/mediaAccessUrls'
 import { sanitizeAuthRedirect } from '../app/utils/authRouting'
 import { createAnalyticsClientControl } from '../app/utils/analyticsClientControl'
 import { useAnalytics } from '../app/composables/useAnalytics'
@@ -362,6 +361,17 @@ test('burst limiter uses opaque trusted keys and fails safe only for protected h
   setRuntimeConfigForTesting(null)
 })
 
+test('app API calls go through useAppApi so native builds reach the API origin with bearer auth', () => {
+  // Browser-only pages are exempt: the phone-upload page (u/[token]) and developer tools.
+  const exempt = new Set(['pages/u/[token].vue', 'pages/sentry-example-page.vue'])
+  const appRoot = resolve(projectRoot, 'app')
+  const offenders = filesBelow(appRoot)
+    .map(path => path.slice(appRoot.length + 1).replaceAll('\\', '/'))
+    .filter(path => /\.(vue|ts)$/.test(path) && !path.startsWith('pages/dev/') && !exempt.has(path))
+    .filter(path => /(?:\$fetch(?:\.raw)?(?:<[^>]*>)?|\bfetch)\(\s*['"`]\/api\//.test(readFileSync(resolve(appRoot, path), 'utf8')))
+  assert.deepEqual(offenders, [])
+})
+
 test('native media access tokens are window-stable, bounded and tamper-proof', async () => {
   const previous = process.env.MEDIA_ACCESS_SIGNING_SECRET
   process.env.MEDIA_ACCESS_SIGNING_SECRET = 'test-only-media-access-secret-32-chars'
@@ -384,14 +394,6 @@ test('native media access tokens are window-stable, bounded and tamper-proof', a
     if (previous === undefined) delete process.env.MEDIA_ACCESS_SIGNING_SECRET
     else process.env.MEDIA_ACCESS_SIGNING_SECRET = previous
   }
-
-  const payload = { items: [{ thumbUrl: '/api/media/m_1/thumb', originalUrl: '/api/media/m_1/display', title: '/api/media/note' }], other: '/api/media/m_2/thumb/../x' }
-  assert.equal(containsMediaPath(payload), true)
-  assert.deepEqual(rewriteMediaPaths(payload, 'https://api.example', 't.k'), {
-    items: [{ thumbUrl: 'https://api.example/api/media/m_1/thumb?access=t.k', originalUrl: 'https://api.example/api/media/m_1/display?access=t.k', title: 'https://api.example/api/media/note?access=t.k' }],
-    other: '/api/media/m_2/thumb/../x'
-  })
-  assert.equal(containsMediaPath({ text: 'see /api/media/m_1/thumb' }), false)
 })
 
 test('new QR capabilities omit titles while legacy scope and expiry remain bounded', async () => {

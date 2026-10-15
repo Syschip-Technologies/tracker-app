@@ -47,6 +47,7 @@ const modalOpen = computed({
 });
 
 const appApi = useAppApi();
+const mediaUrl = useMediaUrl();
 const native = useNativeCapabilities();
 const toast = useToast();
 const downloadBusy = ref(false);
@@ -333,8 +334,10 @@ function preloadAdjacentItems() {
   for (const index of [activeIndex.value - 1, activeIndex.value + 1]) {
     const item = props.items[Math.min(Math.max(index, 0), itemCount.value - 1)];
     if (!item || item.kind === 'video' || adjacentPreloads.has(item.url)) continue;
+    const src = mediaUrl(item.url);
+    if (!src) continue;
     const image = new Image();
-    image.src = item.url;
+    image.src = src;
     adjacentPreloads.set(item.url, image);
   }
 }
@@ -831,8 +834,8 @@ onBeforeUnmount(() => {
             <AppVideoPlayer
               v-if="items[videoIndex]?.kind === 'video'"
               :ref="(player) => setRetainedVideoPlayer(videoIndex, player as RetainedVideoPlayer | null)"
-              :src="items[videoIndex]!.url"
-              :poster="items[videoIndex]!.posterUrl"
+              :src="mediaUrl(items[videoIndex]!.url) ?? ''"
+              :poster="mediaUrl(items[videoIndex]!.posterUrl)"
               :content-type="items[videoIndex]!.contentType"
               :title="items[videoIndex]!.alt || 'Video'"
               preload="auto"
@@ -846,7 +849,7 @@ onBeforeUnmount(() => {
           <img
             v-if="activeItem && activeItemKind !== 'video'"
             :key="activeViewerKey"
-            :src="activeItem.url"
+            :src="mediaUrl(activeItem.url)"
             :alt="activeItem.alt ?? ''"
             :ref="setActiveImage"
             :style="imageZoomStyle"

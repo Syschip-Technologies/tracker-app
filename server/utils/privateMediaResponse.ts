@@ -88,7 +88,7 @@ export async function privateMediaResponse(event: H3Event, input: {
   const headers = new Headers({
     'Content-Type': contentType,
     'Cache-Control': 'private, no-store',
-    Vary: 'Cookie, Authorization',
+    Vary: 'Origin, Cookie, Authorization',
     'Content-Security-Policy': "default-src 'none'",
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',

@@ -833,6 +833,11 @@ html.is-capacitor-native .mobile-bottom-tabs::after {
   color: var(--ui-primary);
 }
 
+/* Repeated taps on controls (period chevrons, steppers) must never read as a double-tap zoom. */
+.mobile-app-frame :is(button, a, [role="button"], input, select, label) {
+  touch-action: manipulation;
+}
+
 .mobile-scroll-surface {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;

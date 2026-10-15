@@ -241,13 +241,15 @@ const startResendTimer = () => {
   }, 1000);
 };
 
+const appApi = useAppApi();
+
 const resendVerification = async () => {
   if (!email.value || resendLoading.value || resendSeconds.value > 0) return;
   resendLoading.value = true;
   resendMessage.value = '';
   clearError();
   try {
-    await $fetch('/api/auth/resend-verification', {
+    await appApi.fetchApi('/api/auth/resend-verification', {
       method: 'POST',
       body: { email: email.value }
     });

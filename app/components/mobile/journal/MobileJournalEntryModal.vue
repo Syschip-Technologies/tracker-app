@@ -23,6 +23,8 @@ import { journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 
+const mediaUrl = useMediaUrl()
+
 type DayMediaItem = {
   id: string
   mediaKind: MediaKind
@@ -124,6 +126,7 @@ const {
 const supabaseUser = useSupabaseUser()
 const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
+const appApi = useAppApi()
 const billingPaywall = useBillingPaywall()
 const { status: billingStatus } = useBilling()
 const { visible: keyboardVisible } = useNativeKeyboardState()
@@ -364,7 +367,7 @@ const loadMedia = async () => {
   mediaLoading.value = true
   mediaError.value = ''
   try {
-    const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${dateKey}/media`)
+    const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${dateKey}/media`)
     if (revision === mediaLoadRevision && dateKey === props.dateKey) mediaItems.value = response.items ?? []
   } catch (cause) {
     if (revision === mediaLoadRevision) mediaError.value = cause instanceof Error ? cause.message : 'Could not load media.'
@@ -412,7 +415,7 @@ const navigate = async (direction: -1 | 1) => {
 }
 
 const emitMediaSummary = () => emit('media-change', { count: mediaItems.value.length, firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null, firstThumbKind: mediaItems.value[0]?.mediaKind ?? null, firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null })
-const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await $fetch(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
+const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await appApi.fetchApi(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
 const friendlyUploadFailure = (stage: UploadFailureStage) => {
   if (stage === 'preparation') return 'This file could not be prepared. Try a different photo or video.'
   if (stage === 'upload') return 'This media could not be uploaded. Check your connection and try again.'
@@ -485,7 +488,7 @@ const mapWithConcurrency = async <Input, Output>(items: Input[], concurrency: nu
 }
 
 const refreshCanonicalMedia = async () => {
-  const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
+  const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
   mediaItems.value = response.items ?? []
   emitMediaSummary()
 }
@@ -536,7 +539,7 @@ const uploadFiles = async (files: File[]) => {
 
   for (const item of uploaded.sort((left, right) => left.index - right.index)) {
     try {
-      await $fetch(`/api/day/${props.dateKey}/media`, {
+      await appApi.fetchApi(`/api/day/${props.dateKey}/media`, {
         method: 'POST',
         body: {
           mediaId: item.mediaId,
@@ -559,13 +562,15 @@ const uploadFiles = async (files: File[]) => {
       uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
     } catch {
       try {
-        const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
+        const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
         if ((response.items ?? []).some(candidate => candidate.id === item.mediaId)) {
           uploadProgress.value.completed += 1
           uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
           continue
         }
       } catch {
+        // Unknown whether it attached: keep the blobs (they may be in use) but tell the user it may need retrying.
+        recordFailure(item.file, 'attach')
         continue
       }
       await Promise.all([cleanupBlob(item.originalPathname), cleanupBlob(item.displayPathname), cleanupBlob(item.thumbPathname)])
@@ -645,7 +650,7 @@ const removeMedia = async (item: DayMediaItem) => {
   if (props.example) return
   const previous = mediaItems.value
   mediaItems.value = previous.filter(candidate => candidate.id !== item.id); emitMediaSummary()
-  try { await $fetch(`/api/day/${props.dateKey}/media/${item.id}`, { method: 'DELETE' }) }
+  try { await appApi.fetchApi(`/api/day/${props.dateKey}/media/${item.id}`, { method: 'DELETE' }) }
   catch (cause) { mediaItems.value = previous; emitMediaSummary(); mediaError.value = cause instanceof Error ? cause.message : 'Could not remove this media.' }
 }
 
@@ -655,7 +660,7 @@ const persistMediaOrder = async (previous: DayMediaItem[]) => {
   if (next.every((item, index) => item.id === previous[index]?.id)) return
   emitMediaSummary()
   try {
-    const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
+    const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
       method: 'PUT',
       body: { mediaIds: next.map(item => item.id) }
     })
@@ -1470,7 +1475,7 @@ watch(exampleGuide, (element) => {
               @keydown="keyboardReorderMedia($event, item.id)"
               @click="openMediaFromTile(index)"
             >
-              <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+              <img :src="mediaUrl(item.thumbUrl)" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
               <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
                 <UIcon name="i-lucide-play" class="size-6 fill-white text-white" />
               </span>
@@ -1498,7 +1503,7 @@ watch(exampleGuide, (element) => {
         </div>
         <p v-if="!props.example && mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
         <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-card border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
-          <img :src="mediaDragPreview.item.thumbUrl" alt="" class="h-full w-full object-cover">
+          <img :src="mediaUrl(mediaDragPreview.item.thumbUrl)" alt="" class="h-full w-full object-cover">
         </div>
         <MobileErrorState v-if="mediaError" class="relative mt-3 pr-12" title="Media not updated" :message="mediaError" role="alert">
           <UButton icon="i-lucide-x" color="neutral" variant="ghost" square class="mobile-icon-button mobile-icon-button--plain absolute right-3 top-3" aria-label="Dismiss media error" @click="mediaError = ''" />
