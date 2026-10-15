@@ -1,0 +1,66 @@
+import { createError, getQuery, type H3Event } from 'h3';
+import { z } from 'zod';
+import { requireActiveAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
+import { requireUserId } from './auth';
+
+// Native builds run cross-origin (capacitor://localhost, https://localhost) and authenticate API calls with a
+// bearer token, which <img>/<video> cannot send. They fetch a signed media access token (GET /api/media/access)
+// and load media as /api/media/<id>[/thumb|/display]?access=<token>; the web keeps its session cookie.
+const DOMAIN = 'all-my-days:media-access:v1:';
+// Tokens are issued per fixed window, so a device's media URLs (and its HTTP cache) stay stable within a window;
+// each token has between one and two windows of life left when issued.
+export const MEDIA_ACCESS_WINDOW_MS = 12 * 60 * 60_000;
+const claimsSchema = z.object({
+  v: z.literal(1), sub: z.string().min(1).max(128), expires: z.number().int().positive()
+}).strict();
+
+type DevelopmentSecretState = typeof globalThis & { __allMyDaysMediaAccessSecret?: string };
+
+function mediaAccessSecret() {
+  // Cloudflare bindings arrive after module initialisation, so read them per call.
+  const env = (globalThis as typeof globalThis & { __env__?: Record<string, unknown> }).__env__;
+  const configured = String(env?.MEDIA_ACCESS_SIGNING_SECRET ?? process.env.MEDIA_ACCESS_SIGNING_SECRET ?? '');
+  if (configured || process.env.NODE_ENV !== 'development') return configured.length >= 32 ? configured : '';
+  // Local native dev builds still need working media; deployed builds must supply the real secret.
+  const state = globalThis as DevelopmentSecretState;
+  state.__allMyDaysMediaAccessSecret ??= Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+  return state.__allMyDaysMediaAccessSecret;
+}
+
+async function signingKey(secret: string, usage: 'sign' | 'verify') {
+  // Nitro's Cloudflare bundle can stub Node HMAC APIs even with nodejs_compat.
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
+}
+
+export async function createMediaAccessToken(userId: string, now = Date.now()) {
+  const secret = mediaAccessSecret();
+  if (!secret) return null;
+  const expires = (Math.floor(now / MEDIA_ACCESS_WINDOW_MS) + 2) * MEDIA_ACCESS_WINDOW_MS;
+  const body = Buffer.from(JSON.stringify(claimsSchema.parse({ v: 1, sub: userId, expires }))).toString('base64url');
+  const signature = await crypto.subtle.sign('HMAC', await signingKey(secret, 'sign'), new TextEncoder().encode(DOMAIN + body));
+  return { token: `${body}.${Buffer.from(signature).toString('base64url')}`, expiresAt: expires };
+}
+
+export async function verifyMediaAccessToken(token: string, now = Date.now()) {
+  const secret = mediaAccessSecret();
+  if (!secret || token.length > 1024 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  try {
+    const [body, signature] = token.split('.') as [string, string];
+    if (!await crypto.subtle.verify('HMAC', await signingKey(secret, 'verify'),
+      new Uint8Array(Buffer.from(signature, 'base64url')), new TextEncoder().encode(DOMAIN + body))) return null;
+    const parsed = claimsSchema.safeParse(JSON.parse(Buffer.from(body, 'base64url').toString('utf8')));
+    if (!parsed.success || parsed.data.expires <= now || parsed.data.expires > now + 2 * MEDIA_ACCESS_WINDOW_MS) return null;
+    return parsed.data;
+  } catch { return null; }
+}
+
+/** The user allowed to read a media endpoint: a valid ?access= token, otherwise the normal session/bearer. */
+export async function requireMediaReader(event: H3Event) {
+  const access = getQuery(event).access;
+  if (access === undefined) return await requireUserId(event);
+  const claims = typeof access === 'string' ? await verifyMediaAccessToken(access) : null;
+  if (!claims) throw createError({ statusCode: 401, statusMessage: 'Media access expired' });
+  // A token outlives sign-out but never account deletion: the lifecycle row must still be active.
+  await requireActiveAccountLifecycle(claims.sub, async () => false);
+  return claims.sub;
+}

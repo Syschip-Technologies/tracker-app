@@ -30,6 +30,8 @@ import {
   createStoryEventDraftMediaUploadSession,
   verifyMediaUploadToken
 } from '../server/utils/mediaUploadSession'
+import { createMediaAccessToken, MEDIA_ACCESS_WINDOW_MS, verifyMediaAccessToken } from '../server/utils/mediaAccess'
+import { containsMediaPath, rewriteMediaPaths } from '../app/utils/mediaAccessUrls'
 import { sanitizeAuthRedirect } from '../app/utils/authRouting'
 import { createAnalyticsClientControl } from '../app/utils/analyticsClientControl'
 import { useAnalytics } from '../app/composables/useAnalytics'
@@ -170,7 +172,7 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 152)
+  assert.equal(routes.length, 153)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
@@ -358,6 +360,38 @@ test('burst limiter uses opaque trusted keys and fails safe only for protected h
   }
   setBurstRateLimitTestBindings(null)
   setRuntimeConfigForTesting(null)
+})
+
+test('native media access tokens are window-stable, bounded and tamper-proof', async () => {
+  const previous = process.env.MEDIA_ACCESS_SIGNING_SECRET
+  process.env.MEDIA_ACCESS_SIGNING_SECRET = 'test-only-media-access-secret-32-chars'
+  const now = Date.parse('2026-10-15T10:00:00.000Z')
+  try {
+    const first = await createMediaAccessToken('account-user', now)
+    const later = await createMediaAccessToken('account-user', now + 60_000)
+    assert.ok(first && later)
+    assert.equal(first.token, later.token, 'same window, same URL, so device caches keep working')
+    assert.ok(first.expiresAt - now > MEDIA_ACCESS_WINDOW_MS && first.expiresAt - now <= 2 * MEDIA_ACCESS_WINDOW_MS)
+    assert.equal((await verifyMediaAccessToken(first.token, now))?.sub, 'account-user')
+    assert.equal(await verifyMediaAccessToken(first.token, first.expiresAt), null)
+    const [body, signature] = first.token.split('.') as [string, string]
+    const forged = Buffer.from(JSON.stringify({ v: 1, sub: 'other-user', expires: first.expiresAt })).toString('base64url')
+    assert.equal(await verifyMediaAccessToken(`${forged}.${signature}`, now), null)
+    assert.equal(await verifyMediaAccessToken(`${body}.${'A'.repeat(43)}`, now), null)
+    process.env.MEDIA_ACCESS_SIGNING_SECRET = 'short'
+    assert.equal(await createMediaAccessToken('account-user', now), null, 'weak secrets disable media access')
+  } finally {
+    if (previous === undefined) delete process.env.MEDIA_ACCESS_SIGNING_SECRET
+    else process.env.MEDIA_ACCESS_SIGNING_SECRET = previous
+  }
+
+  const payload = { items: [{ thumbUrl: '/api/media/m_1/thumb', originalUrl: '/api/media/m_1/display', title: '/api/media/note' }], other: '/api/media/m_2/thumb/../x' }
+  assert.equal(containsMediaPath(payload), true)
+  assert.deepEqual(rewriteMediaPaths(payload, 'https://api.example', 't.k'), {
+    items: [{ thumbUrl: 'https://api.example/api/media/m_1/thumb?access=t.k', originalUrl: 'https://api.example/api/media/m_1/display?access=t.k', title: 'https://api.example/api/media/note?access=t.k' }],
+    other: '/api/media/m_2/thumb/../x'
+  })
+  assert.equal(containsMediaPath({ text: 'see /api/media/m_1/thumb' }), false)
 })
 
 test('new QR capabilities omit titles while legacy scope and expiry remain bounded', async () => {

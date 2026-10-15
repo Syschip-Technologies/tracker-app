@@ -37,6 +37,9 @@
 
 html.is-capacitor-native,
 html.is-mobile-shell-preview {
+  /* The web gets --ui-radius from server rendering (prefs.global.ts, default 0.5rem); bundled native builds
+     have no server render, so the mobile shell sets the same value itself instead of falling back to 0.1rem. */
+  --ui-radius: 0.5rem;
   --radius-card: var(--mobile-surface-radius);
   --radius-sheet: 22px;
 }
@@ -850,6 +853,8 @@ html.is-capacitor-native .mobile-bottom-tabs::after {
 }
 
 .mobile-today-page {
+  /* Today's card stack sits closer to the edges than other pages' --mobile-page-x (owner, 2026-10-15). */
+  --mobile-today-gutter: 10px;
   --mobile-today-canvas: color-mix(in srgb, var(--ui-bg-muted) 82%, var(--ui-bg));
   --mobile-today-card: color-mix(in srgb, white 88%, var(--ui-bg-elevated) 12%);
   --mobile-today-card-header: var(--mobile-ledger-header);

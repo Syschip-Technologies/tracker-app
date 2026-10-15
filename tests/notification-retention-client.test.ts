@@ -772,7 +772,7 @@ test('foreground reporting records Today transitions and native resume without c
     useSupabaseUser: () => user,
     useRouter: () => ({ currentRoute: route, afterEach: (callback: () => void) => { navigate = callback; return () => {} } }),
     watch: (...args: any[]) => scope.run(() => (watch as any)(...args)),
-    isCapacitorNativeRuntime: () => true, detectBrowserTimeZone: () => 'Asia/Kolkata', Date: { now: () => clock },
+    isCapacitorNativeRuntime: () => true, isOAuthPopupWindow: () => false, detectBrowserTimeZone: () => 'Asia/Kolkata', Date: { now: () => clock },
     document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
     window: { addEventListener: (_name: string, callback: () => void) => { cleanup = callback } }
   }
