@@ -679,7 +679,6 @@ html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-ba
    30px-wide glyph (42px tall, 5:7), so the mark reads as set into the bar, not laid over it. */
 .mobile-bottom-tabs {
   --mobile-tab-primary-cut: 15px;
-  border-top-color: transparent;
   background-image: linear-gradient(to right,
     var(--mobile-surface-boundary) calc(50% - var(--mobile-tab-primary-cut)),
     transparent 0 calc(50% + var(--mobile-tab-primary-cut)),
@@ -690,6 +689,12 @@ html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-ba
   min-height: calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   padding-bottom: calc(var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Compound selector: .mobile-surface-footer, later in this file, would otherwise restore the solid border
+   underneath the cut line. */
+.mobile-bottom-tabs.mobile-surface-footer {
+  border-top-color: transparent;
 }
 
 .mobile-bottom-tabs::after {
