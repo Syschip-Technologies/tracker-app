@@ -26,7 +26,7 @@
     <resources>
         <image name="Splash" width="288" height="288"/>
         <namedColor name="SplashBackground">
-            <color red="0.078431372549019607" green="0.24705882352941178" blue="0.77647058823529413" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+            <color red="0.078431372549019607" green="0.27058823529411763" blue="0.85490196078431369" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>
     </resources>
 </document>

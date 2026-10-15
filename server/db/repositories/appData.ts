@@ -17,6 +17,7 @@ import {
   semanticJournalPlainText
 } from '~~/lib/domain/journal';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
+import { latestTodayKey } from '~~/server/utils/accountToday';
 
 const nowIso = () => new Date().toISOString();
 const isDateKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -79,10 +80,9 @@ const normalizeStoredDayColor = (value: unknown) => {
 };
 
 function defaultRange(): AppDataRange {
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const from = `${year}-01-01`;
-  const to = now.toISOString().slice(0, 10);
+  // Through the latest date that is today somewhere, so an entry dated on the client's today is included.
+  const to = latestTodayKey();
+  const from = `${to.slice(0, 4)}-01-01`;
   return { from, to };
 }
 

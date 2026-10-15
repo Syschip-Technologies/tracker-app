@@ -170,7 +170,7 @@ async function downloadActiveMedia() {
     const fallback = `all-my-days-media-${item.id.slice(0, 8)}.${extension}`;
     const baseName = safeDownloadFileName(item.downloadName, fallback.replace(/\.[^.]+$/, ''));
     const fileName = /\.[a-z0-9]{2,5}$/i.test(baseName) ? baseName : `${baseName}.${extension}`;
-    await downloadBlob(response, fileName);
+    if ((await downloadBlob(response, fileName)).destination === 'cancelled') return;
     downloadComplete.value = true;
     if (downloadCompleteTimer) clearTimeout(downloadCompleteTimer);
     downloadCompleteTimer = setTimeout(() => {
