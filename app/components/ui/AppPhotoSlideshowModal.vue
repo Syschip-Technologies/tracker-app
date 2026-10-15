@@ -144,6 +144,12 @@ function closeSlideshow() {
   modalOpen.value = false;
 }
 
+// Android hardware Back closes the viewer (zoomed: resets zoom first), not the screen underneath it.
+useMobileOverlayBack(computed(() => !!props.mobile && modalOpen.value), () => {
+  if (zoomed.value) resetZoom();
+  else closeSlideshow();
+});
+
 async function downloadActiveMedia() {
   const item = activeItem.value;
   if (!item || downloadBusy.value) return;
@@ -735,7 +741,7 @@ onBeforeUnmount(() => {
     :close="false"
     :transition="false"
     fullscreen
-    :ui="{ overlay: 'z-[90] p-0', content: 'fixed inset-0 z-[95] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
+    :ui="{ overlay: 'z-[110] p-0', content: 'fixed inset-0 z-[115] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
   >
     <template #content>
       <div

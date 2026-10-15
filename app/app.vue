@@ -28,12 +28,13 @@ const overlayScrollBody = { padding: 0, margin: 0 } as const;
 const { useMobileShell } = useMobileShellRuntime()
 // Mounted only when sign-out could not sync pending changes (see useSignOut).
 const signOutUnsyncedOpen = useState<boolean>('auth.signout-unsynced', () => false)
+// Toasts sit above sheets (100+) and the media viewer (110/115), below confirm dialogs (160).
 const toaster = computed(() => useMobileShell.value
   ? {
       position: 'top-center' as const,
-      ui: { viewport: '!top-1/2 !bottom-auto -translate-y-1/2' }
+      ui: { viewport: '!top-1/2 !bottom-auto -translate-y-1/2 z-[150]' }
     }
-  : { position: 'bottom-right' as const })
+  : { position: 'bottom-right' as const, ui: { viewport: 'z-[150]' } })
 </script>
 
 <template>
