@@ -24,6 +24,7 @@
     "release:prepare": "node scripts/release.mjs prepare",
     "release:config": "node scripts/release.mjs config",
     "release:check": "node scripts/release.mjs check",
+    "release:attest-preview": "node scripts/release.mjs attest-preview",
     "release:verify": "node scripts/release.mjs verify",
     "db:migrate": "node scripts/db-migrate.mjs",
     "postinstall": "node ./node_modules/nuxt/bin/nuxt.mjs prepare",

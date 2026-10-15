@@ -3,8 +3,12 @@ import { createError } from 'h3';
 import { getBillingConfig, type BillingConfig } from './billingConfig';
 import type { BillingCadence, BillingSource, SubscriptionLifecycleState } from '~~/lib/domain/billing';
 
+export type ProviderEnvironment = 'sandbox' | 'production';
+
 export interface NormalizedSubscription {
   source: Exclude<BillingSource, 'multiple'>;
+  /** Store environment of this purchase. The deployment `environment` stays the row namespace. */
+  providerEnvironment: ProviderEnvironment;
   productId: string;
   cadence: BillingCadence;
   state: SubscriptionLifecycleState;
@@ -110,8 +114,19 @@ function sourceFor(store: unknown, productId: string, config: BillingConfig): Ex
   return productId === web.monthly || productId === web.annual ? 'web' : null;
 }
 
-function environmentMatches(isSandbox: boolean, environment: BillingConfig['environment']) {
-  return environment === 'production' ? !isSandbox : isSandbox;
+/**
+ * Invariants: non-production deployments honour sandbox purchases only. Production honours
+ * production purchases, plus sandbox purchases only when the caller resolved an operator approval
+ * for that canonical account (`billing_sandbox_approvals`); the flag is never global or
+ * client-supplied. Such access stays visible as `providerEnvironment: 'sandbox'` per subscription.
+ */
+export function sandboxApprovalApplies(environment: string) {
+  return environment === 'production';
+}
+
+export function providerEnvironmentAdmitted(isSandbox: boolean, environment: string, allowSandbox: boolean) {
+  if (!sandboxApprovalApplies(environment)) return isSandbox;
+  return !isSandbox || allowSandbox;
 }
 
 function validIso(value: unknown): string | null {
@@ -124,11 +139,52 @@ function laterIso(values: Array<string | null>): string | null {
   return values.filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;
 }
 
+/** Reads persisted `subscriptions_json`. Rows written before `providerEnvironment` existed only
+ * ever held the deployment's own store environment. */
+export function parseStoredSubscriptions(value: string | null | undefined, environment: string): NormalizedSubscription[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value || '[]');
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const legacy: ProviderEnvironment = sandboxApprovalApplies(environment) ? 'production' : 'sandbox';
+  return parsed
+    .filter((item): item is NormalizedSubscription => Boolean(item) && typeof item === 'object')
+    .map(item => ({
+      ...item,
+      providerEnvironment: item.providerEnvironment === 'sandbox' || item.providerEnvironment === 'production'
+        ? item.providerEnvironment
+        : legacy
+    }));
+}
+
+/** Access is the union of admitted subscriptions; the primary is the latest-ending active one. */
+export function summarizeSubscriptions(subscriptions: NormalizedSubscription[]) {
+  const active = subscriptions.filter((subscription) => subscription.isActive);
+  const sources = new Set(active.map((subscription) => subscription.source));
+  const primary = [...active].sort((a, b) =>
+    String(b.currentPeriodEndsAt).localeCompare(String(a.currentPeriodEndsAt))
+  )[0] ?? subscriptions.find(subscription => subscription.state === 'refunded')
+    ?? subscriptions[0]
+    ?? null;
+  return {
+    isPro: active.length > 0,
+    primary,
+    source: (sources.size > 1 ? 'multiple' : primary?.source ?? null) as BillingSource | null,
+    accessEndsAt: laterIso(active.map((subscription) => subscription.currentPeriodEndsAt)),
+    cancelAtPeriodEnd: active.length > 0 && active.every((item) => item.cancelAtPeriodEnd)
+  };
+}
+
 export function normalizeCustomerInfo(
   customerData: Record<string, any>,
   config: BillingConfig = getBillingConfig(),
-  now = new Date()
+  now = new Date(),
+  options: { allowSandbox?: boolean } = {}
 ): NormalizedEntitlementSnapshot {
+  const allowSandbox = options.allowSandbox === true;
   const subscriber = customerData?.subscriber;
   if (!subscriber || typeof subscriber !== 'object') {
     throw createError({ statusCode: 503, statusMessage: 'Billing provider returned an invalid customer record' });
@@ -146,7 +202,8 @@ export function normalizeCustomerInfo(
 
   for (const [productId, facts] of Object.entries<Record<string, any>>(subscriptions)) {
     const source = sourceFor(facts?.store, productId, config);
-    if (!source || !environmentMatches(Boolean(facts?.is_sandbox), config.environment)) continue;
+    const isSandbox = Boolean(facts?.is_sandbox);
+    if (!source || !providerEnvironmentAdmitted(isSandbox, config.environment, allowSandbox)) continue;
     const cadence = configuredProduct(productId, source, config, facts?.product_plan_identifier);
     if (!cadence) continue;
     if (entitlementProductId && productId !== entitlementProductId && Object.keys(subscriptions).length === 1) continue;
@@ -170,6 +227,7 @@ export function normalizeCustomerInfo(
 
     normalized.push({
       source,
+      providerEnvironment: isSandbox ? 'sandbox' : 'production',
       productId,
       cadence,
       state,
@@ -179,7 +237,6 @@ export function normalizeCustomerInfo(
     });
   }
 
-  const activeSubscriptions = normalized.filter((subscription) => subscription.isActive);
   const entitlementAccessEndsAt = laterIso([validIso(entitlement?.expires_date), validIso(entitlement?.grace_period_expires_date)]);
   const entitlementFacts = entitlementProductId ? subscriptions[entitlementProductId] : null;
   // An active entitlement whose product we cannot map is a configuration error, not Free.
@@ -189,29 +246,26 @@ export function normalizeCustomerInfo(
     && Date.parse(entitlementAccessEndsAt) > nowMs
     && entitlementFacts
     && String(entitlementFacts.store || '').toLowerCase() !== 'promotional'
-    && environmentMatches(Boolean(entitlementFacts?.is_sandbox), config.environment)
+    && providerEnvironmentAdmitted(Boolean(entitlementFacts?.is_sandbox), config.environment, allowSandbox)
   );
   if (entitlementClaimsActiveAccess && !normalized.some(item => item.productId === entitlementProductId)) {
     throw createError({ statusCode: 503, statusMessage: 'Billing product mapping is not configured' });
   }
-  const sources = new Set(activeSubscriptions.map((subscription) => subscription.source));
-  const accessEndsAt = laterIso(activeSubscriptions.map((subscription) => subscription.currentPeriodEndsAt));
-  const primary = [...activeSubscriptions].sort((a, b) =>
-    String(b.currentPeriodEndsAt).localeCompare(String(a.currentPeriodEndsAt))
-  )[0] ?? normalized.find(subscription => subscription.state === 'refunded')
-    ?? normalized[0]
-    ?? null;
-  const entitlementPurchaseAt = validIso(entitlement?.purchase_date);
-  const entitlementExpiresAt = validIso(entitlement?.expires_date);
-  const entitlementGraceAt = validIso(entitlement?.grace_period_expires_date);
-  const entitlementBillingIssueAt = validIso(entitlement?.billing_issues_detected_at);
-  const isPro = activeSubscriptions.length > 0;
+  const { isPro, primary, source, accessEndsAt, cancelAtPeriodEnd } = summarizeSubscriptions(normalized);
+  // Entitlement-level dates describe RevenueCat's entitlement product; never borrow them from a
+  // purchase this deployment did not admit (for example an unapproved sandbox purchase).
+  const entitlementAdmitted = Boolean(entitlementProductId && normalized.some(item => item.productId === entitlementProductId));
+  const entitlementDate = (value: unknown) => entitlementAdmitted ? validIso(value) : null;
+  const entitlementPurchaseAt = entitlementDate(entitlement?.purchase_date);
+  const entitlementExpiresAt = entitlementDate(entitlement?.expires_date);
+  const entitlementGraceAt = entitlementDate(entitlement?.grace_period_expires_date);
+  const entitlementBillingIssueAt = entitlementDate(entitlement?.billing_issues_detected_at);
 
   return {
     isPro,
     plan: isPro ? 'pro' : 'free',
     cadence: primary?.cadence ?? null,
-    source: sources.size > 1 ? 'multiple' : primary?.source ?? null,
+    source,
     status: primary?.state ?? 'expired',
     productId: primary?.productId ?? null,
     subscriptions: normalized,
@@ -221,7 +275,7 @@ export function normalizeCustomerInfo(
     currentPeriodEndsAt: accessEndsAt,
     graceEndsAt: entitlementGraceAt,
     billingIssueAt: entitlementBillingIssueAt,
-    cancelAtPeriodEnd: activeSubscriptions.length > 0 && activeSubscriptions.every((item) => item.cancelAtPeriodEnd),
+    cancelAtPeriodEnd,
     lastVerifiedAt: now.toISOString(),
     verifiedProjectId: config.revenueCat.projectId
   };
@@ -229,7 +283,7 @@ export function normalizeCustomerInfo(
 
 export async function fetchRevenueCatCustomerInfo(
   appUserId: string,
-  options: { fetchImpl?: typeof fetch; config?: BillingConfig } = {}
+  options: { allowSandbox: boolean; fetchImpl?: typeof fetch; config?: BillingConfig }
 ): Promise<NormalizedEntitlementSnapshot> {
   const config = options.config ?? getBillingConfig();
   if (!config.revenueCat.secretKey || !config.revenueCat.projectId) {
@@ -251,7 +305,7 @@ export async function fetchRevenueCatCustomerInfo(
   });
 
   if (response.status === 404) {
-    return normalizeCustomerInfo({ subscriber: { entitlements: {}, subscriptions: {} } }, config);
+    return normalizeCustomerInfo({ subscriber: { entitlements: {}, subscriptions: {} } }, config, new Date(), options);
   }
   if (!response.ok) {
     const retryable = response.status === 429 || response.status >= 500;
@@ -275,7 +329,7 @@ export async function fetchRevenueCatCustomerInfo(
   } catch {
     throw createError({ statusCode: 503, statusMessage: 'Billing provider returned invalid data' });
   }
-  return normalizeCustomerInfo(parsed, config);
+  return normalizeCustomerInfo(parsed, config, new Date(), { allowSandbox: options.allowSandbox });
 }
 
 export async function deleteRevenueCatCustomer(

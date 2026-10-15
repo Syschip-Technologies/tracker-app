@@ -64,7 +64,7 @@ async function handleDispute(payload: unknown, environment: string) {
   if (!subscription) return { received: true };
   await recordWebReversal({
     subscription, payment, providerRefundId: `dispute-${outcome.disputeId}`, kind: 'chargeback',
-    amountMinor: Math.min(payment.amountMinor, outcome.amountMinor ?? payment.amountMinor), revoke: true
+    amountMinor: Math.min(payment.amountMinor, outcome.amountMinor ?? payment.amountMinor), revoke: true, status: 'success'
   });
   await syncWebSubscription(subscription.id).catch(() => undefined);
   return { received: true };

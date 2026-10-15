@@ -7,14 +7,11 @@ Created: 2026-10-11 17:00
 
 ## Status
 
-Pending: parked by the product owner on 2026-10-11 to be worked on later. Nothing here is accepted or implemented. Reference facts (owner decisions, data inventory, drafting rules, sources) stay in `docs/legal-launch.md`.
-
-Decisions needed from the human before work starts:
-1. Accept the four-page minimal legal setup in `docs/legal-launch.md`?
-2. ~~Web payment provider~~ Decided on 2026-10-12: Cashfree + RevenueCat External Purchases ([T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md)), with no trials at launch. The PayGlocal findings below are historical. Refund terms (item 3) must match Cashfree's capabilities in T0041.
-3. Accept, change or reject the proposed refund terms and the Gemini pre-send notice below. Decided 2026-10-13 for the terms to reflect: stopping renewal keeps Pro to the end of the paid period; deleting the account ends remaining Pro time with no automatic refund (support may refund case by case); App Store / Google Play subscriptions are cancelled in the store, not by deleting the account.
-
-Also open: per-provider retention evidence (below; overlaps T0035).
+_As of 2026-10-15._
+- **Decided (owner, 2026-10-15):** four pages; Terms-only 18+; operator protections without overriding mandatory consumer rights; iPhone-only v1. Refunds (agent, delegated): 14-day money-back on the first web purchase; annual web renewal refundable within 7 days on request; no voluntary refunds for monthly renewals/partial periods; deletion ends Pro without automatic refund; store purchases via Apple/Google; handled by email through the operator refund endpoint.
+- **Done (draft, uncommitted):** `/privacy` (Cashfree, Accept/Deny/Not now, anchors kept), `/privacy/choices` (Play deletion URL), `/subprocessors`, `/terms`; footer, signup wording, paywall (guarantee line), web and mobile Privacy settings link the policies (native opens the system browser). Gemini permission dialog gates every `/process` request; acceptance stored as preference `lifeSetupAiPermission` (version, time); manual-entry alternative; one-line disclosure stays.
+- **Not done:** Terms acceptance evidence (version/time) is not stored; see Implementation notes.
+- **Owner before production:** counsel review; verify the items in Implementation notes; confirm support mailbox delivery and a named request owner; CIN; Apple App Privacy and Play Data safety/deletion URL forms.
 
 ## User Summary
 
@@ -22,7 +19,15 @@ Also open: per-provider retention evidence (below; overlaps T0035).
 
 ## Worker Instructions
 
-Do not start until the Status decisions are recorded here.
+Decisions are recorded in Status (2026-10-15).
+
+### Implementation notes (2026-10-15)
+
+- Unverified facts kept out of visible copy (HTML comments at the top of each page): CIN and registered spelling; website identity/address obligation; provider regions, DPAs and transfer safeguards; configured retention for Supabase, D1/R2 backups, Sentry, PostHog, RevenueCat, Cashfree, stores and Purelymail; Gemini paid-project status and logging/data-sharing off (the paid-service no-training statement and the earlier "logging disabled" claim were removed until verified); provider privacy-policy URLs on `/subprocessors`; five-business-day refund target (not published).
+- Agent choices for counsel to check: liability cap = greater of 12 months' fees or US$50; narrow indemnity (claims by others from breach/unlawful use); discontinuation refunds the unused paid period where law requires.
+- Contractual acceptance evidence: signup shows the new wording but stores no version/time. Email signup could add it to Supabase user metadata, but OAuth paths cannot and metadata is user-editable, so a server-side record is a follow-up.
+- `/app/settings/data?view=delete` opens the deletion view directly (used by `/privacy/choices`).
+- Pricing FAQ says "Settings → Plan"; the section is labelled "Plan and usage".
 
 ### Specific gaps found
 

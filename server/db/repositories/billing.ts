@@ -15,7 +15,13 @@ import {
 } from '../schema';
 import { BILLING_POLICY_VERSION, PLAN_LIMITS } from '~~/lib/domain/billing';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
-import type { NormalizedEntitlementSnapshot } from '~~/server/utils/revenueCat';
+import {
+  parseStoredSubscriptions,
+  sandboxApprovalApplies,
+  summarizeSubscriptions,
+  type NormalizedEntitlementSnapshot,
+  type ProviderEnvironment
+} from '~~/server/utils/revenueCat';
 import { sanitizeAnalyticsProperties, type AnalyticsEventName } from '~~/lib/domain/analytics';
 
 const nowIso = () => new Date().toISOString();
@@ -192,6 +198,8 @@ export interface BillingWebhookFacts {
   originalTransactionId?: string | null;
   periodType?: string | null;
   cancelReason?: string | null;
+  /** Store environment of the webhook event; null for legacy rows (deployment environment). */
+  providerEnvironment?: ProviderEnvironment | null;
   finalizeInbox?: boolean;
 }
 
@@ -294,6 +302,24 @@ export async function claimEntitlementRefresh(
   return { token, generation: row.refreshGeneration, environment };
 }
 
+/** Recomputes the quota projection from the entitlement row committed under `token`. */
+function accessProjectionStatement(userId: string, environment: string, generation: number, token: string, now: string) {
+  return {
+    sql: `INSERT INTO billing_access_projection
+      (user_id, environment, plan, valid_until, entitlement_generation, policy_version, media_accounting_state, updated_at)
+      SELECT user_id, environment,
+        CASE WHEN is_pro=1 AND current_period_ends_at > ? THEN 'pro' ELSE 'free' END,
+        CASE WHEN is_pro=1 THEN current_period_ends_at ELSE NULL END,
+        refresh_generation, ?,
+        COALESCE((SELECT media_accounting_state FROM billing_access_projection WHERE user_id=?), 'pending'), ?
+      FROM billing_entitlements WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?
+      ON CONFLICT(user_id) DO UPDATE SET environment=excluded.environment, plan=excluded.plan,
+        valid_until=excluded.valid_until, entitlement_generation=excluded.entitlement_generation,
+        policy_version=excluded.policy_version, updated_at=excluded.updated_at`,
+    params: [now, BILLING_POLICY_VERSION, userId, now, environment, userId, generation, token]
+  };
+}
+
 export async function saveBillingEntitlement(
   userId: string,
   snapshot: NormalizedEntitlementSnapshot,
@@ -308,7 +334,17 @@ export async function saveBillingEntitlement(
   const touchAt = offerTouch?.lastContextualTouchAt ?? offerTouch?.shownAt ?? null;
   const attributed = Boolean(touchAt && Date.parse(touchAt) >= Date.now() - 7 * 24 * 60 * 60_000);
   const committedLeaseToken = `committed:${lease.token}`;
-  const lifecycle = inbox ? deriveLifecycleEvents(userId, snapshot, previous, inbox) : null;
+  // Approved sandbox access on production is real access but never revenue, conversion or trial
+  // history: no lifecycle analytics, history timestamps or acquisition conversion. Conservative
+  // for an approved account that also holds a production purchase while sandbox is primary.
+  const sandboxApplies = sandboxApprovalApplies(lease.environment);
+  const primarySubscription = snapshot.subscriptions.find(item => item.productId === snapshot.productId);
+  const sandboxFacts = sandboxApplies && (inbox?.providerEnvironment === 'sandbox'
+    || primarySubscription?.providerEnvironment === 'sandbox');
+  const lifecycle = inbox && !sandboxFacts ? deriveLifecycleEvents(userId, snapshot, previous, inbox) : null;
+  const historyTrialStartsAt = sandboxFacts ? null : snapshot.trialStartsAt;
+  const historyBillingIssueAt = sandboxFacts ? null : lifecycle?.lastBillingIssueAt ?? snapshot.billingIssueAt;
+  const historyEventAt = sandboxFacts ? null : inbox?.eventTimestampAt ?? null;
   const statements = [
     {
       sql: `UPDATE billing_entitlements SET is_pro=?, plan=?, cadence=?, source=?, status=?, product_id=?,
@@ -339,16 +375,16 @@ export async function saveBillingEntitlement(
         JSON.stringify(snapshot.subscriptions),
         snapshot.trialStartsAt,
         snapshot.trialEndsAt,
-        snapshot.trialStartsAt,
+        historyTrialStartsAt,
         lifecycle?.trialEvidence ? inbox?.eventTimestampAt ?? null : null,
         lifecycle?.trialConvertedAt ?? null,
         snapshot.currentPeriodStartsAt,
         snapshot.currentPeriodEndsAt,
         snapshot.graceEndsAt,
         snapshot.billingIssueAt,
-        lifecycle?.lastBillingIssueAt ?? snapshot.billingIssueAt,
-        lifecycle?.lastBillingIssueAt ?? snapshot.billingIssueAt,
-        lifecycle?.lastBillingIssueAt ?? snapshot.billingIssueAt,
+        historyBillingIssueAt,
+        historyBillingIssueAt,
+        historyBillingIssueAt,
         lifecycle?.lastBillingRecoveryAt ?? null,
         lifecycle?.lastBillingRecoveryAt ?? null,
         lifecycle?.lastBillingRecoveryAt ?? null,
@@ -358,9 +394,9 @@ export async function saveBillingEntitlement(
         snapshot.cancelAtPeriodEnd ? 1 : 0,
         snapshot.lastVerifiedAt,
         snapshot.verifiedProjectId,
-        inbox?.eventTimestampAt ?? null,
-        inbox?.eventTimestampAt ?? null,
-        inbox?.eventTimestampAt ?? null,
+        historyEventAt,
+        historyEventAt,
+        historyEventAt,
         committedLeaseToken,
         now,
         lease.environment,
@@ -369,20 +405,7 @@ export async function saveBillingEntitlement(
         lease.token
       ]
     },
-    {
-      sql: `INSERT INTO billing_access_projection
-        (user_id, environment, plan, valid_until, entitlement_generation, policy_version, media_accounting_state, updated_at)
-        SELECT user_id, environment,
-          CASE WHEN is_pro=1 AND current_period_ends_at > ? THEN 'pro' ELSE 'free' END,
-          CASE WHEN is_pro=1 THEN current_period_ends_at ELSE NULL END,
-          refresh_generation, ?,
-          COALESCE((SELECT media_accounting_state FROM billing_access_projection WHERE user_id=?), 'pending'), ?
-        FROM billing_entitlements WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?
-        ON CONFLICT(user_id) DO UPDATE SET environment=excluded.environment, plan=excluded.plan,
-          valid_until=excluded.valid_until, entitlement_generation=excluded.entitlement_generation,
-          policy_version=excluded.policy_version, updated_at=excluded.updated_at`,
-      params: [now, BILLING_POLICY_VERSION, userId, now, lease.environment, userId, lease.generation, committedLeaseToken]
-    }
+    accessProjectionStatement(userId, lease.environment, lease.generation, committedLeaseToken, now)
   ];
   if (inbox) {
     const analyticsRuntime = useRuntimeConfig();
@@ -423,7 +446,7 @@ export async function saveBillingEntitlement(
         ]
       });
     }
-    if (snapshot.isPro && ['INITIAL_PURCHASE', 'RENEWAL'].includes(inbox.eventType)) {
+    if (!sandboxFacts && snapshot.isPro && ['INITIAL_PURCHASE', 'RENEWAL'].includes(inbox.eventType)) {
       statements.push({
         sql: `UPDATE billing_acquisition_offers SET converted_at=COALESCE(converted_at, ?), updated_at=?
           WHERE environment=? AND user_id=? AND converted_at IS NULL`,
@@ -459,6 +482,60 @@ export async function saveBillingEntitlement(
   await executeD1Batch(statements);
   const saved = await getBillingEntitlement(userId, lease.environment);
   return Boolean(saved && saved.refreshGeneration === lease.generation && saved.lastVerifiedAt === snapshot.lastVerifiedAt);
+}
+
+/**
+ * Withdraws an account's sandbox approval and, in the same batch, removes sandbox subscriptions
+ * from its persisted entitlement and access projection, keeping independently valid production
+ * subscriptions. Bumping the refresh generation and replacing the lease token makes any refresh
+ * or webhook writer that resolved the old approval fail its guarded save. Returns false only when
+ * repeated concurrent claims prevented the recompute (the approval is already gone; retry).
+ */
+export async function revokeSandboxApproval(userId: string, environmentOverride?: string) {
+  const environment = configuredEnvironment(environmentOverride);
+  const deleteApproval = {
+    sql: 'DELETE FROM billing_sandbox_approvals WHERE environment=? AND user_id=?',
+    params: [environment, userId]
+  };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const row = await getBillingEntitlement(userId, environment);
+    if (!row) {
+      await executeD1Batch([deleteApproval]);
+      return true;
+    }
+    const now = nowIso();
+    const marker = `revoked:${crypto.randomUUID()}`;
+    const subscriptions = parseStoredSubscriptions(row.subscriptionsJson, environment)
+      .filter(item => item.providerEnvironment !== 'sandbox');
+    const { isPro, primary, source, accessEndsAt, cancelAtPeriodEnd } = summarizeSubscriptions(subscriptions);
+    // Entitlement-level dates only still apply when the same product remains primary.
+    const keep = <T>(value: T) => primary && primary.productId === row.productId ? value : null;
+    await executeD1Batch([
+      deleteApproval,
+      {
+        sql: `UPDATE billing_entitlements SET is_pro=?, plan=?, cadence=?, source=?, status=?, product_id=?,
+          subscriptions_json=?, trial_starts_at=?, trial_ends_at=?, current_period_starts_at=?, current_period_ends_at=?,
+          grace_ends_at=?, billing_issue_at=?, cancel_at_period_end=?, refresh_generation=refresh_generation+1,
+          refresh_lease_token=?, refresh_lease_expires_at=?, updated_at=?
+          WHERE environment=? AND user_id=? AND refresh_generation=?`,
+        params: [
+          isPro ? 1 : 0, isPro ? 'pro' : 'free', primary?.cadence ?? null, source, primary?.state ?? 'expired',
+          primary?.productId ?? null, JSON.stringify(subscriptions), keep(row.trialStartsAt), keep(row.trialEndsAt),
+          keep(row.currentPeriodStartsAt), accessEndsAt, keep(row.graceEndsAt), keep(row.billingIssueAt),
+          cancelAtPeriodEnd ? 1 : 0, marker, new Date(Date.now() + 30_000).toISOString(), now,
+          environment, userId, row.refreshGeneration
+        ]
+      },
+      accessProjectionStatement(userId, environment, row.refreshGeneration + 1, marker, now)
+    ]);
+    const applied = (await getBillingEntitlement(userId, environment))?.refreshLeaseToken === marker;
+    // Release the marker lease; if this is lost, the 30 s lease expiry releases it.
+    await getDb().update(billingEntitlements).set({ refreshLeaseToken: null, refreshLeaseExpiresAt: null, updatedAt: now })
+      .where(and(eq(billingEntitlements.environment, environment), eq(billingEntitlements.userId, userId),
+        eq(billingEntitlements.refreshLeaseToken, marker))).run();
+    if (applied) return true;
+  }
+  return false;
 }
 
 export async function releaseEntitlementRefresh(lease: EntitlementRefreshLease, userId: string) {
@@ -723,11 +800,6 @@ export async function recordContextualOfferTouch(userId: string, resource: strin
 export async function dismissAcquisitionOffer(userId: string) {
   const environment = configuredEnvironment();
   await getDb().update(billingAcquisitionOffers).set({ dismissedAt: nowIso(), updatedAt: nowIso() }).where(offerWhere(userId, environment)).run();
-}
-
-export async function convertAcquisitionOffer(userId: string) {
-  const environment = configuredEnvironment();
-  await getDb().update(billingAcquisitionOffers).set({ convertedAt: nowIso(), updatedAt: nowIso() }).where(offerWhere(userId, environment)).run();
 }
 
 export async function setMediaAccountingState(userId: string, state: 'pending' | 'ready' | 'locked') {

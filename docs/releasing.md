@@ -79,30 +79,34 @@ identified in review, including tests not included in these critical suites.
 3. Install frozen dependencies and run `pnpm release:check`. Independent, isolated
    checks may run in parallel, but Nuxt generators/builds sharing `.nuxt` must not.
    No skip flags, broad audit ignores, or passing a failed test by deleting it.
-4. Deploy this candidate to preview and qualify the table below. Pause automatic
-   preview replacement if dev is moving; confirm the deployed version remains the
-   tested one. Preview values intentionally differ from production's rollout flags.
-   Test production-off behavior too; a successful preview with more features enabled
-   does not certify their production availability.
-5. On the final clean code commit run `pnpm release:prepare`. Fill
-   `release/qualification.json` with real reviewer/evidence/conclusions and remove
-   only resolved blockers. Record the preview Worker version and previous production
-   version, or an explicit first-deploy recovery reference. Add native target reviews
-   only when distributing those binaries. Commit this record without code changes.
-6. Run `pnpm release:verify`, push the release branch, and open a PR to main with
+4. Freeze the candidate: ask the owner to hold `dev` pushes (Workers Builds redeploys
+   preview on every push), then deploy the final code commit to preview
+   (`pnpm deploy:staging` from the release checkout, or let the frozen `dev`
+   build finish). Run `pnpm release:prepare`, then `pnpm release:attest-preview`: it
+   records the active preview version and fails unless the commit preview reports
+   serving has this candidate's source tree.
+5. Qualify the table below on that preview. Preview values intentionally differ from
+   production's rollout flags; test production-off behavior too. Then run
+   `pnpm release:attest-preview` again: a changed preview version blocks the release
+   until the candidate is requalified. Any code fix restarts from step 4.
+6. Fill `release/qualification.json` with real reviewer/evidence/conclusions, remove
+   only resolved blockers, and record the previous production version or an explicit
+   first-deploy recovery reference. Add native target reviews only when distributing
+   those binaries. Commit this record without code changes; `dev` pushes may resume.
+7. Run `pnpm release:verify`, push the release branch, and open a PR to main with
    `gh pr create --base main --head <release-branch> --title <title> --body-file <file>`.
    Summarize scope, migrations, reviewed risks, evidence and rollback. Wait for
    `gh pr checks <number> --watch`. The required CI checks rerun in a clean runner;
    that independent validation is intentional. Other checks need not be repeated.
-7. If code/configuration or main changes, update the candidate and regenerate the
+8. If code/configuration or main changes, update the candidate and regenerate the
    record after impacted requalification. Every tracked file except the record itself
    contributes to the source fingerprint. Evidence also binds the production base
    and expires after seven days. A review record is an agent attestation, not proof
    that a scanner or live test actually ran; reviewers must inspect its references.
-8. Confirm migrations, backup and deployment sequence, then merge with
+9. Confirm migrations, backup and deployment sequence, then merge with
    `gh pr merge <number> --merge --match-head-commit <verified-PR-head>`.
    Do not use `--admin`. Keep native/backend backward compatibility during rollout.
-9. Let the configured Cloudflare owner deploy, or use `pnpm deploy:prod` from clean
+10. Let the configured Cloudflare owner deploy, or use `pnpm deploy:prod` from clean
    main with full Git history. Confirm the deployed SHA/Worker ID, run the production
    smoke, observe 10-15 minutes including several cron executions, and record results.
    Stop rollout and use the reviewed recovery plan for new errors/data failures.
@@ -111,11 +115,11 @@ identified in review, including tests not included in these critical suites.
 
 | Review | Evidence required |
 | --- | --- |
-| Security | Full baseline or release-delta review; two-account ownership/auth/QR/private-media coverage; no blocking findings; audit and secret scan results; telemetry synthetic canaries when capture changes |
-| Preview | Exact Worker version/source; login, refresh/reopen, journal/habit write and reload, My Story, image upload/read/delete, second-account isolation, sign-out; changed error path; export/deletion/billing when enabled; supported native client compatibility |
-| Operations | Actual prod/preview binding/secret separation, Workers Paid, auth callbacks, private R2, alerts and sanitized Sentry, feature availability, migration state/order, backup/recovery evidence and rollback version |
-| Performance | Baseline measurement or referenced baseline plus a reason this delta does not affect it; query/job/media bounds and any relevant latency/bundle regression |
-| Android/iOS | Only for a binary release: signed/bundled candidate on a real device, intended HTTPS backend, cold start/reopen, auth return, permissions, capture/upload, offline interruption/recovery and account deletion; correct signing/version/store configuration |
+| Security | `pnpm release:check` (security umbrella, media and Cloudflare suites, dependency audit); a Codex Security diff review against `main` (the full standard workflow for the first public release); telemetry canaries only when capture changed |
+| Operations | `pnpm release:config`, plus live secrets and bindings for both environments per Production Configuration below; a migration plan with a backup bookmark, schema applied before the Worker; rollback version |
+| Preview | On the attested preview: sign in and reopen; journal and habit write and reload; My Story; media upload, read and delete; second-account isolation; export and deletion where enabled; sign out; the changed failure path; production-off behavior |
+| Performance | k6 rerun only when queries, limits or jobs changed; otherwise reference the baseline below |
+| Android/iOS, billing | Only when their scope changed: signed candidate on a real device per T0046's checklist; billing per T0034 |
 
 First capacity baseline: synthetic preview accounts with multi-year journal/habit
 history and representative media metadata; 2 minutes of ordinary authenticated

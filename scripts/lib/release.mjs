@@ -111,7 +111,13 @@ export function buildEnvironment(source, config, revision, environment) {
     SENTRY_RELEASE: revision, NUXT_PUBLIC_RELEASE: revision };
 }
 
-export function validateEvidence(record, { fingerprint, baseCommit, now = Date.now() }) {
+/** The commit a deployed app reports in its page payload (Sentry release, set from WORKERS_CI_COMMIT_SHA). */
+export function servedRevision(html) {
+  return /["']?release["']?\s*:\s*"([0-9a-f]{40})"/.exec(html)?.[1] ?? null;
+}
+
+/** `previewFingerprint` is the source fingerprint of `record.previewSourceCommit`, the commit preview attested it serves. */
+export function validateEvidence(record, { fingerprint, baseCommit, previewFingerprint, now = Date.now() }) {
   if (!/^[0-9a-f]{40}$/.test(record.sourceCommit || '') || !/^[0-9a-f]{40}$/.test(record.baseCommit || '')) throw new Error('Release source/base must be full commit IDs.');
   if (record.schemaVersion !== 1 || record.sourceTree !== fingerprint || record.baseCommit !== baseCommit) throw new Error('Release evidence is missing or stale for this source tree/base. Run release:prepare again after changes.');
   const age = now - Date.parse(record.preparedAt);
@@ -125,5 +131,10 @@ export function validateEvidence(record, { fingerprint, baseCommit, now = Date.n
       throw new Error(`Missing completed ${name} qualification with reviewer, evidence reference, and conclusion.`);
     }
   }
-  if (!record.previewVersion?.trim() || !record.rollbackVersion?.trim()) throw new Error('Record preview and rollback Worker version IDs (or a documented first-deploy recovery reference).');
+  if (!record.rollbackVersion?.trim()) throw new Error('Record the rollback Worker version ID (or a documented first-deploy recovery reference).');
+  // A non-empty ID is not evidence: preview must have been attested as serving this source tree.
+  if (!/^[0-9a-f-]{36}$/.test(record.previewVersion || '') || !/^[0-9a-f]{40}$/.test(record.previewSourceCommit || '')
+      || previewFingerprint !== record.sourceTree) {
+    throw new Error('Preview is not attested as serving this candidate. Run release:attest-preview against the qualified preview.');
+  }
 }

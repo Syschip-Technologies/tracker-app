@@ -10,6 +10,7 @@ _As of 2026-10-14._
 - **Split 2026-10-14:** this ticket is now stage 2 of [T0045](T0045__production-beta-and-public-release.md), production bring-up (A1–A4). A5–A9 and the Part B gate moved to [T0047](T0047__first-production-release-gate.md).
 - **Outcome so far:** Rescoped. Reusable groundwork already exists: the T0032 and T0038 code reviews (no open findings), the release tooling (allowlisted build inputs, binding/placement/CPU/log checks, evidence freshness), the `_hub_migrations` runner, a reconciled preview ledger, and green suites on dev `729af2ee1`.
 - **Verified evidence:** none live yet. 0 of 2 boxes checked.
+- **Keep-alive prepared 2026-10-15:** `scripts/supabase/keep-alive.sql` (one anon-readable row), `scripts/supabase-keep-alive.mjs` and `.github/workflows/supabase-keep-alive.yml` (twice daily; Supabase wants a few requests a day, so weekly was too sparse). Enable per project: run the SQL, then add a `<url> <publishable key>` line to the repository variable `SUPABASE_KEEP_ALIVE_TARGETS`.
 - **Remaining:** A1–A4 below. Live provider state (secrets, Supabase, protection, alerts) has not been checked.
 - **Decided 2026-10-12 (owner):**
   - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. Exception (2026-10-14): T0033 voice dictation is not in v1 and is not on dev. This is one of the last tickets: T0034, T0037, T0039, T0040, T0041 and T0042 all block launch.
@@ -17,7 +18,7 @@ _As of 2026-10-14._
   - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
 - **Decisions needed from the human:**
   - Supabase split, Astra-reviewed: owner approved B on 2026-10-12, a new production project (the existing one stays dev/preview/slots). Fall back to C (promote the existing project, retire test users selectively) only if the auth-move rehearsal can't preserve the Google identity. A shared project is rejected because account deletion's `admin.deleteUser` acts on whichever project an environment points at.
-  - Plan (revised 2026-10-14, owner): stay on **Free** through launch. Pausing is covered by the weekly keep-alive (both projects), backups by T0037's scheduled auth backup, and Google's consent screen by **brand verification** (app name and logo instead of the project ID) rather than a paid custom domain. Upgrade triggers are in KIM K9.
+  - Plan (revised 2026-10-14, owner): stay on **Free** through launch. Pausing is covered by the twice-daily keep-alive (both projects), backups by T0037's scheduled auth backup, and Google's consent screen by **brand verification** (app name and logo instead of the project ID) rather than a paid custom domain. Upgrade triggers are in KIM K9.
   - Sequencing (2026-10-14, [T0045](T0045__production-beta-and-public-release.md)): the external beta runs on production and **is the first production release**, so this ticket and T0047 complete before testers are invited.
   - An explicit release instruction when ready; none is implied.
 
@@ -55,7 +56,7 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Sequence:
     - Early, once Supabase tooling is connected: create and configure the production Supabase project (auth settings, SMTP, Google OAuth; A4 checklist), add the keep-alive, and rehearse the auth move with a disposable user. T0039's store builds and A4 need this project.
     - At launch, last: the owner account move below.
-  - Keep-alive: a one-row read-only table that anonymous users can only SELECT, queried weekly by a scheduled job with the public key, so no secret leaves the provider. Supabase counts database activity only, and this app's auth verification is mostly local. Run it for the preview project too, so a paused preview never blocks development; a failed run must alert. Keep it while on Free.
+  - Keep-alive: a one-row read-only table that anonymous users can only SELECT, queried twice daily by a scheduled job with the public key, so no secret leaves the provider. Supabase counts database activity only, and this app's auth verification is mostly local. Run it for the preview project too, so a paused preview never blocks development; a failed run must alert. Keep it while on Free.
   - Google consent branding (free): in the Google Auth Platform console set Branding (app name "All My Days", logo, homepage `https://allmydays.co`, privacy and terms URLs from T0040) and submit brand verification; it takes a few business days and needs the domain verified in Google Search Console. The callback host stays `<prod-ref>.supabase.co`; only a paid custom domain changes that (K9).
   - Disposability is confirmed. Create a fresh production D1 (keep the old one untouched until launch is verified) and update `wrangler.jsonc`.
   - Rehearse the full migration chain on a preview-identical copy, then apply it with `pnpm db:migrate production --apply --confirm-production`. The runner builds the new ledger; never copy old ledger rows. Empty and replace production R2/KV only after the old targets are preserved or confirmed unneeded.

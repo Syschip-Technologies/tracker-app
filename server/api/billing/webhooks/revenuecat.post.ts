@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import { createError, getHeader } from 'h3';
 import { z } from 'zod';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
-import { verifyWebhookSignature } from '~~/server/utils/revenueCat';
+import { sandboxApprovalApplies, verifyWebhookSignature } from '~~/server/utils/revenueCat';
+import { hasApprovedSandboxIdentity } from '~~/server/db/repositories/billingSandboxApprovals';
 import {
   insertActiveMappedWebhookInboxEvent
 } from '~~/server/db/repositories/billing';
@@ -40,8 +41,9 @@ function secureTokenMatches(actual: string, expected: string) {
   return crypto.timingSafeEqual(actualDigest, expectedDigest);
 }
 
-function webhookEnvironmentMatches(eventEnvironment: 'SANDBOX' | 'PRODUCTION', configured: string) {
-  return configured === 'production' ? eventEnvironment === 'PRODUCTION' : eventEnvironment === 'SANDBOX';
+/** Production admits SANDBOX events too; they only reconcile operator-approved accounts. */
+function webhookEnvironmentAdmitted(eventEnvironment: 'SANDBOX' | 'PRODUCTION', configured: string) {
+  return sandboxApprovalApplies(configured) || eventEnvironment === 'SANDBOX';
 }
 
 export default defineEventHandler(async (event) => {
@@ -84,7 +86,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const eventData = parsed.data.event;
-  if (!webhookEnvironmentMatches(eventData.environment, config.environment)) {
+  if (!webhookEnvironmentAdmitted(eventData.environment, config.environment)) {
     throw createError({ statusCode: 403, statusMessage: 'Webhook environment mismatch' });
   }
 
@@ -98,6 +100,11 @@ export default defineEventHandler(async (event) => {
   const suppressedIds = await deletionSuppressedBillingIdentities(config.environment, receivedRelatedIds);
   const relatedIds = receivedRelatedIds.filter(id => !suppressedIds.has(id));
   if (!relatedIds.length) {
+    return { ok: true, duplicate: false, status: 'ignored' as const };
+  }
+  // Acknowledge, without storing or processing, a sandbox event that maps to no approved account.
+  if (sandboxApprovalApplies(config.environment) && eventData.environment === 'SANDBOX'
+    && !await hasApprovedSandboxIdentity(config.environment, relatedIds)) {
     return { ok: true, duplicate: false, status: 'ignored' as const };
   }
   const receivedPrimaryId = eventData.app_user_id || eventData.original_app_user_id || null;

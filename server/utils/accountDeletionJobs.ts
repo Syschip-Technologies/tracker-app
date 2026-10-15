@@ -211,7 +211,7 @@ export const ACCOUNT_DELETION_DATABASE_TABLES = [
   'story_commit_guards',
   'retention_source_exposures', 'retention_activity_intents', 'retention_activity_state',
   'email_outbox', 'reminder_delivery_outbox', 'reminder_schedules', 'reminder_account_settings', 'push_device_tokens',
-  'billing_analytics_outbox', 'billing_acquisition_offers', 'billing_access_projection',
+  'billing_analytics_outbox', 'billing_acquisition_offers', 'billing_access_projection', 'billing_sandbox_approvals',
   'account_analytics_measurement', 'analytics_consent',
   'billing_entitlements', 'billing_webhook_inbox', 'billing_customers',
   'home_resurfacing_suppressions', 'home_resurfacing_seen', 'home_resurfacing_history', 'home_resurfacing_daily_cache',

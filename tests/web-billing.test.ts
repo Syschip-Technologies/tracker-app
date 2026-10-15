@@ -163,6 +163,31 @@ test('a refund recorded against the current period revokes access and reports a 
   assert.deepEqual([revoke.payload.purchase!.status, revoke.payload.purchase!.gives_access], ['expired', false]);
 });
 
+test('a requested refund changes nothing until the provider confirms it; an unknown refund fails after an hour', () => {
+  const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z')));
+  const pending: LedgerPayment = { providerPaymentId: 'r-1', kind: 'refund', status: 'pending', amountMinor: 799, currency: 'USD',
+    processedAt: '2026-01-05T00:00:00.000Z', scheduleAt: null, coversFrom: '2026-01-01T00:10:00.000Z', coversUntil: '2026-02-01T00:10:00.000Z', rcPosted: 0 };
+  const waiting = deriveWebLedger(state.row, [...state.payments, pending],
+    { ...snapshot('ACTIVE', [auth]), refunds: [{ providerPaymentId: 'r-1', status: 'pending' }] }, context('2026-01-05T00:01:00.000Z'));
+  assert.equal(waiting.patch.state, 'active');
+  assert.equal(waiting.commands.length, 0);
+  assert.equal(waiting.notices.some(notice => notice.template === 'billing.refund'), false);
+  assert.equal(waiting.patch.nextSyncAt, '2026-01-05T01:01:00.000Z', 'polls hourly while a refund is pending');
+
+  const confirmed = deriveWebLedger(state.row, [...state.payments, pending],
+    { ...snapshot('ACTIVE', [auth]), refunds: [{ providerPaymentId: 'r-1', status: 'success' }] }, context('2026-01-05T02:00:00.000Z'));
+  assert.equal(confirmed.payments.find(payment => payment.kind === 'refund')?.status, 'success');
+  assert.ok(confirmed.commands.some(command => command.kind === 'payment'));
+  assert.ok(confirmed.notices.some(notice => notice.template === 'billing.refund'));
+
+  const missing = { ...snapshot('ACTIVE', [auth]), refunds: [{ providerPaymentId: 'r-1', status: 'missing' as const }] };
+  assert.equal(deriveWebLedger(state.row, [...state.payments, pending], missing, context('2026-01-05T00:30:00.000Z')).payments
+    .some(payment => payment.kind === 'refund'), false, 'a young unknown refund may still be in flight');
+  const failed = deriveWebLedger(state.row, [...state.payments, pending], missing, context('2026-01-05T01:30:00.000Z'));
+  assert.equal(failed.payments.find(payment => payment.kind === 'refund')?.status, 'failed');
+  assert.equal(failed.commands.length, 0);
+});
+
 test('replacing a failing card ends the grace subscription immediately and kills its mandate', () => {
   const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], snapshot('ACTIVE', [auth]), context('2026-01-01T00:11:00.000Z')));
   const graceRow = { ...state.row, state: 'grace' as const, rcStatus: 'in_grace_period', rcPeriodEndsAt: '2026-02-08T00:10:00.000Z' };

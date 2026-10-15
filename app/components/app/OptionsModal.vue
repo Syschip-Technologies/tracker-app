@@ -3,6 +3,7 @@ import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import PlanUsageCard from '~/components/billing/PlanUsageCard.vue';
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue';
 import AnalyticsConsentControl from '~/components/analytics/AnalyticsConsentControl.vue';
+import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments';
 import type { AccountDataView } from '~/composables/useAccountDataModal';
 import {
   OPTIONS_MODAL_SIZE_CLASS,
@@ -44,6 +45,7 @@ const emit = defineEmits<{
 
 // Auth-related
 const user = useSupabaseUser();
+const legalLink = useLegalLink();
 const { signOut, signingOut } = useSignOut();
 
 type SectionId = OptionsSectionId;
@@ -1279,6 +1281,12 @@ const openAccountData = (view: AccountDataView) => {
             </div>
             <div v-else-if="activeSection === 'privacy'" class="max-w-2xl">
               <AnalyticsConsentControl />
+              <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5">
+                <span class="text-sm font-medium text-highlighted">Policies</span>
+                <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+                  <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" v-bind="legalLink(doc.to, { newTab: true })" class="text-muted underline underline-offset-2 hover:text-default">{{ doc.label }}</NuxtLink>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -19,6 +19,7 @@ import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
 import { detectBrowserTimeZone } from '~/utils/timeZone'
 import { normalizeOptionsSectionId, settingsSectionLabel } from '~/utils/optionsModal'
+import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 import {
   APP_FONT_OPTIONS,
   MOBILE_JOURNAL_STATUS_COLORING_OPTIONS,
@@ -57,6 +58,7 @@ const haptics = useNativeHaptics()
 const user = useSupabaseUser()
 const { signingOut } = useSignOut()
 const accountData = useAccountDataModal()
+const legalLink = useLegalLink()
 const { isNative, isPreview, useMobileShell } = useMobileShellRuntime()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
 const todayKey = useTodayKeyState()
@@ -517,6 +519,9 @@ onBeforeUnmount(() => {
       <template v-else-if="section === 'privacy'">
         <MobileRowGroup label="Privacy">
           <AnalyticsConsentControl mobile />
+        </MobileRowGroup>
+        <MobileRowGroup label="Policies">
+          <MobileListRow v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :title="doc.label" :to="legalLink(doc.to).to" trailing-icon="i-lucide-arrow-up-right" />
         </MobileRowGroup>
       </template>
 
