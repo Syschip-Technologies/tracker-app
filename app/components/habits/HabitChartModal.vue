@@ -853,7 +853,6 @@ const mobileAggregationLabel = computed(() => {
   const unit = cadence.interval === 1 ? cadence.unit : 'period';
   return `Each bar averages up to ${largestBucket} ${unit}${largestBucket === 1 ? '' : 's'}`;
 });
-const mobileChartDense = computed(() => mobileBars.value.length > 31);
 const mobileLabelStride = computed(() => Math.max(1, Math.ceil(mobileBars.value.length / 7)));
 const mobileLabelIndices = computed(() => {
   const count = mobileBars.value.length;
@@ -2859,7 +2858,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
         <div
           ref="mobilePlotEl"
           class="mobile-embedded-chart-plot min-w-0 flex-1"
-          :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }"
+          :class="{ 'opacity-40': initializing }"
           :style="{ '--mobile-chart-columns': mobileBars.length }"
           :tabindex="mobileBars.length ? 0 : -1"
           role="group"
