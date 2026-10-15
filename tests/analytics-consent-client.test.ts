@@ -361,6 +361,7 @@ test('native background and resume refresh consent independently of document vis
       }),
       useAuthBootstrap: () => ({ ready: ref(true) }), watch() {},
       isCapacitorNativeRuntime: () => true,
+      isOAuthPopupWindow: () => false,
       document: { visibilityState: 'hidden', addEventListener() {}, removeEventListener() {} },
       window: { addEventListener() {}, removeEventListener() {} },
       onScopeDispose: (callback: () => void) => { cleanup = callback }

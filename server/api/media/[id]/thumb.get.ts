@@ -1,10 +1,10 @@
 import { createError } from 'h3';
 import { getMediaRow } from '~~/server/db/repositories/media';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
-import { requireUserId } from '~~/server/utils/auth';
+import { requireMediaReader } from '~~/server/utils/mediaAccess';
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event);
+  const userId = await requireMediaReader(event);
   const id = getRouterParam(event, 'id');
   if (!id) {
     throw createError({ statusCode: 400, statusMessage: 'Missing media id' });
