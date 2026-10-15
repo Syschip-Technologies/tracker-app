@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,6 +51,10 @@ try {
     // Isolate Nuxt's generated state from a running slot development server.
     env.NUXT_WORKSPACE_DIR = join(temporary, 'workspace');
     run(process.execPath, ['--max-old-space-size=3072', 'node_modules/nuxt/bin/nuxt.mjs', 'generate', '--dotenv', emptyEnv], env);
+    // iOS refuses to start unless capacitor.config.ts's server.appStartPath exists as a file; it then serves the
+    // SPA shell for any extensionless path, so a copy of index.html is enough.
+    mkdirSync('.output/public/native-launch', { recursive: true });
+    copyFileSync('.output/public/index.html', '.output/public/native-launch/index.html');
     validateMobileAssets(join(root, '.output/public'));
     writeFileSync('.output/public/mobile-build.json', `${JSON.stringify({
       version: version.version, buildNumber: version.buildNumber,

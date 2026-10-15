@@ -101,6 +101,20 @@ def circle_centred(size, mark_h):
     return x, y - circle_lift() * h, h
 
 
+def mass_lift():
+    """Fraction of the mark height its area centroid sits below the box centre (about 3%): the round top
+    holds less ink than the square base, so a box-centred mark looks low in a tile."""
+    centre = unary_union([g for _, g in colour_layers()]).centroid.y
+    return (centre - (BOX[1] + BOX[3] / 2)) / BOX[3]
+
+
+def optical_centred(size, mark_h):
+    """centred() for square and squircle tiles (owner, 2026-10-15): centres the mark's visual mass instead of
+    its box. Mirrored in AuthSplash.vue as a translate of the same fraction."""
+    x, y, h = centred(size, mark_h)
+    return x, y - mass_lift() * h, h
+
+
 def mark_width(h):
     return h * BOX[2] / BOX[3]
 
@@ -175,7 +189,10 @@ def composition(W, H, stops, lockup_h, tagline=TAGLINE):
 # AuthSplash instead: its blue (sampled where the tile sits on the gradient) and its 96px white tile with
 # the mark at 72% (owner, 2026-10-14: bigger, less padding than the first 84px / 60%). The name, tagline and loading dots then appear around the same tile.
 SPLASH_BG = '#143FC6'
-SPLASH_TILE, SPLASH_RADIUS, SPLASH_MARK = 96, 25.6, 0.72  # = AuthSplash size-[6rem], rounded-[1.6rem], mark 72%
+# Mark height in every square/squircle tile (owner, 2026-10-15: bigger, less edge padding than 60%/72%).
+TILE_MARK = 0.76
+ADAPTIVE_MARK = 0.52  # Android adaptive icon, of the 108dp canvas: about the iOS proportion of the visible 72dp
+SPLASH_TILE, SPLASH_RADIUS, SPLASH_MARK = 96, 25.6, TILE_MARK  # = AuthSplash size-[6rem], rounded-[1.6rem], mark 76%
 
 
 def rounded_square(size, side, r):
@@ -188,7 +205,7 @@ def rounded_square(size, side, r):
 
 def splash_body():
     return (f'<path fill="{PAPER}" d="{rounded_square(288, SPLASH_TILE, SPLASH_RADIUS)}"/>'
-            + place(colour_body(), *centred(288, SPLASH_MARK * SPLASH_TILE / 288)))
+            + place(colour_body(), *optical_centred(288, SPLASH_MARK * SPLASH_TILE / 288)))
 
 
 def write(name, body, vb, title, size=None):
@@ -198,8 +215,8 @@ def write(name, body, vb, title, size=None):
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(f"{v:g}" for v in vb)}" {attrs}><title>{title}</title>{body}</svg>\n')
 
 
-def tile(bg, body, size=1024, mark_h=0.60, circle=False):
-    at = circle_centred(size, mark_h) if circle else centred(size, mark_h)
+def tile(bg, body, size=1024, mark_h=TILE_MARK, centre=optical_centred):
+    at = centre(size, mark_h)
     return (f'<rect width="{size}" height="{size}" fill="{bg}"/>' if bg else '') + place(body, *at)
 
 
@@ -222,10 +239,10 @@ def main():
     write('icon-ios', tile(PAPER, colour_body()), (0, 0, 1024, 1024), 'iOS app icon', 1024)
     write('icon-ios-dark', tile(NIGHT, colour_body()), (0, 0, 1024, 1024), 'iOS app icon, dark', 1024)
     write('icon-ios-tinted', tile('#000', mono_body(fill='#fff')), (0, 0, 1024, 1024), 'iOS app icon, tinted (greyscale source)', 1024)
-    # Adaptive icon: 108dp canvas; the mark's diagonal stays inside the 66dp safe circle.
-    write('android-foreground', tile(None, colour_body(), 108, 0.48, circle=True), (0, 0, 108, 108), 'Android adaptive foreground', 432)
-    write('android-monochrome', tile(None, mono_body(fill='#000'), 108, 0.48, circle=True), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
-    write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84), (0, 0, 24, 24), 'Android notification icon', 96)
+    # Adaptive icon: 108dp canvas; the mark's enclosing circle (62dp) stays inside the 66dp safe circle.
+    write('android-foreground', tile(None, colour_body(), 108, ADAPTIVE_MARK, circle_centred), (0, 0, 108, 108), 'Android adaptive foreground', 432)
+    write('android-monochrome', tile(None, mono_body(fill='#000'), 108, ADAPTIVE_MARK, circle_centred), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
+    write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84, centred), (0, 0, 24, 24), 'Android notification icon', 96)
     write('splash', splash_body(), (0, 0, 288, 288), 'Splash icon', 288)
     # Email-proportioned lockups (gap 42%, cap 46%) for exports; the sent emails use the mark image plus
     # live text instead (server/utils/email/templates.ts), because Gmail recolours text but not images.
@@ -238,8 +255,8 @@ def main():
     (OUT / 'web').mkdir(exist_ok=True)
     for name, body, h in (('favicon-16', colour_body(SMALL), 1.0), ('favicon-32', colour_body(SMALL), 0.97),
                           ('favicon-48', colour_body(), 0.94), ('icon', colour_body(), 0.88)):
-        write(f'web/{name}', tile(None, body, 256, h), (0, 0, 256, 256), 'All My Days', 256)
-    write('web/apple-touch-icon', tile(PAPER, colour_body(), 180, 0.60), (0, 0, 180, 180), 'All My Days', 180)
+        write(f'web/{name}', tile(None, body, 256, h, centred), (0, 0, 256, 256), 'All My Days', 256)
+    write('web/apple-touch-icon', tile(PAPER, colour_body(), 180), (0, 0, 180, 180), 'All My Days', 180)
     print('wrote', ', '.join(sorted(str(p.relative_to(OUT)) for p in OUT.rglob('*.svg'))))
 
 
