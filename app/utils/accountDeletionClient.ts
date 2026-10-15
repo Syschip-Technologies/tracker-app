@@ -8,6 +8,8 @@ const GLOBAL_PRIVATE_KEYS = new Set([
   'tracker.auth.native.pending',
   'tracker.auth.native.callback.seen',
   'tracker.auth.oauth.result',
+  'tracker.auth.apple.sub',
+  'tracker.auth.apple.captured',
   'supabaseSession',
   'pendingVerificationEmail',
   'tracker.user.preferences.v2',
@@ -44,6 +46,7 @@ const PRIVATE_ACCOUNT_STATE_PREFIXES = [
   'native.push.',
   'reminder_',
   'reminders_',
+  'settings.status-',
   'story.',
   'user.preferences.'
 ];
