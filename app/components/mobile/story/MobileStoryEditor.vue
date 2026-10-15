@@ -389,7 +389,7 @@ function save() {
           <UFormField label="Notes">
             <UTextarea id="story-description" v-model="description" size="lg" :rows="3" autoresize :maxrows="10" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="currentKind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" />
           </UFormField>
-          <p v-if="isDraft" class="mt-3 text-note leading-relaxed text-[color:var(--mobile-ledger-muted)]">You can add photos and videos after adding this item to My Story.</p>
+          <p v-if="isDraft" class="mt-3 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">You can add photos and videos after adding this item to My Story.</p>
         </div>
       </div>
 

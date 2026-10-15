@@ -89,7 +89,7 @@ const surfaceStyle = computed(() => ({
 
     <MobileStoryMediaMosaic v-if="density === 'expanded' && item.media.length" class="mt-3" :media="item.media" :alt="item.title" />
 
-    <p v-if="density === 'expanded' && item.description" class="mt-2.5 line-clamp-3 text-sm leading-relaxed text-[color:var(--mobile-ledger-text)]">
+    <p v-if="density === 'expanded' && item.description" class="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-[color:var(--mobile-ledger-text)]">
       {{ item.description }}
     </p>
   </button>

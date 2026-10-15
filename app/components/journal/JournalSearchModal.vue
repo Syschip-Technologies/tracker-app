@@ -168,14 +168,14 @@ const handleSelect = (result: JournalSearchResult) => {
             >
               <div>
                 <div class="font-medium text-default">No matches found</div>
-                <div class="text-note text-muted mt-1">Try another keyword or widen your search.</div>
+                <div class="text-xs text-muted mt-1">Try another keyword or widen your search.</div>
               </div>
             </div>
 
             <div v-else-if="decoratedResults.length > 0" class="flex flex-col gap-2">
               <div class="flex items-center gap-2 px-1 text-eyebrow uppercase text-muted">
                 <span>{{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}</span>
-                <span v-if="hitsCapReached" class="text-note font-normal sm:text-caption tracking-normal text-muted normal-case">
+                <span v-if="hitsCapReached" class="text-caption font-normal tracking-normal text-muted normal-case">
                   Showing top {{ JOURNAL_SEARCH_DEFAULT_LIMIT }} — refine to narrow.
                 </span>
               </div>

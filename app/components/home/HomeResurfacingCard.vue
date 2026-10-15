@@ -141,7 +141,7 @@ const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
 const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
 const photoResurfacingTextSectionClass = 'space-y-2.5 text-center';
 const resurfacingBodyTextClass = 'line-clamp-4 text-base leading-relaxed text-default';
-const resurfacingSupportingTextClass = 'line-clamp-2 text-note text-muted';
+const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
 const storyDescriptionClass = 'line-clamp-3 text-sm leading-relaxed text-default';
 const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 const photoFrameClass = computed(() => [

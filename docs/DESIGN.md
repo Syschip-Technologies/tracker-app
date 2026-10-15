@@ -30,15 +30,15 @@ To build or change UI: find the pattern below → open its owner → read its `I
 
 Same role, same treatment. Tokens live in `main.css` `@theme`; `lint` warns on hard-coded type and radius (`scripts/eslint/no-arbitrary-design-values.mjs`).
 
-Phone type floors (owner, 2026-10-15): on phones (native shell and web under 640px) reading text is at least 15px and labels at least 12px. The phone token overrides in `main.css` carry this (`text-sm` and `text-note` 15px; `text-caption`, `text-micro`, `text-eyebrow` 12px); literal sizes in mobile feature CSS follow the same floors. Desktop keeps the denser scale.
+Type scale (owner, 2026-10-15): text is designed once, in CSS px, and each platform scales all of it uniformly, as native apps do. Android's WebView applies the system font size itself; iOS applies Dynamic Type × 1.15 (`applyTextScale` in `useNativeCapabilities.ts`, because WKWebView ignores Dynamic Type for px text); browsers use their own text settings. Never add platform- or screen-specific font sizes: a size that looks wrong on one phone is a scale problem, fixed in that one place. The one exception is the 16px minimum for mobile text entry, which stops iOS zooming on focus.
 
 | Role | Web | Mobile |
 |---|---|---|
 | Page title | `h1` (Outfit) | `.mobile-root-title` in the root tab header |
-| Modal / card title | `text-base font-semibold text-highlighted` heading; large surfaces use the OptionsModal 64px bar | `MobileFullscreenHeader` (17px, centred); sheets match it |
+| Modal / card title | `text-base font-semibold text-highlighted` heading; large surfaces use the OptionsModal 64px bar | `MobileFullscreenHeader` (15px, centred); sheets match it |
 | Eyebrow | `text-eyebrow uppercase text-muted`; Home card headers `text-xs font-semibold uppercase tracking-eyebrow` | `.mobile-section-label` |
-| Meta / caption / counter | `text-xs text-muted` / `text-caption` / `text-micro` | `text-xs` meta; row descriptions are reading text (15px) / `text-caption` / `text-micro` |
-| Form | label `text-sm font-medium text-highlighted`, helper `text-note text-muted`, error `text-note text-error` (`text-note` is small reading text: 12px desktop, 15px on phones; `text-xs` stays for labels); `USelect` | `MobileSettingsField`; inputs ≥16px |
+| Meta / caption / counter | `text-xs text-muted` / `text-caption` / `text-micro` | 12.5px row description / `text-caption` / `text-micro` |
+| Form | label `text-sm font-medium text-highlighted`, helper `text-xs text-muted`, error `text-xs text-error`; `USelect` | `MobileSettingsField`; inputs ≥16px |
 | Actions | `AppButton` tones (primary, secondary, danger); `UButton` only for ghost/icon controls | footer primary: block solid `min-h-11 rounded-full` in `.mobile-surface-footer` |
 | Close X (X glyph only closes/dismisses; deletes use trash) | modal `close` slot or `web-close-x`: error, never filled, including on hover | modal/sheet/surface close: `.mobile-icon-button--close`, right side of the header; in-card dismiss: `--plain` (no fill) |
 | Destructive | confirm `max-w-sm`: secondary + danger with trash icon | `MobileConfirmDialog`; row delete `.mobile-icon-button--danger` + trash |

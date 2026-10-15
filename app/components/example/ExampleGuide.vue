@@ -39,8 +39,8 @@ const placementClass = computed(() => {
     :class="placementClass"
   >
     <div class="flex min-w-0 flex-col justify-center px-4 py-3">
-      <p class="font-semibold leading-snug text-default" :class="props.prominent ? 'text-sm' : 'text-sm sm:text-[13px]'">{{ props.label }}</p>
-      <p v-if="props.description" class="mt-0.5 leading-snug text-muted" :class="props.prominent ? 'text-sm sm:text-[13px]' : 'text-note'">{{ props.description }}</p>
+      <p class="font-semibold leading-snug text-default" :class="props.prominent ? 'text-sm' : 'text-[13px]'">{{ props.label }}</p>
+      <p v-if="props.description" class="mt-0.5 leading-snug text-muted" :class="props.prominent ? 'text-[13px]' : 'text-xs'">{{ props.description }}</p>
     </div>
 
     <div class="relative flex flex-col items-stretch justify-center gap-[0.5625rem] px-[0.5625rem] py-3">

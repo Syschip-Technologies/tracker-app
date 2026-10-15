@@ -1301,7 +1301,7 @@ onMounted(() => {
                       @focusout="focusedField = null"
                       @keydown.enter.prevent="advanceStep"
                     />
-                    <p v-if="duplicateTitleError || (showValidation && titleInvalid)" class="text-note text-error">
+                    <p v-if="duplicateTitleError || (showValidation && titleInvalid)" class="text-xs text-error">
                       {{ duplicateTitleError || 'Enter a name for this habit.' }}
                     </p>
                   </div>
@@ -1363,7 +1363,7 @@ onMounted(() => {
                         Tap when you do it. You can count repeats too.
                       </p>
 
-                      <p class="mt-3 text-note text-muted">
+                      <p class="mt-3 text-xs text-muted">
                         e.g. Sleep by 11
                       </p>
                     </button>
@@ -1412,7 +1412,7 @@ onMounted(() => {
                         Enter time, steps, distance, or another amount.
                       </p>
 
-                      <p class="mt-3 text-note text-muted">
+                      <p class="mt-3 text-xs text-muted">
                         e.g. 10,000 steps
                       </p>
                     </button>
@@ -1427,7 +1427,7 @@ onMounted(() => {
                       <div class="min-w-0">
                         <p class="font-semibold text-highlighted">{{ oncePerDayCopy.title }}</p>
                         <p class="mt-1 text-sm leading-5 text-muted">{{ oncePerDayCopy.description }}</p>
-                        <p class="mt-1 text-note text-muted">{{ oncePerDayCopy.example }}</p>
+                        <p class="mt-1 text-xs text-muted">{{ oncePerDayCopy.example }}</p>
                       </div>
                       <USwitch
                         v-model="booleanOncePerDay"
@@ -1436,7 +1436,7 @@ onMounted(() => {
                         :disabled="oncePerDayDisabled"
                       />
                     </div>
-                    <p v-if="oncePerDayDisabled" class="mt-3 text-note leading-5 text-warning">
+                    <p v-if="oncePerDayDisabled" class="mt-3 text-xs leading-5 text-warning">
                       {{ entryStatsLoading ? 'Checking existing entries…' : 'One check per day cannot be enabled because an existing day contains more than one check.' }}
                     </p>
                   </div>
@@ -1498,7 +1498,7 @@ onMounted(() => {
                       />
                     </div>
                   </div>
-                  <p v-if="showValidation && goalStepInvalid" class="text-note text-error">
+                  <p v-if="showValidation && goalStepInvalid" class="text-xs text-error">
                     Complete the target details before continuing.
                   </p>
                 </template>
@@ -1508,7 +1508,7 @@ onMounted(() => {
                   <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
                       <p class="font-semibold text-highlighted">Measure</p>
-                      <p class="mt-0.5 text-note text-muted">What will you enter?</p>
+                      <p class="mt-0.5 text-xs text-muted">What will you enter?</p>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2">
                       <USelectMenu
@@ -1547,7 +1547,7 @@ onMounted(() => {
                   <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
                       <p class="font-semibold text-highlighted">Target</p>
-                      <p class="mt-0.5 text-note text-muted">The amount to aim for or limit.</p>
+                      <p class="mt-0.5 text-xs text-muted">The amount to aim for or limit.</p>
                     </div>
                     <div class="space-y-3">
                       <UFormField v-if="measurementCategory === 'time'" label="Time format">
@@ -1644,7 +1644,7 @@ onMounted(() => {
                   <div class="space-y-3 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
                       <p class="font-semibold text-highlighted">Repeat target</p>
-                      <p class="mt-0.5 text-note text-muted">When the target starts again.</p>
+                      <p class="mt-0.5 text-xs text-muted">When the target starts again.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-sm text-default">
                       <span>Every</span>
@@ -1668,7 +1668,7 @@ onMounted(() => {
                       />
                     </div>
                   </div>
-                  <p v-if="showValidation && goalStepInvalid" class="text-note text-error">
+                  <p v-if="showValidation && goalStepInvalid" class="text-xs text-error">
                     Complete the target details before continuing.
                   </p>
                 </template>
@@ -1703,7 +1703,7 @@ onMounted(() => {
                         />
 
                         <strong class="text-sm font-semibold text-highlighted pr-6">Leave it neutral</strong>
-                        <p class="mt-1 text-note text-muted leading-relaxed">
+                        <p class="mt-1 text-xs text-muted leading-relaxed">
                           A blank day stays unmarked until you log it.
                         </p>
                       </button>
@@ -1740,7 +1740,7 @@ onMounted(() => {
                         />
 
                         <strong class="text-sm font-semibold text-highlighted pr-6">Count it as not done</strong>
-                        <p class="mt-1 text-note text-muted leading-relaxed">
+                        <p class="mt-1 text-xs text-muted leading-relaxed">
                           A blank day counts against the goal.
                         </p>
                       </button>
@@ -1798,7 +1798,7 @@ onMounted(() => {
                   >
                     <div class="min-w-0 max-w-md">
                       <h4 class="font-display text-lg font-bold text-highlighted break-words">{{ title }}</h4>
-                      <p v-if="description" class="mt-0.5 text-note leading-relaxed text-muted break-words">{{ description }}</p>
+                      <p v-if="description" class="mt-0.5 text-xs leading-relaxed text-muted break-words">{{ description }}</p>
                     </div>
                     <span class="absolute right-5 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted group-hover:text-primary transition-colors">
                       Edit

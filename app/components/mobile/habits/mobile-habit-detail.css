@@ -35,13 +35,13 @@
 .mobile-habit-detail-metric[data-size="xxs"] .mobile-habit-detail-metric-goal { font-size: clamp(16px, 5cqi, 19px); }
 .mobile-habit-detail-metric[data-size="xxs"] .mobile-habit-detail-metric-separator { font-size: clamp(15px, 4.7cqi, 18px); }
 .mobile-habit-detail-context { position: absolute; inset-inline: 12px; bottom: 8px; z-index: 1; min-height: 17px; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
-.mobile-habit-detail-context > span { min-width: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.2; }
+.mobile-habit-detail-context > span { min-width: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; line-height: 1.1; }
 .mobile-habit-detail-context-streak { margin-left: auto; flex: 0 0 auto; font-weight: 800; color: var(--habit-mark-warning); }
 .mobile-habit-day-detail { margin-top: 10px; padding: 12px; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
 .mobile-habit-day-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
-.mobile-habit-day-detail-heading h3 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mobile-ledger-muted); }
+.mobile-habit-day-detail-heading h3 { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--mobile-ledger-muted); }
 .mobile-habit-day-heading-selection { min-width: 0; display: flex; align-items: baseline; justify-content: flex-end; text-align: right; }
-.mobile-habit-day-heading-selection strong { min-width: 0; overflow: hidden; font-family: var(--font-display); font-size: 12px; font-weight: 800; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; }
+.mobile-habit-day-heading-selection strong { min-width: 0; overflow: hidden; font-family: var(--font-display); font-size: 9.5px; font-weight: 800; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; }
 .mobile-habit-day-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .mobile-habit-day-cell { --mobile-habit-day-accent: var(--mobile-ledger-faint); --mobile-habit-day-fill: var(--mobile-habit-detail-fill-neutral); min-width: 0; min-height: 38px; display: grid; place-content: center; gap: 2px; padding: 3px 1px; border: 0; border-radius: 7px; background: var(--habit-tile-muted-bg); color: var(--mobile-ledger-muted); }
 .mobile-habit-day-cell[data-tone="success"] { --mobile-habit-day-accent: var(--home-habit-accent-done); --mobile-habit-day-fill: var(--mobile-habit-detail-fill-success); }
@@ -50,11 +50,11 @@
 .mobile-habit-day-cell[data-reported="true"] { background: var(--mobile-habit-day-fill); color: var(--mobile-ledger-heading); }
 .mobile-habit-day-cell[data-selected="true"] { outline: 1px solid var(--ui-primary); outline-offset: 1px; }
 .mobile-habit-day-cell:disabled { opacity: .35; }
-.mobile-habit-day-cell small { font-size: 12px; font-weight: 700; line-height: 1; text-transform: uppercase; }
-.mobile-habit-day-cell strong { font-family: var(--font-display); font-size: 14px; font-weight: 800; line-height: 1; }
+.mobile-habit-day-cell small { font-size: 7.5px; font-weight: 700; line-height: 1; text-transform: uppercase; }
+.mobile-habit-day-cell strong { font-family: var(--font-display); font-size: 11px; font-weight: 800; line-height: 1; }
 .mobile-habit-detail-section { margin-top: 20px; }
 /* Section eyebrows use the .mobile-section-label scale. */
-.mobile-habit-detail-section > h3 { margin: 0 3px 7px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-align: center; text-transform: uppercase; color: var(--mobile-ledger-muted); }
+.mobile-habit-detail-section > h3 { margin: 0 3px 7px; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-align: center; text-transform: uppercase; color: var(--mobile-ledger-muted); }
 .mobile-habit-recent-list { display: grid; gap: 7px; }
 .mobile-habit-detail-chart { width: 100%; min-width: 0; box-sizing: border-box; overflow-x: clip; padding: 12px var(--mobile-page-x); }
 @media (prefers-reduced-motion: reduce) {

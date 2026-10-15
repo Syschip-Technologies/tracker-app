@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  The label shares MobileSettingsControlRow title type (`text-sm`/600); slotted inputs, textareas and selects keep the 16px mobile minimum so iOS never zooms.
+  The label shares MobileSettingsControlRow title type (14px/600); slotted inputs, textareas and selects keep the 16px mobile minimum so iOS never zooms.
 -->
 <script setup lang="ts">
 defineProps<{

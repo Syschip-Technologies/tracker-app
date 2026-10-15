@@ -52,10 +52,10 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
     aria-label="Optional analytics preference"
   >
     <div class="min-w-0">
-      <p class="text-sm leading-relaxed text-muted">
+      <p class="leading-relaxed text-muted" :class="useMobileShell ? 'text-xs' : 'text-sm'">
         Help improve All My Days by sharing basic usage data.
       </p>
-      <p v-if="consent.error.value" role="alert" class="mt-1 text-note text-error">{{ consent.error.value }}</p>
+      <p v-if="consent.error.value" role="alert" class="mt-1 text-xs text-error">{{ consent.error.value }}</p>
     </div>
     <div class="analytics-consent-actions grid shrink-0 gap-1.5" :class="{ 'analytics-consent-actions-mobile': useMobileShell }" :aria-busy="busy">
       <UButton color="primary" variant="solid" :size="useMobileShell ? 'xs' : 'sm'" class="justify-center" :class="useMobileShell ? '!py-1.5 !text-xs font-semibold' : undefined" :disabled="busy" :loading="choosing === 'allowed'" @click="choose('allowed')">Accept</UButton>

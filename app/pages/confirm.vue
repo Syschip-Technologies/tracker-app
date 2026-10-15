@@ -567,7 +567,7 @@ onUnmounted(() => {
             </UButton>
           </div>
 
-          <p class="text-center text-note leading-relaxed text-[color:var(--auth-text-faint)]">
+          <p class="text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
             You can also verify by opening the link in the same email.
           </p>
         </div>

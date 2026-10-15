@@ -167,7 +167,7 @@ function selectItem(key: string) {
     :aria-busy="loading || undefined"
     :class="showDivider ? 'border-t border-[color:var(--habit-history-divider)]' : ''"
   >
-    <p v-if="error" role="status" class="mb-2 text-note text-error">Could not load earlier periods. Press left arrow to retry.</p>
+    <p v-if="error" role="status" class="mb-2 text-xs text-error">Could not load earlier periods. Press left arrow to retry.</p>
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
         <p class="text-micro font-semibold leading-none tracking-[0.08em] text-muted normal-case">

@@ -101,7 +101,7 @@
   border: 1px solid color-mix(in srgb, var(--mobile-phase-color) 42%, var(--mobile-ledger-header));
   border-radius: 8px;
   background: color-mix(in srgb, var(--mobile-phase-color) 15%, var(--mobile-ledger-header));
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.15;
   color: var(--mobile-ledger-header-text);

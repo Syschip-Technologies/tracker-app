@@ -651,7 +651,7 @@ async function nativeHarness(platform = 'android') {
     },
     testExpose: (value: any) => { runtime = value }, defineNuxtPlugin: (fn: any) => fn,
     isCapacitorNativeRuntime: () => true,
-    useNativeCapabilities: () => ({ attachSafeAreaClass() {}, configureStatusBar: async () => {},
+    useNativeCapabilities: () => ({ attachSafeAreaClass() {}, applyTextScale() {}, configureStatusBar: async () => {},
       setupKeyboard: async () => [], registerPushIfAlreadyPermitted: async () => {} }),
     useColorMode: () => ref('light'), useRouter: () => ({ currentRoute: ref({ path: '/app', query: {} }),
       push: async (target: any) => { routes.push(target) } }),

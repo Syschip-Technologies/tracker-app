@@ -101,7 +101,7 @@ const handleScroll = (event: Event) => {
   padding: 3px 7px;
   border-radius: 999px;
   background: rgb(10 15 25 / 0.72);
-  font-size: 12px;
+  font-size: 9px;
   font-weight: 700;
   line-height: 1;
   color: white;
@@ -154,6 +154,9 @@ const handleScroll = (event: Event) => {
   padding: 3px 7px;
   border-radius: 999px;
   background: rgb(8 15 28 / .76);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
 }
 .mobile-resurfacing-media[data-dots-below="true"] .mobile-resurfacing-dots {
   position: static;

@@ -153,6 +153,24 @@ export function useNativeCapabilities() {
     })
   }
 
+  // Type is designed once, in CSS px (docs/DESIGN.md "Type scale"). Android's WebView already scales it by the
+  // system font size (its default text zoom), but iOS's WKWebView ignores Dynamic Type for px text, so iOS
+  // applies it here: Dynamic Type (body size ÷ 17pt, the default "Large") × IOS_TEXT_SCALE, iOS's larger type
+  // norm (owner-calibrated on an iPhone 12 against a Pixel 9a). Every size keeps its designed proportion; never
+  // add per-platform font sizes in CSS.
+  const IOS_TEXT_SCALE = 1.15
+  const applyTextScale = () => {
+    if (!isNative() || getCapacitorNativePlatform() !== 'ios') return
+    const probe = document.createElement('span')
+    probe.style.cssText = 'position:absolute;visibility:hidden;font:-apple-system-body'
+    document.body.appendChild(probe)
+    const bodyPx = Number.parseFloat(getComputedStyle(probe).fontSize) || 17
+    probe.remove()
+    // Smaller Dynamic Type sizes are honoured down to 85%; the accessibility sizes are capped where layouts hold.
+    const dynamicType = Math.min(1.6, Math.max(0.85, bodyPx / 17))
+    document.documentElement.style.setProperty('-webkit-text-size-adjust', `${Math.round(dynamicType * IOS_TEXT_SCALE * 100)}%`)
+  }
+
   const attachSafeAreaClass = () => {
     if (!isNative()) return
     const platform = getCapacitorNativePlatform()
@@ -403,6 +421,7 @@ export function useNativeCapabilities() {
     network: readonly(network),
     keyboard: readonly(keyboard),
     attachSafeAreaClass,
+    applyTextScale,
     configureStatusBar,
     setStatusBarStyleForSurface,
     syncStatusBarStyle,

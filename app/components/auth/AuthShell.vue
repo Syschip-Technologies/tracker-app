@@ -104,6 +104,21 @@ onBeforeUnmount(() => {
     line-height: 1.5rem;
   }
 
+  .auth-surface :deep(.text-base) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .auth-surface :deep(.text-sm) {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+
+  .auth-surface :deep(button.text-sm) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
   /* Inputs stay at 16px: smaller text makes iOS zoom the page on focus. */
   .auth-surface :deep(input) {
     font-size: 1rem;
