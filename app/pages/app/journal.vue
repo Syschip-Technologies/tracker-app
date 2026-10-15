@@ -1057,9 +1057,10 @@ watch(mobileEntryOpen, (open, wasOpen) => {
   selectedEntry.value = null;
 });
 
+// Web only: the web list keeps the latest entries at the bottom; the mobile shell manages its own scroll.
 // Watch for layout changes and scroll to bottom if mode is 'recent'
 watch(journalLayout, async () => {
-  if (mode.value === 'recent') {
+  if (mode.value === 'recent' && !useMobileShell.value) {
     await nextTick();
     window.scrollTo({
       top: document.documentElement.scrollHeight,
@@ -1070,7 +1071,7 @@ watch(journalLayout, async () => {
 
 // When data becomes ready (first load without cache), scroll for 'recent' mode
 watch(dataReady, async (ready) => {
-  if (ready && mode.value === 'recent') {
+  if (ready && mode.value === 'recent' && !useMobileShell.value) {
     await nextTick();
     window.scrollTo({
       top: document.documentElement.scrollHeight,
