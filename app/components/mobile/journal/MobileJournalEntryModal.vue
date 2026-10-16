@@ -130,6 +130,30 @@ const appApi = useAppApi()
 const billingPaywall = useBillingPaywall()
 const { status: billingStatus } = useBilling()
 const { visible: keyboardVisible } = useNativeKeyboardState()
+// The launcher row folds as soon as a text field in the overview takes focus (native only), so it moves with the
+// keyboard's slide-in instead of after it: Android reports the keyboard only once it is fully up. It returns when
+// focus leaves, or when the keyboard is dismissed while the field keeps focus (Android back).
+const overviewFieldFocused = ref(false)
+const keyboardDismissedWhileFocused = ref(false)
+const launcherFolded = computed(() => keyboardVisible.value || (overviewFieldFocused.value && !keyboardDismissedWhileFocused.value))
+const isTextField = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input, textarea, [contenteditable="true"]')
+function handleOverviewFocusIn(event: FocusEvent) {
+  if (!isCapacitorNativeRuntime() || !isTextField(event.target)) return
+  overviewFieldFocused.value = true
+  keyboardDismissedWhileFocused.value = false
+}
+function handleOverviewFocusOut(event: FocusEvent) {
+  if (isTextField(event.relatedTarget) && (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) return
+  overviewFieldFocused.value = false
+}
+watch(keyboardVisible, (visible, wasVisible) => {
+  if (wasVisible && !visible && overviewFieldFocused.value) keyboardDismissedWhileFocused.value = true
+})
+// The overview can unmount with focus inside (no focusout), so each open or day change starts unfolded.
+watch(() => [props.open, props.dateKey, props.presentation], () => {
+  overviewFieldFocused.value = false
+  keyboardDismissedWhileFocused.value = false
+})
 const haptics = useNativeHaptics()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: true })
 const summary = ref('')
@@ -267,7 +291,7 @@ const summaryDrawerHeight = computed(() => {
   const summaryGrowth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
   const metadataGrowth = Math.max(0, metadataControlsHeight.value - METADATA_SINGLE_ROW_HEIGHT_PX)
   // The launcher row (5.5rem + bottom safe area) collapses while the keyboard is up, so the drawer gives that space back.
-  if (keyboardVisible.value) return `calc(12.5rem + ${summaryGrowth}px + ${metadataGrowth}px + ${exampleGuideHeight.value}px)`
+  if (launcherFolded.value) return `calc(12.5rem + ${summaryGrowth}px + ${metadataGrowth}px + ${exampleGuideHeight.value}px)`
   return `calc(18rem + ${summaryGrowth}px + ${metadataGrowth}px + ${exampleGuideHeight.value}px + var(--native-safe-area-bottom))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
@@ -1311,6 +1335,8 @@ watch(exampleGuide, (element) => {
       ref="overviewPanel"
       class="mobile-journal-overview flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
       tabindex="-1"
+      @focusin="handleOverviewFocusIn"
+      @focusout="handleOverviewFocusOut"
       aria-label="Day overview"
       data-drawer-gesture-stationary
     >
@@ -1371,9 +1397,9 @@ watch(exampleGuide, (element) => {
            (keyboard up) the row folds away so the summary and Mood/Tags keep the room; it is inert until it returns. -->
       <section
         v-if="!composerExpanded"
-        class="flex min-h-[calc(5.5rem+var(--native-safe-area-bottom))] flex-1 items-center justify-center overflow-hidden px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2 transition-[flex-grow,min-height,padding,opacity] duration-300 ease-out motion-reduce:transition-none"
-        :class="{ '!min-h-0 !grow-0 !py-0 opacity-0': keyboardVisible }"
-        :inert="keyboardVisible || undefined"
+        class="flex min-h-[calc(5.5rem+var(--native-safe-area-bottom))] flex-1 items-center justify-center overflow-hidden px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2 transition-[flex-grow,min-height,padding,opacity] duration-[250ms] ease-out motion-reduce:transition-none"
+        :class="{ '!min-h-0 !grow-0 !py-0 opacity-0': launcherFolded }"
+        :inert="launcherFolded || undefined"
       >
         <div
           class="grid h-[4.5rem] w-full shrink-0 grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
