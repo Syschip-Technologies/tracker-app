@@ -15,13 +15,23 @@ const native = useNativeCapabilities()
 // "Splash group"), so text scaling of the root size cannot make it differ. Nothing may move, scale or fade in;
 // that copy already played the entrance on Android. Only the web plays it here.
 const continuesNativeSplash = isCapacitorNativeRuntime()
+const launchHolds = useLaunchSplashHolds()
+let holding = false
 
 onMounted(async () => {
   if (!isCapacitorNativeRuntime()) return
-  watch(() => props.loading, (loading) => { if (!loading) releaseLaunchSplash() }, { immediate: true })
+  watch(() => props.loading, (loading) => {
+    if (loading && !holding) launchHolds.value++
+    else if (!loading && holding) launchHolds.value--
+    holding = loading
+    if (!loading) releaseLaunchSplash()
+  }, { immediate: true })
   await native.setStatusBarStyleForSurface('dark')
 })
-onBeforeUnmount(releaseLaunchSplash)
+onBeforeUnmount(() => {
+  if (holding) launchHolds.value--
+  holding = false
+})
 </script>
 
 <template>
