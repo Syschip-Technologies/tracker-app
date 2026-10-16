@@ -52,6 +52,14 @@ On "Consult Astra", get a second opinion (`gpt-6-astra`, high effort) before dec
 * Ask with `./agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands). Calls have no time limit, so run them in the background.
 * Verify its claims, then report its view, your disagreements and your decision.
 
+Also consult unprompted when an independent view would likely change the outcome:
+
+* a consequential or hard-to-reverse choice between viable options (architecture, data model, framework or library, security, money or data-loss paths);
+* a problem that has survived two genuine fix attempts, or a root cause you cannot pin down with evidence;
+* low confidence in a plan whose failure would surface late or expensively.
+
+Not for routine work, questions the code, docs or user already settle, or in place of the user's approval. At most once per task unless asked; continue work that doesn't depend on the answer, and say in your summary that you consulted and what changed.
+
 ## Backend reliability
 
 Whenever backend behavior is introduced or extended — including APIs, DB state, uploads, auth, caching, synchronization, retries, concurrency, migrations, or failure recovery — trace the affected flow end-to-end before implementing.
