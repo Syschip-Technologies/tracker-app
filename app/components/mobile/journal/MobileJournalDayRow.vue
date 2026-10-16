@@ -16,7 +16,8 @@ const props = defineProps<{
   label?: string
 }>()
 
-const emit = defineEmits<{ open: [dateKey: string] }>()
+// Tapping the media preview opens the day straight on its Media tab (openMedia); anywhere else opens the entry.
+const emit = defineEmits<{ open: [dateKey: string]; openMedia: [dateKey: string] }>()
 const { mobileJournalCardStatusColoringMode: journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
 
 const date = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
@@ -130,7 +131,7 @@ const visibleTags = computed(() => {
           class="relative flex min-w-0 flex-1 items-center overflow-hidden"
           :class="hasWidePreview ? 'min-h-[118px]' : hasPreview ? 'min-h-[96px]' : 'min-h-[62px]'"
         >
-          <img v-if="hasWidePreview" :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" @error="previewFailed = true" />
+          <img v-if="hasWidePreview" :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" @error="previewFailed = true" @click.stop="emit('openMedia', props.dateKey)" />
           <div v-if="hasWidePreview" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent" aria-hidden="true" />
           <span
             v-if="hasWidePreview && (props.entry?.mediaCount ?? 0) > 0"
@@ -169,7 +170,7 @@ const visibleTags = computed(() => {
               </span>
             </div>
           </div>
-          <div v-if="hasPreview && !hasWidePreview" class="relative z-10 w-[4.5rem] shrink-0 self-stretch overflow-hidden rounded-l-sm bg-[color:var(--mobile-ledger-field)]">
+          <div v-if="hasPreview && !hasWidePreview" class="relative z-10 w-[4.5rem] shrink-0 self-stretch overflow-hidden rounded-l-sm bg-[color:var(--mobile-ledger-field)]" @click.stop="emit('openMedia', props.dateKey)">
             <img :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" @error="previewFailed = true" />
           </div>
         </div>

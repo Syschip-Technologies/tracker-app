@@ -180,7 +180,9 @@ export function useNativeCapabilities() {
 
     const { Keyboard, KeyboardResize, KeyboardStyle } = await import('@capacitor/keyboard')
     if (getCapacitorNativePlatform() === 'ios') {
-      await Keyboard.setResizeMode({ mode: KeyboardResize.Body }).catch(() => undefined)
+      // Native: the web view itself shrinks above the keyboard, as Android's does, so fixed bottom surfaces, 100dvh
+      // and the bottom safe area follow it on both platforms with the same CSS.
+      await Keyboard.setResizeMode({ mode: KeyboardResize.Native }).catch(() => undefined)
       await Keyboard.setStyle({ style: KeyboardStyle.Default }).catch(() => undefined)
     }
 
@@ -188,12 +190,10 @@ export function useNativeCapabilities() {
       Keyboard.addListener('keyboardWillShow', (info) => {
         keyboard.value = { visible: true, height: Math.max(0, info.keyboardHeight || 0) }
         document.documentElement.style.setProperty('--native-keyboard-height', `${keyboard.value.height}px`)
-        document.documentElement.classList.add('native-keyboard-open')
       }),
       Keyboard.addListener('keyboardWillHide', () => {
         keyboard.value = defaultKeyboardState()
         document.documentElement.style.setProperty('--native-keyboard-height', '0px')
-        document.documentElement.classList.remove('native-keyboard-open')
       })
     ])
 

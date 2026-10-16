@@ -59,7 +59,8 @@ export async function privateMediaResponse(event: H3Event, input: {
   userId: string;
   attachment: boolean;
   authorize?: () => Promise<boolean>;
-  /** Opt-in private caching of a full (non-range) response; everything else stays no-store. */
+  /** Opt-in private caching (immutable bytes only): full and range responses carry a strong ETag so a cache can
+   * revalidate and combine ranges (If-None-Match, If-Range). Without it everything stays no-store. */
   cacheSeconds?: number;
 }) {
   const isActive = input.authorize ?? (async () => (await getAccountLifecycle(input.userId))?.state === 'active');
@@ -85,7 +86,12 @@ export async function privateMediaResponse(event: H3Event, input: {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
   const contentType = input.contentType || head?.contentType || 'application/octet-stream';
-  const parsed = parseSingleByteRange(String(getHeader(event, 'range') || ''), totalSize);
+  // Bytes behind a media id never change, so id + size is a strong validator for each media URL.
+  const etag = input.cacheSeconds ? `"${input.mediaId.replace(/[^A-Za-z0-9_-]/g, '_')}-${totalSize}"` : null;
+  // A range is honoured only for the representation the client already holds (RFC 9110 If-Range); otherwise send it all.
+  const ifRange = getHeader(event, 'if-range');
+  const range = etag && ifRange && ifRange !== etag ? '' : String(getHeader(event, 'range') || '');
+  const parsed = parseSingleByteRange(range, totalSize);
   if (!parsed) throw createError({ statusCode: 400, statusMessage: 'Invalid range' });
   const headers = new Headers({
     'Content-Type': contentType,
@@ -96,17 +102,24 @@ export async function privateMediaResponse(event: H3Event, input: {
     'Referrer-Policy': 'no-referrer',
     'Accept-Ranges': 'bytes'
   });
+  if (etag) {
+    headers.set('ETag', etag);
+    headers.set('Cache-Control', `private, max-age=${input.cacheSeconds}`);
+    if (!range && getHeader(event, 'if-none-match')?.split(',').some(tag => tag.trim() === etag)) {
+      return new Response(null, { status: 304, headers });
+    }
+  }
   if (input.attachment) {
     const safeId = input.mediaId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 128) || 'file';
     headers.set('Content-Disposition', `attachment; filename="AllMyDays-media-${safeId}.${extForMediaContentType(contentType)}"`);
   }
   if ('unsatisfiable' in parsed) {
+    headers.set('Cache-Control', 'private, no-store');
     headers.set('Content-Range', `bytes */${totalSize}`);
     return new Response(null, { status: 416, headers });
   }
   const length = parsed.end - parsed.start + 1;
   headers.set('Content-Length', String(length));
-  if (input.cacheSeconds && !parsed.partial) headers.set('Cache-Control', `private, max-age=${input.cacheSeconds}`);
   if (parsed.partial) headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${totalSize}`);
   if (event.method === 'HEAD') return new Response(null, { status: parsed.partial ? 206 : 200, headers });
 

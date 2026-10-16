@@ -104,7 +104,7 @@ const { direction: gestureDirection, offset: gestureOffset } = useVerticalSheetG
 })
 
 const contentStyle = computed(() => keyboardVisible.value
-  ? { height: 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-inset))' }
+  ? { height: 'calc(100dvh - var(--native-safe-area-top))' }
   : undefined)
 const sheetMaxHeightClass = computed(() => props.avoidTabBar
   ? '!max-h-[calc(100dvh-var(--mobile-tabbar-height)-var(--mobile-tabbar-overhang)-var(--mobile-home-indicator-height)-var(--native-safe-area-bottom))]'

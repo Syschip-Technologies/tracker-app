@@ -987,6 +987,16 @@ const openMobileDay = async (dateKey: string) => {
   });
 };
 
+// A tapped media preview goes straight to the day's media as a full page, not the summary drawer.
+const openMobileDayMedia = async (dateKey: string) => {
+  if (dateKey > today.value) return;
+  if (mobileEntryOpen.value && dateKey !== mobileEntryDate.value) {
+    const ready = await mobileEntryModal.value?.prepareForDateChange();
+    if (ready === false) return;
+  }
+  await setMobileEntryRoute({ dateKey, presentation: 'page', tab: 'media', replace: mobileEntryOpen.value });
+};
+
 const openMobileExample = async () => {
   const example = journalExampleDayEntry.value;
   if (!example) return;
@@ -1246,6 +1256,7 @@ const handleModalMediaCountChange = (payload: {
         @previous="moveMobilePeriod(-1)"
         @next="moveMobilePeriod(1)"
         @open="openMobileDay"
+        @open-media="openMobileDayMedia"
         @go-to-day="openMobileDay"
         @open-search-result="openMobileSearchResult"
         @dismiss-entry="closeMobileEntry"

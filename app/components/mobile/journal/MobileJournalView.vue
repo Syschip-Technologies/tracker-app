@@ -42,6 +42,7 @@ const emit = defineEmits<{
   next: []
   goToDay: [dateKey: string]
   open: [dateKey: string]
+  openMedia: [dateKey: string]
   openSearchResult: [result: JournalSearchResult]
   search: []
   closeSearch: []
@@ -202,6 +203,7 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
           :today="props.today"
           label="Explore the example journal entry"
           @open="emit('openExample')"
+          @open-media="emit('openExample')"
         />
       </div>
       <div v-if="props.exampleEntry && props.view === 'calendar' && props.calendarMonths.some(month => month.isCurrent)" class="mb-4 overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
@@ -283,6 +285,7 @@ const hasCompactWeekDivider = (slots: Array<MobileJournalDay | null>, index: num
                 :today="props.today"
                 :class="index < week.days.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
                 @open="emit('open', $event)"
+                @open-media="emit('openMedia', $event)"
               />
             </template>
           </div>

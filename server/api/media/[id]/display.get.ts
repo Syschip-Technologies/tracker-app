@@ -14,8 +14,8 @@ export default defineEventHandler(async (event) => {
   return await privateMediaResponse(event, {
     pathname, contentType, knownBytes: row.displayBytes ?? row.originalBytes,
     mediaId: row.id, userId, attachment: false,
-    // Image bytes are immutable per id, so repeat views come from the device cache. Video stays no-store: it is
-    // range-streamed and this response has no validator for combining cached ranges.
-    cacheSeconds: row.mediaKind === 'image' ? mediaCacheSeconds(tokenExpires) : undefined
+    // Bytes are immutable per id, so repeat views and replays come from the device cache (videos by range, with
+    // an ETag the cache revalidates against). Downloads ([id].get.ts) and notification previews stay no-store.
+    cacheSeconds: mediaCacheSeconds(tokenExpires) || undefined
   });
 });
