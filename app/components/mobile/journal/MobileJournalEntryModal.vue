@@ -266,6 +266,8 @@ const activeWorkspace = computed(() => composerExpanded.value ? props.tab : null
 const summaryDrawerHeight = computed(() => {
   const summaryGrowth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
   const metadataGrowth = Math.max(0, metadataControlsHeight.value - METADATA_SINGLE_ROW_HEIGHT_PX)
+  // The launcher row (5.5rem + bottom safe area) collapses while the keyboard is up, so the drawer gives that space back.
+  if (keyboardVisible.value) return `calc(12.5rem + ${summaryGrowth}px + ${metadataGrowth}px + ${exampleGuideHeight.value}px)`
   return `calc(18rem + ${summaryGrowth}px + ${metadataGrowth}px + ${exampleGuideHeight.value}px + var(--native-safe-area-bottom))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
@@ -1365,11 +1367,16 @@ watch(exampleGuide, (element) => {
         </section>
       </div>
 
-      <!-- Center within the remaining usable region; reserve system navigation clearance below it once. -->
-      <section v-if="!composerExpanded" class="flex min-h-[calc(5.5rem+var(--native-safe-area-bottom))] flex-1 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
+      <!-- Center within the remaining usable region; reserve system navigation clearance below it once. While typing
+           (keyboard up) the row folds away so the summary and Mood/Tags keep the room; it is inert until it returns. -->
+      <section
+        v-if="!composerExpanded"
+        class="flex min-h-[calc(5.5rem+var(--native-safe-area-bottom))] flex-1 items-center justify-center overflow-hidden px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2 transition-[flex-grow,min-height,padding,opacity] duration-300 ease-out motion-reduce:transition-none"
+        :class="{ '!min-h-0 !grow-0 !py-0 opacity-0': keyboardVisible }"
+        :inert="keyboardVisible || undefined"
+      >
         <div
-          class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
-          :class="{ 'border-b-0': keyboardVisible }"
+          class="grid h-[4.5rem] w-full shrink-0 grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
         >
           <button
             type="button"

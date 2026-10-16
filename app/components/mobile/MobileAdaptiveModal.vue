@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 const contentClass = computed(() => [
   '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden mobile-surface-boundary-top bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
   props.layer === 100 ? 'z-[101]' : 'z-[51]',
-  'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
+  'transition-[top,height,border-radius] duration-300 ease-out motion-reduce:transition-none',
   surfaceExpanded.value
       ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
       : `h-auto ${keyboardVisible.value ? 'max-h-none' : 'max-h-[calc(100dvh-var(--native-safe-area-top))]'} rounded-b-none rounded-t-[var(--mobile-sheet-radius)]`
