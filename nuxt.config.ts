@@ -38,8 +38,12 @@ const originOf = (value: string | undefined) => {
 const supabaseOrigin = originOf(process.env.SUPABASE_URL) ?? 'https://*.supabase.co'
 const posthogOrigin = originOf(posthogHost)
 const cashfreeOrigins = ['https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://api.cashfree.com']
+// Bundled mobile builds run at capacitor://localhost (iOS) or https://localhost (Android), so their backend
+// (API, media, Sentry tunnel) is cross-origin and must be listed explicitly; on the web it is 'self'.
+const mobileApiSources = isCapacitorTarget && originOf(mobileApiOrigin) ? [originOf(mobileApiOrigin)!] : []
 const cspConnectSources = [
   "'self'",
+  ...mobileApiSources,
   supabaseOrigin,
   ...(analyticsEnabled && posthogOrigin ? [posthogOrigin, posthogOrigin.replace('.i.posthog.com', '-assets.i.posthog.com')] : []),
   // Cashfree hosted subscription checkout (cashfree.js) for web billing.
@@ -242,7 +246,11 @@ export default defineNuxtConfig({
   },
   icon: {
     clientBundle: {
-      scan: false,
+      // Web fetches other icons from its server on demand. Bundled mobile builds have no server, so they bundle
+      // every icon the source names, plus Nuxt UI's built-in defaults (close, chevrons, loaders).
+      scan: isCapacitorTarget
+        ? { globInclude: ['{app,lib}/**/*.{vue,ts}', 'node_modules/@nuxt/ui/dist/shared/*.mjs'], globExclude: ['app/pages/dev/**'] }
+        : false,
       icons: [
         ...new Set(Object.values(appIcons).map(icon => icon.replace(/^i-([^-]+)-/, '$1:'))),
         'ion:footsteps',
@@ -280,8 +288,9 @@ export default defineNuxtConfig({
     }
   },
   colorMode: {
-    preference: 'system',
-    fallback: 'light',
+    // First load is dark for everyone (owner, 2026-10-16); a saved choice, including System, wins after that.
+    preference: 'dark',
+    fallback: 'dark',
     classSuffix: '',
     storage: 'cookie',
     storageKey: 'nuxt-color-mode'
@@ -535,7 +544,7 @@ export default defineNuxtConfig({
       contentSecurityPolicy: {
         'default-src': ["'self'"],
         'connect-src': [...new Set(cspConnectSources)],
-        'media-src': ["'self'", 'blob:', 'data:'],
+        'media-src': ["'self'", ...mobileApiSources, 'blob:', 'data:'],
         'worker-src': ["'self'", 'blob:'],
         'manifest-src': ["'self'"],
         // Hosted checkout/OAuth frames are provider-owned; keep them HTTPS-only.
@@ -544,7 +553,7 @@ export default defineNuxtConfig({
         'font-src': ["'self'", 'https:', 'data:'],
         'form-action': ["'self'", ...cashfreeOrigins],
         'frame-ancestors': ["'self'"],
-        'img-src': ["'self'", 'data:', 'blob:'],
+        'img-src': ["'self'", ...mobileApiSources, 'data:', 'blob:'],
         'object-src': ["'none'"],
         'script-src-attr': ["'none'"],
         'style-src': ["'self'", 'https:', "'unsafe-inline'"],

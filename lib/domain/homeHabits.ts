@@ -360,6 +360,12 @@ function windowStreakForHabit(
     }
 
     const decision = getHabitPeriodDecision(habit, entries, status, todayKey);
+    // Today is still open: an undecided report (an "at most" habit within its limit, partial "at least" progress)
+    // neither counts nor ends the streak; only a decided failure does.
+    if (cursor === todayKey && !decision.successDecided && !decision.failureDecided) {
+      cursor = addDays(cursor, -1);
+      continue;
+    }
     if (!decision.successDecided) break;
 
     streak += 1;

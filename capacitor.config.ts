@@ -31,7 +31,7 @@ const config: CapacitorConfig = {
       launchFadeOutDuration: 220
     },
     Keyboard: {
-      resize: 'body',
+      resize: 'none',
       resizeOnFullScreen: true,
       autoBackdropColor: 'dom'
     },

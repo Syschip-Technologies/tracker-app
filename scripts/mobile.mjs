@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { git, readConfig } from './lib/release.mjs';
-import { mobileInputs, mobileBuildEnvironment, mobileVersion, validateMobileAssets } from './lib/mobile.mjs';
+import { mobileInputs, mobileBuildEnvironment, mobileVersion, validateMobileAssets, validateNativeBundle } from './lib/mobile.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
@@ -51,7 +51,12 @@ try {
     // Isolate Nuxt's generated state from a running slot development server.
     env.NUXT_WORKSPACE_DIR = join(temporary, 'workspace');
     run(process.execPath, ['--max-old-space-size=3072', 'node_modules/nuxt/bin/nuxt.mjs', 'generate', '--dotenv', emptyEnv], env);
+    // iOS refuses to start unless capacitor.config.ts's server.appStartPath exists as a file; it then serves the
+    // SPA shell for any extensionless path, so a copy of index.html is enough.
+    mkdirSync('.output/public/native-launch', { recursive: true });
+    copyFileSync('.output/public/index.html', '.output/public/native-launch/index.html');
     validateMobileAssets(join(root, '.output/public'));
+    validateNativeBundle(root, join(root, '.output/public'), env.NUXT_PUBLIC_MOBILE_API_ORIGIN);
     writeFileSync('.output/public/mobile-build.json', `${JSON.stringify({
       version: version.version, buildNumber: version.buildNumber,
       environment, apiOrigin: env.NUXT_PUBLIC_MOBILE_API_ORIGIN, revision: env.NUXT_PUBLIC_RELEASE

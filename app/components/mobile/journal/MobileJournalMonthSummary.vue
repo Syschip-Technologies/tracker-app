@@ -51,8 +51,8 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
         { label: 'Journaled', value: props.overview.journaled },
         { label: 'Captures', value: props.overview.captures }
       ]" :key="metric.label" class="px-2 py-3 text-center">
-        <strong class="block font-display text-lg font-extrabold leading-none text-[color:var(--mobile-ledger-heading)]">{{ metric.value }}</strong>
-        <span class="mobile-section-label !mb-0 mt-1 block">{{ metric.label }}</span>
+        <strong class="block font-display text-sm font-extrabold leading-none text-[color:var(--mobile-ledger-heading)]">{{ metric.value }}</strong>
+        <span class="mobile-section-label !text-[10px] !mb-0 pt-1 block">{{ metric.label }}</span>
       </div>
     </div>
 

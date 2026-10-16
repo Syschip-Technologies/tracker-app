@@ -10,6 +10,7 @@ import {
   IMAGE_MEDIA_CONTENT_TYPES,
   isOriginalImageMediaContentType,
   isSupportedPreviewContentType,
+  isValidMediaDisplayRole,
   isVideoMediaContentType,
   maxOriginalBytesForMediaKind,
   MEDIA_KIND_VALUES,
@@ -128,11 +129,8 @@ export default defineEventHandler(async (event) => {
   const originalMatchesKind = mediaKind === 'video'
     ? isVideoMediaContentType(originalType)
     : isOriginalImageMediaContentType(originalType);
-  const needsDisplay = originalType === 'image/heic' || originalType === 'image/heif';
-
   if (!originalMatchesKind || !isSupportedPreviewContentType(thumbType)
-    || (needsDisplay && (!display || displayType !== 'image/jpeg'))
-    || (!needsDisplay && display)) {
+    || !isValidMediaDisplayRole(mediaKind, originalType, display ? displayType : null)) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported file type' });
   }
   if (mediaKind === 'video' && thumbType !== IMAGE_MEDIA_CONTENT_TYPES[0]) {

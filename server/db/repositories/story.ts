@@ -37,6 +37,7 @@ import {
 import { MAX_DAY_MEDIA_ITEMS, type MediaKind } from '~~/lib/domain/media';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import { projectStoryDate, storyDateValueFromProjection, type StoryDatePrecision } from '~~/lib/domain/storyDates';
+import { accountTodayKey, latestTodayKey } from '~~/server/utils/accountToday';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 
 type StoryPhaseRow = InferSelectModel<typeof storyPhases>;
@@ -44,7 +45,6 @@ type StoryEventRow = InferSelectModel<typeof storyEvents>;
 type StoryBucketItemRow = InferSelectModel<typeof storyBucketItems>;
 
 const nowIso = () => new Date().toISOString();
-const todayDateKey = () => new Date().toISOString().slice(0, 10);
 
 async function mapStoryPhaseConstraint(error: unknown, userId: string): Promise<never> {
   const parts: string[] = [];
@@ -337,15 +337,16 @@ function phaseMatchesCreate(row: StoryPhaseRow, payload: StoryPhaseCreateInput) 
 }
 
 export async function createPhase(userId: string, input: StoryPhaseCreateInput): Promise<StoryPhase> {
+  const today = await accountTodayKey(userId);
   const payload = storyPhaseCreateSchema.parse(input ?? {});
   const title = payload.title;
   const startDatePrecision = payload.startDatePrecision ?? 'day';
   const startDate = projectStoryDate({ value: storyDateValueFromProjection(payload.startDate, startDatePrecision), precision: startDatePrecision }, 'start');
   const endDatePrecision = payload.endDate ? (payload.endDatePrecision ?? 'day') : null;
   const endDate = payload.endDate && endDatePrecision
-    ? projectStoryDate({ value: storyDateValueFromProjection(payload.endDate, endDatePrecision), precision: endDatePrecision }, 'end', todayDateKey())
+    ? projectStoryDate({ value: storyDateValueFromProjection(payload.endDate, endDatePrecision), precision: endDatePrecision }, 'end', today)
     : null;
-  if (startDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
+  if (startDate > latestTodayKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
   if (endDate && endDate < startDate) throw createError({ statusCode: 400, statusMessage: 'Phase end date cannot be before start date' });
 
   const db = getDb();
@@ -367,7 +368,7 @@ export async function createPhase(userId: string, input: StoryPhaseCreateInput):
       endDate,
       endDatePrecision
     },
-    todayDate: todayDateKey()
+    todayDate: today
   });
   if (phaseRules.blockingMessage) {
     throw createError({ statusCode: 400, statusMessage: phaseRules.blockingMessage });
@@ -426,6 +427,7 @@ export async function updatePhase(
   phaseId: string,
   patch: StoryPhaseUpdateInput
 ): Promise<{ value: StoryPhase; meaningfulChanged: boolean }> {
+  const today = await accountTodayKey(userId);
   const payload = storyPhaseUpdateSchema.parse(patch ?? {});
   const { expectedRevision: _expectedRevision, ...changes } = payload;
   if (Object.keys(changes).length === 0) {
@@ -460,7 +462,7 @@ export async function updatePhase(
     ? projectStoryDate({
         value: storyDateValueFromProjection(rawEndDate, nextEndPrecision),
         precision: nextEndPrecision
-      }, 'end', todayDateKey())
+      }, 'end', today)
     : null;
   if (rawEndDate === null && payload.endDatePrecision !== undefined) {
     throw createError({ statusCode: 400, statusMessage: 'Ongoing phases cannot have end date metadata' });
@@ -468,7 +470,7 @@ export async function updatePhase(
   if (rawEndDate !== null && !nextEndPrecision) {
     throw createError({ statusCode: 400, statusMessage: 'Ended phases require date precision' });
   }
-  if (nextStartDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
+  if (nextStartDate > latestTodayKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
   if (nextEndDate && nextEndDate < nextStartDate) throw createError({ statusCode: 400, statusMessage: 'Phase end date cannot be before start date' });
   const meaningfulChanged = (payload.title !== undefined && payload.title !== existingRow.title)
     || (hasStartDatePatch && (
@@ -494,7 +496,7 @@ export async function updatePhase(
         endDate: nextEndDate,
         endDatePrecision: nextEndPrecision
       },
-      todayDate: todayDateKey()
+      todayDate: today
     });
     if (phaseRules.blockingMessage) {
       throw createError({ statusCode: 400, statusMessage: phaseRules.blockingMessage });
@@ -1153,7 +1155,7 @@ export async function createEvent(userId: string, input: StoryEventCreateInput):
   const title = payload.title;
   const eventDatePrecision = payload.eventDatePrecision ?? 'day';
   const eventDate = projectStoryDate({ value: storyDateValueFromProjection(payload.eventDate, eventDatePrecision), precision: eventDatePrecision }, 'event');
-  if (eventDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story memory cannot be in the future' });
+  if (eventDate > latestTodayKey()) throw createError({ statusCode: 400, statusMessage: 'A Story memory cannot be in the future' });
   const db = getDb();
 
   if (payload.id) {
@@ -1235,7 +1237,7 @@ export async function updateEvent(
         precision: nextPrecision
       }, 'event')
     : existing.eventDate;
-  if (nextEventDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story memory cannot be in the future' });
+  if (nextEventDate > latestTodayKey()) throw createError({ statusCode: 400, statusMessage: 'A Story memory cannot be in the future' });
   const meaningfulChanged = (payload.title !== undefined && payload.title !== existing.title)
     || (hasDatePatch && (
       nextEventDate !== existing.eventDate

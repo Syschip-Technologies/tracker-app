@@ -241,13 +241,15 @@ const startResendTimer = () => {
   }, 1000);
 };
 
+const appApi = useAppApi();
+
 const resendVerification = async () => {
   if (!email.value || resendLoading.value || resendSeconds.value > 0) return;
   resendLoading.value = true;
   resendMessage.value = '';
   clearError();
   try {
-    await $fetch('/api/auth/resend-verification', {
+    await appApi.fetchApi('/api/auth/resend-verification', {
       method: 'POST',
       body: { email: email.value }
     });
@@ -532,7 +534,7 @@ onUnmounted(() => {
               size="xl"
               :disabled="loading"
               class="w-full justify-center"
-              :ui="{ base: 'size-11 rounded-auth-control text-lg font-bold sm:size-12' }"
+              :ui="{ base: 'size-11 rounded-(--radius-auth-control) text-lg font-bold sm:size-12' }"
               aria-label="Six-digit verification code"
             />
           </div>

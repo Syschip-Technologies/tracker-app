@@ -63,6 +63,13 @@ export function isVideoMediaContentType(type: string): type is typeof VIDEO_MEDI
   return (VIDEO_MEDIA_CONTENT_TYPES as readonly string[]).includes(type);
 }
 
+/** Display copies (owner, 2026-10-16): an image may carry a JPEG viewing copy, HEIC/HEIF must (browsers cannot render
+ * the original), and a video never has one (its poster is the preview). */
+export function isValidMediaDisplayRole(mediaKind: MediaKind, originalType: string, displayType: string | null) {
+  if (displayType === null) return originalType !== 'image/heic' && originalType !== 'image/heif';
+  return mediaKind === 'image' && displayType === 'image/jpeg';
+}
+
 export function isSupportedPreviewContentType(type: string) {
   return isImageMediaContentType(type);
 }

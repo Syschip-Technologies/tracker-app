@@ -40,7 +40,7 @@ import {
   type HabitNotificationPrompt,
   type ReminderOutboxPayload
 } from '~~/lib/domain/reminders';
-import { sendFcmMessage, type FcmMessage } from '~~/server/utils/fcm';
+import { sendFcmMessage, type FcmFailureKind, type FcmMessage } from '~~/server/utils/fcm';
 import { reminderPreviewUrl } from '~~/server/utils/reminderMediaPreview';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '~~/server/db/repositories/reminderDelivery';
@@ -809,68 +809,65 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
     return 'suppressed';
   }
 
-  const devices = compatibleDevices(await listEnabledPushDeviceTokens(row.userId), row.kind);
-  const targetIndex = devices.findIndex((device) => device.deviceId === row.targetDeviceId);
-  if (targetIndex < 0) {
+  if (!compatibleDevices(await listEnabledPushDeviceTokens(row.userId), row.kind).length) {
     await finishOutbox(row, 'suppressed', 'target_unavailable', now);
     return 'suppressed';
   }
-  const candidates = [devices[targetIndex]!, ...devices.filter((_, index) => index !== targetIndex)];
   if (!await reserveReminderSubmission(row.id, row.leaseToken!, now, budget.contentRevision)) {
     await finishOutbox(row, 'suppressed', 'submission_budget_or_lease', now);
     return 'suppressed';
   }
+  // Re-check everything against the latest state once the submission is reserved.
+  const latestSchedules = row.kind === 'reactivation' ? [] : await currentScheduleRefs(payload);
+  const reactivationCurrent = row.kind === 'reactivation'
+    ? await getDb().select({
+        generation: retentionActivityState.cycleGeneration,
+        enabled: reminderAccountSettings.reactivationEnabled
+      }).from(retentionActivityState)
+        .innerJoin(reminderAccountSettings, eq(reminderAccountSettings.userId, retentionActivityState.userId))
+        .where(eq(retentionActivityState.userId, row.userId)).get()
+    : null;
+  // Every enabled device rings, like any reminder app; one copy per token.
+  const devices = compatibleDevices(await listEnabledPushDeviceTokens(row.userId), row.kind)
+    .filter((device, index, all) => all.findIndex(other => other.fcmToken === device.fcmToken) === index);
+  if (!await accountDeliveryEnabled(row.userId) || !devices.length
+    || (row.kind === 'reactivation'
+      && (!reactivationCurrent?.enabled || reactivationCurrent.generation !== payload.activityGeneration))
+    || (row.kind !== 'reactivation' && latestSchedules.length !== payload.scheduleRefs.length)
+    || latestSchedules.some((schedule) => !schedule.enabled)) {
+    await finishOutbox(row, 'suppressed', 'opt_out_or_device_changed', now, { releaseUnsentReservation: true });
+    return 'suppressed';
+  }
+  if (row.kind === 'reactivation' && !await reactivationPayloadEligible(row, payload, now)) {
+    await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now, { releaseUnsentReservation: true });
+    return 'suppressed';
+  }
+  const stillEligible = row.kind === 'habit'
+    ? (await evaluateHabitGroup(latestSchedules, now)).map(value => ({ status: 'fulfilled' as const, value }))
+    : await Promise.allSettled(latestSchedules.map((schedule) => (
+    evaluateSchedule(schedule, now, payload.resurfacingKey)
+  )));
+  if (row.kind !== 'reactivation' && !stillEligible.some((evaluation) => (
+    evaluation.status === 'fulfilled' && evaluation.value.eligible
+  ))) {
+    await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now, { releaseUnsentReservation: true });
+    return 'suppressed';
+  }
   let deliveredSchedules = eligible;
-  for (const device of candidates) {
-    const latestDevices = await listEnabledPushDeviceTokens(row.userId);
-    const latestSchedules = row.kind === 'reactivation' ? [] : await currentScheduleRefs(payload);
-    const reactivationCurrent = row.kind === 'reactivation'
-      ? await getDb().select({
-          generation: retentionActivityState.cycleGeneration,
-          enabled: reminderAccountSettings.reactivationEnabled
-        }).from(retentionActivityState)
-          .innerJoin(reminderAccountSettings, eq(reminderAccountSettings.userId, retentionActivityState.userId))
-          .where(eq(retentionActivityState.userId, row.userId)).get()
-      : null;
-    if (!await accountDeliveryEnabled(row.userId)
-      || !latestDevices.some((current) => current.deviceId === device.deviceId && current.fcmToken === device.fcmToken)
-      || (row.kind === 'reactivation'
-        && (!reactivationCurrent?.enabled || reactivationCurrent.generation !== payload.activityGeneration))
-      || (row.kind !== 'reactivation' && latestSchedules.length !== payload.scheduleRefs.length)
-      || latestSchedules.some((schedule) => !schedule.enabled)) {
-      await finishOutbox(row, 'suppressed', 'opt_out_or_device_changed', now, { releaseUnsentReservation: true });
-      return 'suppressed';
-    }
-    if (row.kind === 'reactivation' && !await reactivationPayloadEligible(row, payload, now)) {
-      await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now, { releaseUnsentReservation: true });
-      return 'suppressed';
-    }
-    const stillEligible = row.kind === 'habit'
-      ? (await evaluateHabitGroup(latestSchedules, now)).map(value => ({ status: 'fulfilled' as const, value }))
-      : await Promise.allSettled(latestSchedules.map((schedule) => (
-      evaluateSchedule(schedule, now, payload.resurfacingKey)
-    )));
-    if (row.kind !== 'reactivation' && !stillEligible.some((evaluation) => (
-      evaluation.status === 'fulfilled' && evaluation.value.eligible
-    ))) {
-      await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed', now, { releaseUnsentReservation: true });
-      return 'suppressed';
-    }
-    if (row.kind === 'habit') {
-      const activeIndexes = stillEligible.flatMap((evaluation, index) => (
-        evaluation.status === 'fulfilled' && evaluation.value.eligible ? [index] : []
-      ));
-      deliveredSchedules = activeIndexes.map(index => latestSchedules[index]!);
-      payload.opaqueRecordId = activeIndexes.length === 1 ? latestSchedules[activeIndexes[0]!]!.habitId : null;
-      await getDb().update(reminderDeliveryOutbox).set({ payload: JSON.stringify(payload), updatedAt: now.toISOString() })
-        .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();
-    }
-    await getDb().update(reminderDeliveryOutbox).set({ targetDeviceId: device.deviceId })
+  if (row.kind === 'habit') {
+    const activeIndexes = stillEligible.flatMap((evaluation, index) => (
+      evaluation.status === 'fulfilled' && evaluation.value.eligible ? [index] : []
+    ));
+    deliveredSchedules = activeIndexes.map(index => latestSchedules[index]!);
+    payload.opaqueRecordId = activeIndexes.length === 1 ? latestSchedules[activeIndexes[0]!]!.habitId : null;
+    await getDb().update(reminderDeliveryOutbox).set({ payload: JSON.stringify(payload), updatedAt: now.toISOString() })
       .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();
-    const habitPrompts = stillEligible.flatMap(evaluation => evaluation.status === 'fulfilled'
-      && evaluation.value.eligible && evaluation.value.habitPrompt ? [evaluation.value.habitPrompt] : []);
-    const habitNames = stillEligible.flatMap(evaluation => evaluation.status === 'fulfilled'
-      && evaluation.value.eligible && evaluation.value.habitName ? [evaluation.value.habitName] : []);
+  }
+  const habitPrompts = stillEligible.flatMap(evaluation => evaluation.status === 'fulfilled'
+    && evaluation.value.eligible && evaluation.value.habitPrompt ? [evaluation.value.habitPrompt] : []);
+  const habitNames = stillEligible.flatMap(evaluation => evaluation.status === 'fulfilled'
+    && evaluation.value.eligible && evaluation.value.habitName ? [evaluation.value.habitName] : []);
+  const sends = await Promise.all(devices.map(async (device) => {
     const message = privacySafeMessage(row, payload, device.fcmToken, now, {
       habitPrompts,
       habitNames,
@@ -883,36 +880,43 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       message.apns!.payload!.aps!['mutable-content'] = 1;
     }
     const sent = await reminderSender(undefined, message);
-    if (sent.ok) {
-      await getDb().update(reminderDeliveryOutbox).set({ targetDeviceId: device.deviceId })
-        .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();
-      await finishOutbox(row, 'accepted', null, now);
-      for (const schedule of deliveredSchedules) {
-        await getDb().update(reminderSchedules).set({ lastDeliveredAt: now.toISOString(), updatedAt: now.toISOString() })
-          .where(and(eq(reminderSchedules.id, schedule.id), eq(reminderSchedules.revision, schedule.revision))).run();
-      }
-      return 'accepted';
-    }
-    if ('disabled' in sent && sent.disabled) {
-      await finishOutbox(row, 'failed', sent.reason, now);
-      return 'failed';
-    }
-    if (sent.kind === 'invalid_token') {
+    if (!sent.ok && !sent.disabled && sent.kind === 'invalid_token') {
       await revokePushDeviceToken(row.userId, { deviceId: device.deviceId, fcmToken: device.fcmToken });
-      continue;
     }
-    if (sent.kind === 'transient') {
-      await retryOutbox(row, sent.code, now);
-      return 'retried';
+    return { device, sent };
+  }));
+
+  // One device accepting is a delivered reminder: retrying would ring the others twice.
+  const accepted = sends.find(({ sent }) => sent.ok);
+  if (accepted) {
+    await getDb().update(reminderDeliveryOutbox).set({ targetDeviceId: accepted.device.deviceId })
+      .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();
+    await finishOutbox(row, 'accepted', null, now);
+    for (const schedule of deliveredSchedules) {
+      await getDb().update(reminderSchedules).set({ lastDeliveredAt: now.toISOString(), updatedAt: now.toISOString() })
+        .where(and(eq(reminderSchedules.id, schedule.id), eq(reminderSchedules.revision, schedule.revision))).run();
     }
-    if (sent.kind === 'unknown') {
-      await finishOutbox(row, 'unknown', sent.code, now);
-      return 'unknown';
-    }
-    await finishOutbox(row, 'failed', sent.code, now);
+    return 'accepted';
+  }
+  const failures = sends.flatMap(({ sent }) => sent.ok ? [] : [sent]);
+  const disabled = failures.find(sent => sent.disabled);
+  if (disabled?.disabled) {
+    await finishOutbox(row, 'failed', disabled.reason, now);
     return 'failed';
   }
-  await finishOutbox(row, 'failed', 'all_tokens_invalid', now);
+  const byKind = (kind: FcmFailureKind) => failures.find(sent => !sent.disabled && sent.kind === kind) as { code: string } | undefined;
+  const unknown = byKind('unknown');
+  if (unknown) {
+    await finishOutbox(row, 'unknown', unknown.code, now);
+    return 'unknown';
+  }
+  const transient = byKind('transient');
+  if (transient) {
+    await retryOutbox(row, transient.code, now);
+    return 'retried';
+  }
+  const reason = byKind('permanent') ?? byKind('device_unreachable');
+  await finishOutbox(row, 'failed', reason?.code ?? 'all_tokens_invalid', now);
   return 'failed';
 }
 

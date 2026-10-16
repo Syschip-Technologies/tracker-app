@@ -67,3 +67,37 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+// iOS 27 stops apps built with its SDK that do not adopt the UIScene lifecycle, so the window and URL opens live
+// here. Under scenes iOS no longer calls the app delegate's open-URL and user-activity methods; forward them to
+// Capacitor exactly as those did, including the launch URL (App.getLaunchUrl reads the proxy's lastURL).
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        if let context = connectionOptions.urlContexts.first {
+            openURL(context)
+        }
+        connectionOptions.userActivities.forEach(continueActivity)
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        URLContexts.forEach(openURL)
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        continueActivity(userActivity)
+    }
+
+    private func openURL(_ context: UIOpenURLContext) {
+        var options: [UIApplication.OpenURLOptionsKey: Any] = [.openInPlace: context.options.openInPlace]
+        if let source = context.options.sourceApplication { options[.sourceApplication] = source }
+        if let annotation = context.options.annotation { options[.annotation] = annotation }
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: context.url, options: options)
+    }
+
+    private func continueActivity(_ userActivity: NSUserActivity) {
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: userActivity) { _ in }
+    }
+}

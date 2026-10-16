@@ -20,6 +20,8 @@ import {
   type StoryDateInput
 } from '~~/lib/domain/storyDates'
 
+const mediaUrl = useMediaUrl()
+
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
   kind: MobileStoryEditorKind
@@ -408,7 +410,7 @@ function save() {
         <div ref="mediaGrid" class="contents">
           <TransitionGroup tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid min-w-0 grid-cols-2 gap-2.5">
             <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative aspect-square min-w-0 select-none overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[0.96] opacity-40 ring-2 ring-primary' : ''" @pointerdown="mediaReorder.start($event, entry.key)">
-              <img :src="entry.previewUrl" alt="" class="pointer-events-none size-full object-cover" draggable="false">
+              <img :src="mediaUrl(entry.previewUrl)" alt="" class="pointer-events-none size-full object-cover" draggable="false">
               <span v-if="index === 0" class="absolute bottom-1 left-1 rounded-full bg-black/65 px-1.5 py-0.5 text-micro font-bold text-white">Cover</span>
               <span v-if="entry.file && failedMediaIds.has(entry.key.replace(/^file:/, ''))" class="absolute inset-x-1 bottom-1 rounded-full bg-error px-1.5 py-0.5 text-center text-micro font-bold text-white">Failed</span>
               <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-x" class="absolute right-1 top-1 size-6 justify-center rounded-full bg-black/65 p-0 text-white before:absolute before:-inset-2.5 hover:bg-black/75" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :aria-label="`Remove media ${index + 1}`" @pointerdown.stop @click.stop="removeMedia(index)" />

@@ -1,3 +1,5 @@
+import { isCapacitorNativeRuntime } from '~/utils/capacitorRuntime'
+
 const DEFAULT_AUTH_REDIRECT = '/app'
 
 export const sanitizeAuthRedirect = (
@@ -47,3 +49,9 @@ export const hasSupabaseAuthCookie = () => {
 export const isOAuthPopupWindow = () => import.meta.client
   && window.location.pathname === '/confirm'
   && new URLSearchParams(window.location.search).get('popup') === '1'
+
+/** Origin for links inside auth emails (sign-up confirmation, password reset). Emails open in a browser, so
+ * native builds use the web origin: their own (capacitor://localhost, https://localhost) is not a link target. */
+export const authEmailOrigin = (webOrigin: string) => isCapacitorNativeRuntime()
+  ? webOrigin.replace(/\/+$/, '')
+  : window.location.origin

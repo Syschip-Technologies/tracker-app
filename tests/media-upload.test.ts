@@ -4,13 +4,24 @@ import test from 'node:test';
 import { normalizeMediaFile } from '../app/utils/mediaClient';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
-  MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError } from '../lib/domain/media';
+  MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError, isValidMediaDisplayRole } from '../lib/domain/media';
 
 function fileWithSize(name: string, type: string, size: number) {
   const file = new File(['original bytes'], name, { type });
   Object.defineProperty(file, 'size', { value: size });
   return file as unknown as globalThis.File;
 }
+
+test('display copies: optional JPEG for images, required for HEIC, never for video', () => {
+  assert.equal(isValidMediaDisplayRole('image', 'image/jpeg', null), true)
+  assert.equal(isValidMediaDisplayRole('image', 'image/jpeg', 'image/jpeg'), true, 'large JPEGs carry a viewing copy')
+  assert.equal(isValidMediaDisplayRole('image', 'image/png', 'image/jpeg'), true)
+  assert.equal(isValidMediaDisplayRole('image', 'image/jpeg', 'image/png'), false, 'viewing copies are JPEG only')
+  assert.equal(isValidMediaDisplayRole('image', 'image/heic', null), false, 'browsers cannot render HEIC')
+  assert.equal(isValidMediaDisplayRole('image', 'image/heif', 'image/jpeg'), true)
+  assert.equal(isValidMediaDisplayRole('video', 'video/mp4', 'image/jpeg'), false)
+  assert.equal(isValidMediaDisplayRole('video', 'video/mp4', null), true)
+})
 
 test('oversized originals are rejected before image decoding or video metadata loading', async () => {
   for (const [name, type, size, message] of [

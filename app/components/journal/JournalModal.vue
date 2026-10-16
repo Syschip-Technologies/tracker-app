@@ -1369,7 +1369,7 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     applyMediaItemsForDate(requestDateKey, items);
   } catch (err: any) {
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
-      mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load media';
+      mediaError.value = apiErrorMessage(err, 'Failed to load media');
     }
   } finally {
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
@@ -1408,7 +1408,7 @@ async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
     applyMediaItemsForDate(requestDateKey, res.items);
   } catch (err: any) {
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
-      mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load media';
+      mediaError.value = apiErrorMessage(err, 'Failed to load media');
     }
   } finally {
     phoneRefreshInFlight = false;
@@ -1582,7 +1582,7 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
   } catch (err: any) {
     item.status = 'failed';
     item.failureStage = 'preparation';
-    item.error = err?.statusMessage ?? err?.message ?? 'Failed to prepare media';
+    item.error = apiErrorMessage(err, 'Failed to prepare media');
     return false;
   }
 }
@@ -1698,7 +1698,7 @@ async function uploadWithRetry(item: UploadItem) {
       return true;
     } catch (err: any) {
       item.failureStage = 'transfer';
-      item.error = err?.statusMessage ?? err?.message ?? 'Upload failed';
+      item.error = apiErrorMessage(err, 'Upload failed');
       billingPaywall.handleMutationError(err, { action: 'media', onUnlocked: retryFailedUploads });
       if (attempt >= item.maxAttempts || !isTransientUploadError(err)) {
         item.status = 'failed';
@@ -1809,7 +1809,7 @@ async function removeMedia(id: string) {
   } catch (err: any) {
     mediaItems.value = previous;
     upsertMediaCache(props.dateKey, previous);
-    mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to remove media';
+    mediaError.value = apiErrorMessage(err, 'Failed to remove media');
   }
 }
 
@@ -1849,7 +1849,7 @@ async function reorderMediaItems(ids: string[]) {
   } catch (err: any) {
     mediaItems.value = previous;
     upsertMediaCache(props.dateKey, previous);
-    mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to reorder media';
+    mediaError.value = apiErrorMessage(err, 'Failed to reorder media');
   }
 }
 

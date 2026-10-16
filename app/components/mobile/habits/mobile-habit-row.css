@@ -34,7 +34,7 @@
 }
 .mobile-habits-row[data-emphasized="true"] .mobile-habits-row-icon { color: var(--mobile-habit-row-accent); }
 .mobile-habits-row-heading { min-width: 0; display: flex; align-items: center; column-gap: 6px; }
-.mobile-habits-row-title { min-width: 0; flex: 1 1 auto; font-size: 13.5px; font-weight: 700; line-height: 1.22; color: var(--mobile-ledger-heading); white-space: normal; overflow-wrap: break-word; }
+.mobile-habits-row-title { min-width: 0; flex: 1 1 auto; font-size: 12.5px; font-weight: 700; line-height: 1.22; color: var(--mobile-ledger-heading); white-space: normal; overflow-wrap: break-word; }
 .mobile-habits-row-badge { flex: 0 0 auto; padding: 2px 5px; border-radius: 999px; background: color-mix(in srgb, var(--ui-primary) 13%, var(--mobile-habit-row-surface)); font-size: 7.5px; font-weight: 800; letter-spacing: .045em; line-height: 1.2; color: color-mix(in srgb, var(--ui-primary) 76%, var(--mobile-ledger-heading)); text-transform: uppercase; }
 .mobile-habits-row-streak {
   position: absolute;

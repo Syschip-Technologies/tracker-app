@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { habitSchema, habitEntrySchema, type Habit, type HabitEntry } from '../lib/domain/habits'
 import { getHabitPeriodStatus } from '../lib/domain/habitProgress'
-import { getHabitPeriodDecision, getHomeHabitStatusSummary, HABIT_STATUS_LABELS, toHomeHabitSummaryItem } from '../lib/domain/homeHabits'
+import { getHabitPeriodDecision, getHabitStreak, getHomeHabitStatusSummary, HABIT_STATUS_LABELS, toHomeHabitSummaryItem } from '../lib/domain/homeHabits'
 
 const stamp = '2026-10-05T00:00:00Z'
 const monday = '2026-10-05'
@@ -193,4 +193,18 @@ test('lifetime bounds, future, paused and unscored goals do not imply false outc
   const h = habit()
   const entries = [entry(monday, null)]
   assert.equal(classify(h, entries, monday).bucket, 'in-progress')
+})
+
+test('an undecided report today neither counts toward nor ends a daily streak; a decided failure does', () => {
+  const days = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09']
+  const today = '2026-10-10'
+  const limit = habit({ direction: 'at-most', boolean: { count: 3, interval: 1, unit: 'day', oncePerDay: false } }, { missedEntryMode: 'not-done' })
+  const kept = days.map(day => entry(day, 1))
+  assert.equal(getHabitStreak(limit, kept, today), 5)
+  assert.equal(getHabitStreak(limit, [...kept, entry(today, 1)], today), 5, 'within the limit today keeps the streak')
+  assert.equal(getHabitStreak(limit, [...kept, entry(today, 4)], today), 0, 'over the limit today ends it')
+  const target = habit({ boolean: { count: 3, interval: 1, unit: 'day', oncePerDay: false } }, { missedEntryMode: 'not-done' })
+  const met = days.map(day => entry(day, 3))
+  assert.equal(getHabitStreak(target, [...met, entry(today, 1)], today), 5, 'partial progress today keeps the streak')
+  assert.equal(getHabitStreak(target, [...met, entry(today, 3)], today), 6, 'meeting today extends it')
 })

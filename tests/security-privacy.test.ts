@@ -30,6 +30,8 @@ import {
   createStoryEventDraftMediaUploadSession,
   verifyMediaUploadToken
 } from '../server/utils/mediaUploadSession'
+import { createMediaAccessToken, MEDIA_ACCESS_WINDOW_MS, mediaCacheSeconds, verifyMediaAccessToken } from '../server/utils/mediaAccess'
+import { accountTodayKey, earliestTodayKey, latestTodayKey } from '../server/utils/accountToday'
 import { sanitizeAuthRedirect } from '../app/utils/authRouting'
 import { createAnalyticsClientControl } from '../app/utils/analyticsClientControl'
 import { useAnalytics } from '../app/composables/useAnalytics'
@@ -360,6 +362,66 @@ test('burst limiter uses opaque trusted keys and fails safe only for protected h
   }
   setBurstRateLimitTestBindings(null)
   setRuntimeConfigForTesting(null)
+})
+
+test('app API calls go through useAppApi so native builds reach the API origin with bearer auth', () => {
+  // Browser-only pages are exempt: the phone-upload page (u/[token]) and developer tools.
+  const exempt = new Set(['pages/u/[token].vue', 'pages/sentry-example-page.vue'])
+  const appRoot = resolve(projectRoot, 'app')
+  const offenders = filesBelow(appRoot)
+    .map(path => path.slice(appRoot.length + 1).replaceAll('\\', '/'))
+    .filter(path => /\.(vue|ts)$/.test(path) && !path.startsWith('pages/dev/') && !exempt.has(path))
+    .filter(path => /(?:\$fetch(?:\.raw)?(?:<[^>]*>)?|\bfetch)\(\s*['"`]\/api\//.test(readFileSync(resolve(appRoot, path), 'utf8')))
+  assert.deepEqual(offenders, [])
+})
+
+test('server today: account time zone for defaults, the worldwide range for validating client dates', async () => {
+  const now = Date.parse('2026-10-15T20:00:00.000Z') // 01:30 on Oct 16 in India, 20:00 on Oct 15 in UTC
+  assert.equal(latestTodayKey(now), '2026-10-16')
+  assert.equal(earliestTodayKey(now), '2026-10-15')
+  const db = await analyticsDb()
+  try {
+    assert.equal(await accountTodayKey('no-settings-user', new Date(now)), '2026-10-15', 'falls back to UTC')
+    const at = new Date(now).toISOString()
+    await db.client.execute({ sql: 'INSERT INTO reminder_account_settings (user_id, timezone, created_at, updated_at) VALUES (?, ?, ?, ?)', args: ['india-user', 'Asia/Kolkata', at, at] })
+    await db.client.execute({ sql: 'INSERT INTO reminder_account_settings (user_id, timezone, created_at, updated_at) VALUES (?, ?, ?, ?)', args: ['bad-zone-user', 'Not/AZone', at, at] })
+    assert.equal(await accountTodayKey('india-user', new Date(now)), '2026-10-16')
+    assert.equal(await accountTodayKey('bad-zone-user', new Date(now)), '2026-10-15', 'an unknown stored zone falls back to UTC')
+  } finally {
+    db.close()
+  }
+})
+
+test('native media access tokens are window-stable, bounded and tamper-proof', async () => {
+  const previous = process.env.MEDIA_ACCESS_SIGNING_SECRET
+  process.env.MEDIA_ACCESS_SIGNING_SECRET = 'test-only-media-access-secret-32-chars'
+  const now = Date.parse('2026-10-15T10:00:00.000Z')
+  try {
+    const first = await createMediaAccessToken('account-user', now)
+    const later = await createMediaAccessToken('account-user', now + 60_000)
+    assert.ok(first && later)
+    assert.equal(first.token, later.token, 'same window, same URL, so device caches keep working')
+    assert.ok(first.expiresAt - now > MEDIA_ACCESS_WINDOW_MS && first.expiresAt - now <= 2 * MEDIA_ACCESS_WINDOW_MS)
+    assert.equal((await verifyMediaAccessToken(first.token, now))?.sub, 'account-user')
+    assert.equal(await verifyMediaAccessToken(first.token, first.expiresAt), null)
+    const [body, signature] = first.token.split('.') as [string, string]
+    const forged = Buffer.from(JSON.stringify({ v: 1, sub: 'other-user', expires: first.expiresAt })).toString('base64url')
+    assert.equal(await verifyMediaAccessToken(`${forged}.${signature}`, now), null)
+    assert.equal(await verifyMediaAccessToken(`${body}.${'A'.repeat(43)}`, now), null)
+    process.env.MEDIA_ACCESS_SIGNING_SECRET = 'short'
+    assert.equal(await createMediaAccessToken('account-user', now), null, 'weak secrets disable media access')
+  } finally {
+    if (previous === undefined) delete process.env.MEDIA_ACCESS_SIGNING_SECRET
+    else process.env.MEDIA_ACCESS_SIGNING_SECRET = previous
+  }
+})
+
+test('cached media bytes never outlive the access token that authorised them', () => {
+  const now = Date.parse('2026-10-16T10:00:00.000Z')
+  assert.equal(mediaCacheSeconds(null, now), 86_400, 'cookie and bearer reads: one day')
+  assert.equal(mediaCacheSeconds(now + 2 * 86_400_000, now), 86_400)
+  assert.equal(mediaCacheSeconds(now + 3_600_000, now), 3_600, 'capped at token expiry')
+  assert.equal(mediaCacheSeconds(now - 1, now), 0)
 })
 
 test('new QR capabilities omit titles while legacy scope and expiry remain bounded', async () => {
