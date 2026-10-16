@@ -38,7 +38,7 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
 </script>
 
 <template>
-  <section class="fixed inset-0 z-[90] flex min-h-dvh w-full min-w-0 max-w-none flex-col bg-[color:var(--mobile-ledger-page)] pb-[var(--native-safe-area-bottom)] text-[color:var(--mobile-ledger-text)]">
+  <section class="fixed inset-0 z-[90] flex min-h-dvh w-full min-w-0 max-w-none flex-col bg-[color:var(--mobile-ledger-page)] pb-[calc(var(--native-safe-area-bottom)+var(--native-keyboard-inset))] text-[color:var(--mobile-ledger-text)]">
     <MobileFullscreenHeader title="Search journal" layout="title-leading">
       <template #leading>
         <UButton

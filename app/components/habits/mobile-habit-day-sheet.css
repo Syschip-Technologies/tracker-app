@@ -29,7 +29,7 @@
   max-height: calc(100% - 18px);
   overflow-y: auto;
   border-radius: 22px 22px 0 0;
-  padding: 8px 16px calc(16px + var(--native-safe-area-bottom));
+  padding: 8px 16px calc(16px + var(--native-safe-area-bottom) + var(--native-keyboard-inset));
   background: var(--mobile-today-sheet-bg);
   color: var(--mobile-today-sheet-text);
   box-shadow: 0 -18px 52px rgb(15 23 42 / 0.2);
