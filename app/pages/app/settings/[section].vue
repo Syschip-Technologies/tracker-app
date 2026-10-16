@@ -518,6 +518,12 @@ onBeforeUnmount(() => {
         <MobileRowGroup label="Privacy">
           <AnalyticsConsentControl mobile />
         </MobileRowGroup>
+        <MobileRowGroup label="Policies">
+          <MobileListRow title="Privacy Policy" to="/privacy" />
+          <MobileListRow title="Terms of Service" to="/terms" />
+          <MobileListRow title="Your privacy choices" to="/privacy/choices" />
+          <MobileListRow title="Service providers" to="/subprocessors" />
+        </MobileRowGroup>
       </template>
 
       <template v-else-if="section === 'notifications'">

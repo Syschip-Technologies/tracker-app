@@ -16,6 +16,7 @@ _As of 2026-10-13._ **Paused by the owner (2026-10-13)** at this state; resume w
 - **Changed from the plan (2026-10-13):** mandates are **ON_DEMAND**, not PERIODIC. Cashfree's periodic first charge must fall within 14 days, so AMD raises renewals and retries. Astra reviewed this.
 - **Verified evidence:** `test:web-billing` 16/16, `test:email` 10/10, billing 61/61, account-data 50/50, security-privacy, notification-retention; typecheck clean; lint 0 errors (no warnings in changed files). No sandbox or live run yet.
 - **Remaining:**
+  - **From T0040 D5 (owner, 2026-10-16), before web sales open:** the published Terms promise a full refund within 14 days of the first Pro purchase, plus the EU/UK 14-day withdrawal right on web purchases, refunded within 14 days of the request. Today the request is an email to support handled with the operator reversal endpoint. EU consumers also need an online **withdrawal function** (CRD Art. 11a, in force 2026-06-19): during the first 14 days, a clearly labelled "Withdraw from contract" action in the web Plan and usage section that confirms the request and sends an acknowledgement email; operator processing may stay behind it. UI work here needs the owner's go-ahead (T0040 scope was text only).
   - Sandbox credentials and qualification (T0034).
   - Numbered invoice and credit-note documents, once the accountant specifies the format.
   - Web billing is enabled on preview (2026-10-13; secrets and vars installed; the Cashfree webhook test passes). Next: sandbox qualification (T0034).

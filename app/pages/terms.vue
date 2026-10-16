@@ -1,5 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'landing', ssr: true })
+useSeoMeta({ title: 'Terms of Service · All My Days' })
 </script>
 
 <template>
@@ -8,10 +9,77 @@ definePageMeta({ layout: 'landing', ssr: true })
       <div class="max-w-3xl">
       <h1 class="font-display text-2xl font-semibold tracking-tight mb-4">Terms of Service</h1>
       <UCard>
-        <p class="text-sm text-muted">
-          This is a placeholder Terms of Service. Replace with your finalized terms.
-          By using All My Days, you agree to abide by these terms and our privacy policy.
-        </p>
+        <div class="space-y-4 text-sm leading-relaxed text-muted">
+          <p>Effective {{ LEGAL_EFFECTIVE.terms }}. These terms are an agreement between you and {{ LEGAL_COMPANY.name }} ("we", "us"), which operates All My Days on the web, Android and iOS. By creating an account or using All My Days you agree to these terms. Our <NuxtLink to="/privacy" class="underline underline-offset-2">Privacy Policy</NuxtLink> explains how we handle your information.</p>
+
+          <section id="eligibility" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Who can use All My Days</h2>
+            <p>You must be at least 18 years old to create an account. You are responsible for keeping your sign-in details safe and for activity on your account. Tell us at {{ LEGAL_COMPANY.email }} if you think someone else has accessed it.</p>
+          </section>
+
+          <section id="your-content" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Your content</h2>
+            <p>Your journal entries, habits, Story items, photos, videos and other content stay yours. You give us permission to store, process, back up and display your content only to provide, secure and operate All My Days for you, including sending it to the service providers listed on our <NuxtLink to="/subprocessors" class="underline underline-offset-2">Service providers</NuxtLink> page for those purposes. We do not sell your content, use it for advertising, or use it to train AI models.</p>
+            <p>Your journal may include information about other people. Please treat it with care, and only upload content you have the right to keep.</p>
+            <p>You can export your content or delete your account at any time from the app; see <NuxtLink to="/privacy/choices" class="underline underline-offset-2">Your privacy choices</NuxtLink>.</p>
+          </section>
+
+          <section id="acceptable-use" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Acceptable use</h2>
+            <p>Do not use All My Days to break the law, store or share content that is illegal or infringes someone else's rights, attack or overload the service, get around plan limits or security measures, or access other people's accounts or data. We may suspend or close an account that does these things, and we will tell you why unless the law or safety prevents it.</p>
+          </section>
+
+          <section id="ai-features" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Life Setup and AI suggestions</h2>
+            <p>Life Setup sends what you share to a third-party AI service only after you choose Create draft, and suggests memories and phases for you to review. Suggestions can be wrong or incomplete. Nothing is added to My Story until you select it and confirm. The <NuxtLink to="/privacy#life-setup" class="underline underline-offset-2">Privacy Policy</NuxtLink> explains what is sent and to whom.</p>
+          </section>
+
+          <section id="not-advice" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Not medical advice or a safety service</h2>
+            <p>All My Days is a personal journal and habit tracker. It does not give medical, psychological or other professional advice. Reminders and notifications depend on your device, its settings and third-party delivery services, so do not rely on them for anything safety-critical, such as medication.</p>
+          </section>
+
+          <section id="plans" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Free and Pro plans</h2>
+            <p>The Free plan includes up to 3 active habits, 8 Story items and 250 MB of media. Pro adds up to 200 active habits, 5,000 Story items and 20 GB of media. Reminders are available on both plans.</p>
+            <p>Pro is a subscription, billed monthly or yearly. The price, currency, renewal period and any tax are shown before you buy. It renews automatically at the end of each period until you cancel. You can buy Pro on the web, in the App Store or on Google Play, and you manage and cancel it where you bought it: on the web in Settings → Plan and usage, on iOS in your Apple ID subscription settings, and on Android in Google Play subscriptions. Cancelling stops the next renewal; you keep Pro until the end of the period you have paid for.</p>
+            <p>If Pro ends, your content stays. You can still view, export and delete everything, but you cannot add more than the Free limits allow. For a yearly web subscription we email you before it renews. If we change Pro's price, we will tell you in advance, and the new price applies only from your next renewal after that notice; you can cancel before then.</p>
+          </section>
+
+          <section id="refunds" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Refunds</h2>
+            <p><strong class="text-highlighted">14-day refund on your first Pro purchase.</strong> If you are not happy with Pro, ask within 14 days of your first Pro purchase and you get a full refund. On the web and on Google Play, email {{ LEGAL_COMPANY.email }} from your account's email address and we refund it to the original payment method, usually starting within 5 business days; when it reaches you depends on your bank. For App Store purchases, Apple handles refunds: request one at <a href="https://reportaproblem.apple.com" target="_blank" rel="noopener" class="underline underline-offset-2">reportaproblem.apple.com</a>, and we let Apple know we support refunds within these 14 days. A refund ends the refunded Pro period.</p>
+            <p>After those 14 days, payments for the current period are not refunded, but we will always correct a duplicate or wrong charge, and you keep any refund rights the law gives you. If you live in the European Union or the United Kingdom, you may also withdraw from a web purchase within 14 days of it; we refund it in full and without undue delay, and in any case within 14 days of your request.</p>
+            <p>Deleting your account ends any remaining Pro time and does not refund it automatically; write to us if you think a refund is due. Deleting your account does not cancel an App Store or Google Play subscription; cancel it in the store first.</p>
+          </section>
+
+          <section id="changes" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Changes to All My Days and to these terms</h2>
+            <p>We keep improving All My Days and may change or remove features. If a change takes away something important you pay for, we will tell you in advance and you may cancel; where the law requires, we will refund the unused part of your subscription. If we close the service, we will give you reasonable notice and time to export your content.</p>
+            <p>We may update these terms. For a material change we will tell you by email or in the app before it takes effect. If you do not agree, you can stop using All My Days and delete your account.</p>
+          </section>
+
+          <section id="ending" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Ending your account</h2>
+            <p>You can delete your account at any time. We may suspend or close an account for a serious or repeated breach of these terms or where the law requires it. Unless that would be unlawful or unsafe, we will tell you first and give you a chance to export your content.</p>
+          </section>
+
+          <section id="liability" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Our responsibility to you</h2>
+            <p>We provide All My Days with reasonable care and skill, but we cannot promise it will always be available or free of errors. Keep your own copies of anything you cannot afford to lose; the export is there for that. As far as the law allows, we are not responsible for losses we could not reasonably foresee, or for indirect losses, and our total responsibility to you is limited to the amount you paid us in the 12 months before the claim. None of this limits responsibility that cannot be limited by law, such as for death or personal injury caused by negligence or for fraud, or your statutory rights as a consumer.</p>
+          </section>
+
+          <section id="law" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Law and disputes</h2>
+            <p>These terms are governed by the laws of India, and the courts at Bengaluru, Karnataka have jurisdiction. If you are a consumer living elsewhere, you also keep the protection of the mandatory laws of your country and may bring a claim in your local courts. Please contact us first; most problems are quickest to fix that way.</p>
+          </section>
+
+          <section id="contact" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Contact and complaints</h2>
+            <p>Email {{ LEGAL_COMPANY.email }} for help, questions or complaints. We acknowledge complaints within 48 hours and aim to resolve them within one month.</p>
+            <p class="text-xs">{{ LEGAL_COMPANY.name }}, CIN {{ LEGAL_COMPANY.cin }}, {{ LEGAL_COMPANY.address }}. Grievance officer: {{ LEGAL_COMPANY.grievanceOfficer }}, {{ LEGAL_COMPANY.email }}.</p>
+          </section>
+        </div>
       </UCard>
       </div>
     </div>
