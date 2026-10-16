@@ -17,6 +17,7 @@ _As of 2026-10-15._
 - **Decided (owner):** all channels at launch; USD $7.99/$49.99, INR ₹299/₹1,999; no trials at launch; expiry follows the downgrade contract. Production honours verified sandbox purchases only for operator-approved accounts (review demo, owner, beta testers), flagged `providerEnvironment: 'sandbox'` and kept out of revenue, conversion and trial history.
 - **Sandbox policy:** approve or revoke with `POST /api/internal/billing/sandbox-approvals` (`{action, userId, reason}`; billing operator bearer) and list with `GET`. Revoking recomputes access immediately. Migration 0057 is not applied anywhere yet.
 - **Findings:** RevenueCat promotional grants do not unlock Pro. The v1 API keys purchases by product id, so qualify the same product bought in sandbox and production.
+- **Former K4 resolved 2026-10-16:** preview's only storage producer row (an `uncertain` single `put` from 2026-09-21) was reconciled by exact key: the media row, storage ledger, completed reservation and R2 object (895,388 bytes) all confirmed a successful upload, so only that row was deleted by `id` and `user_id`; the photo was kept. `account_storage_producers` is empty on preview, so it no longer blocks enabling deletion.
 - **Read first:** "Paddle" below means Cashfree; T0041's newer decisions override §5.
 - **Decisions needed from the human:** signed sandbox builds; disposable subscribed accounts; store setup; authorization to enable deletion gates for qualification.
 
