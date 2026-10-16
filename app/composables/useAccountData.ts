@@ -99,7 +99,7 @@ export function useAccountData() {
       exportRequestKey.value = null;
     } catch (reason: any) {
       if (operationIsCurrent(operation)) {
-        error.value = reason?.data?.message || reason?.statusMessage || 'Your export could not be requested.';
+        error.value = apiErrorMessage(reason, 'Your export could not be requested.');
       }
     } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
@@ -118,7 +118,7 @@ export function useAccountData() {
       if (!operationIsCurrent(operation)) return;
       data.value = { ...result, availableExport: result.availableExport ?? priorReady };
     } catch (reason: any) {
-      if (operationIsCurrent(operation)) error.value = reason?.statusMessage || 'Your export could not be retried.';
+      if (operationIsCurrent(operation)) error.value = apiErrorMessage(reason, 'Your export could not be retried.');
     } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
 
@@ -160,7 +160,7 @@ export function useAccountData() {
         challenge.value = { id: result.challengeId, expiresAt: result.expiresAt };
       }
     } catch (reason: any) {
-      if (operationIsCurrent(operation)) error.value = reason?.statusMessage || 'A verification email could not be sent.';
+      if (operationIsCurrent(operation)) error.value = apiErrorMessage(reason, 'A verification email could not be sent.');
     } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
 
@@ -178,7 +178,7 @@ export function useAccountData() {
       deletionProof.value = result.proof;
       return true;
     } catch (reason: any) {
-      if (operationIsCurrent(operation)) error.value = reason?.statusMessage || 'That verification code is invalid or expired.';
+      if (operationIsCurrent(operation)) error.value = apiErrorMessage(reason, 'That verification code is invalid or expired.');
       return false;
     } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
@@ -201,7 +201,7 @@ export function useAccountData() {
       deletionProof.value = result.proof;
       return true;
     } catch (reason: any) {
-      if (operationIsCurrent(operation)) error.value = reason?.statusMessage || reason?.message || 'Sign-in could not be confirmed. Try again.';
+      if (operationIsCurrent(operation)) error.value = apiErrorMessage(reason, 'Sign-in could not be confirmed. Try again.');
       return false;
     } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }
   };
@@ -248,7 +248,7 @@ export function useAccountData() {
       // A lost acceptance response is reconciled by the lifecycle gate: refresh
       // or sign-out will receive 410, while reusing the same proof is harmless.
       if (operationIsCurrent(operation)) {
-        error.value = reason?.statusMessage || 'Deletion could not be confirmed. Check your connection and try again.';
+        error.value = apiErrorMessage(reason, 'Deletion could not be confirmed. Check your connection and try again.');
       }
       return false;
     } finally { if (operationIsCurrent(operation)) activeOperation.value = null; }

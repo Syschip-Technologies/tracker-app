@@ -806,7 +806,7 @@ const removeExistingMedia = async (mediaId: string) => {
   } catch (err: any) {
     liveMedia.value = previous;
     emit('phone-media-attached', phaseId, previous);
-    toast.add({ title: 'Could not remove media', description: err?.statusMessage ?? err?.message ?? '' });
+    toast.add({ title: 'Could not remove media', description: apiErrorMessage(err, 'Please try again.') });
   }
 };
 
@@ -843,7 +843,7 @@ const reorderPhoneDraftMedia = async (ids: string[]) => {
     phoneDraftMedia.value = res.items ?? [];
   } catch (err: any) {
     phoneDraftMedia.value = previous;
-    toast.add({ title: 'Could not reorder media', description: err?.statusMessage ?? err?.message ?? '' });
+    toast.add({ title: 'Could not reorder media', description: apiErrorMessage(err, 'Please try again.') });
   }
 };
 
@@ -867,7 +867,7 @@ const reorderExistingMedia = async (ids: string[]) => {
   } catch (err: any) {
     liveMedia.value = previous;
     emit('phone-media-attached', phaseId, previous);
-    toast.add({ title: 'Could not reorder media', description: err?.statusMessage ?? err?.message ?? '' });
+    toast.add({ title: 'Could not reorder media', description: apiErrorMessage(err, 'Please try again.') });
   }
 };
 

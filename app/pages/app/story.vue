@@ -460,7 +460,7 @@ const confirmDevelopmentReset = async () => {
       color: invitationReady ? 'success' : 'warning'
     });
   } catch (error: any) {
-    developmentResetError.value = error?.statusMessage ?? error?.message ?? 'Could not reset My Story test data.';
+    developmentResetError.value = apiErrorMessage(error, 'Could not reset My Story test data.');
   } finally {
     developmentResetLoading.value = false;
   }
@@ -560,7 +560,7 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
     }
     phaseModalSubmitError.value = rolledBack
       ? 'The phase was not created because its media could not be saved. Your draft is still here—try again.'
-      : billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Could not save phase.';
+      : billingProblem?.message ?? apiErrorMessage(error, 'Could not save phase.');
   } finally {
     phaseModalSaving.value = false;
   }
@@ -672,7 +672,7 @@ const handleAttachPhaseMedia = async (
     });
     if (problem?.code !== 'quota_exceeded') toast.add({
       title: 'Could not add phase media',
-      description: problem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
+      description: problem?.message ?? apiErrorMessage(error, 'Please try again.'),
       color: 'error'
     });
     completed(false);
@@ -705,7 +705,7 @@ const handleAttachEventMedia = async (
     });
     if (problem?.code !== 'quota_exceeded') toast.add({
       title: 'Could not add memory media',
-      description: problem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
+      description: problem?.message ?? apiErrorMessage(error, 'Please try again.'),
       color: 'error'
     });
     completed(false);
@@ -895,7 +895,7 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
       title: 'Could not save memory',
       description: rolledBack
         ? 'The memory was not created because its media could not be saved. Your draft is still here—try again.'
-        : billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
+        : billingProblem?.message ?? apiErrorMessage(error, 'Please try again.'),
       color: 'error'
     });
   } finally {
@@ -933,7 +933,7 @@ const confirmStoryDelete = async (target: StoryDeleteTarget) => {
   } catch (error: any) {
     toast.add({
       title: target.kind === 'phase' ? 'Could not delete phase' : 'Could not delete memory',
-      description: error?.statusMessage ?? error?.message ?? 'Please try again.',
+      description: apiErrorMessage(error, 'Please try again.'),
       color: 'error'
     });
   } finally {

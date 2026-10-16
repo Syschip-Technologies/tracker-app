@@ -1135,7 +1135,7 @@ function discardChanges() {
       if (toast?.add) {
         toast.add({
           title: 'Save failed',
-          description: getErrorMessage(e) || String(e),
+          description: apiErrorMessage(e, 'Your changes are still here. Try again in a moment.'),
           color: 'error'
         });
       }

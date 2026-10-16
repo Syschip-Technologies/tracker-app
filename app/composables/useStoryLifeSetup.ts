@@ -43,10 +43,6 @@ function apiErrorStatus(reason: any): number | undefined {
   return reason?.statusCode ?? reason?.status ?? reason?.response?.status ?? body.statusCode;
 }
 
-function apiErrorMessage(reason: any, fallback: string): string {
-  const body = apiErrorBody(reason);
-  return body.statusMessage ?? body.message ?? reason?.statusMessage ?? reason?.message ?? fallback;
-}
 
 function isNetworkApiError(reason: any): boolean {
   if (apiErrorStatus(reason)) return false;
