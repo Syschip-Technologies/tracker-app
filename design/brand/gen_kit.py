@@ -17,6 +17,7 @@ Outputs
   web/*                                           square sources for public/ rasters (favicon 16/32/48,
                                                   apple-touch 180 on white, icon 192/512 transparent)
 """
+import math
 from io import BytesIO
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
@@ -32,6 +34,7 @@ from gen_arch import STEM_F, path_d, pieces
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / 'final'
+OUTFIT = HERE / 'fonts/Outfit-latin.woff2'  # Outfit (OFL), the app's display face, latin subset as the app bundles it
 FONT = HERE / 'fonts/VarelaRound-Regular.ttf'  # Varela Round 400 (owner, 2026-10-14)
 
 # Sky is the app primary (Tailwind blue-600) so the logo and the active Today tab match exactly.
@@ -130,9 +133,18 @@ def mark_width(h):
     return h * BOX[2] / BOX[3]
 
 
-def wordmark(text='All My Days', tracking=0.0):
-    """Outlined wordmark: (path d in font units with y down, width, cap height)."""
-    inst = TTFont(FONT)
+def load_font(font=FONT, wght=None):
+    inst = TTFont(font)
+    if wght is not None:
+        inst = instancer.instantiateVariableFont(inst, {'wght': wght})
+    inst.flavor = None
+    return inst
+
+
+def wordmark(text='All My Days', tracking=0.0, font=FONT, wght=None, trailing=False):
+    """Outlined wordmark: (path d in font units with y down, width, cap height). trailing keeps the tracking
+    after the last glyph, as CSS letter-spacing does."""
+    inst = load_font(font, wght)
     buf = BytesIO(); inst.save(buf)
     upm, cap = inst['head'].unitsPerEm, inst['OS/2'].sCapHeight
     hbf = hb.Font(hb.Face(buf.getvalue()))
@@ -144,7 +156,7 @@ def wordmark(text='All My Days', tracking=0.0):
     for info, pos in zip(b.glyph_infos, b.glyph_positions):
         glyphs[order[info.codepoint]].draw(TransformPen(pen, (1, 0, 0, -1, x + pos.x_offset, -pos.y_offset)))
         x += pos.x_advance + tracking * upm
-    return pen.getCommands(), x - tracking * upm, cap
+    return pen.getCommands(), x if trailing else x - tracking * upm, cap
 
 
 def ink_extent(text='All My Days'):
@@ -196,10 +208,9 @@ def composition(W, H, stops, lockup_h, tagline=TAGLINE):
             f'<path fill="{INK}" transform="translate({(W - tw * ts) / 2:.2f} {y0 + lockup_h + gap + tcap:.2f}) scale({ts:.5f})" d="{d}"/>')
 
 
-# Launch splash (owner, 2026-10-14): the system splash cannot show text or motion, so it previews the in-app
-# AuthSplash instead: its 96px tile at the centre of the screen, on AuthSplash's gradient colour at that point
-# (the centre of any box sits halfway along a linear gradient: blue-950 → blue-700 at 50/54, oklab). AuthSplash
-# keeps the tile there without animating it, and the name, tagline and loading dots appear below.
+# Launch splash. Android's system splash cannot show text, so it shows only the 96px tile at the centre of the screen
+# (splash_body) on the AuthSplash gradient's centre colour (blue-950 → blue-700 at 50/54, oklab); AuthSplash then
+# animates in there. iOS draws the whole AuthSplash group instead (splash_group, below), so its hand-off is static.
 SPLASH_BG = '#1445DA'
 # Mark height in every square/squircle tile (owner, 2026-10-15: bigger, less edge padding than 60%/72%).
 TILE_MARK = 0.76
@@ -213,6 +224,98 @@ def rounded_square(size, side, r):
     arc = f'A{r:g} {r:g} 0 0 1'
     return (f'M{a + r:g} {a:g} H{b - r:g} {arc} {b:g} {a + r:g} V{b - r:g} {arc} {b - r:g} {b:g} '
             f'H{a + r:g} {arc} {a:g} {b - r:g} V{a + r:g} {arc} {a + r:g} {a:g}Z')
+
+
+# Splash group (owner, 2026-10-16): tile, name and tagline as one group centred on the screen, SPLASH_LIFT above
+# the geometric centre, in CSS px = iOS pt. AuthSplash.vue lays out the same group (it masks the wordmark and
+# tagline SVGs written here), and the iOS launch screen draws splash-launch, so the hand-off does not move.
+SPLASH_NAME_GAP, SPLASH_NAME_H = 32, 30.4      # tile to name; AuthSplash h-[1.9rem]
+SPLASH_TAG_GAP, SPLASH_TAG_SIZE, SPLASH_TAG_LINE, SPLASH_TAG_TRACK = 14, 14, 22.4, 0.035  # 14px / 1.6 / 0.035em
+SPLASH_TAG_LINES = ('Keep your days.', 'See your story.')
+SPLASH_TAG_ALPHA = 0.75
+SPLASH_LIFT = 16
+# The AuthSplash ground: linear-gradient(152deg, blue-950 0%, blue-700 54%, teal-600 118%) in oklab (CSS default
+# for oklch stops), with its two breathing orbs (white 9%; the second starts mid-breath at 108%, full opacity).
+SPLASH_GRADIENT = (((0.282, 0.091, 267.935), 0), ((0.488, 0.243, 264.376), 0.54), ((0.60, 0.118, 184.704), 1.18))
+SPLASH_ANGLE = 152
+
+
+def tagline():
+    """(svg body, width, height) of the two-line splash tagline, laid out as CSS centres it."""
+    inst = load_font(OUTFIT, 400)
+    upm, asc, desc = inst['head'].unitsPerEm, inst['hhea'].ascent, -inst['hhea'].descent
+    ts = SPLASH_TAG_SIZE / upm
+    lines = [wordmark(t, SPLASH_TAG_TRACK, OUTFIT, 400, trailing=True) for t in SPLASH_TAG_LINES]
+    width = max(w for _, w, _ in lines) * ts
+    half_leading = (SPLASH_TAG_LINE - (asc + desc) * ts) / 2
+    body = ''.join(
+        f'<path transform="translate({(width - w * ts) / 2:.3f} {i * SPLASH_TAG_LINE + half_leading + asc * ts:.3f}) scale({ts:.6f})" d="{d}"/>'
+        for i, (d, w, _) in enumerate(lines))
+    return body, width, SPLASH_TAG_LINE * len(lines)
+
+
+def splash_group(margin=40):
+    """(body, width, height) of the launch-screen group: centred in the canvas SPLASH_LIFT above its middle."""
+    d, w, _ = wordmark()
+    top, bottom = ink_extent()
+    ns = SPLASH_NAME_H / (bottom - top)
+    tag, tw, th = tagline()
+    group_h = SPLASH_TILE + SPLASH_NAME_GAP + SPLASH_NAME_H + SPLASH_TAG_GAP + th
+    width = 2 * math.ceil((max(w * ns, tw, SPLASH_TILE) + 2 * margin) / 2)
+    height = math.ceil(group_h + 2 * margin + 2 * SPLASH_LIFT)
+    y = (height - group_h) / 2 - SPLASH_LIFT
+    tx = (width - SPLASH_TILE) / 2
+    defs, fill = sky_fill()
+    inset, r = 8, SPLASH_RADIUS - 8  # box-shadow: 0 12px 24px -8px rgb(15 23 42 / 0.45)
+    shadow = (f'<filter id="tile-shadow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="12"/></filter>'
+              f'<rect x="{tx + inset:.3f}" y="{y + 12 + inset:.3f}" width="{SPLASH_TILE - 2 * inset}" height="{SPLASH_TILE - 2 * inset}" '
+              f'rx="{r:g}" fill="rgb(15,23,42)" fill-opacity="0.45" filter="url(#tile-shadow)"/>')
+    mark = place(colour_body(), *optical_centred(SPLASH_TILE, SPLASH_MARK))
+    tile_svg = (f'<g transform="translate({tx:.3f} {y:.3f})"><rect width="{SPLASH_TILE}" height="{SPLASH_TILE}" '
+                f'rx="{SPLASH_RADIUS:g}" fill="{fill}"/>{mark}</g>')
+    ny = y + SPLASH_TILE + SPLASH_NAME_GAP
+    name = f'<path fill="{PAPER}" transform="translate({(width - w * ns) / 2:.3f} {ny - top * ns:.3f}) scale({ns:.6f})" d="{d}"/>'
+    gy = ny + SPLASH_NAME_H + SPLASH_TAG_GAP
+    tag_svg = f'<g fill="{PAPER}" fill-opacity="{SPLASH_TAG_ALPHA}" transform="translate({(width - tw) / 2:.3f} {gy:.3f})">{tag}</g>'
+    return defs + shadow + tile_svg + name + tag_svg, width, height
+
+
+def oklch_hex(l, c, h):
+    a, b = c * math.cos(math.radians(h)), c * math.sin(math.radians(h))
+    return oklab_hex(l, a, b)
+
+
+def oklab_hex(l, a, b):
+    l_, m_, s_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3, (l - 0.1055613458 * a - 0.0638541728 * b) ** 3, \
+        (l - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    rgb = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+           -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+           -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
+    enc = [12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055 for v in rgb]
+    return '#' + ''.join(f'{round(min(1, max(0, v)) * 255):02X}' for v in enc)
+
+
+def splash_ground(W=390, H=844, samples=24):
+    """The AuthSplash gradient on a W x H screen (CSS angle geometry, oklab interpolation sampled into stops)."""
+    labs = []
+    for (l, c, h), o in SPLASH_GRADIENT:
+        labs.append(((l, c * math.cos(math.radians(h)), c * math.sin(math.radians(h))), o))
+
+    def at(t):
+        for (p, po), (q, qo) in zip(labs, labs[1:]):
+            if t <= qo:
+                k = (t - po) / (qo - po)
+                return oklab_hex(*(pv + (qv - pv) * k for pv, qv in zip(p, q)))
+        return oklab_hex(*labs[-1][0])
+
+    rad = math.radians(SPLASH_ANGLE)
+    dx, dy = math.sin(rad), -math.cos(rad)
+    length = abs(W * dx) + abs(H * dy)
+    x1, y1 = W / 2 - dx * length / 2, H / 2 - dy * length / 2
+    stops = ''.join(f'<stop offset="{i / samples:.4f}" stop-color="{at(i / samples)}"/>' for i in range(samples + 1))
+    return (f'<defs><linearGradient id="ground" gradientUnits="userSpaceOnUse" x1="{x1:.2f}" y1="{y1:.2f}" '
+            f'x2="{x1 + dx * length:.2f}" y2="{y1 + dy * length:.2f}">{stops}</linearGradient></defs>'
+            f'<rect width="{W}" height="{H}" fill="url(#ground)"/>')
 
 
 def splash_body():
@@ -262,6 +365,14 @@ def main():
     write('android-monochrome', tile(None, mono_body(fill='#000'), 108, ADAPTIVE_MARK, circle_centred), (0, 0, 108, 108), 'Android adaptive monochrome', 432)
     write('notification', tile(None, mono_body(SMALL, '#fff'), 24, 0.84, centred), (0, 0, 24, 24), 'Android notification icon', 96)
     write('splash', splash_body(), (0, 0, 288, 288), 'Splash icon', 288)
+    body, gw, gh = splash_group()
+    write('splash-launch', body, (0, 0, gw, gh), 'iOS launch screen group', None)
+    write('splash-ground', splash_ground(), (0, 0, 390, 844), 'iOS launch screen ground', None)
+    # The orb is drawn opaque; the launch screen sets each copy's opacity (AuthSplash: white 9%, blur 1px).
+    write('splash-orb', '<filter id="orb-blur"><feGaussianBlur stdDeviation="0.5"/></filter>'
+          '<circle cx="145" cy="145" r="145" fill="#fff" filter="url(#orb-blur)"/>', (0, 0, 290, 290), 'Splash orb', None)
+    tag, tw, th = tagline()
+    write('tagline', f'<g fill="{PAPER}">{tag}</g>', (0, 0, tw, th), 'Keep your days. See your story.', None)
     # Email-proportioned lockups (gap 42%, cap 46%) for exports; the sent emails use the mark image plus
     # live text instead (server/utils/email/templates.ts), because Gmail recolours text but not images.
     for dark in (False, True):

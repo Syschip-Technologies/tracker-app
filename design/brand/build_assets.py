@@ -12,14 +12,14 @@ Input (design/brand/final/)         Output
   web/favicon-32                    public/favicon-32x32.png
   web/apple-touch-icon              public/apple-touch-icon.png (180, opaque white)
   web/icon                          public/icon-192.png, icon-512.png (transparent; story-card export uses 192)
-  mark, mark-small, lockup-horizontal, wordmark
+  mark, mark-small, lockup-horizontal, wordmark, tagline
                                     public/brand/*.svg (copies; the wordmark is used as a CSS mask)
   web/favicon-32                    public/brand/mark-small-96.png (small cut; the 18px story-card export credit)
   og-image                          public/brand/og-v1.png (1200x630, opaque)
   mark                              public/email/mark-v1-2x.png (57x80, 2x of 28.5x40; the email header pairs it with live
                                     text, so dark-mode clients recolour the name; no "@": the host redirects it)
   icon-ios(-dark, -tinted)          ios AppIcon.appiconset AppIcon-1024(-dark, -tinted).png (opaque) + Contents.json
-  splash                            ios Splash.imageset splash@1x/2x/3x.png (288pt, transparent) + Contents.json
+  splash-launch, -ground, -orb      ios Splash, SplashGround, SplashOrb imagesets (launch screen group, ground, orb)
   (geometry) android-foreground     android drawable/ic_launcher_foreground.xml (108dp vector)
   (geometry) android-monochrome     android drawable/ic_launcher_monochrome.xml (themed icon layer)
   (geometry) notification           android drawable/ic_stat_notify.xml (24dp, white)
@@ -112,7 +112,7 @@ def web():
     for size in (192, 512):
         save(render('web/icon', size), PUBLIC / f'icon-{size}.png')
     (PUBLIC / 'brand').mkdir(exist_ok=True)
-    for name in ('mark', 'mark-small', 'lockup-horizontal', 'wordmark'):
+    for name in ('mark', 'mark-small', 'lockup-horizontal', 'wordmark', 'tagline'):
         shutil.copyfile(FINAL / f'{name}.svg', PUBLIC / f'brand/{name}.svg')
     save(render('web/favicon-32', 96), PUBLIC / 'brand/mark-small-96.png')
     save(render('og-image', 1200, 630), PUBLIC / 'brand/og-v1.png', opaque=True)
@@ -130,12 +130,20 @@ def ios():
             entry = {'appearances': [{'appearance': 'luminosity', 'value': appearance}], **entry}
         images.append(entry)
     write_json(icons / 'Contents.json', {'images': images, 'info': {'author': 'xcode', 'version': 1}})
-    splash = IOS / 'Splash.imageset'
-    for scale in (1, 2, 3):
-        save(render('splash', 288 * scale), splash / f'splash@{scale}x.png')
-    write_json(splash / 'Contents.json', {
-        'images': [{'filename': f'splash@{n}x.png', 'idiom': 'universal', 'scale': f'{n}x'} for n in (1, 2, 3)],
-        'info': {'author': 'xcode', 'version': 1}})
+    # Launch screen (LaunchScreen.storyboard): ground stretched to the screen, two orbs pinned to the corners as
+    # AuthSplash places them, and the centred tile + name + tagline group.
+    for asset, master, scales in (('Splash', 'splash-launch', (1, 2, 3)), ('SplashGround', 'splash-ground', (3,)),
+                                  ('SplashOrb', 'splash-orb', (2, 3))):
+        folder = IOS / f'{asset}.imageset'
+        shutil.rmtree(folder, ignore_errors=True)
+        svg = (FINAL / f'{master}.svg').read_text()
+        w, h = (float(v) for v in svg.split('viewBox="', 1)[1].split('"', 1)[0].split()[2:])
+        for scale in scales:
+            save(render(master, round(w * scale), round(h * scale)), folder / f'{asset.lower()}@{scale}x.png',
+                 opaque=master == 'splash-ground')
+        write_json(folder / 'Contents.json', {
+            'images': [{'filename': f'{asset.lower()}@{n}x.png', 'idiom': 'universal', 'scale': f'{n}x'} for n in scales],
+            'info': {'author': 'xcode', 'version': 1}})
 
 
 def android():
