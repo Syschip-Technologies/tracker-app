@@ -359,8 +359,24 @@ function discard() {
   close()
 }
 
+// Names are unique per account (archived habits included, server assertHabitTitleAvailable), so a taken name is
+// shown on the name field as it is typed. Hidden while saving: the optimistic create carries the same name.
+const titleConflict = computed(() => {
+  const name = title.value.trim().toLocaleLowerCase()
+  if (!name || saving.value) return null
+  const selfId = isEditMode.value ? targetHabit.value?.id : null
+  return (habitsApi.items.value || []).find(habit => habit.id !== selfId && habit.title.trim().toLocaleLowerCase() === name) ?? null
+})
+const takenTitleMessage = (name: string, archived: boolean) => archived
+  ? `An archived habit is already called “${name}”. Restore it from Manage habits, or choose another name.`
+  : `You already have a habit called “${name}”. Choose another name.`
+const titleConflictMessage = computed(() => titleConflict.value
+  ? takenTitleMessage(titleConflict.value.title.trim(), Boolean(titleConflict.value.archivedAt))
+  : null)
+
 function stepValidationError(stepNumber: number) {
   if (stepNumber === 1 && !title.value.trim()) return 'Give this habit a name.'
+  if (stepNumber === 1 && titleConflictMessage.value) return titleConflictMessage.value
   if (stepNumber === 3 && trackingMode.value === 'boolean' && (![booleanCount.value, booleanInterval.value].every(Number.isFinite) || booleanCount.value < 1 || booleanInterval.value < 1)) return 'Use whole numbers of 1 or more for the goal and schedule.'
   if (stepNumber === 3 && trackingMode.value === 'measured' && (!Number.isFinite(cadenceInterval.value) || cadenceInterval.value < 1)) return 'Choose a schedule of 1 or more.'
   if (stepNumber === 3 && trackingMode.value === 'measured' && measurementCategory.value === 'count' && (!countLabelSingular.value.trim() || !countLabelPlural.value.trim())) return 'Add both the singular and plural names for what you count.'
@@ -559,15 +575,24 @@ async function saveHabit() {
       error.value = billingProblem.message
       return
     }
-    const message = cause instanceof Error ? cause.message : String(cause ?? '')
-    if (/already exists|duplicate/i.test(message)) {
+    // The reason is in the response body: over HTTP/2 the error's own message carries no status text.
+    const failure = cause as { status?: number, statusCode?: number, data?: { statusMessage?: string, message?: string, data?: { code?: string, archived?: boolean } } } | null
+    const status = Number(failure?.status ?? failure?.statusCode ?? 0)
+    const reason = failure?.data?.statusMessage || failure?.data?.message || ''
+    const message = `${cause instanceof Error ? cause.message : String(cause ?? '')} ${reason}`
+    const action = isEditMode.value ? 'update' : 'create'
+    if (failure?.data?.data?.code === 'habit_title_taken' || /already exists|duplicate/i.test(message)) {
       step.value = 1
-      error.value = 'A habit with this name already exists.'
+      error.value = takenTitleMessage(title.value.trim(), Boolean(failure?.data?.data?.archived))
     } else if (/start date.*first entry|start date.*existing entr/i.test(message)) {
       step.value = 4
       error.value = 'The start date must be on or before this habit\'s first entry.'
+    } else if (!status) {
+      error.value = `Could not reach the server to ${action} this habit. Check your connection and try again; your changes are still here.`
+    } else if (status < 500 && reason) {
+      error.value = `Could not ${action} this habit: ${reason}. Your changes are still here.`
     } else {
-      error.value = `Could not ${isEditMode.value ? 'update' : 'create'} this habit. Your changes are still here.`
+      error.value = `Could not ${action} this habit because of a server problem. Try again in a moment; your changes are still here.`
     }
   } finally {
     saving.value = false
@@ -622,7 +647,7 @@ async function saveHabit() {
       <section v-if="step === 1" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><h2>Name your habit</h2><p>Give a short name, for reference.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-form-card">
-          <UFormField label="Habit name" required :error="error ?? undefined">
+          <UFormField label="Habit name" required :error="error ?? titleConflictMessage ?? undefined">
             <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
           </UFormField>
           <UFormField label="Description">
