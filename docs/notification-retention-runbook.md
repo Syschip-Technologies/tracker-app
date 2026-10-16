@@ -51,9 +51,11 @@ Rich media remains disabled by default. Text push does not require media config:
 2. iOS embeds `NotificationService.appex` without adding another Firebase provider.
    Set project-wide `REMINDER_PREVIEW_ORIGIN` to that exact backend origin for both
    app and extension; sign both targets with the same team/provisioning setup.
-   `REMINDER_MEDIA_VERSION=0` is the safe default. Android uses the installed FCM
-   image renderer; `-PreminderMediaQualified=true` opts a qualified binary into
-   capability 1. Its normal default is 0. OTA cannot grant either capability.
+   Both binaries declare capability 1 by default since on-device qualification
+   (Android 2026-10-06, iOS 2026-10-16); `REMINDER_MEDIA_VERSION=0` (iOS) or
+   `-PreminderMediaQualified=false` (Android) builds a text-only binary. Android uses
+   the installed FCM image renderer. OTA cannot grant either capability; the server
+   flag `NUXT_REMINDERS_RICH_MEDIA_ENABLED` decides whether photos are sent.
 3. Qualify synthetic accounts on signed iOS/Android binaries: background/terminated
    image notification; correct cold-start/signed-out tap; text fallback on image
    failure; preview Off; consent revocation and account switch. For controlled
