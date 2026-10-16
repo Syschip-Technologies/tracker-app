@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { buildEnvironment, checkConfigs, checkMigrationHistory, evidenceFile, git, readConfig, reviewNames, servedRevision, sourceFingerprint, validateEvidence } from './lib/release.mjs';
+import { buildEnvironment, checkConfigs, checkLiveIdentity, checkMigrationHistory, evidenceFile, git, readConfig, reviewNames, servedPublicConfig, servedRevision, sourceFingerprint, supabaseProjectRef, validateEvidence } from './lib/release.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
@@ -64,6 +64,22 @@ async function attestPreview() {
   writeFileSync(evidenceFile, `${JSON.stringify(record, null, 2)}\n`);
   console.log(`Preview version ${before} serves ${revision.slice(0, 12)}, matching this candidate.`);
 }
+/** Live configuration of one environment: Worker secret names for what it enables, and the identity its
+ * deployed page serves. Prints names and the public project ref only. */
+async function liveConfig(environment) {
+  const config = configs()[environment];
+  const configFile = environment === 'production' ? 'wrangler.jsonc' : 'wrangler.staging.jsonc';
+  const listed = spawnSync('pnpm', ['exec', 'wrangler', 'secret', 'list', '--config', configFile, '--format', 'json'], { encoding: 'utf8' });
+  if (listed.status !== 0) throw new Error(`Could not list ${environment} Worker secrets (wrangler secret list).`);
+  const secretNames = JSON.parse(listed.stdout.slice(listed.stdout.indexOf('['))).map(secret => secret.name);
+  const origin = config.vars.NUXT_PUBLIC_WEB_ORIGIN;
+  const response = await fetch(`${origin}/login?release-config=${Date.now()}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(20_000) });
+  const served = servedPublicConfig(response.ok ? await response.text() : '');
+  const problems = checkLiveIdentity(environment, config.vars, served, secretNames);
+  console.log(`${environment}: ${secretNames.length} Worker secrets; serves app env ${served.appEnv ?? 'unknown'}, Supabase project ${supabaseProjectRef(served.supabaseUrl) ?? 'unknown'}.`);
+  if (problems.length) throw new Error(`${environment} live configuration:\n- ${problems.join('\n- ')}`);
+  console.log(`${environment} live configuration passed. Dashboard-only settings still follow docs/releasing.md One-Time Setup.`);
+}
 function build(environment) {
   if (!['production', 'preview'].includes(environment)) throw new Error('Choose production or preview.');
   const config = configs()[environment];
@@ -96,8 +112,11 @@ try {
   } else if (command === 'verify') {
     if (args.length) throw new Error('verify takes no arguments.');
     verify();
+  } else if (command === 'config' && args[0] === '--live') {
+    if (args.length !== 2 || !['production', 'preview'].includes(args[1])) throw new Error('Usage: pnpm release:config --live <production|preview>');
+    await liveConfig(args[1]);
   } else if (command === 'config') {
-    if (args.length) throw new Error('config takes no arguments.');
+    if (args.length) throw new Error('config takes no arguments (or --live <production|preview>).');
     configs();
     console.log('Deployment configuration boundaries passed. Live secrets, bindings, plans and provider controls still need operational qualification.');
   } else if (command === 'check') {
@@ -122,7 +141,7 @@ try {
     build(environment);
     if (command === 'deploy') run('pnpm', ['exec', 'wrangler', 'deploy', '--config', environment === 'production' ? 'wrangler.jsonc' : 'wrangler.staging.jsonc']);
   } else {
-    console.log('Usage: node scripts/release.mjs prepare [android|ios|android,ios] | attest-preview | config | check | verify | build <production|preview> | deploy <production|preview>');
+    console.log('Usage: node scripts/release.mjs prepare [android|ios|android,ios] | attest-preview | config [--live <production|preview>] | check | verify | build <production|preview> | deploy <production|preview>');
     if (command && !['-h', '--help'].includes(command)) process.exitCode = 2;
   }
 } catch (error) { console.error(`Release blocked: ${error.message}`); process.exitCode = 1; }

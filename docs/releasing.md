@@ -17,6 +17,7 @@ ticket requirements are not evidence that the tooling or live settings satisfy t
 | Feature PR to dev | `pnpm -s gate --dev` plus the ticket's focused tests |
 | Build-sensitive feature | The preview Cloudflare build is the web build check (confirm the commit's result); add the affected native build |
 | Static production configuration | `pnpm release:config` |
+| Live secret names and served identity | `pnpm release:config --live <production\|preview>` |
 | Full automatic release checks | `pnpm release:check` |
 | Pending qualification record | `pnpm release:prepare` (optionally `android`, `ios`, or `android,ios`) |
 | Evidence matches candidate/base | `pnpm release:verify` |
@@ -34,12 +35,12 @@ identified in review, including tests not included in these critical suites.
 ## One-Time Setup
 
 1. Install/authenticate GitHub CLI: `gh auth login --hostname github.com --git-protocol ssh`.
-   Use the existing SSH Git transport. No GitHub agent plugin is required.
 2. Land these workflow files on dev and open a release PR so GitHub sees the check
    names. Configure main's protection using `release/main-protection.json`:
    `gh api --method PUT repos/rohitsathish/tracker-app/branches/main/protection --input release/main-protection.json`.
    This requires repository administration permission and a GitHub plan supporting
-   branch protection for this repository. Confirm the returned required checks,
+   branch protection for this repository (the current plan returns 403; deferred
+   to K20 in `tickets/README.md`). Confirm the returned required checks,
    strict/up-to-date setting and enforced administrator policy; do not assume a
    local JSON file protects the remote branch. Keep merge commits enabled for
    release PRs; do not squash/rebase them, because source ancestry is verified.
@@ -47,21 +48,17 @@ identified in review, including tests not included in these critical suites.
    Builds if configured: production branch `main`, preview branch `dev`, build
    commands `pnpm build:production` / `pnpm build:preview`, deploy commands
    `pnpm exec wrangler deploy --config wrangler.jsonc` / `wrangler.staging.jsonc`.
-   Use frozen pnpm installs. Do not add a competing GitHub deploy workflow.
-   If Git-connected deploys are disabled, the agent uses the manual deploy commands
-   after merging. Never run both for the same release.
+   Use frozen pnpm installs and no competing GitHub deploy workflow. If Git-connected
+   deploys are disabled, deploy manually after merging; never both for one release.
 4. Configure provider settings/secrets using
    [production-security-operations.md](./production-security-operations.md).
-   Public build-time settings must be present in the correct build environment;
-   server credentials belong in Worker secrets. Do not load local `.env` for a
-   release build. The wrappers use an empty dotenv file, reviewed Wrangler vars,
-   an environment allowlist and the committed revision for release identification.
-   Public inputs not owned by Wrangler vars (the Supabase URL/key and any
-   `NUXT_PUBLIC_*` set in the build settings; see `isBuildSuppliedInput` in
+   Server credentials belong in Worker secrets; release builds never load local `.env`
+   (empty dotenv, reviewed Wrangler vars, an environment allowlist, the committed
+   revision). Public inputs not in Wrangler vars (`isBuildSuppliedInput` in
    `scripts/lib/release.mjs`) are accepted only when `RELEASE_BUILD_ENVIRONMENT`
-   equals the build target (`production` or `preview`); set it per Workers Builds
-   environment.
-5. Before first public launch, finish the full security/privacy audit, a full-history
+   equals the build target; set it per Workers Builds environment.
+5. Bring up production once (T0035 A2/A4); see Production Bring-up below.
+6. Before first public launch, finish the full security/privacy audit, a full-history
    secret scan, preview journeys/capacity check, provider controls, and recovery
    rehearsal below. Store the baseline evidence privately and reference it in reviews.
 
@@ -116,7 +113,7 @@ identified in review, including tests not included in these critical suites.
 | Review | Evidence required |
 | --- | --- |
 | Security | `pnpm release:check` (security umbrella, media and Cloudflare suites, dependency audit); a Codex Security diff review against `main` (the full standard workflow for the first public release); telemetry canaries only when capture changed |
-| Operations | `pnpm release:config`, plus live secrets and bindings for both environments per Production Configuration below; a migration plan with a backup bookmark, schema applied before the Worker; rollback version |
+| Operations | `pnpm release:config` and `pnpm release:config --live` for both environments; a migration plan with a backup bookmark, schema applied before the Worker; rollback version |
 | Preview | On the attested preview: sign in and reopen; journal and habit write and reload; My Story; media upload, read and delete; second-account isolation; export and deletion where enabled; sign out; the changed failure path; production-off behavior |
 | Performance | k6 rerun only when queries, limits or jobs changed; otherwise reference the baseline below |
 | Android/iOS, billing | Only when their scope changed: signed candidate on a real device per T0046's checklist; billing per T0034 |
@@ -139,6 +136,26 @@ For web, check login/Home on a representative mobile viewport and desktop, inclu
 one populated history; no blocking console/runtime errors or obvious long tasks,
 runaway requests, overflow or large asset regression. Record a lab baseline for LCP
 and layout shifts; investigate clear regressions without installing another vendor.
+
+## Production Bring-up
+
+Once, before the first release; record outcomes in T0035, never values.
+`release:config --live production` covers steps 2 and 4; the rest are manual.
+
+1. **Supabase** (new Free project): Site URL `https://allmydays.co`; preview's redirect allowlist with
+   the production origin (`/confirm`, `/update-password`, `allmydays://auth/callback`), each flow
+   verified before trimming; leaked-password and bot protection; email rate limit (K17); dashboard
+   MFA; auth email per [email-operations.md](./email-operations.md) with SPF/DKIM/DMARC passing.
+2. **Identity:** `SUPABASE_URL` in `wrangler.jsonc` vars, the publishable key as the
+   `SUPABASE_KEY` build variable, plus production's Sentry DSN, FCM and RevenueCat vars.
+3. **Providers:** the new `<ref>.supabase.co/auth/v1/callback` on the Google OAuth client and Apple
+   Services ID ([mobile-capacitor.md](./mobile-capacitor.md)); Google brand verification; the ref in
+   the `SUPABASE_PROJECT_REFS` GitHub secret.
+4. **Resources and secrets:** fresh D1 (location per T0035 A2), R2 and KV, then
+   `pnpm db:migrate production --apply --confirm-production`; every secret `--live` lists, newly
+   generated, with the service-role key from the same project. Keep old resources until launch is verified.
+5. **Checks:** a preview access token gets 401 from a production API; keep-alive and T0037 auth
+   backup enabled; Workers Paid; Workers Builds per One-Time Setup step 3; Sentry alerts reach an operator.
 
 ## Production Configuration and Recovery
 
@@ -169,9 +186,9 @@ never run it (or a reset) against preview or production. Use the explicit runner
 
 Ledger names are permanent: never reuse a recorded name. Preview's only orphan
 entry is `0027_story_record_revisions` (historical name of `0033`). Two files share
-each of the numbers `0045` and `0046` (dev and T0031 lines); order is by full filename.
-Production's first-launch database decision is tracked in tickets/README.md (Keep in mind). Rehearse any production plan on a
-preview-identical copy first, and apply schema before deploying the Worker that needs it.
+each of the numbers `0045` and `0046`; order is by full filename. The runner reads each
+environment's database from its Wrangler `DB` binding. Rehearse production plans on a
+preview-identical copy and apply schema before the Worker that needs it.
 
 Local `pnpm dev` slots read/write the shared preview database. Do not run
 migrations from slot branches against preview; migrate preview only from dev.

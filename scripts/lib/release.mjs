@@ -76,13 +76,84 @@ export function checkConfigs(prod, preview) {
   for (const name of ['NUXT_BILLING_ENABLED', 'NUXT_BILLING_WEB_ENABLED', 'NUXT_BILLING_APPLE_ENABLED',
     'NUXT_BILLING_GOOGLE_ENABLED', 'NUXT_REMINDERS_ENABLED', 'NUXT_STORY_LIFE_SETUP_ENABLED',
     'NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED', 'NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED',
-    'NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED', 'NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED', 'NUXT_PUBLIC_ANALYTICS_ENABLED', 'NUXT_EMAIL_ENABLED']) {
+    'NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED', 'NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED', 'NUXT_PUBLIC_ANALYTICS_ENABLED', 'NUXT_EMAIL_ENABLED',
+    'NUXT_PUBLIC_AUTH_APPLE_ENABLED', 'NUXT_REMINDERS_RICH_MEDIA_ENABLED']) {
     if (!['true', 'false'].includes(prod.vars[name])) fail(`production ${name} must be explicit`);
   }
   if (prod.vars.NUXT_STORY_LIFE_SETUP_ENABLED === 'true' && prod.vars.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED !== 'true') fail('Life Setup needs provider attestation');
   if (prod.vars.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true' && prod.vars.NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED !== 'true') fail('export UI requires export admission');
   if (['NUXT_BILLING_WEB_ENABLED', 'NUXT_BILLING_APPLE_ENABLED', 'NUXT_BILLING_GOOGLE_ENABLED']
     .some(key => prod.vars[key] === 'true') && prod.vars.NUXT_BILLING_ENABLED !== 'true') fail('payment providers require billing enabled');
+  for (const [env, config] of [['production', prod], ['preview', preview]]) {
+    // The project is repository-owned; its publishable key stays a build input (a committed JWT trips the secret scan).
+    if ('SUPABASE_URL' in config.vars && !supabaseProjectRef(config.vars.SUPABASE_URL)) fail(`${env} SUPABASE_URL must be https://<ref>.supabase.co`);
+    if ('SUPABASE_KEY' in config.vars) fail(`${env} SUPABASE_KEY belongs in the build settings, not Wrangler vars`);
+    for (const [flag, names] of featureVars) {
+      const missing = config.vars[flag] === 'true' ? names.filter(name => !config.vars[name]) : [];
+      if (missing.length) fail(`${env} ${flag} needs vars ${missing.join(', ')}`);
+    }
+  }
+  if (prod.vars.SUPABASE_URL && prod.vars.SUPABASE_URL === preview.vars.SUPABASE_URL) fail('production and preview share a Supabase project');
+}
+
+// Public, non-secret settings an enabled feature cannot run without.
+const featureVars = [
+  ['NUXT_REMINDERS_ENABLED', ['FCM_PROJECT_ID', 'FCM_CLIENT_EMAIL']],
+  ['NUXT_BILLING_ENABLED', ['REVENUECAT_PROJECT_ID']],
+  ['NUXT_BILLING_WEB_ENABLED', ['REVENUECAT_EXTERNAL_APP_ID']],
+  ['NUXT_PUBLIC_AUTH_APPLE_ENABLED', ['APPLE_TEAM_ID']],
+];
+
+export const supabaseProjectRef = url => /^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(url || '')?.[1] ?? null;
+
+/** Worker secret names each environment needs for what its vars enable. Owners: the readers named per line. */
+export function requiredWorkerSecrets(environment, vars) {
+  const on = name => vars[name] === 'true';
+  const names = [
+    'MEDIA_UPLOAD_SESSION_SECRET', // phone/QR upload capabilities (mediaUploadSession)
+    'MEDIA_ACCESS_SIGNING_SECRET', // native photo/video URLs (mediaAccess.ts)
+    ...(on('NUXT_EMAIL_ENABLED') ? ['SUPABASE_SEND_EMAIL_AUTH_HOOK_SECRET'] : []),
+    ...(on('NUXT_PUBLIC_AUTH_APPLE_ENABLED') ? ['APPLE_SIGN_IN_KEY_ID', 'APPLE_SIGN_IN_PRIVATE_KEY', 'APPLE_CREDENTIAL_ENCRYPTION_KEY'] : []),
+    ...(on('NUXT_REMINDERS_ENABLED') ? ['FCM_PRIVATE_KEY'] : []),
+    ...(on('NUXT_REMINDERS_ENABLED') && on('NUXT_REMINDERS_RICH_MEDIA_ENABLED') ? ['REMINDER_MEDIA_SIGNING_SECRET'] : []),
+    ...(on('NUXT_STORY_LIFE_SETUP_ENABLED') ? ['NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY'] : []),
+    ...(on('NUXT_BILLING_ENABLED') ? ['BILLING_OPERATIONS_SECRET', 'REVENUECAT_SECRET_KEY'] : []),
+    // Store purchases arrive through revenuecat.post.ts: bearer always, signature too on production.
+    ...(on('NUXT_BILLING_APPLE_ENABLED') || on('NUXT_BILLING_GOOGLE_ENABLED') ? ['REVENUECAT_WEBHOOK_AUTH_SECRET',
+      ...(environment === 'production' ? ['REVENUECAT_WEBHOOK_SECRET'] : [])] : []),
+    ...(on('NUXT_BILLING_WEB_ENABLED') ? ['CASHFREE_CLIENT_ID', 'CASHFREE_CLIENT_SECRET', 'REVENUECAT_EXTERNAL_SECRET_API_KEY'] : []),
+    // Operator diagnostics/retry for both; deletion also needs the admin key and proof binding (accountDeletionSecurity.ts).
+    ...(on('NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED') || on('NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED') ? ['ACCOUNT_DATA_OPERATIONS_SECRET'] : []),
+    ...(on('NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED') ? ['SUPABASE_SERVICE_ROLE_KEY', 'ACCOUNT_DELETION_HMAC_SECRET'] : []),
+  ];
+  return [...new Set(names)].sort();
+}
+
+/** Public identity a deployed page reports in `window.__NUXT__.config`. Read with patterns, never evaluated. */
+export function servedPublicConfig(html) {
+  const config = /window\.__NUXT__\.config=(\{.*?)<\/script>/s.exec(html)?.[1] ?? '';
+  const field = pattern => pattern.exec(config)?.[1] ?? null;
+  return {
+    appEnv: field(/\bappEnv:"([^"]*)"/), webOrigin: field(/\bwebOrigin:"([^"]*)"/),
+    sentryDsn: field(/\bsentry:\{dsn:"([^"]*)"/), supabaseUrl: field(/\bsupabase:\{url:"([^"]*)"/), supabaseKey: field(/\bsupabase:\{url:"[^"]*",key:"([^"]*)"/),
+  };
+}
+
+/** Problems with a deployed environment's identity (names only, never values). */
+export function checkLiveIdentity(environment, vars, served, secretNames) {
+  const problems = [];
+  const missing = requiredWorkerSecrets(environment, vars).filter(name => !secretNames.includes(name));
+  if (missing.length) problems.push(`missing Worker secrets: ${missing.join(', ')}`);
+  if (!vars.SUPABASE_URL) problems.push('SUPABASE_URL is not declared in the Wrangler vars');
+  if (served.appEnv !== environment) problems.push(`served appEnv is ${served.appEnv ?? 'missing'}`);
+  if (served.webOrigin !== vars.NUXT_PUBLIC_WEB_ORIGIN) problems.push('served web origin differs from the config');
+  if (served.supabaseUrl !== vars.SUPABASE_URL) problems.push('served Supabase project differs from the config (rebuild from the release wrapper)');
+  if (!served.supabaseKey) problems.push('served page has no Supabase key');
+  // A legacy anon JWT names its project; a publishable key does not.
+  const keyRef = /^eyJ/.test(served.supabaseKey || '') ? (() => { try { return JSON.parse(Buffer.from(served.supabaseKey.split('.')[1], 'base64url')).ref; } catch { return null; } })() : undefined;
+  if (keyRef !== undefined && keyRef !== supabaseProjectRef(served.supabaseUrl)) problems.push('served Supabase key belongs to another project');
+  if (environment === 'production' && !served.sentryDsn) problems.push('production serves no Sentry DSN');
+  return problems;
 }
 
 // Public values the release wrapper itself controls; shell copies are discarded.
