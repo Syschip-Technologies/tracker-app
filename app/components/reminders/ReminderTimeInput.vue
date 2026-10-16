@@ -27,7 +27,7 @@ const value = computed<TimeValue | undefined>({
     class="shrink-0"
     :ui="{
       base: useMobileShell
-        ? '!px-2.5 !py-1.5 text-sm leading-tight gap-0.5 flex-nowrap whitespace-nowrap'
+        ? '!px-2.5 !py-1.5 leading-tight gap-0.5 flex-nowrap whitespace-nowrap'
         : 'flex-nowrap whitespace-nowrap',
       segment: `shrink-0 whitespace-nowrap ${useMobileShell ? 'not-data-[segment=literal]:!w-auto not-data-[segment=literal]:min-w-[2ch] data-[segment=dayPeriod]:min-w-[3ch]' : ''}`
     }"
