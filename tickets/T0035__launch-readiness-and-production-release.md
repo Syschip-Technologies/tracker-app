@@ -7,13 +7,13 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 ## Status
 
 _As of 2026-10-16._
-- **In-repo work done (2026-10-16):** `pnpm release:config --live <env>` (Worker secret names per enabled feature, served identity, Sentry DSN); the Supabase project owned by Wrangler vars (`SUPABASE_URL`; preview declared, production after bring-up step 2); `db:migrate` reads the database from the `DB` binding; `docs/releasing.md` Production Bring-up checklist; `scripts/account-move-preflight.mjs` (read-only). Release tests 14/14.
-- **Live findings 2026-10-16:** production serves a January build that still points at the **preview** Supabase project and has 1 of its secrets; preview lacks `ACCOUNT_DATA_OPERATIONS_SECRET` while export is on (operator diagnostics unavailable). `main` protection needs a paid GitHub plan (K20).
-- **Remaining, all owner/provider work:** [releasing.md](../docs/releasing.md) Production Bring-up steps 1–5, then the account importer (A2), which needs a live production target to rehearse.
+- **In-repo work done:** `pnpm release:config --live <env>` (secret names per enabled feature, served identity); `SUPABASE_URL` owned by Wrangler vars (preview set); `db:migrate` reads the `DB` binding; `releasing.md` Production Bring-up checklist; `scripts/account-move-preflight.mjs` and the A2 importer `scripts/account-move.mjs`. Release tests 14/14.
+- **Importer dry run:** a 16-photo preview test account into a local migrated D1 with quotas on: every row and 32 object hashes verified, an interrupted run resumed, a completed move refused to rerun. Not yet exercised: an archived habit, replacing app defaults, `--auth`, a remote target.
+- **Live findings:** production serves a January build pointing at the **preview** Supabase project; preview lacks `ACCOUNT_DATA_OPERATIONS_SECRET` while export is on; `main` protection needs a paid GitHub plan (K20).
+- **Remaining (owner/provider):** `releasing.md` Production Bring-up steps 1–5, then the move on production (`--auth` first).
 - **Decisions needed from the human:**
-  - Region: recommended Supabase `us-east-2` (Ohio) and D1 location hint `enam`, for a North America and Europe majority (2026-10-16); confirm when creating the project.
-  - Owner account move: how the owner gets production Pro before import (a real production purchase, or sandbox approval plus a sandbox purchase); whether retired custom reminders, retired story plans and the retention baseline may be dropped (the preflight lists which apply).
-- **Decided:** see Decisions below.
+  - Region: recommended Supabase `us-east-2` and D1 hint `enam`; confirm at creation.
+  - How the owner gets production Pro before the move (production purchase, or sandbox approval plus a sandbox purchase); whether retired custom reminders may be dropped (`--drop-custom-reminders`).
 
 ## Decisions (owner)
 
@@ -60,7 +60,7 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Google consent branding (free): in the Google Auth Platform console set Branding (app name "All My Days", logo, homepage `https://allmydays.co`, privacy and terms URLs from T0040) and submit brand verification; it takes a few business days and needs the domain verified in Google Search Console. The callback host stays `<prod-ref>.supabase.co`; only a paid custom domain changes that (K9).
   - Disposability is confirmed. Create a fresh production D1 (keep the old one untouched until launch is verified) and update `wrangler.jsonc`.
   - Rehearse the full migration chain on a preview-identical copy, then apply it with `pnpm db:migrate production --apply --confirm-production`. The runner builds the new ledger; never copy old ledger rows. Empty and replace production R2/KV only after the old targets are preserved or confirmed unneeded.
-  - **Owner account move (once, not an ongoing sync).** Design reviewed by Astra 2026-10-16; build the importer once production exists, rehearsing it there first.
+  - **Owner account move (once, not an ongoing sync).** Design reviewed by Astra 2026-10-16; implemented in `scripts/account-move.mjs` (plan without `--apply`; `--to local` dry run; `--to production --auth`, then content).
     - **Preflight first:** `node scripts/account-move-preflight.mjs <uuid>` (read-only, counts only) lists blockers (uploads in flight, unknown media sizes, missing stored roles, over Pro limits) and the decisions that apply.
     - **Auth first:** `auth.admin.createUser` in the production project with the same `id`, the email, `email_confirm` and the source `password_hash` (supported by the installed auth-js 2.117.3). Google links by verified email; Apple needs a relink. Password, Google, refresh and recovery must all return the original UUID before any data copy. Opening the app creates default reminder rows, so exercise auth directly and inventory bootstrap rows before import.
     - **Pro before content:** quota triggers read the production billing projection, so the owner needs production Pro first (sandbox approval alone is not Pro; no fabricated projection).
