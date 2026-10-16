@@ -25,7 +25,7 @@ export type FcmMessage = {
 };
 
 // device_unreachable: this token's route is misconfigured (APNs key missing or rejected in Firebase, or a token from
-// another sender), not the message. The token stays registered; the scheduler tries the user's next device.
+// another sender), not the message. The token stays registered; the user's other devices still receive the reminder.
 export type FcmFailureKind = 'invalid_token' | 'device_unreachable' | 'transient' | 'permanent' | 'unknown';
 
 export type FcmSendResult =

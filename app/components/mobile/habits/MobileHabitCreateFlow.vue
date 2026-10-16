@@ -364,7 +364,7 @@ function discard() {
 const titleConflict = computed(() => {
   const name = title.value.trim().toLocaleLowerCase()
   if (!name || saving.value) return null
-  const selfId = isEditMode.value ? targetHabit.value?.id : null
+  const selfId = isEditMode.value ? targetHabit.value?.id : reminderEditor.savedHabit.value?.id
   return (habitsApi.items.value || []).find(habit => habit.id !== selfId && habit.title.trim().toLocaleLowerCase() === name) ?? null
 })
 const takenTitleMessage = (name: string, archived: boolean) => archived
