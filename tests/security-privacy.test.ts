@@ -30,7 +30,7 @@ import {
   createStoryEventDraftMediaUploadSession,
   verifyMediaUploadToken
 } from '../server/utils/mediaUploadSession'
-import { createMediaAccessToken, MEDIA_ACCESS_WINDOW_MS, verifyMediaAccessToken } from '../server/utils/mediaAccess'
+import { createMediaAccessToken, MEDIA_ACCESS_WINDOW_MS, mediaCacheSeconds, verifyMediaAccessToken } from '../server/utils/mediaAccess'
 import { accountTodayKey, earliestTodayKey, latestTodayKey } from '../server/utils/accountToday'
 import { sanitizeAuthRedirect } from '../app/utils/authRouting'
 import { createAnalyticsClientControl } from '../app/utils/analyticsClientControl'
@@ -412,6 +412,14 @@ test('native media access tokens are window-stable, bounded and tamper-proof', a
     if (previous === undefined) delete process.env.MEDIA_ACCESS_SIGNING_SECRET
     else process.env.MEDIA_ACCESS_SIGNING_SECRET = previous
   }
+})
+
+test('cached media bytes never outlive the access token that authorised them', () => {
+  const now = Date.parse('2026-10-16T10:00:00.000Z')
+  assert.equal(mediaCacheSeconds(null, now), 86_400, 'cookie and bearer reads: one day')
+  assert.equal(mediaCacheSeconds(now + 2 * 86_400_000, now), 86_400)
+  assert.equal(mediaCacheSeconds(now + 3_600_000, now), 3_600, 'capped at token expiry')
+  assert.equal(mediaCacheSeconds(now - 1, now), 0)
 })
 
 test('new QR capabilities omit titles while legacy scope and expiry remain bounded', async () => {

@@ -59,6 +59,8 @@ export async function privateMediaResponse(event: H3Event, input: {
   userId: string;
   attachment: boolean;
   authorize?: () => Promise<boolean>;
+  /** Opt-in private caching of a full (non-range) response; everything else stays no-store. */
+  cacheSeconds?: number;
 }) {
   const isActive = input.authorize ?? (async () => (await getAccountLifecycle(input.userId))?.state === 'active');
   if (input.authorize && !await isActive()) throw createError({ statusCode: 404, statusMessage: 'Not found' });
@@ -104,6 +106,7 @@ export async function privateMediaResponse(event: H3Event, input: {
   }
   const length = parsed.end - parsed.start + 1;
   headers.set('Content-Length', String(length));
+  if (input.cacheSeconds && !parsed.partial) headers.set('Cache-Control', `private, max-age=${input.cacheSeconds}`);
   if (parsed.partial) headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${totalSize}`);
   if (event.method === 'HEAD') return new Response(null, { status: parsed.partial ? 206 : 200, headers });
 

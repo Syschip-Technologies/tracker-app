@@ -54,13 +54,26 @@ export async function verifyMediaAccessToken(token: string, now = Date.now()) {
   } catch { return null; }
 }
 
-/** The user allowed to read a media endpoint: a valid ?access= token, otherwise the normal session/bearer. */
-export async function requireMediaReader(event: H3Event) {
+/** The user allowed to read a media endpoint (a valid ?access= token, otherwise the normal session/bearer) and,
+ * for a token, when it expires. */
+export async function requireMediaReaderAccess(event: H3Event): Promise<{ userId: string; tokenExpires: number | null }> {
   const access = getQuery(event).access;
-  if (access === undefined) return await requireUserId(event);
+  if (access === undefined) return { userId: await requireUserId(event), tokenExpires: null };
   const claims = typeof access === 'string' ? await verifyMediaAccessToken(access) : null;
   if (!claims) throw createError({ statusCode: 401, statusMessage: 'Media access expired' });
-  // A token outlives sign-out but never account deletion: the lifecycle row must still be active.
+  // A token outlives sign-out but never account deletion: the lifecycle row must still be active. (Bytes a device
+  // already cached stay readable there until their max-age ends; see mediaCacheSeconds.)
   await requireActiveAccountLifecycle(claims.sub, async () => false);
-  return claims.sub;
+  return { userId: claims.sub, tokenExpires: claims.expires };
+}
+
+export async function requireMediaReader(event: H3Event) {
+  return (await requireMediaReaderAccess(event)).userId;
+}
+
+/** Private-cache lifetime for media bytes: a day, never beyond the access token that authorised them. Cached bytes
+ * are not revoked by sign-out or deletion, so only immutable image bytes use this (thumbs and image displays). */
+export function mediaCacheSeconds(tokenExpires: number | null, now = Date.now()) {
+  const seconds = Math.min(86_400, tokenExpires === null ? 86_400 : Math.floor((tokenExpires - now) / 1000));
+  return seconds > 0 ? seconds : 0;
 }

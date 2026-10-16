@@ -14,6 +14,13 @@ const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
 const IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|webp)$/i;
 const HEIC_NATIVE_CONVERSION_TIMEOUT_MS = 8000;
 const HEIC_LIBRARY_CONVERSION_TIMEOUT_MS = 25000;
+// Viewing copy of a large JPEG (owner, 2026-10-16): viewers load it instead of the multi-MB original, which stays
+// byte-for-byte intact for download. Kept only when it saves real bytes. PNG/WebP keep their originals, so
+// transparency and animation are never flattened.
+const JPEG_DISPLAY_MAX_DIM = 2048;
+const JPEG_DISPLAY_QUALITY = 0.82;
+const JPEG_DISPLAY_MIN_SOURCE_BYTES = 600 * 1024;
+const JPEG_DISPLAY_MAX_SIZE_RATIO = 0.8;
 const VIDEO_DECODE_TIMEOUT_MS = 12000;
 
 let imageDecoderGate: Promise<void> = Promise.resolve();
@@ -480,17 +487,25 @@ export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; qua
 async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile> {
   const heic = isLikelyHeic(file);
   const decodedDisplay = heic ? await normalizeOriginalImageInternal(file) : null;
-  // The original remains byte-for-byte intact; only the browser-readable copy is resized.
-  const display = decodedDisplay
-    ? await makeJpegThumbnailDetails(decodedDisplay, { maxDim: 4096, quality: 0.85, maxBytes: MEDIA_DISPLAY_MAX_BYTES })
-    : null;
-  const displayFile = display?.file ?? null;
   const originalFile = heic
     ? new File([file], file.name || 'original.heic', {
         type: /heif/i.test(file.type || file.name) ? 'image/heif' : 'image/heic',
         lastModified: file.lastModified
       })
     : await normalizeOriginalImageInternal(file);
+  // The original remains byte-for-byte intact; only the viewing copy is resized. HEIC always needs one (browsers
+  // cannot render it); a large JPEG gets one when it is meaningfully smaller.
+  let display = decodedDisplay
+    ? await makeJpegThumbnailDetails(decodedDisplay, { maxDim: 4096, quality: 0.85, maxBytes: MEDIA_DISPLAY_MAX_BYTES })
+    : null;
+  if (!display && originalFile.type === 'image/jpeg' && originalFile.size > JPEG_DISPLAY_MIN_SOURCE_BYTES) {
+    // Optional: if this copy cannot be made, the original is the viewing copy, as before.
+    const candidate = await makeJpegThumbnailDetails(originalFile, {
+      maxDim: JPEG_DISPLAY_MAX_DIM, quality: JPEG_DISPLAY_QUALITY, maxBytes: MEDIA_DISPLAY_MAX_BYTES
+    }).catch(() => null);
+    if (candidate && candidate.file.size < originalFile.size * JPEG_DISPLAY_MAX_SIZE_RATIO) display = candidate;
+  }
+  const displayFile = display?.file ?? null;
   if (originalFile.size > maxOriginalBytesForMediaKind('image')) {
     throw new MediaSizeLimitError('image');
   }
