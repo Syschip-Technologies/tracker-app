@@ -504,10 +504,10 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
       <!-- Rows sit straight on the sheet, divided like settings rows (no card inside the sheet); the negative margin
            lines their text up with the sheet's gutter. -->
       <div class="-mx-3.5">
-        <MobileSettingsControlRow v-if="formKind === 'checkin'" title="Name">
-          <UInput id="reminder-name" v-model="formTitle" placeholder="Check-in" :maxlength="60" :disabled="saving" size="lg" class="w-48 max-w-full" aria-label="Reminder name" />
-        </MobileSettingsControlRow>
-        <MobileSettingsControlRow v-if="formKind === 'habit'" title="Habit">
+        <MobileSettingsField v-if="formKind === 'checkin'" label="Name" for-id="reminder-name">
+          <UInput id="reminder-name" v-model="formTitle" placeholder="Check-in" :maxlength="60" :disabled="saving" class="w-full" :ui="{ base: 'text-sm' }" />
+        </MobileSettingsField>
+        <MobileSettingsField v-if="formKind === 'habit'" label="Habit" for-id="reminder-habit">
           <USelect
             id="reminder-habit"
             :model-value="formHabitId ?? undefined"
@@ -515,17 +515,17 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             value-key="value"
             label-key="label"
             placeholder="Choose a habit"
-            size="lg"
+            :ui="{ base: 'text-sm' }"
             :disabled="Boolean(editingSchedule)"
             :content="dropdownContent"
-            class="w-48 max-w-full"
+            class="w-full"
             aria-label="Habit"
             @update:model-value="formHabitId = $event ?? null"
           />
-        </MobileSettingsControlRow>
-        <MobileSettingsControlRow title="Time">
+        </MobileSettingsField>
+        <MobileSettingsField label="Time" for-id="reminder-time">
           <ReminderTimeInput id="reminder-time" v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" aria-label="Reminder time" />
-        </MobileSettingsControlRow>
+        </MobileSettingsField>
         <fieldset :disabled="saving || immutableDays" class="border-b border-[var(--mobile-ledger-divider)] p-3.5 last:border-b-0">
           <!-- Floated so the legend sits inside the padding like the other rows' labels, not on the border. -->
           <legend class="float-left mb-2.5 w-full text-sm font-semibold leading-tight text-[var(--mobile-ledger-heading)]">Days</legend>

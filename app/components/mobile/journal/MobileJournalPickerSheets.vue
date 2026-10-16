@@ -403,7 +403,6 @@ watch(manager, (value) => {
           size="md"
           autocomplete="off"
           class="min-w-0 flex-1"
-          :ui="{ base: 'text-base' }"
           :aria-label="`${statusDraft.label} option ${index + 1}`"
         />
         <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--danger" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="requestMetadataDelete({ kind: 'status', seriesId: statusDraft.id, optionId: option.id, label: option.label })" />
@@ -450,7 +449,6 @@ watch(manager, (value) => {
           size="md"
           autocomplete="off"
           class="min-w-0 flex-1"
-          :ui="{ base: 'text-base' }"
           :aria-label="`Tag ${index + 1}`"
         />
         <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--danger" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="requestMetadataDelete({ kind: 'tag', tagId: tag.id, label: tag.label })" />
