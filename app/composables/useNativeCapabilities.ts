@@ -196,47 +196,30 @@ export function useNativeCapabilities() {
 
     const { Keyboard, KeyboardResize, KeyboardStyle } = await import('@capacitor/keyboard')
     const ios = getCapacitorNativePlatform() === 'ios'
-    const root = document.documentElement
-    const applyKeyboard = (height: number) => {
-      keyboard.value = height > 0 ? { visible: true, height } : defaultKeyboardState()
-      root.style.setProperty('--native-keyboard-height', `${height}px`)
-      root.classList.toggle('native-keyboard-open', height > 0)
-    }
-
     if (ios) {
       // None: the keyboard floats over the full-height web view (its rounded corners show the app, not the window).
       // Page content stays put under it; only surfaces that own a keyboard state (sheets, drawers, fullscreen
-      // editors) lift by --native-keyboard-inset.
+      // editors) lift by --native-keyboard-inset. Android's web view resizes itself, so its inset stays 0.
       await Keyboard.setResizeMode({ mode: KeyboardResize.None }).catch(() => undefined)
       await Keyboard.setStyle({ style: KeyboardStyle.Default }).catch(() => undefined)
-      return await Promise.all([
-        Keyboard.addListener('keyboardWillShow', info => applyKeyboard(Math.max(0, info.keyboardHeight || 0))),
-        Keyboard.addListener('keyboardDidShow', () => revealFocusedField(keyboard.value.height)),
-        Keyboard.addListener('keyboardWillHide', () => applyKeyboard(0))
-      ])
     }
 
-    // Android (edge-to-edge) keeps the layout viewport full height and shrinks only the visual viewport, and its
-    // plugin events arrive once the keyboard is fully up. The covered strip is measured from the visual viewport
-    // while the keyboard moves, so lifted surfaces track it and Chrome has no hidden field to scroll the page to.
-    const viewport = window.visualViewport
-    if (!viewport) return []
-    let frame = 0
-    const measure = () => {
-      frame = 0
-      const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop)
-      applyKeyboard(covered > 80 ? covered : 0)
-    }
-    const schedule = () => { frame ||= requestAnimationFrame(measure) }
-    viewport.addEventListener('resize', schedule)
-    viewport.addEventListener('scroll', schedule)
-    const handles = [{
-      remove: async () => {
-        viewport.removeEventListener('resize', schedule)
-        viewport.removeEventListener('scroll', schedule)
-        if (frame) cancelAnimationFrame(frame)
-      }
-    }]
+    const root = document.documentElement
+    const handles = await Promise.all([
+      Keyboard.addListener('keyboardWillShow', (info) => {
+        keyboard.value = { visible: true, height: Math.max(0, info.keyboardHeight || 0) }
+        root.style.setProperty('--native-keyboard-height', `${keyboard.value.height}px`)
+        root.classList.add('native-keyboard-open')
+      }),
+      Keyboard.addListener('keyboardDidShow', () => {
+        if (ios) revealFocusedField(keyboard.value.height)
+      }),
+      Keyboard.addListener('keyboardWillHide', () => {
+        keyboard.value = defaultKeyboardState()
+        root.style.setProperty('--native-keyboard-height', '0px')
+        root.classList.remove('native-keyboard-open')
+      })
+    ])
 
     return handles
   }

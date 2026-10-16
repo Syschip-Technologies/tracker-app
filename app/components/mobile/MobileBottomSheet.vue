@@ -32,7 +32,7 @@ const props = withDefaults(defineProps<{
 
 const accessibleTitle = computed(() => props.title || 'Mobile sheet')
 const accessibleDescription = computed(() => props.description || 'Bottom sheet dialog')
-const { visible: keyboardVisible } = useNativeKeyboardState()
+const { visible: keyboardVisible, inset: keyboardInset } = useNativeKeyboardState()
 const gestureSurface = ref<HTMLElement | null>(null)
 let pendingOutsideDismissal = false
 let outsideDismissTimer: number | undefined
@@ -103,11 +103,14 @@ const { direction: gestureDirection, offset: gestureOffset } = useVerticalSheetG
   onCommit: requestDismiss
 })
 
-// With the keyboard up the sheet stays a sheet: it rests on the keyboard (--native-keyboard-inset, both platforms)
-// and grows up to the status bar only if its content needs the room.
-const contentStyle = computed(() => keyboardVisible.value
-  ? { maxHeight: 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-inset))' }
-  : undefined)
+// iOS (keyboard inset > 0): the sheet rests on the keyboard at its content height, growing toward the status bar only
+// when it needs to. Android, whose visible area already ends at the keyboard, keeps the full-height panel.
+const restsOnKeyboard = computed(() => keyboardVisible.value && keyboardInset.value > 0)
+const contentStyle = computed(() => !keyboardVisible.value
+  ? undefined
+  : restsOnKeyboard.value
+    ? { maxHeight: 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-inset))' }
+    : { height: 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-inset))' })
 const sheetMaxHeightClass = computed(() => props.avoidTabBar
   ? '!max-h-[calc(100dvh-var(--mobile-tabbar-height)-var(--mobile-tabbar-overhang)-var(--mobile-home-indicator-height)-var(--native-safe-area-bottom))]'
   : '!max-h-[calc(100dvh-var(--native-safe-area-top))]')
@@ -117,8 +120,10 @@ const sheetUi = computed(() => {
     : props.layer >= 110
       ? { overlay: 'z-[110]', content: 'z-[111]' }
       : { overlay: 'z-[100]', content: 'z-[101]' }
-  const position = keyboardVisible.value
+  const position = restsOnKeyboard.value
     ? '!bottom-[var(--native-keyboard-inset)] !top-auto h-auto min-h-0 max-h-none rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+    : keyboardVisible.value
+    ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none rounded-none'
     : props.avoidTabBar
       ? '!bottom-[calc(var(--mobile-tabbar-height)+var(--mobile-tabbar-overhang)+var(--mobile-home-indicator-height)+var(--native-safe-area-bottom))] !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
       : '!bottom-0 !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'

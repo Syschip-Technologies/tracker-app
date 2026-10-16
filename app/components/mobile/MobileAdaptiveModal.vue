@@ -85,10 +85,8 @@ function measureVisualViewport() {
   viewportMeasureFrame = null
   const viewport = window.visualViewport
   keyboardViewportTop.value = Math.max(0, viewport?.offsetTop ?? 0)
-  // The usable bottom is the higher of the visual viewport's bottom (Android shrinks it) and the keyboard's top in
-  // layout terms (iOS overlays without shrinking it); both agree on Android.
-  const visibleBottom = Math.min(keyboardViewportTop.value + (viewport?.height ?? window.innerHeight), window.innerHeight - keyboardInset.value)
-  keyboardViewportHeight.value = Math.max(0, visibleBottom - keyboardViewportTop.value)
+  // iOS keyboards overlay the web view without shrinking the visual viewport, so subtract their inset.
+  keyboardViewportHeight.value = Math.max(0, (viewport?.height ?? window.innerHeight) - keyboardInset.value)
   applyPageHeaderBoundary(shouldPreservePageHeader.value)
 }
 
