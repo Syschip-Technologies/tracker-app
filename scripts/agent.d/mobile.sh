@@ -509,14 +509,8 @@ mobile_android_status() {
   fi
 
   local dev_state="not reachable"
-  local dev_api_state="not inspected"
   if dev_server_running "$port" "$base_url"; then
     dev_state="reachable"
-    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url"; then
-      dev_api_state="configured for $phone_base_url"
-    else
-      dev_api_state="stale or unverifiable"
-    fi
   fi
 
   if [[ "$mode" == "live" && "$server_url" == "$phone_base_url"* ]]; then
@@ -533,7 +527,6 @@ mobile_android_status() {
   echo "  APK config: ${server_url:-bundled assets (no server.url)}"
   echo "  ADB reverse: $reverse_state"
   echo "  Dev server: $dev_state at $base_url"
-  echo "  Mobile API env: $dev_api_state"
   echo "  Dev log: $dev_log_file"
 
   if [[ "$mode" == "live" && "$reverse_state" != "active for tcp:$port" ]]; then
@@ -541,9 +534,6 @@ mobile_android_status() {
   fi
   if [[ "$mode" == "live" && "$dev_state" != "reachable" ]]; then
     echo "  Warning: live APK is installed but the slot dev server is not reachable."
-  fi
-  if [[ "$mode" == "live" && "$dev_state" == "reachable" && "$dev_api_state" == "stale or unverifiable" ]]; then
-    echo "  Warning: the slot dev server is not confirmed to have the expected mobile API origin."
   fi
   if [[ "$mode" == "bundled" && "$reverse_state" == "active for tcp:$port" ]]; then
     echo "  Note: bundled APK is installed, but adb reverse is still active from an earlier live session."
@@ -600,44 +590,6 @@ mobile_android_connect() {
   echo "  Phone URL via adb reverse: $phone_base_url"
 }
 
-mobile_dev_server_matches_api_origin() {
-  local port="$1"
-  local expected_api_origin="$2"
-  local pid
-
-  local wt_path="${3:-}"
-  for pid in $(fuser -n tcp "$port" 2>/dev/null || true) $([[ -n "$wt_path" ]] && dev_server_pids_for_worktree "$wt_path"); do
-    [[ -r "/proc/$pid/environ" ]] || continue
-    if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null \
-      | grep -Fxq "NUXT_PUBLIC_MOBILE_API_ORIGIN=$expected_api_origin"; then
-      return 0
-    fi
-  done
-
-  return 1
-}
-
-mobile_stop_dev_server_on_port() {
-  local port="$1"
-  local base_url="$2"
-  local wt_path="${3:-}"
-  local waited=0
-  local pids
-
-  command -v fuser >/dev/null 2>&1 || die "Cannot replace the incompatible dev server on port $port because fuser is unavailable."
-  pids="$(fuser -n tcp "$port" 2>/dev/null || true) $([[ -n "$wt_path" ]] && dev_server_pids_for_worktree "$wt_path")"
-  [[ -n "${pids// /}" ]] || return 0
-
-  kill $pids >/dev/null 2>&1 || true
-  while dev_server_running "$port" "$base_url" || { [[ -n "$wt_path" ]] && [[ -n "$(dev_server_pids_for_worktree "$wt_path")" ]]; }; do
-    if [[ "$waited" -ge 10 ]]; then
-      die "Could not stop the incompatible dev server on port $port."
-    fi
-    sleep 1
-    waited=$((waited + 1))
-  done
-}
-
 mobile_start_or_reuse_dev_server() {
   local slot="$1"
   local wt_path="$2"
@@ -646,15 +598,12 @@ mobile_start_or_reuse_dev_server() {
   local phone_base_url="$5"
   local dev_log_file="$6"
 
+  # Live builds call the origin they were loaded from (nativeApiOrigin in app/utils/capacitorRuntime.ts), so any
+  # running server of this worktree serves every phone at once: reuse it, never start a second one.
   if dev_server_running "$port" "$base_url" || [[ -n "$(dev_server_pids_for_worktree "$wt_path")" ]]; then
-    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url" "$wt_path"; then
-      echo "Dev server already running (or starting) with the correct mobile environment for $slot at $base_url."
-      mobile_wait_for_dev_server "$port" "$base_url" "$dev_log_file"
-      return 0
-    fi
-
-    echo "Replacing the dev server on $base_url because its mobile environment is missing or stale."
-    mobile_stop_dev_server_on_port "$port" "$base_url" "$wt_path"
+    echo "Dev server already running (or starting) for $slot at $base_url; shared by every connected phone."
+    mobile_wait_for_dev_server "$port" "$base_url" "$dev_log_file"
+    return 0
   fi
 
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
@@ -707,8 +656,8 @@ tailscale_cli() {
 }
 
 # iPhone dev build: `tailscale serve` publishes https://<this-pc>.<tailnet>.ts.net (tailnet-only) to the slot's
-# dev server. The dev build bakes that URL, so switching slots only re-points the serve target. One phone per
-# slot at a time: the dev server carries the phone's API origin, as with android-live.
+# dev server. The dev build bakes that URL, so switching slots only re-points the serve target. The same server
+# also serves an Android live build through adb reverse at the same time.
 mobile_ios_live() {
   local slot="$1" wt_path="$2" port="$3" base_url="$4" dev_log_file="$5"
   local ts state dns_name phone_base_url adb=""

@@ -125,7 +125,7 @@ export function useAppApi() {
       return normalizedPath
     }
 
-    const origin = String(config.public.mobileApiOrigin || '').replace(/\/+$/, '')
+    const origin = nativeApiOrigin(config.public.mobileApiOrigin)
     if (!origin) {
       throw new Error('Missing mobile API origin. Set NUXT_PUBLIC_MOBILE_API_ORIGIN for Capacitor builds.')
     }

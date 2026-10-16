@@ -118,10 +118,10 @@ export function useAnalyticsConsent() {
   }
 
   const endpoint = () => isCapacitorNativeRuntime()
-    ? `${String(config.public.mobileApiOrigin || '').replace(/\/+$/, '')}/api/analytics/consent`
+    ? `${nativeApiOrigin(config.public.mobileApiOrigin)}/api/analytics/consent`
     : '/api/analytics/consent'
   const sessionEndpoint = () => isCapacitorNativeRuntime()
-    ? `${String(config.public.mobileApiOrigin || '').replace(/\/+$/, '')}/api/analytics/session`
+    ? `${nativeApiOrigin(config.public.mobileApiOrigin)}/api/analytics/session`
     : '/api/analytics/session'
   const accountHeaders = (userId: string) => {
     const current = session.value as { access_token?: string; user?: { id?: string } } | null
