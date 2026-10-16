@@ -1,56 +1,46 @@
-<script setup lang="ts">
-withDefaults(defineProps<{
-  align?: 'start' | 'end' | 'center'
-}>(), {
-  align: 'end'
-})
-</script>
-
 <template>
-  <div
-    class="app-export-brand"
-    :class="{
-      'justify-start': align === 'start',
-      'justify-end': align === 'end',
-      'justify-center': align === 'center'
-    }"
-  >
-    <span>Made with</span>
+  <div class="app-export-brand">
+    <span class="app-export-brand__label">Made with</span>
     <!-- Small-cut mark (wider gaps) because it renders at 18px; a local raster so the export can wait for it. -->
     <img src="/brand/mark-small-96.png" alt="" width="96" height="96" data-export-required="true">
-    <strong>All My Days</strong>
+    <!-- The name is the outlined wordmark (Varela Round, design/brand), never live text in the user's title font. -->
+    <span class="sr-only">All My Days</span>
+    <BrandWordmark class="app-export-brand__name" />
   </div>
 </template>
 
 <style scoped>
-/* The two labels differ in size and face, so they share a baseline; the mark stays centred. */
+/* Centred signature: label, mark and name share one centre line. The label is trimmed to its cap height and the
+   wordmark is shifted by its descender share, so both centre on their capitals, as the mark centres on itself. */
 .app-export-brand {
   display: flex;
   min-height: 20px;
-  align-items: baseline;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
   color: var(--story-export-muted, var(--ui-text-muted));
 }
 
-.app-export-brand > span {
+.app-export-brand__label {
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
+  text-box: trim-both cap alphabetic;
 }
 
 .app-export-brand > img {
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
-  align-self: center;
   object-fit: contain;
 }
 
-.app-export-brand > strong {
-  font-family: var(--font-display);
-  font-size: 12.5px;
-  font-weight: 750;
-  line-height: 1;
+/* Box = ink extent (caps 700 of 970 units above a 235-unit descender), so the caps' centre sits 101/970 above the
+   box's: move it down by that share. 13px gives ~9.4px caps, a step above the label. */
+.app-export-brand__name {
+  height: 13px;
+  flex: 0 0 auto;
+  transform: translateY(10.4%);
   color: var(--story-export-heading, var(--ui-text-highlighted));
 }
 </style>
