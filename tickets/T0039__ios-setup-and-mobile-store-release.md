@@ -5,7 +5,9 @@ Renumbered on 2026-10-12 from T0037 (T0037 now owns backup/restore readiness), t
 Status: Open — repo work that current credentials allow is done (2026-10-14, landed on `dev` via PR #58; preview flag flip follows). Remaining work needs owner setup in Apple/Play/Supabase, a Mac, or deployment approval.
 Created: 2026-10-07
 
-## Current status — 2026-10-14
+## Current status — 2026-10-16
+
+- **Goal A done (2026-10-16):** the Preview Xcode Cloud workflow (branch `dev`) built, uploaded and installed through internal TestFlight; owner live-dev testing passed on iPhone and Pixel. Remaining: a ~10-minute TestFlight smoke (cold launch without a dev server, Apple + Google login, one photo reminder with the app closed, one upload), the RevenueCat Server Notification URL in App Store Connect, B1 and B2. Android Play setup (§2) waits on B2 and goes straight to a production-backed internal build in T0046, so the full packaged checklist runs once, there.
 
 - **Built:** Sign in with Apple — native iOS sheet, web/Android OAuth, hidden behind `NUXT_PUBLIC_AUTH_APPLE_ENABLED`; Apple token capture (AES-GCM) and revocation in the deletion job; deletion confirmation by fresh Apple/Google sign-in; iOS sign-out on revoked Apple ID; Supabase Apple-secret renewal script and dormant monthly workflow; Xcode Cloud post-clone script and shared scheme; iOS privacy manifest.
 - **Fixed:** mobile bundles shipped `.gz` copies that broke Android packaging; first signed AAB (1.0.0 build 1, preview) built and verified: `_ops/artifacts/w5/T0039/allmydays-1.0.0-1-preview.aab`.
@@ -24,7 +26,7 @@ Decided 2026-10-15 (owner): the Mac (brother's, separate `AMD Build` macOS user)
 
 Owner, outside the repo:
 1–4. Done 2026-10-14: identifiers, both keys, relay senders (SPF record on `notify` verified), Supabase preview Apple provider; GitHub renewal secrets and variable set.
-5. APNs: done 2026-10-16. `HBXRPFU722` (Sandbox & Production) is in Firebase; a dev-build iPhone test push was accepted. The earlier `M4GGX55GVV` was Production-only (sandbox `BadEnvironmentKeyInToken`), which made dev builds fail with FCM `THIRD_PARTY_AUTH_ERROR`. Not yet confirmed: App Store Connect app record and internal tester.
+5. APNs: done 2026-10-16. `HBXRPFU722` (Sandbox & Production) is in Firebase; a dev-build iPhone test push was accepted. The earlier `M4GGX55GVV` was Production-only (sandbox `BadEnvironmentKeyInToken`), which made dev builds fail with FCM `THIRD_PARTY_AUTH_ERROR`. App Store Connect app record and internal tester confirmed by the first TestFlight install (2026-10-16).
 6. Tailscale: on Windows (signed in as `rohit-vivobook.tail884ad5.ts.net`) and on the iPhone, same account; enable HTTPS certificates in the admin console (DNS page). Then `./agent mobile <slot> ios-live` and open the URL in iPhone Safari.
 7. Mac setup (owner, once): `AMD Build` admin user; Xcode 26+; Homebrew, Node 24 and pnpm 10.12.1 on the PATH in `~/.zshenv` (SSH commands don't read `~/.zprofile`); Tailscale (same account, key expiry off); Remote Login for `AMD Build` only; never sleep on power; Apple ID in Xcode; iPhone paired in Device Hub (Xcode 27 replaced the Devices and Simulators window; cable or + → Pair Nearby Device, after which it is available over Wi-Fi) with Developer Mode on; WSL key installed with `ssh-copy-id`. The agent then builds the preview app over SSH, the owner runs the device test pass, and the agent installs the dev build (`pnpm mobile:dev-shell:ios https://rohit-vivobook.tail884ad5.ts.net`).
 8. Xcode Cloud: one manual workflow, **Preview** (variables below; TestFlight internal testing only). The external beta uses a separate Production workflow (T0046).
