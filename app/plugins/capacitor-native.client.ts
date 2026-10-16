@@ -223,10 +223,13 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   }
 
   native.attachSafeAreaClass()
-  void native.applyTextScale()
-  const chromeReady = native.configureStatusBar().catch(() => {
-    console.warn('[capacitor] status_bar_setup_failed')
-  })
+  // The splash stays up until the text scale is applied, so the first revealed frame has final text metrics.
+  const chromeReady = Promise.all([
+    native.applyTextScale(),
+    native.configureStatusBar().catch(() => {
+      console.warn('[capacitor] status_bar_setup_failed')
+    })
+  ])
   const stopStatusBarThemeWatch = watch(
     () => colorMode.value,
     () => void native.syncStatusBarStyle(),

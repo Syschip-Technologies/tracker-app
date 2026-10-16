@@ -22,22 +22,18 @@ public class AllMyDaysNativeConfigPlugin: CAPPlugin, CAPBridgedPlugin {
         ])
     }
 
-    // Dynamic Type relative to the default size (body 17pt at "Large"); the web layer applies it to text only.
+    // Dynamic Type relative to the default size (body 17pt at "Large") in the web view's own traits; the web layer
+    // applies it to text only (useNativeCapabilities applyTextScale).
     @objc func getTextScale(_ call: CAPPluginCall) {
-        // Plugin calls arrive off the main thread; trait reads belong on it.
-        DispatchQueue.main.async {
-            call.resolve(["dynamicType": UIFontMetrics(forTextStyle: .body).scaledValue(for: 17) / 17])
+        DispatchQueue.main.async { [weak self] in
+            let traits = self?.bridge?.webView?.traitCollection
+            call.resolve(["dynamicType": UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize / 17])
         }
     }
 }
 
-// The whole UI at 110% (text, icons and spacing alike), like a larger display-size setting: iPhone renders the
-// same CSS px slightly smaller to the eye than Android (owner-calibrated, iPhone 12 vs Pixel 9a). See docs/DESIGN.md "Type scale".
-private let pageZoom: CGFloat = 1.10
-
 class AllMyDaysBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
-        webView?.pageZoom = pageZoom
         bridge?.registerPluginInstance(AllMyDaysNativeConfigPlugin())
         bridge?.registerPluginInstance(AllMyDaysAppleSignInPlugin())
     }
