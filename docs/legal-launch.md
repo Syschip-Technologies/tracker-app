@@ -7,15 +7,15 @@ Reviewed: 2026-10-07. Repository findings below do not verify live vendor settin
 
 - Operator: **Syschip Technologie Private Limited**, Karnataka, India. Confirm the exact registered spelling and CIN against company records before publication.
 - Worldwide launch with free and paid access. Worldwide availability remains subject to applicable sanctions, provider availability, and mandatory consumer/privacy law.
-- Eligibility: **18+ in the Terms only**. Per the product owner's instruction, do not add an age declaration, gate, or additional birth-date collection. This does not verify age; assess its sufficiency for the intended audience and Gemini restrictions during legal review.
+- Eligibility: **18+ in the Terms only**. Per the product owner's instruction, do not add an age declaration, gate, or additional birth-date collection. Gemini's terms bar apps likely to be used by under-18s; the owner accepted this risk on 2026-10-16 (KIM K23).
 - Web payment provider (decided 2026-10-12): **Cashfree** subscriptions bridged into RevenueCat ([T0041](../tickets/T0041__cashfree-web-billing-and-revenuecat-bridge.md)); not yet implemented. Cashfree is a payment aggregator, not the merchant of record: the operator owns tax, invoices, refunds and consumer-law obligations. Prices: $7.99/month or $49.99/year USD; ₹299/₹1,999 INR including GST. No trials at launch. Apple Pay is not available for subscriptions.
 - Guided Life Setup, including audio/text processing through paid Google Gemini, is intended to be enabled at launch.
 - Public domain: `allmydays.co`. Use one monitored `operator-10@example.invalid` inbox for support, privacy requests, and complaints initially. `hello@allmydays.co` and `billing@allmydays.co` may be aliases to the same inbox. Mailbox creation, delivery and ownership have not been verified.
-- The owner supplied a business address separately and requests **no postal address on public web pages**. Do not copy it into public source/content or this document. The owner will handle other registration pathways. Website disclosure remains an unresolved legal-review item, not an exemption established by this decision.
+- Website identity (owner, 2026-10-16, T0040 D2–D3): company name, CIN, registered-office address, phone and email on the website, placed low (footer); the owner is the named grievance officer; `operator-10@example.invalid` is the prominent contact. The address is supplied by the owner at implementation; keep it out of this document.
 
 ## Minimal maintainable setup
 
-Proposed; acceptance pending (T0040).
+Accepted 2026-10-16 (T0040 D1).
 
 Keep four short public pages and this internal inventory. No legal SaaS subscription, separate per-platform policies, or general consent-management platform is needed for the current design.
 
