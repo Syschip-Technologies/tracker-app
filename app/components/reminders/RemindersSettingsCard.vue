@@ -492,17 +492,18 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
     </template>
 
-    <!-- Reminder editor. Mobile uses the shared sheet and settings-field rows (16px inputs, 44px targets, footer
+    <!-- Reminder editor. Mobile uses the shared sheet with settings-field rows (16px inputs, 44px targets, footer
          buttons as in other mobile editors); the web keeps its dialog. -->
     <MobileBottomSheet
       v-if="useMobileShell"
       v-model:open="editorOpen"
       :title="editingSchedule ? 'Edit reminder' : 'New reminder'"
       header-tone="ledger"
-      body-tone="page"
       :avoid-tab-bar="false"
     >
-      <div class="mobile-group mt-3">
+      <!-- Rows sit straight on the sheet, divided like settings rows (no card inside the sheet); the negative margin
+           lines their text up with the sheet's gutter. -->
+      <div class="-mx-3.5">
         <MobileSettingsField v-if="formKind === 'checkin'" label="Name" for-id="reminder-name">
           <UInput id="reminder-name" v-model="formTitle" placeholder="Check-in" :maxlength="60" :disabled="saving" size="lg" class="w-full" />
         </MobileSettingsField>
