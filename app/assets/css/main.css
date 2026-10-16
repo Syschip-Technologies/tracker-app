@@ -64,7 +64,7 @@ html.is-mobile-shell-preview :is(input, textarea, select, [role="spinbutton"], [
   --native-safe-area-bottom: 0px;
   --native-safe-area-left: 0px;
   --native-keyboard-height: 0px;
-  /* Space fixed surfaces keep clear for the keyboard: the strip it covers (html.native-keyboard-open below). */
+  /* Space fixed surfaces keep clear for the keyboard: non-zero only on iOS (html.native-keyboard-open below). */
   --native-keyboard-inset: 0px;
   --mobile-tabbar-height: 62px;
   --mobile-tabbar-overhang: 8px;
@@ -557,10 +557,10 @@ html.is-capacitor-native {
   --native-safe-area-left: env(safe-area-inset-left);
 }
 
-/* On both platforms the keyboard overlays a full-height layout (iOS Keyboard resize None; Android edge-to-edge
-   shrinks only the visual viewport), so surfaces that rise with it (sheets, drawers, fullscreen editors) pad by
-   --native-keyboard-inset while page content stays under it. The keyboard also covers the bottom safe area. */
-html.native-keyboard-open {
+/* iOS keyboards overlay the full-height web view (Keyboard resize None), so surfaces that rise with the keyboard
+   (sheets, drawers, fullscreen editors) pad by --native-keyboard-inset; page content stays under it. The keyboard
+   also covers the home indicator, so the bottom safe area no longer applies. Android's web view shrinks itself. */
+html.is-capacitor-ios.native-keyboard-open {
   --native-keyboard-inset: var(--native-keyboard-height);
   --native-safe-area-bottom: 0px;
 }

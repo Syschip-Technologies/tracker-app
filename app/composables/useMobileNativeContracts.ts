@@ -104,9 +104,9 @@ export function useNativeKeyboardState() {
     state: native.keyboard,
     visible: computed(() => native.keyboard.value.visible),
     height: computed(() => native.keyboard.value.height),
-    /** Space a fixed surface keeps clear for the keyboard: the strip of the layout viewport it covers (both
-     * platforms overlay a full-height layout). Matches the --native-keyboard-inset CSS token. */
-    inset: computed(() => native.keyboard.value.visible ? native.keyboard.value.height : 0),
+    /** Space a fixed surface keeps clear for the keyboard: its height on iOS (which overlays the web view), 0 on
+     * Android (whose web view shrinks above it). Matches the --native-keyboard-inset CSS token. */
+    inset: computed(() => native.keyboard.value.visible && getCapacitorNativePlatform() === 'ios' ? native.keyboard.value.height : 0),
     bottomInsetStyle: computed(() => ({
       paddingBottom: native.keyboard.value.visible
         ? `max(var(--native-safe-area-bottom), ${native.keyboard.value.height}px)`
