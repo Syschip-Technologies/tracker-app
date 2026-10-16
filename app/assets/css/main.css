@@ -42,9 +42,10 @@ html.is-mobile-shell-preview {
 }
 
 /* Mobile text entry is never below 16px (iOS zooms smaller fields on focus). Segmented fields such as UInputTime
-   edit spinbutton/contenteditable spans, not <input>, so they are included. */
-html.is-capacitor-native :is(input, textarea, select, [role="spinbutton"], [contenteditable]:not([contenteditable="false"])),
-html.is-mobile-shell-preview :is(input, textarea, select, [role="spinbutton"], [contenteditable]:not([contenteditable="false"])) {
+   edit spinbutton/contenteditable spans, not <input>, so they are included. The journal editor is exempt: its size
+   is the user's Writing size setting (10-24px), and the app viewport's maximum-scale=1 already stops focus zoom. */
+html.is-capacitor-native :is(input, textarea, select, [role="spinbutton"], [contenteditable]:not([contenteditable="false"], .journal-editor-text)),
+html.is-mobile-shell-preview :is(input, textarea, select, [role="spinbutton"], [contenteditable]:not([contenteditable="false"], .journal-editor-text)) {
   font-size: max(16px, 1em);
 }
 

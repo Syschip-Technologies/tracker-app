@@ -7,7 +7,8 @@ export const resolveThemeMode = (
   resolved: string | null | undefined
 ): ResolvedThemeMode => {
   if (mode === 'dark' || mode === 'light') return mode;
-  return resolved === 'dark' ? 'dark' : 'light';
+  // No saved mode yet means a first load, which is dark; System without a resolved value is too.
+  return resolved === 'light' ? 'light' : 'dark';
 };
 
 export const resolveNeutralPalette = (
