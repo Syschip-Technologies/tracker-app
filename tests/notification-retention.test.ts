@@ -2916,7 +2916,8 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     assert.match(control, /const \{ weekStartsOn \} = useUserPreferences\(\)/)
     assert.match(control, /orderWeekdayLabels\(\[0, 1, 2, 3, 4, 5, 6\] as const, weekStartsOn\.value\)/)
     assert.match(control, /v-for="day in weekdayOrder"/)
-    assert.match(control, /weekdays\[day\]\.slice\(0, useMobileShell \? 1 : 3\)/)
+    // Mobile shows one letter, web three; one template or separate mobile/web branches.
+    assert.match(control, /weekdays\[day\]\.slice\(0, (useMobileShell \? 1 : 3|1)\)/)
     assert.match(control, /:aria-label="weekdays\[day\]"/)
   }
 

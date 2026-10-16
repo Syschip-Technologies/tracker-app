@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { executeD1Batch, getDb } from '../client';
 import { pushDeviceTokens } from '../schema';
 
@@ -33,7 +33,11 @@ export async function upsertPushDeviceToken(userId: string, input: UpsertPushDev
       revokedAt: now,
       updatedAt: now
     })
-    .where(and(eq(pushDeviceTokens.fcmToken, input.fcmToken), sql`${pushDeviceTokens.userId} != ${userId}`))
+    // A device rings for one account: its earlier accounts' rows go too, even under an older token.
+    .where(and(
+      or(eq(pushDeviceTokens.fcmToken, input.fcmToken), eq(pushDeviceTokens.deviceId, input.deviceId)),
+      sql`${pushDeviceTokens.userId} != ${userId}`
+    ))
     .toSQL();
 
   const payload = {

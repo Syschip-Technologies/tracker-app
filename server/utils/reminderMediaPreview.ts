@@ -71,7 +71,7 @@ export async function authorizedReminderPreview(claims: PreviewClaims, now = new
     sql`EXISTS (SELECT 1 FROM reminder_account_settings a WHERE a.user_id=${reminderDeliveryOutbox.userId}
       AND a.delivery_opt_in=1 AND a.photo_previews_enabled=1)`,
     sql`EXISTS (SELECT 1 FROM push_device_tokens d WHERE d.user_id=${reminderDeliveryOutbox.userId}
-      AND d.device_id=${reminderDeliveryOutbox.targetDeviceId} AND d.enabled=1 AND d.revoked_at IS NULL AND d.notification_media_version=1)`,
+      AND d.enabled=1 AND d.revoked_at IS NULL AND d.notification_media_version=1)`,
     sql`NOT EXISTS (SELECT 1 FROM json_each(${reminderDeliveryOutbox.payload},'$.scheduleRefs') ref
       WHERE NOT EXISTS (SELECT 1 FROM reminder_schedules s WHERE s.user_id=${reminderDeliveryOutbox.userId}
         AND s.id=json_extract(ref.value,'$.id') AND s.kind='resurfacing' AND s.enabled=1
@@ -116,7 +116,7 @@ export async function reminderPreviewUrl(occurrenceId: string, device: { deviceI
   const config = previewConfig();
   if (!config || device.notificationMediaVersion !== 1) return null;
   const occurrence = await getDb().select().from(reminderDeliveryOutbox).where(eq(reminderDeliveryOutbox.id, occurrenceId)).get();
-  if (!occurrence || occurrence.kind !== 'resurfacing' || occurrence.targetDeviceId !== device.deviceId) return null;
+  if (!occurrence || occurrence.kind !== 'resurfacing') return null;
   const payload = reminderOutboxPayloadSchema.parse(JSON.parse(occurrence.payload));
   const card = await fetchResurfacingCard(occurrence.userId, occurrence.localDay);
   if (!card || card.resurfacingKey !== payload.resurfacingKey || card.sourceId !== payload.sourceIdentity) return null;
