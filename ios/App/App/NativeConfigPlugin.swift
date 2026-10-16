@@ -24,7 +24,10 @@ public class AllMyDaysNativeConfigPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // Dynamic Type relative to the default size (body 17pt at "Large"); the web layer applies it to text only.
     @objc func getTextScale(_ call: CAPPluginCall) {
-        call.resolve(["dynamicType": UIFontMetrics(forTextStyle: .body).scaledValue(for: 17) / 17])
+        // Plugin calls arrive off the main thread; trait reads belong on it.
+        DispatchQueue.main.async {
+            call.resolve(["dynamicType": UIFontMetrics(forTextStyle: .body).scaledValue(for: 17) / 17])
+        }
     }
 }
 
