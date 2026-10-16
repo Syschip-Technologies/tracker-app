@@ -627,28 +627,15 @@ html.is-capacitor-native {
   color: var(--ui-text);
 }
 
-html.is-capacitor-native .mobile-app-frame::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 30;
-  height: var(--native-safe-area-top);
-  background: var(--mobile-ledger-header);
-  pointer-events: none;
-}
-
-html.is-capacitor-android .mobile-app-frame::before {
-  display: none;
-}
-
-/* Android 16+ always overlays a transparent native status bar. Keep the
-   painted surface as a real shell element; body pseudo-elements are not a
-   reliable stacking owner while fullscreen surfaces are teleported. */
+/* Both platforms draw edge-to-edge under a transparent status bar. Paint the
+   strip with a real shell element (body pseudo-elements are not a reliable
+   stacking owner while fullscreen surfaces are teleported) so it follows the
+   visible header: root header, secondary-page card, or a story category tint. */
 .mobile-native-status-bar-surface {
   display: none;
 }
 
-html.is-capacitor-android .mobile-native-status-bar-surface {
+html.is-capacitor-native .mobile-native-status-bar-surface {
   display: block;
   position: fixed;
   inset: 0 0 auto;
@@ -658,7 +645,7 @@ html.is-capacitor-android .mobile-native-status-bar-surface {
   pointer-events: none;
 }
 
-html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-bar-surface {
+html.is-capacitor-native:has(.mobile-secondary-header) .mobile-native-status-bar-surface {
   background: var(--mobile-ledger-card);
 }
 
