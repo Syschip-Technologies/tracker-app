@@ -1365,9 +1365,12 @@ watch(exampleGuide, (element) => {
         </section>
       </div>
 
-      <section v-if="!composerExpanded" class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
+      <!-- Equal space above and below the launchers: the iPhone home indicator fills only the bottom ~13pt of its 34pt
+           inset, so the card may come 12px into it and the same gap is mirrored above (Android: 8px each side). -->
+      <section v-if="!composerExpanded" class="flex h-[calc(4.5rem+2*var(--journal-launcher-gap))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] py-[var(--journal-launcher-gap)] [--journal-launcher-gap:max(0.5rem,calc(var(--native-safe-area-bottom)-0.75rem))]">
         <div
           class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
+          :class="{ 'border-b-0': keyboardVisible }"
         >
           <button
             type="button"
