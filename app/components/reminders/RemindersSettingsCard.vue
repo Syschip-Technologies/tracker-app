@@ -108,6 +108,26 @@ const { status: initialStatus, error: initialError, refresh: retryInitialLoad } 
     }
   }
 )
+// Another device may change reminders while this page sits in the background: reload them on return,
+// unless an edit is open (its draft keeps the revision it started from).
+const refreshInForeground = () => {
+  if (document.visibilityState !== 'visible' || editorOpen.value || !reminders.getCachedSchedules()) return
+  void Promise.all([reminders.fetchSchedules(), habitsApi.refresh()]).catch(() => undefined)
+}
+const nativeLifecycle = useNativeLifecycle()
+let removeResumeListener: (() => void) | undefined
+let unmounted = false
+onMounted(async () => {
+  document.addEventListener('visibilitychange', refreshInForeground)
+  const remove = await nativeLifecycle.onResume(refreshInForeground)
+  if (unmounted) remove()
+  else removeResumeListener = remove
+})
+onBeforeUnmount(() => {
+  unmounted = true
+  document.removeEventListener('visibilitychange', refreshInForeground)
+  removeResumeListener?.()
+})
 const hasInitialData = computed(() => reminders.getCachedSchedules() !== null && habitsApi.hasLoaded.value)
 const initialLoading = computed(() => !props.deviceReady || (!hasInitialData.value && initialStatus.value !== 'error'))
 
@@ -492,8 +512,81 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
 
     </template>
 
-    <!-- Reminder Edit / Create Modal -->
+    <!-- Reminder editor. Mobile uses the shared sheet with settings-field rows (16px inputs, 44px targets, footer
+         buttons as in other mobile editors); the web keeps its dialog. -->
+    <MobileBottomSheet
+      v-if="useMobileShell"
+      v-model:open="editorOpen"
+      :title="editingSchedule ? 'Edit reminder' : 'New reminder'"
+      header-tone="ledger"
+      :avoid-tab-bar="false"
+    >
+      <!-- Rows sit straight on the sheet, divided like settings rows (no card inside the sheet); the negative margin
+           lines their text up with the sheet's gutter. -->
+      <!-- -mb-4 cancels the sheet body's bottom padding: each row pads itself evenly, so the last row (Only remind
+           when due, or Days) has the same space above and below. -->
+      <div class="-mx-3.5 -mb-4">
+        <MobileSettingsField v-if="formKind === 'checkin'" label="Name" for-id="reminder-name" inline>
+          <UInput id="reminder-name" v-model="formTitle" placeholder="Check-in" :maxlength="60" :disabled="saving" class="w-full" />
+        </MobileSettingsField>
+        <MobileSettingsField v-if="formKind === 'habit'" label="Habit" for-id="reminder-habit" inline>
+          <USelect
+            id="reminder-habit"
+            :model-value="formHabitId ?? undefined"
+            :items="habitSelectOptions"
+            value-key="value"
+            label-key="label"
+            placeholder="Choose a habit"
+            :disabled="Boolean(editingSchedule)"
+            :content="dropdownContent"
+            class="w-full"
+            aria-label="Habit"
+            @update:model-value="formHabitId = $event ?? null"
+          />
+        </MobileSettingsField>
+        <MobileSettingsField label="Time" for-id="reminder-time" inline>
+          <ReminderTimeInput id="reminder-time" v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" aria-label="Reminder time" />
+        </MobileSettingsField>
+        <fieldset :disabled="saving || immutableDays" class="border-b border-[var(--mobile-ledger-divider)] p-3.5 last:border-b-0">
+          <!-- Floated so the legend sits inside the padding like the other rows' labels, not on the border. -->
+          <legend class="float-left mb-2.5 w-full text-sm font-semibold leading-tight text-[var(--mobile-ledger-heading)]">Days</legend>
+          <div class="clear-left grid grid-cols-7 gap-1.5">
+            <button
+              v-for="day in weekdayOrder"
+              :key="day"
+              type="button"
+              class="min-h-11 rounded-lg border text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              :class="[
+                formDays.includes(day)
+                  ? 'border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] font-bold text-[color:var(--app-soft-primary-text)]'
+                  : 'border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-[color:var(--mobile-ledger-muted)]',
+                immutableDays ? 'opacity-85' : undefined
+              ]"
+              :aria-label="weekdays[day]"
+              :aria-pressed="formDays.includes(day)"
+              @click="toggleDay(day)"
+            >
+              {{ weekdays[day].slice(0, 1) }}
+            </button>
+          </div>
+          <p v-if="immutableDays" class="mt-2.5 text-xs text-[var(--mobile-ledger-muted)]">This reminder runs every day.</p>
+        </fieldset>
+        <div v-if="formKind === 'habit'" class="px-3.5 py-2">
+          <HabitReminderModeControl v-model="formHabitReminderMode" :disabled="saving" />
+        </div>
+      </div>
+      <p v-if="formTimeValidation.error" role="alert" class="mt-3 text-xs text-warning">{{ formTimeValidation.error }}</p>
+      <MobileErrorState v-if="formError" class="mt-3" title="Reminder not saved" :message="formError" />
+      <template #footer>
+        <div class="grid min-w-0 grid-cols-2 gap-2">
+          <UButton color="neutral" variant="soft" block class="min-h-11 justify-center rounded-full font-bold" @click="editorOpen = false">Cancel</UButton>
+          <UButton color="primary" variant="solid" block class="min-h-11 justify-center rounded-full font-bold" icon="i-lucide-check" :loading="saving" :disabled="!canSave" @click="saveSchedule">Save</UButton>
+        </div>
+      </template>
+    </MobileBottomSheet>
+
     <UModal
+      v-else
       v-model:open="editorOpen"
       :title="editingSchedule ? 'Edit reminder' : 'New reminder'"
       description="Configure reminder kind, time, and days of the week."
@@ -511,15 +604,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               {{ editingSchedule ? 'Edit reminder' : 'New reminder' }}
             </h2>
             <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
-              <UButton
-                :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close' : 'web-close-x'"
-                color="error"
-                :variant="useMobileShell ? 'soft' : 'ghost'"
-                square
-                icon="i-lucide-x"
-                aria-label="Close"
-                @click="editorOpen = false"
-              />
+              <UButton class="web-close-x" color="error" variant="ghost" square icon="i-lucide-x" aria-label="Close" @click="editorOpen = false" />
             </div>
           </header>
 
@@ -535,7 +620,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               <USelect
                 id="reminder-habit"
                 :model-value="formHabitId ?? undefined"
-                @update:model-value="formHabitId = $event ?? null"
                 :items="habitSelectOptions"
                 value-key="value"
                 label-key="label"
@@ -544,18 +628,14 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                 :content="dropdownContent"
                 class="w-auto min-w-48 flex-1 sm:flex-initial"
                 aria-label="Habit"
+                @update:model-value="formHabitId = $event ?? null"
               />
             </div>
 
             <!-- Time Row -->
             <div class="flex items-center gap-2">
               <label class="shrink-0 text-sm font-medium text-default">Time</label>
-              <ReminderTimeInput
-                v-model="formTime"
-                :disabled="saving"
-                :invalid="!formTimeValidation.valid"
-                aria-label="Reminder time"
-              />
+              <ReminderTimeInput v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" aria-label="Reminder time" />
             </div>
 
             <!-- Days Selection -->
@@ -563,14 +643,13 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               <legend class="sr-only">Reminder days</legend>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="shrink-0 text-sm font-medium text-default">Days</span>
-                <div class="flex items-center gap-1 sm:gap-1.5 flex-nowrap">
+                <div class="flex flex-nowrap items-center gap-1 sm:gap-1.5">
                   <button
                     v-for="day in weekdayOrder"
                     :key="day"
                     type="button"
-                    class="rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    class="size-9 rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     :class="[
-                      useMobileShell ? 'size-8 shrink-0 text-caption' : 'size-9',
                       formDays.includes(day)
                         ? 'border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-xs font-bold'
                         : 'border border-[color:var(--app-soft-secondary-border)] bg-[color:var(--app-soft-secondary-bg)] text-muted hover:text-default',
@@ -581,7 +660,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
                     :aria-pressed="formDays.includes(day)"
                     @click="toggleDay(day)"
                   >
-                    {{ weekdays[day].slice(0, useMobileShell ? 1 : 3) }}
+                    {{ weekdays[day].slice(0, 3) }}
                   </button>
                 </div>
               </div>

@@ -95,3 +95,6 @@ Thumbs.db
 # Personal notes and loose images at the repo root
 hpmp.txt
 /*.png
+
+# Capacitor recreates these per machine on `cap sync` (absolute paths into that machine's node_modules).
+ios/App/CapApp-SPM/symlinks/

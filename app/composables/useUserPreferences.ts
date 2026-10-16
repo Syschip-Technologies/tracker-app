@@ -198,8 +198,8 @@ export function useUserPreferences() {
   const colorMode = import.meta.client
     ? useColorMode()
     : ({
-        preference: 'system' as const,
-        value: serverMode ?? serverResolvedTheme ?? 'light'
+        preference: 'dark' as const,
+        value: serverMode ?? serverResolvedTheme ?? 'dark'
       } as const);
   const user = useSupabaseUser();
   const authUserId = computed<string | null>(() => {

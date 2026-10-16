@@ -155,7 +155,7 @@ async function save() {
           <button type="button" data-reorder-handle class="inline-flex min-h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-[color:var(--mobile-ledger-muted)] active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${category.label || 'category'} to reorder`" @pointerdown="reorder.start($event, category.id)">
             <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
           </button>
-          <UInput v-model="category.label" size="md" maxlength="40" class="min-w-0 flex-1" :ui="{ base: 'text-base' }" aria-label="Category name" />
+          <UInput v-model="category.label" size="md" maxlength="40" class="min-w-0 flex-1" aria-label="Category name" />
           <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--danger shrink-0" :aria-label="`Delete ${category.label || 'category'}`" @click="requestDelete(category)" />
         </div>
         <div class="mt-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 pb-1 pl-9 pr-9">

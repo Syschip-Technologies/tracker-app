@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
-import { PLAN_LIMITS, type BillingStatusResponse, type PlanId } from '~~/lib/domain/billing';
+import { ref, onMounted, computed } from 'vue';
+import { PLAN_LIMITS } from '~~/lib/domain/billing';
 import { useBilling } from '~~/app/composables/useBilling';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
@@ -19,24 +19,10 @@ async function stopRenewal() {
   cancelling.value = true;
   try { await cancelWebSubscription(); confirmingCancel.value = false; } finally { cancelling.value = false; }
 }
-const appApi = useAppApi();
-const toast = useToast();
 // Web subscriptions are managed inline below; other sources open their store's settings.
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]
   .filter(source => !(channel === 'web' && source === 'web')));
 const billingPaywall = useBillingPaywall();
-const isDevelopment = import.meta.dev;
-const developmentPlan = ref<PlanId>('free');
-const isSavingDevelopmentPlan = ref(false);
-const developmentPlanOptions = [
-  { label: 'Free', value: 'free' },
-  { label: 'Pro', value: 'pro' }
-];
-
-watch(() => status.value?.plan, (plan) => {
-  if (plan) developmentPlan.value = plan;
-}, { immediate: true });
-
 function formatStorageGb(bytes: number): string {
   if (bytes <= 0) return '0';
   const gigabytes = bytes / 1_000_000_000;
@@ -55,25 +41,6 @@ onMounted(() => {
 });
 
 function openPaywall() { billingPaywall.showPlanDetails(); }
-
-async function applyDevelopmentPlan() {
-  isSavingDevelopmentPlan.value = true;
-  try {
-    status.value = await appApi.fetchApi<BillingStatusResponse>('/api/dev/billing-plan', {
-      method: 'PUT',
-      body: { plan: developmentPlan.value }
-    });
-    toast.add({ title: `Current account set to ${developmentPlan.value === 'pro' ? 'Pro' : 'Free'}` });
-  } catch (cause: any) {
-    toast.add({
-      title: 'Could not change test plan',
-      description: cause?.data?.statusMessage || cause?.message,
-      color: 'error'
-    });
-  } finally {
-    isSavingDevelopmentPlan.value = false;
-  }
-}
 
 </script>
 
@@ -181,32 +148,6 @@ async function applyDevelopmentPlan() {
           </span>
         </li>
       </ul>
-    </div>
-
-    <!-- Development-only Plan Override -->
-    <div v-if="isDevelopment" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <label class="text-sm font-medium text-highlighted">Test plan</label>
-      <div class="flex flex-wrap items-center gap-2">
-        <USelect
-          v-model="developmentPlan"
-          :items="developmentPlanOptions"
-          value-key="value"
-          label-key="label"
-          size="sm"
-          class="w-28"
-          aria-label="Plan for the current account"
-        />
-        <AppButton
-          tone="secondary"
-          size="sm"
-          :loading="isSavingDevelopmentPlan"
-          :disabled="developmentPlan === status?.plan"
-          @click="applyDevelopmentPlan"
-        >
-          Apply
-        </AppButton>
-        <span class="text-xs text-muted">Current account only</span>
-      </div>
     </div>
 
     <!-- Usage Metrics Row -->

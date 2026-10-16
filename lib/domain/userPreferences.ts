@@ -202,7 +202,7 @@ const userPreferencesShape = z.object({
   storyDescriptionDisplayMode: storyDescriptionDisplayModeSchema.default('both'),
   storyCardAccentMode: storyCardAccentModeSchema.default('tint'),
   sidebarPinned: z.boolean().default(true),
-  theme: themePreferenceSchema.default('system'),
+  theme: themePreferenceSchema.default('dark'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
   journalFont: journalFontSchema.default('source-sans-3'),

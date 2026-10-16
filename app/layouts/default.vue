@@ -6,6 +6,7 @@ const isOptionsModalOpen = ref(false);
 
 const { pinned, width } = useSidebarState();
 const { useMobileShell } = useMobileShellRuntime();
+useTabDataWarmup();
 
 // Habits modals: centralize sequencing
 const { isOpen: managerOpen } = useHabitsManager();

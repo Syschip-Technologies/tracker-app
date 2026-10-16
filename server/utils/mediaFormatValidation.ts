@@ -2,7 +2,7 @@ import { readMediaBlobRange } from './blobMedia';
 import { blob } from 'hub:blob';
 import { createError } from 'h3';
 import {
-  extForMediaContentType, isImageMediaContentType, isOriginalImageMediaContentType, MEDIA_ID_PATTERN,
+  extForMediaContentType, isImageMediaContentType, isOriginalImageMediaContentType, isValidMediaDisplayRole, MEDIA_ID_PATTERN,
   isVideoMediaContentType, MEDIA_IMAGE_MAX_BYTES, MEDIA_PREVIEW_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES,
   MEDIA_DISPLAY_MAX_BYTES, mediaSizeLimitMessage,
   type MediaKind
@@ -108,10 +108,8 @@ export async function inspectOwnedMediaObjects(input: {
   const originalMatches = input.mediaKind === 'video'
     ? isVideoMediaContentType(original.contentType)
     : isOriginalImageMediaContentType(original.contentType);
-  const needsDisplay = original.contentType === 'image/heic' || original.contentType === 'image/heif';
   if (!originalMatches || !isImageMediaContentType(thumb.contentType)
-    || (needsDisplay && (!display || display.contentType !== 'image/jpeg'))
-    || (!needsDisplay && display)) {
+    || !isValidMediaDisplayRole(input.mediaKind, original.contentType, display?.contentType ?? null)) {
     throw createError({ statusCode: 400, statusMessage: 'Media roles do not match the original format' });
   }
   const originalLimit = input.mediaKind === 'video' ? MEDIA_VIDEO_MAX_BYTES : MEDIA_IMAGE_MAX_BYTES;
@@ -124,10 +122,9 @@ export async function inspectOwnedMediaObjects(input: {
   if (thumb.bytes > MEDIA_PREVIEW_MAX_BYTES) {
     throw createError({ statusCode: 413, statusMessage: mediaSizeLimitMessage('image', 'preview') });
   }
-  for (const item of objects) {
-    if (!await storedMediaHeaderMatches(item.pathname, item.contentType)) {
-      throw createError({ statusCode: 400, statusMessage: 'File contents do not match the declared format' });
-    }
+  const headersMatch = await Promise.all(objects.map(item => storedMediaHeaderMatches(item.pathname, item.contentType)));
+  if (headersMatch.includes(false)) {
+    throw createError({ statusCode: 400, statusMessage: 'File contents do not match the declared format' });
   }
   return { original: original as ObjectResult, display: display as ObjectResult | null, thumb: thumb as ObjectResult };
 }

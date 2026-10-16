@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 290" width="290" height="290"><title>Splash orb</title><filter id="orb-blur"><feGaussianBlur stdDeviation="0.5"/></filter><circle cx="145" cy="145" r="145" fill="#fff" filter="url(#orb-blur)"/></svg>

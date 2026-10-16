@@ -1,8 +1,9 @@
 import { Directory, Filesystem } from '@capacitor/filesystem'
-import { isCapacitorNativeRuntime } from '~/utils/capacitorRuntime'
+import { Share } from '@capacitor/share'
+import { getCapacitorNativePlatform, isCapacitorNativeRuntime } from '~/utils/capacitorRuntime'
 
 export type DownloadedFile = {
-  destination: 'browser' | 'documents'
+  destination: 'browser' | 'documents' | 'shared' | 'cancelled'
   displayPath: string
 }
 
@@ -39,6 +40,20 @@ const blobToBase64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
 })
 
 export async function downloadBlob(blob: Blob, fileName: string): Promise<DownloadedFile> {
+  // iOS: an app's Documents folder is not where people look for a download (Photos, or a Files location they
+  // choose). The share sheet offers Save Image/Video, Save to Files and AirDrop; dismissing it is 'cancelled'.
+  if (isCapacitorNativeRuntime() && getCapacitorNativePlatform() === 'ios') {
+    const path = `downloads/${fileName}`
+    await Filesystem.writeFile({ path, data: await blobToBase64(blob), directory: Directory.Cache, recursive: true })
+    const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache })
+    try {
+      await Share.share({ files: [uri] })
+    } catch (error) {
+      if (error instanceof Error && /cancel/i.test(error.message)) return { destination: 'cancelled', displayPath: fileName }
+      throw error
+    }
+    return { destination: 'shared', displayPath: fileName }
+  }
   if (isCapacitorNativeRuntime()) {
     const path = `All My Days/${fileName}`
     await Filesystem.writeFile({

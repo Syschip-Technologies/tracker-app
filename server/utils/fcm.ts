@@ -24,7 +24,9 @@ export type FcmMessage = {
   };
 };
 
-export type FcmFailureKind = 'invalid_token' | 'transient' | 'permanent' | 'unknown';
+// device_unreachable: this token's route is misconfigured (APNs key missing or rejected in Firebase, or a token from
+// another sender), not the message. The token stays registered; the user's other devices still receive the reminder.
+export type FcmFailureKind = 'invalid_token' | 'device_unreachable' | 'transient' | 'permanent' | 'unknown';
 
 export type FcmSendResult =
   | { ok: true; name: string }
@@ -162,6 +164,7 @@ function safeCode(payload: unknown): string {
 
 function classifyRejectedSend(status: number, code: string): FcmFailureKind {
   if (code === 'UNREGISTERED') return 'invalid_token';
+  if (code === 'THIRD_PARTY_AUTH_ERROR' || code === 'SENDER_ID_MISMATCH') return 'device_unreachable';
   if (status === 408 || status === 429 || status >= 500) return 'transient';
   return 'permanent';
 }

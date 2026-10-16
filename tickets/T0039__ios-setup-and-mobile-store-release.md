@@ -10,7 +10,8 @@ Created: 2026-10-07
 - **Built:** Sign in with Apple — native iOS sheet, web/Android OAuth, hidden behind `NUXT_PUBLIC_AUTH_APPLE_ENABLED`; Apple token capture (AES-GCM) and revocation in the deletion job; deletion confirmation by fresh Apple/Google sign-in; iOS sign-out on revoked Apple ID; Supabase Apple-secret renewal script and dormant monthly workflow; Xcode Cloud post-clone script and shared scheme; iOS privacy manifest.
 - **Fixed:** mobile bundles shipped `.gz` copies that broke Android packaging; first signed AAB (1.0.0 build 1, preview) built and verified: `_ops/artifacts/w5/T0039/allmydays-1.0.0-1-preview.aab`.
 - **Checks:** full gate, account-data, security-privacy, mobile-release tests pass. Swift code is uncompiled until the Mac.
-- **Preview owner setup done (2026-10-14):** Apple App ID, Services ID, Sign in with Apple key `5H62N5TMFV`, APNs key `M4GGX55GVV`, Supabase preview Apple provider and secret (expires 2027-04-13), relay sender SPF record. Migration 0056 applied to preview; preview Worker Apple secrets confirmed live after PR #58; `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` on preview (web) and in local `.env.mobile.preview`. Next: owner signs in with Apple on preview web (also with Hide My Email), then the Mac day.
+- **Preview owner setup done (2026-10-14):** Apple App ID, Services ID, Sign in with Apple key `5H62N5TMFV`, APNs key `HBXRPFU722` (Sandbox & Production; replaced Production-only `M4GGX55GVV` on 2026-10-16), Supabase preview Apple provider and secret (expires 2027-04-13), relay sender SPF record. Migration 0056 applied to preview; preview Worker Apple secrets confirmed live after PR #58; `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` on preview (web) and in local `.env.mobile.preview`. Next: owner signs in with Apple on preview web (also with Hide My Email), then the Mac setup (SSH build host, decided 2026-10-15).
+- **Mac build host working (2026-10-15):** SSH over Tailscale to `sanju@sanjits-macbook-air` (`~/rohit/allmydays`, pushed from WSL; separate signing keychain `~/rohit/signing.keychain-db`, password `MAC_SIGNING_KEYCHAIN_PASSWORD` in `.env.local`). Signed Debug build and wireless install via `devicectl` work; Swift compiles with 0 errors, and the 23 warnings are all in third-party plugins. Fixed on device: iOS start-path crash, missing icons (native builds now bundle every icon). Next: owner test pass on device; script the loop as an `./agent mobile` mode.
 - **Needs approval:** production steps (T0035 A4); setting the production FCM secret.
 - **Blocked on owner:** steps in A/B below; Play registration (D-U-N-S).
 - **Sequence:** this ticket is stage 1 (personal testing) and supplies store accounts and the packaged checklist to [T0045](T0045__production-beta-and-public-release.md); external testers use production builds.
@@ -19,19 +20,18 @@ Created: 2026-10-07
 
 ### A. iPhone test setup with Apple login working
 
-The Mac is borrowed (owner's iPhone, brother's Mac), so the Mac is a build machine only: one session, then everyday testing from WSL. Target: a **dev build** that loads a WSL slot dev server over Tailscale (HMR, like Android), plus **preview builds** from Xcode Cloud through internal TestFlight. Both have the same bundle ID; switch between them in TestFlight → Previous Builds.
+Decided 2026-10-15 (owner): the Mac (brother's, separate `AMD Build` macOS user) stays available as a **build host the agent drives over SSH via Tailscale**, so native builds, Swift error fixing and device installs run from WSL without relaying logs. Targets: a **dev build** that loads a WSL slot dev server over Tailscale (HMR, like Android), built and installed by the agent over SSH; **preview builds** from one Xcode Cloud workflow through internal TestFlight (release builds stay independent of the borrowed Mac). Both share the bundle ID, so one is installed at a time: TestFlight reinstalls the preview build, the agent reinstalls the dev build (Mac awake, iPhone on the same Wi-Fi). If the Mac becomes unavailable, add the Xcode Cloud "Dev build" workflow (`AMD_DEV_SERVER_URL`, supported by the post-clone script) instead.
 
 Owner, outside the repo:
 1–4. Done 2026-10-14: identifiers, both keys, relay senders (SPF record on `notify` verified), Supabase preview Apple provider; GitHub renewal secrets and variable set.
-5. Not yet confirmed: Firebase APNs key upload (`M4GGX55GVV`); App Store Connect app record and internal tester.
+5. APNs: done 2026-10-16. `HBXRPFU722` (Sandbox & Production) is in Firebase; a dev-build iPhone test push was accepted. The earlier `M4GGX55GVV` was Production-only (sandbox `BadEnvironmentKeyInToken`), which made dev builds fail with FCM `THIRD_PARTY_AUTH_ERROR`. Not yet confirmed: App Store Connect app record and internal tester.
 6. Tailscale: on Windows (signed in as `rohit-vivobook.tail884ad5.ts.net`) and on the iPhone, same account; enable HTTPS certificates in the admin console (DNS page). Then `./agent mobile <slot> ios-live` and open the URL in iPhone Safari.
-7. Mac session: Xcode 26+, Node 24, pnpm 10.12.1; clone `dev`; copy `GoogleService-Info.plist`; `.env.mobile.preview`; `pnpm install --frozen-lockfile && pnpm mobile:sync:preview ios && pnpm mobile:open:ios`; signing for both targets; Developer Mode; Run the preview build and test it; then `pnpm mobile:dev-shell:ios https://rohit-vivobook.tail884ad5.ts.net` and Run again for the dev build.
-   Pre-Mac review (2026-10-15, static; nothing compiled): no build breakers found in the Swift or project files. Start the sync first (the first package resolve downloads Firebase and RevenueCat, 10+ minutes). Pick the team for both targets and confirm Push Notifications and Sign in with Apple under Signing & Capabilities. Decline Xcode's "user script sandboxing" suggestion (it blocks `validate-release.sh`). Do one local Product → Archive to exercise the release check and see whether export switches `aps-environment` to production. Before returning the Mac, commit the team ID in `project.pbxproj`, the regenerated `CapApp-SPM/Package.swift` and `Package.resolved`. iPhone-only for v1 (owner, 2026-10-15).
-8. Xcode Cloud: two manual workflows. **Preview** (variables below; internal TestFlight only) and **Dev build** (same plus `AMD_DEV_SERVER_URL`; internal only). Install one build of each before returning the Mac.
+7. Mac setup (owner, once): `AMD Build` admin user; Xcode 26+; Homebrew, Node 24 and pnpm 10.12.1 on the PATH in `~/.zshenv` (SSH commands don't read `~/.zprofile`); Tailscale (same account, key expiry off); Remote Login for `AMD Build` only; never sleep on power; Apple ID in Xcode; iPhone paired in Device Hub (Xcode 27 replaced the Devices and Simulators window; cable or + → Pair Nearby Device, after which it is available over Wi-Fi) with Developer Mode on; WSL key installed with `ssh-copy-id`. The agent then builds the preview app over SSH, the owner runs the device test pass, and the agent installs the dev build (`pnpm mobile:dev-shell:ios https://rohit-vivobook.tail884ad5.ts.net`).
+8. Xcode Cloud: one manual workflow, **Preview** (variables below; TestFlight internal testing only). The external beta uses a separate Production workflow (T0046). iPhone-only for v1 (owner, 2026-10-15; `TARGETED_DEVICE_FAMILY = 1`).
 
-Xcode Cloud variables: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `SUPABASE_URL`, `SUPABASE_KEY`, `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`, `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true`; Dev build adds `AMD_DEV_SERVER_URL`.
+Xcode Cloud variables: `AMD_MOBILE_ENV=preview`, `AMD_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `SUPABASE_URL`, `SUPABASE_KEY`, `APPLE_TEAM_ID`, `NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY`, `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true`.
 
-Repo work (agent), remaining: fix anything the first Mac/Xcode build reports (Swift is uncompiled); run the Apple-login test pass below on device.
+Repo work (agent), remaining: once SSH works, create the Mac build checkout (pushed from WSL, no GitHub credentials on the Mac), copy `GoogleService-Info.plist` and `.env.mobile.preview` over SSH, build with `xcodebuild` and install with `xcrun devicectl`; fix anything the first build reports (Swift is uncompiled); then script the loop as an `./agent mobile` mode. If code signing fails over SSH (locked keychain), the owner either runs one ⌘R in Xcode or adds `MAC_BUILD_PASSWORD` to `.env.local` for `security unlock-keychain`. Run the Apple-login test pass on device.
 
 ### B. Store accounts (stage 1, long lead)
 
@@ -138,7 +138,7 @@ RevenueCat App Store app (`co.allmydays.app`, created 2026-10-13; In-App Purchas
   - StoreKit testing framework (local Xcode testing only).
   - Legacy shared secret (StoreKit 2 is used).
 
-## 6. Borrow the Mac: bootstrap one working iPhone build
+## 6. Mac: bootstrap one working iPhone build
 
 Use a separate macOS user account if practical, so your signing credentials are separate from your brother’s.
 
@@ -166,7 +166,7 @@ In Xcode:
 
 First establish packaged launch, login, uploads and push. Then qualify the rich-notification extension and enable its capability. Verify distribution archives receive production APNs signing entitlements.
 
-## 7. Establish Xcode Cloud before returning the Mac
+## 7. Establish Xcode Cloud
 
 We need to add the cloud-build preparation to the repository; it is not already configured.
 
@@ -178,7 +178,7 @@ We need to add the cloud-build preparation to the repository; it is not already 
 
 Membership includes **25 compute hours/month**.
 
-Install TestFlight, add yourself as an internal tester, and successfully install one cloud-built app **before giving the Mac back**.
+Install TestFlight, add yourself as an internal tester, and successfully install one cloud-built app.
 
 Routine workflow is then:
 

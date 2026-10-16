@@ -33,6 +33,8 @@ type NativeConfigCapabilities = {
 
 type NativeConfigPlugin = {
   getCapabilities: () => Promise<NativeConfigCapabilities>
+  getTextScale: () => Promise<{ dynamicType: number }>
+  setPageScrollIndicator: (options: { visible: boolean }) => Promise<void>
 }
 
 const nativeConfigPlugin = registerPlugin<NativeConfigPlugin>('AllMyDaysNativeConfig')
@@ -153,6 +155,24 @@ export function useNativeCapabilities() {
     })
   }
 
+  // Type is designed once, in CSS px (docs/DESIGN.md "Type scale"). Android's WebView already scales text by the
+  // system font size (its default text zoom, left untouched); iOS's WKWebView ignores Dynamic Type for px text, so
+  // iOS applies it here to text only, as an absolute percentage read natively (a value derived from adjusted DOM
+  // text would compound on every resume). Icons, spacing and layout keep their designed sizes on both platforms.
+  const applyTextScale = async () => {
+    if (!isNative() || getCapacitorNativePlatform() !== 'ios') return
+    const scale = await nativeConfigPlugin.getTextScale().catch(() => null)
+    // Smaller Dynamic Type sizes are honoured down to 85%; the accessibility sizes are capped where layouts hold.
+    const dynamicType = Math.min(1.6, Math.max(0.85, scale?.dynamicType || 1))
+    document.documentElement.style.setProperty('-webkit-text-size-adjust', `${Math.round(dynamicType * 100)}%`)
+  }
+
+  // iOS draws the page scroll indicator natively, beyond CSS scrollbar rules; Android needs no call.
+  const setPageScrollIndicator = async (visible: boolean) => {
+    if (!isNative() || getCapacitorNativePlatform() !== 'ios') return
+    await nativeConfigPlugin.setPageScrollIndicator({ visible }).catch(() => undefined)
+  }
+
   const attachSafeAreaClass = () => {
     if (!isNative()) return
     const platform = getCapacitorNativePlatform()
@@ -162,23 +182,49 @@ export function useNativeCapabilities() {
     }
   }
 
+  // iOS resize None leaves WebKit unaware of the keyboard, so a focused field it covers is scrolled up inside its
+  // own scroll container (a lifted surface's field is usually clear already).
+  const revealFocusedField = (keyboardHeight: number) => {
+    const field = document.activeElement
+    if (!(field instanceof HTMLElement) || !field.matches('input, textarea, select, [contenteditable="true"]')) return
+    const overlap = field.getBoundingClientRect().bottom + 16 - (window.innerHeight - keyboardHeight)
+    if (overlap <= 0) return
+    for (let node = field.parentElement; node; node = node.parentElement) {
+      const { overflowY } = getComputedStyle(node)
+      if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+        node.scrollBy({ top: overlap, behavior: 'smooth' })
+        return
+      }
+    }
+  }
+
   const setupKeyboard = async () => {
     if (!isNative()) return []
 
     const { Keyboard, KeyboardResize, KeyboardStyle } = await import('@capacitor/keyboard')
-    if (getCapacitorNativePlatform() === 'ios') {
-      await Keyboard.setResizeMode({ mode: KeyboardResize.Body }).catch(() => undefined)
+    const ios = getCapacitorNativePlatform() === 'ios'
+    if (ios) {
+      // None: the keyboard floats over the full-height web view (its rounded corners show the app, not the window).
+      // Page content stays put under it; only surfaces that own a keyboard state (sheets, drawers, fullscreen
+      // editors) lift by --native-keyboard-inset. Android's web view resizes itself, so its inset stays 0.
+      await Keyboard.setResizeMode({ mode: KeyboardResize.None }).catch(() => undefined)
       await Keyboard.setStyle({ style: KeyboardStyle.Default }).catch(() => undefined)
     }
 
+    const root = document.documentElement
     const handles = await Promise.all([
       Keyboard.addListener('keyboardWillShow', (info) => {
         keyboard.value = { visible: true, height: Math.max(0, info.keyboardHeight || 0) }
-        document.documentElement.style.setProperty('--native-keyboard-height', `${keyboard.value.height}px`)
+        root.style.setProperty('--native-keyboard-height', `${keyboard.value.height}px`)
+        root.classList.add('native-keyboard-open')
+      }),
+      Keyboard.addListener('keyboardDidShow', () => {
+        if (ios) revealFocusedField(keyboard.value.height)
       }),
       Keyboard.addListener('keyboardWillHide', () => {
         keyboard.value = defaultKeyboardState()
-        document.documentElement.style.setProperty('--native-keyboard-height', '0px')
+        root.style.setProperty('--native-keyboard-height', '0px')
+        root.classList.remove('native-keyboard-open')
       })
     ])
 
@@ -403,6 +449,8 @@ export function useNativeCapabilities() {
     network: readonly(network),
     keyboard: readonly(keyboard),
     attachSafeAreaClass,
+    applyTextScale,
+    setPageScrollIndicator,
     configureStatusBar,
     setStatusBarStyleForSurface,
     syncStatusBarStyle,

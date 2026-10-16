@@ -16,7 +16,8 @@ const props = defineProps<{
   label?: string
 }>()
 
-const emit = defineEmits<{ open: [dateKey: string] }>()
+// Tapping the media preview opens the day straight on its Media tab (openMedia); anywhere else opens the entry.
+const emit = defineEmits<{ open: [dateKey: string]; openMedia: [dateKey: string] }>()
 const { mobileJournalCardStatusColoringMode: journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
 
 const date = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
@@ -70,7 +71,8 @@ const plainJournal = computed(() => (props.entry?.journalEntry ?? '')
 const hasLongJournal = computed(() => plainJournal.value.length > 0)
 const summaryText = computed(() => (props.entry?.text ?? '').trim() || plainJournal.value)
 const isPlaceholder = computed(() => !summaryText.value)
-const previewUrl = computed(() => props.entry?.mediaThumbPreviewUrl || props.entry?.mediaThumbUrl || null)
+const mediaUrl = useMediaUrl()
+const previewUrl = computed(() => mediaUrl(props.entry?.mediaThumbPreviewUrl || props.entry?.mediaThumbUrl) ?? null)
 const previewFailed = ref(false)
 watch(previewUrl, () => { previewFailed.value = false })
 const hasPreview = computed(() => !!previewUrl.value && !previewFailed.value)
@@ -117,7 +119,7 @@ const visibleTags = computed(() => {
         class="relative z-10 flex shrink-0 self-stretch flex-col items-center justify-center text-center"
         :class="props.compact
           ? ['h-full w-full py-2', props.compactDivider ? 'after:absolute after:bottom-[15%] after:right-0 after:top-[15%] after:w-px after:bg-[color:var(--mobile-ledger-divider)]' : '']
-          : 'w-[4.25rem] min-h-[62px] px-2 py-3 after:absolute after:bottom-[15%] after:right-0 after:top-[15%] after:w-px after:bg-[color:var(--mobile-ledger-divider)]'"
+          : 'w-[3.5rem] min-h-[62px] px-2 py-3 after:absolute after:bottom-[15%] after:right-0 after:top-[15%] after:w-px after:bg-[color:var(--mobile-ledger-divider)]'"
         :style="badgeStyle"
       >
         <span class="text-[9px] font-extrabold uppercase leading-none tracking-wide opacity-85">{{ weekday }}</span>
@@ -129,28 +131,25 @@ const visibleTags = computed(() => {
           class="relative flex min-w-0 flex-1 items-center overflow-hidden"
           :class="hasWidePreview ? 'min-h-[118px]' : hasPreview ? 'min-h-[96px]' : 'min-h-[62px]'"
         >
-          <img v-if="hasWidePreview" :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" @error="previewFailed = true" />
+          <img v-if="hasWidePreview" :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" @error="previewFailed = true" @click.stop="emit('openMedia', props.dateKey)" />
           <div v-if="hasWidePreview" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent" aria-hidden="true" />
-          <span
-            v-if="hasWidePreview && (props.entry?.mediaCount ?? 0) > 0"
-            class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold text-white"
-          >
-            <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
-          </span>
           <div
             class="relative z-10 min-w-0 flex-1"
             :class="hasWidePreview ? 'self-end px-3.5 pb-2.5 pt-12' : 'px-3.5 py-3'"
           >
+            <div v-if="hasLongJournal" class="mb-1.5 flex items-center justify-start" :class="hasWidePreview ? 'text-white' : 'text-[color:var(--mobile-ledger-muted)]'">
+              <UIcon :name="appIcons.journalEntry" class="size-3" aria-hidden="true" /><span class="sr-only">Long-form journal entry</span>
+            </div>
             <p
               v-if="!isPlaceholder || !hasPreview"
-              class="line-clamp-2 break-words text-[13px] leading-[1.35]"
+              class="line-clamp-2 break-words text-[12px] leading-[1.35]"
               :class="hasWidePreview ? 'font-semibold text-white' : isPlaceholder ? 'text-center font-medium text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
             >
               <span v-if="isPlaceholder" aria-hidden="true">. . .</span>
               <span v-else>{{ summaryText }}</span>
               <span v-if="isPlaceholder" class="sr-only">No entry</span>
             </p>
-            <div v-if="visibleTags.length || hasLongJournal || (!hasWidePreview && (props.entry?.mediaCount ?? 0) > 0)" class="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <div v-if="visibleTags.length" class="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
               <span
                 v-for="tag in visibleTags"
                 :key="tag.id"
@@ -160,15 +159,9 @@ const visibleTags = computed(() => {
                 <span class="size-1 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />
                 {{ tag.label }}
               </span>
-              <span v-if="!hasWidePreview && (props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
-                <UIcon :name="appIcons.media" class="size-3" aria-hidden="true" />{{ props.entry?.mediaCount }}<span class="sr-only"> {{ props.entry?.mediaCount === 1 ? 'media item' : 'media items' }}</span>
-              </span>
-              <span v-if="hasLongJournal" class="inline-flex items-center" :class="hasWidePreview ? 'text-white' : 'text-[color:var(--mobile-ledger-muted)]'">
-                <UIcon :name="appIcons.journalEntry" class="size-3" aria-hidden="true" /><span class="sr-only">Long-form journal entry</span>
-              </span>
             </div>
           </div>
-          <div v-if="hasPreview && !hasWidePreview" class="relative z-10 w-[4.5rem] shrink-0 self-stretch overflow-hidden rounded-l-sm bg-[color:var(--mobile-ledger-field)]">
+          <div v-if="hasPreview && !hasWidePreview" class="relative z-10 w-[4.5rem] shrink-0 self-stretch overflow-hidden rounded-l-xs bg-[color:var(--mobile-ledger-field)]" @click.stop="emit('openMedia', props.dateKey)">
             <img :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" @error="previewFailed = true" />
           </div>
         </div>

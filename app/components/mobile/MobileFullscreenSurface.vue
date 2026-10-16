@@ -75,7 +75,7 @@ const focusSurface = (event: Event) => {
         role="dialog"
         aria-modal="true"
         tabindex="-1"
-        class="fixed inset-0 outline-none h-dvh max-h-dvh w-full min-w-0 max-w-full overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
+        class="fixed inset-0 outline-none h-dvh max-h-dvh w-full pb-[var(--native-keyboard-inset)] min-w-0 max-w-full overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
         :class="props.layer === 'billing' ? 'z-[130]' : props.layer === 'raised' ? 'z-[70]' : 'z-[50]'"
         :aria-label="accessibleTitle"
       >

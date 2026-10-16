@@ -13,6 +13,7 @@ import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalEnt
 import type { JournalSearchResult } from '~/composables/useJournalSearch';
 import type { LocationQueryRaw } from 'vue-router';
 import { monthLabel } from '~/utils/dates';
+import { endOfMonthKey, journalViewRange, minDateKey, startOfMonthKey } from '~/utils/journalViewRange';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -616,37 +617,12 @@ watch(availableYearsFromData, (years) => {
   setAvailableYears(years);
 }, { immediate: true });
 
-const startOfMonthKey = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-01`;
-const endOfMonthKey = (y: number, m: number) => {
-  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-};
-const minDateKey = (a: string, b: string) => (a <= b ? a : b);
-
-const desiredRange = computed(() => {
-  const y = year.value;
-  const m = month.value;
-  if (useMobileShell.value) {
-    if (journalMobileView.value === 'list') {
-      return {
-        from: startOfMonthKey(y, m),
-        to: minDateKey(endOfMonthKey(y, m), today.value)
-      };
-    }
-    return {
-      from: `${y}-01-01`,
-      to: minDateKey(`${y}-12-31`, today.value)
-    };
-  }
-  if (showMonths.value) {
-    const from = startOfMonthKey(y, m);
-    const to = minDateKey(endOfMonthKey(y, m), today.value);
-    return { from, to };
-  }
-  const from = `${y}-01-01`;
-  const to = minDateKey(`${y}-12-31`, today.value);
-  return { from, to };
-});
+const desiredRange = computed(() => journalViewRange({
+  year: year.value,
+  month: month.value,
+  today: today.value,
+  monthView: useMobileShell.value ? journalMobileView.value === 'list' : showMonths.value
+}));
 
 const prevMonthRange = (y: number, m: number) => {
   let yy = y;
@@ -987,6 +963,16 @@ const openMobileDay = async (dateKey: string) => {
   });
 };
 
+// A tapped media preview goes straight to the day's media as a full page, not the summary drawer.
+const openMobileDayMedia = async (dateKey: string) => {
+  if (dateKey > today.value) return;
+  if (mobileEntryOpen.value && dateKey !== mobileEntryDate.value) {
+    const ready = await mobileEntryModal.value?.prepareForDateChange();
+    if (ready === false) return;
+  }
+  await setMobileEntryRoute({ dateKey, presentation: 'page', tab: 'media', replace: mobileEntryOpen.value });
+};
+
 const openMobileExample = async () => {
   const example = journalExampleDayEntry.value;
   if (!example) return;
@@ -1057,9 +1043,10 @@ watch(mobileEntryOpen, (open, wasOpen) => {
   selectedEntry.value = null;
 });
 
+// Web only: the web list keeps the latest entries at the bottom; the mobile shell manages its own scroll.
 // Watch for layout changes and scroll to bottom if mode is 'recent'
 watch(journalLayout, async () => {
-  if (mode.value === 'recent') {
+  if (mode.value === 'recent' && !useMobileShell.value) {
     await nextTick();
     window.scrollTo({
       top: document.documentElement.scrollHeight,
@@ -1070,7 +1057,7 @@ watch(journalLayout, async () => {
 
 // When data becomes ready (first load without cache), scroll for 'recent' mode
 watch(dataReady, async (ready) => {
-  if (ready && mode.value === 'recent') {
+  if (ready && mode.value === 'recent' && !useMobileShell.value) {
     await nextTick();
     window.scrollTo({
       top: document.documentElement.scrollHeight,
@@ -1245,6 +1232,7 @@ const handleModalMediaCountChange = (payload: {
         @previous="moveMobilePeriod(-1)"
         @next="moveMobilePeriod(1)"
         @open="openMobileDay"
+        @open-media="openMobileDayMedia"
         @go-to-day="openMobileDay"
         @open-search-result="openMobileSearchResult"
         @dismiss-entry="closeMobileEntry"

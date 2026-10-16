@@ -1,6 +1,16 @@
 # All My Days dev server and Capacitor/Android commands for agent-kit (sourced by config.sh).
 # Uses kit core helpers: die, need, slot_port, ensure_slot_env_files, dev_server_running, open_in_new_terminal.
 
+# Nuxt dev servers running from a worktree, whether or not they listen yet (a starting server has not bound its
+# port), so a second launch never duplicates one that is still warming up.
+dev_server_pids_for_worktree() {
+  local wt_path="$1" pid
+  for pid in $(pgrep -f '^node .*nuxt/bin/nuxt\.mjs dev' 2>/dev/null || true); do
+    [[ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" == "$wt_path" ]] && echo "$pid"
+  done
+  return 0
+}
+
 agent_cmd_dev() {
   need pnpm
   local target=""
@@ -37,8 +47,8 @@ agent_cmd_dev() {
   fi
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
 
-  if [[ "$force" -ne 1 ]] && dev_server_running "$port" "$base_url"; then
-    echo "Dev server already running for $target at $base_url."
+  if [[ "$force" -ne 1 ]] && { dev_server_running "$port" "$base_url" || [[ -n "$(dev_server_pids_for_worktree "$wt_path")" ]]; }; then
+    echo "Dev server already running (or starting) for $target at $base_url."
     echo "Use './agent dev $target --force' to launch another anyway."
     return 0
   fi
@@ -499,14 +509,8 @@ mobile_android_status() {
   fi
 
   local dev_state="not reachable"
-  local dev_api_state="not inspected"
   if dev_server_running "$port" "$base_url"; then
     dev_state="reachable"
-    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url"; then
-      dev_api_state="configured for $phone_base_url"
-    else
-      dev_api_state="stale or unverifiable"
-    fi
   fi
 
   if [[ "$mode" == "live" && "$server_url" == "$phone_base_url"* ]]; then
@@ -523,7 +527,6 @@ mobile_android_status() {
   echo "  APK config: ${server_url:-bundled assets (no server.url)}"
   echo "  ADB reverse: $reverse_state"
   echo "  Dev server: $dev_state at $base_url"
-  echo "  Mobile API env: $dev_api_state"
   echo "  Dev log: $dev_log_file"
 
   if [[ "$mode" == "live" && "$reverse_state" != "active for tcp:$port" ]]; then
@@ -531,9 +534,6 @@ mobile_android_status() {
   fi
   if [[ "$mode" == "live" && "$dev_state" != "reachable" ]]; then
     echo "  Warning: live APK is installed but the slot dev server is not reachable."
-  fi
-  if [[ "$mode" == "live" && "$dev_state" == "reachable" && "$dev_api_state" == "stale or unverifiable" ]]; then
-    echo "  Warning: the slot dev server is not confirmed to have the expected mobile API origin."
   fi
   if [[ "$mode" == "bundled" && "$reverse_state" == "active for tcp:$port" ]]; then
     echo "  Note: bundled APK is installed, but adb reverse is still active from an earlier live session."
@@ -590,40 +590,37 @@ mobile_android_connect() {
   echo "  Phone URL via adb reverse: $phone_base_url"
 }
 
-mobile_dev_server_matches_api_origin() {
-  local port="$1"
-  local expected_api_origin="$2"
-  local pid
+# adb reverse lives in the USB connection, so a replug drops it. Connect once, then poll the phone's state and
+# restore the reverse and relaunch the app each time it comes back. Runs until Ctrl+C.
+mobile_android_watch() {
+  local slot="$1"
+  local port="$2"
+  local package_name="co.allmydays.app"
+  mobile_android_connect "$@"
 
-  command -v fuser >/dev/null 2>&1 || return 1
-  for pid in $(fuser -n tcp "$port" 2>/dev/null || true); do
-    [[ -r "/proc/$pid/environ" ]] || continue
-    if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null \
-      | grep -Fxq "NUXT_PUBLIC_MOBILE_API_ORIGIN=$expected_api_origin"; then
-      return 0
+  local adb serial state previous="device"
+  adb="$(android_adb_path)"
+  serial="$(android_device_serial "$adb")"
+  echo ""
+  echo "Watching $serial for USB replugs; the live app reconnects by itself. Ctrl+C to stop."
+  while true; do
+    sleep 3
+    state="$(timeout --kill-after=2s 5s "$adb" -s "$serial" get-state 2>/dev/null | tr -d '\r' || true)"
+    [[ "$state" == "device" ]] || state="gone"
+    if [[ "$state" != "$previous" ]]; then
+      if [[ "$state" == "device" ]]; then
+        echo "$(date +%T) Phone is back: restoring adb reverse tcp:$port and relaunching the app."
+        sleep 1
+        if ! android_adb_quick "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null; then
+          echo "  adb reverse failed (phone still settling?); retrying."
+          continue
+        fi
+        android_launch_package "$adb" "$serial" "$package_name" >/dev/null 2>&1 || true
+      else
+        echo "$(date +%T) Phone disconnected; waiting for it."
+      fi
+      previous="$state"
     fi
-  done
-
-  return 1
-}
-
-mobile_stop_dev_server_on_port() {
-  local port="$1"
-  local base_url="$2"
-  local waited=0
-  local pids
-
-  command -v fuser >/dev/null 2>&1 || die "Cannot replace the incompatible dev server on port $port because fuser is unavailable."
-  pids="$(fuser -n tcp "$port" 2>/dev/null || true)"
-  [[ -n "$pids" ]] || return 0
-
-  kill $pids >/dev/null 2>&1 || true
-  while dev_server_running "$port" "$base_url"; do
-    if [[ "$waited" -ge 10 ]]; then
-      die "Could not stop the incompatible dev server on port $port."
-    fi
-    sleep 1
-    waited=$((waited + 1))
   done
 }
 
@@ -635,14 +632,12 @@ mobile_start_or_reuse_dev_server() {
   local phone_base_url="$5"
   local dev_log_file="$6"
 
-  if dev_server_running "$port" "$base_url"; then
-    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url"; then
-      echo "Dev server already running with the correct mobile environment for $slot at $base_url."
-      return 0
-    fi
-
-    echo "Replacing the dev server on $base_url because its mobile environment is missing or stale."
-    mobile_stop_dev_server_on_port "$port" "$base_url"
+  # Live builds call the origin they were loaded from (nativeApiOrigin in app/utils/capacitorRuntime.ts), so any
+  # running server of this worktree serves every phone at once: reuse it, never start a second one.
+  if dev_server_running "$port" "$base_url" || [[ -n "$(dev_server_pids_for_worktree "$wt_path")" ]]; then
+    echo "Dev server already running (or starting) for $slot at $base_url; shared by every connected phone."
+    mobile_wait_for_dev_server "$port" "$base_url" "$dev_log_file"
+    return 0
   fi
 
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
@@ -666,57 +661,24 @@ fi; \
 echo \"== mobile dev ($slot) ==\"; echo \"Browser URL: $base_url\"; echo \"Phone URL: $phone_base_url\"; echo \"LOG: $dev_log_file\"; echo; \
 pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
 
-  if [[ "$adb" != *.exe ]]; then
-    echo "Launching mobile dev server in WSL background: $slot ($base_url)"
-    if command -v setsid >/dev/null 2>&1; then
-      nohup setsid bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
-    else
-      nohup bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
-    fi
-    local dev_pid=$!
-    disown "$dev_pid" 2>/dev/null || true
-
-    local waited=0
-    while ! dev_server_running "$port" "$base_url"; do
-      if ! kill -0 "$dev_pid" >/dev/null 2>&1; then
-        echo "Mobile dev server exited before becoming reachable." >&2
-        echo "Dev log: $dev_log_file" >&2
-        tail -n 40 "$dev_log_file" >&2 2>/dev/null || true
-        return 1
-      fi
-      if [[ "$waited" -ge 90 ]]; then
-        break
-      fi
-      sleep 2
-      waited=$((waited + 2))
-    done
-
-    if ! dev_server_running "$port" "$base_url"; then
-      echo "Mobile dev server did not become reachable within 90 seconds." >&2
-      echo "Dev log: $dev_log_file" >&2
-      tail -n 40 "$dev_log_file" >&2 2>/dev/null || true
-      return 1
-    fi
-
-    mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
-    return 0
-  fi
-
+  # Always its own terminal window, so its output stays visible and closing the window stops it.
   echo "Launching mobile dev server in new terminal: $slot ($base_url)"
   if ! open_in_new_terminal "${slot}-mobile-dev" "$cmd"; then
     echo ""
     echo "Could not auto-open a terminal window."
-    echo "Run this in another terminal:"
+    echo "Run this in another terminal, then rerun this command:"
     echo "  $cmd"
     return 1
   fi
+  mobile_wait_for_dev_server "$port" "$base_url" "$dev_log_file"
+}
 
-  local waited=0
-  while ! dev_server_running "$port" "$base_url" && [[ "$waited" -lt 30 ]]; do
+mobile_wait_for_dev_server() {
+  local port="$1" base_url="$2" dev_log_file="$3" waited=0
+  while ! dev_server_running "$port" "$base_url" && [[ "$waited" -lt 90 ]]; do
     sleep 2
     waited=$((waited + 2))
   done
-
   mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
 }
 
@@ -728,8 +690,8 @@ tailscale_cli() {
 }
 
 # iPhone dev build: `tailscale serve` publishes https://<this-pc>.<tailnet>.ts.net (tailnet-only) to the slot's
-# dev server. The dev build bakes that URL, so switching slots only re-points the serve target. One phone per
-# slot at a time: the dev server carries the phone's API origin, as with android-live.
+# dev server. The dev build bakes that URL, so switching slots only re-points the serve target. The same server
+# also serves an Android live build through adb reverse at the same time.
 mobile_ios_live() {
   local slot="$1" wt_path="$2" port="$3" base_url="$4" dev_log_file="$5"
   local ts state dns_name phone_base_url adb=""
@@ -745,15 +707,15 @@ mobile_ios_live() {
   timeout 60 "$ts" serve --bg --yes --https=443 "http://localhost:$port" >/dev/null \
     || die "tailscale serve failed. Enable MagicDNS and HTTPS certificates in the Tailscale admin console (DNS page), then retry."
   echo "iPhone dev build URL: $phone_base_url -> $slot ($base_url)"
-  echo "Dev build (Mac, once): pnpm mobile:sync:preview ios && pnpm mobile:dev-shell:ios $phone_base_url"
+  echo "Only when (re)installing the live app on the Mac: pnpm mobile:sync:preview ios && pnpm mobile:dev-shell:ios $phone_base_url"
 }
 
 agent_cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-bundled|ios-live|status] [api-origin]"
-  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, ios-live, status)"
+  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-watch|android-bundled|ios-live|status] [api-origin]"
+  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-watch" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-watch, android-bundled, ios-live, status)"
   [[ "$slot" == "root" || " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile target. Use: root or ${SLOTS[*]}"
 
   # root uses the repo checkout on port 3000 (same as ./agent dev root); slots use their clone and port.
@@ -785,6 +747,11 @@ agent_cmd_mobile() {
 
   if [[ "$mode" == "android-connect" ]]; then
     mobile_android_connect "$slot" "$port" "$base_url" "$phone_base_url"
+    return 0
+  fi
+
+  if [[ "$mode" == "android-watch" ]]; then
+    mobile_android_watch "$slot" "$port" "$base_url" "$phone_base_url"
     return 0
   fi
 

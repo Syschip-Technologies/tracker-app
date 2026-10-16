@@ -981,7 +981,7 @@ const handleHabitDayClosed = () => {
     <div v-if="homePageError && !homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
-        <div class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-page-x)] py-3.5">
+        <div class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-today-gutter)] py-3.5">
           <MobileErrorState title="Today could not load" :message="homePageError" />
         </div>
       </template>
@@ -991,7 +991,7 @@ const handleHabitDayClosed = () => {
     <div v-else-if="!homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
-        <div class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-page-x)] py-3.5" aria-label="Loading Today">
+        <div class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-today-gutter)] py-3.5" aria-label="Loading Today">
           <div class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-36" /><div class="app-skeleton mt-3 h-40 w-full" /></div>
           <div class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-24" /><div class="app-skeleton mt-3 h-28 w-full" /></div>
           <div class="overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="app-skeleton h-14" /><div class="app-skeleton h-14" /></div></div>
@@ -1055,7 +1055,7 @@ const handleHabitDayClosed = () => {
         </div>
       </header>
 
-      <div v-if="useMobileShell" class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-page-x)] py-3.5">
+      <div v-if="useMobileShell" class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-today-gutter)] py-3.5">
         <MobileTodayResurfacing
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"

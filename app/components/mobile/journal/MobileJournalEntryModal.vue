@@ -23,6 +23,8 @@ import { journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 
+const mediaUrl = useMediaUrl()
+
 type DayMediaItem = {
   id: string
   mediaKind: MediaKind
@@ -124,9 +126,34 @@ const {
 const supabaseUser = useSupabaseUser()
 const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
+const appApi = useAppApi()
 const billingPaywall = useBillingPaywall()
 const { status: billingStatus } = useBilling()
 const { visible: keyboardVisible } = useNativeKeyboardState()
+// The launcher row folds as soon as a text field in the overview takes focus (native only), so it moves with the
+// keyboard's slide-in instead of after it: Android reports the keyboard only once it is fully up. It returns when
+// focus leaves, or when the keyboard is dismissed while the field keeps focus (Android back).
+const overviewFieldFocused = ref(false)
+const keyboardDismissedWhileFocused = ref(false)
+const launcherFolded = computed(() => keyboardVisible.value || (overviewFieldFocused.value && !keyboardDismissedWhileFocused.value))
+const isTextField = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input, textarea, [contenteditable="true"]')
+function handleOverviewFocusIn(event: FocusEvent) {
+  if (!isCapacitorNativeRuntime() || !isTextField(event.target)) return
+  overviewFieldFocused.value = true
+  keyboardDismissedWhileFocused.value = false
+}
+function handleOverviewFocusOut(event: FocusEvent) {
+  if (isTextField(event.relatedTarget) && (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) return
+  overviewFieldFocused.value = false
+}
+watch(keyboardVisible, (visible, wasVisible) => {
+  if (wasVisible && !visible && overviewFieldFocused.value) keyboardDismissedWhileFocused.value = true
+})
+// The overview can unmount with focus inside (no focusout), so each open or day change starts unfolded.
+watch(() => [props.open, props.dateKey, props.presentation], () => {
+  overviewFieldFocused.value = false
+  keyboardDismissedWhileFocused.value = false
+})
 const haptics = useNativeHaptics()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: true })
 const summary = ref('')
@@ -174,11 +201,21 @@ const mediaError = ref('')
 const uploading = ref(false)
 const selectingMedia = ref(false)
 const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
+// Fraction (0–1) of each in-flight file, by its index: preparing → 15%, blob upload (byte-weighted across the
+// original, display and preview copies) → 90%, attach → done. Without it a single file sits at 0% until it finishes.
+const inFlightProgress = ref<Record<number, number>>({})
+const setFileProgress = (index: number, fraction: number | null) => {
+  const others = Object.entries(inFlightProgress.value).filter(([key]) => Number(key) !== index)
+  inFlightProgress.value = Object.fromEntries(fraction === null
+    ? others
+    : [...others, [index, Math.max(inFlightProgress.value[index] ?? 0, fraction)]])
+}
 const mediaUploadProgress = computed<MediaUploadProgressState>(() => ({
   completed: uploadProgress.value.completed,
   total: uploadProgress.value.total,
   percent: uploadProgress.value.total
-    ? Math.round((uploadProgress.value.completed / uploadProgress.value.total) * 100)
+    ? Math.min(100, Math.round(((uploadProgress.value.completed
+      + Object.values(inFlightProgress.value).reduce((sum, fraction) => sum + fraction, 0)) / uploadProgress.value.total) * 100))
     : 0,
   stage: uploadProgress.value.total > 0 && uploadProgress.value.completed === uploadProgress.value.total
     ? 'complete' : 'uploading'
@@ -253,6 +290,8 @@ const activeWorkspace = computed(() => composerExpanded.value ? props.tab : null
 const summaryDrawerHeight = computed(() => {
   const summaryGrowth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
   const metadataGrowth = Math.max(0, metadataControlsHeight.value - METADATA_SINGLE_ROW_HEIGHT_PX)
+  // The launcher row (5.5rem + bottom safe area) collapses while the keyboard is up, so the drawer gives that space back.
+  if (launcherFolded.value) return `calc(12.5rem + ${summaryGrowth}px + ${metadataGrowth}px + ${exampleGuideHeight.value}px)`
   return `calc(18rem + ${summaryGrowth}px + ${metadataGrowth}px + ${exampleGuideHeight.value}px + var(--native-safe-area-bottom))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
@@ -364,7 +403,7 @@ const loadMedia = async () => {
   mediaLoading.value = true
   mediaError.value = ''
   try {
-    const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${dateKey}/media`)
+    const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${dateKey}/media`)
     if (revision === mediaLoadRevision && dateKey === props.dateKey) mediaItems.value = response.items ?? []
   } catch (cause) {
     if (revision === mediaLoadRevision) mediaError.value = cause instanceof Error ? cause.message : 'Could not load media.'
@@ -412,7 +451,7 @@ const navigate = async (direction: -1 | 1) => {
 }
 
 const emitMediaSummary = () => emit('media-change', { count: mediaItems.value.length, firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null, firstThumbKind: mediaItems.value[0]?.mediaKind ?? null, firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null })
-const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await $fetch(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
+const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await appApi.fetchApi(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
 const friendlyUploadFailure = (stage: UploadFailureStage) => {
   if (stage === 'preparation') return 'This file could not be prepared. Try a different photo or video.'
   if (stage === 'upload') return 'This media could not be uploaded. Check your connection and try again.'
@@ -452,12 +491,19 @@ const uploadMediaBlobs = async (prepared: PreparedMediaUpload): Promise<Uploaded
   const displayUpload = prepared.display ? uploader(prepared.display) : null
   const previewUpload = uploader(prepared.preview)
   const operations = [originalUpload, ...(displayUpload ? [displayUpload] : []), previewUpload]
+  const weighted = [[originalUpload, prepared.original.size], ...(displayUpload && prepared.display ? [[displayUpload, prepared.display.size] as const] : []), [previewUpload, prepared.preview.size]] as const
+  const totalBytes = weighted.reduce((sum, [, bytes]) => sum + bytes, 0) || 1
+  const stopProgress = watchEffect(() => {
+    const uploaded = weighted.reduce((sum, [operation, bytes]) => sum + bytes * operation.progress.value / 100, 0)
+    setFileProgress(prepared.index, 0.15 + 0.75 * (uploaded / totalBytes))
+  })
   const [originalResult, displayResult, thumbResult] = await Promise.allSettled([
     originalUpload.completed, displayUpload?.completed ?? Promise.resolve(null), previewUpload.completed
   ].map(completed => completed.catch(error => {
     for (const operation of operations) void operation.abort().catch(() => undefined)
     throw error
   })))
+  stopProgress()
   const originalPathname = originalResult.status === 'fulfilled' ? originalResult.value?.pathname ?? null : null
   const displayPathname = displayResult.status === 'fulfilled' ? displayResult.value?.pathname ?? null : null
   const thumbPathname = thumbResult.status === 'fulfilled' ? thumbResult.value?.pathname ?? null : null
@@ -485,7 +531,7 @@ const mapWithConcurrency = async <Input, Output>(items: Input[], concurrency: nu
 }
 
 const refreshCanonicalMedia = async () => {
-  const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
+  const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
   mediaItems.value = response.items ?? []
   emitMediaSummary()
 }
@@ -494,6 +540,8 @@ const uploadFiles = async (files: File[]) => {
   const failures: UploadFailure[] = []
   const prepared: PreparedMediaUpload[] = []
   const recordFailure = (file: File, stage: UploadFailureStage, error?: unknown) => {
+    const failedIndex = files.indexOf(file)
+    if (failedIndex >= 0) setFileProgress(failedIndex, null)
     failures.push({ file, stage, reason: error instanceof MediaSizeLimitError ? error.message : friendlyUploadFailure(stage) })
     uploadProgress.value.failed += 1
     uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
@@ -502,6 +550,7 @@ const uploadFiles = async (files: File[]) => {
   for (const [index, file] of files.entries()) {
     try {
       prepared.push(await prepareMediaUpload(file, index))
+      setFileProgress(index, 0.15)
     } catch (error) {
       recordFailure(file, 'preparation', error)
     }
@@ -534,9 +583,13 @@ const uploadFiles = async (files: File[]) => {
     }
   }
 
+  // Each attach answers with the day's whole list, so the latest answer is the canonical list unless an attach
+  // ended in an unknown state; only then is it fetched again.
+  let canonicalItems: DayMediaItem[] | null = null
+  let canonicalUncertain = false
   for (const item of uploaded.sort((left, right) => left.index - right.index)) {
     try {
-      await $fetch(`/api/day/${props.dateKey}/media`, {
+      const attached = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, {
         method: 'POST',
         body: {
           mediaId: item.mediaId,
@@ -555,17 +608,24 @@ const uploadFiles = async (files: File[]) => {
           posterTimeMs: item.posterTimeMs
         }
       })
+      canonicalItems = attached.items ?? null
+      setFileProgress(item.index, null)
       uploadProgress.value.completed += 1
       uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
     } catch {
       try {
-        const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
+        const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
+        canonicalItems = response.items ?? null
         if ((response.items ?? []).some(candidate => candidate.id === item.mediaId)) {
+          setFileProgress(item.index, null)
           uploadProgress.value.completed += 1
           uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
           continue
         }
       } catch {
+        // Unknown whether it attached: keep the blobs (they may be in use) but tell the user it may need retrying.
+        canonicalUncertain = true
+        recordFailure(item.file, 'attach')
         continue
       }
       await Promise.all([cleanupBlob(item.originalPathname), cleanupBlob(item.displayPathname), cleanupBlob(item.thumbPathname)])
@@ -573,6 +633,11 @@ const uploadFiles = async (files: File[]) => {
     }
   }
 
+  if (canonicalItems && !canonicalUncertain) {
+    mediaItems.value = canonicalItems
+    emitMediaSummary()
+    return failures
+  }
   try {
     await refreshCanonicalMedia()
   } catch {
@@ -587,11 +652,13 @@ const runUploads = async (files: File[], retainedFailures: UploadFailure[] = [])
   mediaError.value = ''
   failedUploadFiles.value = retainedFailures
   uploadProgress.value = { current: 0, total: files.length, completed: 0, failed: 0 }
+  inFlightProgress.value = {}
   try {
     failedUploadFiles.value = [...retainedFailures, ...await uploadFiles(files)]
   } finally {
     uploading.value = false
     uploadProgress.value.current = 0
+    inFlightProgress.value = {}
   }
 }
 
@@ -645,7 +712,7 @@ const removeMedia = async (item: DayMediaItem) => {
   if (props.example) return
   const previous = mediaItems.value
   mediaItems.value = previous.filter(candidate => candidate.id !== item.id); emitMediaSummary()
-  try { await $fetch(`/api/day/${props.dateKey}/media/${item.id}`, { method: 'DELETE' }) }
+  try { await appApi.fetchApi(`/api/day/${props.dateKey}/media/${item.id}`, { method: 'DELETE' }) }
   catch (cause) { mediaItems.value = previous; emitMediaSummary(); mediaError.value = cause instanceof Error ? cause.message : 'Could not remove this media.' }
 }
 
@@ -655,7 +722,7 @@ const persistMediaOrder = async (previous: DayMediaItem[]) => {
   if (next.every((item, index) => item.id === previous[index]?.id)) return
   emitMediaSummary()
   try {
-    const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
+    const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
       method: 'PUT',
       body: { mediaIds: next.map(item => item.id) }
     })
@@ -1174,9 +1241,9 @@ watch(exampleGuide, (element) => {
           />
           <div class="mobile-journal-entry-header-date flex h-[var(--mobile-page-header-height)] min-w-0 shrink-0 flex-col text-center">
             <span class="min-h-0 flex-1" aria-hidden="true" />
-            <p class="mobile-journal-entry-weekday whitespace-nowrap text-micro font-bold uppercase leading-none text-[color:var(--mobile-ledger-header-muted)]"><span>{{ weekdayLabel }}</span></p>
+            <p class="mobile-journal-entry-weekday whitespace-nowrap !text-[9px] font-bold uppercase leading-none text-[color:var(--mobile-ledger-header-muted)]"><span>{{ weekdayLabel }}</span></p>
             <span class="min-h-0 flex-[0.5] shrink-0" aria-hidden="true" />
-            <h2 class="font-display text-[15px] font-extrabold leading-none text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
+            <h2 class="font-display text-sm font-extrabold leading-none text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
               <span class="mobile-journal-entry-date-long" aria-hidden="true">{{ calendarDateLabel }}</span>
               <span class="mobile-journal-entry-date-compact" aria-hidden="true">{{ compactCalendarDateLabel }}</span>
             </h2>
@@ -1268,10 +1335,12 @@ watch(exampleGuide, (element) => {
       ref="overviewPanel"
       class="mobile-journal-overview flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
       tabindex="-1"
+      @focusin="handleOverviewFocusIn"
+      @focusout="handleOverviewFocusOut"
       aria-label="Day overview"
       data-drawer-gesture-stationary
     >
-      <div class="mobile-scroll-surface min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div class="mobile-scroll-surface min-h-0 max-h-full flex-[0_1_auto] overflow-y-auto overscroll-contain">
         <div v-if="props.example" ref="exampleGuide" class="shrink-0">
           <MobileExampleGuide
             label="Example journal entry"
@@ -1285,7 +1354,7 @@ watch(exampleGuide, (element) => {
         </div>
         <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
           <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
-            <h3 class="mobile-section-label !mb-0">Day summary</h3>
+            <h3 class="mobile-section-label !text-eyebrow !mb-0">Day summary</h3>
           </div>
           <textarea
             ref="summaryInput"
@@ -1324,9 +1393,16 @@ watch(exampleGuide, (element) => {
         </section>
       </div>
 
-      <section v-if="!composerExpanded" class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
+      <!-- Center within the remaining usable region; reserve system navigation clearance below it once. While typing
+           (keyboard up) the row folds away so the summary and Mood/Tags keep the room; it is inert until it returns. -->
+      <section
+        v-if="!composerExpanded"
+        class="flex min-h-[calc(5.5rem+var(--native-safe-area-bottom))] flex-1 items-center justify-center overflow-hidden px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2 transition-[flex-grow,min-height,padding,opacity] duration-[250ms] ease-out motion-reduce:transition-none"
+        :class="{ '!min-h-0 !grow-0 !py-0 opacity-0': launcherFolded }"
+        :inert="launcherFolded || undefined"
+      >
         <div
-          class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
+          class="grid h-[4.5rem] w-full shrink-0 grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
         >
           <button
             type="button"
@@ -1343,9 +1419,9 @@ watch(exampleGuide, (element) => {
                 {{ mediaItems.length }}
               </span>
               <UIcon v-else :name="appIcons.media" class="size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
+              <span class="truncate text-xs font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
-            <span class="block w-full line-clamp-2 text-balance text-center text-caption text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span class="block w-full line-clamp-2 text-balance text-center text-micro text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
 
           <button
@@ -1363,9 +1439,9 @@ watch(exampleGuide, (element) => {
                   aria-hidden="true"
                 />
               </span>
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
+              <span class="truncate text-xs font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
             </span>
-            <span class="block w-full line-clamp-2 text-balance text-center text-caption text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span class="block w-full line-clamp-2 text-balance text-center text-micro text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
         </div>
       </section>
@@ -1385,7 +1461,7 @@ watch(exampleGuide, (element) => {
             :ui="{
               root: 'flex min-h-0 flex-1 flex-col',
               content: 'min-h-0 flex-1 overflow-y-auto scroll-pb-[max(5rem,18dvh)] bg-transparent',
-              base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(2rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.5] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
+              base: 'journal-editor-text min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(2rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.5] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
             }"
           >
             <div
@@ -1470,7 +1546,7 @@ watch(exampleGuide, (element) => {
               @keydown="keyboardReorderMedia($event, item.id)"
               @click="openMediaFromTile(index)"
             >
-              <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+              <img :src="mediaUrl(item.thumbUrl)" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
               <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
                 <UIcon name="i-lucide-play" class="size-6 fill-white text-white" />
               </span>
@@ -1494,11 +1570,10 @@ watch(exampleGuide, (element) => {
         <div v-if="!mediaLoading && !mediaItems.length" class="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
           <UIcon :name="appIcons.media" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
           <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
-          <p class="text-xs text-[color:var(--mobile-ledger-muted)]">Use Add to choose photos or videos.</p>
         </div>
         <p v-if="!props.example && mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
         <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-card border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
-          <img :src="mediaDragPreview.item.thumbUrl" alt="" class="h-full w-full object-cover">
+          <img :src="mediaUrl(mediaDragPreview.item.thumbUrl)" alt="" class="h-full w-full object-cover">
         </div>
         <MobileErrorState v-if="mediaError" class="relative mt-3 pr-12" title="Media not updated" :message="mediaError" role="alert">
           <UButton icon="i-lucide-x" color="neutral" variant="ghost" square class="mobile-icon-button mobile-icon-button--plain absolute right-3 top-3" aria-label="Dismiss media error" @click="mediaError = ''" />

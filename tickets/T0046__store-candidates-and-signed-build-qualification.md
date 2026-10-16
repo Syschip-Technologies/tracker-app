@@ -41,7 +41,7 @@ Run the Android packaged checklist ([T0039](T0039__ios-setup-and-mobile-store-re
 - Notification extension and foreground/background/terminated behavior.
 - Apple purchase/restore and subscription management.
 
-Borrow the Mac again only for native problems requiring Xcode diagnostics.
+Native problems needing Xcode diagnostics run on the Mac build host over SSH ([T0039](T0039__ios-setup-and-mobile-store-release.md) A).
 
 Then invite external testers through **external TestFlight**, which requires beta review. Don’t use an “internal-only” build configuration for a candidate intended for external testing or App Store submission.
 

@@ -23,6 +23,7 @@ import {
   type HabitEntryInput
 } from '~~/lib/domain/habits';
 import { timePartsSchema } from '~~/lib/domain/habits';
+import { accountTodayKey, earliestTodayKey } from '~~/server/utils/accountToday';
 
 type HabitRow = InferSelectModel<typeof habits>;
 type HabitConfigRow = InferSelectModel<typeof habitConfigVersions>;
@@ -31,7 +32,6 @@ type HabitConfigInsert = typeof habitConfigVersions.$inferInsert;
 type HabitEntryInsert = typeof habitEntries.$inferInsert;
 
 const nowIso = () => new Date().toISOString();
-const todayKey = () => new Date().toISOString().slice(0, 10);
 const normalizeHabitTitle = (value: string) => value.trim().toLocaleLowerCase();
 
 function rethrowHabitEntryError(error: unknown): never {
@@ -50,7 +50,7 @@ async function assertHabitTitleAvailable(userId: string, title: string, excludeH
 
   const db = getDb();
   const existing = await db
-    .select({ id: habits.id })
+    .select({ id: habits.id, archivedAt: habits.archivedAt })
     .from(habits)
     .where(and(
       eq(habits.userId, userId),
@@ -62,7 +62,8 @@ async function assertHabitTitleAvailable(userId: string, title: string, excludeH
   if (existing?.id) {
     throw createError({
       statusCode: 409,
-      statusMessage: 'A habit with this name already exists'
+      statusMessage: 'A habit with this name already exists',
+      data: { code: 'habit_title_taken', archived: Boolean(existing.archivedAt) }
     });
   }
 }
@@ -198,29 +199,16 @@ function buildConfigInsert(
 function resolveEffectiveFrom(
   scope: 'history' | 'future',
   requested: string | undefined,
-  habitStart: string
+  habitStart: string,
+  today: string
 ) {
-  const today = todayKey();
   if (scope === 'history') {
     return requested ?? habitStart ?? today;
   }
-  // "future" means "do not retroactively change history by default".
-  //
-  // The UI uses local day-keys, but the server's `todayKey()` is UTC-based.
-  // Around UTC midnight, local "today" can be `today - 1`, and clamping would
-  // incorrectly push the effective date forward by one day (making the UI pick
-  // the previous config until local midnight).
-  //
-  // Accept an explicitly requested effectiveFrom as long as it's not far in the
-  // past. We allow a 1-day tolerance relative to UTC "today" to cover timezone
-  // differences, while still preventing accidental backdating when applyScope is
-  // 'future'.
-  if (requested) {
-    const utc = new Date(today + 'T00:00:00Z');
-    const prev = new Date(utc.getTime() - 24 * 60 * 60 * 1000);
-    const prevKey = prev.toISOString().slice(0, 10);
-    if (requested >= prevKey) return requested;
-  }
+  // "future" means "do not retroactively change history by default". The client sends its local day, so accept
+  // any requested date that is today somewhere (server/utils/accountToday.ts) while still refusing backdating;
+  // without a request, start from the account's today.
+  if (requested && requested >= earliestTodayKey()) return requested;
   return today;
 }
 
@@ -272,7 +260,8 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
   const habitId = parsed.id ?? crypto.randomUUID();
   const configId = crypto.randomUUID();
   const now = nowIso();
-  const startDate = parsed.startDate ?? todayKey();
+  const today = await accountTodayKey(userId);
+  const startDate = parsed.startDate ?? today;
   const missedEntryMode = parsed.missedEntryMode ?? (parsed.config.direction === 'at-least' ? 'not-done' : 'neutral');
   const db = getDb();
 
@@ -283,7 +272,7 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
     .get();
   const nextSortOrder = (nextSortRow?.max ?? -1) + 1;
 
-  const effectiveFrom = resolveEffectiveFrom(parsed.config.applyScope ?? 'future', parsed.config.effectiveFrom, startDate);
+  const effectiveFrom = resolveEffectiveFrom(parsed.config.applyScope ?? 'future', parsed.config.effectiveFrom, startDate, today);
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed.config, now);
   await assertQuotaAvailable(userId, 'active_habits', 1);
 
@@ -490,7 +479,7 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
 
   const now = nowIso();
   const configId = crypto.randomUUID();
-  const effectiveFrom = resolveEffectiveFrom(parsed.applyScope ?? 'future', parsed.effectiveFrom, habitRow.startDate);
+  const effectiveFrom = resolveEffectiveFrom(parsed.applyScope ?? 'future', parsed.effectiveFrom, habitRow.startDate, await accountTodayKey(userId));
 
   // When applying a config to the entire history, ensure it truly overrides
   // any previously-created config versions (including those with later

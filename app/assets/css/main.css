@@ -34,13 +34,29 @@
 
 html.is-capacitor-native,
 html.is-mobile-shell-preview {
+  /* The web gets --ui-radius from server rendering (prefs.global.ts, default 0.5rem); bundled native builds
+     have no server render, so the mobile shell sets the same value itself instead of falling back to 0.1rem. */
+  --ui-radius: 0.5rem;
   --radius-card: var(--mobile-surface-radius);
   --radius-sheet: 22px;
 }
 
-/* Mobile text entry is never below 16px (iOS zooms smaller fields on focus). */
-html.is-capacitor-native :is(input, textarea, select),
-html.is-mobile-shell-preview :is(input, textarea, select) {
+/* iOS text entry is never below 16px: WebKit zooms smaller fields on focus. Android never zooms, so its fields keep
+   their designed size (no bigger than the titles around them). Segmented fields such as UInputTime edit
+   spinbutton/contenteditable spans, not <input>, so they are included. The journal editor is exempt: its size is the
+   user's Writing size setting (10-24px), and the app viewport's maximum-scale=1 already stops focus zoom. */
+html.is-capacitor-ios {
+  --mobile-field-text: 16px;
+}
+
+/* Mobile fields (Nuxt UI inputs, textareas, selects, menus, time/date fields) take --mobile-field-text by default.
+   Unlayered with :where() specificity, so it overrides the components' text-base utility but loses to any surface
+   that sets its own field size (the habit value numeral, the journal editor, the day summary). */
+:where(html.is-capacitor-native, html.is-mobile-shell-preview) :where(input, textarea, [role="combobox"], [role="group"])[data-slot="base"] {
+  font-size: var(--mobile-field-text);
+}
+
+html.is-capacitor-ios :is(input, textarea, select, [role="spinbutton"], [contenteditable]:not([contenteditable="false"], .journal-editor-text)) {
   font-size: max(16px, 1em);
 }
 
@@ -59,8 +75,13 @@ html.is-mobile-shell-preview :is(input, textarea, select) {
   --native-safe-area-bottom: 0px;
   --native-safe-area-left: 0px;
   --native-keyboard-height: 0px;
+  /* Mobile form field text: the body size, never larger than the titles around it; iOS raises it (below). */
+  --mobile-field-text: 14px;
+  /* Space fixed surfaces keep clear for the keyboard: non-zero only on iOS (html.native-keyboard-open below). */
+  --native-keyboard-inset: 0px;
   --mobile-tabbar-height: 62px;
   --mobile-tabbar-overhang: 8px;
+  /* Desktop mobile-shell preview only: stands in for the iPhone home indicator. */
   --mobile-home-indicator-height: 22px;
   --mobile-page-x: 18px;
   --mobile-surface-radius: 13px;
@@ -549,6 +570,14 @@ html.is-capacitor-native {
   --native-safe-area-left: env(safe-area-inset-left);
 }
 
+/* iOS keyboards overlay the full-height web view (Keyboard resize None), so surfaces that rise with the keyboard
+   (sheets, drawers, fullscreen editors) pad by --native-keyboard-inset; page content stays under it. The keyboard
+   also covers the home indicator, so the bottom safe area no longer applies. Android's web view shrinks itself. */
+html.is-capacitor-ios.native-keyboard-open {
+  --native-keyboard-inset: var(--native-keyboard-height);
+  --native-safe-area-bottom: 0px;
+}
+
 html.is-capacitor-native .native-safe-area-root {
   padding: 0;
   background: var(--mobile-ledger-page);
@@ -579,7 +608,9 @@ html:has(.mobile-app-frame) * {
   scrollbar-gutter: auto;
 }
 
-html.is-capacitor-android {
+/* On devices the system reports the real bottom inset through --native-safe-area-bottom (iPhone home indicator,
+   Android gesture handle or 3-button bar, whichever is in use), so the preview stand-in must not add to it. */
+html.is-capacitor-native {
   --mobile-home-indicator-height: 0px;
 }
 
@@ -596,28 +627,15 @@ html.is-capacitor-android {
   color: var(--ui-text);
 }
 
-html.is-capacitor-native .mobile-app-frame::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 30;
-  height: var(--native-safe-area-top);
-  background: var(--mobile-ledger-header);
-  pointer-events: none;
-}
-
-html.is-capacitor-android .mobile-app-frame::before {
-  display: none;
-}
-
-/* Android 16+ always overlays a transparent native status bar. Keep the
-   painted surface as a real shell element; body pseudo-elements are not a
-   reliable stacking owner while fullscreen surfaces are teleported. */
+/* Both platforms draw edge-to-edge under a transparent status bar. Paint the
+   strip with a real shell element (body pseudo-elements are not a reliable
+   stacking owner while fullscreen surfaces are teleported) so it follows the
+   visible header: root header, secondary-page card, or a story category tint. */
 .mobile-native-status-bar-surface {
   display: none;
 }
 
-html.is-capacitor-android .mobile-native-status-bar-surface {
+html.is-capacitor-native .mobile-native-status-bar-surface {
   display: block;
   position: fixed;
   inset: 0 0 auto;
@@ -627,7 +645,7 @@ html.is-capacitor-android .mobile-native-status-bar-surface {
   pointer-events: none;
 }
 
-html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-bar-surface {
+html.is-capacitor-native:has(.mobile-secondary-header) .mobile-native-status-bar-surface {
   background: var(--mobile-ledger-card);
 }
 
@@ -647,7 +665,6 @@ html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-ba
    30px-wide glyph (42px tall, 5:7), so the mark reads as set into the bar, not laid over it. */
 .mobile-bottom-tabs {
   --mobile-tab-primary-cut: 15px;
-  border-top-color: transparent;
   background-image: linear-gradient(to right,
     var(--mobile-surface-boundary) calc(50% - var(--mobile-tab-primary-cut)),
     transparent 0 calc(50% + var(--mobile-tab-primary-cut)),
@@ -658,6 +675,12 @@ html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-ba
   min-height: calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   padding-bottom: calc(var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Compound selector: .mobile-surface-footer, later in this file, would otherwise restore the solid border
+   underneath the cut line. */
+.mobile-bottom-tabs.mobile-surface-footer {
+  border-top-color: transparent;
 }
 
 .mobile-bottom-tabs::after {
@@ -673,7 +696,8 @@ html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-ba
   pointer-events: none;
 }
 
-html.is-capacitor-android .mobile-bottom-tabs::after {
+/* Preview-only home indicator pill; devices draw their own. */
+html.is-capacitor-native .mobile-bottom-tabs::after {
   display: none;
 }
 
@@ -795,6 +819,12 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   color: var(--ui-primary);
 }
 
+/* Repeated taps on controls (period chevrons, steppers) must never read as a double-tap zoom. Controls that own a
+   drag (`touch-none`, e.g. My Story's year scroller) keep it: this unlayered rule would otherwise beat the utility. */
+.mobile-app-frame :is(button, a, [role="button"], input, select, label):not(.touch-none, .touch-pan-x, .touch-pan-y) {
+  touch-action: manipulation;
+}
+
 .mobile-scroll-surface {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
@@ -820,6 +850,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-today-page {
+  /* Today's card stack sits closer to the edges than other pages' --mobile-page-x (owner, 2026-10-15). */
+  --mobile-today-gutter: 10px;
   --mobile-today-canvas: color-mix(in srgb, var(--ui-bg-muted) 82%, var(--ui-bg));
   --mobile-today-card: color-mix(in srgb, white 88%, var(--ui-bg-elevated) 12%);
   --mobile-today-card-header: var(--mobile-ledger-header);

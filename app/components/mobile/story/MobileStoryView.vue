@@ -253,7 +253,7 @@ async function saveEditor(payload: MobileStoryEditorSave) {
       action: problem?.resource === 'storage_bytes' ? 'media' : 'story_item',
       onUnlocked: () => saveEditor(payload)
     })
-    editorError.value = error?.statusMessage ?? error?.message ?? 'Please try again.'
+    editorError.value = apiErrorMessage(error, 'Please try again.')
   } finally {
     editorSaving.value = false
   }
@@ -367,6 +367,12 @@ watch(editorOpen, open => {
     emit('returnExternal')
   }
 })
+
+// The year scroller (MobileStoryScrollAssist) is My Story's only scroll indicator; iOS draws the page's own
+// natively, so hide it while this view is mounted.
+const native = useNativeCapabilities()
+onMounted(() => { void native.setPageScrollIndicator(false) })
+onBeforeUnmount(() => { void native.setPageScrollIndicator(true) })
 
 onMounted(() => {
   loadObserver = new IntersectionObserver(entries => {

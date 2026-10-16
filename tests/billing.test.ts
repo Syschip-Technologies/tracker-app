@@ -1938,7 +1938,12 @@ test('FCM adapter classifies definitive, transient and ambiguous outcomes and em
     const mismatch = await outcome(async () => Response.json({
       error: { status: 'PERMISSION_DENIED', details: [{ errorCode: 'SENDER_ID_MISMATCH' }] }
     }, { status: 403 }));
-    assert.deepEqual([mismatch.ok, 'kind' in mismatch ? mismatch.kind : null], [false, 'permanent']);
+    assert.deepEqual([mismatch.ok, 'kind' in mismatch ? mismatch.kind : null], [false, 'device_unreachable']);
+
+    const apnsAuth = await outcome(async () => Response.json({
+      error: { status: 'UNAUTHENTICATED', details: [{ errorCode: 'THIRD_PARTY_AUTH_ERROR' }] }
+    }, { status: 401 }));
+    assert.deepEqual([apnsAuth.ok, 'kind' in apnsAuth ? apnsAuth.kind : null], [false, 'device_unreachable']);
 
     resetFcmTokenCacheForTesting();
     const oauthOutage = await sendFcmMessage(undefined, message, {
@@ -2096,9 +2101,60 @@ test('production scheduler falls back from invalid tokens and records ambiguous 
         : { ok: true, messageId: 'fallback-sent' };
     }) as any);
     assert.equal((await evaluateAndDispatchReminders(undefined, firstNow)).accepted, 1);
-    assert.deepEqual(attempted, ['invalid-token', 'valid-token']);
+    assert.deepEqual(attempted.sort(), ['invalid-token', 'valid-token']);
     assert.deepEqual((await listEnabledPushDeviceTokens('fallback')).map(token => token.fcmToken), ['valid-token']);
     await db.client.execute("UPDATE reminder_schedules SET enabled=0 WHERE user_id='fallback'");
+
+    // Every enabled device rings once; one copy per token; one occurrence row.
+    const everyNow = new Date('2026-09-08T20:00:00.000Z');
+    await prepare('every', everyNow);
+    await upsertPushDeviceToken('every', { deviceId: 'phone', fcmToken: 'phone-token', platform: 'ios' });
+    await upsertPushDeviceToken('every', { deviceId: 'tablet', fcmToken: 'tablet-token', platform: 'android' });
+    await upsertPushDeviceToken('every', { deviceId: 'tablet-reinstall', fcmToken: 'tablet-token', platform: 'android' });
+    const everyAttempts: string[] = [];
+    setReminderSenderForTesting((async (_event: unknown, message: any) => {
+      everyAttempts.push(message.token);
+      return { ok: true, messageId: 'sent' };
+    }) as any);
+    assert.equal((await evaluateAndDispatchReminders(undefined, everyNow)).accepted, 1);
+    assert.deepEqual(everyAttempts.sort(), ['phone-token', 'tablet-token']);
+    await db.client.execute("UPDATE reminder_schedules SET enabled=0 WHERE user_id='every'");
+
+    // One accepted device makes the occurrence delivered; another's transient failure does not resend to all.
+    const partialNow = new Date('2026-09-08T20:00:00.000Z');
+    await prepare('partial', partialNow);
+    await upsertPushDeviceToken('partial', { deviceId: 'ok', fcmToken: 'partial-ok', platform: 'ios' });
+    await upsertPushDeviceToken('partial', { deviceId: 'busy', fcmToken: 'partial-busy', platform: 'android' });
+    setReminderSenderForTesting((async (_event: unknown, message: any) => (message.token === 'partial-busy'
+      ? { ok: false, kind: 'transient', code: 'UNAVAILABLE' }
+      : { ok: true, messageId: 'sent' })) as any);
+    const partial = await evaluateAndDispatchReminders(undefined, partialNow);
+    assert.deepEqual([partial.accepted, partial.retried], [1, 0]);
+    await db.client.execute("UPDATE reminder_schedules SET enabled=0 WHERE user_id='partial'");
+
+    // Signing a device into another account takes it off the previous account, even under an older token.
+    await upsertPushDeviceToken('previous-owner', { deviceId: 'shared-phone', fcmToken: 'old-token', platform: 'ios' });
+    await upsertPushDeviceToken('current-owner', { deviceId: 'shared-phone', fcmToken: 'new-token', platform: 'ios' });
+    assert.equal((await listEnabledPushDeviceTokens('previous-owner')).length, 0);
+
+    // An iPhone whose APNs route is broken in Firebase does not stop the Pixel, and stays registered.
+    const apnsNow = new Date('2026-09-08T20:00:00.000Z');
+    await prepare('apns', apnsNow);
+    await upsertPushDeviceToken('apns', { deviceId: 'a-iphone', fcmToken: 'apns-broken', platform: 'ios' });
+    await upsertPushDeviceToken('apns', { deviceId: 'b-pixel', fcmToken: 'android-ok', platform: 'android' });
+    await db.client.execute("UPDATE push_device_tokens SET last_seen_at='2026-09-08T19:59:00.000Z' WHERE user_id='apns' AND device_id='a-iphone'");
+    await db.client.execute("UPDATE push_device_tokens SET last_seen_at='2026-09-08T19:58:00.000Z' WHERE user_id='apns' AND device_id='b-pixel'");
+    const apnsAttempts: string[] = [];
+    setReminderSenderForTesting((async (_event: unknown, message: any) => {
+      apnsAttempts.push(message.token);
+      return message.token === 'apns-broken'
+        ? { ok: false, kind: 'device_unreachable', code: 'THIRD_PARTY_AUTH_ERROR' }
+        : { ok: true, messageId: 'pixel-sent' };
+    }) as any);
+    assert.equal((await evaluateAndDispatchReminders(undefined, apnsNow)).accepted, 1);
+    assert.deepEqual(apnsAttempts.sort(), ['android-ok', 'apns-broken']);
+    assert.equal((await listEnabledPushDeviceTokens('apns')).length, 2);
+    await db.client.execute("UPDATE reminder_schedules SET enabled=0 WHERE user_id='apns'");
 
     const secondNow = new Date('2026-09-09T20:00:00.000Z');
     await prepare('ambiguous', secondNow);

@@ -47,6 +47,7 @@ const modalOpen = computed({
 });
 
 const appApi = useAppApi();
+const mediaUrl = useMediaUrl();
 const native = useNativeCapabilities();
 const toast = useToast();
 const downloadBusy = ref(false);
@@ -143,6 +144,12 @@ function closeSlideshow() {
   modalOpen.value = false;
 }
 
+// Android hardware Back closes the viewer (zoomed: resets zoom first), not the screen underneath it.
+useMobileOverlayBack(computed(() => !!props.mobile && modalOpen.value), () => {
+  if (zoomed.value) resetZoom();
+  else closeSlideshow();
+});
+
 async function downloadActiveMedia() {
   const item = activeItem.value;
   if (!item || downloadBusy.value) return;
@@ -163,7 +170,7 @@ async function downloadActiveMedia() {
     const fallback = `all-my-days-media-${item.id.slice(0, 8)}.${extension}`;
     const baseName = safeDownloadFileName(item.downloadName, fallback.replace(/\.[^.]+$/, ''));
     const fileName = /\.[a-z0-9]{2,5}$/i.test(baseName) ? baseName : `${baseName}.${extension}`;
-    await downloadBlob(response, fileName);
+    if ((await downloadBlob(response, fileName)).destination === 'cancelled') return;
     downloadComplete.value = true;
     if (downloadCompleteTimer) clearTimeout(downloadCompleteTimer);
     downloadCompleteTimer = setTimeout(() => {
@@ -333,8 +340,10 @@ function preloadAdjacentItems() {
   for (const index of [activeIndex.value - 1, activeIndex.value + 1]) {
     const item = props.items[Math.min(Math.max(index, 0), itemCount.value - 1)];
     if (!item || item.kind === 'video' || adjacentPreloads.has(item.url)) continue;
+    const src = mediaUrl(item.url);
+    if (!src) continue;
     const image = new Image();
-    image.src = item.url;
+    image.src = src;
     adjacentPreloads.set(item.url, image);
   }
 }
@@ -732,7 +741,7 @@ onBeforeUnmount(() => {
     :close="false"
     :transition="false"
     fullscreen
-    :ui="{ overlay: 'z-[90] p-0', content: 'fixed inset-0 z-[95] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
+    :ui="{ overlay: 'z-[110] p-0', content: 'fixed inset-0 z-[115] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
   >
     <template #content>
       <div
@@ -831,8 +840,8 @@ onBeforeUnmount(() => {
             <AppVideoPlayer
               v-if="items[videoIndex]?.kind === 'video'"
               :ref="(player) => setRetainedVideoPlayer(videoIndex, player as RetainedVideoPlayer | null)"
-              :src="items[videoIndex]!.url"
-              :poster="items[videoIndex]!.posterUrl"
+              :src="mediaUrl(items[videoIndex]!.url) ?? ''"
+              :poster="mediaUrl(items[videoIndex]!.posterUrl)"
               :content-type="items[videoIndex]!.contentType"
               :title="items[videoIndex]!.alt || 'Video'"
               preload="auto"
@@ -846,7 +855,7 @@ onBeforeUnmount(() => {
           <img
             v-if="activeItem && activeItemKind !== 'video'"
             :key="activeViewerKey"
-            :src="activeItem.url"
+            :src="mediaUrl(activeItem.url)"
             :alt="activeItem.alt ?? ''"
             :ref="setActiveImage"
             :style="imageZoomStyle"
