@@ -118,7 +118,7 @@ const optionReorder = useMobileListReorder({
                 <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
               </button>
               <JournalSwatchPicker v-model="option.swatch" />
-              <UInput v-model="option.label" maxlength="40" class="min-w-0 flex-1" size="md" autocomplete="off" :ui="{ base: 'text-base' }" :aria-label="`Status option ${index + 1}`" />
+              <UInput v-model="option.label" maxlength="40" class="min-w-0 flex-1" size="md" autocomplete="off" :aria-label="`Status option ${index + 1}`" />
               <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--danger" :disabled="status.draft.value.options.length <= 2" :aria-label="`Delete ${option.label}`" @click="status.requestOptionDelete(option.id)" />
             </div>
             <UButton color="primary" variant="ghost" icon="i-lucide-plus" class="min-h-12 w-full justify-center rounded-none" :disabled="status.draft.value.options.length >= status.maxOptions" @click="status.addDraftOption">Add option</UButton>
