@@ -10,8 +10,9 @@ const CAPTURE_TIMEOUT_MS = 10_000
  * Sign in with Apple on the client.
  * Invariants:
  * - iOS uses the native sheet (`signInWithIdToken`); web and Android use Supabase OAuth like Google.
- * - After an Apple sign-in, the Apple credential is sent to the server once (bounded wait) so account
- *   deletion can revoke it. A failed capture never blocks sign-in; the next Apple sign-in retries it.
+ * - After an Apple sign-in, the Apple credential is sent to the server once so account deletion can revoke it.
+ *   Sign-in never waits for it (re-authentication before deletion does, bounded); a failed capture is retried by
+ *   the next Apple sign-in.
  */
 export function useAppleSignIn() {
   const supabase = useSupabaseClient()
@@ -43,7 +44,7 @@ export function useAppleSignIn() {
   }
 
   /** iOS only. Throws the plugin's `canceled` error when the user closes the sheet. */
-  const signInNative = async () => {
+  const signInNative = async (options: { waitForCredential?: boolean } = {}) => {
     const nonce = await createAppleNonce()
     const result = await NativeAppleSignIn.authorize({ nonce: nonce.hashed })
     const { data, error } = await supabase.auth.signInWithIdToken({
@@ -57,9 +58,12 @@ export function useAppleSignIn() {
     // Apple shares the name only on the first authorization; never overwrite an existing one.
     const fullName = [result.givenName, result.familyName].filter(Boolean).join(' ').trim()
     if (fullName && !data.user?.user_metadata?.full_name) {
-      await supabase.auth.updateUser({ data: { full_name: fullName } }).catch(() => undefined)
+      void supabase.auth.updateUser({ data: { full_name: fullName } }).catch(() => undefined)
     }
-    if (result.authorizationCode) await capture({ kind: 'authorization_code', code: result.authorizationCode })
+    if (result.authorizationCode) {
+      const saved = capture({ kind: 'authorization_code', code: result.authorizationCode })
+      if (options.waitForCredential) await saved
+    }
     return data
   }
 

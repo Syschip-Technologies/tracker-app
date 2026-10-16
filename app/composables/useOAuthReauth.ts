@@ -104,7 +104,7 @@ export function useOAuthReauth() {
     if (!value) return false
     if (value === 'apple' && isCapacitorNativeRuntime() && getCapacitorNativePlatform() === 'ios') {
       try {
-        await appleSignIn.signInNative()
+        await appleSignIn.signInNative({ waitForCredential: true })
         return true
       } catch (error) {
         if (isAppleSignInCancel(error)) return false
