@@ -6,22 +6,21 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 
 ## Status
 
-_As of 2026-10-14._
-- **Split 2026-10-14:** this ticket is now stage 2 of [T0045](T0045__production-beta-and-public-release.md), production bring-up (A1–A4). A5–A9 and the Part B gate moved to [T0047](T0047__first-production-release-gate.md).
-- **Outcome so far:** Rescoped. Reusable groundwork already exists: the T0032 and T0038 code reviews (no open findings), the release tooling (allowlisted build inputs, binding/placement/CPU/log checks, evidence freshness), the `_hub_migrations` runner, a reconciled preview ledger, and green suites on dev `729af2ee1`.
-- **Verified evidence:** none live yet. 0 of 2 boxes checked.
-- **Keep-alive prepared 2026-10-15:** `scripts/supabase/keep-alive.sql` (one anon-readable row), `scripts/supabase-keep-alive.mjs` and `.github/workflows/supabase-keep-alive.yml` (twice daily; Supabase wants a few requests a day, so weekly was too sparse). Enable per project: run the SQL, then add a `<url> <publishable key>` line to the repository variable `SUPABASE_KEEP_ALIVE_TARGETS`.
-- **Live read 2026-10-16 (read-only):** the production Worker has 1 secret (the NuxtHub deploy token) against preview's 15. Its last deploy was 2026-01-23, so `allmydays.co` serves a January build without the T0040 pages. Branch protection for `main` returns 403: the repository's GitHub plan cannot enforce it (deferred to K20 by the owner). Production `wrangler.jsonc` lacks preview's Sentry DSN, FCM and RevenueCat vars. Preview has no `SUPABASE_SERVICE_ROLE_KEY` or `ACCOUNT_DATA_*`/`ACCOUNT_DELETION_HMAC_SECRET` Worker secrets, so A4's required-secret map must first establish where those come from. Workers Builds mapping and Supabase not yet checked (no tooling this session).
-- **Remaining:** A1–A4 below.
-- **Decided 2026-10-12 (owner):**
-  - A1: all platforms (web, iOS, Android), all plans (free and paid) and all features on at launch. Exception (2026-10-14): T0033 voice dictation is not in v1 and is not on dev. This is one of the last tickets: T0034, T0037, T0039, T0040, T0041 and T0042 all block launch.
-  - A2: production's current D1/R2/KV data is disposable. The owner's single real account moves to production once at launch (see A2).
-  - Access: `gh` (repo scope) works; Cloudflare and Supabase tooling will be provided.
+_As of 2026-10-16._
+- **In-repo work done (2026-10-16):** `pnpm release:config --live <env>` (Worker secret names per enabled feature, served identity, Sentry DSN); the Supabase project owned by Wrangler vars (`SUPABASE_URL`; preview declared, production after bring-up step 2); `db:migrate` reads the database from the `DB` binding; `docs/releasing.md` Production Bring-up checklist; `scripts/account-move-preflight.mjs` (read-only). Release tests 14/14.
+- **Live findings 2026-10-16:** production serves a January build that still points at the **preview** Supabase project and has 1 of its secrets; preview lacks `ACCOUNT_DATA_OPERATIONS_SECRET` while export is on (operator diagnostics unavailable). `main` protection needs a paid GitHub plan (K20).
+- **Remaining, all owner/provider work:** [releasing.md](../docs/releasing.md) Production Bring-up steps 1–5, then the account importer (A2), which needs a live production target to rehearse.
 - **Decisions needed from the human:**
-  - Supabase split, Astra-reviewed: owner approved B on 2026-10-12, a new production project (the existing one stays dev/preview/slots). Fall back to C (promote the existing project, retire test users selectively) only if the auth-move rehearsal can't preserve the Google identity. A shared project is rejected because account deletion's `admin.deleteUser` acts on whichever project an environment points at.
-  - Plan (revised 2026-10-14, owner): stay on **Free** through launch. Pausing is covered by the twice-daily keep-alive (both projects), backups by T0037's scheduled auth backup, and Google's consent screen by **brand verification** (app name and logo instead of the project ID) rather than a paid custom domain. Upgrade triggers are in KIM K9.
-  - Sequencing (2026-10-14, [T0045](T0045__production-beta-and-public-release.md)): the external beta runs on production and **is the first production release**, so this ticket and T0047 complete before testers are invited.
-  - An explicit release instruction when ready; none is implied.
+  - Region: recommended Supabase `us-east-2` (Ohio) and D1 location hint `enam`, for a North America and Europe majority (2026-10-16); confirm when creating the project.
+  - Owner account move: how the owner gets production Pro before import (a real production purchase, or sandbox approval plus a sandbox purchase); whether retired custom reminders, retired story plans and the retention baseline may be dropped (the preflight lists which apply).
+- **Decided:** see Decisions below.
+
+## Decisions (owner)
+
+- 2026-10-12: A1 all platforms, all plans and all features on at launch (T0033 voice dictation excluded, 2026-10-14). Production's current D1/R2/KV data is disposable; the owner's account moves once (A2).
+- 2026-10-12: a new production Supabase project (option B); fall back to promoting the existing project only if the auth-move rehearsal cannot preserve the Google identity. A shared project is rejected: `admin.deleteUser` acts on whichever project an environment points at.
+- 2026-10-14: stay on Supabase **Free** (keep-alive on both projects, T0037 auth backup, Google brand verification instead of a custom domain; upgrade triggers in K9). The external beta on production is the first production release, so this ticket and T0047 complete before testers are invited ([T0045](T0045__production-beta-and-public-release.md)).
+- 2026-10-16: `main` branch protection deferred to K20. An explicit release instruction is still required; none is implied.
 
 ## Objective
 
@@ -61,13 +60,13 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Google consent branding (free): in the Google Auth Platform console set Branding (app name "All My Days", logo, homepage `https://allmydays.co`, privacy and terms URLs from T0040) and submit brand verification; it takes a few business days and needs the domain verified in Google Search Console. The callback host stays `<prod-ref>.supabase.co`; only a paid custom domain changes that (K9).
   - Disposability is confirmed. Create a fresh production D1 (keep the old one untouched until launch is verified) and update `wrangler.jsonc`.
   - Rehearse the full migration chain on a preview-identical copy, then apply it with `pnpm db:migrate production --apply --confirm-production`. The runner builds the new ledger; never copy old ledger rows. Empty and replace production R2/KV only after the old targets are preserved or confirmed unneeded.
-  - **Owner account move (once, at launch, not an ongoing sync).**
-    - Write a one-off, reviewed, idempotent script that copies one user ID's rows from preview D1 into the fresh production D1. It uses the `docs/account-data-ownership.json` inventory, parents before children, and excludes operational/ledger tables that production must rebuild.
-    - It also copies that user's R2 objects (`users/<id>/` keys) together with their `media_storage_objects` rows, and verifies counts and object hashes.
-    - Auth first (option B): create the owner in the production project with `auth.admin.createUser` using the explicit `id` and `password_hash`. Relink Google if its identity can't be carried over.
-    - Before any data copy, both password and Google login must return the original UUID, with a verified email, working refresh/recovery and no duplicate identity. Quiesce owner writes during the copy.
-    - Exclude environment-scoped billing rows (RevenueCat `app_user_id` is generated per environment); production rebuilds billing identity.
-    - Dry-run it against a scratch D1 first. Afterwards the owner uses production; preview keeps a separate test account.
+  - **Owner account move (once, not an ongoing sync).** Design reviewed by Astra 2026-10-16; build the importer once production exists, rehearsing it there first.
+    - **Preflight first:** `node scripts/account-move-preflight.mjs <uuid>` (read-only, counts only) lists blockers (uploads in flight, unknown media sizes, missing stored roles, over Pro limits) and the decisions that apply.
+    - **Auth first:** `auth.admin.createUser` in the production project with the same `id`, the email, `email_confirm` and the source `password_hash` (supported by the installed auth-js 2.117.3). Google links by verified email; Apple needs a relink. Password, Google, refresh and recovery must all return the original UUID before any data copy. Opening the app creates default reminder rows, so exercise auth directly and inventory bootstrap rows before import.
+    - **Pro before content:** quota triggers read the production billing projection, so the owner needs production Pro first (sandbox approval alone is not Pro; no fabricated projection).
+    - **Order:** active `account_lifecycle` row; preferences, consent, reminder settings; each habit inserted active with empty archive periods, then its config versions, entries and reminder, then its archive fields restored (archived habits one at a time); days, then day_habits; story phases, then events; R2 objects copied and SHA-256 verified, then `media`, `media_storage_objects` (stored roles only), then attachments; resurfacing suppressions, history and seen. `days_fts`, story versions and caches rebuild themselves.
+    - **Never copied:** retired custom reminders (0049 rejects them), billing, provider, push-token, export, Apple-credential and storage-producer rows.
+    - **Idempotent and live-safe:** a frozen manifest with row and object hashes; insert only missing rows (`INSERT … SELECT … WHERE NOT EXISTS`), fail on any mismatch or another user's collision (`ON CONFLICT DO NOTHING` is not enough: guards fire first); small `/query` batches, never `d1 execute --file`, which locks the whole database. Whole-database Time Travel is no owner-only rollback once testers write. Quiesce owner writes; verify rows, attachments, bytes and object hashes, not just counts.
   - Retire K2 when done.
 
 - **A3 Deploy ownership.**
@@ -75,6 +74,7 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Confirm it is the only production deployer and record that in `docs/releasing.md` One-Time Setup. Correct the doc if the dashboard differs.
   - Verify main protection and its required checks with `gh api` (apply `release/main-protection.json` if missing; this needs admin).
 - **A4 Live configuration.**
+  - Done 2026-10-16 (in-repo): `release:config --live <env>`, owned identity vars, and the Production Bring-up checklist in `releasing.md`; record live results here. Original requirements:
   - Extend `release:config` narrowly with a `--live <env>` mode. It compares Worker secret **names** (`wrangler secret list`) against the required set for that environment and its enabled features, kept in `scripts/lib/release.mjs`.
   - It also checks the emitted public config of a built artifact (`.output`) for the expected Supabase project, origin, app environment and Sentry DSN, without printing values.
   - It also confirms the runtime and admin clients target the same Supabase project as the artifact (the service-role key belongs to `SUPABASE_URL`), and that a token from the other environment is rejected. `00.cloudflare-env.ts` only fills missing values, so a stale value would otherwise survive.

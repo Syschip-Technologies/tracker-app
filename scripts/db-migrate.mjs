@@ -12,18 +12,18 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readConfig } from './lib/release.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const migrationsDir = join(root, 'server/db/migrations');
-const targets = {
-  preview: { database: 'tracker-app-preview', config: 'wrangler.staging.jsonc' },
-  production: { database: 'tracker-app', config: 'wrangler.jsonc' }
-};
+const configs = { preview: 'wrangler.staging.jsonc', production: 'wrangler.jsonc' };
 
 const [envName, ...flags] = process.argv.slice(2);
-const target = targets[envName];
 const fail = (message) => { console.error(`db-migrate: ${message}`); process.exit(1); };
-if (!target) fail('usage: node scripts/db-migrate.mjs <preview|production> [--apply | --mark <name>] [--confirm-production]');
+if (!configs[envName]) fail('usage: node scripts/db-migrate.mjs <preview|production> [--apply | --mark <name>] [--confirm-production]');
+// The Wrangler config's DB binding is the only owner of which database an environment uses.
+const target = { config: configs[envName], database: readConfig(join(root, configs[envName])).d1_databases?.find(db => db.binding === 'DB')?.database_name };
+if (!target.database) fail(`${target.config} has no DB binding`);
 const apply = flags.includes('--apply');
 const markIndex = flags.indexOf('--mark');
 const markName = markIndex >= 0 ? flags[markIndex + 1] : null;

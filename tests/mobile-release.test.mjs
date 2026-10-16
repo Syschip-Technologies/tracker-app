@@ -39,6 +39,10 @@ test('mobile build identity is explicit and only approved public inputs reach Nu
   }
   const serviceKey = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from('{"role":"service_role"}').toString('base64url')}.signature`;
   assert.throws(() => mobileBuildEnvironment({ ...auth, SUPABASE_KEY: serviceKey }, readConfig('wrangler.jsonc'), 'rev'), /publishable\/anon/);
+  // A configured identity wins over the shell and is validated too.
+  const staging = readConfig('wrangler.staging.jsonc');
+  assert.equal(mobileBuildEnvironment({ ...auth, SUPABASE_URL: 'https://other.supabase.co' }, staging, 'rev').SUPABASE_URL, staging.vars.SUPABASE_URL);
+  assert.throws(() => mobileBuildEnvironment({ ...auth, SUPABASE_KEY: serviceKey }, staging, 'rev'), /publishable\/anon/);
 });
 
 test('environment-specific mobile inputs and valid store versions override local defaults', () => {
