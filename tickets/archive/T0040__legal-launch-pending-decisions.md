@@ -8,7 +8,7 @@ Created: 2026-10-11 17:00
 ## Status
 
 _As of 2026-10-16._ **Done** (owner's practical launch; counsel review deferred to KIM K22).
-- **Built (text in existing layouts, D11):** Privacy Policy (`app/pages/privacy/index.vue`, old anchors kept), Terms of Service, Your privacy choices (`/privacy/choices`, also Play's deletion URL), Service providers (`/subprocessors`); company identity in the landing footer from `app/utils/legal.ts`; policy links in both settings layouts; Life Setup permission notice without provider naming (D12); signup "agree / acknowledge" wording; accurate analytics consent copy; User ID in the iOS privacy manifest.
+- **Built (text in existing layouts, D11):** Privacy Policy (`app/pages/privacy/index.vue`, old anchors kept), Terms of Service, Your privacy choices (`/privacy/choices`, also Play's deletion URL), Service providers (`/subprocessors`); company identity in the Terms and Privacy contact sections from `app/utils/legal.ts` (footer: copyright line only); policy links in both settings layouts; Life Setup permission notice without provider naming (D12); signup "agree / acknowledge" wording; accurate analytics consent copy; User ID in the iOS privacy manifest.
 - **Live on production 2026-10-16** (scoped push to `main`, for Google brand verification); same pages on `dev`. Astra reviewed the drafts twice; its corrections are applied.
 - **Evidence:** see Verification below; retention facts in `docs/legal-launch.md`.
 - **Moved out:** the EU withdrawal button and refund flow → T0041; store refund mechanics → T0034; the auth audit-log purge (then "up to 90 days" in the policy) → T0035; Article 9 basis, phone omission, Gemini minors, unverified provider contracts → K22/K23.
@@ -19,7 +19,7 @@ _As of 2026-10-16._ **Done** (owner's practical launch; counsel review deferred 
 | # | Decision | State | Approver, date |
 | --- | --- | --- | --- |
 | D1 | Four public pages (`/privacy`, `/terms`, `/privacy/choices`, `/subprocessors` labelled "Service providers") as in `docs/legal-launch.md` | Settled (default accepted) | Developer, 2026-10-16 |
-| D2 | **Business identity on the website:** company name, CIN, registered-office address (the owner's home address for now; no business address exists), phone and email, as Companies (Incorporation) Rules r.26 requires on the home page. Place it in the footer / an "About the company" line, small; Apple's EU trader listing and Play's organisation profile will show the same address | Settled | Developer, 2026-10-16 |
+| D2 | **Business identity:** company name, CIN, registered-office address (the owner's home address; no business address exists) and email in the Contact sections of the Terms and Privacy Policy. Revised 2026-10-16: the footer shows only "© year All My Days. All rights reserved." (r.26 asks for the home page; accepted risk, K22). Apple's EU trader listing and Play's organisation profile will show the same address | Settled | Developer, 2026-10-16 |
 | D3 | **Grievance officer:** the owner, named with designation and contact (E-Commerce Rules r.4, SPDI r.5(9): acknowledge within 48 hours, resolve within a month), placed low in the privacy/terms pages and footer. `support@allmydays.co` stays the prominent contact everywhere | Settled | Developer, 2026-10-16 |
 | D4 | **Gemini and minors:** keep the status quo (18+ in the Terms only, no age check, no birth-date block) | Settled, accepted risk (K23) | Developer, 2026-10-16 |
 | D5 | **Refunds:** a 14-day full refund on the first Pro purchase, consistent across channels as far as each allows, stated as additional to statutory rights and shown next to the purchase button. Web (Cashfree): we refund, and the same flow is the EU online withdrawal function (in force 2026-06-19). Google Play: we refund (RevenueCat/Play refund API). App Store: Apple decides; the policy points to Apple's refund request, and RevenueCat's refund-request handling is set to recommend granting within 14 days. Store-side mechanics belong to T0034 | Settled | Developer, 2026-10-16 |
@@ -37,7 +37,7 @@ _As of 2026-10-16._ **Done** (owner's practical launch; counsel review deferred 
 | Check | Result |
 | --- | --- |
 | `/privacy`, `/privacy/choices`, `/terms`, `/subprocessors` render signed out (local dev, 1536px and 390px) | Pass: titles, all section anchors, no horizontal overflow, 0 console errors or warnings |
-| Same pages on production (`https://allmydays.co`) | Pass: HTTP 200 with the new titles; home page footer shows company name, CIN and address |
+| Same pages on production (`https://allmydays.co`) | Pass: HTTP 200 with the new titles; company details in the Terms and Privacy contact sections; footer reduced to the copyright line at the owner's request |
 | Lint (changed files) and `pnpm -s gate --dev` | Pass: 0 lint errors; typecheck passed |
 | Factual claims against code | Astra review with file:line evidence; corrections applied (push payload, Cashfree fields, birth-date wording, deletion exceptions, analytics fields) |
 | Provider retention and regions | `_ops/artifacts/t0040/retention-evidence.md`: D1/R2 APAC, D1 Time Travel 30 days, PostHog 1 year, Sentry US verified; the rest documented defaults or owner-to-confirm |

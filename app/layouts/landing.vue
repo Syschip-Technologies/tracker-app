@@ -83,10 +83,7 @@ const footerLinks = {
           </div>
         </div>
       </div>
-      <div class="text-center text-xs text-muted pb-6 px-4 space-y-1">
-        <p>Questions or support: <a :href="`mailto:${LEGAL_COMPANY.email}`" class="hover:underline">{{ LEGAL_COMPANY.email }}</a></p>
-        <p>© {{ currentYear }} All My Days · {{ LEGAL_COMPANY.name }} · CIN {{ LEGAL_COMPANY.cin }} · {{ LEGAL_COMPANY.address }} · Grievance officer: {{ LEGAL_COMPANY.grievanceOfficer }}</p>
-      </div>
+      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} All My Days. All rights reserved.</div>
     </footer>
   </div>
   
