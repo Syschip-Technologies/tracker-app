@@ -10,42 +10,45 @@ const emit = defineEmits<{
   signIn: []
 }>()
 const native = useNativeCapabilities()
-// In the apps this screen takes over from the static copy in app/spa-loading-template.html (after the iOS launch
-// screen, drawn from the same geometry in design/brand/gen_kit.py "Splash group"), so nothing may move, scale or
-// fade in; that copy already played the entrance on Android. Only the web plays it here.
+// In the apps the static copy in app/spa-loading-template.html stays over this screen while it is loading and
+// fades out when loading ends, revealing this one: geometry is in px, identical to that copy (design/brand/gen_kit.py
+// "Splash group"), so text scaling of the root size cannot make it differ. Nothing may move, scale or fade in;
+// that copy already played the entrance on Android. Only the web plays it here.
 const continuesNativeSplash = isCapacitorNativeRuntime()
 
 onMounted(async () => {
   if (!isCapacitorNativeRuntime()) return
+  watch(() => props.loading, (loading) => { if (!loading) releaseLaunchSplash() }, { immediate: true })
   await native.setStatusBarStyleForSurface('dark')
 })
+onBeforeUnmount(releaseLaunchSplash)
 </script>
 
 <template>
   <Transition name="auth-splash-fade" :appear="!continuesNativeSplash">
     <div class="auth-splash-surface native-safe-area-inset relative isolate flex min-h-dvh flex-col items-center justify-end overflow-hidden bg-[linear-gradient(152deg,var(--color-blue-950)_0%,var(--color-blue-700)_54%,var(--color-teal-600)_118%)] px-5 pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-8 font-['Outfit',var(--font-display),sans-serif] text-white">
-      <div aria-hidden="true" class="auth-splash-orb -right-28 -top-20 size-72" />
-      <div aria-hidden="true" class="auth-splash-orb auth-splash-orb-delayed bottom-28 -left-[5.5rem] size-52" />
+      <div aria-hidden="true" class="auth-splash-orb -right-[112px] -top-[80px] size-[288px]" />
+      <div aria-hidden="true" class="auth-splash-orb auth-splash-orb-delayed bottom-[112px] -left-[88px] size-[208px]" />
 
       <!-- One group (tile, name, tagline) centred 16px above the screen's middle, as the iOS launch screen draws it;
            sizes and gaps are gen_kit.py SPLASH_* and the name and tagline are its outlined SVGs. The loading dots
            hang below without moving the group. -->
-      <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 pb-8 text-center">
+      <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-[20px] pb-[32px] text-center">
         <div class="relative flex flex-col items-center">
           <!-- The full-colour mark never sits on brand blue: it gets the app-icon tile (gen_kit SPLASH_TILE, TILE_SKY;
                the translate is gen_kit.mass_lift, the visual centre). -->
-          <span class="relative z-[1] grid size-[6rem] place-items-center rounded-[1.6rem] bg-[linear-gradient(180deg,#DFE9FF,#B5CBFF)] shadow-[0_0.75rem_1.5rem_-0.5rem_rgb(15_23_42/0.45)]" :class="{ 'auth-splash-logo-wrap': !continuesNativeSplash }">
-            <Logo class="h-[4.56rem] -translate-y-[2.97%]" />
+          <span class="relative z-[1] grid size-[96px] place-items-center rounded-[25.6px] bg-[linear-gradient(180deg,#DFE9FF,#B5CBFF)] shadow-[0_12px_24px_-8px_rgb(15_23_42/0.45)]" :class="{ 'auth-splash-logo-wrap': !continuesNativeSplash }">
+            <Logo class="h-[72.96px] -translate-y-[2.97%]" />
           </span>
-          <h1 class="mt-8 flex justify-center" :class="{ 'auth-splash-rise': !continuesNativeSplash }">
+          <h1 class="mt-[32px] flex justify-center" :class="{ 'auth-splash-rise': !continuesNativeSplash }">
             <span class="sr-only">All My Days</span>
-            <BrandWordmark class="h-[1.9rem]" />
+            <BrandWordmark class="h-[30.4px]" />
           </h1>
-          <p class="mt-3.5" :class="{ 'auth-splash-rise-delayed': !continuesNativeSplash }">
+          <p class="mt-[14px]" :class="{ 'auth-splash-rise-delayed': !continuesNativeSplash }">
             <span class="sr-only">Keep your days. See your story.</span>
             <span aria-hidden="true" class="auth-splash-tagline" />
           </p>
-          <div v-if="props.loading" class="absolute left-1/2 top-full mt-7 flex -translate-x-1/2 gap-1.5" role="status" aria-live="polite">
+          <div v-if="props.loading" class="absolute left-1/2 top-full mt-[28px] flex -translate-x-1/2 gap-[6px]" role="status" aria-live="polite">
             <span aria-hidden="true" class="auth-loading-dot" /><span aria-hidden="true" class="auth-loading-dot" /><span aria-hidden="true" class="auth-loading-dot" />
             <span class="sr-only">Loading</span>
           </div>
@@ -87,7 +90,7 @@ onMounted(async () => {
 /* gen_kit.py tagline(): Outfit 14px / 1.6, 0.035em, two centred lines, white 75%. */
 .auth-splash-tagline {
   display: block;
-  height: 2.8rem;
+  height: 44.8px;
   aspect-ratio: 106.064 / 44.8;
   background-color: rgb(255 255 255 / 0.75);
   -webkit-mask: url('/brand/tagline.svg?v=1') center / contain no-repeat;
@@ -98,8 +101,8 @@ onMounted(async () => {
 .auth-splash-rise-delayed { animation: auth-rise-in 420ms 160ms ease-out both; }
 .auth-splash-actions { animation: auth-rise-in 440ms 220ms ease-out both; }
 .auth-loading-dot {
-  width: .42rem;
-  height: .42rem;
+  width: 6.72px;
+  height: 6.72px;
   border-radius: 999px;
   background: white;
   animation: auth-dot-wave 1.2s ease-in-out infinite;
@@ -120,7 +123,7 @@ onMounted(async () => {
 }
 @keyframes auth-dot-wave {
   0%, 60%, 100% { opacity: .3; transform: translateY(0); }
-  30% { opacity: 1; transform: translateY(-.25rem); }
+  30% { opacity: 1; transform: translateY(-4px); }
 }
 .auth-splash-fade-leave-active { transition: opacity 220ms ease; }
 .auth-splash-fade-leave-to { opacity: 0; }

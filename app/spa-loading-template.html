@@ -1,8 +1,10 @@
 <!-- Native first frame (rendered only in the SPA shell the apps bundle; the SSR web never uses it). A static copy of AuthSplash's
      loading state, shown while the bundle loads: the iOS launch screen cannot animate, so the native splash hands
-     over here as soon as these images are ready, and AuthSplash replaces this without moving anything (same
-     geometry: design/brand/gen_kit.py "Splash group"). Android's system splash shows only the tile, so there this
-     copy plays AuthSplash's entrance once. Keep it in step with AuthSplash.vue. -->
+     over here as soon as these images are ready. In the apps this copy then stays up (moved out of Nuxt's loader,
+     which is removed when the app mounts) until the loading state ends: releaseLaunchSplash() (app/utils/launchSplash.ts)
+     fades it out over AuthSplash or the first app page, so it is never redrawn mid-load. Same geometry as AuthSplash
+     (design/brand/gen_kit.py "Splash group"). Android's system splash shows only the tile, so there this copy plays
+     AuthSplash's entrance once. Keep it in step with AuthSplash.vue. -->
 <div id="amd-launch" aria-busy="true">
   <span class="amd-orb amd-orb-a"></span><span class="amd-orb amd-orb-b"></span>
   <div class="amd-group">
@@ -12,7 +14,7 @@
     <span class="amd-dots" role="status" aria-label="Loading"><i></i><i></i><i></i></span>
   </div>
 </div>
-<style>
+<style id="amd-launch-style">
   #amd-launch {
     position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; display: flex; align-items: center;
     justify-content: center; padding: 0 20px 32px;
@@ -47,6 +49,8 @@
     var cap = window.Capacitor
     if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return
     var root = document.getElementById('amd-launch')
+    document.head.appendChild(document.getElementById('amd-launch-style'))
+    document.body.appendChild(root)
     if (cap.getPlatform && cap.getPlatform() === 'android') root.className = 'amd-enter'
     var images = Array.prototype.slice.call(root.querySelectorAll('img'))
     Promise.all(images.map(function (image) { return image.decode ? image.decode().catch(function () {}) : null }))

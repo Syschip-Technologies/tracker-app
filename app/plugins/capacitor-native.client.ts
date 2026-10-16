@@ -266,6 +266,13 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     { flush: 'sync' }
   )
 
+  // AuthSplash releases the static launch splash when its loading ends; any other first page, or a failed start,
+  // releases it here so it never stays over the app.
+  nuxtApp.hook('page:finish', () => {
+    if (!document.querySelector('.auth-splash-surface')) releaseLaunchSplash()
+  })
+  nuxtApp.hook('app:error', () => releaseLaunchSplash())
+
   nuxtApp.hook('app:mounted', async () => {
     await chromeReady
     if (disposed) return
