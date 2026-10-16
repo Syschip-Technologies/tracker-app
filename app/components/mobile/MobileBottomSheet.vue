@@ -234,9 +234,11 @@ const sheetUi = computed(() => {
             </div>
           </div>
         </div>
-        <div class="relative w-full min-h-0 min-w-0 max-w-full flex-1">
+        <!-- A flex column, not h-full: with only a max-height (resting on the keyboard) a percentage height does not
+             resolve, so the body would spill under the footer instead of shrinking and scrolling. -->
+        <div class="relative flex w-full min-h-0 min-w-0 max-w-full flex-1 flex-col">
           <div
-            class="mobile-bottom-sheet-scroll h-full w-full min-h-0 min-w-0 max-w-full overflow-x-clip overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
+            class="mobile-bottom-sheet-scroll w-full min-h-0 min-w-0 max-w-full flex-1 overflow-x-clip overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
             :class="$slots.footer
               ? (props.roomyBottom ? 'pb-3' : 'pb-4')
               : (props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--mobile-sheet-safe-bottom)+0.75rem))]' : 'pb-[calc(0.75rem+var(--mobile-sheet-safe-bottom))]')"
