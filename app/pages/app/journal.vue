@@ -13,6 +13,7 @@ import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalEnt
 import type { JournalSearchResult } from '~/composables/useJournalSearch';
 import type { LocationQueryRaw } from 'vue-router';
 import { monthLabel } from '~/utils/dates';
+import { endOfMonthKey, journalViewRange, minDateKey, startOfMonthKey } from '~/utils/journalViewRange';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -616,37 +617,12 @@ watch(availableYearsFromData, (years) => {
   setAvailableYears(years);
 }, { immediate: true });
 
-const startOfMonthKey = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-01`;
-const endOfMonthKey = (y: number, m: number) => {
-  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-};
-const minDateKey = (a: string, b: string) => (a <= b ? a : b);
-
-const desiredRange = computed(() => {
-  const y = year.value;
-  const m = month.value;
-  if (useMobileShell.value) {
-    if (journalMobileView.value === 'list') {
-      return {
-        from: startOfMonthKey(y, m),
-        to: minDateKey(endOfMonthKey(y, m), today.value)
-      };
-    }
-    return {
-      from: `${y}-01-01`,
-      to: minDateKey(`${y}-12-31`, today.value)
-    };
-  }
-  if (showMonths.value) {
-    const from = startOfMonthKey(y, m);
-    const to = minDateKey(endOfMonthKey(y, m), today.value);
-    return { from, to };
-  }
-  const from = `${y}-01-01`;
-  const to = minDateKey(`${y}-12-31`, today.value);
-  return { from, to };
-});
+const desiredRange = computed(() => journalViewRange({
+  year: year.value,
+  month: month.value,
+  today: today.value,
+  monthView: useMobileShell.value ? journalMobileView.value === 'list' : showMonths.value
+}));
 
 const prevMonthRange = (y: number, m: number) => {
   let yy = y;
