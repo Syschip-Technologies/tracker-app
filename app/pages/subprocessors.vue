@@ -15,7 +15,7 @@ const providers = [
     name: 'Supabase',
     purpose: 'Sign-in and account sessions.',
     data: 'Email address, name, sign-in method, password hash and session details.',
-    location: 'Hosted on Amazon Web Services.',
+    location: 'Amazon Web Services, in the region of our Supabase project.',
     link: 'https://supabase.com/privacy'
   },
   {
@@ -28,7 +28,7 @@ const providers = [
   {
     name: 'Google Firebase Cloud Messaging and Apple Push Notification service',
     purpose: 'Delivering reminders to your devices.',
-    data: 'Device push tokens and the reminder text; photo reminders carry a short-lived link that your device uses to fetch the preview from us.',
+    data: 'Device push tokens, notification text (which can include habit names) and delivery details such as dates and record identifiers. Photo reminders also include a short-lived link to a preview.',
     location: 'United States and other locations.',
     link: 'https://firebase.google.com/support/privacy'
   },
@@ -49,7 +49,7 @@ const providers = [
   {
     name: 'Cashfree Payments',
     purpose: 'Web payments. Cashfree also acts on its own account under Indian payment rules.',
-    data: 'Email address, mobile number, payment details (collected by Cashfree directly) and, for rupee payments, your State.',
+    data: 'We send your email address, mobile number and subscription instructions. Cashfree collects payment credentials through its own checkout and returns payment and subscription information to us.',
     location: 'India.',
     link: 'https://www.cashfree.com/privacy-policy/'
   },
