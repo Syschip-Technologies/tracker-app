@@ -108,6 +108,26 @@ const { status: initialStatus, error: initialError, refresh: retryInitialLoad } 
     }
   }
 )
+// Another device may change reminders while this page sits in the background: reload them on return,
+// unless an edit is open (its draft keeps the revision it started from).
+const refreshInForeground = () => {
+  if (document.visibilityState !== 'visible' || editorOpen.value || !reminders.getCachedSchedules()) return
+  void Promise.all([reminders.fetchSchedules(), habitsApi.refresh()]).catch(() => undefined)
+}
+const nativeLifecycle = useNativeLifecycle()
+let removeResumeListener: (() => void) | undefined
+let unmounted = false
+onMounted(async () => {
+  document.addEventListener('visibilitychange', refreshInForeground)
+  const remove = await nativeLifecycle.onResume(refreshInForeground)
+  if (unmounted) remove()
+  else removeResumeListener = remove
+})
+onBeforeUnmount(() => {
+  unmounted = true
+  document.removeEventListener('visibilitychange', refreshInForeground)
+  removeResumeListener?.()
+})
 const hasInitialData = computed(() => reminders.getCachedSchedules() !== null && habitsApi.hasLoaded.value)
 const initialLoading = computed(() => !props.deviceReady || (!hasInitialData.value && initialStatus.value !== 'error'))
 
