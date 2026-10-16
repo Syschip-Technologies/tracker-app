@@ -50,7 +50,7 @@ async function assertHabitTitleAvailable(userId: string, title: string, excludeH
 
   const db = getDb();
   const existing = await db
-    .select({ id: habits.id })
+    .select({ id: habits.id, archivedAt: habits.archivedAt })
     .from(habits)
     .where(and(
       eq(habits.userId, userId),
@@ -62,7 +62,8 @@ async function assertHabitTitleAvailable(userId: string, title: string, excludeH
   if (existing?.id) {
     throw createError({
       statusCode: 409,
-      statusMessage: 'A habit with this name already exists'
+      statusMessage: 'A habit with this name already exists',
+      data: { code: 'habit_title_taken', archived: Boolean(existing.archivedAt) }
     });
   }
 }

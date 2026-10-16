@@ -1215,9 +1215,9 @@ watch(exampleGuide, (element) => {
           />
           <div class="mobile-journal-entry-header-date flex h-[var(--mobile-page-header-height)] min-w-0 shrink-0 flex-col text-center">
             <span class="min-h-0 flex-1" aria-hidden="true" />
-            <p class="mobile-journal-entry-weekday whitespace-nowrap text-micro font-bold uppercase leading-none text-[color:var(--mobile-ledger-header-muted)]"><span>{{ weekdayLabel }}</span></p>
+            <p class="mobile-journal-entry-weekday whitespace-nowrap !text-[9px] font-bold uppercase leading-none text-[color:var(--mobile-ledger-header-muted)]"><span>{{ weekdayLabel }}</span></p>
             <span class="min-h-0 flex-[0.5] shrink-0" aria-hidden="true" />
-            <h2 class="font-display text-[15px] font-extrabold leading-none text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
+            <h2 class="font-display text-sm font-extrabold leading-none text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
               <span class="mobile-journal-entry-date-long" aria-hidden="true">{{ calendarDateLabel }}</span>
               <span class="mobile-journal-entry-date-compact" aria-hidden="true">{{ compactCalendarDateLabel }}</span>
             </h2>
@@ -1326,7 +1326,7 @@ watch(exampleGuide, (element) => {
         </div>
         <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
           <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
-            <h3 class="mobile-section-label !mb-0">Day summary</h3>
+            <h3 class="mobile-section-label !text-eyebrow !mb-0">Day summary</h3>
           </div>
           <textarea
             ref="summaryInput"
@@ -1384,9 +1384,9 @@ watch(exampleGuide, (element) => {
                 {{ mediaItems.length }}
               </span>
               <UIcon v-else :name="appIcons.media" class="size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
+              <span class="truncate text-xs font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
-            <span class="block w-full line-clamp-2 text-balance text-center text-caption text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span class="block w-full line-clamp-2 text-balance text-center text-micro text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
 
           <button
@@ -1404,9 +1404,9 @@ watch(exampleGuide, (element) => {
                   aria-hidden="true"
                 />
               </span>
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
+              <span class="truncate text-xs font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
             </span>
-            <span class="block w-full line-clamp-2 text-balance text-center text-caption text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span class="block w-full line-clamp-2 text-balance text-center text-micro text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
         </div>
       </section>
