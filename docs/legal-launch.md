@@ -1,6 +1,6 @@
 # Legal launch plan and factual inventory
 
-Status: internal reference, not a published policy or legal sign-off. Pending decisions and the launch work are in [T0040](../tickets/T0040__legal-launch-pending-decisions.md).
+Status: internal reference, not a published policy or legal sign-off. Decisions and the launch work are in [T0040](../tickets/archive/T0040__legal-launch-pending-decisions.md) (done 2026-10-16); legal review is KIM K22.
 Reviewed: 2026-10-07. Repository findings below do not verify live vendor settings.
 
 ## Confirmed product decisions

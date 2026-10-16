@@ -195,6 +195,8 @@ const canContinueFromShare = computed(() => birthDateValid.value
   && !props.conflict
   && !birthDateSaving.value
   && (canReuseReview.value || sourceReady.value));
+// The Privacy Policy opens in a new tab on the web; in the apps leaving this flow could lose an unsaved recording.
+const isNativeShell = isCapacitorNativeRuntime()
 const shareActionLabel = computed(() => {
   if (!reviewedSource.value) return 'Create draft';
   return sourceChangedSinceReview.value ? 'Update review' : 'Review';
@@ -779,7 +781,7 @@ watch(sourceKind, async (kind) => {
           <div class="space-y-1.5">
             <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
             <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
-            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">When you choose Create draft, what you share, your birth date and your Story category names are sent to a third-party AI service to suggest memories and phases. Nothing is added until you confirm. Prefer not to? Close this and add memories yourself in My Story. Details are in the Privacy Policy.</p>
+            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">By choosing Create draft, you give permission to send your text or recording, birth date and Story category names to a third-party AI service to suggest memories and phases. Nothing is added to My Story until you confirm, and you can skip this and add memories yourself. <a v-if="!isNativeShell" href="/privacy#life-setup" target="_blank" rel="noopener" class="underline underline-offset-2">How this information is used</a><template v-else>See Settings → Privacy → Privacy Policy for how it is used.</template></p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
