@@ -16,7 +16,7 @@ unset password
 repo=~/rohit/amd-build
 inputs=~/rohit/amd-build-inputs
 log=~/rohit/agent-build.log
-[[ -d "$repo/.git" ]] || git clone -q ~/rohit/allmydays.git "$repo"
+[[ -d "$repo/.git" ]] || git clone -q -b agent-build ~/rohit/allmydays.git "$repo"
 cd "$repo"
 git fetch -q origin agent-build
 git reset -q --hard FETCH_HEAD
