@@ -12,7 +12,9 @@ const footerLinks = {
   ],
   legal: [
     { label: 'Privacy', to: '/privacy' },
-    { label: 'Terms', to: '/terms' }
+    { label: 'Terms', to: '/terms' },
+    { label: 'Privacy choices', to: '/privacy/choices' },
+    { label: 'Service providers', to: '/subprocessors' }
   ]
 }
 </script>
@@ -81,7 +83,10 @@ const footerLinks = {
           </div>
         </div>
       </UContainer>
-      <div class="text-center text-xs text-muted pb-6">© {{ new Date().getFullYear() }} Tracker</div>
+      <div class="text-center text-xs text-muted pb-6 px-4 space-y-1">
+        <p>Questions or support: <a :href="`mailto:${LEGAL_COMPANY.email}`" class="hover:underline">{{ LEGAL_COMPANY.email }}</a></p>
+        <p>© {{ new Date().getFullYear() }} All My Days · {{ LEGAL_COMPANY.name }} · CIN {{ LEGAL_COMPANY.cin }} · {{ LEGAL_COMPANY.address }} · Grievance officer: {{ LEGAL_COMPANY.grievanceOfficer }}</p>
+      </div>
     </footer>
   </div>
   
