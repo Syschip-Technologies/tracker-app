@@ -893,9 +893,9 @@ watch(activeTab, () => {
           </UAuthForm>
 
           <p class="px-1 text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
-            By creating an account, you agree to our
-            <NuxtLink to="/terms" class="font-semibold text-[color:var(--auth-primary)]">Terms</NuxtLink>
-            and
+            By creating an account, you agree to the
+            <NuxtLink to="/terms" class="font-semibold text-[color:var(--auth-primary)]">Terms of Service</NuxtLink>
+            and acknowledge the
             <NuxtLink to="/privacy" class="font-semibold text-[color:var(--auth-primary)]">Privacy Policy</NuxtLink>.
           </p>
         </div>

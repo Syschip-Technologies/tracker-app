@@ -112,7 +112,7 @@ For each enabled production vendor, record **data category, configured retention
 - **Google Gemini:** paid-project status, optional logging/sharing, safety retention and deletion exceptions.
 - **Cloudflare:** actual D1 recovery window, R2 export/scratch/multipart lifecycle rules, Workers logs and any Logpush destinations. Confirm how deletion is re-applied if a backup is restored.
 - **Supabase:** auth/security log and backup retention, region, and the actual outbound authentication email provider.
-- **Sentry/PostHog:** actual project event retention, disabled replay/autocapture, and historical-data erasure procedure. Existing runbook targets are 30 days for Sentry and 13 months for PostHog where supported, not verified settings.
+- **Sentry/PostHog:** actual project event retention, disabled replay/autocapture, and historical-data erasure procedure. Existing runbook targets are 30 days for Sentry and 1 year (PostHog free plan) for PostHog where supported, not verified settings.
 - **RevenueCat/PayGlocal/stores:** customer-record erasure versus legally retained transaction, tax, fraud and dispute records; retention duration/criteria under the contracted service.
 - **Support email:** selected provider, inbox access, deletion/archive policy and a named owner for privacy requests. One inbox with aliases remains sufficient.
 

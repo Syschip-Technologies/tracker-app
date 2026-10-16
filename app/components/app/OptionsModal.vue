@@ -1279,6 +1279,12 @@ const openAccountData = (view: AccountDataView) => {
             </div>
             <div v-else-if="activeSection === 'privacy'" class="max-w-2xl">
               <AnalyticsConsentControl />
+              <p class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                <NuxtLink to="/privacy" class="underline underline-offset-2 hover:text-default">Privacy Policy</NuxtLink>
+                <NuxtLink to="/terms" class="underline underline-offset-2 hover:text-default">Terms of Service</NuxtLink>
+                <NuxtLink to="/privacy/choices" class="underline underline-offset-2 hover:text-default">Your privacy choices</NuxtLink>
+                <NuxtLink to="/subprocessors" class="underline underline-offset-2 hover:text-default">Service providers</NuxtLink>
+              </p>
             </div>
           </div>
         </div>
