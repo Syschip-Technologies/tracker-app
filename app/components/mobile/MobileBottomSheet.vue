@@ -5,6 +5,7 @@
   avoidTabBar defaults to true. With the keyboard up the sheet rests on it at its content height (iOS --native-keyboard-inset; Android measures the strip below the visual viewport, as MobileAdaptiveModal does). Bottom padding is a gap plus the system inset, never the larger of the two. The drag-down gesture is disabled while the keyboard is visible and ignores inputs, sliders and reorder handles.
 -->
 <script setup lang="ts">
+import type { ModalProps } from '@nuxt/ui'
 const open = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{
@@ -138,6 +139,8 @@ const sheetVars = computed(() => ({
   // Above the tab bar or the keyboard, the system inset is already cleared.
   '--mobile-sheet-safe-bottom': keyboardVisible.value || props.avoidTabBar ? '0px' : 'var(--native-safe-area-bottom)'
 }))
+// Reka passes `style` through to the content element, whose position classes read these vars; its props type omits it.
+const modalContent = computed(() => ({ onPointerDownOutside, style: sheetVars.value }) as ModalProps['content'])
 const contentStyle = computed(() => keyboardVisible.value
   ? { maxHeight: `calc(100dvh - var(--native-safe-area-top) - ${keyboardCover.value}px)` }
   : undefined)
@@ -172,7 +175,7 @@ const sheetUi = computed(() => {
     :description="accessibleDescription"
     :dismissible="false"
     :close="false"
-    :content="{ onPointerDownOutside, style: sheetVars }"
+    :content="modalContent"
     :ui="sheetUi"
     @close:prevent="onClosePrevent"
     @after:leave="emit('after:leave')"
