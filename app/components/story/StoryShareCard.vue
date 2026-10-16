@@ -16,16 +16,19 @@ const props = defineProps<{
   preview?: boolean
 }>()
 
+const mediaUrl = useMediaUrl()
 const coverMode = computed(() => props.coverMode ?? 'fill')
 const coverImage = ref<HTMLImageElement | null>(null)
 const coverLoading = ref(false)
 const coverFailed = ref(false)
-const coverSource = computed(() => {
+const coverPath = computed(() => {
   if (!props.cover) return ''
   return props.preview || props.cover.mediaKind === 'video'
     ? props.cover.thumbUrl
     : props.cover.originalUrl
 })
+// Native builds need the signed URL; it is empty (still loading) until the media token is ready.
+const coverSource = computed(() => mediaUrl(coverPath.value) ?? '')
 const coverStyle = computed(() => {
   if (!props.cover) return undefined
   return { aspectRatio: String(storyExportCoverAspectRatio(props.cover, coverMode.value)) }
@@ -37,13 +40,13 @@ const surfaceStyle = computed(() => ({
 
 function settleCoverImage() {
   const image = coverImage.value
-  if (!image?.complete) return
+  if (!coverSource.value || !image?.complete) return
   coverLoading.value = false
   coverFailed.value = image.naturalWidth < 1 || image.naturalHeight < 1
 }
 
-watch(coverSource, (source) => {
-  coverLoading.value = Boolean(source)
+watch([coverPath, coverSource], () => {
+  coverLoading.value = Boolean(coverPath.value)
   coverFailed.value = false
   nextTick(settleCoverImage)
 }, { immediate: true })
@@ -81,7 +84,7 @@ onMounted(settleCoverImage)
       :aria-busy="coverLoading"
     >
       <img
-        v-if="coverMode === 'full' && !coverFailed"
+        v-if="coverSource && coverMode === 'full' && !coverFailed"
         :key="`backdrop-${coverSource}`"
         :src="coverSource"
         class="story-share-card__cover-backdrop"
@@ -89,6 +92,7 @@ onMounted(settleCoverImage)
         aria-hidden="true"
       >
       <img
+        v-if="coverSource"
         :key="coverSource"
         ref="coverImage"
         :src="coverSource"
