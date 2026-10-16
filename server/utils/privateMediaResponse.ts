@@ -137,5 +137,10 @@ export async function privateMediaResponse(event: H3Event, input: {
     throw error;
   }
   const stream = guardPrivateMediaStream(result.body, length, isActive);
-  return new Response(stream, { status: parsed.partial ? 206 : 200, headers });
+  // Workers drop Content-Length for a plain stream body; a FixedLengthStream keeps it. Clients that need the size
+  // up front rely on it (the iOS notification extension refuses a photo of unknown length).
+  const FixedLengthStream = (globalThis as { FixedLengthStream?: new (length: number) => TransformStream<Uint8Array, Uint8Array> })
+    .FixedLengthStream;
+  const body = FixedLengthStream ? stream.pipeThrough(new FixedLengthStream(length)) : stream;
+  return new Response(body, { status: parsed.partial ? 206 : 200, headers });
 }
