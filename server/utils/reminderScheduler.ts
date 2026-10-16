@@ -821,6 +821,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
     return 'suppressed';
   }
   let deliveredSchedules = eligible;
+  let unreachableCode: string | null = null;
   for (const device of candidates) {
     const latestDevices = await listEnabledPushDeviceTokens(row.userId);
     const latestSchedules = row.kind === 'reactivation' ? [] : await currentScheduleRefs(payload);
@@ -901,6 +902,10 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       await revokePushDeviceToken(row.userId, { deviceId: device.deviceId, fcmToken: device.fcmToken });
       continue;
     }
+    if (sent.kind === 'device_unreachable') {
+      unreachableCode = sent.code;
+      continue;
+    }
     if (sent.kind === 'transient') {
       await retryOutbox(row, sent.code, now);
       return 'retried';
@@ -912,7 +917,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
     await finishOutbox(row, 'failed', sent.code, now);
     return 'failed';
   }
-  await finishOutbox(row, 'failed', 'all_tokens_invalid', now);
+  await finishOutbox(row, 'failed', unreachableCode ?? 'all_tokens_invalid', now);
   return 'failed';
 }
 
