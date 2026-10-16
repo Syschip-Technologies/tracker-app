@@ -53,7 +53,7 @@
 /* With room for one line, the weekday takes the shared root-title scale
    (.mobile-root-title); the stacked two-line layout stays compact. */
 .mobile-today-date-block[data-layout="inline"] > span {
-  font-size: 1.25rem;
+  font-size: 1rem;
   font-weight: 900;
   letter-spacing: -0.025em;
 }
