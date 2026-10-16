@@ -24,7 +24,7 @@ _As of 2026-10-14._
 Each stage lists its owners; work within a stage runs in parallel.
 
 1. **Now: long-lead and owner work.**
-   - T0039: Mac day, personal testing on iPhone and Android (dev and preview builds), store accounts. Apple Paid Apps agreement, banking and tax; Play organisation account once the D-U-N-S number arrives.
+   - T0039: done 2026-10-16 (Mac build host, personal testing, internal TestFlight). Still owner work: Apple Paid Apps agreement, banking and tax (T0046 item 1); D-U-N-S number, then the Apple organisation membership and the Play organisation account (KIM K20, K21).
    - T0043: owner visual checks; A9 email after a deploy.
    - T0040: owner decisions, then the pages and controls (privacy, terms, support, deletion-request URL, Gemini permission step).
    - The current homepage stays as is until stage 5; it only needs T0040's policy links in its footer for Google brand verification.

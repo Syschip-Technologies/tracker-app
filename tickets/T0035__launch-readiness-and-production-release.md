@@ -42,7 +42,7 @@ migration, destructive operations, new paid services or real transactions.
 Owned elsewhere and consumed here as launch dependencies (blocking only within the chosen scope):
 - T0037: backup and restore rehearsal, RPO/RTO.
 - T0041: Cashfree web billing and the RevenueCat bridge. T0034: billing qualification, deletion with subscription cancellation.
-- T0039: native signing, store setup, device qualification.
+- T0039 (done): native signing, Mac build host, internal TestFlight. T0046: store setup and signed-build qualification.
 - T0040: legal, privacy and support copy.
 
 ## Part A - First-launch checklist (once)
