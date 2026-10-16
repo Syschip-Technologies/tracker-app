@@ -188,6 +188,18 @@ export function validateScheduleTime(timeStr: string, kind: ReminderKind = 'chec
   return { valid: true };
 }
 
+// Devices name some zones differently (iOS "Asia/Kolkata", Android "Asia/Calcutta"); ICU resolves aliases to
+// one ID, so two phones in the same zone never count as a timezone change.
+export function sameReminderTimezone(left: string, right: string): boolean {
+  if (left === right) return true;
+  try {
+    const canonical = (timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions().timeZone;
+    return canonical(left) === canonical(right);
+  } catch {
+    return false;
+  }
+}
+
 export function isValidReminderTimezone(timezone: string): boolean {
   try {
     fromDate(new Date(0), timezone);

@@ -17,6 +17,7 @@ import {
   REMINDER_KINDS,
   reminderRecurrenceDays,
   isValidReminderTimezone,
+  sameReminderTimezone,
   reminderScheduleSchema,
   validateScheduleTime,
   type ReminderAccountSettings,
@@ -203,7 +204,7 @@ export async function ensureReminderAccountSettings(userId: string, suggestedTim
   if (row) {
     // Until the user picks a zone, the account follows the device zone the app reports, so rows
     // seeded before any device zone was known (UTC fallback) correct themselves on the next request.
-    if (row.timezoneSource !== 'user' && suggestedTimezone && suggestedTimezone !== row.timezone
+    if (row.timezoneSource !== 'user' && suggestedTimezone && !sameReminderTimezone(suggestedTimezone, row.timezone)
       && isValidReminderTimezone(suggestedTimezone)) {
       return updateReminderAccountSettings(userId, { timezone: suggestedTimezone, timezoneSource: 'device' });
     }
@@ -331,7 +332,7 @@ export async function updateReminderAccountSettings(
     updatedAt: now
   }).where(eq(reminderAccountSettings.userId, userId)).toSQL()];
   const shouldAdvanceSchedules = (input.deliveryOptIn === true && !current.deliveryOptIn)
-    || (input.timezone !== undefined && timezone !== current.timezone);
+    || (input.timezone !== undefined && !sameReminderTimezone(timezone, current.timezone));
   const shouldAdvanceReactivation = shouldAdvanceSchedules
     || (input.reactivationEnabled === true && !current.reactivationEnabled);
   const schedules = shouldAdvanceSchedules || shouldAdvanceReactivation
@@ -365,12 +366,12 @@ export async function updateReminderAccountSettings(
       });
     }
   }
-  if (input.deliveryOptIn === false || input.reactivationEnabled === false || timezone !== current.timezone) {
+  if (input.deliveryOptIn === false || input.reactivationEnabled === false || !sameReminderTimezone(timezone, current.timezone)) {
     statements.push(db.update(reminderDeliveryOutbox).set({
       status: 'suppressed', diagnosticCode: 'account_settings_changed', updatedAt: now
     }).where(and(eq(reminderDeliveryOutbox.userId, userId),
       sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
-      input.deliveryOptIn === false || timezone !== current.timezone
+      input.deliveryOptIn === false || !sameReminderTimezone(timezone, current.timezone)
         ? sql`1=1`
         : eq(reminderDeliveryOutbox.kind, 'reactivation'),
       sql`${reminderDeliveryOutbox.submittedAt} IS NULL`)).toSQL());
