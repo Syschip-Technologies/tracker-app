@@ -56,7 +56,11 @@
     Promise.all(images.map(function (image) { return image.decode ? image.decode().catch(function () {}) : null }))
       .then(function () {
         // The plugin's JS is not loaded yet, so call it through the native bridge; the app hides it again (no-op).
-        requestAnimationFrame(function () { cap.nativePromise('SplashScreen', 'hide', {}).catch(function () {}) })
+        // Two frames: the second callback runs only after a frame with this copy has been presented, so the native
+        // splash never fades to a web view that has not drawn it yet (one frame left a blank blink on iOS).
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { cap.nativePromise('SplashScreen', 'hide', {}).catch(function () {}) })
+        })
       })
   })()
 </script>
