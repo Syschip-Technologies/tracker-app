@@ -16,7 +16,7 @@ export function useMediaUrl() {
   const access = useState<MediaAccess | null>('media-access', () => null)
   const user = useSupabaseUser()
   const appApi = useAppApi()
-  const origin = String(useRuntimeConfig().public.mobileApiOrigin || '').replace(/\/+$/, '')
+  const origin = nativeApiOrigin(useRuntimeConfig().public.mobileApiOrigin)
   const currentUserId = () => {
     const value = user.value as { id?: string, sub?: string } | null
     return value?.id || value?.sub || null
