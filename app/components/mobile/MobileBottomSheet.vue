@@ -2,7 +2,7 @@
   Invariants:
   For quick selection, filtering, status/tag editing and compact logging. Owns top border/radius (--mobile-sheet-radius), keyboard bounds, the safe-area footer and registration with useMobileOverlayBack for hardware Back.
   Outside dismissal waits for and swallows the next click (350ms fallback) to prevent ghost clicks; only the topmost sheet reacts, and a topmost non-dismissible sheet swallows it and emits close:prevent.
-  avoidTabBar defaults to true. The drag-down gesture is disabled while the keyboard is visible and ignores inputs, sliders and reorder handles.
+  avoidTabBar defaults to true. With the keyboard up the sheet rests on it at its content height (iOS --native-keyboard-inset; Android measures the strip below the visual viewport, as MobileAdaptiveModal does). Bottom padding is a gap plus the system inset, never the larger of the two. The drag-down gesture is disabled while the keyboard is visible and ignores inputs, sliders and reorder handles.
 -->
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
@@ -103,14 +103,44 @@ const { direction: gestureDirection, offset: gestureOffset } = useVerticalSheetG
   onCommit: requestDismiss
 })
 
-// iOS (keyboard inset > 0): the sheet rests on the keyboard at its content height, growing toward the status bar only
-// when it needs to. Android, whose visible area already ends at the keyboard, keeps the full-height panel.
-const restsOnKeyboard = computed(() => keyboardVisible.value && keyboardInset.value > 0)
-const contentStyle = computed(() => !keyboardVisible.value
-  ? undefined
-  : restsOnKeyboard.value
-    ? { maxHeight: 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-inset))' }
-    : { height: 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-inset))' })
+// With the keyboard up the sheet rests on it at its content height, growing toward the status bar only when it needs
+// to. iOS reports the keyboard as --native-keyboard-inset; Android keeps a full-height layout and shrinks only the
+// visual viewport, so (as MobileAdaptiveModal does) the strip below the visible area is measured while open.
+const androidKeyboardCover = ref(0)
+let viewportFrame = 0
+function measureAndroidKeyboard() {
+  viewportFrame = 0
+  const viewport = window.visualViewport
+  androidKeyboardCover.value = viewport ? Math.max(0, Math.round(window.innerHeight - viewport.offsetTop - viewport.height)) : 0
+}
+const scheduleAndroidKeyboardMeasure = () => { viewportFrame ||= requestAnimationFrame(measureAndroidKeyboard) }
+watch(() => open.value && keyboardVisible.value && getCapacitorNativePlatform() === 'android', (active, _, onCleanup) => {
+  if (!active) {
+    androidKeyboardCover.value = 0
+    return
+  }
+  const viewport = window.visualViewport
+  viewport?.addEventListener('resize', scheduleAndroidKeyboardMeasure)
+  viewport?.addEventListener('scroll', scheduleAndroidKeyboardMeasure)
+  measureAndroidKeyboard()
+  onCleanup(() => {
+    viewport?.removeEventListener('resize', scheduleAndroidKeyboardMeasure)
+    viewport?.removeEventListener('scroll', scheduleAndroidKeyboardMeasure)
+    if (viewportFrame) cancelAnimationFrame(viewportFrame)
+    viewportFrame = 0
+  })
+}, { immediate: true })
+const keyboardCover = computed(() => keyboardInset.value || androidKeyboardCover.value)
+// Bottom padding adds a gap above the system inset (home indicator, Android gesture handle or 3-button bar) rather
+// than taking the larger of the two; resting on the keyboard, that inset is covered and drops out.
+const sheetVars = computed(() => ({
+  '--mobile-sheet-keyboard-cover': `${keyboardCover.value}px`,
+  // Above the tab bar or the keyboard, the system inset is already cleared.
+  '--mobile-sheet-safe-bottom': keyboardVisible.value || props.avoidTabBar ? '0px' : 'var(--native-safe-area-bottom)'
+}))
+const contentStyle = computed(() => keyboardVisible.value
+  ? { maxHeight: `calc(100dvh - var(--native-safe-area-top) - ${keyboardCover.value}px)` }
+  : undefined)
 const sheetMaxHeightClass = computed(() => props.avoidTabBar
   ? '!max-h-[calc(100dvh-var(--mobile-tabbar-height)-var(--mobile-tabbar-overhang)-var(--mobile-home-indicator-height)-var(--native-safe-area-bottom))]'
   : '!max-h-[calc(100dvh-var(--native-safe-area-top))]')
@@ -120,10 +150,8 @@ const sheetUi = computed(() => {
     : props.layer >= 110
       ? { overlay: 'z-[110]', content: 'z-[111]' }
       : { overlay: 'z-[100]', content: 'z-[101]' }
-  const position = restsOnKeyboard.value
-    ? '!bottom-[var(--native-keyboard-inset)] !top-auto h-auto min-h-0 max-h-none rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
-    : keyboardVisible.value
-    ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none rounded-none'
+  const position = keyboardVisible.value
+    ? '!bottom-[var(--mobile-sheet-keyboard-cover)] !top-auto h-auto min-h-0 max-h-none rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
     : props.avoidTabBar
       ? '!bottom-[calc(var(--mobile-tabbar-height)+var(--mobile-tabbar-overhang)+var(--mobile-home-indicator-height)+var(--native-safe-area-bottom))] !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
       : '!bottom-0 !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
@@ -144,7 +172,7 @@ const sheetUi = computed(() => {
     :description="accessibleDescription"
     :dismissible="false"
     :close="false"
-    :content="{ onPointerDownOutside }"
+    :content="{ onPointerDownOutside, style: sheetVars }"
     :ui="sheetUi"
     @close:prevent="onClosePrevent"
     @after:leave="emit('after:leave')"
@@ -211,7 +239,7 @@ const sheetUi = computed(() => {
             class="mobile-bottom-sheet-scroll h-full w-full min-h-0 min-w-0 max-w-full overflow-x-clip overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
             :class="$slots.footer
               ? (props.roomyBottom ? 'pb-3' : 'pb-4')
-              : (props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]' : 'pb-[max(1rem,var(--native-safe-area-bottom))]')"
+              : (props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--mobile-sheet-safe-bottom)+0.75rem))]' : 'pb-[calc(0.75rem+var(--mobile-sheet-safe-bottom))]')"
           >
             <slot />
           </div>
@@ -219,7 +247,7 @@ const sheetUi = computed(() => {
         <div
           v-if="$slots.footer"
           class="mobile-surface-footer w-full min-w-0 max-w-full shrink-0 px-[var(--mobile-page-x)] pt-3 text-[color:var(--mobile-ledger-text)]"
-          :class="props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]' : 'pb-[max(1rem,var(--native-safe-area-bottom))]'"
+          :class="props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--mobile-sheet-safe-bottom)+0.75rem))]' : 'pb-[calc(0.75rem+var(--mobile-sheet-safe-bottom))]'"
         >
           <slot name="footer" />
         </div>
