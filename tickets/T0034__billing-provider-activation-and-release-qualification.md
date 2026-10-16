@@ -75,6 +75,17 @@ In scope: provider configuration alignment, integration corrections, focused pur
 
 Use existing web/mobile modal and control patterns. Read the relevant design documents only when correcting UI. Follow current notification scope if another landed ticket retires Weekly Review or other reminder types; reconcile T0029's acceptance wording explicitly rather than restoring removed features.
 
+## Upgrade screen and refunds (added 2026-10-16)
+
+Owner-approved direction (2026-10-16); ask the owner the open choices below, and the browser verification mode, before UI work.
+
+- **One upgrade component, two placements.** On Plans & usage, a Free account sees the upgrade content inline (benefits, Annual/Monthly choice with Annual default, price per period, "Renews at … unless cancelled", Terms and Privacy links, Restore) with one Subscribe button that opens the store purchase sheet directly. Contextual (limit reached) and acquisition triggers keep the modal with the same content. `PaywallModal.vue` already splits its content (`createReusableTemplate`); extract it rather than duplicating it. Apple 3.1.2 requires that title, length, price, contents, renewal and the links sit on the screen that starts the purchase, so no bare button may skip them; the inline section is also the App Review screenshot.
+- **Conversion content, in order of expected impact:** show the annual saving ("save 48%": $49.99 vs 12 × $7.99); lead with benefits rather than limits ("Keep every memory, with 20 GB for photos and video"); show the refund promise (T0040 D5) next to the button.
+- **Web:** Cashfree needs currency, and for INR the State and a phone number, so web cannot be one tap. Open choice: inline on web too, or keep the modal on web.
+- **Measure, don't assume:** `paywall_viewed` must fire with `trigger: 'settings'` when the inline section is shown (once per visit), so settings-started and limit-started upgrades can be compared after launch (KIM K13).
+- **Open choices for the owner:** web placement (above); the exact benefit lines.
+- **Refund mechanics (T0040 D5):** Google Play refunds within the 14-day promise through RevenueCat/Play's refund API (operator action, like the web reversal endpoint); App Store refunds stay with Apple: set RevenueCat's *Refund request handling* to recommend granting within 14 days of the first purchase, and link Apple's refund request from the policy and the Apple manage flow. Qualify one sandbox refund per store with the existing refund/revocation checks.
+
 ## Work to complete
 
 ### 1. Reconcile the real configuration and catalog

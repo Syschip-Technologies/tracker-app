@@ -7,23 +7,25 @@ Created: 2026-10-11 17:00
 
 ## Status
 
-**Review 2026-10-16 (Astra, sources in `_ops/astra/01a14587-be04-7d00-9b2f-3620491172d0.md`; code claims verified).** Every gap below is still open in code. Several items are obligations, not choices:
-- **Public address:** Companies (Incorporation) Rules r.26 requires name, registered-office address, CIN, phone, email and a grievance contact on the website home page; Play organisation profiles and Apple EU trader listings also show an address. "No public address" is not viable; the owner decision is *which* address (a non-home registered office).
-- **Grievance officer:** E-Commerce Rules r.4 and SPDI r.5(9) need a named person (48-hour acknowledgement, one-month redress).
-- **Gemini age:** Gemini API terms (2026-03-23) bar apps likely to be accessed by under-18s; Terms-only 18+ is unverified, and `process.post.ts` sends any past birth date, minors included.
-- **Refunds:** EU/UK consumers get a 14-day withdrawal right for an ongoing service regardless; the proposed voluntary 14-day/7-day refunds sit on top. EU online withdrawal function applies from 2026-06-19.
-- **Renewal reminder:** 15–45 days (T0041), not the 7 days proposed below.
-- **Counsel:** recommended before paid worldwide launch.
-Owner decisions are listed in the 2026-10-16 planner reply; record them here when made.
+_As of 2026-10-16._ **Decisions settled; ready to work** (owner chose a practical launch, legal review deferred). Nothing is implemented yet; every gap under *Specific gaps found* is still open in code.
+- **Next:** draft the four pages and the controls per *Decisions and dependencies*; gather the provider-retention evidence (overlaps T0035). Ask the owner the browser verification mode before UI work.
+- **Accepted risks (owner, 2026-10-16):** a home address is published; Terms-only 18+ stays although Gemini's terms bar apps likely used by under-18s (KIM K23); no counsel review before launch (KIM K22).
+- **Open with the owner:** whether to drop the voluntary 7-day accidental-renewal refund (owner inclined to drop, 2026-10-16).
+- Evidence for the obligations below: Astra review 2026-10-16, `_ops/astra/01a14587-be04-7d00-9b2f-3620491172d0.md` (code claims verified).
 
-Pending: parked by the product owner on 2026-10-11 to be worked on later. Nothing here is accepted or implemented. Reference facts (owner decisions, data inventory, drafting rules, sources) stay in `docs/legal-launch.md`.
+## Decisions and dependencies
 
-Decisions needed from the human before work starts:
-1. Accept the four-page minimal legal setup in `docs/legal-launch.md`?
-2. ~~Web payment provider~~ Decided on 2026-10-12: Cashfree + RevenueCat External Purchases ([T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md)), with no trials at launch. The PayGlocal findings below are historical. Refund terms (item 3) must match Cashfree's capabilities in T0041.
-3. Accept, change or reject the proposed refund terms and the Gemini pre-send notice below. Decided 2026-10-13 for the terms to reflect: stopping renewal keeps Pro to the end of the paid period; deleting the account ends remaining Pro time with no automatic refund (support may refund case by case); App Store / Google Play subscriptions are cancelled in the store, not by deleting the account.
-
-Also open: per-provider retention evidence (below; overlaps T0035).
+| # | Decision | State | Approver, date |
+| --- | --- | --- | --- |
+| D1 | Four public pages (`/privacy`, `/terms`, `/privacy/choices`, `/subprocessors` labelled "Service providers") as in `docs/legal-launch.md` | Settled (default accepted) | Developer, 2026-10-16 |
+| D2 | **Business identity on the website:** company name, CIN, registered-office address (the owner's home address for now; no business address exists), phone and email, as Companies (Incorporation) Rules r.26 requires on the home page. Place it in the footer / an "About the company" line, small; Apple's EU trader listing and Play's organisation profile will show the same address | Settled | Developer, 2026-10-16 |
+| D3 | **Grievance officer:** the owner, named with designation and contact (E-Commerce Rules r.4, SPDI r.5(9): acknowledge within 48 hours, resolve within a month), placed low in the privacy/terms pages and footer. `support@allmydays.co` stays the prominent contact everywhere | Settled | Developer, 2026-10-16 |
+| D4 | **Gemini and minors:** keep the status quo (18+ in the Terms only, no age check, no birth-date block) | Settled, accepted risk (K23) | Developer, 2026-10-16 |
+| D5 | **Refunds:** a 14-day full refund on the first Pro purchase, consistent across channels as far as each allows, stated as additional to statutory rights and shown next to the purchase button. Web (Cashfree): we refund, and the same flow is the EU online withdrawal function (in force 2026-06-19). Google Play: we refund (RevenueCat/Play refund API). App Store: Apple decides; the policy points to Apple's refund request, and RevenueCat's refund-request handling is set to recommend granting within 14 days. Store-side mechanics belong to T0034 | Settled | Developer, 2026-10-16 |
+| D6 | Accidental-renewal refund (7 days) | Open: owner inclined to drop; it is voluntary today (the UK subscription regime expected in 2027 may require a renewal cooling-off, K22) | — |
+| D7 | Annual renewal reminder 15–45 days before renewal, web only (stores send their own); already specified in T0041 | Settled (obligation, T0041) | — |
+| D8 | Legal review by counsel: not a launch blocker; tracked as KIM K22 | Settled | Developer, 2026-10-16 |
+| D9 | Signup wording, Gemini pre-send notice, minimal acceptance evidence, public request route: the defaults below | Settled (defaults) | Developer, 2026-10-16 |
 
 ## User Summary
 
@@ -31,7 +33,7 @@ Also open: per-provider retention evidence (below; overlaps T0035).
 
 ## Worker Instructions
 
-Do not start until the Status decisions are recorded here.
+Work from *Decisions and dependencies*; where a section below conflicts with it, the decisions table wins.
 
 ### Specific gaps found
 
