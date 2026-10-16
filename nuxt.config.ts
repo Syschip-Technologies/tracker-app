@@ -288,8 +288,9 @@ export default defineNuxtConfig({
     }
   },
   colorMode: {
-    preference: 'system',
-    fallback: 'light',
+    // First load is dark for everyone (owner, 2026-10-16); a saved choice, including System, wins after that.
+    preference: 'dark',
+    fallback: 'dark',
     classSuffix: '',
     storage: 'cookie',
     storageKey: 'nuxt-color-mode'

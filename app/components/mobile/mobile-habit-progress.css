@@ -70,5 +70,5 @@
   background: color-mix(in srgb, var(--ui-primary) 7%, var(--mobile-today-field));
 }
 .mobile-habit-progress--today:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-primary) 70%, transparent); }
-.mobile-habit-progress--today .mobile-habit-title { font-size: 10.5px; }
+.mobile-habit-progress--today .mobile-habit-title { font-size: 9.5px; }
 .mobile-habit-progress--today .mobile-habit-value { font-size: 9.5px; }

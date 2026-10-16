@@ -1312,7 +1312,7 @@ watch(exampleGuide, (element) => {
       aria-label="Day overview"
       data-drawer-gesture-stationary
     >
-      <div class="mobile-scroll-surface min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div class="mobile-scroll-surface min-h-0 max-h-full flex-[0_1_auto] overflow-y-auto overscroll-contain">
         <div v-if="props.example" ref="exampleGuide" class="shrink-0">
           <MobileExampleGuide
             label="Example journal entry"
@@ -1365,9 +1365,8 @@ watch(exampleGuide, (element) => {
         </section>
       </div>
 
-      <!-- Equal space above and below the launchers: the iPhone home indicator fills only the bottom ~13pt of its 34pt
-           inset, so the card may come 12px into it and the same gap is mirrored above (Android: 8px each side). -->
-      <section v-if="!composerExpanded" class="flex h-[calc(4.5rem+2*var(--journal-launcher-gap))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] py-[var(--journal-launcher-gap)] [--journal-launcher-gap:max(0.5rem,calc(var(--native-safe-area-bottom)-0.75rem))]">
+      <!-- Center within the remaining usable region; reserve system navigation clearance below it once. -->
+      <section v-if="!composerExpanded" class="flex min-h-[calc(5.5rem+var(--native-safe-area-bottom))] flex-1 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
         <div
           class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]"
           :class="{ 'border-b-0': keyboardVisible }"
@@ -1429,7 +1428,7 @@ watch(exampleGuide, (element) => {
             :ui="{
               root: 'flex min-h-0 flex-1 flex-col',
               content: 'min-h-0 flex-1 overflow-y-auto scroll-pb-[max(5rem,18dvh)] bg-transparent',
-              base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(2rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.5] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
+              base: 'journal-editor-text min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(2rem,var(--native-safe-area-bottom))] [font-family:var(--journal-editor-font)] [font-size:var(--journal-editor-font-size)] leading-[1.5] text-[color:var(--mobile-ledger-text)] outline-none [&_a]:cursor-pointer [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[color:var(--journal-editor-divider)]'
             }"
           >
             <div
@@ -1538,7 +1537,6 @@ watch(exampleGuide, (element) => {
         <div v-if="!mediaLoading && !mediaItems.length" class="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
           <UIcon :name="appIcons.media" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
           <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
-          <p class="text-xs text-[color:var(--mobile-ledger-muted)]">Use Add to choose photos or videos.</p>
         </div>
         <p v-if="!props.example && mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
         <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-card border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
