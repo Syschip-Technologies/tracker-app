@@ -7,7 +7,8 @@ public class AllMyDaysNativeConfigPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "AllMyDaysNativeConfig"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "getCapabilities", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "getTextScale", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "getTextScale", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setPageScrollIndicator", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func getCapabilities(_ call: CAPPluginCall) {
@@ -28,6 +29,16 @@ public class AllMyDaysNativeConfigPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { [weak self] in
             let traits = self?.bridge?.webView?.traitCollection
             call.resolve(["dynamicType": UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize / 17])
+        }
+    }
+
+    // The page's native scroll indicator; CSS scrollbar rules do not reach it in WKWebView. My Story hides it
+    // while its own year scroller is the only one (Android hides the CSS scrollbar instead).
+    @objc func setPageScrollIndicator(_ call: CAPPluginCall) {
+        let visible = call.getBool("visible") ?? true
+        DispatchQueue.main.async { [weak self] in
+            self?.bridge?.webView?.scrollView.showsVerticalScrollIndicator = visible
+            call.resolve()
         }
     }
 }

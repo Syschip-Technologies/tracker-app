@@ -365,6 +365,12 @@ watch(editorOpen, open => {
   }
 })
 
+// The year scroller (MobileStoryScrollAssist) is My Story's only scroll indicator; iOS draws the page's own
+// natively, so hide it while this view is mounted.
+const native = useNativeCapabilities()
+onMounted(() => { void native.setPageScrollIndicator(false) })
+onBeforeUnmount(() => { void native.setPageScrollIndicator(true) })
+
 onMounted(() => {
   loadObserver = new IntersectionObserver(entries => {
     if (entries.some(entry => entry.isIntersecting) && canLoadMore.value) visibleRows.value += 100

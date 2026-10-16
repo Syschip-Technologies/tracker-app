@@ -34,6 +34,7 @@ type NativeConfigCapabilities = {
 type NativeConfigPlugin = {
   getCapabilities: () => Promise<NativeConfigCapabilities>
   getTextScale: () => Promise<{ dynamicType: number }>
+  setPageScrollIndicator: (options: { visible: boolean }) => Promise<void>
 }
 
 const nativeConfigPlugin = registerPlugin<NativeConfigPlugin>('AllMyDaysNativeConfig')
@@ -164,6 +165,12 @@ export function useNativeCapabilities() {
     // Smaller Dynamic Type sizes are honoured down to 85%; the accessibility sizes are capped where layouts hold.
     const dynamicType = Math.min(1.6, Math.max(0.85, scale?.dynamicType || 1))
     document.documentElement.style.setProperty('-webkit-text-size-adjust', `${Math.round(dynamicType * 100)}%`)
+  }
+
+  // iOS draws the page scroll indicator natively, beyond CSS scrollbar rules; Android needs no call.
+  const setPageScrollIndicator = async (visible: boolean) => {
+    if (!isNative() || getCapacitorNativePlatform() !== 'ios') return
+    await nativeConfigPlugin.setPageScrollIndicator({ visible }).catch(() => undefined)
   }
 
   const attachSafeAreaClass = () => {
@@ -443,6 +450,7 @@ export function useNativeCapabilities() {
     keyboard: readonly(keyboard),
     attachSafeAreaClass,
     applyTextScale,
+    setPageScrollIndicator,
     configureStatusBar,
     setStatusBarStyleForSurface,
     syncStatusBarStyle,
