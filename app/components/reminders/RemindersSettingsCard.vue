@@ -503,11 +503,13 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
     >
       <!-- Rows sit straight on the sheet, divided like settings rows (no card inside the sheet); the negative margin
            lines their text up with the sheet's gutter. -->
-      <div class="-mx-3.5">
-        <MobileSettingsField v-if="formKind === 'checkin'" label="Name" for-id="reminder-name">
-          <UInput id="reminder-name" v-model="formTitle" placeholder="Check-in" :maxlength="60" :disabled="saving" class="w-full" :ui="{ base: 'text-sm' }" />
+      <!-- -mb-4 cancels the sheet body's bottom padding: each row pads itself evenly, so the last row (Only remind
+           when due, or Days) has the same space above and below. -->
+      <div class="-mx-3.5 -mb-4">
+        <MobileSettingsField v-if="formKind === 'checkin'" label="Name" for-id="reminder-name" inline>
+          <UInput id="reminder-name" v-model="formTitle" placeholder="Check-in" :maxlength="60" :disabled="saving" class="w-full" />
         </MobileSettingsField>
-        <MobileSettingsField v-if="formKind === 'habit'" label="Habit" for-id="reminder-habit">
+        <MobileSettingsField v-if="formKind === 'habit'" label="Habit" for-id="reminder-habit" inline>
           <USelect
             id="reminder-habit"
             :model-value="formHabitId ?? undefined"
@@ -515,7 +517,6 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             value-key="value"
             label-key="label"
             placeholder="Choose a habit"
-            :ui="{ base: 'text-sm' }"
             :disabled="Boolean(editingSchedule)"
             :content="dropdownContent"
             class="w-full"
@@ -523,7 +524,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
             @update:model-value="formHabitId = $event ?? null"
           />
         </MobileSettingsField>
-        <MobileSettingsField label="Time" for-id="reminder-time">
+        <MobileSettingsField label="Time" for-id="reminder-time" inline>
           <ReminderTimeInput id="reminder-time" v-model="formTime" :disabled="saving" :invalid="!formTimeValidation.valid" aria-label="Reminder time" />
         </MobileSettingsField>
         <fieldset :disabled="saving || immutableDays" class="border-b border-[var(--mobile-ledger-divider)] p-3.5 last:border-b-0">
@@ -550,7 +551,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           </div>
           <p v-if="immutableDays" class="mt-2.5 text-xs text-[var(--mobile-ledger-muted)]">This reminder runs every day.</p>
         </fieldset>
-        <div v-if="formKind === 'habit'" class="px-3.5 py-1">
+        <div v-if="formKind === 'habit'" class="px-3.5 py-2">
           <HabitReminderModeControl v-model="formHabitReminderMode" :disabled="saving" />
         </div>
       </div>

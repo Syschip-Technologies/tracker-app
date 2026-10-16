@@ -45,6 +45,17 @@ html.is-mobile-shell-preview {
    their designed size (no bigger than the titles around them). Segmented fields such as UInputTime edit
    spinbutton/contenteditable spans, not <input>, so they are included. The journal editor is exempt: its size is the
    user's Writing size setting (10-24px), and the app viewport's maximum-scale=1 already stops focus zoom. */
+html.is-capacitor-ios {
+  --mobile-field-text: 16px;
+}
+
+/* Mobile fields (Nuxt UI inputs, textareas, selects, menus, time/date fields) take --mobile-field-text by default.
+   Unlayered with :where() specificity, so it overrides the components' text-base utility but loses to any surface
+   that sets its own field size (the habit value numeral, the journal editor, the day summary). */
+:where(html.is-capacitor-native, html.is-mobile-shell-preview) :where(input, textarea, [role="combobox"], [role="group"])[data-slot="base"] {
+  font-size: var(--mobile-field-text);
+}
+
 html.is-capacitor-ios :is(input, textarea, select, [role="spinbutton"], [contenteditable]:not([contenteditable="false"], .journal-editor-text)) {
   font-size: max(16px, 1em);
 }
@@ -64,6 +75,8 @@ html.is-capacitor-ios :is(input, textarea, select, [role="spinbutton"], [content
   --native-safe-area-bottom: 0px;
   --native-safe-area-left: 0px;
   --native-keyboard-height: 0px;
+  /* Mobile form field text: the body size, never larger than the titles around it; iOS raises it (below). */
+  --mobile-field-text: 14px;
   /* Space fixed surfaces keep clear for the keyboard: non-zero only on iOS (html.native-keyboard-open below). */
   --native-keyboard-inset: 0px;
   --mobile-tabbar-height: 62px;
