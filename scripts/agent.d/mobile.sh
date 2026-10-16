@@ -590,6 +590,40 @@ mobile_android_connect() {
   echo "  Phone URL via adb reverse: $phone_base_url"
 }
 
+# adb reverse lives in the USB connection, so a replug drops it. Connect once, then poll the phone's state and
+# restore the reverse and relaunch the app each time it comes back. Runs until Ctrl+C.
+mobile_android_watch() {
+  local slot="$1"
+  local port="$2"
+  local package_name="co.allmydays.app"
+  mobile_android_connect "$@"
+
+  local adb serial state previous="device"
+  adb="$(android_adb_path)"
+  serial="$(android_device_serial "$adb")"
+  echo ""
+  echo "Watching $serial for USB replugs; the live app reconnects by itself. Ctrl+C to stop."
+  while true; do
+    sleep 3
+    state="$(timeout --kill-after=2s 5s "$adb" -s "$serial" get-state 2>/dev/null | tr -d '\r' || true)"
+    [[ "$state" == "device" ]] || state="gone"
+    if [[ "$state" != "$previous" ]]; then
+      if [[ "$state" == "device" ]]; then
+        echo "$(date +%T) Phone is back: restoring adb reverse tcp:$port and relaunching the app."
+        sleep 1
+        if ! android_adb_quick "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null; then
+          echo "  adb reverse failed (phone still settling?); retrying."
+          continue
+        fi
+        android_launch_package "$adb" "$serial" "$package_name" >/dev/null 2>&1 || true
+      else
+        echo "$(date +%T) Phone disconnected; waiting for it."
+      fi
+      previous="$state"
+    fi
+  done
+}
+
 mobile_start_or_reuse_dev_server() {
   local slot="$1"
   local wt_path="$2"
@@ -680,8 +714,8 @@ agent_cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-bundled|ios-live|status] [api-origin]"
-  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, ios-live, status)"
+  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-watch|android-bundled|ios-live|status] [api-origin]"
+  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-watch" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-watch, android-bundled, ios-live, status)"
   [[ "$slot" == "root" || " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile target. Use: root or ${SLOTS[*]}"
 
   # root uses the repo checkout on port 3000 (same as ./agent dev root); slots use their clone and port.
@@ -713,6 +747,11 @@ agent_cmd_mobile() {
 
   if [[ "$mode" == "android-connect" ]]; then
     mobile_android_connect "$slot" "$port" "$base_url" "$phone_base_url"
+    return 0
+  fi
+
+  if [[ "$mode" == "android-watch" ]]; then
+    mobile_android_watch "$slot" "$port" "$base_url" "$phone_base_url"
     return 0
   fi
 
