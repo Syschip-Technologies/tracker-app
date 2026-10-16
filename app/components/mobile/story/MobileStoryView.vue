@@ -253,7 +253,7 @@ async function saveEditor(payload: MobileStoryEditorSave) {
       action: problem?.resource === 'storage_bytes' ? 'media' : 'story_item',
       onUnlocked: () => saveEditor(payload)
     })
-    editorError.value = error?.statusMessage ?? error?.message ?? 'Please try again.'
+    editorError.value = apiErrorMessage(error, 'Please try again.')
   } finally {
     editorSaving.value = false
   }
