@@ -1,0 +1,58 @@
+<!-- Native first frame (rendered only in the SPA shell the apps bundle; the SSR web never uses it). A static copy of AuthSplash's
+     loading state, shown while the bundle loads: the iOS launch screen cannot animate, so the native splash hands
+     over here as soon as these images are ready, and AuthSplash replaces this without moving anything (same
+     geometry: design/brand/gen_kit.py "Splash group"). Android's system splash shows only the tile, so there this
+     copy plays AuthSplash's entrance once. Keep it in step with AuthSplash.vue. -->
+<div id="amd-launch" aria-busy="true">
+  <span class="amd-orb amd-orb-a"></span><span class="amd-orb amd-orb-b"></span>
+  <div class="amd-group">
+    <span class="amd-tile"><img src="/brand/mark.svg?v=3" alt="" width="144" height="202"></span>
+    <img class="amd-name" src="/brand/wordmark.svg?v=1" alt="All My Days">
+    <img class="amd-tagline" src="/brand/tagline.svg?v=1" alt="Keep your days. See your story.">
+    <span class="amd-dots" role="status" aria-label="Loading"><i></i><i></i><i></i></span>
+  </div>
+</div>
+<style>
+  #amd-launch {
+    position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; display: flex; align-items: center;
+    justify-content: center; padding: 0 20px 32px;
+    background: linear-gradient(152deg, oklch(28.2% 0.091 267.935) 0%, oklch(48.8% 0.243 264.376) 54%, oklch(60% 0.118 184.704) 118%);
+  }
+  #amd-launch .amd-orb { position: absolute; border-radius: 999px; background: rgb(255 255 255 / 0.09); filter: blur(1px); animation: amd-orb 7s ease-in-out infinite; }
+  #amd-launch .amd-orb-a { right: -112px; top: -80px; width: 288px; height: 288px; }
+  #amd-launch .amd-orb-b { left: -88px; bottom: 112px; width: 208px; height: 208px; animation-delay: -3.5s; }
+  #amd-launch .amd-group { position: relative; display: flex; flex-direction: column; align-items: center; }
+  #amd-launch .amd-tile {
+    display: grid; place-items: center; width: 96px; height: 96px; border-radius: 25.6px;
+    background: linear-gradient(180deg, #DFE9FF, #B5CBFF); box-shadow: 0 12px 24px -8px rgb(15 23 42 / 0.45);
+  }
+  #amd-launch .amd-tile img { display: block; height: 72.96px; width: auto; transform: translateY(-2.97%); }
+  #amd-launch .amd-name { display: block; margin-top: 32px; height: 30.4px; width: auto; filter: brightness(0) invert(1); }
+  #amd-launch .amd-tagline { display: block; margin-top: 14px; height: 44.8px; width: auto; opacity: 0.75; }
+  #amd-launch .amd-dots { position: absolute; left: 50%; top: calc(100% + 28px); display: flex; gap: 6px; transform: translateX(-50%); }
+  #amd-launch .amd-dots i { width: 6.72px; height: 6.72px; border-radius: 999px; background: #fff; animation: amd-dot 1.2s ease-in-out infinite; }
+  #amd-launch .amd-dots i:nth-child(2) { animation-delay: 160ms; }
+  #amd-launch .amd-dots i:nth-child(3) { animation-delay: 320ms; }
+  #amd-launch.amd-enter .amd-tile { animation: amd-arrive 520ms cubic-bezier(.22,1,.36,1) both; }
+  #amd-launch.amd-enter .amd-name { animation: amd-rise 420ms 100ms ease-out both; }
+  #amd-launch.amd-enter .amd-tagline { animation: amd-rise 420ms 160ms ease-out both; }
+  @keyframes amd-orb { 0%, 100% { transform: scale(1); opacity: .72; } 50% { transform: scale(1.08); opacity: 1; } }
+  @keyframes amd-dot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-4px); } }
+  @keyframes amd-arrive { from { opacity: 0; transform: scale(.76); } to { opacity: 1; transform: scale(1); } }
+  @keyframes amd-rise { from { opacity: 0; transform: translateY(10.4px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { #amd-launch * { animation: none !important; } }
+</style>
+<script>
+  (function () {
+    var cap = window.Capacitor
+    if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return
+    var root = document.getElementById('amd-launch')
+    if (cap.getPlatform && cap.getPlatform() === 'android') root.className = 'amd-enter'
+    var images = Array.prototype.slice.call(root.querySelectorAll('img'))
+    Promise.all(images.map(function (image) { return image.decode ? image.decode().catch(function () {}) : null }))
+      .then(function () {
+        // The plugin's JS is not loaded yet, so call it through the native bridge; the app hides it again (no-op).
+        requestAnimationFrame(function () { cap.nativePromise('SplashScreen', 'hide', {}).catch(function () {}) })
+      })
+  })()
+</script>

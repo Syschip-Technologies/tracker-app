@@ -10,10 +10,10 @@ const emit = defineEmits<{
   signIn: []
 }>()
 const native = useNativeCapabilities()
-// On iOS this screen takes over from the launch screen (LaunchScreen.storyboard, drawn from the same geometry in
-// design/brand/gen_kit.py "Splash group"), so nothing may move, scale or fade in there. Android's system splash can
-// only show the tile, so Android and the web play the entrance animation instead.
-const continuesNativeSplash = isCapacitorNativeRuntime() && getCapacitorNativePlatform() === 'ios'
+// In the apps this screen takes over from the static copy in app/spa-loading-template.html (after the iOS launch
+// screen, drawn from the same geometry in design/brand/gen_kit.py "Splash group"), so nothing may move, scale or
+// fade in; that copy already played the entrance on Android. Only the web plays it here.
+const continuesNativeSplash = isCapacitorNativeRuntime()
 
 onMounted(async () => {
   if (!isCapacitorNativeRuntime()) return
@@ -46,8 +46,8 @@ onMounted(async () => {
             <span aria-hidden="true" class="auth-splash-tagline" />
           </p>
           <div v-if="props.loading" class="absolute left-1/2 top-full mt-7 flex -translate-x-1/2 gap-1.5" role="status" aria-live="polite">
-            <span class="sr-only">Loading</span>
             <span aria-hidden="true" class="auth-loading-dot" /><span aria-hidden="true" class="auth-loading-dot" /><span aria-hidden="true" class="auth-loading-dot" />
+            <span class="sr-only">Loading</span>
           </div>
         </div>
       </div>
