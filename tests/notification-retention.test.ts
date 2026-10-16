@@ -162,6 +162,13 @@ test('notification defaults are initialized once without delivery consent and pr
     const existing = await ensureReminderAccountSettings('existing-account')
     assert.equal(existing.reactivationEnabled, false)
     assert.deepEqual((await listReminderSchedules('existing-account')).map(row => [row.kind,row.enabled]), [['checkin',false]])
+
+    // An iPhone ("Asia/Kolkata") and an Android phone ("Asia/Calcutta") in one zone must not keep re-saving it:
+    // each change advances every schedule revision and cancels queued reminders.
+    const revisions = async () => (await listReminderSchedules('new-account')).map(row => row.revision).join(',')
+    const before = await revisions()
+    assert.equal((await ensureReminderAccountSettings('new-account', 'Asia/Calcutta')).timezone, 'Asia/Kolkata')
+    assert.equal(await revisions(), before)
   } finally { db.close() }
 })
 
