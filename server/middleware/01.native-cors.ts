@@ -31,6 +31,9 @@ export default defineEventHandler((event) => {
   appendResponseHeader(event, 'Vary', 'Origin')
 
   if (event.node.req.method === 'OPTIONS') {
+    // Every app API call carries a Bearer header, so without this each one waits for its own preflight round
+    // trip. 600s is WebKit's cap (Chromium allows more); the cache is per URL and method.
+    setResponseHeader(event, 'Access-Control-Max-Age', '600')
     setResponseStatus(event, 204)
     return ''
   }
