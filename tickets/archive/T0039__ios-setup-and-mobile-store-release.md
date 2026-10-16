@@ -2,22 +2,14 @@
 
 Renumbered on 2026-10-12 from T0037 (T0037 now owns backup/restore readiness), then from T0038 so backend hardening keeps T0038. Historical implementation commits still use T0037.
 
-Status: Open — repo work that current credentials allow is done (2026-10-14, landed on `dev` via PR #58; preview flag flip follows). Remaining work needs owner setup in Apple/Play/Supabase, a Mac, or deployment approval.
+Status: Done — 2026-10-16 (owner). Remaining owner work moved: Paid Apps agreement, the Apple credential-save failure and TestFlight automation to [T0046](../T0046__store-candidates-and-signed-build-qualification.md); the D-U-N-S number, the Apple organisation membership and the Play account to KIM K20/K21 in `tickets/README.md`.
 Created: 2026-10-07
 
-## Current status — 2026-10-16
+## Current status — 2026-10-16 (closed)
 
-- **Goal A done (2026-10-16):** the Preview Xcode Cloud workflow (branch `dev`) built, uploaded and installed through internal TestFlight; owner live-dev testing passed on iPhone and Pixel. Remaining: a ~10-minute TestFlight smoke (cold launch without a dev server, Apple + Google login, one photo reminder with the app closed, one upload), the RevenueCat Server Notification URL in App Store Connect, B1 and B2. Android Play setup (§2) waits on B2 and goes straight to a production-backed internal build in T0046, so the full packaged checklist runs once, there.
-- **TestFlight smoke (2026-10-16):** both sign-ins and uploads work. Fixed: splash grew mid-load (the Vue copy was in rem, which iOS text scaling enlarges; the static splash now stays until loading ends, and both are in px); Google return shows the splash instead of "Signing you in"; Apple sign-in no longer waits up to 10s for the credential save. Keyboard failure was an iOS glitch (cleared by switching apps). **Open:** the Apple credential save from that TestFlight sign-in never reached the database (last row 2026-10-15), so deletion could not revoke that token; trace it on the next Apple sign-in (`wrangler tail`). Mac builds: `./agent mobile <slot> ios-device|ios-bundled`.
-
-- **Built:** Sign in with Apple — native iOS sheet, web/Android OAuth, hidden behind `NUXT_PUBLIC_AUTH_APPLE_ENABLED`; Apple token capture (AES-GCM) and revocation in the deletion job; deletion confirmation by fresh Apple/Google sign-in; iOS sign-out on revoked Apple ID; Supabase Apple-secret renewal script and dormant monthly workflow; Xcode Cloud post-clone script and shared scheme; iOS privacy manifest.
-- **Fixed:** mobile bundles shipped `.gz` copies that broke Android packaging; first signed AAB (1.0.0 build 1, preview) built and verified: `_ops/artifacts/w5/T0039/allmydays-1.0.0-1-preview.aab`.
-- **Checks:** full gate, account-data, security-privacy, mobile-release tests pass. Swift code is uncompiled until the Mac.
-- **Preview owner setup done (2026-10-14):** Apple App ID, Services ID, Sign in with Apple key `5H62N5TMFV`, APNs key `HBXRPFU722` (Sandbox & Production; replaced Production-only `M4GGX55GVV` on 2026-10-16), Supabase preview Apple provider and secret (expires 2027-04-13), relay sender SPF record. Migration 0056 applied to preview; preview Worker Apple secrets confirmed live after PR #58; `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` on preview (web) and in local `.env.mobile.preview`. Next: owner signs in with Apple on preview web (also with Hide My Email), then the Mac setup (SSH build host, decided 2026-10-15).
-- **Mac build host working (2026-10-15):** SSH over Tailscale to `sanju@sanjits-macbook-air` (`~/rohit/allmydays`, pushed from WSL; separate signing keychain `~/rohit/signing.keychain-db`, password `MAC_SIGNING_KEYCHAIN_PASSWORD` in `.env.local`). Signed Debug build and wireless install via `devicectl` work; Swift compiles with 0 errors, and the 23 warnings are all in third-party plugins. Fixed on device: iOS start-path crash, missing icons (native builds now bundle every icon). Next: owner test pass on device; script the loop as an `./agent mobile` mode.
-- **Needs approval:** production steps (T0035 A4); setting the production FCM secret.
-- **Blocked on owner:** steps in A/B below; Play registration (D-U-N-S).
-- **Sequence:** this ticket is stage 1 (personal testing) and supplies store accounts and the packaged checklist to [T0045](T0045__production-beta-and-public-release.md); external testers use production builds.
+- **Done:** Sign in with Apple (native iOS, web/Android OAuth, token capture and revocation code, deletion re-auth); APNs key `HBXRPFU722` (Sandbox & Production); Mac build host over SSH (`./agent mobile <slot> ios-device|ios-bundled`, `scripts/mac-ios-build.sh`); Xcode Cloud Preview workflow on `dev` → internal TestFlight; owner live-dev testing on iPhone and Pixel; TestFlight smoke (sign-ins, upload, push).
+- **Fixed in the smoke:** splash grew mid-load (rem vs iOS text scaling; static splash now held until loading ends, px geometry; the launch-screen handoff blink fix awaits the owner's check); Google return shows the splash; Apple sign-in no longer waits for the credential save. The keyboard failure was an iOS glitch.
+- **Not done here, by decision:** the full packaged checklist runs once, on production-backed builds (T0046); Android Play setup waits on the D-U-N-S number (K21).
 
 ## Goals
 
