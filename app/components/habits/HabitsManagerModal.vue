@@ -21,7 +21,6 @@ const handleRestoreHabit = async (habit: any) => {
   restoringId.value = habit.id;
   try {
     await restoreHabit(habit.id);
-    toast.add({ title: 'Habit restored', color: 'success' });
     void billing.fetchStatus(true).catch(() => undefined);
   } catch (error) {
     const problem = billingPaywall.handleMutationError(error, {

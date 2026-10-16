@@ -34,7 +34,7 @@ const props = withDefaults(defineProps<{
 
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
 const accessibleDescription = computed(() => props.description || 'Edit content')
-const { visible: keyboardVisible } = useNativeKeyboardState()
+const { visible: keyboardVisible, inset: keyboardInset } = useNativeKeyboardState()
 const keyboardViewportTop = ref(0)
 const keyboardViewportHeight = ref(0)
 let viewportMeasureFrame: number | null = null
@@ -85,7 +85,8 @@ function measureVisualViewport() {
   viewportMeasureFrame = null
   const viewport = window.visualViewport
   keyboardViewportTop.value = Math.max(0, viewport?.offsetTop ?? 0)
-  keyboardViewportHeight.value = Math.max(0, viewport?.height ?? window.innerHeight)
+  // iOS keyboards overlay the web view without shrinking the visual viewport, so subtract their inset.
+  keyboardViewportHeight.value = Math.max(0, (viewport?.height ?? window.innerHeight) - keyboardInset.value)
   applyPageHeaderBoundary(shouldPreservePageHeader.value)
 }
 
@@ -94,7 +95,7 @@ function scheduleVisualViewportMeasure() {
   viewportMeasureFrame = window.requestAnimationFrame(measureVisualViewport)
 }
 
-watch(shouldPreservePageHeader, scheduleVisualViewportMeasure, { flush: 'post' })
+watch([shouldPreservePageHeader, keyboardInset], scheduleVisualViewportMeasure, { flush: 'post' })
 
 onMounted(() => {
   window.visualViewport?.addEventListener('resize', scheduleVisualViewportMeasure, { passive: true })

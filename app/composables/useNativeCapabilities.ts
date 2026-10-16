@@ -175,25 +175,49 @@ export function useNativeCapabilities() {
     }
   }
 
+  // iOS resize None leaves WebKit unaware of the keyboard, so a focused field it covers is scrolled up inside its
+  // own scroll container (a lifted surface's field is usually clear already).
+  const revealFocusedField = (keyboardHeight: number) => {
+    const field = document.activeElement
+    if (!(field instanceof HTMLElement) || !field.matches('input, textarea, select, [contenteditable="true"]')) return
+    const overlap = field.getBoundingClientRect().bottom + 16 - (window.innerHeight - keyboardHeight)
+    if (overlap <= 0) return
+    for (let node = field.parentElement; node; node = node.parentElement) {
+      const { overflowY } = getComputedStyle(node)
+      if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+        node.scrollBy({ top: overlap, behavior: 'smooth' })
+        return
+      }
+    }
+  }
+
   const setupKeyboard = async () => {
     if (!isNative()) return []
 
     const { Keyboard, KeyboardResize, KeyboardStyle } = await import('@capacitor/keyboard')
-    if (getCapacitorNativePlatform() === 'ios') {
-      // Native: the web view itself shrinks above the keyboard, as Android's does, so fixed bottom surfaces, 100dvh
-      // and the bottom safe area follow it on both platforms with the same CSS.
-      await Keyboard.setResizeMode({ mode: KeyboardResize.Native }).catch(() => undefined)
+    const ios = getCapacitorNativePlatform() === 'ios'
+    if (ios) {
+      // None: the keyboard floats over the full-height web view (its rounded corners show the app, not the window).
+      // Page content stays put under it; only surfaces that own a keyboard state (sheets, drawers, fullscreen
+      // editors) lift by --native-keyboard-inset. Android's web view resizes itself, so its inset stays 0.
+      await Keyboard.setResizeMode({ mode: KeyboardResize.None }).catch(() => undefined)
       await Keyboard.setStyle({ style: KeyboardStyle.Default }).catch(() => undefined)
     }
 
+    const root = document.documentElement
     const handles = await Promise.all([
       Keyboard.addListener('keyboardWillShow', (info) => {
         keyboard.value = { visible: true, height: Math.max(0, info.keyboardHeight || 0) }
-        document.documentElement.style.setProperty('--native-keyboard-height', `${keyboard.value.height}px`)
+        root.style.setProperty('--native-keyboard-height', `${keyboard.value.height}px`)
+        root.classList.add('native-keyboard-open')
+      }),
+      Keyboard.addListener('keyboardDidShow', () => {
+        if (ios) revealFocusedField(keyboard.value.height)
       }),
       Keyboard.addListener('keyboardWillHide', () => {
         keyboard.value = defaultKeyboardState()
-        document.documentElement.style.setProperty('--native-keyboard-height', '0px')
+        root.style.setProperty('--native-keyboard-height', '0px')
+        root.classList.remove('native-keyboard-open')
       })
     ])
 
