@@ -557,9 +557,13 @@ const uploadFiles = async (files: File[]) => {
     }
   }
 
+  // Each attach answers with the day's whole list, so the latest answer is the canonical list unless an attach
+  // ended in an unknown state; only then is it fetched again.
+  let canonicalItems: DayMediaItem[] | null = null
+  let canonicalUncertain = false
   for (const item of uploaded.sort((left, right) => left.index - right.index)) {
     try {
-      await appApi.fetchApi(`/api/day/${props.dateKey}/media`, {
+      const attached = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, {
         method: 'POST',
         body: {
           mediaId: item.mediaId,
@@ -578,12 +582,14 @@ const uploadFiles = async (files: File[]) => {
           posterTimeMs: item.posterTimeMs
         }
       })
+      canonicalItems = attached.items ?? null
       setFileProgress(item.index, null)
       uploadProgress.value.completed += 1
       uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
     } catch {
       try {
         const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
+        canonicalItems = response.items ?? null
         if ((response.items ?? []).some(candidate => candidate.id === item.mediaId)) {
           setFileProgress(item.index, null)
           uploadProgress.value.completed += 1
@@ -592,6 +598,7 @@ const uploadFiles = async (files: File[]) => {
         }
       } catch {
         // Unknown whether it attached: keep the blobs (they may be in use) but tell the user it may need retrying.
+        canonicalUncertain = true
         recordFailure(item.file, 'attach')
         continue
       }
@@ -600,6 +607,11 @@ const uploadFiles = async (files: File[]) => {
     }
   }
 
+  if (canonicalItems && !canonicalUncertain) {
+    mediaItems.value = canonicalItems
+    emitMediaSummary()
+    return failures
+  }
   try {
     await refreshCanonicalMedia()
   } catch {
