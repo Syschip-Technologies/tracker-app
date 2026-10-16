@@ -1,8 +1,8 @@
 <!-- Native first frame (rendered only in the SPA shell the apps bundle; the SSR web never uses it). A static copy of AuthSplash's
      loading state, shown while the bundle loads: the iOS launch screen cannot animate, so the native splash hands
      over here as soon as these images are ready. In the apps this copy then stays up (moved out of Nuxt's loader,
-     which is removed when the app mounts) until the loading state ends: releaseLaunchSplash() (app/utils/launchSplash.ts)
-     fades it out over AuthSplash or the first app page, so it is never redrawn mid-load. Same geometry as AuthSplash
+     which is removed when the app mounts) until the loading state ends: app/utils/launchSplash.ts fades it out over
+     AuthSplash or the first app page once that has painted, so it is never redrawn mid-load. Same geometry as AuthSplash
      (design/brand/gen_kit.py "Splash group"). Android's system splash shows only the tile, so there this copy plays
      AuthSplash's entrance once. Keep it in step with AuthSplash.vue. -->
 <div id="amd-launch" aria-busy="true">
