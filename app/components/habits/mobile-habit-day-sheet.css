@@ -19,7 +19,6 @@
   align-items: flex-end;
   justify-content: center;
   padding-top: var(--native-safe-area-top);
-  padding-bottom: var(--native-keyboard-inset);
   background: rgb(31 41 55 / 0.62);
   backdrop-filter: blur(3px);
   pointer-events: auto;

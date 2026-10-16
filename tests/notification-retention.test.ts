@@ -6,6 +6,7 @@ import test from 'node:test'
 import './notification-retention-client.test'
 import './notification-media-runtime.test'
 import { createEvent as createH3Event } from 'h3'
+import { privateMediaResponse } from '../server/utils/privateMediaResponse'
 import { compileScript, compileTemplate, parse as parseVueSfc } from 'vue/compiler-sfc'
 import { createClient } from '@libsql/client'
 import { drizzle } from 'drizzle-orm/libsql'
@@ -793,6 +794,50 @@ test('thumbnail endpoint streams only private bounded data and rechecks revocati
       db.close()
     }
     }
+})
+
+test('cached media responses revalidate by ETag and serve a range only for the same representation', async () => {
+  const priorBucket = (globalThis as any).BLOB
+  const reads: Array<{ offset: number; length: number }> = []
+  ;(globalThis as any).BLOB = { get: async (_path: string, options: any) => {
+    reads.push(options.range)
+    return { body: new Uint8Array(options.range.length), httpMetadata: { contentType: 'video/mp4' } }
+  } }
+  const respond = (headers: Record<string, string>, cacheSeconds?: number) => {
+    const event = createH3Event({ method: 'GET', url: '/api/media/clip/display', headers } as any,
+      { setHeader() {}, getHeader() {}, removeHeader() {} } as any)
+    return privateMediaResponse(event, {
+      pathname: 'users/u/media/clip/original.mp4', contentType: 'video/mp4', knownBytes: 100,
+      mediaId: 'clip', userId: 'u', attachment: false, authorize: async () => true, cacheSeconds
+    })
+  }
+  try {
+    const full = await respond({}, 3600)
+    const etag = full.headers.get('ETag')!
+    assert.equal(etag, '"clip-100"')
+    assert.equal(full.headers.get('Cache-Control'), 'private, max-age=3600')
+    await full.arrayBuffer()
+    assert.equal((await respond({ 'if-none-match': etag }, 3600)).status, 304)
+    const ranged = await respond({ range: 'bytes=10-19', 'if-range': etag }, 3600)
+    assert.equal(ranged.status, 206)
+    assert.equal(ranged.headers.get('Content-Range'), 'bytes 10-19/100')
+    await ranged.arrayBuffer()
+    const stale = await respond({ range: 'bytes=10-19', 'if-range': '"other-100"' }, 3600)
+    assert.equal(stale.status, 200, 'a mismatched If-Range gets the whole representation')
+    await stale.arrayBuffer()
+    const unsatisfiable = await respond({ range: 'bytes=500-' }, 3600)
+    assert.equal(unsatisfiable.status, 416)
+    assert.equal(unsatisfiable.headers.get('Cache-Control'), 'private, no-store')
+    const uncached = await respond({ 'if-none-match': '"clip-100"' })
+    assert.equal(uncached.status, 200, 'without opt-in there is no validator and no 304')
+    assert.equal(uncached.headers.get('Cache-Control'), 'private, no-store')
+    assert.equal(uncached.headers.get('ETag'), null)
+    await uncached.arrayBuffer()
+    assert.deepEqual(reads.map(read => [read.offset, read.length]), [[0, 100], [10, 10], [0, 100], [0, 100]])
+  } finally {
+    if (priorBucket === undefined) delete (globalThis as any).BLOB
+    else (globalThis as any).BLOB = priorBucket
+  }
 })
 
 test('dispatch attaches supported platform image fields only behind both preview and rollout gates', async () => {
