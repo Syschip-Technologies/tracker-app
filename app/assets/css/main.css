@@ -819,8 +819,9 @@ html.is-capacitor-native .mobile-bottom-tabs::after {
   color: var(--ui-primary);
 }
 
-/* Repeated taps on controls (period chevrons, steppers) must never read as a double-tap zoom. */
-.mobile-app-frame :is(button, a, [role="button"], input, select, label) {
+/* Repeated taps on controls (period chevrons, steppers) must never read as a double-tap zoom. Controls that own a
+   drag (`touch-none`, e.g. My Story's year scroller) keep it: this unlayered rule would otherwise beat the utility. */
+.mobile-app-frame :is(button, a, [role="button"], input, select, label):not(.touch-none, .touch-pan-x, .touch-pan-y) {
   touch-action: manipulation;
 }
 

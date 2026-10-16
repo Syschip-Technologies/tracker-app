@@ -2,7 +2,7 @@
 
 Type: ui+api+native
 Created: 2026-10-06
-Status: Preview migrations/deployment complete; Android text/API checks passed. Photo-capability 404 diagnosis and signed iOS qualification remain pending; rich media Off.
+Status: Preview migrations/deployment complete; Android photo delivery verified 2026-10-06. iOS photo delivery verified on device 2026-10-16 (iPhone 12, signed Debug build): fixed missing Content-Length on private media (Workers drop it for plain streams; the extension requires it); iOS builds now declare capability 1 by default. Rich media On for preview only (`wrangler.staging.jsonc`); production Off. Remaining: cold-start/signed-out taps, opt-out/account switch, Android binary default.
 
 ## User Summary
 
