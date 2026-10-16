@@ -7,6 +7,15 @@ Created: 2026-10-11 17:00
 
 ## Status
 
+**Review 2026-10-16 (Astra, sources in `_ops/astra/01a14587-be04-7d00-9b2f-3620491172d0.md`; code claims verified).** Every gap below is still open in code. Several items are obligations, not choices:
+- **Public address:** Companies (Incorporation) Rules r.26 requires name, registered-office address, CIN, phone, email and a grievance contact on the website home page; Play organisation profiles and Apple EU trader listings also show an address. "No public address" is not viable; the owner decision is *which* address (a non-home registered office).
+- **Grievance officer:** E-Commerce Rules r.4 and SPDI r.5(9) need a named person (48-hour acknowledgement, one-month redress).
+- **Gemini age:** Gemini API terms (2026-03-23) bar apps likely to be accessed by under-18s; Terms-only 18+ is unverified, and `process.post.ts` sends any past birth date, minors included.
+- **Refunds:** EU/UK consumers get a 14-day withdrawal right for an ongoing service regardless; the proposed voluntary 14-day/7-day refunds sit on top. EU online withdrawal function applies from 2026-06-19.
+- **Renewal reminder:** 15–45 days (T0041), not the 7 days proposed below.
+- **Counsel:** recommended before paid worldwide launch.
+Owner decisions are listed in the 2026-10-16 planner reply; record them here when made.
+
 Pending: parked by the product owner on 2026-10-11 to be worked on later. Nothing here is accepted or implemented. Reference facts (owner decisions, data inventory, drafting rules, sources) stay in `docs/legal-launch.md`.
 
 Decisions needed from the human before work starts:
@@ -80,7 +89,7 @@ Ask PayGlocal/RevenueCat to confirm: supported connector/API and RevenueCat plan
 - After a full refund, cancel further renewal and end the refunded paid entitlement; preserve any independently paid entitlement from another channel. Preserve saved content and export/deletion access. At Free limits, block only applicable additional usage rather than deleting historical media on downgrade. Confirm long-term inactive/over-quota retention separately before promising perpetual free storage.
 - Route Apple/Google purchases through the relevant store refund process and applicable consumer rights; do not promise AMD can unilaterally approve every store refund. If a web MoR is selected, align voluntary guarantees and instructions with its actual policy and authority before publication.
 - Set an achievable operational target to initiate approved direct-web refunds within **five business days**, with original-method return and issuer-dependent credit timing. Verify staffing/provider terms before publishing that target. Support can handle requests through one monitored inbox; no new helpdesk is necessary.
-- Provide receipts, an advance annual-renewal reminder (recommend seven days, or earlier where required), and at least 30 days' notice of price increases where sufficient under applicable rules. New prices apply prospectively and require any mandated reauthorization. Cancellation/account deletion must not leave an AMD-controlled web mandate billing an inaccessible account; store cancellation remains a separately disclosed step.
+- Provide receipts, an advance annual-renewal reminder (15–45 days before, per T0041; superseded the earlier seven-day proposal), and at least 30 days' notice of price increases where sufficient under applicable rules. New prices apply prospectively and require any mandated reauthorization. Cancellation/account deletion must not leave an AMD-controlled web mandate billing an inaccessible account; store cancellation remains a separately disclosed step.
 
 #### Gemini wording: what remains to confirm
 
