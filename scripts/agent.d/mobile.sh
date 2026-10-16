@@ -1,6 +1,16 @@
 # All My Days dev server and Capacitor/Android commands for agent-kit (sourced by config.sh).
 # Uses kit core helpers: die, need, slot_port, ensure_slot_env_files, dev_server_running, open_in_new_terminal.
 
+# Nuxt dev servers running from a worktree, whether or not they listen yet (a starting server has not bound its
+# port), so a second launch never duplicates one that is still warming up.
+dev_server_pids_for_worktree() {
+  local wt_path="$1" pid
+  for pid in $(pgrep -f '^node .*nuxt/bin/nuxt\.mjs dev' 2>/dev/null || true); do
+    [[ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" == "$wt_path" ]] && echo "$pid"
+  done
+  return 0
+}
+
 agent_cmd_dev() {
   need pnpm
   local target=""
@@ -37,8 +47,8 @@ agent_cmd_dev() {
   fi
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
 
-  if [[ "$force" -ne 1 ]] && dev_server_running "$port" "$base_url"; then
-    echo "Dev server already running for $target at $base_url."
+  if [[ "$force" -ne 1 ]] && { dev_server_running "$port" "$base_url" || [[ -n "$(dev_server_pids_for_worktree "$wt_path")" ]]; }; then
+    echo "Dev server already running (or starting) for $target at $base_url."
     echo "Use './agent dev $target --force' to launch another anyway."
     return 0
   fi
@@ -595,8 +605,8 @@ mobile_dev_server_matches_api_origin() {
   local expected_api_origin="$2"
   local pid
 
-  command -v fuser >/dev/null 2>&1 || return 1
-  for pid in $(fuser -n tcp "$port" 2>/dev/null || true); do
+  local wt_path="${3:-}"
+  for pid in $(fuser -n tcp "$port" 2>/dev/null || true) $([[ -n "$wt_path" ]] && dev_server_pids_for_worktree "$wt_path"); do
     [[ -r "/proc/$pid/environ" ]] || continue
     if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null \
       | grep -Fxq "NUXT_PUBLIC_MOBILE_API_ORIGIN=$expected_api_origin"; then
@@ -610,15 +620,16 @@ mobile_dev_server_matches_api_origin() {
 mobile_stop_dev_server_on_port() {
   local port="$1"
   local base_url="$2"
+  local wt_path="${3:-}"
   local waited=0
   local pids
 
   command -v fuser >/dev/null 2>&1 || die "Cannot replace the incompatible dev server on port $port because fuser is unavailable."
-  pids="$(fuser -n tcp "$port" 2>/dev/null || true)"
-  [[ -n "$pids" ]] || return 0
+  pids="$(fuser -n tcp "$port" 2>/dev/null || true) $([[ -n "$wt_path" ]] && dev_server_pids_for_worktree "$wt_path")"
+  [[ -n "${pids// /}" ]] || return 0
 
   kill $pids >/dev/null 2>&1 || true
-  while dev_server_running "$port" "$base_url"; do
+  while dev_server_running "$port" "$base_url" || { [[ -n "$wt_path" ]] && [[ -n "$(dev_server_pids_for_worktree "$wt_path")" ]]; }; do
     if [[ "$waited" -ge 10 ]]; then
       die "Could not stop the incompatible dev server on port $port."
     fi
@@ -635,14 +646,15 @@ mobile_start_or_reuse_dev_server() {
   local phone_base_url="$5"
   local dev_log_file="$6"
 
-  if dev_server_running "$port" "$base_url"; then
-    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url"; then
-      echo "Dev server already running with the correct mobile environment for $slot at $base_url."
+  if dev_server_running "$port" "$base_url" || [[ -n "$(dev_server_pids_for_worktree "$wt_path")" ]]; then
+    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url" "$wt_path"; then
+      echo "Dev server already running (or starting) with the correct mobile environment for $slot at $base_url."
+      mobile_wait_for_dev_server "$port" "$base_url" "$dev_log_file"
       return 0
     fi
 
     echo "Replacing the dev server on $base_url because its mobile environment is missing or stale."
-    mobile_stop_dev_server_on_port "$port" "$base_url"
+    mobile_stop_dev_server_on_port "$port" "$base_url" "$wt_path"
   fi
 
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
@@ -666,57 +678,24 @@ fi; \
 echo \"== mobile dev ($slot) ==\"; echo \"Browser URL: $base_url\"; echo \"Phone URL: $phone_base_url\"; echo \"LOG: $dev_log_file\"; echo; \
 pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
 
-  if [[ "$adb" != *.exe ]]; then
-    echo "Launching mobile dev server in WSL background: $slot ($base_url)"
-    if command -v setsid >/dev/null 2>&1; then
-      nohup setsid bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
-    else
-      nohup bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
-    fi
-    local dev_pid=$!
-    disown "$dev_pid" 2>/dev/null || true
-
-    local waited=0
-    while ! dev_server_running "$port" "$base_url"; do
-      if ! kill -0 "$dev_pid" >/dev/null 2>&1; then
-        echo "Mobile dev server exited before becoming reachable." >&2
-        echo "Dev log: $dev_log_file" >&2
-        tail -n 40 "$dev_log_file" >&2 2>/dev/null || true
-        return 1
-      fi
-      if [[ "$waited" -ge 90 ]]; then
-        break
-      fi
-      sleep 2
-      waited=$((waited + 2))
-    done
-
-    if ! dev_server_running "$port" "$base_url"; then
-      echo "Mobile dev server did not become reachable within 90 seconds." >&2
-      echo "Dev log: $dev_log_file" >&2
-      tail -n 40 "$dev_log_file" >&2 2>/dev/null || true
-      return 1
-    fi
-
-    mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
-    return 0
-  fi
-
+  # Always its own terminal window, so its output stays visible and closing the window stops it.
   echo "Launching mobile dev server in new terminal: $slot ($base_url)"
   if ! open_in_new_terminal "${slot}-mobile-dev" "$cmd"; then
     echo ""
     echo "Could not auto-open a terminal window."
-    echo "Run this in another terminal:"
+    echo "Run this in another terminal, then rerun this command:"
     echo "  $cmd"
     return 1
   fi
+  mobile_wait_for_dev_server "$port" "$base_url" "$dev_log_file"
+}
 
-  local waited=0
-  while ! dev_server_running "$port" "$base_url" && [[ "$waited" -lt 30 ]]; do
+mobile_wait_for_dev_server() {
+  local port="$1" base_url="$2" dev_log_file="$3" waited=0
+  while ! dev_server_running "$port" "$base_url" && [[ "$waited" -lt 90 ]]; do
     sleep 2
     waited=$((waited + 2))
   done
-
   mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
 }
 
@@ -745,7 +724,7 @@ mobile_ios_live() {
   timeout 60 "$ts" serve --bg --yes --https=443 "http://localhost:$port" >/dev/null \
     || die "tailscale serve failed. Enable MagicDNS and HTTPS certificates in the Tailscale admin console (DNS page), then retry."
   echo "iPhone dev build URL: $phone_base_url -> $slot ($base_url)"
-  echo "Dev build (Mac, once): pnpm mobile:sync:preview ios && pnpm mobile:dev-shell:ios $phone_base_url"
+  echo "Only when (re)installing the live app on the Mac: pnpm mobile:sync:preview ios && pnpm mobile:dev-shell:ios $phone_base_url"
 }
 
 agent_cmd_mobile() {
