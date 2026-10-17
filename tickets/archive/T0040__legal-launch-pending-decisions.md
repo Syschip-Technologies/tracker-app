@@ -8,7 +8,7 @@ Created: 2026-10-11 17:00
 ## Status
 
 _As of 2026-10-16._ **Done** (owner's practical launch; counsel review deferred to KIM K22).
-- **Built (text in existing layouts, D11):** Privacy Policy (`app/pages/privacy/index.vue`, old anchors kept), Terms of Service, Your privacy choices (`/privacy/choices`, also Play's deletion URL), Service providers (`/subprocessors`); company identity in the Terms and Privacy contact sections from `app/utils/legal.ts` (footer: copyright line only); policy links in both settings layouts; Life Setup permission notice without provider naming (D12; removed 2026-10-17, K24); signup "agree / acknowledge" wording; accurate analytics consent copy; User ID in the iOS privacy manifest.
+- **Built (text in existing layouts, D11):** Privacy Policy (`app/pages/privacy/index.vue`, old anchors kept), Terms of Service, Your privacy choices (`/privacy/choices`, also Play's deletion URL), Service providers (`/subprocessors`); company identity in the Terms and Privacy contact sections from `app/utils/legal.ts` (footer: copyright line only); policy links in both settings layouts; Life Setup permission notice without provider naming (D12; shortened 2026-10-17); signup "agree / acknowledge" wording; accurate analytics consent copy; User ID in the iOS privacy manifest.
 - **Live on production 2026-10-16** (scoped push to `main`, for Google brand verification); same pages on `dev`. Astra reviewed the drafts twice; its corrections are applied.
 - **Evidence:** see Verification below; retention facts in `docs/legal-launch.md`.
 - **Moved out:** the EU withdrawal button and refund flow → T0041; store refund mechanics → T0034; the auth audit-log purge (then "up to 90 days" in the policy) → T0035; Article 9 basis, phone omission, Gemini minors, unverified provider contracts → K22/K23.
@@ -29,7 +29,7 @@ _As of 2026-10-16._ **Done** (owner's practical launch; counsel review deferred 
 | D9 | Signup wording, Gemini pre-send notice, minimal acceptance evidence, public request route: the defaults below | Settled (defaults) | Developer, 2026-10-16 |
 | D10 | Phone number not published (owner privacy); an accepted gap against r.26 | Settled, accepted risk (K22) | Developer, 2026-10-16 |
 | D11 | Scope: text in existing layouts only; no new UI design or components | Settled | Developer, 2026-10-16 |
-| D12 | No Google/Gemini naming in the app's own UI; the in-app notice was later removed entirely (owner, 2026-10-17, KIM K24); the public Privacy Policy and Service providers pages name Google | Settled | Developer, 2026-10-16 |
+| D12 | No Google/Gemini naming in the app's own UI; the in-app notice became one line, "not used to train AI or for ads, name and email not sent" (owner, 2026-10-17); the public Privacy Policy and Service providers pages name Google | Settled | Developer, 2026-10-16 |
 | D13 | Browser verification mode: runtime (signed-out page checks), chosen under the owner's end-to-end instruction | Settled | Developer, 2026-10-16 |
 
 ## Verification (2026-10-16)
