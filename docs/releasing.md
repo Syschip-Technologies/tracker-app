@@ -154,8 +154,8 @@ Once, before the first release; record outcomes in T0035, never values.
 4. **Resources and secrets:** fresh D1 (location per T0035 A2), R2 and KV, then
    `pnpm db:migrate production --apply --confirm-production`; every secret `--live` lists, newly
    generated, with the service-role key from the same project. Keep old resources until launch is verified.
-5. **Checks:** a preview access token gets 401 from a production API; keep-alive and T0037 auth
-   backup enabled; Workers Paid; Workers Builds per One-Time Setup step 3; Sentry alerts reach an operator.
+5. **Checks:** a preview access token gets 401 from a production API; keep-alive and the D1 and auth
+   backups enabled ([backup-recovery.md](./backup-recovery.md)); Workers Paid; Workers Builds per One-Time Setup step 3; Sentry alerts reach an operator.
 
 ## Production Configuration and Recovery
 
@@ -197,12 +197,9 @@ Follow [notification-retention-runbook.md](./notification-retention-runbook.md) 
 `0043`/`0044`, including drain/backup/destructive-change requirements, and
 [account-data-operations.md](./account-data-operations.md) for storage obligations.
 
-Record a D1 Time Travel bookmark before migration. First-launch recovery rehearsal
-uses synthetic preview data and a separate restore target, verifies representative
-rows and private object references, and measures time to restore service. Target
-service recovery within one hour; accepted journal data should be recoverable to
-the latest available pre-incident point. Document actual D1 retention/granularity
-and R2/object-deletion recovery limits before claiming a data-loss objective.
+Record a D1 Time Travel bookmark before migration. Recovery targets, the off-platform
+D1/auth backups, deletion replay and the restore sequence are in
+[backup-recovery.md](./backup-recovery.md); service recovery within one hour.
 Never treat Time Travel as an R2/auth/billing backup. Keep the old Worker version;
 use `wrangler rollback <version> --config wrangler.jsonc` only if schema and
 in-flight data remain compatible. Otherwise execute the reviewed roll-forward or

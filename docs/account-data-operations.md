@@ -24,16 +24,16 @@ Purpose: enable, operate and recover account export and deletion. Owners: `serve
 
 ## D1 Time Travel and restore
 
-Time Travel restores D1 in place (30 days on Workers Paid, 7 on free; record the actual plan per environment in release evidence). It does not restore R2 objects, Supabase identities or provider records, and it is not a media backup (backup work: T0037). `pnpm db:migrate --apply` prints a restore bookmark. Restore only in an incident-approved window:
+Time Travel restores D1 in place (30 days on Workers Paid, 7 on free; record the actual plan per environment in release evidence). It does not restore R2 objects, Supabase identities or provider records. The off-platform logical backup and the full restore sequence are in [backup-recovery.md](backup-recovery.md). `pnpm db:migrate --apply` prints a restore bookmark. Restore only in an incident-approved window:
 
 ```sh
 pnpm exec wrangler d1 time-travel info <db> --config <wrangler config> --timestamp '<RFC3339>' --json
 pnpm exec wrangler d1 time-travel restore <db> --config <wrangler config> --bookmark '<BOOKMARK>'
 ```
 
-1. Disable account traffic, scheduled processors, webhook consumers and every D1/R2 producer. Preserve current `deleting` lifecycle rows, `account_deletion_jobs`, unresolved `account_storage_producers`, `analytics_erasure_handoffs` and accepted export IDs/expiry in restricted storage.
+1. Disable account traffic, scheduled processors, webhook consumers and every D1/R2 producer. Preserve unresolved `account_storage_producers`, `analytics_erasure_handoffs` and accepted export IDs/expiry in restricted storage. Accepted deletions are already in the KV ledger, written at acceptance.
 2. Confirm database, bookmark and approval. Restore, then reapply every migration after the restored point (through `pnpm db:migrate`) before starting code.
-3. Reapply accepted deletion intents and unresolved storage/provider checkpoints before serving traffic. Never change `deleting` back to active.
+3. Replay deletions before serving traffic: `POST /api/internal/account-data/deletions/replay` (counts only; `failed` must be 0). Reapply unresolved storage/provider checkpoints. Never change `deleting` back to active.
 4. Reconcile D1 with R2 and providers: drop restored READY authorizations that are expired or whose archive is absent; a restored row never recreates a deleted object, identity or provider profile.
 5. Verify lifecycle fences, ownership, export expiry, producer obligations and unrelated-account integrity with disposable identities; resume workers, check their status, then reopen traffic.
 
@@ -43,9 +43,10 @@ pnpm exec wrangler d1 time-travel restore <db> --config <wrangler config> --book
 
 - `POST /api/internal/account-data/process` `{"kind":"export"|"deletion"|"both"}`: one bounded processor tick (staging qualification; the cron stays authoritative).
 - `GET …/exports/<id>`: phase, progress, checkpoint counts, attempts, timing (no user IDs, paths or content). `POST …/exports/<id>/retry`: clean new generation for a failed export only.
-- `GET …/deletions/<id>`: phase, attempts, sanitized error, timing. `POST …/deletions/<id>/retry`: `needs_attention` only. `POST …/deletions/<id>/resolve` `{"action":"preserve-shared-provider-identity"}`: only for a reviewed RevenueCat alias genuinely owned by another active account.
+- `POST …/deletions/replay`: re-admit every deletion in the KV ledger after a restore (idempotent; counts only).
+- `GET …/deletions/<id>`: phase, attempts, sanitized error, timing. The post-deletion login screen shows this operation ID as the user's support reference. `POST …/deletions/<id>/retry`: `needs_attention` only. `POST …/deletions/<id>/resolve` `{"action":"preserve-shared-provider-identity"}`: only for a reviewed RevenueCat alias genuinely owned by another active account.
 
-Investigate `auth_cleanup_failed`, `storage_cleanup_failed`, `billing_cleanup_failed`, `completion_verification_failed` or `cleanup_failed` at the responsible provider first. Never reactivate a lifecycle to work around cleanup. For a stuck export, let live leases expire and continue from committed parts; never delete and recreate jobs.
+Investigate `ledger_record_failed` (KV unavailable; the job waits before any irreversible step), `auth_cleanup_failed`, `storage_cleanup_failed`, `billing_cleanup_failed`, `completion_verification_failed` or `cleanup_failed` at the responsible provider first. Never reactivate a lifecycle to work around cleanup. For a stuck export, let live leases expire and continue from committed parts; never delete and recreate jobs.
 
 Bounds operators must not bypass: a generation fails after 24 h without progress or at its seven-day scratch deadline; more than 100,000 staged artifacts/ZIP entries, or anything beyond R2's 10,000-part / 5 GiB-part / 5 TiB-object limits, fails with `archive_platform_limit`.
 

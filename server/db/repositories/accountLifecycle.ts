@@ -67,23 +67,18 @@ export async function getAccountDataFeatureFlags(event?: H3Event) {
   };
 }
 
-export async function acceptAccountDeletion(input: {
-  userId: string;
-  jobId: string;
-  requestKey: string;
-  challengeId: string;
-  proofDigest: string;
-  sessionDigest: string;
-  now?: string;
-}) {
-  const now = input.now ?? nowIso();
-  const acceptanceMarker = crypto.randomUUID();
-  await executeD1Batch([
-    {
-      sql: `UPDATE account_deletion_challenges SET state='consumed',proof_digest=?,updated_at=?
-        WHERE id=? AND user_id=? AND state='verified' AND proof_digest=? AND session_digest=? AND proof_expires_at>?`,
-      params: [acceptanceMarker, now, input.challengeId, input.userId, input.proofDigest, input.sessionDigest, now]
-    },
+type AdmissionGuard = { sql: string; params: unknown[] };
+
+// One atomic admission: fence the lifecycle, queue the deletion job with its provider references,
+// cancel exports, stop reminders and push, and drop pending analytics. Every statement is guarded
+// by the caller's proof and by the job this batch created, so a lost race changes nothing.
+function deletionAdmissionStatements(
+  input: { userId: string; jobId: string; requestKey: string; now: string }, guard: AdmissionGuard
+) {
+  const { userId, jobId, requestKey, now } = input;
+  const ownJob = `EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?) AND ${guard.sql}`;
+  const ownJobParams = [jobId, userId, requestKey, ...guard.params];
+  return [
     {
       sql: `INSERT INTO account_deletion_jobs
         (id,user_id,request_key,state,phase,auth_user_deleted,revenuecat_deleted,storage_sweep,
@@ -105,76 +100,66 @@ export async function acceptAccountDeletion(input: {
                         ON linked.environment=mine.environment AND linked.app_user_id=related.value
                       WHERE linked.user_id<>mine.user_id))))
             FROM billing_customers mine WHERE mine.user_id=?),'[]'),?,?,?
-        WHERE EXISTS (SELECT 1 FROM account_deletion_challenges
-          WHERE id=? AND user_id=? AND state='consumed' AND proof_digest=?)
+        WHERE ${guard.sql}
           AND EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=? AND state='active')
         ON CONFLICT(user_id) DO NOTHING`,
-      params: [
-        input.jobId, input.userId, input.requestKey, input.userId, now, now, now,
-        input.challengeId, input.userId, acceptanceMarker, input.userId
-      ]
+      params: [jobId, userId, requestKey, userId, now, now, now, ...guard.params, userId]
     },
     {
       sql: `UPDATE account_lifecycle SET state='deleting',
         deletion_job_id=(SELECT id FROM account_deletion_jobs WHERE user_id=?),
         deletion_accepted_at=COALESCE(deletion_accepted_at,?),updated_at=?
-        WHERE user_id=? AND state='active'
-          AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
-          AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
-      params: [
-        input.userId, now, now, input.userId, input.jobId, input.userId, input.requestKey,
-        input.challengeId, acceptanceMarker
-      ]
+        WHERE user_id=? AND state='active' AND ${ownJob}`,
+      params: [userId, now, now, userId, ...ownJobParams]
     },
     {
       sql: `INSERT INTO analytics_erasure_handoffs (user_id,requested_at,due_at,status,updated_at)
-        SELECT ?,?,?,'pending',? WHERE EXISTS (
-          SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?
-        ) AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)
+        SELECT ?,?,?,'pending',? WHERE ${ownJob}
         ON CONFLICT(user_id) DO NOTHING`,
-      params: [
-        input.userId, now, new Date(Date.parse(now) + 30 * 24 * 60 * 60_000).toISOString(), now,
-        input.jobId, input.userId, input.requestKey, input.challengeId, acceptanceMarker
-      ]
+      params: [userId, now, new Date(Date.parse(now) + 30 * 24 * 60 * 60_000).toISOString(), now, ...ownJobParams]
     },
     {
       sql: `UPDATE account_export_jobs SET state='cleanup',phase='cleanup',next_attempt_at=?,
         lease_token=NULL,lease_expires_at=NULL,updated_at=?
-        WHERE user_id=? AND state IN ('queued','preparing','ready','failed')
-          AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
-          AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
-      params: [
-        now, now, input.userId, input.jobId, input.userId, input.requestKey,
-        input.challengeId, acceptanceMarker
-      ]
+        WHERE user_id=? AND state IN ('queued','preparing','ready','failed') AND ${ownJob}`,
+      params: [now, now, userId, ...ownJobParams]
     },
     {
-      sql: `UPDATE reminder_schedules SET enabled=0,updated_at=? WHERE user_id=?
-        AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
-        AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
-      params: [
-        now, input.userId, input.jobId, input.userId, input.requestKey,
-        input.challengeId, acceptanceMarker
-      ]
+      sql: `UPDATE reminder_schedules SET enabled=0,updated_at=? WHERE user_id=? AND ${ownJob}`,
+      params: [now, userId, ...ownJobParams]
     },
     {
-      sql: `UPDATE push_device_tokens SET enabled=0,revoked_at=COALESCE(revoked_at,?),updated_at=? WHERE user_id=?
-        AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
-        AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
-      params: [
-        now, now, input.userId, input.jobId, input.userId, input.requestKey,
-        input.challengeId, acceptanceMarker
-      ]
+      sql: `UPDATE push_device_tokens SET enabled=0,revoked_at=COALESCE(revoked_at,?),updated_at=? WHERE user_id=? AND ${ownJob}`,
+      params: [now, now, userId, ...ownJobParams]
     },
     {
-      sql: `DELETE FROM billing_analytics_outbox WHERE user_id=?
-        AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
-        AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
-      params: [
-        input.userId, input.jobId, input.userId, input.requestKey,
-        input.challengeId, acceptanceMarker
-      ]
+      sql: `DELETE FROM billing_analytics_outbox WHERE user_id=? AND ${ownJob}`,
+      params: [userId, ...ownJobParams]
     },
+  ];
+}
+
+export async function acceptAccountDeletion(input: {
+  userId: string;
+  jobId: string;
+  requestKey: string;
+  challengeId: string;
+  proofDigest: string;
+  sessionDigest: string;
+  now?: string;
+}) {
+  const now = input.now ?? nowIso();
+  const acceptanceMarker = crypto.randomUUID();
+  await executeD1Batch([
+    {
+      sql: `UPDATE account_deletion_challenges SET state='consumed',proof_digest=?,updated_at=?
+        WHERE id=? AND user_id=? AND state='verified' AND proof_digest=? AND session_digest=? AND proof_expires_at>?`,
+      params: [acceptanceMarker, now, input.challengeId, input.userId, input.proofDigest, input.sessionDigest, now]
+    },
+    ...deletionAdmissionStatements({ ...input, now }, {
+      sql: `EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND user_id=? AND state='consumed' AND proof_digest=?)`,
+      params: [input.challengeId, input.userId, acceptanceMarker]
+    })
   ]);
   const job = await getDb().select().from(accountDeletionJobs)
     .where(eq(accountDeletionJobs.userId, input.userId)).get();
@@ -182,6 +167,26 @@ export async function acceptAccountDeletion(input: {
     throw createError({ statusCode: 409, statusMessage: 'Deletion request could not be accepted' });
   }
   return { jobId: job.id, acceptedAt: job.acceptedAt };
+}
+
+// Restore replay (T0037): re-admits a deletion recorded in the KV ledger when a restored D1 shows
+// the account active or without a lifecycle row. A lifecycle already deleting keeps its own job.
+export async function replayAccountDeletion(input: { userId: string; operationId: string; acceptedAt: string }) {
+  const lifecycle = await getAccountLifecycle(input.userId);
+  if (lifecycle?.state === 'deleting') return 'already-deleting' as const;
+  const now = nowIso();
+  await executeD1Batch([
+    {
+      sql: `INSERT INTO account_lifecycle (user_id,state,content_revision,created_at,updated_at)
+        VALUES (?,'active',0,?,?) ON CONFLICT(user_id) DO NOTHING`,
+      params: [input.userId, now, now]
+    },
+    ...deletionAdmissionStatements(
+      { userId: input.userId, jobId: input.operationId, requestKey: `ledger-replay:${input.operationId}`, now },
+      { sql: '1=1', params: [] }
+    )
+  ]);
+  return (await getAccountLifecycle(input.userId))?.state === 'deleting' ? 'replayed' as const : 'failed' as const;
 }
 
 export async function accountIsDeleting(userId: string) {
