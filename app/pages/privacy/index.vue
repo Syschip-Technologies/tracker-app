@@ -64,7 +64,7 @@ useSeoMeta({ title: 'Privacy Policy · All My Days' })
           <section id="retention" class="scroll-mt-24 space-y-2">
             <h2 class="font-display text-lg font-semibold text-highlighted">How long we keep it</h2>
             <ul class="list-disc space-y-1.5 pl-5">
-              <li>Your account and content: until you delete them or your account. Deleted data can remain in our database's recovery copies for up to 30 days.</li>
+              <li>Your account and content: until you delete them or your account. Deleted data can remain in our encrypted recovery copies for about 30 days.</li>
               <li>Exports: available for seven days after they are ready.</li>
               <li>Life Setup: unfinished drafts are available for seven days from creation and then cleared by scheduled cleanup; limited processing details and completion receipts can remain longer for reliability. Your recording is not stored by us.</li>
               <li>Billing records: as long as tax and accounting law requires, with your account details removed after you delete your account.</li>

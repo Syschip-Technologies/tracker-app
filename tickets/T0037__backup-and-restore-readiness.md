@@ -14,11 +14,11 @@ _As of 2026-10-17._
 - **Outcome so far:** code complete after two Astra reviews (replay deletes Auth identities; ledger export fails closed; read-only backup login); D1 restore rehearsed; preview deletion on.
   - **D1 backup:** one consistent export, proven by a local restore; `.github/workflows/d1-backup.yml` (dormant), slim toolchain `scripts/backup-tools`.
   - **Deletion ledger:** KV, recorded before any irreversible step, expires 35 days after completion; backed up with its values; `restore-ledger` re-puts it.
-- **Decided (owner, 2026-10-17):** B2 with Object Lock; D1 daily, auth twice daily, keep-alive daily (~10% of free Actions minutes); copies gone within 30 days; age key offline in two places; no media recovery (K25).
+- **Decided (owner, 2026-10-17):** B2 with Object Lock; D1 daily, auth twice daily, keep-alive daily (~10% of free Actions minutes); copies kept about 30 days; age key offline in two places; no media recovery (K25).
 - **Verified evidence (2026-10-17):**
   - **Timed rehearsal:** export 32 s, new D1 2 s, remote restore 9 s; full parity.
   - **Slim toolchain:** install 23 s, export 37 s, 1.3 MB.
-  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance; 26 d pending owner UI change), lifecycle; CI key list/read/write only; all GitHub settings set. First end-to-end preview backup (163 KB, 45 s) decrypted by the owner with the offline key.
+  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key list/read/write only; all GitHub settings set. First end-to-end preview backup (163 KB, 45 s) decrypted by the owner with the offline key.
 - **Remaining:** workflows reach `main`, then enable; ledger replay drill once preview deletion is on; auth restore into local Supabase; sandbox billing reconcile.
 
 ## User Summary
