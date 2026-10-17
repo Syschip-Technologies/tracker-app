@@ -11,7 +11,7 @@ Related: T0035 (launch qualification consumes this evidence), T0030 (account-dat
 ## Status
 
 _As of 2026-10-17._
-- **Outcome so far:** code complete after two Astra reviews (replay deletes Auth identities; ledger export fails closed; read-only backup login); D1 restore rehearsed; preview deletion on.
+- **Outcome so far:** code complete after two Astra reviews (replay deletes Auth identities; ledger export fails closed; read-only backup login); D1 restore rehearsed; preview deletion awaits the build-supplied-key fix (merge pending).
   - **D1 backup:** one consistent export, proven by a local restore; `.github/workflows/d1-backup.yml` (dormant), slim toolchain `scripts/backup-tools`.
   - **Deletion ledger:** KV, recorded before any irreversible step, expires 35 days after completion; backed up with its values; `restore-ledger` re-puts it.
 - **Decided (owner, 2026-10-17):** B2 with Object Lock; D1 daily, auth twice daily, keep-alive daily (~10% of free Actions minutes); copies kept about 30 days; age key offline in two places; no media recovery (K25).
