@@ -1,9 +1,11 @@
 <!--
   Invariants:
-  Typed drafts that are invalid or out of range are rejected and the value kept (commitDraft). Mousedown on the calendar button suppresses text-edit mode. The popover is z-120 so it shows above modals.
+  Typed drafts that are invalid (including impossible days such as 31-02) or out of range are rejected and the value kept (commitDraft). A complete valid typed date is emitted while typing, because iOS keeps the input focused when a button is tapped and blur would come too late. Mousedown on the calendar button suppresses text-edit mode. The popover is z-120 so it shows above modals.
   Calendar rendering lives in DateCalendarPanel: current-month future dates stay selectable unless a real max exists and are dimmed (quieter than current, clearer than adjacent-month); full month names in the month grid, abbreviated mobile trigger; fixed weeks and fixed mobile width so the open popover never changes size and flips side.
 -->
 <script setup lang="ts">
+import { isValidStoryDateValue } from '~~/lib/domain/storyDates'
+
 type PickerSize = 'sm' | 'md'
 type PickerInputVariant = 'outline' | 'ghost'
 type PickerPrecision = 'day' | 'month'
@@ -79,7 +81,11 @@ const draftText = ref('')
 const suppressEditOnFocus = ref(false)
 const inputModel = computed<string>({
   get: () => (isEditing.value ? draftText.value : ''),
-  set: (v) => { draftText.value = v }
+  set: (v) => {
+    draftText.value = v
+    const iso = parseUserDateToIso(v)
+    if (iso && isIsoInRange(iso) && iso !== props.modelValue) emit('update:modelValue', iso)
+  }
 })
 const effectivePlaceholder = computed(() => props.placeholder ?? (props.precision === 'month' ? 'mm-yyyy' : 'dd-mm-yyyy'))
 
@@ -109,8 +115,10 @@ const parseUserDateToIso = (raw: string): string | null => {
   const s = raw.trim()
   if (!s) return ''
 
+  const valid = (iso: string) => (isValidStoryDateValue(iso, props.precision) ? iso : null)
+
   if (props.precision === 'month') {
-    if (/^\d{4}-\d{2}$/.test(s)) return s
+    if (/^\d{4}-\d{2}$/.test(s)) return valid(s)
     const monthMatch = s.match(/^(\d{1,2})[-/.](\d{4})$/)
     if (!monthMatch) return null
     const month = Number.parseInt(monthMatch[1] ?? '', 10)
@@ -120,7 +128,7 @@ const parseUserDateToIso = (raw: string): string | null => {
   }
 
   // ISO yyyy-mm-dd
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return valid(s)
 
   // dd-mm-yyyy (also accept / or . separators)
   const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/)
@@ -129,8 +137,7 @@ const parseUserDateToIso = (raw: string): string | null => {
     const mm = Number.parseInt(m[2] ?? '', 10)
     const yyyy = Number.parseInt(m[3] ?? '', 10)
     if (!Number.isFinite(dd) || !Number.isFinite(mm) || !Number.isFinite(yyyy)) return null
-    const iso = `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
-    return iso
+    return valid(`${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`)
   }
 
   return null
@@ -159,7 +166,7 @@ const commitDraft = () => {
   const iso = parseUserDateToIso(draftText.value)
   if (iso == null) return
   if (!isIsoInRange(iso)) return
-  emit('update:modelValue', iso)
+  if (iso !== props.modelValue) emit('update:modelValue', iso)
   draftText.value = displayLabel.value
 }
 

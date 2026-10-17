@@ -71,6 +71,15 @@ const birthDateValid = computed(() => (
   )
 ));
 const birthDateInvalid = computed(() => birthDateTouched.value && !birthDateValid.value);
+// A typo in the year (2026 for 1996) still passes the 1900-today range; flag implausible ages but do not block,
+// because the date is still possible and the Terms, not this step, carry the age rule (owner, 2026-10-17).
+const birthDateAgeHint = computed(() => {
+  if (!birthDateValid.value) return null;
+  const today = todayKey();
+  const age = Number(today.slice(0, 4)) - Number(birthDateDraft.value.slice(0, 4)) - (today.slice(5) < birthDateDraft.value.slice(5) ? 1 : 0);
+  if (age >= 5 && age <= 110) return null;
+  return `Check the year: this date makes you ${age} ${age === 1 ? 'year' : 'years'} old.`;
+});
 
 watch(storyBirthDate, (val) => {
   if (!birthDateTouched.value) birthDateDraft.value = val ?? '';
@@ -774,6 +783,7 @@ watch(sourceKind, async (kind) => {
             />
           </div>
           <p v-if="birthDateError" class="text-xs text-error" aria-live="polite">{{ birthDateError }}</p>
+          <p v-else-if="birthDateAgeHint" class="text-xs text-warning" aria-live="polite">{{ birthDateAgeHint }}</p>
         </div>
 
         <div class="h-px w-full" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-[color:var(--ui-border)]'" />
