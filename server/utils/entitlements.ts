@@ -19,7 +19,8 @@ import {
   type EntitlementRefreshLease
 } from '../db/repositories/billing';
 import { enqueueBillingAnalytics } from '../db/repositories/billingAnalytics';
-import { fetchRevenueCatCustomerInfo, type NormalizedSubscription } from './revenueCat';
+import { fetchRevenueCatCustomerInfo, parseStoredSubscriptions } from './revenueCat';
+import { sandboxPurchasesAllowed } from '../db/repositories/billingSandboxApprovals';
 import { getBillingConfig, getPurchaseChannelStatus } from './billingConfig';
 import {
   DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID,
@@ -69,7 +70,10 @@ export async function refreshAccountEntitlement(userId: string) {
     const lease = await claimEntitlementRefresh(userId);
     if (!lease) return await getBillingEntitlement(userId);
     try {
-      const snapshot = await fetchRevenueCatCustomerInfo(customer.appUserId);
+      // Resolved after claiming the lease: a revocation bumps the generation, so a refresh that
+      // read the old approval cannot save.
+      const allowSandbox = await sandboxPurchasesAllowed(userId, lease.environment);
+      const snapshot = await fetchRevenueCatCustomerInfo(customer.appUserId, { allowSandbox });
       const saved = await saveBillingEntitlement(userId, snapshot, lease);
       if (!saved) {
         throw createError({ statusCode: 503, statusMessage: 'A newer billing refresh superseded this request' });
@@ -116,15 +120,6 @@ export async function getAccountUsage(userId: string, planOverride?: 'free' | 'p
     storyItems: { used: storyItems, limit: limits.maxStoryItems, isApproachingQuota: storyState.isApproachingQuota, isAtOrOverQuota: storyState.isAtOrOverQuota },
     storageBytes: { usedBytes, reservedBytes, totalChargedBytes, limitBytes: limits.maxStorageBytes, isApproachingQuota: storageState.isApproachingQuota, isAtOrOverQuota: storageState.isAtOrOverQuota }
   };
-}
-
-function parseSubscriptions(value: string | null | undefined): NormalizedSubscription[] {
-  try {
-    const parsed = JSON.parse(value || '[]');
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
 }
 
 export async function getAccountBillingStatus(userId: string, forceRefresh = false): Promise<BillingStatusResponse> {
@@ -178,7 +173,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     cancelAtPeriodEnd: Boolean(entitlement?.cancelAtPeriodEnd),
     lastVerifiedAt: entitlement?.lastVerifiedAt === '1970-01-01T00:00:00.000Z' ? null : entitlement?.lastVerifiedAt ?? null,
     pendingSync: Boolean(entitlement?.pendingSync),
-    subscriptions: parseSubscriptions(entitlement?.subscriptionsJson),
+    subscriptions: parseStoredSubscriptions(entitlement?.subscriptionsJson, runtime.environment),
     hasUsedTrial: Boolean(entitlement?.trialEverStartedAt),
     purchaseChannels: getPurchaseChannelStatus(config),
     usage,

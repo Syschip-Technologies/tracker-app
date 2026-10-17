@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 // Use global color mode so theme toggles behave consistently
 const colorMode = useColorMode()
 const isDark = computed(() => colorMode.value === 'dark')
@@ -12,12 +13,7 @@ const footerLinks = {
     { label: 'App', to: '/app' },
     { label: 'Pricing', to: '/pricing' }
   ],
-  legal: [
-    { label: 'Privacy', to: '/privacy' },
-    { label: 'Terms', to: '/terms' },
-    { label: 'Privacy choices', to: '/privacy/choices' },
-    { label: 'Service providers', to: '/subprocessors' }
-  ]
+  legal: LEGAL_DOCUMENTS
 }
 </script>
 
@@ -78,7 +74,7 @@ const footerLinks = {
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Legal</p>
             <div class="flex flex-col gap-1">
-              <NuxtLink v-for="l in footerLinks.legal" :key="l.to" :to="l.to" class="text-sm hover:underline">{{ l.label }}</NuxtLink>
+              <NuxtLink v-for="l in footerLinks.legal" :key="l.id" :to="l.to" class="text-sm hover:underline">{{ l.label }}</NuxtLink>
             </div>
           </div>
         </div>

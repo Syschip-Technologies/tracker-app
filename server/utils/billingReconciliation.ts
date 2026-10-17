@@ -12,7 +12,8 @@ import {
   saveBillingEntitlement
 } from '~~/server/db/repositories/billing';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
-import { fetchRevenueCatCustomerInfo } from '~~/server/utils/revenueCat';
+import { fetchRevenueCatCustomerInfo, sandboxApprovalApplies } from '~~/server/utils/revenueCat';
+import { sandboxPurchasesAllowed } from '~~/server/db/repositories/billingSandboxApprovals';
 import { refreshAccountEntitlement } from '~~/server/utils/entitlements';
 
 const KNOWN_EVENT_TYPES = new Set([
@@ -68,7 +69,10 @@ function parseEventFacts(row: Awaited<ReturnType<typeof getWebhookInboxEvent>>) 
     transactionId: stringFact('transactionId'),
     originalTransactionId: stringFact('originalTransactionId'),
     periodType: stringFact('periodType'),
-    cancelReason: stringFact('cancelReason')
+    cancelReason: stringFact('cancelReason'),
+    providerEnvironment: metadata.providerEnvironment === 'SANDBOX' ? 'sandbox' as const
+      : metadata.providerEnvironment === 'PRODUCTION' ? 'production' as const
+        : null
   };
 }
 
@@ -93,8 +97,20 @@ export async function processRevenueCatInboxEvent(id: string) {
   const customers = (await Promise.all(
     relatedIds.map((appUserId) => getBillingCustomerByAppUserId(appUserId, row.environment))
   )).filter((customer): customer is NonNullable<typeof customer> => Boolean(customer));
-  const users = Array.from(new Map(customers.map((customer) => [customer.userId, customer])).values());
+  const mappedUsers = Array.from(new Map(customers.map((customer) => [customer.userId, customer])).values());
   const eventFacts = parseEventFacts(row);
+  // A sandbox event on production only reconciles operator-approved accounts. Approval is checked
+  // per mapped account, so it never spreads to aliases or transfer counterparts.
+  const sandboxEvent = sandboxApprovalApplies(row.environment) && eventFacts.providerEnvironment === 'sandbox';
+  const users = sandboxEvent
+    ? (await Promise.all(mappedUsers.map(async customer =>
+      await sandboxPurchasesAllowed(customer.userId, row.environment) ? customer : null)))
+      .filter((customer): customer is NonNullable<typeof customer> => Boolean(customer))
+    : mappedUsers;
+  if (mappedUsers.length > 0 && users.length === 0) {
+    await markWebhookInboxIgnored(id, claim.token, 'sandbox_unapproved');
+    return { status: 'ignored' as const };
+  }
 
   if (users.length === 0) {
     if (claim.row.attempts >= 5) {
@@ -110,7 +126,8 @@ export async function processRevenueCatInboxEvent(id: string) {
       const refreshLease = await claimEntitlementRefresh(customer.userId, { environment: row.environment });
       if (!refreshLease) throw createError({ statusCode: 503, statusMessage: 'Account reconciliation is already running' });
       try {
-        const snapshot = await revenueCatCustomerFetcher(customer.appUserId);
+        const allowSandbox = await sandboxPurchasesAllowed(customer.userId, row.environment);
+        const snapshot = await revenueCatCustomerFetcher(customer.appUserId, { allowSandbox });
         const saved = await saveBillingEntitlement(
           customer.userId,
           snapshot,

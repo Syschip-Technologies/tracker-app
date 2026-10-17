@@ -35,6 +35,9 @@ export interface ProviderSnapshot {
   firstChargeAt: string | null;
   instrumentCountry: string | null;
   payments: ProviderPayment[];
+  /** Provider status of refunds AMD requested and still holds as pending, by AMD's refund id;
+   * `missing` when the provider has no such refund. */
+  refunds?: Array<{ providerPaymentId: string; status: PaymentStatus | 'missing' }>;
 }
 
 export interface LedgerSubscription {
@@ -112,6 +115,7 @@ export interface LedgerResult {
 
 const RENEWAL_REMINDER_DAYS = 30;
 const ON_HOLD_GIVE_UP_DAYS = 30;
+const REFUND_CONFIRM_MS = 60 * 60_000;
 const DAY = 24 * 60 * 60_000;
 const paymentKey = (payment: Pick<LedgerPayment, 'providerPaymentId' | 'kind'>) => `${payment.kind}:${payment.providerPaymentId}`;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -147,6 +151,21 @@ export function deriveWebLedger(
       });
       changed.add(key);
     }
+  }
+
+  // Refunds are recorded pending when requested; only the provider's confirmation settles them,
+  // so access, RevenueCat and the customer email never follow an unconfirmed request.
+  for (const refund of snapshot?.refunds ?? []) {
+    const key = paymentKey({ providerPaymentId: refund.providerPaymentId, kind: 'refund' });
+    const current = byKey.get(key);
+    if (!current || current.status !== 'pending') continue;
+    // A refund the provider never received (e.g. a timed-out request) fails once it is clearly not in flight.
+    const status = refund.status === 'missing'
+      ? (current.processedAt && now - ms(current.processedAt) > REFUND_CONFIRM_MS ? 'failed' : 'pending')
+      : refund.status;
+    if (status === 'pending') continue;
+    current.status = status;
+    changed.add(key);
   }
 
   const payments = [...byKey.values()];
@@ -348,6 +367,7 @@ export function deriveWebLedger(
   if (state === 'active' && paidThrough !== null) candidates.push(raiseAt ?? paidThrough + 15 * 60_000, now + DAY);
   if (state === 'grace') candidates.push(ms(graceEndsAt!), now + 6 * 60 * 60_000);
   if (state === 'on_hold') candidates.push(now + DAY);
+  if (payments.some(payment => payment.kind === 'refund' && payment.status === 'pending')) candidates.push(now + REFUND_CONFIRM_MS);
   // Keep confirming until the mandate is dead, so a failed cancel is retried rather than forgotten.
   if ((state === 'expired' || state === 'checkout') && mandate !== 'dead') candidates.push(now + (state === 'checkout' ? 5 * 60_000 : DAY));
   const nextSyncAt = candidates.length ? iso(Math.max(now + 60_000, Math.min(...candidates))) : null;

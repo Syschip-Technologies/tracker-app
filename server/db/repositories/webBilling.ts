@@ -271,11 +271,12 @@ export async function markWebCustomerCleaned(appUserId: string) {
 }
 
 /** Records an operator refund or chargeback against one settled payment. `revoke` ties it to the
- * payment's covered period, which ends access for that period and stops renewal. Idempotent per
- * provider refund id. */
+ * payment's covered period, which ends access for that period once the reversal is `success`, and
+ * stops renewal now. Refunds start `pending` until the provider confirms them (web sync);
+ * chargebacks are recorded as Cashfree reports them. Idempotent per provider refund id. */
 export async function recordWebReversal(input: {
   subscription: WebSubscriptionRow; payment: WebPaymentRow; providerRefundId: string;
-  kind: 'refund' | 'chargeback'; amountMinor: number; revoke: boolean;
+  kind: 'refund' | 'chargeback'; amountMinor: number; revoke: boolean; status: 'pending' | 'success';
 }) {
   const now = nowIso();
   const { subscription, payment } = input;
@@ -283,10 +284,10 @@ export async function recordWebReversal(input: {
     {
       sql: `INSERT INTO billing_web_payments (id,subscription_id,user_id,environment,provider,provider_payment_id,kind,status,
         amount_minor,currency,processed_at,schedule_at,covers_from,covers_until,rc_posted,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,'success',?,?,?,NULL,?,?,0,?,?)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,0,?,?)
         ON CONFLICT(environment,provider,provider_payment_id,kind) DO NOTHING`,
       params: [crypto.randomUUID(), subscription.id, subscription.userId, subscription.environment, subscription.provider,
-        input.providerRefundId, input.kind, input.amountMinor, payment.currency, now,
+        input.providerRefundId, input.kind, input.status, input.amountMinor, payment.currency, now,
         input.revoke ? payment.coversFrom : null, input.revoke ? payment.coversUntil : null, now, now]
     },
     {
@@ -295,6 +296,15 @@ export async function recordWebReversal(input: {
       params: [input.revoke ? 1 : 0, now, now, now, subscription.id]
     }
   ]);
+}
+
+/** Cashfree rejected a refund request outright: it will never settle. */
+export async function markWebRefundFailed(subscription: WebSubscriptionRow, providerRefundId: string) {
+  await getDb().update(billingWebPayments).set({ status: 'failed', updatedAt: nowIso() }).where(and(
+    eq(billingWebPayments.environment, subscription.environment), eq(billingWebPayments.provider, subscription.provider),
+    eq(billingWebPayments.providerPaymentId, providerRefundId), eq(billingWebPayments.kind, 'refund'),
+    eq(billingWebPayments.status, 'pending')
+  )).run();
 }
 
 export async function findWebPaymentByReference(environment: string, provider: string, providerReference: string) {
