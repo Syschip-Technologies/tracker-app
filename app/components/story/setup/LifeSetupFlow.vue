@@ -195,6 +195,9 @@ const canContinueFromShare = computed(() => birthDateValid.value
   && !props.conflict
   && !birthDateSaving.value
   && (canReuseReview.value || sourceReady.value));
+// Apple 5.1.2(i) asks for in-app disclosure before data goes to third-party AI; Google Play has no such rule for an
+// expected AI feature, so Android leaves it out (owner, 2026-10-17). Web keeps it. 'unknown' on the server and web.
+const showAiNotice = getCapacitorNativePlatform() !== 'android'
 const shareActionLabel = computed(() => {
   if (!reviewedSource.value) return 'Create draft';
   return sourceChangedSinceReview.value ? 'Update review' : 'Review';
@@ -779,7 +782,7 @@ watch(sourceKind, async (kind) => {
           <div class="space-y-1.5">
             <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
             <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
-            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Create draft sends what you share to a third-party AI service. It is not used to train AI or for ads, and your name and email are not sent.</p>
+            <p v-if="showAiNotice" class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Create draft sends what you share to a third-party AI service. It is not used to train AI or for ads, and your name and email are not sent.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
