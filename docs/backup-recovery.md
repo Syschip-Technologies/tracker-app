@@ -31,7 +31,7 @@ Off-platform copies only matter if Cloudflare or Supabase itself is lost, which 
 ## Enabling the scheduled backups
 
 1. **B2** (US East, matching D1 `enam`): a private bucket with Object Lock on (governance mode, 28-day default retention) and a lifecycle rule hiding files 28 days after upload and deleting them 1 day after hiding. Application key limited to that bucket with `listFiles`, `readFiles` and `writeFiles` only (`HeadObject` needs read; no delete, bypass or key capabilities). `age-keygen` offline; store the private key in two places.
-2. Repository variables `BACKUP_AGE_RECIPIENT`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `CLOUDFLARE_ACCOUNT_ID`; secrets `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`.
+2. Repository variables `BACKUP_AGE_RECIPIENT`, `BACKUP_S3_ENDPOINT` (`https://s3.<region>.backblazeb2.com`), `BACKUP_S3_REGION` (e.g. `us-east-005`; requests are signed for it), `BACKUP_S3_BUCKET`, `CLOUDFLARE_ACCOUNT_ID`; secrets `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`.
 3. D1: secret `D1_BACKUP_CLOUDFLARE_API_TOKEN` (account-scoped, D1 Edit and Workers KV Storage Read only), `D1_BACKUP_HEARTBEAT_URL` (monitor: 1 day period, 4 h grace), then variable `D1_BACKUP=enabled`.
 4. Auth: role from `scripts/supabase/auth-backup-role.sql`, secrets `SUPABASE_AUTH_BACKUP_DB_URL` and `AUTH_BACKUP_HEARTBEAT_URL` (monitor: 12 h period, 4 h grace), variable `SUPABASE_PG_MAJOR`, then `SUPABASE_AUTH_BACKUP=enabled`.
 5. Scheduled workflows run only from `main`, so they start with the first release that contains them. Run each once by hand, confirm the object and heartbeat, decrypt it with the offline key, and after a week compare billed minutes (Settings → Billing) with the estimate above.
