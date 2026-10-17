@@ -2,19 +2,14 @@
 
 Renumbered on 2026-10-12 from T0037 (T0037 now owns backup/restore readiness), then from T0038 so backend hardening keeps T0038. Historical implementation commits still use T0037.
 
-Status: Open — repo work that current credentials allow is done (2026-10-14, landed on `dev` via PR #58; preview flag flip follows). Remaining work needs owner setup in Apple/Play/Supabase, a Mac, or deployment approval.
+Status: Done — 2026-10-16 (owner). Remaining owner work moved: Paid Apps agreement, the Apple credential-save failure and TestFlight automation to [T0046](../T0046__store-candidates-and-signed-build-qualification.md); the D-U-N-S number, the Apple organisation membership and the Play account to KIM K20/K21 in `tickets/README.md`.
 Created: 2026-10-07
 
-## Current status — 2026-10-14
+## Current status — 2026-10-16 (closed)
 
-- **Built:** Sign in with Apple — native iOS sheet, web/Android OAuth, hidden behind `NUXT_PUBLIC_AUTH_APPLE_ENABLED`; Apple token capture (AES-GCM) and revocation in the deletion job; deletion confirmation by fresh Apple/Google sign-in; iOS sign-out on revoked Apple ID; Supabase Apple-secret renewal script and dormant monthly workflow; Xcode Cloud post-clone script and shared scheme; iOS privacy manifest.
-- **Fixed:** mobile bundles shipped `.gz` copies that broke Android packaging; first signed AAB (1.0.0 build 1, preview) built and verified: `_ops/artifacts/w5/T0039/allmydays-1.0.0-1-preview.aab`.
-- **Checks:** full gate, account-data, security-privacy, mobile-release tests pass. Swift code is uncompiled until the Mac.
-- **Preview owner setup done (2026-10-14):** Apple App ID, Services ID, Sign in with Apple key `5H62N5TMFV`, APNs key `HBXRPFU722` (Sandbox & Production; replaced Production-only `M4GGX55GVV` on 2026-10-16), Supabase preview Apple provider and secret (expires 2027-04-13), relay sender SPF record. Migration 0056 applied to preview; preview Worker Apple secrets confirmed live after PR #58; `NUXT_PUBLIC_AUTH_APPLE_ENABLED=true` on preview (web) and in local `.env.mobile.preview`. Next: owner signs in with Apple on preview web (also with Hide My Email), then the Mac setup (SSH build host, decided 2026-10-15).
-- **Mac build host working (2026-10-15):** SSH over Tailscale to `sanju@sanjits-macbook-air` (`~/rohit/allmydays`, pushed from WSL; separate signing keychain `~/rohit/signing.keychain-db`, password `MAC_SIGNING_KEYCHAIN_PASSWORD` in `.env.local`). Signed Debug build and wireless install via `devicectl` work; Swift compiles with 0 errors, and the 23 warnings are all in third-party plugins. Fixed on device: iOS start-path crash, missing icons (native builds now bundle every icon). Next: owner test pass on device; script the loop as an `./agent mobile` mode.
-- **Needs approval:** production steps (T0035 A4); setting the production FCM secret.
-- **Blocked on owner:** steps in A/B below; Play registration (D-U-N-S).
-- **Sequence:** this ticket is stage 1 (personal testing) and supplies store accounts and the packaged checklist to [T0045](T0045__production-beta-and-public-release.md); external testers use production builds.
+- **Done:** Sign in with Apple (native iOS, web/Android OAuth, token capture and revocation code, deletion re-auth); APNs key `HBXRPFU722` (Sandbox & Production); Mac build host over SSH (`./agent mobile <slot> ios-device|ios-bundled`, `scripts/mac-ios-build.sh`); Xcode Cloud Preview workflow on `dev` → internal TestFlight; owner live-dev testing on iPhone and Pixel; TestFlight smoke (sign-ins, upload, push).
+- **Fixed in the smoke:** splash grew mid-load (rem vs iOS text scaling; static splash now held until loading ends, px geometry; the launch-screen handoff blink fix awaits the owner's check); Google return shows the splash; Apple sign-in no longer waits for the credential save. The keyboard failure was an iOS glitch.
+- **Not done here, by decision:** the full packaged checklist runs once, on production-backed builds (T0046); Android Play setup waits on the D-U-N-S number (K21).
 
 ## Goals
 
@@ -24,7 +19,7 @@ Decided 2026-10-15 (owner): the Mac (brother's, separate `AMD Build` macOS user)
 
 Owner, outside the repo:
 1–4. Done 2026-10-14: identifiers, both keys, relay senders (SPF record on `notify` verified), Supabase preview Apple provider; GitHub renewal secrets and variable set.
-5. APNs: done 2026-10-16. `HBXRPFU722` (Sandbox & Production) is in Firebase; a dev-build iPhone test push was accepted. The earlier `M4GGX55GVV` was Production-only (sandbox `BadEnvironmentKeyInToken`), which made dev builds fail with FCM `THIRD_PARTY_AUTH_ERROR`. Not yet confirmed: App Store Connect app record and internal tester.
+5. APNs: done 2026-10-16. `HBXRPFU722` (Sandbox & Production) is in Firebase; a dev-build iPhone test push was accepted. The earlier `M4GGX55GVV` was Production-only (sandbox `BadEnvironmentKeyInToken`), which made dev builds fail with FCM `THIRD_PARTY_AUTH_ERROR`. App Store Connect app record and internal tester confirmed by the first TestFlight install (2026-10-16).
 6. Tailscale: on Windows (signed in as `rohit-vivobook.tail884ad5.ts.net`) and on the iPhone, same account; enable HTTPS certificates in the admin console (DNS page). Then `./agent mobile <slot> ios-live` and open the URL in iPhone Safari.
 7. Mac setup (owner, once): `AMD Build` admin user; Xcode 26+; Homebrew, Node 24 and pnpm 10.12.1 on the PATH in `~/.zshenv` (SSH commands don't read `~/.zprofile`); Tailscale (same account, key expiry off); Remote Login for `AMD Build` only; never sleep on power; Apple ID in Xcode; iPhone paired in Device Hub (Xcode 27 replaced the Devices and Simulators window; cable or + → Pair Nearby Device, after which it is available over Wi-Fi) with Developer Mode on; WSL key installed with `ssh-copy-id`. The agent then builds the preview app over SSH, the owner runs the device test pass, and the agent installs the dev build (`pnpm mobile:dev-shell:ios https://rohit-vivobook.tail884ad5.ts.net`).
 8. Xcode Cloud: one manual workflow, **Preview** (variables below; TestFlight internal testing only). The external beta uses a separate Production workflow (T0046). iPhone-only for v1 (owner, 2026-10-15; `TARGETED_DEVICE_FAMILY = 1`).

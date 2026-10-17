@@ -40,7 +40,7 @@ identified in review, including tests not included in these critical suites.
    `gh api --method PUT repos/rohitsathish/tracker-app/branches/main/protection --input release/main-protection.json`.
    This requires repository administration permission and a GitHub plan supporting
    branch protection for this repository (the current plan returns 403; deferred
-   to K20 in `tickets/README.md`). Confirm the returned required checks,
+   to K24 in `tickets/README.md`). Confirm the returned required checks,
    strict/up-to-date setting and enforced administrator policy; do not assume a
    local JSON file protects the remote branch. Keep merge commits enabled for
    release PRs; do not squash/rebase them, because source ancestry is verified.

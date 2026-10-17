@@ -157,8 +157,9 @@ export function useNativeCapabilities() {
 
   // Type is designed once, in CSS px (docs/DESIGN.md "Type scale"). Android's WebView already scales text by the
   // system font size (its default text zoom, left untouched); iOS's WKWebView ignores Dynamic Type for px text, so
-  // iOS applies it here to text only, as an absolute percentage read natively (a value derived from adjusted DOM
-  // text would compound on every resume). Icons, spacing and layout keep their designed sizes on both platforms.
+  // iOS applies it here as -webkit-text-size-adjust, an absolute percentage read natively (a value derived from adjusted
+  // DOM text would compound on every resume). WebKit scales the root font size with it, so rem-based spacing and icons
+  // follow too (measured 2026-10-16: 112% gives a 17.92px root); px geometry, such as the splash, stays fixed.
   const applyTextScale = async () => {
     if (!isNative() || getCapacitorNativePlatform() !== 'ios') return
     const scale = await nativeConfigPlugin.getTextScale().catch(() => null)

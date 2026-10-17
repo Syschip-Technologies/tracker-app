@@ -153,11 +153,12 @@ EOF
 agent_usage_extra() {
   cat <<EOF
   ./agent dev <root|${SLOT_RANGE}> [--force]
-  ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-bundled|ios-live|status] [api-origin]
+  ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-bundled|ios-live|ios-device|ios-bundled|status] [api-origin]
   ./agent mobile-gate-android <root|${SLOT_RANGE}> [api-origin]
 
 Android env: ANDROID_ADB_EXE ANDROID_DEV_HOME ANDROID_ADB_TIMEOUT ANDROID_ADB_RETRIES
   ANDROID_DEVICE_WAIT_SECONDS ANDROID_INSTALL_TIMEOUT ANDROID_BUILD_TIMEOUT MOBILE_GATE_API_ORIGIN
+iOS env (Mac build host): MAC_BUILD_HOST MAC_IPHONE_ID
 EOF
 }
 

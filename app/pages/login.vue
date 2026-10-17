@@ -49,8 +49,13 @@ const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
 const runtimeConfig = useRuntimeConfig();
 const { signingOut } = useSignOut();
 // Sign-in and sign-out show the clicked button's spinner, not a full-screen splash (owner, 2026-10-14).
-// The splash only covers a launch whose existing session is still being resolved or redirected.
+// The splash only covers a launch whose existing session is still being resolved or redirected, and the app's
+// return from the OAuth browser (owner, 2026-10-16), which then continues straight into the app.
 const shouldHoldLoginScreen = computed(() => {
+  if (isNativeRuntime.value && nativeOAuthCompleting.value) {
+    return true;
+  }
+
   if (loading.value || signingOut.value) {
     return false;
   }
@@ -242,7 +247,8 @@ const handleNativeAuthCallback = async (url: string) => {
     if (code) {
       const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
-      await appleSignIn.captureOAuthCredential(data.session);
+      // Saved in the background: sign-in never waits for it (the next Apple sign-in retries a failure).
+      void appleSignIn.captureOAuthCredential(data.session);
       if (signupCandidate) await trackSignupCandidate(data.session?.user?.id);
       markNativeCallbackHandled(callbackKey);
       clearNativeAuthPending();
@@ -905,20 +911,5 @@ watch(activeTab, () => {
       </Transition>
     </AuthCard>
 
-    <Transition
-      enter-active-class="transition-opacity duration-200 ease-out"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition-opacity duration-150 ease-in"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
-      <div v-if="nativeOAuthCompleting" class="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--auth-canvas)]/95">
-        <div class="flex flex-col items-center gap-3 text-center">
-          <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-[color:var(--auth-primary)]" />
-          <div class="text-sm font-semibold">Signing you in</div>
-        </div>
-      </div>
-    </Transition>
   </AuthShell>
 </template>

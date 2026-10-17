@@ -24,9 +24,9 @@ _As of 2026-10-15._
 Each stage lists its owners; work within a stage runs in parallel.
 
 1. **Now: long-lead and owner work.**
-   - T0039: Mac day, personal testing on iPhone and Android (dev and preview builds), store accounts. Apple Paid Apps agreement, banking and tax; Play organisation account once the D-U-N-S number arrives.
+   - T0039: done 2026-10-16 (Mac build host, personal testing, internal TestFlight). Still owner work: Apple Paid Apps agreement, banking and tax (T0046 item 1); D-U-N-S number, then the Apple organisation membership and the Play organisation account (KIM K20, K21).
    - T0043: owner visual checks; A9 email after a deploy.
-   - T0040: owner decisions, then the pages and controls (privacy, terms, support, deletion-request URL, Gemini permission step).
+   - T0040: done 2026-10-16; legal pages live on production. Remaining: the EU withdrawal button (T0041) and the auth audit-log purge (T0035). Counsel review is not a launch blocker (KIM K22).
    - The current homepage stays as is until stage 5; it only needs T0040's policy links in its footer for Google brand verification.
 2. **Production bring-up.** T0035 A1–A4 (new production Supabase project on Free, keep-alive, Google brand verification, provider callbacks, fresh D1, secrets, email hook) and T0037 (backups including auth, deletion intents, timed restore rehearsal). The owner account move can happen here for dogfooding, or later; it does not block testers.
 3. **Release candidate.**
