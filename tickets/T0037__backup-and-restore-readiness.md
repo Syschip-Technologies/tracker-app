@@ -19,8 +19,8 @@ _As of 2026-10-17._
 - **Verified evidence (2026-10-17):**
   - **Timed rehearsal:** export 32 s, new D1 2 s, remote restore 9 s; full parity.
   - **Slim toolchain:** install 23 s, export 37 s, 1.3 MB.
-  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key list/read/write only; all GitHub settings set. First end-to-end preview backup uploaded (163 KB, 45 s).
-- **Remaining:** owner decrypts one backup; workflows reach `main`, then enable; ledger replay drill once preview deletion is on; auth restore into local Supabase; sandbox billing reconcile.
+  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key list/read/write only; all GitHub settings set. First end-to-end preview backup (163 KB, 45 s) decrypted by the owner with the offline key.
+- **Remaining:** workflows reach `main`, then enable; ledger replay drill once preview deletion is on; auth restore into local Supabase; sandbox billing reconcile.
 
 ## User Summary
 
