@@ -614,6 +614,17 @@ export const expectedSchema = {
       PRIMARY KEY (environment, user_id)
     )`
   },
+  billing_sandbox_approvals: {
+    columns: ['environment', 'user_id', 'reason', 'note', 'approved_at'],
+    createSql: `CREATE TABLE billing_sandbox_approvals (
+      environment TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      reason TEXT NOT NULL CHECK (reason IN ('review', 'owner', 'beta')),
+      note TEXT,
+      approved_at TEXT NOT NULL,
+      PRIMARY KEY (environment, user_id)
+    )`
+  },
   billing_analytics_outbox: {
     columns: ['id', 'user_id', 'environment', 'event_name', 'dedupe_key', 'properties_json', 'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'delivered_at', 'diagnostic_code', 'occurred_at', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE billing_analytics_outbox (
@@ -1134,7 +1145,8 @@ const accountProducerInsertGuardTables = [
   'story_event_media_drafts', 'story_mutation_versions', 'story_commit_guards',
   'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen', 'home_resurfacing_suppressions',
   'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents',
-  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement', 'apple_sign_in_credentials'
+  'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement', 'apple_sign_in_credentials',
+  'billing_sandbox_approvals'
 ] as const;
 
 const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
@@ -1772,6 +1784,7 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS push_device_tokens',
   'DROP TABLE IF EXISTS media_upload_reservations',
   'DROP TABLE IF EXISTS media_storage_objects',
+  'DROP TABLE IF EXISTS billing_sandbox_approvals',
   'DROP TABLE IF EXISTS billing_analytics_outbox',
   'DROP TABLE IF EXISTS billing_acquisition_offers',
   'DROP TABLE IF EXISTS billing_webhook_inbox',

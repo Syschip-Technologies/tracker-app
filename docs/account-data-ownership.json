@@ -30,6 +30,7 @@
     "billing_webhook_inbox": "delete-provider-reference",
     "billing_acquisition_offers": "delete-derived",
     "billing_analytics_outbox": "delete-telemetry",
+    "billing_sandbox_approvals": "delete-operator-grant",
     "analytics_consent": "export-delete",
     "account_analytics_measurement": "delete-derived",
     "analytics_erasure_handoffs": "retain-restricted-provider-erasure",
@@ -63,6 +64,7 @@
   ],
   "nonDrizzleObjects": {
     "days_fts": "delete-derived-with-days",
+    "kv:account-deletion-ledger": "retain-ids-35-days-after-completion",
     "r2:user-media": "export-original-delete-all-roles",
     "r2:account-export-scratch": "delete-temporary",
     "r2:account-export-archives": "delete-temporary",

@@ -16,6 +16,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | [releasing.md](releasing.md) | Landing to main, deploying, or migrating preview/production databases |
 | [production-security-operations.md](production-security-operations.md) | Provider settings, secrets, enabling a gated feature, analytics erasure, incidents |
 | [account-data-operations.md](account-data-operations.md) | Enabling, operating or recovering export/deletion; D1 restore |
+| [backup-recovery.md](backup-recovery.md) | Enabling backups, restoring D1/Auth, or adding a store that holds user data |
 | [notification-retention-runbook.md](notification-retention-runbook.md) | Deploying or operating reminders and retention |
 | [mobile-capacitor.md](mobile-capacitor.md) | Native environment, Firebase/push setup, iOS/Android builds |
 | [web-billing-operations.md](web-billing-operations.md) | Enabling, operating or recovering Cashfree web subscriptions and the RevenueCat bridge |

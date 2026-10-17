@@ -37,10 +37,10 @@ function validatePublicAuth(source) {
 }
 
 export function mobileBuildEnvironment(source, config, revision) {
-  validatePublicAuth(source);
   const env = Object.fromEntries(Object.entries(source).filter(([key]) =>
     processKeys.includes(key) || publicKeys.includes(key) || key.startsWith('LC_')));
   const configured = Object.fromEntries(Object.entries(config.vars || {}).filter(([key]) => publicKeys.includes(key)));
+  validatePublicAuth({ ...env, ...configured });
   const origin = config.vars?.NUXT_PUBLIC_WEB_ORIGIN;
   const appEnv = config.vars?.NUXT_PUBLIC_APP_ENV;
   if (!['preview', 'production'].includes(appEnv) || new URL(origin).protocol !== 'https:') {

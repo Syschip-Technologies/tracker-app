@@ -17,6 +17,7 @@ ticket requirements are not evidence that the tooling or live settings satisfy t
 | Feature PR to dev | `pnpm -s gate --dev` plus the ticket's focused tests |
 | Build-sensitive feature | The preview Cloudflare build is the web build check (confirm the commit's result); add the affected native build |
 | Static production configuration | `pnpm release:config` |
+| Live secret names and served identity | `pnpm release:config --live <production\|preview>` |
 | Full automatic release checks | `pnpm release:check` |
 | Pending qualification record | `pnpm release:prepare` (optionally `android`, `ios`, or `android,ios`) |
 | Evidence matches candidate/base | `pnpm release:verify` |
@@ -34,12 +35,12 @@ identified in review, including tests not included in these critical suites.
 ## One-Time Setup
 
 1. Install/authenticate GitHub CLI: `gh auth login --hostname github.com --git-protocol ssh`.
-   Use the existing SSH Git transport. No GitHub agent plugin is required.
 2. Land these workflow files on dev and open a release PR so GitHub sees the check
    names. Configure main's protection using `release/main-protection.json`:
    `gh api --method PUT repos/rohitsathish/tracker-app/branches/main/protection --input release/main-protection.json`.
    This requires repository administration permission and a GitHub plan supporting
-   branch protection for this repository. Confirm the returned required checks,
+   branch protection for this repository (the current plan returns 403; deferred
+   to K24 in `tickets/README.md`). Confirm the returned required checks,
    strict/up-to-date setting and enforced administrator policy; do not assume a
    local JSON file protects the remote branch. Keep merge commits enabled for
    release PRs; do not squash/rebase them, because source ancestry is verified.
@@ -47,21 +48,17 @@ identified in review, including tests not included in these critical suites.
    Builds if configured: production branch `main`, preview branch `dev`, build
    commands `pnpm build:production` / `pnpm build:preview`, deploy commands
    `pnpm exec wrangler deploy --config wrangler.jsonc` / `wrangler.staging.jsonc`.
-   Use frozen pnpm installs. Do not add a competing GitHub deploy workflow.
-   If Git-connected deploys are disabled, the agent uses the manual deploy commands
-   after merging. Never run both for the same release.
+   Use frozen pnpm installs and no competing GitHub deploy workflow. If Git-connected
+   deploys are disabled, deploy manually after merging; never both for one release.
 4. Configure provider settings/secrets using
    [production-security-operations.md](./production-security-operations.md).
-   Public build-time settings must be present in the correct build environment;
-   server credentials belong in Worker secrets. Do not load local `.env` for a
-   release build. The wrappers use an empty dotenv file, reviewed Wrangler vars,
-   an environment allowlist and the committed revision for release identification.
-   Public inputs not owned by Wrangler vars (the Supabase URL/key and any
-   `NUXT_PUBLIC_*` set in the build settings; see `isBuildSuppliedInput` in
+   Server credentials belong in Worker secrets; release builds never load local `.env`
+   (empty dotenv, reviewed Wrangler vars, an environment allowlist, the committed
+   revision). Public inputs not in Wrangler vars (`isBuildSuppliedInput` in
    `scripts/lib/release.mjs`) are accepted only when `RELEASE_BUILD_ENVIRONMENT`
-   equals the build target (`production` or `preview`); set it per Workers Builds
-   environment.
-5. Before first public launch, finish the full security/privacy audit, a full-history
+   equals the build target; set it per Workers Builds environment.
+5. Bring up production once (T0035 A2/A4); see Production Bring-up below.
+6. Before first public launch, finish the full security/privacy audit, a full-history
    secret scan, preview journeys/capacity check, provider controls, and recovery
    rehearsal below. Store the baseline evidence privately and reference it in reviews.
 
@@ -79,30 +76,34 @@ identified in review, including tests not included in these critical suites.
 3. Install frozen dependencies and run `pnpm release:check`. Independent, isolated
    checks may run in parallel, but Nuxt generators/builds sharing `.nuxt` must not.
    No skip flags, broad audit ignores, or passing a failed test by deleting it.
-4. Deploy this candidate to preview and qualify the table below. Pause automatic
-   preview replacement if dev is moving; confirm the deployed version remains the
-   tested one. Preview values intentionally differ from production's rollout flags.
-   Test production-off behavior too; a successful preview with more features enabled
-   does not certify their production availability.
-5. On the final clean code commit run `pnpm release:prepare`. Fill
-   `release/qualification.json` with real reviewer/evidence/conclusions and remove
-   only resolved blockers. Record the preview Worker version and previous production
-   version, or an explicit first-deploy recovery reference. Add native target reviews
-   only when distributing those binaries. Commit this record without code changes.
-6. Run `pnpm release:verify`, push the release branch, and open a PR to main with
+4. Freeze the candidate: ask the owner to hold `dev` pushes (Workers Builds redeploys
+   preview on every push), then deploy the final code commit to preview
+   (`pnpm deploy:staging` from the release checkout, or let the frozen `dev`
+   build finish). Run `pnpm release:prepare`, then `pnpm release:attest-preview`: it
+   records the active preview version and fails unless the commit preview reports
+   serving has this candidate's source tree.
+5. Qualify the table below on that preview. Preview values intentionally differ from
+   production's rollout flags; test production-off behavior too. Then run
+   `pnpm release:attest-preview` again: a changed preview version blocks the release
+   until the candidate is requalified. Any code fix restarts from step 4.
+6. Fill `release/qualification.json` with real reviewer/evidence/conclusions, remove
+   only resolved blockers, and record the previous production version or an explicit
+   first-deploy recovery reference. Add native target reviews only when distributing
+   those binaries. Commit this record without code changes; `dev` pushes may resume.
+7. Run `pnpm release:verify`, push the release branch, and open a PR to main with
    `gh pr create --base main --head <release-branch> --title <title> --body-file <file>`.
    Summarize scope, migrations, reviewed risks, evidence and rollback. Wait for
    `gh pr checks <number> --watch`. The required CI checks rerun in a clean runner;
    that independent validation is intentional. Other checks need not be repeated.
-7. If code/configuration or main changes, update the candidate and regenerate the
+8. If code/configuration or main changes, update the candidate and regenerate the
    record after impacted requalification. Every tracked file except the record itself
    contributes to the source fingerprint. Evidence also binds the production base
    and expires after seven days. A review record is an agent attestation, not proof
    that a scanner or live test actually ran; reviewers must inspect its references.
-8. Confirm migrations, backup and deployment sequence, then merge with
+9. Confirm migrations, backup and deployment sequence, then merge with
    `gh pr merge <number> --merge --match-head-commit <verified-PR-head>`.
    Do not use `--admin`. Keep native/backend backward compatibility during rollout.
-9. Let the configured Cloudflare owner deploy, or use `pnpm deploy:prod` from clean
+10. Let the configured Cloudflare owner deploy, or use `pnpm deploy:prod` from clean
    main with full Git history. Confirm the deployed SHA/Worker ID, run the production
    smoke, observe 10-15 minutes including several cron executions, and record results.
    Stop rollout and use the reviewed recovery plan for new errors/data failures.
@@ -111,11 +112,11 @@ identified in review, including tests not included in these critical suites.
 
 | Review | Evidence required |
 | --- | --- |
-| Security | Full baseline or release-delta review; two-account ownership/auth/QR/private-media coverage; no blocking findings; audit and secret scan results; telemetry synthetic canaries when capture changes |
-| Preview | Exact Worker version/source; login, refresh/reopen, journal/habit write and reload, My Story, image upload/read/delete, second-account isolation, sign-out; changed error path; export/deletion/billing when enabled; supported native client compatibility |
-| Operations | Actual prod/preview binding/secret separation, Workers Paid, auth callbacks, private R2, alerts and sanitized Sentry, feature availability, migration state/order, backup/recovery evidence and rollback version |
-| Performance | Baseline measurement or referenced baseline plus a reason this delta does not affect it; query/job/media bounds and any relevant latency/bundle regression |
-| Android/iOS | Only for a binary release: signed/bundled candidate on a real device, intended HTTPS backend, cold start/reopen, auth return, permissions, capture/upload, offline interruption/recovery and account deletion; correct signing/version/store configuration |
+| Security | `pnpm release:check` (security umbrella, media and Cloudflare suites, dependency audit); a Codex Security diff review against `main` (the full standard workflow for the first public release); telemetry canaries only when capture changed |
+| Operations | `pnpm release:config` and `pnpm release:config --live` for both environments; a migration plan with a backup bookmark, schema applied before the Worker; rollback version |
+| Preview | On the attested preview: sign in and reopen; journal and habit write and reload; My Story; media upload, read and delete; second-account isolation; export and deletion where enabled; sign out; the changed failure path; production-off behavior |
+| Performance | k6 rerun only when queries, limits or jobs changed; otherwise reference the baseline below |
+| Android/iOS, billing | Only when their scope changed: signed candidate on a real device per T0046's checklist; billing per T0034 |
 
 First capacity baseline: synthetic preview accounts with multi-year journal/habit
 history and representative media metadata; 2 minutes of ordinary authenticated
@@ -135,6 +136,26 @@ For web, check login/Home on a representative mobile viewport and desktop, inclu
 one populated history; no blocking console/runtime errors or obvious long tasks,
 runaway requests, overflow or large asset regression. Record a lab baseline for LCP
 and layout shifts; investigate clear regressions without installing another vendor.
+
+## Production Bring-up
+
+Once, before the first release; record outcomes in T0035, never values.
+`release:config --live production` covers steps 2 and 4; the rest are manual.
+
+1. **Supabase** (new Free project): Site URL `https://allmydays.co`; preview's redirect allowlist with
+   the production origin (`/confirm`, `/update-password`, `allmydays://auth/callback`), each flow
+   verified before trimming; leaked-password and bot protection; email rate limit (K17); dashboard
+   MFA; auth email per [email-operations.md](./email-operations.md) with SPF/DKIM/DMARC passing.
+2. **Identity:** `SUPABASE_URL` in `wrangler.jsonc` vars, the publishable key as the
+   `SUPABASE_KEY` build variable, plus production's Sentry DSN, FCM and RevenueCat vars.
+3. **Providers:** the new `<ref>.supabase.co/auth/v1/callback` on the Google OAuth client and Apple
+   Services ID ([mobile-capacitor.md](./mobile-capacitor.md)); Google brand verification; the ref in
+   the `SUPABASE_PROJECT_REFS` GitHub secret.
+4. **Resources and secrets:** fresh D1 (location per T0035 A2), R2 and KV, then
+   `pnpm db:migrate production --apply --confirm-production`; every secret `--live` lists, newly
+   generated, with the service-role key from the same project. Keep old resources until launch is verified.
+5. **Checks:** a preview access token gets 401 from a production API; keep-alive and the D1 and auth
+   backups enabled ([backup-recovery.md](./backup-recovery.md)); Workers Paid; Workers Builds per One-Time Setup step 3; Sentry alerts reach an operator.
 
 ## Production Configuration and Recovery
 
@@ -165,9 +186,9 @@ never run it (or a reset) against preview or production. Use the explicit runner
 
 Ledger names are permanent: never reuse a recorded name. Preview's only orphan
 entry is `0027_story_record_revisions` (historical name of `0033`). Two files share
-each of the numbers `0045` and `0046` (dev and T0031 lines); order is by full filename.
-Production's first-launch database decision is tracked in tickets/README.md (Keep in mind). Rehearse any production plan on a
-preview-identical copy first, and apply schema before deploying the Worker that needs it.
+each of the numbers `0045` and `0046`; order is by full filename. The runner reads each
+environment's database from its Wrangler `DB` binding. Rehearse production plans on a
+preview-identical copy and apply schema before the Worker that needs it.
 
 Local `pnpm dev` slots read/write the shared preview database. Do not run
 migrations from slot branches against preview; migrate preview only from dev.
@@ -176,12 +197,9 @@ Follow [notification-retention-runbook.md](./notification-retention-runbook.md) 
 `0043`/`0044`, including drain/backup/destructive-change requirements, and
 [account-data-operations.md](./account-data-operations.md) for storage obligations.
 
-Record a D1 Time Travel bookmark before migration. First-launch recovery rehearsal
-uses synthetic preview data and a separate restore target, verifies representative
-rows and private object references, and measures time to restore service. Target
-service recovery within one hour; accepted journal data should be recoverable to
-the latest available pre-incident point. Document actual D1 retention/granularity
-and R2/object-deletion recovery limits before claiming a data-loss objective.
+Record a D1 Time Travel bookmark before migration. Recovery targets, the off-platform
+D1/auth backups, deletion replay and the restore sequence are in
+[backup-recovery.md](./backup-recovery.md); service recovery within one hour.
 Never treat Time Travel as an R2/auth/billing backup. Keep the old Worker version;
 use `wrangler rollback <version> --config wrangler.jsonc` only if schema and
 in-flight data remain compatible. Otherwise execute the reviewed roll-forward or
