@@ -11,7 +11,7 @@ Related: T0035 (launch qualification consumes this evidence), T0030 (account-dat
 ## Status
 
 _As of 2026-10-17._
-- **Outcome so far:** code complete, hardened after Astra review; D1 restore rehearsed on preview; preview deletion switch on (code). Remaining below.
+- **Outcome so far:** code complete, hardened after Astra review; D1 restore rehearsed on preview; preview deletion on. Remaining below.
   - **D1 backup:** one consistent export, proven by a local restore; `.github/workflows/d1-backup.yml` (dormant), slim toolchain `scripts/backup-tools`.
   - **Deletion ledger:** KV, recorded before any irreversible step, expires 35 days after completion; backed up with its values; `restore-ledger` re-puts it.
   - **Uploads:** compressed, encrypted with manifests inside, checked by MD5 in the bucket.
@@ -19,8 +19,8 @@ _As of 2026-10-17._
 - **Verified evidence (2026-10-17):**
   - **Timed rehearsal:** export 32 s, new D1 2 s, remote restore 9 s; full parity.
   - **Slim toolchain:** install 23 s, export 37 s, 1.3 MB.
-  - **B2 (us-east-005):** `allmydays-backups` with Object Lock (governance, 28 d) and lifecycle; CI key list/read/write only; GitHub vars and S3 secrets set; helper upload passed MD5 and lock.
-- **Remaining:** age key, healthchecks.io, Cloudflare token, auth role ([backup-recovery.md](../docs/backup-recovery.md) "Enabling"); ledger replay drill once preview deletion is on; auth restore into local Supabase; sandbox billing reconcile.
+  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key list/read/write only; all GitHub settings set. First end-to-end preview backup uploaded (163 KB, 45 s).
+- **Remaining:** owner decrypts one backup; workflows reach `main`, then enable; ledger replay drill once preview deletion is on; auth restore into local Supabase; sandbox billing reconcile.
 
 ## User Summary
 
