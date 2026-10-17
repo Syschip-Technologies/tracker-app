@@ -11,16 +11,16 @@ Related: T0035 (launch qualification consumes this evidence), T0030 (account-dat
 ## Status
 
 _As of 2026-10-17._
-- **Outcome so far:** code complete; owner setup and the rehearsal remain.
+- **Outcome so far:** code complete; D1 restore rehearsed on preview. Owner setup and the replay drill remain.
   - **D1 backup:** `scripts/d1-backup.mjs` exports table by table, as `wrangler d1 export` refuses `days_fts`. Every export is proven by a local restore. Scheduled by `.github/workflows/d1-backup.yml` (dormant).
   - **Deletion ledger:** recorded in KV before any irreversible step, expires 35 days after completion. Replay: `POST /api/internal/account-data/deletions/replay`.
   - **Docs:** `docs/backup-recovery.md`; the auth backup now uses the shared `BACKUP_*` settings.
 - **Decided (owner, 2026-10-17):** D1 RPO 24 h, service RTO 1 h, auth RPO 6 h; 30-day retention; one off-platform bucket with one offline age key; ledger in KV; no media recovery for the beta (K25); Supabase Free.
 - **Verified evidence (2026-10-17):**
-  - **Preview export:** 59 tables, 2,441 rows, ledger head `0056`, restored locally with schema parity (345 objects), FTS integrity, no FK violations and matching counts. Export deleted.
-  - **Classification:** KV empty everywhere; CACHE holds only `nuxt:icon` entries (58 production, 325 preview); no app code reads either, so both are disposable.
+  - **Timed rehearsal:** export 32 s; new D1 created 2 s; remote restore 9 s; 60 tables, 2,449 rows, 347 objects, head `0057`. Counts, FTS, FK and head all match. DB and export deleted.
+  - **Classification:** KV empty; CACHE holds only `nuxt:icon` entries; both disposable.
   - **Tests:** ledger gate, expiry and replay are covered in account-data tests.
-- **Remaining:** owner setup ([backup-recovery.md](../docs/backup-recovery.md) "Enabling"); timed preview rehearsal (approved; needs preview's `ACCOUNT_DATA_OPERATIONS_SECRET`); auth restore into a disposable project; sandbox billing reconcile.
+- **Remaining:** owner setup ([backup-recovery.md](../docs/backup-recovery.md) "Enabling"); ledger replay drill once preview deletion is on; auth restore into local Supabase; sandbox billing reconcile.
 
 ## User Summary
 
