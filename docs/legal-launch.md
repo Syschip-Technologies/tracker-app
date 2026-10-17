@@ -52,7 +52,7 @@ On-device storage also needs disclosure: essential sessions/preferences, consent
 ## Evidence kept (decided 2026-10-16)
 
 - **Terms acceptance:** the signup notice ("By creating an account, you agree to the Terms of Service and acknowledge the Privacy Policy") sits on the signup screen for every method. Evidence is the account's Supabase `created_at` plus the dated version history of the Terms in Git (`LEGAL_EFFECTIVE` in `app/utils/legal.ts`); no extra per-user record. A material Terms change is notified by email before it takes effect.
-- **AI permission (Apple 5.1.2(i)):** one line above Create draft says what you share goes to "a third-party AI service", is not used to train AI or for ads, and that name and email are not sent (the request carries only the prompt, birth date, category names and the source; no account identifiers). Owner wording, 2026-10-17; no provider naming in app UI. Shown on iOS and web, not Android (Play requires prominent disclosure only for data use users would not expect).
+- **AI permission (Apple 5.1.2(i)):** one line above Create draft says what you share goes to "a third-party AI service", is not used to train AI or for ads, and that name and email are not sent (the request carries only the prompt, birth date, category names and the source; no account identifiers). Owner wording, 2026-10-17; no provider naming in app UI. Shown on iOS only: Play requires prominent disclosure only for data use users would not expect, and on the web the policies carry it (owner, 2026-10-17; EU point-of-use consent is under K22).
 
 ## Retention evidence (2026-10-16)
 

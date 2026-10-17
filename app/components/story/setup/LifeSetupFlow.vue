@@ -195,9 +195,9 @@ const canContinueFromShare = computed(() => birthDateValid.value
   && !props.conflict
   && !birthDateSaving.value
   && (canReuseReview.value || sourceReady.value));
-// Apple 5.1.2(i) asks for in-app disclosure before data goes to third-party AI; Google Play has no such rule for an
-// expected AI feature, so Android leaves it out (owner, 2026-10-17). Web keeps it. 'unknown' on the server and web.
-const showAiNotice = getCapacitorNativePlatform() !== 'android'
+// Apple 5.1.2(i) asks for in-app disclosure before data goes to third-party AI; web and Android have no such rule, so
+// only iOS shows it (owner, 2026-10-17).
+const showAiNotice = getCapacitorNativePlatform() === 'ios'
 const shareActionLabel = computed(() => {
   if (!reviewedSource.value) return 'Create draft';
   return sourceChangedSinceReview.value ? 'Update review' : 'Review';
