@@ -2992,7 +2992,8 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     'app/pages/privacy/choices.vue',
     'app/pages/subprocessors.vue',
     'app/pages/terms.vue',
-    'app/components/legal/LegalDocument.vue'
+    'app/pages/privacy/index.vue',
+    'app/pages/subprocessors.vue'
   ]) {
     const filename = resolve(process.cwd(), relative)
     const parsed = parseVueSfc(readFileSync(filename, 'utf8'), { filename })

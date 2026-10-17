@@ -1,12 +1,12 @@
 name: Supabase auth backup
 
-# Supabase Free has no managed backups (T0037). Every 3 hours, so one missed run still meets the
-# 6-hour auth RPO. GitHub can delay or drop scheduled runs, so staleness is detected outside GitHub:
+# Supabase Free has no managed backups (T0037). Twice daily: losing the Supabase project is rare, and
+# Actions minutes stay well inside the free plan. GitHub can delay or drop scheduled runs, so staleness is detected outside GitHub:
 # AUTH_BACKUP_HEARTBEAT_URL is pinged after each verified upload and its monitor alerts when pings stop.
 # Dormant until the repository variable SUPABASE_AUTH_BACKUP is set to "enabled".
 on:
   schedule:
-    - cron: '41 */3 * * *'
+    - cron: '41 3,15 * * *'
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          sparse-checkout: scripts/supabase-auth-backup.sh
+          sparse-checkout: |
+            /scripts/supabase-auth-backup.sh
+            /scripts/lib/backup-upload.sh
+          sparse-checkout-cone-mode: false
       - name: Install the Postgres client matching the server, and age
         run: |
           sudo apt-get update -qq

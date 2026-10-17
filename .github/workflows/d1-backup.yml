@@ -1,13 +1,14 @@
 name: D1 backup
 
-# Off-platform logical backup of production D1 plus its KV deletion ledger (T0037). Every 12 hours,
-# so one missed run still meets the 24-hour RPO. GitHub can delay or drop scheduled runs, so
+# Off-platform logical backup of production D1 plus its KV deletion ledger (T0037). Daily: Time Travel
+# covers in-place recovery for 30 days, so this copy only matters if Cloudflare itself is lost, and
+# Actions minutes stay well inside the free plan. GitHub can delay or drop scheduled runs, so
 # staleness is detected outside GitHub: D1_BACKUP_HEARTBEAT_URL is pinged after each verified
 # upload and its monitor alerts when pings stop. Shares the bucket and age key with the auth backup.
 # Dormant until the repository variable D1_BACKUP is set to "enabled".
 on:
   schedule:
-    - cron: '23 */12 * * *'
+    - cron: '23 3 * * *'
   workflow_dispatch:
     inputs:
       environment:
@@ -27,7 +28,7 @@ jobs:
   backup:
     if: vars.D1_BACKUP == 'enabled'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -35,10 +36,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.21'
-      - name: Install frozen dependencies (pinned Wrangler) and age
+      # The pinned backup toolchain (Wrangler, TypeScript) instead of the app's full dependency tree.
+      - name: Install the locked backup toolchain and age
         run: |
-          npm install --global pnpm@10.12.1 --ignore-scripts
-          pnpm install --frozen-lockfile --ignore-scripts
+          npm ci --prefix scripts/backup-tools --ignore-scripts --no-audit --no-fund
+          ln -s scripts/backup-tools/node_modules node_modules
           sudo apt-get update -qq && sudo apt-get install -y -qq age
       - name: Export, verify by local restore, encrypt, upload and verify
         run: scripts/d1-backup.sh
