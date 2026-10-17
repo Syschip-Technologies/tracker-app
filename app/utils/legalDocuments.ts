@@ -1,5 +1,4 @@
-/** Public legal pages: one owner for their paths, labels and the support contact (footer, signup, settings, pages). */
-export const SUPPORT_EMAIL = 'support@allmydays.co'
+/** Public legal pages: one owner for their paths and labels (footer, settings). Operator identity lives in `legal.ts`. */
 
 export const LEGAL_DOCUMENTS = [
   { id: 'privacy', label: 'Privacy Policy', to: '/privacy' },

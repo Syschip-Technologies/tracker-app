@@ -1,63 +1,51 @@
-<!--
-  Public request route (also the Google Play account-deletion URL): must work signed out and without the app.
-  Actions reuse the authenticated controls (/app/settings/data deep link, Settings → Privacy); the email fallback never deletes on an unverified claim.
-  Internal note (T0040): support mailbox delivery/ownership and a named request owner are not yet verified.
--->
 <script setup lang="ts">
-import { SUPPORT_EMAIL } from '~/utils/legalDocuments'
-
 definePageMeta({ layout: 'landing', ssr: true })
-useSeoMeta({ title: 'Privacy choices · All My Days', description: 'Turn analytics on or off, export your data, delete your account or contact us about your privacy.' })
-const mailto = `mailto:${SUPPORT_EMAIL}`
-const deletionMailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Account deletion request')}`
-const exportData = '/app/settings/data'
-const deleteAccount = '/app/settings/data?view=delete'
+useSeoMeta({ title: 'Your privacy choices · All My Days' })
 </script>
 
 <template>
-  <LegalDocument current="choices" title="Privacy choices" effective="15 October 2026" version="1.0">
-    <section id="overview">
-      <p>Use this page to control optional analytics, get a copy of your data, delete your account, or make another privacy request. Most choices take effect straight away in the app. If you can't sign in, email us and we will help.</p>
-    </section>
+  <section class="py-8 lg:py-12">
+    <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+      <h1 class="font-display text-2xl font-semibold tracking-tight mb-4">Your privacy choices</h1>
+      <UCard>
+        <div class="space-y-4 text-sm leading-relaxed text-muted">
+          <p>Everything below works from the app or from <NuxtLink to="/app" class="underline underline-offset-2">allmydays.co</NuxtLink> in a browser; you do not need to install anything. If you cannot sign in, email {{ LEGAL_COMPANY.email }}. The <NuxtLink to="/privacy" class="underline underline-offset-2">Privacy Policy</NuxtLink> has the details.</p>
 
-    <section id="analytics">
-      <h2>Optional usage analytics</h2>
-      <p>Analytics is off unless you chose Accept. To change it, sign in and open <strong>Settings → Privacy → Optional usage analytics</strong> on the web or in the app. Turning it off stops new collection straight away. <NuxtLink to="/privacy#analytics">What analytics includes</NuxtLink>.</p>
-      <div class="flex flex-wrap gap-2">
-        <UButton to="/app" color="neutral" variant="outline">Open All My Days</UButton>
+          <section id="export" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Get a copy of your data</h2>
+            <p>In the app, open Settings → Account → Export data. On the web, sign in and open <NuxtLink to="/app/settings/data" class="underline underline-offset-2">Your data and account</NuxtLink>. You get a ZIP with your journal, habits, My Story, settings, reminders and original media. The download stays available for seven days.</p>
+          </section>
+
+          <section id="delete-account" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Delete your account</h2>
+            <p>In the app, open Settings → Account → Delete account. On the web, sign in and open <NuxtLink to="/app/settings/data" class="underline underline-offset-2">Your data and account</NuxtLink>. You confirm with a code sent to your email, or by signing in again with Apple or Google. Access ends straight away, and your content, media, exports and sign-in are then deleted. Payment records the law requires us to keep, and provider copies on their own schedules, are removed later as the Privacy Policy explains.</p>
+            <p>If you subscribe through the App Store or Google Play, cancel the subscription in the store first; deleting your account does not cancel it. A web subscription stops renewing when you delete your account.</p>
+            <p><strong class="text-highlighted">Cannot sign in?</strong> Email {{ LEGAL_COMPANY.email }}, ideally from your account's email address, and tell us what you need. We confirm the request comes from the account owner before deleting anything, and can verify you another way if you no longer have that inbox. We respond without undue delay and normally within one month.</p>
+          </section>
+
+          <section id="analytics" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Optional usage analytics</h2>
+            <p>Off unless you choose Accept. Change it any time in Settings → Privacy. Turning it off stops new collection on that device straight away and, once saved, for your account.</p>
+          </section>
+
+          <section id="life-setup" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">AI drafts in Life Setup</h2>
+            <p>Nothing is sent for an AI draft unless you choose Create draft. You can skip Life Setup and add memories yourself in My Story. Discarded drafts are deleted, and unfinished drafts expire seven days after creation.</p>
+          </section>
+
+          <section id="notifications" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Notifications and email</h2>
+            <p>Turn reminders off in Settings → Notifications, or turn off notifications for All My Days in your phone's settings. We send only account, security, billing, support and important service or legal emails, never marketing.</p>
+          </section>
+
+          <section id="other-requests" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Corrections and other requests</h2>
+            <p>You can edit your content and name in the app. For anything else, such as access to the personal data we hold about you, an objection, or a complaint, email {{ LEGAL_COMPANY.email }}. We acknowledge complaints within 48 hours and redress them within one month of receipt. Grievance officer: {{ LEGAL_COMPANY.grievanceOfficer }}.</p>
+          </section>
+        </div>
+      </UCard>
       </div>
-    </section>
-
-    <section id="export">
-      <h2>Export your data</h2>
-      <p>Download a ZIP of your journal, habits, My Story, settings, reminders and original media. Sign in, then choose <strong>Export data</strong> (also in Settings → Account). The file is ready to download for seven days.</p>
-      <div class="flex flex-wrap gap-2">
-        <UButton :to="exportData" color="primary" variant="soft">Export data</UButton>
-      </div>
-    </section>
-
-    <section id="delete">
-      <h2>Delete your account</h2>
-      <p>Sign in, then choose <strong>Delete account</strong> (also in Settings → Account) and confirm. This works on the web without installing the app. Access ends immediately, and we delete your journal, habits, My Story, media, exports, reminders and sign-in access. You may want to export your data first.</p>
-      <ul>
-        <li>Deleting your account does not cancel an App Store or Google Play subscription. Cancel it in your store account settings.</li>
-        <li>Deletion ends any Pro access without an automatic refund. See the refund section of the <NuxtLink to="/terms#refunds">Terms of Service</NuxtLink>.</li>
-        <li>Some records are kept after deletion where the law requires, such as billing and tax records, and copies held by our providers are removed on their schedules. <NuxtLink to="/privacy#account-data">Details</NuxtLink>.</li>
-      </ul>
-      <div class="flex flex-wrap gap-2">
-        <UButton :to="deleteAccount" color="error" variant="soft">Delete account</UButton>
-      </div>
-    </section>
-
-    <section id="no-access">
-      <h2>If you can't sign in</h2>
-      <p>First try resetting your password or signing in with the method you used before (email, Apple or Google). If you still can't get in, email <a :href="deletionMailto">{{ SUPPORT_EMAIL }}</a> from the email address on your account and tell us what you need: access, export or deletion.</p>
-      <p>To protect your archive, we verify that the request comes from the account holder before acting on it, usually by confirming through the email address on the account. We will never delete or release an account based on an unverified email alone, and we will never ask for your password or the contents of your journal.</p>
-    </section>
-
-    <section id="other-requests">
-      <h2>Other requests</h2>
-      <p>To access or correct information, object to or restrict processing, withdraw consent, nominate someone to act for you, or raise a complaint, email <a :href="mailto">{{ SUPPORT_EMAIL }}</a>. We respond within the time required by applicable law. You can also complain to your local data protection authority.</p>
-    </section>
-  </LegalDocument>
+    </div>
+  </section>
 </template>

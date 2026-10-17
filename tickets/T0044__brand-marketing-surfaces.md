@@ -14,7 +14,7 @@ _As of 2026-10-14._
   - assets in `design/brand/final/` and `design/brand/export/`.
 - **Timing (owner, 2026-10-14):** stage 5 of T0045, after the production beta; the landing page will use real screenshots of the post-beta app. Social work moved to T0048 (not in v1).
 - **Depends on other work:**
-  - Store listings need T0039's store accounts and listing setup.
+  - Store listings need the store accounts and listing setup (T0046; Play waits on the D-U-N-S number, KIM K21).
   - Checkout branding needs Cashfree dashboard access (human).
 - **Decisions needed:** final landing hero and description copy (draft in A1, owner approves). Store screenshot set and framing (A3).
 
@@ -34,7 +34,7 @@ _As of 2026-10-14._
   - Cashfree hosted checkout branding;
 - **Out:**
   - in-app brand surfaces, email, native icons and splash ([T0043](archive/T0043__logo-redesign-and-brand-integration.md));
-  - store signing, builds and submission (T0039);
+  - store signing, builds and submission (T0046);
   - pricing and plan copy;
   - legal pages (T0040).
 
@@ -55,7 +55,7 @@ _As of 2026-10-14._
   - Lead acquisition copy with daily keeping plus My Story.
   - Don't promise that entries automatically become the timeline; they don't.
   - Keep AI (Life Setup) out of the brand promise.
-- Prerequisite: T0039 store listing access (owner: human) for A3/A4. A1 and A2 can proceed meanwhile.
+- Prerequisite: store listing access (T0046, KIM K21; owner: human) for A3/A4. A1 and A2 can proceed meanwhile.
 - Prerequisite: Cashfree dashboard access (owner: human) for A5.
 
 ### Owners and contracts
@@ -78,7 +78,7 @@ _As of 2026-10-14._
 - [ ] A3: **App Store listing.**
   - Icon `app-icon-1024.png`;
   - subtitle and description;
-  - screenshots in a branded frame generated from `gen_kit.py`, at the sizes T0039 confirms.
+  - screenshots in a branded frame generated from `gen_kit.py`, at the sizes the store listings require (T0046).
 - [ ] A4: **Play listing.** Icon `store-icon-512.png`, feature graphic `play-feature.png`, short and full description, and screenshots.
 - [ ] A5: **Cashfree hosted checkout** shows the logo, brand colour, display name and statement descriptor. K12 is resolved in `tickets/README.md`.
 
@@ -95,5 +95,5 @@ _As of 2026-10-14._
 ### Development plan
 
 1. A1–A2: landing copy draft → owner approval → implementation → visual check.
-2. A3–A4: once T0039 listing access exists.
+2. A3–A4: once store listing access exists (T0046).
 3. A5: with the owner in the Cashfree dashboard.

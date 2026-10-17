@@ -707,15 +707,37 @@ mobile_ios_live() {
   timeout 60 "$ts" serve --bg --yes --https=443 "http://localhost:$port" >/dev/null \
     || die "tailscale serve failed. Enable MagicDNS and HTTPS certificates in the Tailscale admin console (DNS page), then retry."
   echo "iPhone dev build URL: $phone_base_url -> $slot ($base_url)"
-  echo "Only when (re)installing the live app on the Mac: pnpm mobile:sync:preview ios && pnpm mobile:dev-shell:ios $phone_base_url"
+  IOS_PHONE_BASE_URL="$phone_base_url"
+}
+
+# Mac build host (T0039): builds on the Mac over SSH and installs on the paired iPhone (scripts/mac-ios-build.sh).
+# live = dev shell loading this slot's dev server through Tailscale; bundled = the preview app as TestFlight ships it.
+MAC_BUILD_HOST="${MAC_BUILD_HOST:-sanju@sanjits-macbook-air}"
+MAC_IPHONE_ID="${MAC_IPHONE_ID:-00008101-000A1D4A2EE9001E}"
+
+mobile_ios_device() {
+  local wt_path="$1" kind="$2" server_url="${3:-}" inputs password
+  inputs="$REPO_ROOT/.env.local"
+  password="$(grep '^MAC_SIGNING_KEYCHAIN_PASSWORD=' "$inputs" 2>/dev/null | cut -d= -f2- | tr -d '"')"
+  [[ -n "$password" ]] || die "MAC_SIGNING_KEYCHAIN_PASSWORD is missing from $inputs."
+  echo "Pushing $(git -C "$wt_path" rev-parse --short HEAD) to the Mac..."
+  git -C "$wt_path" push -q -f "$MAC_BUILD_HOST:rohit/allmydays.git" HEAD:refs/heads/agent-build
+  # Gitignored build inputs: public Supabase URL/key and team ID, the preview env file, the Firebase plist.
+  grep -E '^(SUPABASE_URL|SUPABASE_KEY|APPLE_TEAM_ID)=' "$inputs" \
+    | ssh -o BatchMode=yes "$MAC_BUILD_HOST" 'umask 077; mkdir -p ~/rohit/amd-build-inputs; cat > ~/rohit/amd-build-inputs/.env.local'
+  scp -q "$REPO_ROOT/.env.mobile.preview" "$REPO_ROOT/ios/App/App/GoogleService-Info.plist" "$REPO_ROOT/scripts/mac-ios-build.sh" \
+    "$MAC_BUILD_HOST:rohit/amd-build-inputs/"
+  echo "Building the $kind iPhone app on the Mac (a few minutes)..."
+  printf '%s' "$password" | timeout 2400 ssh -o BatchMode=yes "$MAC_BUILD_HOST" \
+    "bash ~/rohit/amd-build-inputs/mac-ios-build.sh $kind $MAC_IPHONE_ID '$server_url'"
 }
 
 agent_cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-watch|android-bundled|ios-live|status] [api-origin]"
-  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-watch" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-watch, android-bundled, ios-live, status)"
+  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-watch|android-bundled|ios-live|ios-device|ios-bundled|status] [api-origin]"
+  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-watch" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "ios-device" || "$mode" == "ios-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-watch, android-bundled, ios-live, ios-device, ios-bundled, status)"
   [[ "$slot" == "root" || " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile target. Use: root or ${SLOTS[*]}"
 
   # root uses the repo checkout on port 3000 (same as ./agent dev root); slots use their clone and port.
@@ -723,11 +745,11 @@ agent_cmd_mobile() {
   if [[ "$slot" == "root" ]]; then
     wt_path="$REPO_ROOT"
     port="3000"
-    [[ "$mode" == "android-live" || "$mode" == "android-bundled" || "$mode" == "ios-live" ]] && need pnpm
+    [[ "$mode" == "android-live" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "ios-device" ]] && need pnpm
   else
     wt_path="$SLOT_BASE/$slot"
     [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
-    if [[ "$mode" == "android-live" || "$mode" == "android-bundled" || "$mode" == "ios-live" ]]; then
+    if [[ "$mode" == "android-live" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "ios-device" ]]; then
       need pnpm
       ensure_slot_env_files "$wt_path"
     fi
@@ -757,6 +779,18 @@ agent_cmd_mobile() {
 
   if [[ "$mode" == "ios-live" ]]; then
     mobile_ios_live "$slot" "$wt_path" "$port" "$base_url" "$dev_log_file"
+    echo "Only when (re)installing the live app: ./agent mobile $slot ios-device"
+    return 0
+  fi
+
+  if [[ "$mode" == "ios-device" ]]; then
+    mobile_ios_live "$slot" "$wt_path" "$port" "$base_url" "$dev_log_file"
+    mobile_ios_device "$wt_path" live "$IOS_PHONE_BASE_URL"
+    return 0
+  fi
+
+  if [[ "$mode" == "ios-bundled" ]]; then
+    mobile_ios_device "$wt_path" bundled
     return 0
   fi
 

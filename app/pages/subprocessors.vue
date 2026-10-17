@@ -1,73 +1,104 @@
-<!--
-  Internal drafting notes (T0040): processing locations, DPAs/transfer mechanisms and each provider's configured retention are not yet verified,
-  so no regions or retention periods are published here. Add a provider only when it is enabled in production; a package dependency alone is not proof of collection.
--->
 <script setup lang="ts">
-import { SUPPORT_EMAIL } from '~/utils/legalDocuments'
-
 definePageMeta({ layout: 'landing', ssr: true })
-useSeoMeta({ title: 'Service providers · All My Days', description: 'The companies that help run All My Days, what they do and what information they receive.' })
-const mailto = `mailto:${SUPPORT_EMAIL}`
+useSeoMeta({ title: 'Service providers · All My Days' })
 
-type Provider = { name: string; purpose: string; data: string; role: string; policy: string }
-
-const processors: Provider[] = [
-  { name: 'Cloudflare', purpose: 'Hosting, database, private media storage, content delivery, security and service email delivery.', data: 'All account and content data stored in the app, uploaded media, exports, email addresses for service emails, and network information such as IP addresses.', role: 'Service provider (processor)', policy: 'https://www.cloudflare.com/privacypolicy/' },
-  { name: 'Supabase', purpose: 'Sign-in, passwords, sessions and account authentication.', data: 'Email address, sign-in identifiers, hashed password, session and security logs.', role: 'Service provider (processor)', policy: 'https://supabase.com/privacy' },
-  { name: 'Google Gemini API', purpose: 'Creating Life Setup drafts, only after you agree in the app.', data: 'The text or recording you share for Life Setup, your birth date and your enabled Story category labels.', role: 'Service provider; Google may retain data for safety and legal purposes under its terms', policy: 'https://ai.google.dev/gemini-api/terms' },
-  { name: 'RevenueCat', purpose: 'Managing subscriptions and Pro access across the web, iOS and Android.', data: 'Opaque account identifier, plan, purchase and renewal events, store and payment provider identifiers.', role: 'Service provider (processor)', policy: 'https://www.revenuecat.com/privacy/' },
-  { name: 'PostHog', purpose: 'Optional usage analytics, only if you choose Accept.', data: 'Content-free product events with an opaque identifier, platform and bounded counts.', role: 'Service provider (processor)', policy: 'https://posthog.com/privacy' },
-  { name: 'Sentry', purpose: 'Error reporting and diagnostics.', data: 'Sanitized error reports with error types, route templates, source locations and an opaque account identifier.', role: 'Service provider (processor)', policy: 'https://sentry.io/privacy/' },
-  { name: 'Firebase Cloud Messaging (Google)', purpose: 'Delivering the push notifications you turn on.', data: 'Device push token and the notification being delivered.', role: 'Service provider (processor)', policy: 'https://firebase.google.com/support/privacy' },
-  { name: 'Purelymail', purpose: 'Our support mailbox.', data: 'Messages you send us, your email address and our replies.', role: 'Service provider (processor)', policy: 'https://purelymail.com/privacy' }
-]
-
-const controllers: Provider[] = [
-  { name: 'Apple', purpose: 'App Store purchases and refunds, Sign in with Apple, and push notification delivery on iPhone.', data: 'Purchase and subscription records, Apple sign-in identifier and email (or relay email), device push token.', role: 'Independent controller for its own services', policy: 'https://www.apple.com/legal/privacy/' },
-  { name: 'Google Play', purpose: 'Google Play purchases and refunds on Android.', data: 'Purchase and subscription records.', role: 'Independent controller for its own services', policy: 'https://policies.google.com/privacy' },
-  { name: 'Google (Sign in with Google)', purpose: 'Signing in with your Google account, if you choose it.', data: 'Google account identifier, name and email address.', role: 'Independent controller for its own services', policy: 'https://policies.google.com/privacy' },
-  { name: 'Cashfree Payments', purpose: 'Web subscription payments, renewals and refunds.', data: 'Payment details you enter at checkout, billing country and State, phone number if provided, email address, and transaction records.', role: 'Payment provider; independent controller for payment and regulatory records', policy: 'https://www.cashfree.com/privacy-policy/' }
-]
+// Keep in step with the Privacy Policy and docs/legal-launch.md; add a provider here before it receives personal data.
+const providers = [
+  {
+    name: 'Cloudflare',
+    purpose: 'Hosting, database, file storage and sending app emails.',
+    data: 'All account data and content, including media; email addresses for account, security and billing emails.',
+    location: 'Global network; the database and file storage are in the Asia-Pacific region.',
+    link: 'https://www.cloudflare.com/privacypolicy/'
+  },
+  {
+    name: 'Supabase',
+    purpose: 'Sign-in and account sessions.',
+    data: 'Email address, name, sign-in method, password hash and session details.',
+    location: 'Amazon Web Services, in the region of our Supabase project.',
+    link: 'https://supabase.com/privacy'
+  },
+  {
+    name: 'Google Gemini API',
+    purpose: 'AI suggestions in Life Setup, only when you choose Create draft.',
+    data: 'The text or recording you share, your birth date and your Story category names.',
+    location: 'United States and other Google locations.',
+    link: 'https://ai.google.dev/gemini-api/terms'
+  },
+  {
+    name: 'Google Firebase Cloud Messaging and Apple Push Notification service',
+    purpose: 'Delivering reminders to your devices.',
+    data: 'Device push tokens, notification text (which can include habit names) and delivery details such as dates and record identifiers. Photo reminders also include a short-lived link to a preview.',
+    location: 'United States and other locations.',
+    link: 'https://firebase.google.com/support/privacy'
+  },
+  {
+    name: 'RevenueCat',
+    purpose: 'Keeping your plan the same across web, iOS and Android.',
+    data: 'A random account identifier, purchase identifiers and subscription status.',
+    location: 'United States.',
+    link: 'https://www.revenuecat.com/privacy'
+  },
+  {
+    name: 'Apple App Store and Google Play',
+    purpose: 'In-app purchases. They act on their own account under their own privacy policies.',
+    data: 'Purchase and payment details, which they collect directly.',
+    location: 'Their own locations.',
+    link: 'https://www.apple.com/legal/privacy/'
+  },
+  {
+    name: 'Cashfree Payments',
+    purpose: 'Web payments. Cashfree also acts on its own account under Indian payment rules.',
+    data: 'We send your email address, mobile number and subscription instructions. Cashfree collects payment credentials through its own checkout and returns payment and subscription information to us.',
+    location: 'India.',
+    link: 'https://www.cashfree.com/privacy-policy/'
+  },
+  {
+    name: 'Sentry',
+    purpose: 'Error reports so we can fix problems.',
+    data: 'Sanitized error details and a random account identifier; no content.',
+    location: 'United States.',
+    link: 'https://sentry.io/privacy/'
+  },
+  {
+    name: 'PostHog',
+    purpose: 'Optional usage analytics, only if you choose Accept.',
+    data: 'Content-free product events and a random account or browser identifier.',
+    location: 'United States.',
+    link: 'https://posthog.com/privacy'
+  },
+  {
+    name: 'Purelymail',
+    purpose: 'Our support mailbox.',
+    data: 'Emails you send to support and our replies.',
+    location: 'United States.',
+    link: 'https://purelymail.com/privacypolicy'
+  },
+  {
+    name: 'Google and Apple sign-in',
+    purpose: 'Signing in with your Google or Apple account, if you choose to.',
+    data: 'Your name and email address (or Apple\'s private relay address), shared with us by Google or Apple.',
+    location: 'Their own locations.',
+    link: 'https://policies.google.com/privacy'
+  }
+] as const
 </script>
 
 <template>
-  <LegalDocument current="providers" title="Service providers" effective="15 October 2026" version="1.0">
-    <section id="overview">
-      <p>These companies help us run All My Days. Service providers process information on our behalf and only for the purposes listed. Payment, app store and sign-in providers also act under their own terms and privacy policies when you use their services. We do not sell personal information to any of them. Read the <NuxtLink to="/privacy">Privacy Policy</NuxtLink> for the full picture.</p>
-    </section>
-
-    <section id="processors">
-      <h2>Providers that process data for us</h2>
-      <dl class="divide-y divide-default/60">
-        <div v-for="provider in processors" :key="provider.name" class="space-y-1 py-3 first:pt-0">
-          <dt class="font-semibold text-highlighted">{{ provider.name }}</dt>
-          <dd>{{ provider.purpose }}</dd>
-          <dd><strong>Data:</strong> {{ provider.data }}</dd>
-          <dd><strong>Role:</strong> {{ provider.role }} · <a :href="provider.policy" target="_blank" rel="noopener">Privacy information</a></dd>
+  <section class="py-8 lg:py-12">
+    <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+      <h1 class="font-display text-2xl font-semibold tracking-tight mb-4">Service providers</h1>
+      <UCard>
+        <div class="space-y-4 text-sm leading-relaxed text-muted">
+          <p>These companies help us run All My Days. Each receives only what it needs for the purpose shown. See the <NuxtLink to="/privacy" class="underline underline-offset-2">Privacy Policy</NuxtLink> for how we protect your data. Updated {{ LEGAL_EFFECTIVE.privacy }}.</p>
+          <section v-for="provider in providers" :key="provider.name" class="space-y-1">
+            <h2 class="font-display text-lg font-semibold text-highlighted">{{ provider.name }}</h2>
+            <p>{{ provider.purpose }} Receives: {{ provider.data }} Where: {{ provider.location }} <a :href="provider.link" target="_blank" rel="noopener" class="underline underline-offset-2">Privacy details</a></p>
+          </section>
         </div>
-      </dl>
-    </section>
-
-    <section id="independent">
-      <h2>Payment, store and sign-in providers</h2>
-      <dl class="divide-y divide-default/60">
-        <div v-for="provider in controllers" :key="provider.name" class="space-y-1 py-3 first:pt-0">
-          <dt class="font-semibold text-highlighted">{{ provider.name }}</dt>
-          <dd>{{ provider.purpose }}</dd>
-          <dd><strong>Data:</strong> {{ provider.data }}</dd>
-          <dd><strong>Role:</strong> {{ provider.role }} · <a :href="provider.policy" target="_blank" rel="noopener">Privacy information</a></dd>
-        </div>
-      </dl>
-    </section>
-
-    <section id="locations">
-      <h2>Where data is processed</h2>
-      <p>These providers operate in several countries, so information may be processed outside the country where you live. See <NuxtLink to="/privacy#transfers">International processing</NuxtLink>.</p>
-    </section>
-
-    <section id="updates">
-      <h2>Changes</h2>
-      <p>We update this page when we add or change a provider. Questions: <a :href="mailto">{{ SUPPORT_EMAIL }}</a>.</p>
-    </section>
-  </LegalDocument>
+      </UCard>
+      </div>
+    </div>
+  </section>
 </template>

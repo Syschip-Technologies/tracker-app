@@ -1,161 +1,120 @@
-<!--
-  Internal drafting notes (T0040, not shown to visitors). Before production, counsel review and owner verification of:
-  - Registered company name spelling and CIN; whether website identity/address disclosure is legally required (no postal address is published by owner decision).
-  - Provider processing regions and transfer safeguards/DPAs (Cloudflare, Supabase region, PostHog host, Sentry region, Gemini).
-  - Actual provider retention (Supabase auth/backup logs, D1/R2 recovery windows, Sentry/PostHog event retention, RevenueCat/Cashfree/store records, mailbox).
-  - Gemini paid-project status, optional logging/data sharing off; only then add the paid-service no-training statement.
-  - Lawful bases for sensitive journal content (GDPR Art. 9, DPDP), EU/UK representative need, grievance-officer requirements.
-  Anchors #analytics, #essential-services, #life-setup and #account-data are link targets; keep them.
--->
 <script setup lang="ts">
-import { SUPPORT_EMAIL } from '~/utils/legalDocuments'
-
 definePageMeta({ layout: 'landing', ssr: true })
-useSeoMeta({ title: 'Privacy Policy · All My Days', description: 'How All My Days collects, uses, shares and protects your information.' })
-const mailto = `mailto:${SUPPORT_EMAIL}`
+useSeoMeta({ title: 'Privacy Policy · All My Days' })
 </script>
 
 <template>
-  <LegalDocument current="privacy" title="Privacy Policy" effective="15 October 2026" version="1.0">
-    <section id="who-we-are">
-      <h2>Who we are</h2>
-      <p>All My Days is a private archive for journaling, habits and your life story, available on the web, Android and iOS. It is operated by Syschip Technologie Private Limited, a company in Karnataka, India ("we", "us"). This policy explains what information we handle, why, who helps us, and the choices you have. It applies to all versions of the app and to allmydays.co.</p>
-      <p>Questions or requests: <a :href="mailto">{{ SUPPORT_EMAIL }}</a>.</p>
-    </section>
+  <section class="py-8 lg:py-12">
+    <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+      <h1 class="font-display text-2xl font-semibold tracking-tight mb-4">Privacy Policy</h1>
+      <UCard>
+        <div class="space-y-4 text-sm leading-relaxed text-muted">
+          <p>Effective {{ LEGAL_EFFECTIVE.privacy }}. This policy covers All My Days on the web, Android and iOS, operated by {{ LEGAL_COMPANY.name }} ("we", "us"), Bengaluru, India, which is the controller of your personal data. For questions or requests, email {{ LEGAL_COMPANY.email }}.</p>
+          <p><strong class="text-highlighted">The short version:</strong> your journal, habits, Story and media are yours. We store them to show them back to you, keep them safe and let you export or delete them. We do not sell personal data, show ads, or use your content for advertising or to train AI models. Optional analytics stays off unless you accept it.</p>
 
-    <section id="summary">
-      <h2>The short version</h2>
-      <ul>
-        <li>Your journal, habits, My Story and media are yours. We do not sell personal information and we do not use your content for advertising.</li>
-        <li>Your content is stored on our servers so it can sync and be backed up. It is protected by access controls, but it is not end-to-end encrypted, so it is not technically impossible for us to access it. We access it only when needed to run, secure or support the service, or when the law requires.</li>
-        <li>Optional usage analytics stays off unless you choose Accept, and never includes your content.</li>
-        <li>Life Setup sends what you share to Google Gemini only after you agree in the app.</li>
-        <li>You can export your data or delete your account at any time. See <NuxtLink to="/privacy/choices">Privacy choices</NuxtLink>.</li>
-      </ul>
-    </section>
+          <section id="what-we-collect" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">What we collect</h2>
+            <ul class="list-disc space-y-1.5 pl-5">
+              <li><strong class="text-highlighted">Account:</strong> your email address, name if you give one, sign-in method (email and password, Google or Apple) and session details. If you use Sign in with Apple, we also keep an Apple token so that deleting your account can disconnect it from your Apple ID.</li>
+              <li><strong class="text-highlighted">Your content:</strong> journal entries, moods, habits and check-ins, My Story memories and phases, reminders and settings, and the photos and videos you add. Files keep the information your device put in them, which can include when and where a photo was taken.</li>
+              <li><strong class="text-highlighted">Life Setup:</strong> if you use it, the text or recording you provide, your birth date and your Story category names (see below).</li>
+              <li><strong class="text-highlighted">Notifications:</strong> a push token for each device, your time zone and your reminder settings.</li>
+              <li><strong class="text-highlighted">Purchases:</strong> your plan, subscription status and purchase identifiers. Payment credentials such as card numbers and UPI details go to the payment provider and are never seen or stored by us. For web purchases we also record your billing country, your State when you pay in rupees (for GST), the country inferred from your IP address, and a mobile number where the payment provider needs one for renewal notices.</li>
+              <li><strong class="text-highlighted">Technical data:</strong> sanitized error reports, security logs, and the IP address and device information that any internet service receives.</li>
+            </ul>
+            <p>Your content may contain sensitive information, including health information and information about other people. We process it to provide the features you use, including storage, display, reminders and exports, and AI suggestions when you request them. An email address and password (or a Google or Apple sign-in) are needed to create an account; everything else is up to you.</p>
+          </section>
 
-    <section id="information">
-      <h2>Information we handle</h2>
-      <ul>
-        <li><strong>Account:</strong> your email address, display name, sign-in method (including an identifier from Sign in with Apple or Google if you use them) and session information.</li>
-        <li><strong>Your content:</strong> journal entries, statuses and tags, habits and their logs, My Story memories, phases and plans, Story categories, your birth date and life span setting, reminders and app preferences.</li>
-        <li><strong>Photos and videos:</strong> only the files you choose to add, including information already embedded in a file by your device, such as the time it was taken or its location. We do not access the rest of your photo library.</li>
-        <li><strong>Life Setup:</strong> the text or recording you share, as described in <a href="#life-setup">Life Setup and Google Gemini</a>.</li>
-        <li><strong>Purchases:</strong> your plan, subscription status and renewal dates, payment history and provider identifiers. For web purchases we also handle your billing country and, in India, your State and any phone number you provide, for tax and payment processing. Card and bank details are entered with the payment provider or app store and are not stored by us.</li>
-        <li><strong>Notifications:</strong> a push notification token for each device where you allow notifications, your time zone and your reminder settings.</li>
-        <li><strong>Diagnostics and security:</strong> sanitized error reports and service logs. Like any online service, our infrastructure providers see network information such as IP addresses when your device connects.</li>
-        <li><strong>Optional usage analytics:</strong> only if you choose Accept, as described below.</li>
-        <li><strong>Support:</strong> messages you send us and our replies.</li>
-      </ul>
-      <p>Journals can contain sensitive information, including about your health, beliefs or relationships, and about other people. You decide what to write. We process it only to provide the service to you.</p>
-    </section>
+          <section id="how-we-use" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">How we use it, and why we may</h2>
+            <ul class="list-disc space-y-1.5 pl-5">
+              <li>To provide All My Days: storing and syncing your content, sign-in, reminders, export, deletion and managing your subscription. We need this to perform our agreement with you.</li>
+              <li>To keep the billing and tax records the law requires (legal obligation).</li>
+              <li>To keep the service secure and working: preventing abuse and fixing errors. These are our legitimate interests, kept narrow.</li>
+              <li>With your consent: optional analytics, Life Setup and push notifications. You can withdraw consent at any time, without affecting what was done before.</li>
+              <li>To send account, security, billing, support and important service or legal notices. We do not send marketing emails.</li>
+            </ul>
+          </section>
 
-    <section id="use">
-      <h2>How we use information</h2>
-      <ul>
-        <li>To provide All My Days: store, sync, display, back up, export and delete your content across your devices.</li>
-        <li>To send the reminders and notifications you turn on, and service emails such as sign-in links and account notices.</li>
-        <li>To process subscriptions, apply plan limits, handle refunds and keep required billing records.</li>
-        <li>To keep the service secure and reliable: prevent abuse, investigate errors and protect accounts.</li>
-        <li>To create Life Setup drafts when you ask for one.</li>
-        <li>To understand how the product is used, only if you accept optional analytics.</li>
-        <li>To answer support requests and meet legal obligations.</li>
-      </ul>
-      <p>We do not use your content to train AI models and we do not build advertising profiles.</p>
-    </section>
+          <section id="life-setup" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Life Setup and Google Gemini</h2>
+            <p>When you choose Create draft, the text or recording you provide, your birth date and your enabled Story category names are sent securely to Google's paid Gemini API to suggest memories and phases. Your birth date helps interpret age-based memories; the AI is instructed not to suggest a birth event unless you mention it. Under Google's paid-service terms, Google does not use this material to improve its products; it keeps it for up to 55 days to detect abuse and meet legal obligations.</p>
+            <p>All My Days does not save your recording on our servers. Typed source is kept only while needed to resume or process the draft, then removed after successful extraction, discard, expiry or commit. Suggested draft content can be resumed for seven days. Nothing becomes part of My Story until you select it and confirm. You can always add memories yourself instead.</p>
+          </section>
 
-    <section id="legal-bases">
-      <h2>Legal bases</h2>
-      <p>Where the law requires a legal basis, we rely on: performing our contract with you (providing the app and the features you use); your consent (optional analytics, sending Life Setup material to Google Gemini, and push notifications), which you can withdraw at any time without affecting earlier processing; our legitimate interests in keeping the service secure and working, balanced against your rights; and compliance with legal obligations such as tax and accounting rules. Where you choose to record sensitive information in your archive, we process it only to provide the service you asked for.</p>
-    </section>
+          <section id="analytics" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Optional usage analytics</h2>
+            <p>Optional usage analytics is off until you choose Accept. If enabled, All My Days sends deliberate, content-free product events to PostHog to understand signup, activation, retention and paid conversion. These events can include a random account or browser identifier, platform, how you found us, your plan and subscription events, notification interactions, broad outcomes and bounded counts or durations. They never include journal text, Story titles or dates, habit names, media, uploaded-file names, search terms, private URLs, email addresses, prompts, transcripts or precise location.</p>
+            <p>You can change this at any time in Settings → Privacy. Choosing Deny, Not now or turning it off does not affect features or your subscription. Turning it off stops new collection on that device straight away and, once saved, for your account; it cannot recall events already sent. Session recording, autocapture, automatic page views and heatmaps are disabled.</p>
+          </section>
 
-    <section id="analytics">
-      <h2>Optional usage analytics</h2>
-      <p>After you sign in, the app asks whether you want to share basic usage data. Choosing <strong>Accept</strong> turns optional analytics on. Choosing <strong>Deny</strong> keeps it off. <strong>Not now</strong> postpones the question and keeps analytics off; after you choose Not now three times, it is recorded as Deny. Nothing is collected for optional analytics before you choose Accept.</p>
-      <p>If you accept, All My Days sends deliberate, content-free product events to PostHog to understand signup, activation, retention and paid conversion. These events can include an opaque account or browser identifier, platform, broad outcomes, bounded counts or durations, and a coarse campaign source from the link that brought you to the app. They never include journal text, Story titles or dates, habit names, media, filenames, search terms, private URLs, email addresses, prompts, transcripts or precise location. Session recording, autocapture, automatic pageviews, heatmaps, surveys and advertising identifiers are disabled.</p>
-      <p>You can change this at any time in Settings → Privacy → Optional usage analytics. Turning it off stops new collection on that device immediately and, once saved, stops queued events for your account; it cannot recall an event that was already delivered. Your choice does not affect core features or your subscription.</p>
-    </section>
+          <section id="essential-services" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Who we share it with</h2>
+            <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail) and payments (Apple, Google, Cashfree and RevenueCat). The <NuxtLink to="/subprocessors" class="underline underline-offset-2">Service providers</NuxtLink> page lists each one with what it receives and where. Apple, Google and Cashfree also act on their own account for payments, under their own privacy policies.</p>
+            <p>Sentry receives narrowly sanitized error reports. Reports use stable error types, safe route templates and source locations, and may use a random account identifier; request bodies, headers, cookies, query values, journal or Story content, uploaded-file names, raw URLs, console output, replays, tracing and profiling are removed or disabled before anything is sent to Sentry.</p>
+            <p>We may also disclose information when the law requires it, to protect people from harm, or as part of a sale or reorganisation of our business, in which case this policy continues to apply to your data.</p>
+          </section>
 
-    <section id="life-setup">
-      <h2>Life Setup and Google Gemini</h2>
-      <p>Life Setup can turn a written or spoken overview of your life into suggested memories and phases. Before anything is sent, the app tells you what will be shared and asks you to choose <strong>Send to Google and create draft</strong>. You can always add memories manually instead.</p>
-      <p>When you agree, the text or recording you provide, your birth date and your enabled Story category labels are sent securely to Google's Gemini API to generate suggestions. Your birth date helps place age-based memories and is not added as a suggested item. Google processes this information under its Gemini API terms and may retain it for safety and legal purposes; this is not zero retention.</p>
-      <p>We do not store your recording on our servers. Typed text is kept only while needed to resume or process the draft, then removed after successful processing, discard, expiry or confirmation. A draft can be resumed for seven days. Nothing becomes part of My Story until you select items and confirm.</p>
-      <p>If you accepted optional analytics, it may record operational facts such as input mode, number of suggestions, broad processing time and outcome. It never includes your text, audio, transcript, titles, dates, categories or birth date.</p>
-    </section>
+          <section id="transfers" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Where your data is processed</h2>
+            <p>We are based in India. Our providers process data in India, the United States and other countries where they operate, which may not offer the same protection as your own. Each provider processes it under its data processing terms with us; where the law requires a transfer safeguard, such as standard contractual clauses, we rely on the one in those terms. Email us for details of the safeguard that applies.</p>
+          </section>
 
-    <section id="essential-services">
-      <h2>Essential services and diagnostics</h2>
-      <p>Hosting, storage, email delivery and sign-in rely on Cloudflare and Supabase. Subscriptions use RevenueCat together with the App Store, Google Play or Cashfree (for web payments), depending on where you buy. Push notifications are delivered through Firebase Cloud Messaging and Apple's push service. These essential services keep working whether or not you accept optional analytics. The full list is on <NuxtLink to="/subprocessors">Service providers</NuxtLink>.</p>
-      <p>Sentry receives narrowly sanitized error reports so we can fix failures. Reports use error types, route templates and source locations, and may include an opaque account identifier. Request bodies, headers, cookies, query values, journal or Story content, filenames, raw URLs, console output, session replay, tracing and profiling are removed or disabled before collection.</p>
-    </section>
+          <section id="retention" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">How long we keep it</h2>
+            <ul class="list-disc space-y-1.5 pl-5">
+              <li>Your account and content: until you delete them or your account. Deleted data can remain in our database's recovery copies for up to 30 days.</li>
+              <li>Exports: available for seven days after they are ready.</li>
+              <li>Life Setup: unfinished drafts are available for seven days from creation and then cleared by scheduled cleanup; limited processing details and completion receipts can remain longer for reliability. Your recording is not stored by us.</li>
+              <li>Billing records: as long as tax and accounting law requires, with your account details removed after you delete your account.</li>
+              <li>Server request logs: seven days. Sign-in security logs: for a limited period needed to protect accounts.</li>
+              <li>Error reports: up to 90 days. Optional analytics: up to one year.</li>
+              <li>Support emails: as long as needed to handle your request and keep a record of it.</li>
+            </ul>
+          </section>
 
-    <section id="sharing">
-      <h2>When information is shared</h2>
-      <ul>
-        <li><strong>Service providers</strong> that host, store, deliver or process information for us under contract, only as needed for the services they provide.</li>
-        <li><strong>Payment and app store providers</strong> (Apple, Google Play and Cashfree) that process your purchase. They also act under their own terms and privacy policies.</li>
-        <li><strong>Google Gemini</strong>, only for Life Setup and only after you agree.</li>
-        <li><strong>Legal reasons:</strong> when required by law or valid legal process, or to protect the rights, safety and security of users, the public or the service.</li>
-        <li><strong>Business changes:</strong> if the service is reorganised, merged or transferred, subject to this policy or notice to you.</li>
-      </ul>
-      <p>We do not sell personal information or share it for cross-context behavioural advertising.</p>
-    </section>
+          <section id="account-data" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Your data and account</h2>
+            <p>You can request a portable ZIP of your saved journal, habits, My Story, settings, reminders and original media from Your data and account. Export files are private, require authentication, and stop being available seven days after they are prepared.</p>
+            <p>Original media can contain metadata that was present in the file supplied by your device. Older uploads may reflect conversion performed by an earlier version of All My Days; metadata or source formats removed by that conversion cannot be recreated.</p>
+            <p>After verified final confirmation, account access is disabled immediately while All My Days deletes app data, private media and exports, authentication access, and app-side billing associations. App Store and Google Play subscriptions are cancelled in the store, not by deleting your account. Short-lived deletion checkpoints are retained only to finish cleanup and block delayed writes.</p>
+            <p>After deletion, a few things work differently. Error reports and analytics held by Sentry and PostHog are erased on our request: a restricted note with your random account identifier and the timestamps and status needed to track it is kept until that is done, which we aim to finish within 30 days. Database recovery copies expire within 30 days. Payment providers keep their own payment records under their legal duties, and some billing cleanup waits until any open subscription period has settled.</p>
+          </section>
 
-    <section id="device-storage">
-      <h2>Cookies and storage on your device</h2>
-      <p>We use cookies and similar device storage that are needed to run the app: keeping you signed in, remembering your theme and display preferences, saving your analytics choice, and holding temporary recordings, drafts and downloads. If you accept optional analytics, the analytics library also stores an identifier on your device. A coarse campaign source from the link you arrived on may be kept on your device for up to 30 days and is sent only if you accept analytics. We do not use advertising cookies.</p>
-      <p>Signing out removes your session from the device. Files you download, such as exports, remain on your device until you delete them.</p>
-    </section>
+          <section id="your-rights" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Your rights</h2>
+            <p>Depending on where you live, you can ask to access, correct, export or delete your personal data, to restrict or object to how we use it, and to withdraw consent. You can edit, export and delete your content in the app; contact us for other rights requests. <NuxtLink to="/privacy/choices" class="underline underline-offset-2">Your privacy choices</NuxtLink> explains how, including what to do if you cannot sign in. We check that a request comes from the account owner, proportionately, and can verify you another way if you no longer have access to your email. We respond without undue delay and normally within one month; where the law allows an extension, we explain why and the new deadline within that month. You can also complain to your data protection authority, such as the Information Commissioner's Office in the UK or the supervisory authority where you live in the EU.</p>
+          </section>
 
-    <section id="retention">
-      <h2>How long we keep information</h2>
-      <ul>
-        <li>Your content and account information are kept while your account exists, until you delete them or delete your account.</li>
-        <li>Life Setup drafts expire after seven days; prepared exports can be downloaded for seven days.</li>
-        <li>Records needed to finish an account deletion are kept briefly and then removed.</li>
-        <li>Backups and service logs are kept for limited periods and are overwritten on the providers' schedules.</li>
-        <li>Billing and tax records are kept for as long as the law requires, which can be after your account is deleted.</li>
-        <li>Information held by a provider is kept for as long as that provider's own retention policy or settings require.</li>
-      </ul>
-    </section>
+          <section id="on-device" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Cookies and storage on your device</h2>
+            <p>All My Days stores what it needs on your device to work: your sign-in session (in secure storage in the apps), preferences, your analytics choice and temporary files such as recordings before upload. Analytics storage is used only after you accept it. We do not use advertising cookies or trackers. Signing out removes your session from that device; files you have downloaded, such as exports, stay where you saved them.</p>
+          </section>
 
-    <section id="account-data">
-      <h2>Your data and account</h2>
-      <p>You can request a portable ZIP of your saved journal, habits, My Story, settings, reminders and original media from Settings → Account → Export data. Export files are private, require you to be signed in, and stop being available seven days after they are prepared.</p>
-      <p>Original media can contain metadata that was present in the file supplied by your device. Older uploads may reflect conversion performed by an earlier version of All My Days; metadata or source formats removed by that conversion cannot be recreated.</p>
-      <p>After you confirm deletion, account access is disabled immediately while All My Days deletes app data, private media and exports, sign-in access and app-side billing links. Deleting your account does not cancel an App Store or Google Play subscription; cancel it with the store. Short-lived deletion checkpoints are kept only to finish cleanup and block delayed writes, then removed.</p>
-      <p>Copies already held by payment providers, in backups, or in error reporting and analytics are deleted according to those providers' processes and retention schedules, so deletion there is not always immediate. We keep a restricted record containing only an opaque account identifier so we can request erasure from analytics and error-reporting providers. We never send export contents or verification secrets to analytics or error reporting.</p>
-    </section>
+          <section id="security" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Security</h2>
+            <p>Data is encrypted in transit and stored with providers that encrypt it at rest. Access is limited to what is needed to run and support the service. All My Days is not end-to-end encrypted, so our systems can technically read your content; we access it only to keep the service running, to help you when you ask, or where the law requires. No system is perfectly secure; if a breach affects you, we will tell you as the law requires.</p>
+          </section>
 
-    <section id="security">
-      <h2>Security</h2>
-      <p>We use encryption in transit, private storage, access controls, abuse limits and sanitized diagnostics to protect your information. No system is perfectly secure. Please use a strong, unique password or a trusted sign-in provider, and tell us at <a :href="mailto">{{ SUPPORT_EMAIL }}</a> if you suspect misuse of your account.</p>
-    </section>
+          <section id="children" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Children</h2>
+            <p>Our Terms require users to be at least 18. If you believe an account belongs to someone under 18, contact us. We investigate reports and close confirmed ineligible accounts, deleting their personal data except where retention is legally required.</p>
+          </section>
 
-    <section id="transfers">
-      <h2>International processing</h2>
-      <p>We are based in India and our service providers operate in several countries, so your information may be processed outside the country where you live. Where the law requires it, we rely on appropriate safeguards for these transfers, such as contractual commitments from our providers.</p>
-    </section>
+          <section id="changes" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Changes to this policy</h2>
+            <p>We will update the effective date when this policy changes, and tell you by email or in the app before a material change takes effect.</p>
+          </section>
 
-    <section id="rights">
-      <h2>Your rights</h2>
-      <p>Depending on where you live, you may have the right to access, correct, export or delete your personal information; to withdraw consent; to object to or restrict certain processing; to nominate someone to exercise your rights if you die or become incapacitated; and to complain to a data protection authority. Many of these are available directly in the app. For anything else, see <NuxtLink to="/privacy/choices">Privacy choices</NuxtLink> or email <a :href="mailto">{{ SUPPORT_EMAIL }}</a>. We will verify that the request comes from the account holder before acting on it and respond within the time required by applicable law.</p>
-    </section>
-
-    <section id="children">
-      <h2>Age</h2>
-      <p>All My Days is intended for people aged 18 and over. If you believe someone younger has given us personal information, contact us and we will take appropriate steps.</p>
-    </section>
-
-    <section id="changes">
-      <h2>Changes to this policy</h2>
-      <p>We will update this policy when our practices change and show the new effective date above. If a change is material, we will tell you in the app or by email before it takes effect.</p>
-    </section>
-
-    <section id="contact">
-      <h2>Contact and grievances</h2>
-      <p>For privacy questions, requests or complaints, email <a :href="mailto">{{ SUPPORT_EMAIL }}</a>. Syschip Technologie Private Limited, Karnataka, India, is responsible for your personal information in All My Days.</p>
-    </section>
-  </LegalDocument>
+          <section id="contact" class="scroll-mt-24 space-y-2">
+            <h2 class="font-display text-lg font-semibold text-highlighted">Contact</h2>
+            <p>Email {{ LEGAL_COMPANY.email }} with any privacy question or request. We acknowledge complaints within 48 hours and redress them within one month of receipt.</p>
+            <p class="text-xs">{{ LEGAL_COMPANY.name }}, CIN {{ LEGAL_COMPANY.cin }}, {{ LEGAL_COMPANY.address }}. Grievance officer: {{ LEGAL_COMPANY.grievanceOfficer }}, {{ LEGAL_COMPANY.email }}.</p>
+          </section>
+        </div>
+      </UCard>
+      </div>
+    </div>
+  </section>
 </template>

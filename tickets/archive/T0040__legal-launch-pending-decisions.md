@@ -7,11 +7,41 @@ Created: 2026-10-11 17:00
 
 ## Status
 
-_As of 2026-10-15._
-- **Decided (owner, 2026-10-15):** four pages; Terms-only 18+; operator protections without overriding mandatory consumer rights; iPhone-only v1. Refunds (agent, delegated): 14-day money-back on the first web purchase; annual web renewal refundable within 7 days on request; no voluntary refunds for monthly renewals/partial periods; deletion ends Pro without automatic refund; store purchases via Apple/Google; handled by email through the operator refund endpoint.
-- **Done (draft, uncommitted):** `/privacy` (Cashfree, Accept/Deny/Not now, anchors kept), `/privacy/choices` (Play deletion URL), `/subprocessors`, `/terms`; footer, signup wording, paywall (guarantee line), web and mobile Privacy settings link the policies (native opens the system browser). Gemini permission dialog gates every `/process` request; acceptance stored as preference `lifeSetupAiPermission` (version, time); manual-entry alternative; one-line disclosure stays.
-- **Not done:** Terms acceptance evidence (version/time) is not stored; see Implementation notes.
-- **Owner before production:** counsel review; verify the items in Implementation notes; confirm support mailbox delivery and a named request owner; CIN; Apple App Privacy and Play Data safety/deletion URL forms.
+_As of 2026-10-16._ **Done** (owner's practical launch; counsel review deferred to KIM K22).
+- **Built (text in existing layouts, D11):** Privacy Policy (`app/pages/privacy/index.vue`, old anchors kept), Terms of Service, Your privacy choices (`/privacy/choices`, also Play's deletion URL), Service providers (`/subprocessors`); company identity in the Terms and Privacy contact sections from `app/utils/legal.ts` (footer: copyright line only); policy links in both settings layouts; Life Setup permission notice without provider naming (D12; shortened 2026-10-17); signup "agree / acknowledge" wording; accurate analytics consent copy; User ID in the iOS privacy manifest.
+- **Live on production 2026-10-16** (scoped push to `main`, for Google brand verification); same pages on `dev`. Astra reviewed the drafts twice; its corrections are applied.
+- **Evidence:** see Verification below; retention facts in `docs/legal-launch.md`.
+- **Moved out:** the EU withdrawal button and refund flow → T0041; store refund mechanics → T0034; the auth audit-log purge (then "up to 90 days" in the policy) → T0035; Article 9 basis, phone omission, Gemini minors, unverified provider contracts → K22/K23.
+- **Owner to enter:** the store privacy declarations in `docs/legal-launch.md`.
+
+## Decisions and dependencies
+
+| # | Decision | State | Approver, date |
+| --- | --- | --- | --- |
+| D1 | Four public pages (`/privacy`, `/terms`, `/privacy/choices`, `/subprocessors` labelled "Service providers") as in `docs/legal-launch.md` | Settled (default accepted) | Developer, 2026-10-16 |
+| D2 | **Business identity:** company name, CIN, registered-office address (the owner's home address; no business address exists) and email in the Contact sections of the Terms and Privacy Policy. Revised 2026-10-16: the footer shows only "© year All My Days. All rights reserved." (r.26 asks for the home page; accepted risk, K22). Apple's EU trader listing and Play's organisation profile will show the same address | Settled | Developer, 2026-10-16 |
+| D3 | **Grievance officer:** the owner, named with designation and contact (E-Commerce Rules r.4, SPDI r.5(9): acknowledge within 48 hours, resolve within a month), placed low in the privacy/terms pages and footer. `support@allmydays.co` stays the prominent contact everywhere | Settled | Developer, 2026-10-16 |
+| D4 | **Gemini and minors:** keep the status quo (18+ in the Terms only, no age check, no birth-date block) | Settled, accepted risk (K23) | Developer, 2026-10-16 |
+| D5 | **Refunds:** a 14-day full refund on the first Pro purchase, consistent across channels as far as each allows, stated as additional to statutory rights and shown next to the purchase button. Web (Cashfree): we refund, and the same flow is the EU online withdrawal function (in force 2026-06-19). Google Play: we refund (RevenueCat/Play refund API). App Store: Apple decides; the policy points to Apple's refund request, and RevenueCat's refund-request handling is set to recommend granting within 14 days. Store-side mechanics belong to T0034 | Settled | Developer, 2026-10-16 |
+| D6 | Accidental-renewal refund (7 days): **dropped** (voluntary; the UK subscription regime expected in 2027 may bring a renewal cooling-off back, K22) | Settled | Developer, 2026-10-16 |
+| D7 | Annual renewal reminder 15–45 days before renewal, web only (stores send their own); already specified in T0041 | Settled (obligation, T0041) | — |
+| D8 | Legal review by counsel: not a launch blocker; tracked as KIM K22 | Settled | Developer, 2026-10-16 |
+| D9 | Signup wording, Gemini pre-send notice, minimal acceptance evidence, public request route: the defaults below | Settled (defaults) | Developer, 2026-10-16 |
+| D10 | Phone number not published (owner privacy); an accepted gap against r.26 | Settled, accepted risk (K22) | Developer, 2026-10-16 |
+| D11 | Scope: text in existing layouts only; no new UI design or components | Settled | Developer, 2026-10-16 |
+| D12 | No Google/Gemini naming in the app's own UI; the in-app notice became one line, "not used to train AI or for ads, name and email not sent" (owner, 2026-10-17); the public Privacy Policy and Service providers pages name Google | Settled | Developer, 2026-10-16 |
+| D13 | Browser verification mode: runtime (signed-out page checks), chosen under the owner's end-to-end instruction | Settled | Developer, 2026-10-16 |
+
+## Verification (2026-10-16)
+
+| Check | Result |
+| --- | --- |
+| `/privacy`, `/privacy/choices`, `/terms`, `/subprocessors` render signed out (local dev, 1536px and 390px) | Pass: titles, all section anchors, no horizontal overflow, 0 console errors or warnings |
+| Same pages on production (`https://allmydays.co`) | Pass: HTTP 200 with the new titles; company details in the Terms and Privacy contact sections; footer reduced to the copyright line at the owner's request |
+| Lint (changed files) and `pnpm -s gate --dev` | Pass: 0 lint errors; typecheck passed |
+| Factual claims against code | Astra review with file:line evidence; corrections applied (push payload, Cashfree fields, birth-date wording, deletion exceptions, analytics fields) |
+| Provider retention and regions | `_ops/artifacts/t0040/retention-evidence.md`: D1/R2 APAC, D1 Time Travel 30 days, PostHog 1 year, Sentry US verified; the rest documented defaults or owner-to-confirm |
+| In-app settings links | Not run (needs a signed-in browser); uses the existing `MobileListRow`/`NuxtLink`; typecheck passed |
 
 ## User Summary
 
@@ -19,15 +49,7 @@ _As of 2026-10-15._
 
 ## Worker Instructions
 
-Decisions are recorded in Status (2026-10-15).
-
-### Implementation notes (2026-10-15)
-
-- Unverified facts kept out of visible copy (HTML comments at the top of each page): CIN and registered spelling; website identity/address obligation; provider regions, DPAs and transfer safeguards; configured retention for Supabase, D1/R2 backups, Sentry, PostHog, RevenueCat, Cashfree, stores and Purelymail; Gemini paid-project status and logging/data-sharing off (the paid-service no-training statement and the earlier "logging disabled" claim were removed until verified); provider privacy-policy URLs on `/subprocessors`; five-business-day refund target (not published).
-- Agent choices for counsel to check: liability cap = greater of 12 months' fees or US$50; narrow indemnity (claims by others from breach/unlawful use); discontinuation refunds the unused paid period where law requires.
-- Contractual acceptance evidence: signup shows the new wording but stores no version/time. Email signup could add it to Supabase user metadata, but OAuth paths cannot and metadata is user-editable, so a server-side record is a follow-up.
-- `/app/settings/data?view=delete` opens the deletion view directly (used by `/privacy/choices`).
-- Pricing FAQ says "Settings → Plan"; the section is labelled "Plan and usage".
+Work from *Decisions and dependencies*; where a section below conflicts with it, the decisions table wins.
 
 ### Specific gaps found
 
@@ -85,7 +107,7 @@ Ask PayGlocal/RevenueCat to confirm: supported connector/API and RevenueCat plan
 - After a full refund, cancel further renewal and end the refunded paid entitlement; preserve any independently paid entitlement from another channel. Preserve saved content and export/deletion access. At Free limits, block only applicable additional usage rather than deleting historical media on downgrade. Confirm long-term inactive/over-quota retention separately before promising perpetual free storage.
 - Route Apple/Google purchases through the relevant store refund process and applicable consumer rights; do not promise AMD can unilaterally approve every store refund. If a web MoR is selected, align voluntary guarantees and instructions with its actual policy and authority before publication.
 - Set an achievable operational target to initiate approved direct-web refunds within **five business days**, with original-method return and issuer-dependent credit timing. Verify staffing/provider terms before publishing that target. Support can handle requests through one monitored inbox; no new helpdesk is necessary.
-- Provide receipts, an advance annual-renewal reminder (recommend seven days, or earlier where required), and at least 30 days' notice of price increases where sufficient under applicable rules. New prices apply prospectively and require any mandated reauthorization. Cancellation/account deletion must not leave an AMD-controlled web mandate billing an inaccessible account; store cancellation remains a separately disclosed step.
+- Provide receipts, an advance annual-renewal reminder (15–45 days before, per T0041; superseded the earlier seven-day proposal), and at least 30 days' notice of price increases where sufficient under applicable rules. New prices apply prospectively and require any mandated reauthorization. Cancellation/account deletion must not leave an AMD-controlled web mandate billing an inaccessible account; store cancellation remains a separately disclosed step.
 
 #### Gemini wording: what remains to confirm
 
@@ -106,7 +128,7 @@ For each enabled production vendor, record **data category, configured retention
 - **Google Gemini:** paid-project status, optional logging/sharing, safety retention and deletion exceptions.
 - **Cloudflare:** actual D1 recovery window, R2 export/scratch/multipart lifecycle rules, Workers logs and any Logpush destinations. Confirm how deletion is re-applied if a backup is restored.
 - **Supabase:** auth/security log and backup retention, region, and the actual outbound authentication email provider.
-- **Sentry/PostHog:** actual project event retention, disabled replay/autocapture, and historical-data erasure procedure. Existing runbook targets are 30 days for Sentry and 13 months for PostHog where supported, not verified settings.
+- **Sentry/PostHog:** actual project event retention, disabled replay/autocapture, and historical-data erasure procedure. Existing runbook targets are 30 days for Sentry and 1 year (PostHog free plan) for PostHog where supported, not verified settings.
 - **RevenueCat/PayGlocal/stores:** customer-record erasure versus legally retained transaction, tax, fraud and dispute records; retention duration/criteria under the contracted service.
 - **Support email:** selected provider, inbox access, deletion/archive policy and a named owner for privacy requests. One inbox with aliases remains sufficient.
 

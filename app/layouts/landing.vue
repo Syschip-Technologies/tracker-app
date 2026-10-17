@@ -79,7 +79,7 @@ const footerLinks = {
           </div>
         </div>
       </div>
-      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} All My Days</div>
+      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} All My Days. All rights reserved.</div>
     </footer>
   </div>
   
