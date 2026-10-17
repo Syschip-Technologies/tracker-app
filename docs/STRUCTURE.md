@@ -30,5 +30,6 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 - Mobile packaging: `scripts/mobile.mjs` (bundled preview/production builds), version `release/mobile.json`; native auth storage `app/plugins/native-auth-storage.client.ts`.
 - Email: `server/utils/email/` (templates, transport over the `EMAIL` binding, outbox drain); auth email arrives via the Supabase Send Email Hook at `server/api/internal/email/supabase-hook.post.ts`.
 - Scheduled work: `server/plugins/scheduled-work.ts` → `server/utils/scheduledWork.ts`; domain repositories own claims and retries.
+- Backups: `scripts/d1-backup.mjs` (D1 export/restore), `.github/workflows/d1-backup.yml` and `supabase-auth-backup.yml`; deletion ledger outside D1 `server/utils/accountDeletionLedger.ts` (KV).
 - Release: `scripts/release.mjs`, `wrangler.jsonc` (production), `wrangler.staging.jsonc` (preview).
 - Agent tooling: `./agent` wraps the shared kit (`~/projects/agent-kit`); project settings, override text and dev/Capacitor hooks live in `scripts/agent.d/`.

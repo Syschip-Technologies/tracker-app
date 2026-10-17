@@ -172,7 +172,7 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 153)
+  assert.equal(routes.length, 155)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
@@ -183,7 +183,9 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     'redirects/index.get.ts', 'redirects/index.put.ts',
     'reviews/weekly/index.get.ts', 'reviews/weekly/summary.get.ts',
     'reviews/weekly/reflection.put.ts', 'reviews/weekly/history-seen.post.ts',
-    'demo/start.post.ts', 'demo/session.get.ts', 'demo/exit.post.ts'
+    'demo/start.post.ts', 'demo/session.get.ts', 'demo/exit.post.ts',
+    // Clients could mark themselves converted; conversion comes only from verified billing events.
+    'billing/offers/convert.post.ts'
   ]) assert.equal(routes.includes(removed), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/utils/demo.ts')), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/middleware/redirects.ts')), false)

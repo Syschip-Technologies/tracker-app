@@ -1,6 +1,6 @@
 /**
  * Invariants:
- * Settings parity: web tabs and mobile rows share section ids, labels, icons, grouping and order; equivalent option rows keep the same relative order. Account owns identity, birth date, life span, account time zone, export/delete and sign out; My Story owns date-display time zone and presentation; Privacy owns optional analytics.
+ * Settings parity: web tabs and mobile rows share section ids, labels, icons, grouping and order; equivalent option rows keep the same relative order. Account owns identity, birth date, life span, account time zone, export/delete and sign out; My Story owns date-display time zone and presentation; Privacy owns optional analytics and the policy links (public legal pages via useLegalLink; native opens them in the system browser).
  * normalizeOptionsSectionId maps legacy ids (views:*, profile, notifications) and falls back to 'appearance'; mobile URL slugs differ from ids (account -> profile, reminders -> notifications).
  * Keep intentional platform-only controls and independent per-platform defaults/storage (journal coloring and writing size, habit grouping, Story progress). Copy is sentence case.
  */

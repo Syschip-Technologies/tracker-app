@@ -616,6 +616,17 @@ export const billingAcquisitionOffers = sqliteTable('billing_acquisition_offers'
   pk: primaryKey({ columns: [table.environment, table.userId] })
 }));
 
+/** Operator-approved accounts whose verified sandbox purchases count on production (T0034). */
+export const billingSandboxApprovals = sqliteTable('billing_sandbox_approvals', {
+  environment: text('environment').notNull(),
+  userId: text('user_id').notNull(),
+  reason: text('reason').notNull(),
+  note: text('note'),
+  approvedAt: text('approved_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.environment, table.userId] })
+}));
+
 export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),

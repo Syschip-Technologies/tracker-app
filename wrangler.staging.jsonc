@@ -17,6 +17,8 @@
   "vars": {
     "NUXT_PUBLIC_APP_ENV": "preview",
     "NUXT_PUBLIC_WEB_ORIGIN": "https://preview.allmydays.co",
+    // Supabase project for builds and the Worker; the publishable key stays a build input (release:config --live checks both served).
+    "SUPABASE_URL": "https://vrxdffrmersyjbpqjavr.supabase.co",
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
     "NUXT_PUBLIC_SENTRY_DSN": "https://43142e623d7270d3bb96f44301f5fae5@o4511116295405568.ingest.us.sentry.io/4511122633850880",
     "NUXT_BILLING_ENVIRONMENT": "staging",

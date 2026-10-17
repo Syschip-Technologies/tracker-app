@@ -11,6 +11,7 @@ import { getAccountDeletionAdminClient } from './accountDeletionSecurity';
 import { deleteRevenueCatCustomer } from './revenueCat';
 import { appleSignInConfig, openAppleToken, revokeAppleRefreshToken } from './appleSignIn';
 import { deleteRevokedAppleCredential, listAppleCredentials } from '../db/repositories/appleSignIn';
+import { recordAcceptedDeletion, recordCompletedDeletion } from './accountDeletionLedger';
 
 type DeletionJob = typeof accountDeletionJobs.$inferSelect;
 const LEASE_MS = 2 * 60 * 1000;
@@ -211,7 +212,7 @@ export const ACCOUNT_DELETION_DATABASE_TABLES = [
   'story_commit_guards',
   'retention_source_exposures', 'retention_activity_intents', 'retention_activity_state',
   'email_outbox', 'reminder_delivery_outbox', 'reminder_schedules', 'reminder_account_settings', 'push_device_tokens',
-  'billing_analytics_outbox', 'billing_acquisition_offers', 'billing_access_projection',
+  'billing_analytics_outbox', 'billing_acquisition_offers', 'billing_access_projection', 'billing_sandbox_approvals',
   'account_analytics_measurement', 'analytics_consent',
   'billing_entitlements', 'billing_webhook_inbox', 'billing_customers',
   'home_resurfacing_suppressions', 'home_resurfacing_seen', 'home_resurfacing_history', 'home_resurfacing_daily_cache',
@@ -424,6 +425,9 @@ async function verifyAndComplete(job: DeletionJob) {
     return;
   }
   const completedAt = nowIso();
+  // Starts the ledger entry's retention clock; a failed write retries the verify phase.
+  await recordCompletedDeletion({ userId: job.userId, operationId: job.id, acceptedAt: job.acceptedAt, completedAt })
+    .catch(() => { throw new Error('deletion_ledger_unavailable'); });
   await getDb().update(accountDeletionJobs).set({
     state: 'complete', phase: 'complete', completedAt,
     retireAt: new Date(Date.parse(completedAt) + TOMBSTONE_RETENTION_MS).toISOString(),
@@ -434,6 +438,7 @@ async function verifyAndComplete(job: DeletionJob) {
 
 function deletionErrorCode(error: unknown) {
   const message = String((error as Error)?.message || '');
+  if (message.includes('ledger')) return 'ledger_record_failed';
   if (message.includes('auth')) return 'auth_cleanup_failed';
   if (message.includes('revenuecat')) return 'billing_cleanup_failed';
   if (message.includes('apple')) return 'apple_revoke_failed';
@@ -458,6 +463,16 @@ async function handleFailure(job: DeletionJob, error: unknown) {
 export async function processOneAccountDeletionJob() {
   const job = await claimOneDeletionJob();
   if (!job) return { processed: false };
+  if (job.phase === 'revoke') {
+    // Nothing irreversible starts until the acceptance survives a D1 restore (the endpoint
+    // normally recorded it already; this covers a lost write or a replayed acceptance).
+    try {
+      await recordAcceptedDeletion({ userId: job.userId, operationId: job.id, acceptedAt: job.acceptedAt });
+    } catch {
+      await handleFailure(job, new Error('deletion_ledger_unavailable'));
+      return { processed: true, operationId: job.id, failed: true };
+    }
+  }
   try {
     if (job.phase === 'revoke') await revokeAuth(job);
     else if (job.phase === 'storage') await processStorage(job);

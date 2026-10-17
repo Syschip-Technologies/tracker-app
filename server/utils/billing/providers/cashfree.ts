@@ -135,7 +135,7 @@ export function normalizePayments(raw: unknown, currency: string): ProviderPayme
 }
 
 /** The authoritative snapshot every sync consumes: subscription plus all of its payments. */
-export async function fetchSnapshot(config: CashfreeConfig, subscriptionId: string): Promise<ProviderSnapshot | null> {
+export async function fetchSnapshot(config: CashfreeConfig, subscriptionId: string, pendingRefundIds: string[] = []): Promise<ProviderSnapshot | null> {
   let subscription: Record<string, any>;
   try {
     subscription = await request(config, 'GET', `/subscriptions/${encodeURIComponent(subscriptionId)}`);
@@ -147,13 +147,24 @@ export async function fetchSnapshot(config: CashfreeConfig, subscriptionId: stri
   const payments = normalizePayments(
     await request(config, 'GET', `/subscriptions/${encodeURIComponent(subscriptionId)}/payments`), currency);
   const status = String(subscription?.subscription_status || 'INITIALIZED').toUpperCase();
+  const refunds = await Promise.all(pendingRefundIds.map(async (refundId) => {
+    try {
+      const refund = await request<Record<string, any>>(config, 'GET',
+        `/subscriptions/${encodeURIComponent(subscriptionId)}/refunds/${encodeURIComponent(refundId)}`);
+      return { providerPaymentId: refundId, status: paymentStatus(refund?.refund_status) };
+    } catch (error) {
+      if (error instanceof CashfreeError && error.status === 404) return { providerPaymentId: refundId, status: 'missing' as const };
+      throw error;
+    }
+  }));
   return {
     ref: String(subscription?.cf_subscription_id ?? ''),
     status,
     mandate: mandateFromCashfreeStatus(status),
     firstChargeAt: validIso(subscription?.subscription_first_charge_time),
     instrumentCountry: null,
-    payments
+    payments,
+    refunds
   };
 }
 
@@ -200,6 +211,8 @@ export async function retryCharge(config: CashfreeConfig, input: { subscriptionI
   }
 }
 
+/** Requests a refund; Cashfree settles it later, so the outcome is read by `fetchSnapshot`. The
+ * refund id is the idempotency key, so a retried request cannot refund twice. */
 export async function refundPayment(config: CashfreeConfig, input: { subscriptionId: string; providerPaymentId: string; refundId: string; amountMinor: number; note: string }) {
   await request(config, 'POST', `/subscriptions/${encodeURIComponent(input.subscriptionId)}/refunds`, {
     payment_id: input.providerPaymentId,

@@ -8,7 +8,7 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 
 _As of 2026-10-14._
 - **Outcome so far:** split from T0035; nothing run yet. The external beta on production is the first production release ([T0045](T0045__production-beta-and-public-release.md) stage 3), so this gate passes before testers are invited.
-- **Can start now:** B1/B2 (making `docs/releasing.md` a pinned-candidate gate) is repository work with no stage dependency.
+- **B1/B2 done locally 2026-10-15:** `pnpm release:attest-preview` records the active preview version (read before and after) and the commit it serves, and fails unless that commit's source tree is the candidate's; `release:verify` rejects an unattested preview; `docs/releasing.md` freezes `dev`, attests before and after qualification, and has the B2 table. Release tests 7/7; attestation dry-run against live preview passed and rejected a wrong tree. 2026-10-16: `release:config --live <env>` added (T0035 A4); it currently fails both environments for real gaps (production not brought up; preview lacks `ACCOUNT_DATA_OPERATIONS_SECRET`).
 - **Needs first:** T0035 A1–A4 (production environment), T0037 (backups), T0034 (billing), T0046 (signed-build checks), T0040 (legal).
 - **Owner decision recorded:** A8 analytics may stay off for the beta.
 - **Remaining:** everything below. Starting this ticket never authorizes a merge to `main`, a production deploy or migration, destructive operations, new paid services or real transactions; those need an explicit release instruction.
@@ -46,7 +46,7 @@ _As of 2026-10-14._
   - On the pinned preview, the compact journey set: sign in and reopen; journal and habit write and reload; My Story; media upload, read and delete; second-account isolation; export and deletion where enabled; sign out; plus the changed failure path and production-off behaviour.
   - A k6 rerun only when queries, limits or jobs change.
   - Native, billing and telemetry checks only when their scope changed.
-- **B3 First run.** Execute the gate on the first launch candidate and record it in `release/qualification.json` and here. The merge and production release follow only on an explicit instruction (releasing.md steps 6–9).
+- **B3 First run.** Execute the gate on the first launch candidate and record it in `release/qualification.json` and here. The merge and production release follow only on an explicit instruction (releasing.md steps 7–10).
 
 ## Minimal verification
 

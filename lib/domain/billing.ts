@@ -116,6 +116,8 @@ export const billingStatusResponseSchema = z.object({
   pendingSync: z.boolean(),
   subscriptions: z.array(z.object({
     source: z.enum(['web', 'apple', 'google']),
+    /** 'sandbox' on production marks operator-approved test access (T0034), never revenue. */
+    providerEnvironment: z.enum(['sandbox', 'production']),
     productId: z.string(),
     cadence: billingCadenceSchema,
     state: subscriptionLifecycleStateSchema,
