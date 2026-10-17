@@ -9,6 +9,12 @@ on:
   schedule:
     - cron: '23 */12 * * *'
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Database to back up (preview for rehearsals)
+        type: choice
+        options: [production, preview]
+        default: production
 
 permissions:
   contents: read
@@ -45,4 +51,6 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
-          D1_BACKUP_HEARTBEAT_URL: ${{ secrets.D1_BACKUP_HEARTBEAT_URL }}
+          D1_BACKUP_ENVIRONMENT: ${{ inputs.environment || 'production' }}
+          # Only scheduled production runs prove freshness to the monitor.
+          D1_BACKUP_HEARTBEAT_URL: ${{ (inputs.environment || 'production') == 'production' && secrets.D1_BACKUP_HEARTBEAT_URL || '' }}

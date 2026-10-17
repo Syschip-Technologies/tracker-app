@@ -19,7 +19,7 @@ Purpose: what each data store can lose, how it is recovered, and the restore seq
 | KV `CACHE` | Nothing (Nuxt icon cache) | Nothing | Disposable; rebuilt on demand | — | — |
 | R2 `BLOB` | Photos, exports, upload scratch | Photos | None for deleted objects (accepted for beta); untouched objects survive any D1 restore | Provider durability only | Deletion job removes exact keys and prefixes |
 | Supabase Auth | User UUIDs, emails, password hashes, OAuth identities | Every sign-in, and every D1/R2 key depends on these UUIDs | `supabase-auth/` dump into a fresh project | Project loss, operator error | Backups expire after 30 d; deletion replay re-deletes identities |
-| RevenueCat | Store/web purchase truth | Entitlement history | Provider-held; rebuild D1 entitlements via reconcile | D1 restore | RevenueCat customer deletion (deletion job) |
+| RevenueCat | Store/web purchase truth | Entitlement history | Provider-held; scheduled reconciliation rebuilds D1 entitlements | D1 restore | RevenueCat customer deletion (deletion job) |
 | Cashfree | Web mandates and payments | Web billing records | Provider-held; `billing_web_*` rows resync | D1 restore | Retained financial records |
 | FCM tokens | Push delivery (rows in D1) | Push until next app open | Re-registered by the app | — | Disabled at deletion |
 | Sentry, PostHog | Diagnostics, product analytics | Telemetry only | Not backed up | — | Analytics erasure handoff |
@@ -43,7 +43,7 @@ Choose the narrowest tool: Time Travel for a recent in-place rollback ([account-
 2. **Restore D1 into a new database** (never over a live one): `age -d -i key.txt d1-<env>-<stamp>.tar.age | tar -x`, `node scripts/d1-backup.mjs verify <dir>`, `wrangler d1 create <new-name>`, then `node scripts/d1-backup.mjs restore <dir> --into <new-name> --config <wrangler config>`. Bring it to the deployed code's migration head with `pnpm db:migrate` if needed.
 3. **Point a Worker version at it** (`DB` binding to the new database), not yet serving traffic.
 4. **Replay deletions before reopening:** `POST /api/internal/account-data/deletions/replay` with the account-data operator bearer, on that version. Every account in the ledger becomes `deleting` again and its job reruns (auth, storage and provider cleanup are idempotent). `failed` must be 0. If KV itself was lost, first re-put the keys from the backup's `deletion-ledger.json`.
-5. **Reconcile providers:** run billing reconciliation (`/api/internal/billing`) so entitlements match RevenueCat; resolve unresolved storage producers per [account-data-operations.md](account-data-operations.md).
-6. **Verify** representative rows, media references, a replayed deleted account staying deleted, export expiry and an unrelated account, then switch traffic and resume crons. Record the measured RTO in the ticket.
+5. **Reconcile providers:** resume crons so scheduled billing reconciliation re-reads RevenueCat for due entitlements; watch `GET /api/internal/billing/diagnostics` (billing operator bearer) until reconciliation backlog and drift are clear, replaying failed webhooks with `webhook-replay`. Resolve unresolved storage producers per [account-data-operations.md](account-data-operations.md).
+6. **Verify** representative rows, media references, a replayed deleted account staying deleted, export expiry and an unrelated account, then switch traffic. Record the measured RTO in the ticket.
 
 **Auth restore** (only after losing the Supabase project): create a project, `age -d` the newest `supabase-auth/` dump, `pg_restore --data-only --no-owner` into it before any signup, point `SUPABASE_URL`/keys at it, then replay deletions so deleted identities are removed again.
