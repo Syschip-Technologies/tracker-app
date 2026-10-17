@@ -1367,12 +1367,6 @@ export function useUserPreferences() {
     state.value = { ...state.value, lifeSetupDismissed: true };
   };
 
-  const acceptLifeSetupAiPermission = (version: number) => {
-    if ((state.value.lifeSetupAiPermission?.version ?? 0) >= version) return;
-    state.value = { ...state.value, lifeSetupAiPermission: { version, acceptedAt: new Date().toISOString() } };
-    // A permission record is evidence, not a cosmetic setting: persist now (local cache covers offline retry).
-    void persistNow();
-  };
 
   const persistNow = async (patch?: Partial<UserPreferences>) => {
     if (!import.meta.client) return false;
@@ -1454,7 +1448,6 @@ export function useUserPreferences() {
     dailyReminderTime: computed(() => state.value.dailyReminderTime),
     examplesDismissed: computed(() => state.value.examplesDismissed),
     lifeSetupDismissed: computed(() => state.value.lifeSetupDismissed),
-    lifeSetupAiPermission: computed(() => state.value.lifeSetupAiPermission),
     examplesFirstLoadedDate: computed(() => state.value.examplesFirstLoadedDate ?? todayDateKey),
     // neutralColor removed
     hydrated: computed(() => isHydrated.value),
@@ -1466,7 +1459,6 @@ export function useUserPreferences() {
     refresh: loadFromServer,
     persistNow,
     dismissLifeSetup,
-    acceptLifeSetupAiPermission,
     setDisplayName,
     setMode,
     setJournalLayout,
