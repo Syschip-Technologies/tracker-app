@@ -20,7 +20,7 @@ const providers = [
   },
   {
     name: 'Backblaze',
-    purpose: 'Encrypted backup copies for disaster recovery, deleted within 30 days.',
+    purpose: 'Encrypted backup copies for disaster recovery, deleted after about 30 days.',
     data: 'Encrypted copies of the database and sign-in records; Backblaze cannot read them.',
     location: 'United States.',
     link: 'https://www.backblaze.com/company/policy/privacy'

@@ -28,7 +28,7 @@ import {
   deletionSuppressedBillingIdentities, claimDeletionVerificationAttempt, verifyDeletionChallenge
 } from '../server/db/repositories/accountLifecycle';
 import {
-  ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob,
+  ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob, replayRecordedDeletions,
   resolveSharedDeletionProviderIdentity, retryAccountDeletionJob, setAccountDeletionAppleRevokerForTesting,
   setAccountDeletionRevenueCatDeleterForTesting
 } from '../server/utils/accountDeletionJobs';
@@ -2260,8 +2260,9 @@ test('deletion ledger gates irreversible work, expires after completion and repl
   const state = await setup();
   setAccountArchiveStorageForTesting(memoryArchiveStorage().storage);
   let authDeletes = 0;
+  let authDeleteError: { code: string } | null = null;
   setAccountDeletionClientFactoryForTesting(() => ({
-    auth: { admin: { deleteUser: async () => { authDeletes += 1; return { data: {}, error: null }; }, signOut: async () => ({ error: null }) } }
+    auth: { admin: { deleteUser: async () => { authDeletes += 1; return { data: {}, error: authDeleteError }; }, signOut: async () => ({ error: null }) } }
   } as any));
   try {
     const { client } = state;
@@ -2314,6 +2315,16 @@ test('deletion ledger gates irreversible work, expires after completion and repl
     await client.execute("DELETE FROM account_deletion_jobs WHERE user_id='u1'");
     await client.execute("DELETE FROM account_lifecycle WHERE user_id='u1'");
     assert.equal(await replayAccountDeletion(entry!), 'replayed');
+
+    // An Auth restore can bring the identity back while D1 still holds the deletion: the replay removes
+    // it directly, an identity already gone counts as removed, and a provider failure is reported.
+    assert.deepEqual(await replayRecordedDeletions(),
+      { recorded: 1, replayed: 0, alreadyDeleting: 1, identitiesRemoved: 1, failed: 0 });
+    authDeleteError = { code: 'user_not_found' };
+    assert.deepEqual(await replayRecordedDeletions(),
+      { recorded: 1, replayed: 0, alreadyDeleting: 1, identitiesRemoved: 0, failed: 0 });
+    authDeleteError = { code: 'unexpected_failure' };
+    assert.equal((await replayRecordedDeletions()).failed, 1);
   } finally {
     setStorageFailureForTesting(null);
     await storageItemsForTesting('kv').clear();
