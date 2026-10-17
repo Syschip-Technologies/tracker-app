@@ -27,11 +27,13 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 - Supabase Auth is hard-deleted first so sessions stop being useful. The D1 lifecycle gate also rejects every normal API request and late producers once deletion is accepted.
 - Exact RevenueCat customer references are captured before local billing rows are removed. A canonical reference linked to another active account by RevenueCat transfer/alias webhook evidence is sent to restricted operator attention rather than deleting that provider profile; canonical app mappings remain unique.
 - Billing transfer/alias webhook records that still belong to another live account are reassigned and scrubbed of the deleted non-shared provider identity. Shared identities remain intact for the surviving account and require the explicit provider-resolution path; unrelated live webhook work is never deleted as collateral cleanup.
+- The KV deletion ledger (`account-deletion:<userId>`, outside D1) holds only the account and operation IDs and acceptance/completion times so a D1 restore cannot revive a deleted account. It is written before any irreversible step and expires 35 days after completion, past the 30-day backup and Time Travel windows.
 - Completed deletion tombstones contain only the operation/user linkage and exact opaque provider identity required to reject delayed work. They retire after 30 days. No journal, media or provider event payload is retained as an audit record.
 
 ## Delete order
 
 1. Atomically consume the verified OTP proof, mark lifecycle `deleting`, cancel exports, disable reminders/tokens, discard pending app analytics and preserve the restricted provider-erasure handoff.
+   Record the acceptance in the KV deletion ledger; the worker starts nothing irreversible until it is recorded.
 2. Hard-delete Supabase identity/session access.
 3. Abort uploads and delete export/media objects, preserving retry records until each object operation succeeds; reconcile the exact media prefix twice.
 4. Delete dependent D1 rows before their owners, including consent/activation state and FTS through the day triggers.

@@ -30,6 +30,8 @@ export function useAccountData() {
   const deletionProof = ref<string | null>(null);
   const exportRequestKey = ref<string | null>(null);
   const deletionRequestKey = ref<string | null>(null);
+  // null while unknown: the Delete view only blocks verification on a confirmed `false`.
+  const deletionAvailable = ref<boolean | null>(null);
   const accountId = computed(() => {
     const current = user.value as { id?: string; sub?: string } | null;
     return current?.id || current?.sub || null;
@@ -78,6 +80,7 @@ export function useAccountData() {
     deletionProof.value = null;
     exportRequestKey.value = null;
     deletionRequestKey.value = null;
+    deletionAvailable.value = null;
     data.value = { export: null, availableExport: null };
     statusHasSettled.value = false;
     if (exportsUiEnabled.value && accountId.value) void refresh();
@@ -147,6 +150,17 @@ export function useAccountData() {
     if (!exportsUiEnabled.value || !availableExport.value?.downloadPath || !import.meta.client) return;
     if (isCapacitorNativeRuntime()) return await openWebAccountData();
     window.location.assign(availableExport.value.downloadPath);
+  };
+
+  const loadDeletionAvailability = async () => {
+    const operation = operationContext();
+    if (!operation.owner) return;
+    try {
+      const result = await api.fetchApi<{ available: boolean }>('/api/account/deletion');
+      if (operationIsCurrent(operation)) deletionAvailable.value = result.available;
+    } catch {
+      // Unknown stays unknown; the deletion request itself reports a disabled gate.
+    }
   };
 
   const startDeletionVerification = async () => {
@@ -225,7 +239,7 @@ export function useAccountData() {
     activeOperation.value = 'delete-account'; error.value = null;
     try {
       deletionRequestKey.value ||= crypto.randomUUID();
-      await api.fetchApi('/api/account/deletion', {
+      const accepted = await api.fetchApi<{ operationId: string }>('/api/account/deletion', {
         method: 'POST', headers: { 'Idempotency-Key': deletionRequestKey.value },
         body: { challengeId, proof, confirmation: 'DELETE' }
       });
@@ -241,7 +255,8 @@ export function useAccountData() {
         resetAnalyticsUser();
         if (accountId.value === owner) await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
         if (accountId.value && accountId.value !== owner) return true;
-        if (import.meta.client) window.location.replace('/login?accountDeleted=1');
+        // The operation ID lets support look up completion after the session is gone.
+        if (import.meta.client) window.location.replace(`/login?accountDeleted=1&ref=${encodeURIComponent(accepted.operationId)}`);
       }
       return true;
     } catch (reason: any) {
@@ -256,7 +271,7 @@ export function useAccountData() {
 
   return {
     exportsUiEnabled, exportStatus, availableExport, pending, initialStatusPending, statusError,
-    busy, operation: activeOperation, error, challenge, deletionProof, refresh,
+    busy, operation: activeOperation, error, challenge, deletionProof, refresh, deletionAvailable, loadDeletionAvailability,
     requestExport, retryExport, downloadExport, downloadAvailableExport, startDeletionVerification,
     reauthProvider: reauth.provider, confirmDeletionBySignIn, verifyDeletionCode, cancelDeletionVerification, clearError, permanentlyDelete
   };

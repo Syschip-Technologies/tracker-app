@@ -64,6 +64,7 @@
   ],
   "nonDrizzleObjects": {
     "days_fts": "delete-derived-with-days",
+    "kv:account-deletion-ledger": "retain-ids-35-days-after-completion",
     "r2:user-media": "export-original-delete-all-roles",
     "r2:account-export-scratch": "delete-temporary",
     "r2:account-export-archives": "delete-temporary",

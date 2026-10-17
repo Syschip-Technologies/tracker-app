@@ -4,14 +4,14 @@
 # private key the owner keeps offline, then uploaded to S3-compatible storage. Every D1/R2 key depends
 # on these user UUIDs. Run by .github/workflows/supabase-auth-backup.yml.
 #   SUPABASE_AUTH_BACKUP_DB_URL   session-pooler URL (port 5432) of a role that can read the three tables past RLS
-#   AUTH_BACKUP_AGE_RECIPIENT     age public key (age1...)
-#   AUTH_BACKUP_S3_ENDPOINT, AUTH_BACKUP_S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (write-only key preferred)
+#   BACKUP_AGE_RECIPIENT     age public key (age1...)
+#   BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (write-only key preferred)
 #   AUTH_BACKUP_HEARTBEAT_URL     optional: pinged after a verified upload; an external monitor alerts when pings stop
 # Restore (rehearse on a disposable project first; unverified until T0037's rehearsal): age -d -i key.txt dump.age > auth.dump,
 # then into a fresh project with no users yet: pg_restore --data-only --no-owner -d "$TARGET_DB_URL" auth.dump
 set -euo pipefail
 
-: "${SUPABASE_AUTH_BACKUP_DB_URL:?}" "${AUTH_BACKUP_AGE_RECIPIENT:?}" "${AUTH_BACKUP_S3_ENDPOINT:?}" "${AUTH_BACKUP_S3_BUCKET:?}"
+: "${SUPABASE_AUTH_BACKUP_DB_URL:?}" "${BACKUP_AGE_RECIPIENT:?}" "${BACKUP_S3_ENDPOINT:?}" "${BACKUP_S3_BUCKET:?}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -30,15 +30,15 @@ counts=$(psql "$SUPABASE_AUTH_BACKUP_DB_URL" -At -v ON_ERROR_STOP=1 -c "select j
 listed=$(pg_restore --list "$work/auth.dump" | grep -c 'TABLE DATA auth ')
 [ "$listed" -eq "${#tables[@]}" ] || { echo "Dump lists $listed of ${#tables[@]} tables." >&2; exit 1; }
 
-age --recipient "$AUTH_BACKUP_AGE_RECIPIENT" --output "$work/auth-$stamp.dump.age" "$work/auth.dump"
+age --recipient "$BACKUP_AGE_RECIPIENT" --output "$work/auth-$stamp.dump.age" "$work/auth.dump"
 printf '{"created_at":"%s","revision":"%s","counts":%s,"plaintext_sha256":"%s"}\n' "$stamp" "${GITHUB_SHA:-local}" "$counts" \
   "$(sha256sum "$work/auth.dump" | cut -d' ' -f1)" > "$work/auth-$stamp.json"
 
 for file in "auth-$stamp.dump.age" "auth-$stamp.json"; do
-  aws s3 cp --only-show-errors --endpoint-url "$AUTH_BACKUP_S3_ENDPOINT" "$work/$file" "s3://$AUTH_BACKUP_S3_BUCKET/supabase-auth/$file"
+  aws s3 cp --only-show-errors --endpoint-url "$BACKUP_S3_ENDPOINT" "$work/$file" "s3://$BACKUP_S3_BUCKET/supabase-auth/$file"
 done
 # Verify the upload by size before reporting success; retention is the bucket's lifecycle rule.
-remote=$(aws s3api head-object --endpoint-url "$AUTH_BACKUP_S3_ENDPOINT" --bucket "$AUTH_BACKUP_S3_BUCKET" \
+remote=$(aws s3api head-object --endpoint-url "$BACKUP_S3_ENDPOINT" --bucket "$BACKUP_S3_BUCKET" \
   --key "supabase-auth/auth-$stamp.dump.age" --query ContentLength --output text)
 [ "$remote" -eq "$(stat -c %s "$work/auth-$stamp.dump.age")" ] || { echo 'Uploaded size differs.' >&2; exit 1; }
 

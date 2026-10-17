@@ -24,7 +24,7 @@ import { detachMediaFromDay } from '../server/db/repositories/media';
 import { expireAbandonedEventMediaDrafts } from '../server/db/repositories/story';
 import { insertActiveMappedWebhookInboxEvent } from '../server/db/repositories/billing';
 import {
-  acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge,
+  acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge, replayAccountDeletion,
   deletionSuppressedBillingIdentities, claimDeletionVerificationAttempt, verifyDeletionChallenge
 } from '../server/db/repositories/accountLifecycle';
 import {
@@ -60,6 +60,8 @@ import {
 } from '../lib/config/accountDataRuntime';
 import accountExportDownloadHandler from '../server/api/account/exports/[id]/download.get';
 import { setSupabaseServerAuthForTesting } from './support/supabase-server';
+import { setStorageFailureForTesting, storageItemsForTesting } from './support/nuxt-imports';
+import { listRecordedDeletions } from '../server/utils/accountDeletionLedger';
 import { setBlobUploadPartForTesting } from './support/hub-blob';
 import { runOwnedStorageProducer } from '../server/utils/accountStorageProducers';
 
@@ -2250,6 +2252,71 @@ test('accepted deletion is irreversible, recoverable and verified without touchi
     assert.equal(otherDays.rows[0]?.n, 1);
     assert.deepEqual(searchable.rows.map(row => row.user_id), ['u2']);
   } finally {
+    state.close();
+  }
+});
+
+test('deletion ledger gates irreversible work, expires after completion and replays into a restored database', async () => {
+  const state = await setup();
+  setAccountArchiveStorageForTesting(memoryArchiveStorage().storage);
+  let authDeletes = 0;
+  setAccountDeletionClientFactoryForTesting(() => ({
+    auth: { admin: { deleteUser: async () => { authDeletes += 1; return { data: {}, error: null }; }, signOut: async () => ({ error: null }) } }
+  } as any));
+  try {
+    const { client } = state;
+    const now = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const proofExpiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await client.execute({ sql: "INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES ('u1','active',0,?,?)", args: [now, now] });
+    await client.execute({
+      sql: `INSERT INTO account_deletion_challenges(id,user_id,session_digest,email_digest,state,verify_attempts,
+        proof_digest,proof_expires_at,expires_at,created_at,updated_at)
+        VALUES ('c1','u1','session','email','verified',0,'proof',?,?,?,?)`,
+      args: [proofExpiresAt, proofExpiresAt, now, now]
+    });
+    const accepted = await acceptAccountDeletion({
+      userId: 'u1', jobId: '22222222-2222-4222-8222-222222222222', requestKey: 'ledger-request',
+      challengeId: 'c1', proofDigest: 'proof', sessionDigest: 'session', now
+    });
+
+    setStorageFailureForTesting(new Error('kv unavailable'));
+    await processOneAccountDeletionJob();
+    setStorageFailureForTesting(null);
+    const blocked = await client.execute({ sql: 'SELECT state,phase,error_code FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId] });
+    assert.deepEqual({ ...blocked.rows[0] }, { state: 'retrying', phase: 'revoke', error_code: 'ledger_record_failed' });
+    assert.equal(authDeletes, 0);
+
+    await client.execute({ sql: 'UPDATE account_deletion_jobs SET next_attempt_at=? WHERE id=?', args: [now, accepted.jobId] });
+    for (let step = 0; step < 20; step += 1) {
+      await processOneAccountDeletionJob();
+      await client.execute({ sql: 'UPDATE account_deletion_jobs SET next_attempt_at=? WHERE id=? AND state<>\'complete\'', args: [now, accepted.jobId] });
+      const result = await client.execute({ sql: 'SELECT state FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId] });
+      if (result.rows[0]?.state === 'complete') break;
+    }
+    const stored = storageItemsForTesting('kv').get('account-deletion:u1');
+    assert.equal(stored?.ttl, 35 * 24 * 60 * 60);
+    assert.equal((stored?.value as any)?.operationId, accepted.jobId);
+    assert.ok((stored?.value as any)?.completedAt);
+
+    // A restore from before the acceptance: the account is active again with its content.
+    await client.execute("DELETE FROM account_deletion_jobs WHERE user_id='u1'");
+    await client.execute("UPDATE account_lifecycle SET state='active',deletion_job_id=NULL,deletion_accepted_at=NULL WHERE user_id='u1'");
+    await client.execute({ sql: "INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at) VALUES ('u1','2026-09-08','restored',NULL,'neutral',?,?)", args: [now, now] });
+    const [entry] = await listRecordedDeletions();
+    assert.equal(await replayAccountDeletion(entry!), 'replayed');
+    assert.equal(await replayAccountDeletion(entry!), 'already-deleting');
+    const lifecycle = await client.execute("SELECT state,deletion_job_id FROM account_lifecycle WHERE user_id='u1'");
+    assert.deepEqual({ ...lifecycle.rows[0] }, { state: 'deleting', deletion_job_id: accepted.jobId });
+    const replayed = await client.execute("SELECT state,phase,request_key FROM account_deletion_jobs WHERE user_id='u1'");
+    assert.deepEqual({ ...replayed.rows[0] }, { state: 'queued', phase: 'revoke', request_key: `ledger-replay:${accepted.jobId}` });
+
+    // A restored snapshot without the lifecycle row is fenced too.
+    await client.execute("DELETE FROM account_deletion_jobs WHERE user_id='u1'");
+    await client.execute("DELETE FROM account_lifecycle WHERE user_id='u1'");
+    assert.equal(await replayAccountDeletion(entry!), 'replayed');
+  } finally {
+    setStorageFailureForTesting(null);
+    await storageItemsForTesting('kv').clear();
     state.close();
   }
 });

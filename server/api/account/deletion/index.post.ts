@@ -9,6 +9,7 @@ import {
   accountDeletionProofDigest, accountDeletionSessionDigest, assertAccountDeletionCapabilities, assertAppleRevocationReady,
   accountDeletionEmailDigest, verifiedAccountIdentity
 } from '~~/server/utils/accountDeletionSecurity';
+import { type AccountDeletionLedgerEntry, recordAcceptedDeletion } from '~~/server/utils/accountDeletionLedger';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 import { assertTrustedMutationOrigin } from '~~/server/utils/mutationOrigin';
 
@@ -17,6 +18,16 @@ const bodySchema = z.object({
   proof: z.string().min(32).max(256),
   confirmation: z.literal('DELETE')
 }).strict();
+
+// The deletion worker does not start until the ledger holds the acceptance, so a failed write only
+// asks the client to retry with the same key; the account stays fenced as deleting meanwhile.
+async function recordDeletionOrFail(entry: AccountDeletionLedgerEntry) {
+  try {
+    await recordAcceptedDeletion(entry);
+  } catch {
+    throw createError({ statusCode: 503, statusMessage: 'Deletion could not be confirmed yet. Try again.' });
+  }
+}
 
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
@@ -33,6 +44,8 @@ export default defineEventHandler(async (event) => {
   const body = parsedBody.data;
   const existing = await latestDeletionJob(userId);
   if (existing?.requestKey === requestKey) {
+    // A retry after a failed ledger write records it before reporting acceptance.
+    await recordDeletionOrFail({ userId, operationId: existing.id, acceptedAt: existing.acceptedAt });
     setResponseStatus(event, 202);
     return { accepted: true, operationId: existing.id, acceptedAt: existing.acceptedAt };
   }
@@ -53,6 +66,7 @@ export default defineEventHandler(async (event) => {
   });
   // The transactional lifecycle gate is authoritative. A session that remains
   // cryptographically valid is rejected by every protected request from now on.
+  await recordDeletionOrFail({ userId, operationId: result.jobId, acceptedAt: result.acceptedAt });
   setResponseStatus(event, 202);
   return { accepted: true, operationId: result.jobId, acceptedAt: result.acceptedAt };
 });
