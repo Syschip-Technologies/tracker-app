@@ -224,11 +224,6 @@ const userPreferencesShape = z.object({
   dailyReminderTime: dailyReminderTimeSchema,
   examplesDismissed: exampleDismissalsSchema,
   lifeSetupDismissed: z.boolean().default(false),
-  // Life Setup third-party AI permission (Apple 5.1.2(i)): the accepted notice version and time only.
-  lifeSetupAiPermission: z.object({
-    version: z.number().int().min(1).max(1000),
-    acceptedAt: z.string().datetime()
-  }).nullable().default(null),
   examplesFirstLoadedDate: dateKeySchema.nullable().default(null)
 });
 

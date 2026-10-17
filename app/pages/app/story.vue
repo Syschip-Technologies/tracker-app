@@ -309,17 +309,6 @@ const handleLifeSetupSaveLater = async (items: StoryIngestionItem[] | null, onCo
   } catch { /* the flow keeps local edits open and shows its save error */ }
   finally { onComplete?.(closed); }
 };
-// "Add manually instead" from the Gemini notice: keep the draft, close setup, then open manual entry once setup has left.
-let openManualEntryAfterLifeSetup = false;
-const handleLifeSetupAddManually = (items: StoryIngestionItem[] | null) => handleLifeSetupSaveLater(items, (closed) => {
-  openManualEntryAfterLifeSetup = closed;
-});
-const openManualEntryAfterLifeSetupLeave = () => {
-  if (!openManualEntryAfterLifeSetup) return;
-  openManualEntryAfterLifeSetup = false;
-  if (useMobileShell.value) mobileStoryViewRef.value?.openManualMemory();
-  else void openCreateEvent(todayKey());
-};
 const handleLifeSetupReplaceSource = async (
   items: StoryIngestionItem[],
   take: Parameters<typeof lifeSetup.processSource>[0]
@@ -332,7 +321,6 @@ const handleLifeSetupReplaceSource = async (
     if (replaced) await handleLifeSetupProcess(take);
   } catch { /* preserve review edits and show the existing save/conflict error */ }
 };
-const mobileStoryViewRef = ref<{ openManualMemory: () => void } | null>(null);
 const lifeSetupFlowRef = ref<{
   requestClose: () => Promise<void>;
   requestBack: () => Promise<void>;
@@ -1141,7 +1129,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
   <section class="min-w-0 overflow-x-clip">
     <ClientOnly v-if="useMobileShell">
       <MobileStoryView
-        ref="mobileStoryViewRef"
         :phases="storyCanvasPhases"
         :events="storyCanvasEvents"
         :categories="storyCategories"
@@ -1184,7 +1171,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :footer-visible="false"
         content-class="!overflow-hidden !pb-0"
         :native-back="requestLifeSetupBack"
-        @after:leave="openManualEntryAfterLifeSetupLeave"
       >
         <template #header>
           <MobileFullscreenHeader title="Story view setup" layout="centered-actions">
@@ -1235,7 +1221,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           @add-item="lifeSetup.addItem"
           @check-status="lifeSetup.checkStatus"
           @upgrade="handleGuidedUpgrade"
-          @add-manually="handleLifeSetupAddManually"
         />
       </MobileFullscreenSurface>
 
@@ -1423,7 +1408,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :ui="{ header: 'sr-only', content: 'app-modal-content max-h-[min(54rem,calc(100dvh-2.5rem))] w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-xl p-0 ring-0' }"
         @close:prevent="requestLifeSetupClose"
         @update:open="(val) => { if (!val) requestLifeSetupClose(); }"
-        @after:leave="openManualEntryAfterLifeSetupLeave"
       >
         <template #content>
           <LifeSetupFlow
@@ -1458,7 +1442,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             @add-item="lifeSetup.addItem"
             @check-status="lifeSetup.checkStatus"
             @upgrade="handleGuidedUpgrade"
-            @add-manually="handleLifeSetupAddManually"
           />
         </template>
       </UModal>

@@ -4,7 +4,7 @@
   Drafts arriving from the server are never echoed back as save-review (applyingServerDraft flag, sync watcher, cleared in a microtask). Share reuses the existing review unless the source changed; "Update review" emits replace-source with edited items rather than re-processing.
   Proposal pills: Kind, optional Category, Date last (respects precision, two-digit apostrophe year). Saved edits replace the local review item immediately.
   Web edits a proposal in a compact modal; mobile uses MobileStoryEditor in draft mode on a raised surface, whose native Back (with discard protection) runs before this flow's handler; never autosave an unfinished item on exit.
-  Third-party AI permission (Apple 5.1.2(i)): every path that emits process/replace-source goes through sendSource, which requires the accepted notice version (account preference lifeSetupAiPermission). Until accepted, the notice names Google and what is sent, with "Send to Google and create draft" and a manual-entry alternative; the server forwards the source to Gemini (including token counting) only on /process. A one-line disclosure stays on the share step.
+  Third-party AI disclosure (Apple 5.1.2(i)): iOS shows one caption under Create draft (showAiNotice); no provider naming in app UI and no separate permission step (owner, 2026-10-17).
 -->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons';
@@ -59,11 +59,7 @@ const props = defineProps<{
 const sourceKind = defineModel<StoryIngestionSourceKind>('sourceKind', { required: true });
 const typedText = defineModel<string>('typedText', { required: true });
 const recordingPlayback = ref<HTMLAudioElement | null>(null);
-const { storyBirthDate, setStoryBirthDate, persistNow, lifeSetupAiPermission, acceptLifeSetupAiPermission } = useUserPreferences();
-const legalLink = useLegalLink();
-// Bump when what is sent to Google, or why, changes so everyone is asked again.
-const AI_NOTICE_VERSION = 1;
-const aiPermissionGranted = computed(() => (lifeSetupAiPermission.value?.version ?? 0) >= AI_NOTICE_VERSION);
+const { storyBirthDate, setStoryBirthDate, persistNow } = useUserPreferences();
 const birthDateDraft = ref(storyBirthDate.value ?? '');
 const birthDateTouched = ref(false);
 const birthDateSaving = ref(false);
@@ -76,6 +72,15 @@ const birthDateValid = computed(() => (
   )
 ));
 const birthDateInvalid = computed(() => birthDateTouched.value && !birthDateValid.value);
+// A typo in the year (2026 for 1996) still passes the 1900-today range; flag implausible ages but do not block,
+// because the date is still possible and the Terms, not this step, carry the age rule (owner, 2026-10-17).
+const birthDateAgeHint = computed(() => {
+  if (!birthDateValid.value) return null;
+  const today = todayKey();
+  const age = Number(today.slice(0, 4)) - Number(birthDateDraft.value.slice(0, 4)) - (today.slice(5) < birthDateDraft.value.slice(5) ? 1 : 0);
+  if (age >= 5 && age <= 110) return null;
+  return `Check the year: this date makes you ${age} ${age === 1 ? 'year' : 'years'} old.`;
+});
 
 watch(storyBirthDate, (val) => {
   if (!birthDateTouched.value) birthDateDraft.value = val ?? '';
@@ -112,7 +117,6 @@ const emit = defineEmits<{
   'add-item': [kind: 'memory' | 'phase'];
   'check-status': [];
   upgrade: [selectedCount: number];
-  'add-manually': [items: StoryIngestionItem[] | null];
 }>();
 
 const recorder = useLifeSetupRecorder();
@@ -150,7 +154,6 @@ const editingPhaseDraft = computed(() => {
 });
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
-const aiNoticeOpen = ref(false);
 const saveLaterPending = ref(false);
 const saveLaterError = ref(false);
 let suppressCloseUntil = 0;
@@ -159,8 +162,8 @@ watch(() => props.planDialogActive, (active) => {
   if (active) exitChoiceOpen.value = false;
 }, { flush: 'sync' });
 
-watch([exitChoiceOpen, discardConfirmOpen, aiNoticeOpen], ([exitOpen, discardOpen, aiOpen], [prevExit, prevDiscard, prevAi]) => {
-  if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard) || (!aiOpen && prevAi)) {
+watch([exitChoiceOpen, discardConfirmOpen], ([exitOpen, discardOpen], [prevExit, prevDiscard]) => {
+  if ((!exitOpen && prevExit) || (!discardOpen && prevDiscard)) {
     suppressCloseUntil = Date.now() + 600;
   }
   if (!exitOpen && prevExit) saveLaterError.value = false;
@@ -453,33 +456,12 @@ async function createDraft() {
     activeStep.value = 'review';
     return;
   }
-  if (!aiPermissionGranted.value) {
-    aiNoticeOpen.value = true;
-    return;
-  }
-  sendSource();
-}
-
-// The only path to a request that forwards the source to Google (createDraft and the notice gate it).
-function sendSource() {
-  if (!aiPermissionGranted.value || props.processing || props.conflict) return;
+  if (props.processing || props.conflict) return;
   if (reviewedSource.value) {
     emit('replace-source', clonePlainData(items.value), sourceKind.value === 'life_setup_audio' ? recorder.take.value : null);
     return;
   }
   emit('process', sourceKind.value === 'life_setup_audio' ? recorder.take.value : null);
-}
-
-function acceptAiNotice() {
-  acceptLifeSetupAiPermission(AI_NOTICE_VERSION);
-  aiNoticeOpen.value = false;
-  sendSource();
-}
-
-function addManuallyInstead() {
-  aiNoticeOpen.value = false;
-  suppressCloseUntil = Date.now() + 1000;
-  emit('add-manually', reviewedSource.value ? clonePlainData(items.value) : null);
 }
 
 function goToShare() {
@@ -803,6 +785,7 @@ watch(sourceKind, async (kind) => {
             />
           </div>
           <p v-if="birthDateError" class="text-xs text-error" aria-live="polite">{{ birthDateError }}</p>
+          <p v-else-if="birthDateAgeHint" class="text-xs text-warning" aria-live="polite">{{ birthDateAgeHint }}</p>
         </div>
 
         <div class="h-px w-full" :class="props.mobile ? 'bg-[color:var(--mobile-ledger-divider)]' : 'bg-[color:var(--ui-border)]'" />
@@ -1134,10 +1117,6 @@ watch(sourceKind, async (kind) => {
         ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
         : 'border-t border-default bg-default px-5 py-4'"
     >
-      <p v-if="step === 'share' && props.draft.state !== 'processing'" class="text-xs text-muted">
-        Drafts are created with Google Gemini.
-        <NuxtLink v-bind="legalLink('/privacy#life-setup', { newTab: true })" class="underline underline-offset-2 hover:text-default">Privacy details</NuxtLink>
-      </p>
       <div class="flex min-h-11 w-full items-center justify-between gap-3">
         <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
         <AppButton
@@ -1228,24 +1207,6 @@ watch(sourceKind, async (kind) => {
         <div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'">
           <AppButton tone="danger" :disabled="saveLaterPending" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="exitChoiceOpen = false; discardConfirmOpen = true">Discard draft</AppButton>
           <AppButton tone="primary" :loading="saveLaterPending" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="saveAndClose">{{ props.conflict ? 'Leave without local edits' : 'Save for later' }}</AppButton>
-        </div>
-      </template>
-    </UModal>
-    <UModal
-      v-if="!props.planDialogActive"
-      v-model:open="aiNoticeOpen"
-      title="Send to Google Gemini?"
-      :close="{ color: 'error', variant: props.mobile ? 'soft' : 'ghost' }"
-      :ui="lifeSetupDecisionDialogUi"
-    >
-      <template #description>
-        To create your draft, we'll send your text or recording, birth date and enabled Story category labels to Google Gemini. Google processes this information to generate suggested memories and phases and may retain it for safety and legal purposes. Nothing is added to My Story until you confirm it.
-        <NuxtLink v-bind="legalLink('/privacy#life-setup', { newTab: true })" class="underline underline-offset-2 hover:text-default">Privacy details</NuxtLink>
-      </template>
-      <template #footer>
-        <div class="w-full gap-2" :class="props.mobile ? 'flex flex-col-reverse' : 'flex flex-wrap justify-end'">
-          <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-medium' : ''" @click="addManuallyInstead">Add manually instead</AppButton>
-          <AppButton tone="primary" :class="props.mobile ? 'min-h-11 justify-center text-sm font-semibold' : ''" @click="acceptAiNotice">Send to Google and create draft</AppButton>
         </div>
       </template>
     </UModal>

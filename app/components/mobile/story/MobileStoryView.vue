@@ -318,9 +318,6 @@ async function scrollToYear(year: number, behavior: ScrollBehavior) {
   window.scrollBy({ top: targetBounds.top + (targetBounds.height / 2) - viewportCenter, behavior })
 }
 
-// Manual entry chosen from Life Setup's Gemini notice (opened by the page after setup has left).
-defineExpose({ openManualMemory: () => { void openEditor('memory') } })
-
 async function completeInitialSetup(path: 'guided' | 'manual' | 'dismiss') {
   if (path === 'guided') {
     await props.openLifeSetup()
