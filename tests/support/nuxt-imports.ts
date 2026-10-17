@@ -43,3 +43,6 @@ export function useStorage(base = '') {
     async clear() { items.clear(); }
   };
 }
+
+// Server code calls Nitro's auto-imported `useStorage` as a global.
+(globalThis as any).useStorage = useStorage;
