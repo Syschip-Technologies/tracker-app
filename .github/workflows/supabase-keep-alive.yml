@@ -1,11 +1,11 @@
 name: Supabase keep-alive
 
 # Supabase Free pauses a project without regular database activity (T0035, KIM K9).
-# Twice daily: Supabase wants regular database activity (a few requests a day). A failed run is the alert.
+# Daily: Supabase pauses a Free project after about a week without activity. A failed run is the alert.
 # Dormant until the repository variable SUPABASE_KEEP_ALIVE_TARGETS is set.
 on:
   schedule:
-    - cron: '23 5,17 * * *'
+    - cron: '23 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          sparse-checkout: scripts/supabase-keep-alive.mjs
+          sparse-checkout: /scripts/supabase-keep-alive.mjs
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.21'

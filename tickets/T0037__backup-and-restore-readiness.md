@@ -11,16 +11,15 @@ Related: T0035 (launch qualification consumes this evidence), T0030 (account-dat
 ## Status
 
 _As of 2026-10-17._
-- **Outcome so far:** code complete; owner setup and the rehearsal remain.
-  - **D1 backup:** `scripts/d1-backup.mjs` exports table by table, as `wrangler d1 export` refuses `days_fts`. Every export is proven by a local restore. Scheduled by `.github/workflows/d1-backup.yml` (dormant).
-  - **Deletion ledger:** recorded in KV before any irreversible step, expires 35 days after completion. Replay: `POST /api/internal/account-data/deletions/replay`.
-  - **Docs:** `docs/backup-recovery.md`; the auth backup now uses the shared `BACKUP_*` settings.
-- **Decided (owner, 2026-10-17):** D1 RPO 24 h, service RTO 1 h, auth RPO 6 h; 30-day retention; one off-platform bucket with one offline age key; ledger in KV; no media recovery for the beta (K25); Supabase Free.
+- **Outcome so far:** code complete, hardened after Astra review; D1 restore rehearsed on preview; preview deletion switch on (code). Owner setup and the replay drill remain.
+  - **D1 backup:** one consistent export, proven by a local restore. Daily via `.github/workflows/d1-backup.yml` (dormant), using a slim locked toolchain (`scripts/backup-tools`).
+  - **Deletion ledger:** KV, recorded before any irreversible step, expires 35 days after completion; backed up with its values; `restore-ledger` re-puts it.
+  - **Uploads:** compressed, encrypted with manifests inside, checked by MD5 in the bucket.
+- **Decided (owner, 2026-10-17):** B2 bucket with Object Lock; D1 daily, auth twice daily, keep-alive daily (about 10% of free Actions minutes); copies gone within 30 days (28-day lock); one offline age key in two places; no media recovery for the beta (K25).
 - **Verified evidence (2026-10-17):**
-  - **Preview export:** 59 tables, 2,441 rows, ledger head `0056`, restored locally with schema parity (345 objects), FTS integrity, no FK violations and matching counts. Export deleted.
-  - **Classification:** KV empty everywhere; CACHE holds only `nuxt:icon` entries (58 production, 325 preview); no app code reads either, so both are disposable.
-  - **Tests:** ledger gate, expiry and replay are covered in account-data tests.
-- **Remaining:** owner setup ([backup-recovery.md](../docs/backup-recovery.md) "Enabling"); timed preview rehearsal (approved; needs preview's `ACCOUNT_DATA_OPERATIONS_SECRET`); auth restore into a disposable project; sandbox billing reconcile.
+  - **Timed rehearsal:** export 32 s, new D1 2 s, remote restore 9 s; counts, FTS, FK and head `0057` match.
+  - **Slim toolchain:** install 23 s, export 37 s, 1.3 MB.
+- **Remaining:** owner setup ([backup-recovery.md](../docs/backup-recovery.md) "Enabling"); first upload proves the MD5 check on B2; ledger replay drill once preview deletion is on; auth restore into local Supabase; sandbox billing reconcile.
 
 ## User Summary
 
@@ -45,10 +44,10 @@ _As of 2026-10-17._
 - [x] **Inventory:** `docs/backup-recovery.md` lists each store (D1, R2 `BLOB`, KV, CACHE, Supabase auth, RevenueCat, FCM tokens, Sentry/PostHog, Worker secrets/config) with authority, loss impact, rebuildability, mechanism, RPO/RTO, retention, erasure handling and owner. Secrets are listed by name only.
 - [x] **KV/CACHE classified from evidence:** inspect generated Nitro/NuxtHub usage and deployed key metadata (names and counts only). Declare each namespace disposable or add it to backup scope.
 - [x] **Export proven before scheduling:** a repository script produces a D1 logical backup that restores into an empty database with schema parity, including the `days_fts` FTS5 table (`0008`/`0009`), triggers, indexes and the `_hub_migrations` ledger. `wrangler d1 export` has historically rejected virtual tables, so verify it. If it fails, export base tables and rebuild FTS on import. Each artifact records code revision, ledger head, timestamp, row counts and checksums.
-- [ ] **Scheduled, monitored backup:** a dedicated CI workflow (not application cron), with pinned Wrangler and least-privilege credentials, runs the script on a cadence that meets the RPO even with one missed run. It uploads encrypted with keys you can recover, verifies the upload, applies retention, and alerts independently when the newest backup is stale.
+- [ ] **Scheduled, monitored backup:** a dedicated CI workflow (not application cron), with pinned Wrangler and least-privilege credentials, runs the script on the owner-set cadence (daily; owner 2026-10-17 traded RPO for staying inside free Actions minutes). It uploads encrypted with keys you can recover, verifies the upload, applies retention, and alerts independently when the newest backup is stale.
 - [x] **Deletion intents survive restores:** accepted account-deletion intents are written to independently durable storage outside the restorable D1, at acceptance time. A failed ledger write must not silently accept a deletion. Entries are kept until every snapshot containing that account has expired, using identifiers that support replay. The restore runbook replays them (plus unresolved storage/provider checkpoints) before traffic resumes, so a deleting or deleted lifecycle never returns to active.
 - [x] **Media decision implemented or signed off (c, beta only; K25):** either (a) an independent copy that keeps historical bytes without mirroring deletions, with defined erasure treatment for every copy and a recovery horizon consistent with D1, and/or (b) delayed physical deletion in `server/utils/mediaCleanup.ts` and `server/utils/reservedMultipartUpload.ts` (`removeOwnedMediaBlob` deletes immediately today) that never extends account-deletion timelines; or (c) a recorded owner acceptance of the gap (`docs/account-data-operations.md` already names it a launch risk).
-- [ ] **Supabase auth backup (Free plan has no managed backups; decided 2026-10-14):** a scheduled CI job dumps the production project's `auth.users`, `auth.identities` and `auth.mfa_factors` through the session pooler with least-privilege access, encrypts the dump and keeps it in the private backup location with the same retention, every 6 hours (the auth RPO) and with a stale alert. The rehearsal restores it into a disposable project and proves password, Google and Apple users keep their UUIDs and sign in. Every D1 and R2 key depends on those UUIDs.
+- [ ] **Supabase auth backup (Free plan has no managed backups; decided 2026-10-14):** a scheduled CI job dumps the production project's `auth.users`, `auth.identities` and `auth.mfa_factors` through the session pooler with least-privilege access, encrypts the dump and keeps it in the private backup location with the same retention, twice daily (owner 2026-10-17) and with a stale alert. The rehearsal restores it into a disposable project and proves password, Google and Apple users keep their UUIDs and sign in. Every D1 and R2 key depends on those UUIDs.
 - [ ] **Billing/auth recovery documented:** rebuild entitlements from RevenueCat via the existing `server/api/internal/billing` reconcile path, and document Supabase restore per the confirmed plan. Rehearse the billing reconcile in sandbox.
 - [ ] **Timed rehearsal on preview (disposable targets only):**
   - (1) Restore the logical backup into a *new* D1 database and point a disposable preview Worker version at it.

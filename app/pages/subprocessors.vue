@@ -19,6 +19,13 @@ const providers = [
     link: 'https://supabase.com/privacy'
   },
   {
+    name: 'Backblaze',
+    purpose: 'Encrypted backup copies for disaster recovery, deleted within 30 days.',
+    data: 'Encrypted copies of the database and sign-in records; Backblaze cannot read them.',
+    location: 'United States.',
+    link: 'https://www.backblaze.com/company/policy/privacy'
+  },
+  {
     name: 'Google Gemini API',
     purpose: 'AI suggestions in Life Setup, only when you choose Create draft.',
     data: 'The text or recording you share, your birth date and your Story category names.',
