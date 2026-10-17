@@ -12,7 +12,7 @@ import { postExternalPurchase, RevenueCatExternalError } from './revenueCatExter
  * the ledger transition, commits it atomically and drains the RevenueCat queue. */
 
 export type ProviderGateway = {
-  fetchSnapshot: (subscriptionId: string) => Promise<ProviderSnapshot | null>;
+  fetchSnapshot: (subscriptionId: string, pendingRefundIds: string[]) => Promise<ProviderSnapshot | null>;
   cancel: (subscriptionId: string) => Promise<void>;
   charge: (subscriptionId: string, paymentId: string, amountMinor: number, scheduleDate: string) => Promise<void>;
   retryCharge: (subscriptionId: string, paymentId: string, attempt: number, scheduleDate: string) => Promise<void>;
@@ -28,7 +28,7 @@ function gateway(provider: string): ProviderGateway {
   const config = getBillingConfig().cashfree;
   if (provider !== 'cashfree') throw new Error(`unknown_web_provider:${provider}`);
   return {
-    fetchSnapshot: id => fetchSnapshot(config, id),
+    fetchSnapshot: (id, pendingRefundIds) => fetchSnapshot(config, id, pendingRefundIds),
     cancel: id => cancelMandate(config, id),
     charge: (id, paymentId, amountMinor, scheduleDate) => raiseCharge(config, { subscriptionId: id, paymentId, amountMinor, scheduleDate }),
     retryCharge: (id, paymentId, attempt, scheduleDate) => retryCharge(config, { subscriptionId: id, paymentId, attempt, scheduleDate })
@@ -63,7 +63,10 @@ export async function syncWebSubscription(id: string, options: { skipProvider?: 
   let committed = false;
   try {
     const provider = gateway(row.provider);
-    let snapshot = options.skipProvider ? null : await provider.fetchSnapshot(row.id);
+    const existing = (await listWebPayments(row.id)).map(toLedgerPayment);
+    const pendingRefundIds = existing.filter(payment => payment.kind === 'refund' && payment.status === 'pending')
+      .map(payment => payment.providerPaymentId);
+    let snapshot = options.skipProvider ? null : await provider.fetchSnapshot(row.id, pendingRefundIds);
     if (!options.skipProvider && !snapshot) {
       // The provider has no such subscription. That is only a safe "dead mandate" for a checkout
       // whose creation never completed; anything else is an inconsistency to retry, not to act on.
@@ -73,7 +76,7 @@ export async function syncWebSubscription(id: string, options: { skipProvider?: 
       }
       snapshot = { ref: '', status: 'NOT_FOUND', mandate: 'dead', firstChargeAt: null, instrumentCountry: null, payments: [] };
     }
-    const result = deriveWebLedger(toLedger(row), (await listWebPayments(row.id)).map(toLedgerPayment), snapshot, {
+    const result = deriveWebLedger(toLedger(row), existing, snapshot, {
       now: new Date(),
       amountMinor: row.amountMinor,
       environment: config.environment === 'production' ? 'production' : 'sandbox',

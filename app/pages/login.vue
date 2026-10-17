@@ -26,11 +26,20 @@ const {
 const route = useRoute();
 const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
 // Apple's TN3194 fallback: users can always remove the app from their Apple ID themselves.
-const accountDeletionDescription = 'You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background. If you used Sign in with Apple, you can also remove All My Days under Sign in with Apple in your Apple ID settings (or at account.apple.com).';
+const accountDeletionText = 'You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background. If you used Sign in with Apple, you can also remove All My Days under Sign in with Apple in your Apple ID settings (or at account.apple.com).';
+// Support looks up completion by this operation ID (no session or email needed after deletion).
+const accountDeletionReference = computed(() => {
+  const ref = route.query.ref;
+  return typeof ref === 'string' && /^[0-9a-f-]{36}$/i.test(ref) ? ref : null;
+});
+const accountDeletionDescription = computed(() => accountDeletionReference.value
+  ? `${accountDeletionText} Quote reference ${accountDeletionReference.value} if you contact support about it.`
+  : accountDeletionText);
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
 const analyticsConsent = useAnalyticsConsent();
 const appleSignIn = useAppleSignIn();
+const legalLink = useLegalLink();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
@@ -894,9 +903,9 @@ watch(activeTab, () => {
 
           <p class="px-1 text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
             By creating an account, you agree to the
-            <NuxtLink to="/terms" class="font-semibold text-[color:var(--auth-primary)]">Terms of Service</NuxtLink>
+            <NuxtLink v-bind="legalLink('/terms')" class="font-semibold text-[color:var(--auth-primary)]">Terms of Service</NuxtLink>
             and acknowledge the
-            <NuxtLink to="/privacy" class="font-semibold text-[color:var(--auth-primary)]">Privacy Policy</NuxtLink>.
+            <NuxtLink v-bind="legalLink('/privacy')" class="font-semibold text-[color:var(--auth-primary)]">Privacy Policy</NuxtLink>.
           </p>
         </div>
       </Transition>

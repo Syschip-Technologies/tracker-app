@@ -7,8 +7,11 @@ mobile_metadata="$PROJECT_DIR/App/public/mobile-build.json"
 fail() { echo "error: $1" >&2; exit 1; }
 
 [ -f "$mobile_config" ] && [ -f "$mobile_metadata" ] || fail 'Run pnpm mobile:sync:preview ios or mobile:sync:production ios before archiving.'
-if /usr/bin/plutil -extract server.url raw -o /dev/null "$mobile_config" >/dev/null 2>&1; then
-  fail 'Release archives cannot use a development server URL.'
+dev_url=$(/usr/bin/plutil -extract server.url raw -o - "$mobile_config" 2>/dev/null) || dev_url=''
+if [ -n "$dev_url" ]; then
+  # Only the internal dev build (pnpm mobile:dev-shell:ios) may point at a dev server: preview, over tailnet HTTPS.
+  case "$dev_url" in https://*.ts.net) ;; *) fail 'Release archives cannot use a development server URL.' ;; esac
+  [ "$(/usr/bin/plutil -extract environment raw -o - "$mobile_metadata")" = preview ] || fail 'Only preview builds may use a development server.'
 fi
 cleartext=$(/usr/bin/plutil -extract server.cleartext raw -o - "$mobile_config" 2>/dev/null) || cleartext=''
 [ "$cleartext" != "true" ] || fail 'Release archives cannot use a cleartext override.'

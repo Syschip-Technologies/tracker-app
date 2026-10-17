@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { buildEnvironment, checkConfigs, readConfig, reviewNames, sourceFingerprint, validateEvidence } from '../scripts/lib/release.mjs';
+import { buildEnvironment, checkConfigs, checkLiveIdentity, readConfig, requiredWorkerSecrets, reviewNames, servedPublicConfig, servedRevision, sourceFingerprint, validateEvidence } from '../scripts/lib/release.mjs';
 
 test('production build identity overrides a dev shell without inheriting server credentials', () => {
   const env = buildEnvironment({ PATH: '/bin', HOME: '/home/example', SUPABASE_URL: 'https://example.supabase.co',
@@ -45,6 +45,11 @@ test('configuration permits intended rollout differences but rejects resource sh
     p => { p.observability.logs.invocation_logs = true; },
     p => { p.ratelimits.pop(); },
     p => { delete p.placement; },
+    p => { p.vars.SUPABASE_URL = preview.vars.SUPABASE_URL; },
+    p => { p.vars.SUPABASE_URL = 'https://example.com'; },
+    p => { p.vars.SUPABASE_KEY = 'eyJ.public.key'; },
+    p => { p.vars.NUXT_REMINDERS_ENABLED = 'true'; },
+    p => { delete p.vars.NUXT_PUBLIC_AUTH_APPLE_ENABLED; },
   ]) {
     const changed = structuredClone(prod);
     mutate(changed);
@@ -55,9 +60,10 @@ test('configuration permits intended rollout differences but rejects resource sh
 test('evidence must be complete, current, and bound to the candidate and production base', () => {
   const now = Date.now();
   const record = { schemaVersion: 1, sourceCommit: 'a'.repeat(40), sourceTree: 'fingerprint', baseCommit: 'b'.repeat(40),
-    preparedAt: new Date(now).toISOString(), targets: ['web'], blockers: [], previewVersion: 'preview-id', rollbackVersion: 'old-id',
+    preparedAt: new Date(now).toISOString(), targets: ['web'], blockers: [], previewVersion: '77cb1786-e28c-457f-b3e9-0cd8fe335ef4',
+    previewSourceCommit: 'c'.repeat(40), rollbackVersion: 'old-id',
     reviews: Object.fromEntries(reviewNames.map(name => [name, { status: 'passed', reviewer: 'agent', evidence: 'restricted/report', summary: 'Reviewed; no blocking findings.' }])) };
-  const expected = { fingerprint: 'fingerprint', baseCommit: record.baseCommit, now };
+  const expected = { fingerprint: 'fingerprint', baseCommit: record.baseCommit, previewFingerprint: 'fingerprint', now };
   validateEvidence(record, expected);
   assert.throws(() => validateEvidence(record, { ...expected, fingerprint: 'different' }));
   assert.throws(() => validateEvidence(record, { ...expected, baseCommit: 'c'.repeat(40) }));
@@ -67,6 +73,17 @@ test('evidence must be complete, current, and bound to the candidate and product
   const incomplete = structuredClone(record);
   incomplete.reviews.security.status = 'pending';
   assert.throws(() => validateEvidence(incomplete, expected));
+  // Preview evidence must be attested to this tree, not just a non-empty ID.
+  assert.throws(() => validateEvidence(record, { ...expected, previewFingerprint: 'other-tree' }), /attest/);
+  assert.throws(() => validateEvidence({ ...record, previewVersion: 'preview-id' }, expected), /attest/);
+  assert.throws(() => validateEvidence({ ...record, previewSourceCommit: '' }, { ...expected, previewFingerprint: null }), /attest/);
+});
+
+test('the served revision is read from the page payload', () => {
+  const sha = 'a'.repeat(40);
+  assert.equal(servedRevision(`<script>window.__NUXT__={config:{public:{sentry:{dsn:"",release:"${sha}",dist:""}}}}</script>`), sha);
+  assert.equal(servedRevision(`{"release":"${sha}"}`), sha);
+  assert.equal(servedRevision('<html>release:""</html>'), null);
 });
 
 test('fingerprint excludes only qualification; source edits invalidate the result', () => {
@@ -109,4 +126,29 @@ test('dev gate skips the build; release gate cannot accept bypasses', () => {
       assert.equal(spawnSync('bash', [gate, ...flags], { env, encoding: 'utf8' }).status, 2);
     }
   } finally { rmSync(temporary, { recursive: true, force: true }); }
+});
+
+test('live configuration requires the secrets each enabled feature reads and the configured served identity', () => {
+  const off = readConfig('wrangler.jsonc').vars;
+  assert.deepEqual(requiredWorkerSecrets('production', off), ['MEDIA_ACCESS_SIGNING_SECRET', 'MEDIA_UPLOAD_SESSION_SECRET']);
+  const all = { ...off, NUXT_BILLING_ENABLED: 'true', NUXT_BILLING_APPLE_ENABLED: 'true', NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED: 'true' };
+  for (const name of ['REVENUECAT_WEBHOOK_SECRET', 'SUPABASE_SERVICE_ROLE_KEY', 'ACCOUNT_DELETION_HMAC_SECRET', 'ACCOUNT_DATA_OPERATIONS_SECRET']) {
+    assert.ok(requiredWorkerSecrets('production', all).includes(name), name);
+  }
+  assert.ok(!requiredWorkerSecrets('preview', all).includes('REVENUECAT_WEBHOOK_SECRET'));
+
+  const ref = 'abcdefghijklmnopqrst';
+  const anon = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ ref, role: 'anon' })).toString('base64url')}.sig`;
+  const vars = { ...off, SUPABASE_URL: `https://${ref}.supabase.co` };
+  const page = key => `<script>window.__NUXT__={};window.__NUXT__.config={public:{appEnv:"production",webOrigin:"https://allmydays.co",`
+    + `sentry:{dsn:"https://k@o1.ingest.sentry.io/2",release:"x"},supabase:{url:"https://${ref}.supabase.co",key:"${key}",redirect:false}}}</script>`;
+  const secrets = requiredWorkerSecrets('production', vars);
+  assert.deepEqual(checkLiveIdentity('production', vars, servedPublicConfig(page(anon)), secrets), []);
+  assert.deepEqual(checkLiveIdentity('production', vars, servedPublicConfig(page('sb_publishable_key')), secrets), []);
+  const problems = checkLiveIdentity('production', { ...vars, SUPABASE_URL: 'https://zzzzzzzzzzzzzzzzzzzz.supabase.co' }, servedPublicConfig(page(anon)), secrets.slice(1));
+  assert.equal(problems.length, 2);
+  assert.ok(problems.every(problem => !problem.includes(anon)), 'output names problems, never values');
+  const foreign = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ ref: 'zzzzzzzzzzzzzzzzzzzz', role: 'anon' })).toString('base64url')}.sig`;
+  assert.ok(checkLiveIdentity('production', vars, servedPublicConfig(page(foreign)), secrets).some(p => p.includes('another project')));
+  assert.equal(checkLiveIdentity('production', vars, servedPublicConfig(''), secrets).length, 5);
 });
