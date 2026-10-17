@@ -1,5 +1,3 @@
-import { useStorage } from '#imports';
-
 // Accepted deletions recorded outside D1 (T0037). A D1 Time Travel restore or backup import can
 // predate an acceptance, so the restore runbook replays this ledger before traffic resumes and a
 // deleted account never returns to active. KV is never restored with D1; the D1 backup job copies
@@ -11,6 +9,8 @@ const RETENTION_AFTER_COMPLETION_SECONDS = 35 * 24 * 60 * 60;
 
 export type AccountDeletionLedgerEntry = { userId: string; operationId: string; acceptedAt: string; completedAt?: string };
 
+// Nitro's auto-imported storage: the `kv` mount is the KV binding when deployed and the preview
+// namespace over HTTP in local dev (nuxt.config.ts).
 const ledger = () => useStorage('kv');
 
 // Throws when KV is unavailable: callers must not report or start a deletion that is not recorded.
