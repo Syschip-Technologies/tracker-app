@@ -105,8 +105,17 @@ function exportLedger(namespaceId, configFile) {
       const values = kv(['bulk', 'get', join(scratch, 'keys.json')]);
       for (const key of batch) {
         const value = values[key.name]?.value ?? values[key.name];
-        // A key that expired between list and get needs no replay.
-        if (typeof value === 'string') entries.push({ key: key.name, value, ...(key.expiration ? { expiration: key.expiration } : {}) });
+        if (typeof value !== 'string') {
+          // Only a key whose listed expiration has passed may be missing; anything else would drop a deletion.
+          if (key.expiration && key.expiration * 1000 <= Date.now()) continue;
+          fail(`deletion ledger entry ${key.name} could not be read; retry`);
+        }
+        let entry;
+        try { entry = JSON.parse(value); } catch { entry = null; }
+        if (!entry || entry.userId !== key.name.slice(LEDGER_PREFIX.length) || !entry.operationId || !entry.acceptedAt) {
+          fail(`deletion ledger entry ${key.name} is malformed`);
+        }
+        entries.push({ key: key.name, value, ...(key.expiration ? { expiration: key.expiration } : {}) });
       }
     }
     return entries;
@@ -192,8 +201,9 @@ else if (command === 'verify') {
   checkFiles(target);
   // KV rejects past expirations; an entry expired since the backup was completed long before it.
   const soon = Math.floor(Date.now() / 1000) + 120;
-  const entries = JSON.parse(readFileSync(join(target, 'deletion-ledger.json'), 'utf8'))
-    .filter(entry => !entry.expiration || entry.expiration > soon);
+  const recorded = JSON.parse(readFileSync(join(target, 'deletion-ledger.json'), 'utf8'));
+  const entries = recorded.filter(entry => !entry.expiration || entry.expiration > soon);
+  if (entries.length < recorded.length) console.log(`d1-backup: skipping ${recorded.length - entries.length} expired ledger entries (their deletions completed more than 35 days before this restore).`);
   const scratch = mkdtempSync(join(tmpdir(), 'd1-ledger-'));
   try {
     writeFileSync(join(scratch, 'ledger.json'), JSON.stringify(entries));

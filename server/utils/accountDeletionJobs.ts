@@ -11,7 +11,8 @@ import { getAccountDeletionAdminClient } from './accountDeletionSecurity';
 import { deleteRevenueCatCustomer } from './revenueCat';
 import { appleSignInConfig, openAppleToken, revokeAppleRefreshToken } from './appleSignIn';
 import { deleteRevokedAppleCredential, listAppleCredentials } from '../db/repositories/appleSignIn';
-import { recordAcceptedDeletion, recordCompletedDeletion } from './accountDeletionLedger';
+import { listRecordedDeletions, recordAcceptedDeletion, recordCompletedDeletion } from './accountDeletionLedger';
+import { replayAccountDeletion } from '../db/repositories/accountLifecycle';
 
 type DeletionJob = typeof accountDeletionJobs.$inferSelect;
 const LEASE_MS = 2 * 60 * 1000;
@@ -54,11 +55,15 @@ async function claimOneDeletionJob() {
   )).get() ?? null;
 }
 
+// Idempotent: an identity that is already gone counts as deleted.
+async function removeAuthIdentity(userId: string) {
+  const { error } = await getAccountDeletionAdminClient().auth.admin.deleteUser(userId, false);
+  if (error && error.code !== 'user_not_found') throw new Error('auth_delete_temporary');
+  return error ? 'absent' as const : 'removed' as const;
+}
+
 async function deleteAuthIdentity(job: DeletionJob) {
-  if (!job.authUserDeleted) {
-    const { error } = await getAccountDeletionAdminClient().auth.admin.deleteUser(job.userId, false);
-    if (error && error.code !== 'user_not_found') throw new Error('auth_delete_temporary');
-  }
+  if (!job.authUserDeleted) await removeAuthIdentity(job.userId);
 }
 
 async function revokeAuth(job: DeletionJob) {
@@ -504,6 +509,24 @@ export async function processOneAccountDeletionJob() {
     await handleFailure(job, error);
     return { processed: true, operationId: job.id, failed: true };
   }
+}
+
+// Restore runbook step (T0037): re-admit every deletion the KV ledger recorded, and remove each
+// identity from Supabase Auth directly. A restored Auth dump can bring back an identity whose D1 job
+// is complete (or whose job checkpoint says it was deleted), which no job would ever revisit.
+export async function replayRecordedDeletions() {
+  const counts = { recorded: 0, replayed: 0, alreadyDeleting: 0, identitiesRemoved: 0, failed: 0 };
+  for (const entry of await listRecordedDeletions()) {
+    counts.recorded += 1;
+    const outcome = await replayAccountDeletion(entry).catch(() => 'failed' as const);
+    if (outcome === 'replayed') counts.replayed += 1;
+    else if (outcome === 'already-deleting') counts.alreadyDeleting += 1;
+    else counts.failed += 1;
+    const identity = await removeAuthIdentity(entry.userId).catch(() => 'failed' as const);
+    if (identity === 'removed') counts.identitiesRemoved += 1;
+    else if (identity === 'failed') counts.failed += 1;
+  }
+  return counts;
 }
 
 export async function retireCompletedDeletionTombstones() {

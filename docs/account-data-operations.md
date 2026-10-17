@@ -43,7 +43,7 @@ pnpm exec wrangler d1 time-travel restore <db> --config <wrangler config> --book
 
 - `POST /api/internal/account-data/process` `{"kind":"export"|"deletion"|"both"}`: one bounded processor tick (staging qualification; the cron stays authoritative).
 - `GET …/exports/<id>`: phase, progress, checkpoint counts, attempts, timing (no user IDs, paths or content). `POST …/exports/<id>/retry`: clean new generation for a failed export only.
-- `POST …/deletions/replay`: re-admit every deletion in the KV ledger after a restore (idempotent; counts only).
+- `POST …/deletions/replay`: re-admit every deletion in the KV ledger after a D1 or Auth restore and delete each identity from Supabase Auth (idempotent; counts only).
 - `GET …/deletions/<id>`: phase, attempts, sanitized error, timing. The post-deletion login screen shows this operation ID as the user's support reference. `POST …/deletions/<id>/retry`: `needs_attention` only. `POST …/deletions/<id>/resolve` `{"action":"preserve-shared-provider-identity"}`: only for a reviewed RevenueCat alias genuinely owned by another active account.
 
 Investigate `ledger_record_failed` (KV unavailable; the job waits before any irreversible step), `auth_cleanup_failed`, `storage_cleanup_failed`, `billing_cleanup_failed`, `completion_verification_failed` or `cleanup_failed` at the responsible provider first. Never reactivate a lifecycle to work around cleanup. For a stuck export, let live leases expire and continue from committed parts; never delete and recreate jobs.
