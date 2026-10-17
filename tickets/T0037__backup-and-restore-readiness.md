@@ -11,8 +11,8 @@ Related: T0035 (launch qualification consumes this evidence), T0030 (account-dat
 ## Status
 
 _As of 2026-10-17._
-- **Outcome so far:** code complete, hardened after Astra review; D1 restore rehearsed on preview. Owner setup (B2, healthchecks.io) and the replay drill remain.
-  - **D1 backup:** one consistent export of every table (`wrangler d1 export` refuses `days_fts`), proven by a local restore. Daily via `.github/workflows/d1-backup.yml` (dormant), using a slim locked toolchain (`scripts/backup-tools`).
+- **Outcome so far:** code complete, hardened after Astra review; D1 restore rehearsed on preview; preview deletion switch on (code). Owner setup and the replay drill remain.
+  - **D1 backup:** one consistent export, proven by a local restore. Daily via `.github/workflows/d1-backup.yml` (dormant), using a slim locked toolchain (`scripts/backup-tools`).
   - **Deletion ledger:** KV, recorded before any irreversible step, expires 35 days after completion; backed up with its values; `restore-ledger` re-puts it.
   - **Uploads:** compressed, encrypted with manifests inside, checked by MD5 in the bucket.
 - **Decided (owner, 2026-10-17):** B2 bucket with Object Lock; D1 daily, auth twice daily, keep-alive daily (about 10% of free Actions minutes); copies gone within 30 days (28-day lock); one offline age key in two places; no media recovery for the beta (K25).
