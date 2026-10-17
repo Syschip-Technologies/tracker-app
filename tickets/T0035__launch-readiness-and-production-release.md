@@ -6,14 +6,12 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 
 ## Status
 
-_As of 2026-10-16._
-- **In-repo work done:** `pnpm release:config --live <env>` (secret names per enabled feature, served identity); `SUPABASE_URL` owned by Wrangler vars (preview set); `db:migrate` reads the `DB` binding; `releasing.md` Production Bring-up checklist; `scripts/account-move-preflight.mjs` and the A2 importer `scripts/account-move.mjs`. Release tests 14/14.
-- **Importer dry run:** a 16-photo preview test account into a local migrated D1 with quotas on: every row and 32 object hashes verified, an interrupted run resumed, a completed move refused to rerun. Not yet exercised: an archived habit, replacing app defaults, `--auth`, a remote target.
-- **Live findings:** production serves a January build pointing at the **preview** Supabase project; preview lacks `ACCOUNT_DATA_OPERATIONS_SECRET` while export is on; `main` protection needs a paid GitHub plan (K24).
-- **Remaining (owner/provider):** `releasing.md` Production Bring-up steps 1–5, then the move on production (`--auth` first).
-- **Decisions needed from the human:**
-  - Region: recommended Supabase `us-east-2` and D1 hint `enam`; confirm at creation.
-  - How the owner gets production Pro before the move (production purchase, or sandbox approval plus a sandbox purchase); whether retired custom reminders may be dropped (`--drop-custom-reminders`).
+_As of 2026-10-17._
+- **In-repo work done:** `pnpm release:config --live <env>`; `SUPABASE_URL` in Wrangler vars (preview and production); `db:migrate` reads the `DB` binding; `releasing.md` Production Bring-up checklist; account-move preflight and importer (`scripts/account-move*.mjs`). Release tests pass.
+- **Importer dry run:** a 16-photo preview account into a local migrated D1: rows and 32 object hashes verified, resume and rerun refusal work. Not yet exercised: archived habit, replacing defaults, `--auth`, a remote target.
+- **Production Supabase (`offline-review-4`, us-east-2, Postgres 17), 2026-10-17:** site URL and allowlist (owner); 6-digit codes (the confirm screen needs 6; it defaulted to 8), password minimum 8, Google on both projects uses the new `all-my-days` client (sign-in tested; consent shows "All My Days"); Apple uses preview's credentials; security notices on; keep-alive table and `auth_backup` role created; keep-alive targets and `SUPABASE_PROJECT_REFS` cover both projects. No CAPTCHA or leaked-password check (K26).
+- **Remaining (owner/provider):** Apple production callback, production Worker build commands (still `pnpm build`), dashboard MFA, `SUPABASE_KEY` build variable; then bring-up steps 4–5; email hook and rate limit with the first release; the move (`--auth` first).
+- **Decisions needed from the human:** how the owner gets production Pro before the move; whether retired custom reminders may be dropped (`--drop-custom-reminders`).
 
 ## Decisions (owner)
 

@@ -19,8 +19,10 @@ function config() {
     deletionHmacSecret?: string;
     supabaseServiceRoleKey?: string;
   } | undefined;
-  const url = String(process.env.SUPABASE_URL || '').trim();
-  const anonKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || '').trim();
+  // The publishable key is build-supplied (never a Wrangler var), so on Workers it exists only in public config.
+  const publicSupabase = runtime.public?.supabase as { url?: string; key?: string } | undefined;
+  const url = String(process.env.SUPABASE_URL || publicSupabase?.url || '').trim();
+  const anonKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || publicSupabase?.key || '').trim();
   const serviceKey = String(account?.supabaseServiceRoleKey || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   const operationsSecret = String(account?.operationsSecret || process.env.ACCOUNT_DATA_OPERATIONS_SECRET || '').trim();
   const deletionHmacSecret = String(account?.deletionHmacSecret || process.env.ACCOUNT_DELETION_HMAC_SECRET || '').trim();

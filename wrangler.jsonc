@@ -16,6 +16,7 @@
     "NUXT_PUBLIC_APP_ENV": "production",
     "NUXT_PUBLIC_APP_TARGET": "web",
     "NUXT_PUBLIC_WEB_ORIGIN": "https://allmydays.co",
+    "SUPABASE_URL": "https://supabase-14.example.invalid",
     "NUXT_BILLING_ENVIRONMENT": "production",
     "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
     "NUXT_BILLING_ENABLED": "false",

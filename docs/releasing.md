@@ -144,7 +144,8 @@ Once, before the first release; record outcomes in T0035, never values.
 
 1. **Supabase** (new Free project): Site URL `https://allmydays.co`; preview's redirect allowlist with
    the production origin (`/confirm`, `/update-password`, `allmydays://auth/callback`), each flow
-   verified before trimming; leaked-password and bot protection; email rate limit (K17); dashboard
+   verified before trimming; minimum password length 8 (as `app/pages/login.vue`); no CAPTCHA or
+   leaked-password check (K26); email rate limit (K17); dashboard
    MFA; auth email per [email-operations.md](./email-operations.md) with SPF/DKIM/DMARC passing.
 2. **Identity:** `SUPABASE_URL` in `wrangler.jsonc` vars, the publishable key as the
    `SUPABASE_KEY` build variable, plus production's Sentry DSN, FCM and RevenueCat vars.
