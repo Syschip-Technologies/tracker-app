@@ -189,6 +189,10 @@ export const useSignOut = () => {
         await supabase.auth.signOut({ scope: 'local' as any })
       } catch { /* ignore */ }
 
+      // Push-token and media revokes authenticate with this session, so they must reach the
+      // server before the global revoke ends it (bounded by the cleanup timeout).
+      await nativeCleanup
+
       // Best-effort global revoke with a short timeout
       try {
         const revoke = supabase.auth.signOut()
@@ -201,7 +205,6 @@ export const useSignOut = () => {
       }
 
       clearClientAuthState()
-      void nativeCleanup
 
       if (!left) await redirectToLogin()
       return 'success'
