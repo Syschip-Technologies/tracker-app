@@ -8,10 +8,10 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 
 _As of 2026-10-21._
 - **In-repo work done:** `release:config --live`, bring-up checklist, account-move preflight and importer.
-- **Importer dry run:** a 16-photo preview account into a local migrated D1: rows and 32 object hashes verified, resume and rerun refusal work. Not yet exercised: archived habit, replacing defaults, `--auth`, a remote target.
+- **Importer dry run:** a 16-photo account into a local D1: rows, 32 object hashes, resume and rerun refusal verified. Not yet exercised: archived habit, replacing defaults, `--auth`, a remote target.
 - **Production Supabase (`offline-review-4`, us-east-2, Postgres 17), 2026-10-17:** site URL, allowlist, 6-digit codes, password minimum 8, Google (new `all-my-days` client) and Apple; security notices on; keep-alive table and `auth_backup` role created; keep-alive and Apple renewal cover both. No CAPTCHA or leaked-password check (K26).
 - **Bring-up step 4 (2026-10-21):** fresh `allmydays-production` D1 (enam, 62 migrations), R2 (enam, preview's lifecycle rules) and KV; every non-billing switch on (Life Setup attested by the owner 2026-10-21); D1 export/deletion gates stay 0 until after the release deploy; 13 secrets, Sentry DSN and alert, callbacks and build commands done. `--live` fails only on served values.
-- **Remaining:** billing (T0034: RevenueCat/Cashfree production, their secrets and switches); release; then D1 gates, email hook on, rate limit, backups, the move (`--auth` first).
+- **Remaining:** billing (T0034: RevenueCat/Cashfree production, their secrets and switches); release; then D1 gates, email hook on, rate limit, backups and the auth backup data check, the move (`--auth` first).
 - **Decisions needed from the human:** how the owner gets production Pro before the move; whether retired custom reminders may be dropped (`--drop-custom-reminders`).
 
 ## Decisions (owner)
