@@ -608,7 +608,8 @@ export function useUserPreferences() {
       // A newer local value wins when the failed patch and pending patch touch
       // the same field.
       const status = extractStatusCode(error);
-      const retryable = !status || status >= 500 || status === 408 || status === 429;
+      // 409: the server lost a compare-and-swap race to other writes; keep the change and retry.
+      const retryable = !status || status >= 500 || status === 408 || status === 409 || status === 429;
       if (retryable) {
         pendingPatch.value = { ...prefs, ...pendingPatch.value, ...unsyncedPatch.value };
       } else {
