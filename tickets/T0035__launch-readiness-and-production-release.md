@@ -90,5 +90,5 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
 
 ## Acceptance Criteria
 
-- [ ] A1 scope and the A2 database decision are recorded by the owner. Production D1 is fresh, migrated by the runner and reconciled with R2/KV/Supabase, with the old target preserved.
+- [x] A1 scope and the A2 database decision are recorded by the owner. Production D1 is fresh, migrated by the runner and reconciled with R2/KV/Supabase, with the old target preserved. Evidence 2026-10-21: decisions under Settled (2026-10-12/14); `allmydays-production` D1 migrated to head by `db:migrate` (62 recorded, 0 pending), new empty R2/KV, Supabase fresh; old `tracker-app` D1/R2/KV untouched.
 - [ ] A3/A4: deploy ownership, main protection, live secret names, public artifact identity and the dashboard checklist are verified with timestamps and no values. Repository checks are never presented as live proof.

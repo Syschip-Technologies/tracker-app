@@ -17,9 +17,9 @@ _As of 2026-10-21._
 - **Decided (owner, 2026-10-17):** B2 with Object Lock; D1 daily, auth twice daily, keep-alive daily; copies kept about 30 days; age key offline in two places; no media recovery (K25).
 - **Verified evidence (2026-10-17):**
   - **Timed rehearsal:** export 32 s, new D1 2 s, remote restore 9 s; full parity. Slim toolchain 1.3 MB.
-  - **Ledger (2026-10-21):** a real preview deletion exported with value and expiry, re-put by `restore-ledger` into a scratch namespace.
+  - **Ledger (2026-10-21):** a real preview deletion exported with value and expiry, re-put by `restore-ledger` into a scratch namespace; replay on preview kept it deleted (1 recorded, 0 failed).
   - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key cannot delete; GitHub settings set. First end-to-end preview backup (163 KB, 45 s) decrypted by the owner with the offline key.
-- **Remaining:** workflows reach `main`, then enable; replay endpoint run on preview (owner holds the operator secret); auth restore into local Supabase; sandbox billing reconcile.
+- **Remaining:** workflows reach `main`, then enable; auth restore into local Supabase; sandbox billing reconcile.
 
 ## User Summary
 
