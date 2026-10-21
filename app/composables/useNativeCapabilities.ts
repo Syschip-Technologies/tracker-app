@@ -359,6 +359,15 @@ export function useNativeCapabilities() {
     }
   }
 
+  /** Sign-out: photo and video URLs signed for this session stop working on the server (K28). */
+  const revokeMediaAccess = async (authorizationToken?: string | null) => {
+    if (!isNative()) return
+    await api.fetchApi('/api/media/access/revoke', {
+      method: 'POST',
+      headers: authorizationToken ? { Authorization: `Bearer ${authorizationToken}` } : undefined
+    }).catch(() => console.warn('[native] media_access_revoke_failed'))
+  }
+
   const registerCurrentPushDevice = async (): Promise<PushRegistrationResult> => {
     if (!isNative()) {
       return { ok: false, reason: 'not-native' }
@@ -470,6 +479,7 @@ export function useNativeCapabilities() {
     requestAndRegisterPushDevice,
     registerPushIfAlreadyPermitted,
     registerRefreshedPushToken,
-    revokeDeviceToken
+    revokeDeviceToken,
+    revokeMediaAccess
   }
 }

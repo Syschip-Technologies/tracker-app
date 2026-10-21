@@ -15,6 +15,7 @@ import { runNativeD1Batch } from '../lib/database/d1Batch';
 import { getDb, setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
 import { userPreferencesSchema } from '../lib/domain/userPreferences';
 import { upsertUserPreferences } from '../server/db/repositories/userPreferences';
+import { createMediaAccessToken, requireMediaReaderAccess, revokeMediaAccessSession } from '../server/utils/mediaAccess';
 import { accountExportDataSchema, safeExportMediaPath } from '../lib/domain/accountExport';
 import {
   accountExportDataChunks, createManifest, acquireExportPins, nextAccountExportDataFragment, nextAccountJournalMarkdownFragment, releaseExportPins, renewExportPins,
@@ -25,7 +26,7 @@ import { detachMediaFromDay } from '../server/db/repositories/media';
 import { expireAbandonedEventMediaDrafts } from '../server/db/repositories/story';
 import { insertActiveMappedWebhookInboxEvent } from '../server/db/repositories/billing';
 import {
-  acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge, replayAccountDeletion,
+  acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge, ensureVerifiedAccountLifecycle, replayAccountDeletion,
   deletionSuppressedBillingIdentities, claimDeletionVerificationAttempt, verifyDeletionChallenge
 } from '../server/db/repositories/accountLifecycle';
 import {
@@ -2788,6 +2789,37 @@ test('preference writes bind few values for any patch size and never lose a conc
     assert.equal(raw.futureKey, 'kept');
     assert.equal(raw.displayName, 'Rohit');
   } finally {
+    state.close();
+  }
+});
+
+test('signing out revokes that session\'s media links; other sessions and unexpired v1 links keep working (K28)', async () => {
+  const state = await setup();
+  const previous = process.env.MEDIA_ACCESS_SIGNING_SECRET;
+  process.env.MEDIA_ACCESS_SIGNING_SECRET = 'test-only-media-access-secret-32-chars';
+  try {
+    await ensureVerifiedAccountLifecycle('media-user');
+    const read = (token: string) => requireMediaReaderAccess(createH3Event({
+      headers: { host: 'app.example.test' }, method: 'GET', url: `/api/media/m1/thumb?access=${encodeURIComponent(token)}`
+    } as any, {} as any));
+    const phone = (await createMediaAccessToken('media-user', 'session-phone'))!.token;
+    const tablet = (await createMediaAccessToken('media-user', 'session-tablet'))!.token;
+    assert.equal((await read(phone)).userId, 'media-user');
+
+    await revokeMediaAccessSession('session-phone');
+    await assert.rejects(read(phone), (reason: any) => reason?.statusCode === 401);
+    assert.equal((await read(tablet)).userId, 'media-user');
+
+    // Issued before sessions were bound: still honoured until its own expiry.
+    const expires = Date.now() + 60 * 60_000;
+    const body = Buffer.from(JSON.stringify({ v: 1, sub: 'media-user', expires })).toString('base64url');
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(process.env.MEDIA_ACCESS_SIGNING_SECRET),
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`all-my-days:media-access:v1:${body}`));
+    assert.equal((await read(`${body}.${Buffer.from(signature).toString('base64url')}`)).userId, 'media-user');
+  } finally {
+    if (previous === undefined) delete process.env.MEDIA_ACCESS_SIGNING_SECRET;
+    else process.env.MEDIA_ACCESS_SIGNING_SECRET = previous;
     state.close();
   }
 });

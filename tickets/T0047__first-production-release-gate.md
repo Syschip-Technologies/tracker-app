@@ -9,7 +9,7 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 _As of 2026-10-21._
 - **B1/B2:** done; release tests 8/8. Gate suites pass (2026-10-21); `release:check` itself runs on the release branch (main has commits dev lacks).
 - **Dependency audit passes (2026-10-21):** Capacitor ~8.4.3, drizzle-orm 0.45, nuxt 4.6.2, @nuxt/ui 4.12/@tiptap 3.32, robots 6.2.4, protobufjs 7.6.6; `braces`/`node-forge` (build-time only, no fix) ignored by GHSA.
-- **A5 (2026-10-21):** secret scan clean (T0035); Codex Security review: 0 critical/high/medium, 4 low. Fixed: deep-link raw-token sessions (login), billing return ignoring its rate limit, the unflagged legacy `/api/account/export`. Media-link scope is K28.
+- **A5 (2026-10-21):** secret scan clean (T0035); Codex Security review: 0 critical/high/medium, 4 low. Fixed: deep-link raw-token sessions, billing return rate limit, legacy `/api/account/export`. Media links now end at sign-out (former K28).
 - **A6:** Sentry events carry no content or tokens; IP storage now off (owner). PostHog canary when analytics is turned on (A8).
 - **Preview bugs fixed (2026-10-21):** every DELETE with a body hung on Workers (Nitro forwards none: push-token revoke, Story cleanup, QR detach); preference saves of 46+ keys exceeded D1's 100 bound values (now a compare-and-swap writing only patched keys; Astra review); Sentry session envelopes rejected by the bridge (sessions off).
 - **A7:** not run.
