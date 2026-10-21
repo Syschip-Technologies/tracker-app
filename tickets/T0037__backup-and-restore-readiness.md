@@ -10,16 +10,16 @@ Related: T0035 (launch qualification consumes this evidence), T0030 (account-dat
 
 ## Status
 
-_As of 2026-10-17._
-- **Outcome so far:** code complete after two Astra reviews (replay deletes Auth identities; ledger export fails closed; read-only backup login); D1 restore rehearsed; preview deletion awaits the build-supplied-key fix (merge pending).
-  - **D1 backup:** one consistent export, proven by a local restore; `.github/workflows/d1-backup.yml` (dormant), slim toolchain `scripts/backup-tools`.
+_As of 2026-10-21._
+- **Outcome so far:** code complete after two Astra reviews (replay deletes Auth identities; ledger export fails closed; read-only backup login); D1 restore rehearsed; preview deletion works end to end (2026-10-17).
+  - **D1 backup:** one consistent export, restore-verified; `.github/workflows/d1-backup.yml` (dormant), slim toolchain `scripts/backup-tools`.
   - **Deletion ledger:** KV, recorded before any irreversible step, expires 35 days after completion; backed up with its values; `restore-ledger` re-puts it.
-- **Decided (owner, 2026-10-17):** B2 with Object Lock; D1 daily, auth twice daily, keep-alive daily (~10% of free Actions minutes); copies kept about 30 days; age key offline in two places; no media recovery (K25).
+- **Decided (owner, 2026-10-17):** B2 with Object Lock; D1 daily, auth twice daily, keep-alive daily; copies kept about 30 days; age key offline in two places; no media recovery (K25).
 - **Verified evidence (2026-10-17):**
-  - **Timed rehearsal:** export 32 s, new D1 2 s, remote restore 9 s; full parity.
-  - **Slim toolchain:** install 23 s, export 37 s, 1.3 MB.
-  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key list/read/write only; all GitHub settings set. First end-to-end preview backup (163 KB, 45 s) decrypted by the owner with the offline key.
-- **Remaining:** workflows reach `main`, then enable; ledger replay drill once preview deletion is on; auth restore into local Supabase; sandbox billing reconcile.
+  - **Timed rehearsal:** export 32 s, new D1 2 s, remote restore 9 s; full parity. Slim toolchain 1.3 MB.
+  - **Ledger (2026-10-21):** a real preview deletion exported with value and expiry, re-put by `restore-ledger` into a scratch namespace.
+  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key cannot delete; GitHub settings set. First end-to-end preview backup (163 KB, 45 s) decrypted by the owner with the offline key.
+- **Remaining:** workflows reach `main`, then enable; replay endpoint run on preview (owner holds the operator secret); auth restore into local Supabase; sandbox billing reconcile.
 
 ## User Summary
 
