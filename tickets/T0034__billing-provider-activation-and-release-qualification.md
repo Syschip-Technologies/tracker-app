@@ -16,7 +16,7 @@ _As of 2026-10-17._
 - **Verified evidence:** none; 0 of 9 boxes. Every remaining box needs real providers, signed builds or devices.
 - **Decided (owner):** all channels at launch; USD $7.99/$49.99, INR ₹299/₹1,999; no trials at launch; sandbox purchases count only for operator-approved accounts (`POST /api/internal/billing/sandbox-approvals`), kept out of revenue metrics.
 - **Findings:** RevenueCat promotional grants do not unlock Pro; qualify the same product id in sandbox and production.
-- **Next (owner):** store products and RevenueCat offerings, signed sandbox builds, disposable test accounts, deletion secrets on preview, then the qualification table below.
+- **Next (owner):** store products and RevenueCat offerings, signed sandbox builds, disposable test accounts, then the qualification table below. Preview deletion works end to end (2026-10-17).
 
 ## Objective
 

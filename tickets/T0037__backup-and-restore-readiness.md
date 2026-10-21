@@ -15,11 +15,11 @@ _As of 2026-10-21._
   - **D1 backup:** one consistent export, restore-verified; `.github/workflows/d1-backup.yml` (dormant), slim toolchain `scripts/backup-tools`.
   - **Deletion ledger:** KV, recorded before any irreversible step, expires 35 days after completion; backed up with its values; `restore-ledger` re-puts it.
 - **Decided (owner, 2026-10-17):** B2 with Object Lock; D1 daily, auth twice daily, keep-alive daily; copies kept about 30 days; age key offline in two places; no media recovery (K25).
-- **Verified evidence (2026-10-17):**
-  - **Timed rehearsal:** export 32 s, new D1 2 s, remote restore 9 s; full parity. Slim toolchain 1.3 MB.
-  - **Ledger (2026-10-21):** a real preview deletion exported with value and expiry, re-put by `restore-ledger` into a scratch namespace.
-  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key cannot delete; GitHub settings set. First end-to-end preview backup (163 KB, 45 s) decrypted by the owner with the offline key.
-- **Remaining:** workflows reach `main`, then enable; replay endpoint run on preview (owner holds the operator secret); auth restore into local Supabase; sandbox billing reconcile.
+- **Verified evidence:**
+  - **Recovery rehearsal (2026-10-21):** restore into a new D1 and an undeployed Worker version; replay re-deleted a revived account; Time Travel drill; about 5 min machine time.
+  - **Ledger (2026-10-21):** a real deletion exported, re-put by `restore-ledger`; replay kept it deleted.
+  - **B2 (us-east-005):** `allmydays-backups`, Object Lock (governance, 28 d), lifecycle; CI key cannot delete; GitHub settings set. First preview backup decrypted by the owner.
+- **Remaining:** workflows reach `main`, then enable; auth backup data check on the first production copy (Supabase sign-in untested, K27); sandbox billing reconcile.
 
 ## User Summary
 
@@ -47,13 +47,14 @@ _As of 2026-10-21._
 - [ ] **Scheduled, monitored backup:** a dedicated CI workflow (not application cron), with pinned Wrangler and least-privilege credentials, runs the script on the owner-set cadence (daily; owner 2026-10-17 traded RPO for staying inside free Actions minutes). It uploads encrypted with keys you can recover, verifies the upload, applies retention, and alerts independently when the newest backup is stale.
 - [x] **Deletion intents survive restores:** accepted account-deletion intents are written to independently durable storage outside the restorable D1, at acceptance time. A failed ledger write must not silently accept a deletion. Entries are kept until every snapshot containing that account has expired, using identifiers that support replay. The restore runbook replays them (plus unresolved storage/provider checkpoints) before traffic resumes, so a deleting or deleted lifecycle never returns to active.
 - [x] **Media decision implemented or signed off (c, beta only; K25):** either (a) an independent copy that keeps historical bytes without mirroring deletions, with defined erasure treatment for every copy and a recovery horizon consistent with D1, and/or (b) delayed physical deletion in `server/utils/mediaCleanup.ts` and `server/utils/reservedMultipartUpload.ts` (`removeOwnedMediaBlob` deletes immediately today) that never extends account-deletion timelines; or (c) a recorded owner acceptance of the gap (`docs/account-data-operations.md` already names it a launch risk).
-- [ ] **Supabase auth backup (Free plan has no managed backups; decided 2026-10-14):** a scheduled CI job dumps the production project's `auth.users`, `auth.identities` and `auth.mfa_factors` through the session pooler with least-privilege access, encrypts the dump and keeps it in the private backup location with the same retention, twice daily (owner 2026-10-17) and with a stale alert. The rehearsal restores it into a disposable project and proves password, Google and Apple users keep their UUIDs and sign in. Every D1 and R2 key depends on those UUIDs.
+- [ ] **Supabase auth backup (Free plan has no managed backups; decided 2026-10-14):** a scheduled CI job dumps the production project's `auth.users`, `auth.identities` and `auth.mfa_factors` through the session pooler with least-privilege access, encrypts the dump and keeps it in the private backup location with the same retention, twice daily (owner 2026-10-17) and with a stale alert. Rehearsal (owner 2026-10-21, no Docker): the first scheduled production copy, decrypted by the owner, passes its manifest checksum, `pg_restore --list` shows the three tables, row counts match the live tables, and a data-only restore into a throwaway local Postgres 17 (with production's `auth` schema) keeps every UUID, password hash and identity. Sign-in through Supabase Auth on restored rows is K27. Every D1 and R2 key depends on those UUIDs.
 - [ ] **Billing/auth recovery documented:** rebuild entitlements from RevenueCat via the existing `server/api/internal/billing` reconcile path, and document Supabase restore per the confirmed plan. Rehearse the billing reconcile in sandbox.
 - [ ] **Timed rehearsal on preview (disposable targets only):**
   - (1) Restore the logical backup into a *new* D1 database and point a disposable preview Worker version at it.
   - (2) Run an in-place Time Travel drill on a disposable copy, never the shared preview DB, because local dev slots write to it.
   - Verify representative rows, readable media references, deleted-account suppression (replayed intents), expired-export de-authorization, pending job resumption and unrelated-account integrity.
   - Measure RTO through safe reopening and record the evidence privately; reference it from T0035.
+  - Evidence 2026-10-21 (preview): export 37 s, new D1 7 s, restore 17 s (verified parity), build 2 min 32 s, undeployed version upload 46 s, replay on that version re-admitted a revived deleted account (`replayed: 1`, 14 other accounts untouched, shared preview DB unchanged), Time Travel to the post-restore bookmark 4 s and reverted it. About 5 min of machine time plus operator steps. Not exercised: media reads, expired-export de-authorization and job resumption on the restored DB (an undeployed version runs no cron); scratch D1 deleted.
 - [x] **Runbooks:** `docs/account-data-operations.md` restore checklist and `docs/releasing.md` recovery section reference the new script, ledger replay and measured timings. `STRUCTURE.md` names the backup script/workflow owner.
 
 ### Development Plan
