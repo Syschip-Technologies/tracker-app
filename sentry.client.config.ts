@@ -16,6 +16,8 @@ Sentry.init({
   tunnel: `${apiOrigin}/api/bridge/envelope`,
   sendDefaultPii: false,
   sendClientReports: false,
+  // The bridge forwards error events only; session envelopes would each cost a rejected Worker request.
+  integrations: defaults => defaults.filter(integration => integration.name !== 'BrowserSession'),
   enableLogs: false,
   tracesSampleRate: 0,
   profilesSampleRate: 0,

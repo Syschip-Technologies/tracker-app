@@ -6,12 +6,15 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 
 ## Status
 
-_As of 2026-10-14._
-- **Outcome so far:** split from T0035; nothing run yet. The external beta on production is the first production release ([T0045](T0045__production-beta-and-public-release.md) stage 3), so this gate passes before testers are invited.
-- **B1/B2 done locally 2026-10-15:** `pnpm release:attest-preview` records the active preview version (read before and after) and the commit it serves, and fails unless that commit's source tree is the candidate's; `release:verify` rejects an unattested preview; `docs/releasing.md` freezes `dev`, attests before and after qualification, and has the B2 table. Release tests 7/7; attestation dry-run against live preview passed and rejected a wrong tree. 2026-10-16: `release:config --live <env>` added (T0035 A4); it currently fails both environments for real gaps (production not brought up; preview lacks `ACCOUNT_DATA_OPERATIONS_SECRET`).
-- **Needs first:** T0035 A1–A4 (production environment), T0037 (backups), T0034 (billing), T0046 (signed-build checks), T0040 (legal).
-- **Owner decision recorded:** A8 analytics may stay off for the beta.
-- **Remaining:** everything below. Starting this ticket never authorizes a merge to `main`, a production deploy or migration, destructive operations, new paid services or real transactions; those need an explicit release instruction.
+_As of 2026-10-21._
+- **B1/B2:** done; release tests 8/8. Gate suites pass (2026-10-21); `release:check` itself runs on the release branch (main has commits dev lacks).
+- **Dependency audit passes (2026-10-21):** Capacitor ~8.4.3, drizzle-orm 0.45, nuxt 4.6.2, @nuxt/ui 4.12/@tiptap 3.32, robots 6.2.4, protobufjs 7.6.6; `braces`/`node-forge` (build-time only, no fix) ignored by GHSA.
+- **A5 (2026-10-21):** secret scan clean (T0035); Codex Security review: 0 critical/high/medium, 4 low. Fixed: deep-link raw-token sessions (login), billing return ignoring its rate limit, the unflagged legacy `/api/account/export`. Media-link scope is K28.
+- **A6:** Sentry events carry no content or tokens; IP storage now off (owner). PostHog canary when analytics is turned on (A8).
+- **Preview bugs fixed (2026-10-21):** every DELETE with a body hung on Workers (Nitro forwards none: push-token revoke, Story cleanup, QR detach); preference saves of 46+ keys exceeded D1's 100 bound values (now one compare-and-swap write); Sentry session envelopes rejected by the bridge (sessions off).
+- **A7:** not run.
+- **Needs first:** T0034 (billing), T0046 (signed builds).
+- **Remaining:** device check of the Capacitor bump (T0046), A7, then B3 on the release branch. No merge to `main` or production deploy without an explicit release instruction.
 
 ## Part A (continued) - Release checks
 
