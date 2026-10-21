@@ -73,7 +73,10 @@ const cleanupNativeSignOutState = async (
   }
 
   try {
-    await withTimeout(native.revokeDeviceToken(authorizationToken), NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS)
+    await withTimeout(Promise.all([
+      native.revokeDeviceToken(authorizationToken),
+      native.revokeMediaAccess(authorizationToken)
+    ]), NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS)
   } catch {
     console.warn('[signout] native_cleanup_timeout')
   }

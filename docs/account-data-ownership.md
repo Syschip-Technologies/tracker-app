@@ -40,4 +40,4 @@ Current-device cleanup uses account-scoped cache/state owners. Offline captures 
 5. Delete the captured, non-shared RevenueCat customer.
 6. Verify no owned rows, object keys, active work or unresolved provider task remains; only then mark complete.
 
-Export versioning: additive optional fields may be ignored by readers; shape or semantic changes need a new schema version and mapper. The legacy `/api/account/export` (live-paginated v4, including retired plans) and `/api/app-data` are separate contracts, not canonical archives.
+Export versioning: additive optional fields may be ignored by readers; shape or semantic changes need a new schema version and mapper. `/api/app-data` is a separate contract, not a canonical archive.

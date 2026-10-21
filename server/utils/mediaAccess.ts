@@ -10,9 +10,17 @@ const DOMAIN = 'all-my-days:media-access:v1:';
 // Tokens are issued per fixed window, so a device's media URLs (and its HTTP cache) stay stable within a window;
 // each token has between one and two windows of life left when issued.
 export const MEDIA_ACCESS_WINDOW_MS = 12 * 60 * 60_000;
-const claimsSchema = z.object({
-  v: z.literal(1), sub: z.string().min(1).max(128), expires: z.number().int().positive()
-}).strict();
+// v2 names the Supabase session that fetched it, so signing out revokes it (K28). v1 tokens issued before that
+// stay valid until they expire (at most two windows) and cannot be revoked.
+const claimsSchema = z.discriminatedUnion('v', [
+  z.object({ v: z.literal(1), sub: z.string().min(1).max(128), expires: z.number().int().positive() }).strict(),
+  z.object({
+    v: z.literal(2), sub: z.string().min(1).max(128), sid: z.string().min(1).max(128), expires: z.number().int().positive()
+  }).strict()
+]);
+const REVOKED_PREFIX = 'media-access-revoked';
+// Nitro's auto-imported storage: the `kv` mount is the KV binding when deployed (see accountDeletionLedger.ts).
+const revocations = () => useStorage('kv');
 
 type DevelopmentSecretState = typeof globalThis & { __allMyDaysMediaAccessSecret?: string };
 
@@ -32,11 +40,11 @@ async function signingKey(secret: string, usage: 'sign' | 'verify') {
   return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
 }
 
-export async function createMediaAccessToken(userId: string, now = Date.now()) {
+export async function createMediaAccessToken(userId: string, sessionId: string, now = Date.now()) {
   const secret = mediaAccessSecret();
   if (!secret) return null;
   const expires = (Math.floor(now / MEDIA_ACCESS_WINDOW_MS) + 2) * MEDIA_ACCESS_WINDOW_MS;
-  const body = Buffer.from(JSON.stringify(claimsSchema.parse({ v: 1, sub: userId, expires }))).toString('base64url');
+  const body = Buffer.from(JSON.stringify(claimsSchema.parse({ v: 2, sub: userId, sid: sessionId, expires }))).toString('base64url');
   const signature = await crypto.subtle.sign('HMAC', await signingKey(secret, 'sign'), new TextEncoder().encode(DOMAIN + body));
   return { token: `${body}.${Buffer.from(signature).toString('base64url')}`, expiresAt: expires };
 }
@@ -61,10 +69,27 @@ export async function requireMediaReaderAccess(event: H3Event): Promise<{ userId
   if (access === undefined) return { userId: await requireUserId(event), tokenExpires: null };
   const claims = typeof access === 'string' ? await verifyMediaAccessToken(access) : null;
   if (!claims) throw createError({ statusCode: 401, statusMessage: 'Media access expired' });
-  // A token outlives sign-out but never account deletion: the lifecycle row must still be active. (Bytes a device
-  // already cached stay readable there until their max-age ends; see mediaCacheSeconds.)
-  await requireActiveAccountLifecycle(claims.sub, async () => false);
+  // A token ends with its session (sign-out) and with the account (the lifecycle row must still be active).
+  // (Bytes a device already cached stay readable there until their max-age ends; see mediaCacheSeconds.)
+  const [, revoked] = await Promise.all([
+    requireActiveAccountLifecycle(claims.sub, async () => false),
+    claims.v === 2 ? isMediaAccessSessionRevoked(claims.sid) : false
+  ]);
+  if (revoked) throw createError({ statusCode: 401, statusMessage: 'Media access expired' });
   return { userId: claims.sub, tokenExpires: claims.expires };
+}
+
+/** Called at sign-out. Kept as long as any token of the session can still verify. */
+export async function revokeMediaAccessSession(sessionId: string) {
+  await revocations().setItem(`${REVOKED_PREFIX}:${sessionId}`, 1, { ttl: (2 * MEDIA_ACCESS_WINDOW_MS) / 1000 });
+}
+
+// Revocation is hardening on top of short-lived tokens: a KV outage must not blank every photo, so it fails open.
+async function isMediaAccessSessionRevoked(sessionId: string) {
+  return await revocations().getItem(`${REVOKED_PREFIX}:${sessionId}`).then(value => value !== null, () => {
+    console.warn('[media] revocation_check_failed');
+    return false;
+  });
 }
 
 export async function requireMediaReader(event: H3Event) {

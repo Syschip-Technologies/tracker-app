@@ -14,6 +14,8 @@ import * as schema from '../server/db/schema';
 import { runNativeD1Batch } from '../lib/database/d1Batch';
 import { getDb, setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
 import { userPreferencesSchema } from '../lib/domain/userPreferences';
+import { upsertUserPreferences } from '../server/db/repositories/userPreferences';
+import { createMediaAccessToken, requireMediaReaderAccess, revokeMediaAccessSession } from '../server/utils/mediaAccess';
 import { accountExportDataSchema, safeExportMediaPath } from '../lib/domain/accountExport';
 import {
   accountExportDataChunks, createManifest, acquireExportPins, nextAccountExportDataFragment, nextAccountJournalMarkdownFragment, releaseExportPins, renewExportPins,
@@ -24,11 +26,11 @@ import { detachMediaFromDay } from '../server/db/repositories/media';
 import { expireAbandonedEventMediaDrafts } from '../server/db/repositories/story';
 import { insertActiveMappedWebhookInboxEvent } from '../server/db/repositories/billing';
 import {
-  acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge, replayAccountDeletion,
+  acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge, ensureVerifiedAccountLifecycle, replayAccountDeletion,
   deletionSuppressedBillingIdentities, claimDeletionVerificationAttempt, verifyDeletionChallenge
 } from '../server/db/repositories/accountLifecycle';
 import {
-  ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob,
+  ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob, replayRecordedDeletions,
   resolveSharedDeletionProviderIdentity, retryAccountDeletionJob, setAccountDeletionAppleRevokerForTesting,
   setAccountDeletionRevenueCatDeleterForTesting
 } from '../server/utils/accountDeletionJobs';
@@ -2260,8 +2262,9 @@ test('deletion ledger gates irreversible work, expires after completion and repl
   const state = await setup();
   setAccountArchiveStorageForTesting(memoryArchiveStorage().storage);
   let authDeletes = 0;
+  let authDeleteError: { code: string } | null = null;
   setAccountDeletionClientFactoryForTesting(() => ({
-    auth: { admin: { deleteUser: async () => { authDeletes += 1; return { data: {}, error: null }; }, signOut: async () => ({ error: null }) } }
+    auth: { admin: { deleteUser: async () => { authDeletes += 1; return { data: {}, error: authDeleteError }; }, signOut: async () => ({ error: null }) } }
   } as any));
   try {
     const { client } = state;
@@ -2314,6 +2317,16 @@ test('deletion ledger gates irreversible work, expires after completion and repl
     await client.execute("DELETE FROM account_deletion_jobs WHERE user_id='u1'");
     await client.execute("DELETE FROM account_lifecycle WHERE user_id='u1'");
     assert.equal(await replayAccountDeletion(entry!), 'replayed');
+
+    // An Auth restore can bring the identity back while D1 still holds the deletion: the replay removes
+    // it directly, an identity already gone counts as removed, and a provider failure is reported.
+    assert.deepEqual(await replayRecordedDeletions(),
+      { recorded: 1, replayed: 0, alreadyDeleting: 1, identitiesRemoved: 1, failed: 0 });
+    authDeleteError = { code: 'user_not_found' };
+    assert.deepEqual(await replayRecordedDeletions(),
+      { recorded: 1, replayed: 0, alreadyDeleting: 1, identitiesRemoved: 0, failed: 0 });
+    authDeleteError = { code: 'unexpected_failure' };
+    assert.equal((await replayRecordedDeletions()).failed, 1);
   } finally {
     setStorageFailureForTesting(null);
     await storageItemsForTesting('kv').clear();
@@ -2739,4 +2752,74 @@ test('deletion re-authentication accepts only a recent OAuth sign-in of the same
   assert.equal(await check(token([{ method: 'password', timestamp: seconds }])), false);
   assert.equal(await check(token([{ method: 'oauth', timestamp: seconds }]), 'u2'), false);
   assert.equal(await check('not-a-jwt'), false);
+});
+
+test('preference writes bind few values for any patch size and never lose a concurrent or irreversible change', async () => {
+  const state = await setup();
+  try {
+    let maxParams = 0;
+    setDbClientForTesting(drizzle(state.client, { schema, logger: { logQuery: (_query, params) => { maxParams = Math.max(maxParams, params.length); } } }) as any);
+    const full = userPreferencesSchema.parse({});
+    // A sign-in pushes the whole object (~48 keys); D1 rejects statements binding over 100 values.
+    await upsertUserPreferences('user-a', full);
+    await upsertUserPreferences('user-a', { ...full, theme: 'light' });
+    assert.ok(Object.keys(full).length > 40);
+    assert.ok(maxParams <= 10, `bound ${maxParams} values`);
+
+    await Promise.all([upsertUserPreferences('user-a', { weekStartsOn: 0 }), upsertUserPreferences('user-a', { expandMonthsWithData: true })]);
+    const afterConcurrent = await upsertUserPreferences('user-a', {});
+    assert.equal(afterConcurrent.prefs.weekStartsOn, 0);
+    assert.equal(afterConcurrent.prefs.expandMonthsWithData, true);
+    assert.equal(afterConcurrent.prefs.theme, 'light');
+
+    await upsertUserPreferences('user-a', { lifeSetupDismissed: true, examplesDismissed: { ...full.examplesDismissed, journal: true } });
+    const undone = await upsertUserPreferences('user-a', { lifeSetupDismissed: false, examplesDismissed: { ...full.examplesDismissed, story: true } });
+    assert.equal(undone.prefs.lifeSetupDismissed, true);
+    assert.equal(undone.prefs.examplesDismissed.journal, true);
+    assert.equal(undone.prefs.examplesDismissed.story, true);
+
+    // One invalid stored value must not reset or overwrite the other settings (Astra review, 2026-10-21).
+    const stored = { ...full, theme: 'not-a-theme', displayName: 'Rohit', lifeSetupDismissed: true, futureKey: 'kept' };
+    await state.client.execute({ sql: 'INSERT INTO user_preferences VALUES (?, ?, ?)', args: ['user-b', JSON.stringify(stored), '2026-10-01T00:00:00.000Z'] });
+    const repaired = await upsertUserPreferences('user-b', { weekStartsOn: 0 });
+    assert.equal(repaired.prefs.displayName, 'Rohit');
+    assert.equal(repaired.prefs.lifeSetupDismissed, true);
+    assert.equal(repaired.prefs.weekStartsOn, 0);
+    const raw = JSON.parse(String((await state.client.execute("SELECT prefs FROM user_preferences WHERE user_id = 'user-b'")).rows[0]?.prefs));
+    assert.equal(raw.futureKey, 'kept');
+    assert.equal(raw.displayName, 'Rohit');
+  } finally {
+    state.close();
+  }
+});
+
+test('signing out revokes that session\'s media links; other sessions and unexpired v1 links keep working (K28)', async () => {
+  const state = await setup();
+  const previous = process.env.MEDIA_ACCESS_SIGNING_SECRET;
+  process.env.MEDIA_ACCESS_SIGNING_SECRET = 'test-only-media-access-secret-32-chars';
+  try {
+    await ensureVerifiedAccountLifecycle('media-user');
+    const read = (token: string) => requireMediaReaderAccess(createH3Event({
+      headers: { host: 'app.example.test' }, method: 'GET', url: `/api/media/m1/thumb?access=${encodeURIComponent(token)}`
+    } as any, {} as any));
+    const phone = (await createMediaAccessToken('media-user', 'session-phone'))!.token;
+    const tablet = (await createMediaAccessToken('media-user', 'session-tablet'))!.token;
+    assert.equal((await read(phone)).userId, 'media-user');
+
+    await revokeMediaAccessSession('session-phone');
+    await assert.rejects(read(phone), (reason: any) => reason?.statusCode === 401);
+    assert.equal((await read(tablet)).userId, 'media-user');
+
+    // Issued before sessions were bound: still honoured until its own expiry.
+    const expires = Date.now() + 60 * 60_000;
+    const body = Buffer.from(JSON.stringify({ v: 1, sub: 'media-user', expires })).toString('base64url');
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(process.env.MEDIA_ACCESS_SIGNING_SECRET),
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`all-my-days:media-access:v1:${body}`));
+    assert.equal((await read(`${body}.${Buffer.from(signature).toString('base64url')}`)).userId, 'media-user');
+  } finally {
+    if (previous === undefined) delete process.env.MEDIA_ACCESS_SIGNING_SECRET;
+    else process.env.MEDIA_ACCESS_SIGNING_SECRET = previous;
+    state.close();
+  }
 });

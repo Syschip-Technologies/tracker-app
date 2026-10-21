@@ -51,7 +51,7 @@ useSeoMeta({ title: 'Privacy Policy · All My Days' })
 
           <section id="essential-services" class="scroll-mt-24 space-y-2">
             <h2 class="font-display text-lg font-semibold text-highlighted">Who we share it with</h2>
-            <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail) and payments (Apple, Google, Cashfree and RevenueCat). The <NuxtLink to="/subprocessors" class="underline underline-offset-2">Service providers</NuxtLink> page lists each one with what it receives and where. Apple, Google and Cashfree also act on their own account for payments, under their own privacy policies.</p>
+            <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), encrypted backups (Backblaze), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail) and payments (Apple, Google, Cashfree and RevenueCat). The <NuxtLink to="/subprocessors" class="underline underline-offset-2">Service providers</NuxtLink> page lists each one with what it receives and where. Apple, Google and Cashfree also act on their own account for payments, under their own privacy policies.</p>
             <p>Sentry receives narrowly sanitized error reports. Reports use stable error types, safe route templates and source locations, and may use a random account identifier; request bodies, headers, cookies, query values, journal or Story content, uploaded-file names, raw URLs, console output, replays, tracing and profiling are removed or disabled before anything is sent to Sentry.</p>
             <p>We may also disclose information when the law requires it, to protect people from harm, or as part of a sale or reorganisation of our business, in which case this policy continues to apply to your data.</p>
           </section>
@@ -64,11 +64,11 @@ useSeoMeta({ title: 'Privacy Policy · All My Days' })
           <section id="retention" class="scroll-mt-24 space-y-2">
             <h2 class="font-display text-lg font-semibold text-highlighted">How long we keep it</h2>
             <ul class="list-disc space-y-1.5 pl-5">
-              <li>Your account and content: until you delete them or your account. Deleted data can remain in our database's recovery copies for up to 30 days.</li>
+              <li>Your account and content: until you delete them or your account. Deleted data can remain in our encrypted recovery copies for about 30 days.</li>
               <li>Exports: available for seven days after they are ready.</li>
               <li>Life Setup: unfinished drafts are available for seven days from creation and then cleared by scheduled cleanup; limited processing details and completion receipts can remain longer for reliability. Your recording is not stored by us.</li>
               <li>Billing records: as long as tax and accounting law requires, with your account details removed after you delete your account.</li>
-              <li>Server request logs: seven days. Sign-in security logs: for a limited period needed to protect accounts.</li>
+              <li>Server request logs: seven days. Sign-in security logs: up to 90 days.</li>
               <li>Error reports: up to 90 days. Optional analytics: up to one year.</li>
               <li>Support emails: as long as needed to handle your request and keep a record of it.</li>
             </ul>

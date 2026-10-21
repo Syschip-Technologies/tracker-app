@@ -1,4 +1,5 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import { createError } from 'h3';
 import { getDb } from '../client';
 import { userPreferences as userPreferencesTable } from '../schema';
 import {
@@ -10,6 +11,7 @@ import {
 const DEFAULT_PREFERENCES = userPreferencesSchema.parse({});
 
 const nowIso = () => new Date().toISOString();
+const PREFERENCE_WRITE_ATTEMPTS = 5;
 
 type PreferencesRow = {
   userId: string;
@@ -41,13 +43,19 @@ function toPersistablePrefsPayload(rawExisting: Record<string, unknown>, knownPr
 
 function safeParsePrefs(raw: string | null | undefined): UserPreferences {
   if (!raw) return { ...DEFAULT_PREFERENCES };
-  try {
-    const parsed = JSON.parse(raw);
-    return userPreferencesSchema.parse(parsed);
-  } catch {
-    console.warn('[userPreferences] invalid_stored_preferences', { code: 'schema_invalid' });
-    return { ...DEFAULT_PREFERENCES };
+  // Drop only the fields that fail validation: one bad stored value must not reset (or, on the next write,
+  // overwrite) every other setting.
+  const value: Record<string, unknown> = { ...parseRawPrefsObject(raw) };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const result = userPreferencesSchema.safeParse(value);
+    if (result.success) {
+      if (attempt) console.warn('[userPreferences] invalid_stored_preferences', { code: 'fields_dropped' });
+      return result.data;
+    }
+    for (const issue of result.error.issues) Reflect.deleteProperty(value, String(issue.path[0]));
   }
+  console.warn('[userPreferences] invalid_stored_preferences', { code: 'schema_invalid' });
+  return { ...DEFAULT_PREFERENCES };
 }
 
 export async function fetchUserPreferences(userId: string): Promise<{
@@ -104,77 +112,51 @@ export async function upsertUserPreferences(
 }> {
   const parsedPatch = userPreferencesPatchSchema.parse(patch ?? {});
   const db = getDb();
-  const patchEntries = Object.entries(parsedPatch) as Array<[keyof UserPreferences, UserPreferences[keyof UserPreferences]]>;
-  const row = await db
-    .select()
-    .from(userPreferencesTable)
-    .where(eq(userPreferencesTable.userId, userId))
-    .get() as PreferencesRow | undefined;
+  const hasPatch = Object.keys(parsedPatch).length > 0;
 
-  const rawExisting = parseRawPrefsObject(row?.prefs);
-  const existingPrefs = row
-    ? safeParsePrefs(row.prefs)
-    : { ...DEFAULT_PREFERENCES };
+  // Merge in code and compare-and-swap on the exact stored value: a concurrent write is re-read and re-merged,
+  // never overwritten, and the statement binds a fixed handful of values whatever the patch size (D1 allows 100;
+  // a per-key json_set chain failed once a sign-in pushed ~48 keys).
+  for (let attempt = 0; attempt < PREFERENCE_WRITE_ATTEMPTS; attempt += 1) {
+    const row = await db
+      .select()
+      .from(userPreferencesTable)
+      .where(eq(userPreferencesTable.userId, userId))
+      .get() as PreferencesRow | undefined;
+    const existingPrefs = row ? safeParsePrefs(row.prefs) : { ...DEFAULT_PREFERENCES };
+    if (!hasPatch) return { prefs: existingPrefs, updatedAt: row?.updatedAt ?? null };
 
-  if (!patchEntries.length) {
-    return { prefs: existingPrefs, updatedAt: row?.updatedAt ?? null };
-  }
-
-  const mergedCandidate = userPreferencesSchema.parse({
-    ...existingPrefs,
-    ...parsedPatch
-  });
-  const merged = userPreferencesSchema.parse({
-    ...mergedCandidate,
-    lifeSetupDismissed: existingPrefs.lifeSetupDismissed || mergedCandidate.lifeSetupDismissed,
-    examplesDismissed: Object.fromEntries(
-      Object.keys(existingPrefs.examplesDismissed).map((key) => [
-        key,
-        existingPrefs.examplesDismissed[key as keyof typeof existingPrefs.examplesDismissed]
-          || mergedCandidate.examplesDismissed[key as keyof typeof mergedCandidate.examplesDismissed]
-      ])
-    )
-  });
-
-  const updatedAt = nowIso();
-  const payload = toPersistablePrefsPayload(rawExisting, merged);
-
-  // Apply only explicitly supplied top-level fields to the current row. This
-  // makes independent settings writes commute instead of replacing a newer row
-  // with the stale snapshot read above.
-  let persistedPayload = sql`${userPreferencesTable.prefs}`;
-  for (const [key, value] of patchEntries) {
-    if (key === 'examplesDismissed') continue;
-    persistedPayload = sql`json_set(${persistedPayload}, ${`$.${key}`}, json(${JSON.stringify(value)}))`;
-  }
-
-  // Example dismissals are irreversible per account and merge per child key.
-  if (parsedPatch.examplesDismissed) {
-    for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
-      const path = `$.examplesDismissed.${key}`;
-      persistedPayload = sql`json_set(${persistedPayload}, ${path}, json(CASE
-        WHEN json_extract(${userPreferencesTable.prefs}, ${path}) = 1
-          OR ${parsedPatch.examplesDismissed[key] ? 1 : 0} = 1
-        THEN 'true' ELSE 'false' END))`;
+    const mergedCandidate = userPreferencesSchema.parse({ ...existingPrefs, ...parsedPatch });
+    // Life Setup and example dismissals are irreversible per account (example keys merge individually).
+    const merged = userPreferencesSchema.parse({
+      ...mergedCandidate,
+      lifeSetupDismissed: existingPrefs.lifeSetupDismissed || mergedCandidate.lifeSetupDismissed,
+      examplesDismissed: Object.fromEntries(
+        Object.keys(existingPrefs.examplesDismissed).map((key) => [
+          key,
+          existingPrefs.examplesDismissed[key as keyof typeof existingPrefs.examplesDismissed]
+            || mergedCandidate.examplesDismissed[key as keyof typeof mergedCandidate.examplesDismissed]
+        ])
+      )
+    });
+    const updatedAt = nowIso();
+    // Only the patched keys change on an existing row; everything else stays exactly as stored.
+    const prefs = row
+      ? JSON.stringify({
+        ...parseRawPrefsObject(row.prefs),
+        ...Object.fromEntries(Object.keys(parsedPatch).map(key => [key, merged[key as keyof UserPreferences]]))
+      })
+      : toPersistablePrefsPayload({}, merged);
+    const written = row
+      ? await db.update(userPreferencesTable).set({ prefs, updatedAt })
+        .where(and(eq(userPreferencesTable.userId, userId), eq(userPreferencesTable.prefs, row.prefs)))
+        .returning({ userId: userPreferencesTable.userId })
+      : await db.insert(userPreferencesTable).values({ userId, prefs, updatedAt }).onConflictDoNothing()
+        .returning({ userId: userPreferencesTable.userId });
+    if (written.length) {
+      const saved = await fetchUserPreferences(userId);
+      return { prefs: saved.prefs, updatedAt: saved.updatedAt ?? updatedAt };
     }
   }
-
-  await db
-    .insert(userPreferencesTable)
-    .values({
-      userId,
-      prefs: payload,
-      updatedAt
-    })
-    .onConflictDoUpdate({
-      target: userPreferencesTable.userId,
-      set: {
-        ...(patchEntries.length ? { prefs: persistedPayload } : {}),
-        updatedAt
-      }
-    })
-    .run();
-
-  const saved = await fetchUserPreferences(userId);
-  return { prefs: saved.prefs, updatedAt: saved.updatedAt ?? updatedAt };
+  throw createError({ statusCode: 409, statusMessage: 'Preferences changed at the same time. Try again.' });
 }

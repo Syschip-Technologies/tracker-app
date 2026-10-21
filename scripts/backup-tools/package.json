@@ -1,0 +1,9 @@
+{
+  "name": "allmydays-backup-tools",
+  "private": true,
+  "description": "Pinned toolchain for .github/workflows/d1-backup.yml (T0037): Wrangler and the TypeScript JSONC reader used by scripts/lib/release.mjs. Keep versions equal to the root package.json/pnpm-lock.yaml.",
+  "dependencies": {
+    "typescript": "5.9.3",
+    "wrangler": "4.148.0"
+  }
+}

@@ -185,7 +185,9 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     'reviews/weekly/reflection.put.ts', 'reviews/weekly/history-seen.post.ts',
     'demo/start.post.ts', 'demo/session.get.ts', 'demo/exit.post.ts',
     // Clients could mark themselves converted; conversion comes only from verified billing events.
-    'billing/offers/convert.post.ts'
+    'billing/offers/convert.post.ts',
+    // Unflagged whole-account dump with no cooldown or rate limit; exports go through account/exports.
+    'account/export.get.ts'
   ]) assert.equal(routes.includes(removed), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/utils/demo.ts')), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/middleware/redirects.ts')), false)
@@ -397,19 +399,19 @@ test('native media access tokens are window-stable, bounded and tamper-proof', a
   process.env.MEDIA_ACCESS_SIGNING_SECRET = 'test-only-media-access-secret-32-chars'
   const now = Date.parse('2026-10-15T10:00:00.000Z')
   try {
-    const first = await createMediaAccessToken('account-user', now)
-    const later = await createMediaAccessToken('account-user', now + 60_000)
+    const first = await createMediaAccessToken('account-user', 'session-1', now)
+    const later = await createMediaAccessToken('account-user', 'session-1', now + 60_000)
     assert.ok(first && later)
     assert.equal(first.token, later.token, 'same window, same URL, so device caches keep working')
     assert.ok(first.expiresAt - now > MEDIA_ACCESS_WINDOW_MS && first.expiresAt - now <= 2 * MEDIA_ACCESS_WINDOW_MS)
-    assert.equal((await verifyMediaAccessToken(first.token, now))?.sub, 'account-user')
+    assert.deepEqual(await verifyMediaAccessToken(first.token, now), { v: 2, sub: 'account-user', sid: 'session-1', expires: first.expiresAt })
     assert.equal(await verifyMediaAccessToken(first.token, first.expiresAt), null)
     const [body, signature] = first.token.split('.') as [string, string]
-    const forged = Buffer.from(JSON.stringify({ v: 1, sub: 'other-user', expires: first.expiresAt })).toString('base64url')
+    const forged = Buffer.from(JSON.stringify({ v: 2, sub: 'other-user', sid: 'session-1', expires: first.expiresAt })).toString('base64url')
     assert.equal(await verifyMediaAccessToken(`${forged}.${signature}`, now), null)
     assert.equal(await verifyMediaAccessToken(`${body}.${'A'.repeat(43)}`, now), null)
     process.env.MEDIA_ACCESS_SIGNING_SECRET = 'short'
-    assert.equal(await createMediaAccessToken('account-user', now), null, 'weak secrets disable media access')
+    assert.equal(await createMediaAccessToken('account-user', 'session-1', now), null, 'weak secrets disable media access')
   } finally {
     if (previous === undefined) delete process.env.MEDIA_ACCESS_SIGNING_SECRET
     else process.env.MEDIA_ACCESS_SIGNING_SECRET = previous

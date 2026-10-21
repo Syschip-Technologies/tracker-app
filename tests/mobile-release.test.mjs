@@ -140,3 +140,13 @@ test('failed native-store migration preserves legacy credentials and never falls
   });
   await assert.rejects(storage.getItem('session'), /unavailable/);
 });
+
+test('Xcode Cloud resolves the same Capacitor version Package.swift requires', () => {
+  // Xcode Cloud disables automatic package resolution, so a stale Package.resolved fails the archive.
+  const manifest = readFileSync('ios/App/CapApp-SPM/Package.swift', 'utf8');
+  const required = /capacitor-swift-pm\.git", exact: "([^"]+)"/.exec(manifest)?.[1];
+  const resolved = JSON.parse(readFileSync('ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'utf8'))
+    .pins.find(pin => pin.identity === 'capacitor-swift-pm')?.state.version;
+  assert.ok(required);
+  assert.equal(resolved, required, 'regenerate Package.resolved (xcodebuild -resolvePackageDependencies on the Mac host)');
+});
