@@ -1245,6 +1245,24 @@ test('production request reader rejects streamed bodies above the actual byte li
   );
 });
 
+test('production reader takes a DELETE body from the Workers request, which Nitro does not forward', async () => {
+  // Nitro forwards no DELETE body, so h3's own stream for it never ends; reading it must not be attempted.
+  const nodeRequest = { headers: { 'content-type': 'application/json' }, method: 'DELETE', url: '/api/native/push-token',
+    on() { return this; }, once() { return this; } };
+  const event = createEvent(nodeRequest as any, {} as any);
+  const request = new Request('https://example.test/api/native/push-token', { method: 'DELETE', body: '{"deviceId":"device-1"}' });
+  event.context._platform = { cloudflare: { request } };
+  assert.deepEqual(await readBoundedJsonBody(event, 64, 'too large'), { deviceId: 'device-1' });
+
+  const oversized = createEvent(nodeRequest as any, {} as any);
+  oversized.context._platform = { cloudflare: { request: new Request('https://example.test/x', { method: 'DELETE', body: 'x'.repeat(65) }) } };
+  await assert.rejects(readBoundedRequestBytes(oversized, 64, 'too large'), (reason: any) => reason?.statusCode === 413);
+
+  const empty = createEvent(nodeRequest as any, {} as any);
+  empty.context._platform = { cloudflare: { request: new Request('https://example.test/x', { method: 'DELETE' }) } };
+  assert.equal((await readBoundedRequestBytes(empty, 64, 'too large')).byteLength, 0);
+});
+
 test('production JSON reader rejects misleading lengths before parsing and safely parses bounded input', async () => {
   const oversizedRequest = { headers: { 'content-length': '2', 'content-type': 'application/json' }, method: 'POST', url: '/api/story/ingestions' };
   const oversizedEvent = createEvent(oversizedRequest as any, {} as any);

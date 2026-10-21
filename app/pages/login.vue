@@ -256,21 +256,8 @@ const handleNativeAuthCallback = async (url: string) => {
       return;
     }
 
-    const accessToken = params.get('access_token');
-    const refreshToken = params.get('refresh_token');
-    if (accessToken && refreshToken) {
-      const { data, error: sessionError } = await supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken
-      });
-      if (sessionError) throw sessionError;
-      if (signupCandidate) await trackSignupCandidate(data.session?.user?.id);
-      markNativeCallbackHandled(callbackKey);
-      clearNativeAuthPending();
-      await finishNativeAuthSuccess();
-      return;
-    }
-
+    // PKCE only: a callback carrying raw tokens is never ours, and adopting it would sign this device into
+    // whichever account crafted the link.
     throw new Error('Sign-in did not return a usable session. Please try again.');
   } catch (err) {
     if (isPkceVerifierMissingError(err) && !hasNativeAuthPending()) {

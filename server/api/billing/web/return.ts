@@ -12,9 +12,10 @@ export default defineEventHandler(async (event) => {
   // Web opens Settings → Plan from this flag (see the default layout).
   const target = `${origin}/app?checkout=return`;
   if (method !== 'GET' && method !== 'POST') return sendRedirect(event, target, 303);
-  await enforceBurstRateLimit(event, 'public').catch(() => undefined);
+  // Over the limit the user is still sent back; only the provider sync is skipped.
+  const allowed = await enforceBurstRateLimit(event, 'public').then(() => true, () => false);
   const ref = String(getQuery(event).ref || '');
-  if (/^amd_[a-f0-9]{32}$/.test(ref) && await getWebSubscription(ref)) {
+  if (allowed && /^amd_[a-f0-9]{32}$/.test(ref) && await getWebSubscription(ref)) {
     await requestWebSync(ref);
     await syncWebSubscription(ref).catch(() => undefined);
   }
