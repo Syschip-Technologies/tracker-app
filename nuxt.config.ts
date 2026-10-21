@@ -564,6 +564,7 @@ export default defineNuxtConfig({
   },
   robots: {
     credits: false,
+    botDetection: false,
     blockNonSeoBots: true,
     disallowNonIndexableRoutes: false,
     groups: isProductionApp

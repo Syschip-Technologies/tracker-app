@@ -314,7 +314,7 @@ test('thumbnail signatures are bounded, expiring, domain-separated and scrubbed 
   assert.equal(sentryRouteTemplate(`https://app.test/api/notifications/preview/${token}`), '/api/notifications/preview/[capability]')
 })
 
-test('native rich-media wiring embeds the extension and defaults installed-binary capability to zero', () => {
+test('native rich-media wiring embeds the extension and declares the device-qualified capability (1, T0036)', () => {
   const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8')
   const cli = createRequire(require.resolve('@capacitor/cli/package.json'))
   const plist = cli('plist')
@@ -328,7 +328,7 @@ test('native rich-media wiring embeds the extension and defaults installed-binar
   assert.match(project, /PBXTargetDependency; target = 360000000000000000000008/)
   assert.match(project, /NotificationService\.swift in Sources/)
   assert.match(project, /APPLICATION_EXTENSION_API_ONLY = YES/)
-  assert.match(project, /REMINDER_MEDIA_VERSION = 0/)
+  assert.match(project, /REMINDER_MEDIA_VERSION = 1/)
   const extension = read('ios/App/NotificationService/NotificationService.swift')
   assert.match(extension, /completion = nil/)
   assert.match(extension, /willPerformHTTPRedirection/)
@@ -337,7 +337,7 @@ test('native rich-media wiring embeds the extension and defaults installed-binar
   assert.match(extension, /httpCookieStorage = nil/)
   assert.match(extension, /maxBytes = 1_000_000/)
   assert.match(read('android/app/src/main/java/co/allmydays/app/NativeConfigPlugin.java'), /BuildConfig\.NOTIFICATION_MEDIA_VERSION/)
-  assert.match(read('android/app/build.gradle'), /reminderMediaQualified.*\? "1" : "0"/)
+  assert.match(read('android/app/build.gradle'), /reminderMediaQualified'\) == 'false' \? "0" : "1"/)
   assert.match(read('app/composables/useNativeCapabilities.ts'), /notificationMediaVersion: capabilities\?\.notificationMediaVersion === 1 \? 1 : 0/)
 })
 
@@ -2992,7 +2992,8 @@ test('deterministic UI and native contracts preserve explicit consent and replay
     'app/pages/privacy/choices.vue',
     'app/pages/subprocessors.vue',
     'app/pages/terms.vue',
-    'app/components/legal/LegalDocument.vue'
+    'app/pages/privacy/index.vue',
+    'app/pages/subprocessors.vue'
   ]) {
     const filename = resolve(process.cwd(), relative)
     const parsed = parseVueSfc(readFileSync(filename, 'utf8'), { filename })

@@ -7,6 +7,7 @@
 //   node scripts/d1-backup.mjs export <preview|production> --out <dir>
 //   node scripts/d1-backup.mjs verify <dir>
 //   node scripts/d1-backup.mjs restore <dir> --into <database name> --config <wrangler config>
+//   node scripts/d1-backup.mjs restore-ledger <dir> --namespace-id <KV id> --config <wrangler config>
 //
 // A backup directory holds schema.json, data.sql, deletion-ledger.json and manifest.json. It
 // contains personal data: keep it in a private, encrypted location (scripts/d1-backup.sh).
@@ -91,6 +92,38 @@ function verify(dir, expectedSchema) {
   }
 }
 
+// The ledger with its values, in `wrangler kv bulk put` format: replay needs each entry's operation ID.
+function exportLedger(namespaceId, configFile) {
+  const kv = args => { const out = wrangler(['kv', ...args, '--namespace-id', namespaceId, '--remote', '--config', configFile]); return JSON.parse(out.slice(out.search(/[[{]/))); };
+  const keys = kv(['key', 'list', '--prefix', LEDGER_PREFIX]);
+  const scratch = mkdtempSync(join(tmpdir(), 'd1-ledger-'));
+  try {
+    const entries = [];
+    for (let at = 0; at < keys.length; at += 100) {
+      const batch = keys.slice(at, at + 100);
+      writeFileSync(join(scratch, 'keys.json'), JSON.stringify(batch.map(key => key.name)));
+      const values = kv(['bulk', 'get', join(scratch, 'keys.json')]);
+      for (const key of batch) {
+        const value = values[key.name]?.value ?? values[key.name];
+        if (typeof value !== 'string') {
+          // Only a key whose listed expiration has passed may be missing; anything else would drop a deletion.
+          if (key.expiration && key.expiration * 1000 <= Date.now()) continue;
+          fail(`deletion ledger entry ${key.name} could not be read; retry`);
+        }
+        let entry;
+        try { entry = JSON.parse(value); } catch { entry = null; }
+        if (!entry || entry.userId !== key.name.slice(LEDGER_PREFIX.length) || !entry.operationId || !entry.acceptedAt) {
+          fail(`deletion ledger entry ${key.name} is malformed`);
+        }
+        entries.push({ key: key.name, value, ...(key.expiration ? { expiration: key.expiration } : {}) });
+      }
+    }
+    return entries;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 function exportBackup(environment, out) {
   const configFile = configs[environment];
   if (!configFile) fail('environment must be preview or production');
@@ -110,9 +143,7 @@ function exportBackup(environment, out) {
   if (JSON.stringify(after) !== JSON.stringify(schema)) fail('schema changed during export; retry');
   writeFileSync(join(out, 'schema.json'), `${JSON.stringify(schema, null, 2)}\n`);
 
-  const kv = config.kv_namespaces.find(ns => ns.binding === 'KV').id;
-  const listed = wrangler(['kv', 'key', 'list', '--namespace-id', kv, '--remote', '--prefix', LEDGER_PREFIX, '--config', configFile]);
-  const ledger = JSON.parse(listed.slice(listed.indexOf('['))).map(key => ({ key: key.name, expiration: key.expiration ?? null }));
+  const ledger = exportLedger(config.kv_namespaces.find(ns => ns.binding === 'KV').id, configFile);
   writeFileSync(join(out, 'deletion-ledger.json'), `${JSON.stringify(ledger, null, 2)}\n`);
 
   const proof = verify(out, schema);
@@ -163,6 +194,24 @@ else if (command === 'verify') {
     rmSync(scratch, { recursive: true, force: true });
   }
   console.log(`d1-backup: restored ${target} into ${into}. Next: replay the deletion ledger before serving traffic.`);
+} else if (command === 'restore-ledger') {
+  // Only after losing KV itself: re-puts the backed-up ledger so the replay endpoint can read it.
+  const namespaceId = flag('--namespace-id'), configFile = flag('--config');
+  if (!target || !namespaceId || !configFile) fail('usage: restore-ledger <dir> --namespace-id <id> --config <wrangler config>');
+  checkFiles(target);
+  // KV rejects past expirations; an entry expired since the backup was completed long before it.
+  const soon = Math.floor(Date.now() / 1000) + 120;
+  const recorded = JSON.parse(readFileSync(join(target, 'deletion-ledger.json'), 'utf8'));
+  const entries = recorded.filter(entry => !entry.expiration || entry.expiration > soon);
+  if (entries.length < recorded.length) console.log(`d1-backup: skipping ${recorded.length - entries.length} expired ledger entries (their deletions completed more than 35 days before this restore).`);
+  const scratch = mkdtempSync(join(tmpdir(), 'd1-ledger-'));
+  try {
+    writeFileSync(join(scratch, 'ledger.json'), JSON.stringify(entries));
+    wrangler(['kv', 'bulk', 'put', join(scratch, 'ledger.json'), '--namespace-id', namespaceId, '--remote', '--config', configFile]);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  console.log(`d1-backup: re-put ${entries.length} deletion ledger entries. Next: replay the deletion ledger.`);
 } else {
-  fail('usage: export <preview|production> --out <dir> | verify <dir> | restore <dir> --into <database> --config <file>');
+  fail('usage: export <preview|production> --out <dir> | verify <dir> | restore <dir> --into <database> --config <file> | restore-ledger <dir> --namespace-id <id> --config <file>');
 }

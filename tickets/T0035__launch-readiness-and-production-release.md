@@ -6,14 +6,13 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 
 ## Status
 
-_As of 2026-10-16._
-- **In-repo work done:** `pnpm release:config --live <env>` (secret names per enabled feature, served identity); `SUPABASE_URL` owned by Wrangler vars (preview set); `db:migrate` reads the `DB` binding; `releasing.md` Production Bring-up checklist; `scripts/account-move-preflight.mjs` and the A2 importer `scripts/account-move.mjs`. Release tests 14/14.
-- **Importer dry run:** a 16-photo preview test account into a local migrated D1 with quotas on: every row and 32 object hashes verified, an interrupted run resumed, a completed move refused to rerun. Not yet exercised: an archived habit, replacing app defaults, `--auth`, a remote target.
-- **Live findings:** production serves a January build pointing at the **preview** Supabase project; preview lacks `ACCOUNT_DATA_OPERATIONS_SECRET` while export is on; `main` protection needs a paid GitHub plan (K24).
-- **Remaining (owner/provider):** `releasing.md` Production Bring-up steps 1–5, then the move on production (`--auth` first).
-- **Decisions needed from the human:**
-  - Region: recommended Supabase `us-east-2` and D1 hint `enam`; confirm at creation.
-  - How the owner gets production Pro before the move (production purchase, or sandbox approval plus a sandbox purchase); whether retired custom reminders may be dropped (`--drop-custom-reminders`).
+_As of 2026-10-21._
+- **In-repo work done:** `release:config --live`, bring-up checklist, account-move preflight and importer.
+- **Importer dry run:** a 16-photo account into a local D1: rows, 32 object hashes, resume and rerun refusal verified. Not yet exercised: archived habit, replacing defaults, `--auth`, a remote target.
+- **Production Supabase (`xirvkotpervjhfjfeyze`, us-east-2, Postgres 17), 2026-10-17:** site URL, allowlist, 6-digit codes, password minimum 8, Google (new `all-my-days` client) and Apple; security notices on; keep-alive table and `auth_backup` role created; keep-alive and Apple renewal cover both. No CAPTCHA or leaked-password check (K26).
+- **Bring-up step 4 (2026-10-21):** fresh `allmydays-production` D1 (enam, 62 migrations), R2 (enam, preview's lifecycle rules) and KV; every non-billing switch on (Life Setup attested by the owner 2026-10-21); D1 export/deletion gates stay 0 until after the release deploy; 13 secrets, Sentry DSN and alert, callbacks and build commands done. `--live` fails only on served values.
+- **Remaining:** billing (T0034: RevenueCat/Cashfree production, their secrets and switches); release; then D1 gates, email hook on, rate limit, backups and the auth backup data check, the move (`--auth` first).
+- **Decisions needed from the human:** how the owner gets production Pro before the move; whether retired custom reminders may be dropped (`--drop-custom-reminders`).
 
 ## Decisions (owner)
 
@@ -56,8 +55,9 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Sequence:
     - Early, once Supabase tooling is connected: create and configure the production Supabase project (auth settings, SMTP, Google OAuth; A4 checklist), add the keep-alive, and rehearse the auth move with a disposable user. T0039's store builds and A4 need this project.
     - At launch, last: the owner account move below.
-  - Keep-alive: a one-row read-only table that anonymous users can only SELECT, queried twice daily by a scheduled job (`.github/workflows/supabase-keep-alive.yml`) with the public key, so no secret leaves the provider. Supabase counts database activity only, and this app's auth verification is mostly local. Run it for the preview project too, so a paused preview never blocks development; a failed run must alert. Keep it while on Free.
-  - Auth audit-log retention (T0040, 2026-10-16): Supabase keeps `auth.audit_log_entries` (IP-bearing sign-in events) indefinitely and account deletion does not remove them, so the Privacy Policy can only say "for a limited period" until a limit exists. In the production project, enable `pg_cron` and schedule `delete from auth.audit_log_entries where created_at < now() - interval '90 days'` daily, then confirm the row count drops and change the Privacy Policy's retention line to "up to 90 days". Owner approval needed (provider change).
+  - Keep-alive: a one-row read-only table that anonymous users can only SELECT, queried daily by a scheduled job (`.github/workflows/supabase-keep-alive.yml`) with the public key, so no secret leaves the provider. Supabase counts database activity only, and this app's auth verification is mostly local. Run it for the preview project too, so a paused preview never blocks development; a failed run must alert. Keep it while on Free.
+  - Full-history secret scan 2026-10-21 (gitleaks 8.28.0, all refs, 3,975 commits): 4 matches, all false positives (ticket prose, the public PostHog key, a test fixture in two commits); rerun before public launch if history changes.
+  - Done 2026-10-21: production `pg_cron` job `purge-auth-audit-log` (daily 04:17 UTC, 90 days); Privacy Policy says "up to 90 days". Auth audit-log retention (T0040, 2026-10-16): Supabase keeps `auth.audit_log_entries` (IP-bearing sign-in events) indefinitely and account deletion does not remove them, so the Privacy Policy can only say "for a limited period" until a limit exists. In the production project, enable `pg_cron` and schedule `delete from auth.audit_log_entries where created_at < now() - interval '90 days'` daily, then confirm the row count drops and change the Privacy Policy's retention line to "up to 90 days". Owner approval needed (provider change).
   - Google consent branding (free): in the Google Auth Platform console set Branding (app name "All My Days", logo, homepage `https://allmydays.co`, privacy and terms URLs from T0040) and submit brand verification; it takes a few business days and needs the domain verified in Google Search Console. The callback host stays `<prod-ref>.supabase.co`; only a paid custom domain changes that (K9).
   - Disposability is confirmed. Create a fresh production D1 (keep the old one untouched until launch is verified) and update `wrangler.jsonc`.
   - Rehearse the full migration chain on a preview-identical copy, then apply it with `pnpm db:migrate production --apply --confirm-production`. The runner builds the new ledger; never copy old ledger rows. Empty and replace production R2/KV only after the old targets are preserved or confirmed unneeded.
@@ -91,5 +91,5 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
 
 ## Acceptance Criteria
 
-- [ ] A1 scope and the A2 database decision are recorded by the owner. Production D1 is fresh, migrated by the runner and reconciled with R2/KV/Supabase, with the old target preserved.
+- [x] A1 scope and the A2 database decision are recorded by the owner. Production D1 is fresh, migrated by the runner and reconciled with R2/KV/Supabase, with the old target preserved. Evidence 2026-10-21: decisions under Settled (2026-10-12/14); `allmydays-production` D1 migrated to head by `db:migrate` (62 recorded, 0 pending), new empty R2/KV, Supabase fresh; old `tracker-app` D1/R2/KV untouched.
 - [ ] A3/A4: deploy ownership, main protection, live secret names, public artifact identity and the dashboard checklist are verified with timestamps and no values. Repository checks are never presented as live proof.

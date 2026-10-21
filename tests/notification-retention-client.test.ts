@@ -663,6 +663,7 @@ async function nativeHarness(platform = 'android') {
     } }),
     useHomeData: () => ({ refresh: async () => {} }), useUserPreferences: () => ({}), useTodayKeyState: () => ref('2026-09-13'),
     useAppleSignIn: () => ({ checkNativeCredential: async () => {} }), getCapacitorNativePlatform: () => 'android',
+    useLaunchSplashHolds: () => ref(0), releaseLaunchSplash: () => {},
     useSupabaseUser: () => user,
     useState: (key: string, initialize: () => any) => {
       if (!state.has(key)) state.set(key, ref(initialize()))
