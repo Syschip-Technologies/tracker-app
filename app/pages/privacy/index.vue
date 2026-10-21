@@ -68,7 +68,7 @@ useSeoMeta({ title: 'Privacy Policy · All My Days' })
               <li>Exports: available for seven days after they are ready.</li>
               <li>Life Setup: unfinished drafts are available for seven days from creation and then cleared by scheduled cleanup; limited processing details and completion receipts can remain longer for reliability. Your recording is not stored by us.</li>
               <li>Billing records: as long as tax and accounting law requires, with your account details removed after you delete your account.</li>
-              <li>Server request logs: seven days. Sign-in security logs: for a limited period needed to protect accounts.</li>
+              <li>Server request logs: seven days. Sign-in security logs: up to 90 days.</li>
               <li>Error reports: up to 90 days. Optional analytics: up to one year.</li>
               <li>Support emails: as long as needed to handle your request and keep a record of it.</li>
             </ul>
