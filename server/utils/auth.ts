@@ -131,6 +131,18 @@ export async function requireUserId(event: H3Event, options: { allowDeleting?: b
   throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
 }
 
+/** The Supabase session behind this request's bearer token. Only call after requireUserId has verified it. */
+export function bearerSessionId(event: H3Event): string | null {
+  const payload = getBearerToken(event)?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const sessionId = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))?.session_id;
+    return typeof sessionId === 'string' && sessionId ? sessionId : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Provider-verified, confirmed email for flows that hand the address to a payment provider. */
 export async function getVerifiedAccountEmail(event: H3Event, expectedUserId: string) {
   try {
