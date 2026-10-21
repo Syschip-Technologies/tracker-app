@@ -40,7 +40,7 @@ test('configuration permits intended rollout differences but rejects resource sh
     p => { p.kv_namespaces[0].id = preview.kv_namespaces[0].id; },
     p => { p.vars.NUXT_PUBLIC_WEB_ORIGIN = 'https://preview.allmydays.co'; },
     p => { p.vars.NUXT_BILLING_QUOTA_ENFORCEMENT = 'false'; },
-    p => { p.vars.NUXT_STORY_LIFE_SETUP_ENABLED = 'true'; },
+    p => { p.vars.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED = 'false'; },
     p => { p.vars.ACCOUNT_DELETION_HMAC_SECRET = 'secret'; },
     p => { p.observability.logs.invocation_logs = true; },
     p => { p.ratelimits.pop(); },
@@ -48,7 +48,7 @@ test('configuration permits intended rollout differences but rejects resource sh
     p => { p.vars.SUPABASE_URL = preview.vars.SUPABASE_URL; },
     p => { p.vars.SUPABASE_URL = 'https://example.com'; },
     p => { p.vars.SUPABASE_KEY = 'eyJ.public.key'; },
-    p => { p.vars.NUXT_REMINDERS_ENABLED = 'true'; },
+    p => { delete p.vars.FCM_PROJECT_ID; },
     p => { delete p.vars.NUXT_PUBLIC_AUTH_APPLE_ENABLED; },
   ]) {
     const changed = structuredClone(prod);
@@ -129,7 +129,8 @@ test('dev gate skips the build; release gate cannot accept bypasses', () => {
 });
 
 test('live configuration requires the secrets each enabled feature reads and the configured served identity', () => {
-  const off = readConfig('wrangler.jsonc').vars;
+  const off = Object.fromEntries(Object.entries(readConfig('wrangler.jsonc').vars)
+    .map(([key, value]) => [key, /^NUXT_(PUBLIC_)?[A-Z_]+_ENABLED$/.test(key) ? 'false' : value]));
   assert.deepEqual(requiredWorkerSecrets('production', off), ['MEDIA_ACCESS_SIGNING_SECRET', 'MEDIA_UPLOAD_SESSION_SECRET']);
   const all = { ...off, NUXT_BILLING_ENABLED: 'true', NUXT_BILLING_APPLE_ENABLED: 'true', NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED: 'true' };
   for (const name of ['REVENUECAT_WEBHOOK_SECRET', 'SUPABASE_SERVICE_ROLE_KEY', 'ACCOUNT_DELETION_HMAC_SECRET', 'ACCOUNT_DATA_OPERATIONS_SECRET']) {

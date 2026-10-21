@@ -2189,16 +2189,13 @@ test('production controller reads nested H3 conflict status and affected item ID
     eventDate: { value: '2020-01', precision: 'month' as const },
     startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
   };
-  const fetchError = {
-    response: {
-      status: 422,
-      _data: {
-        statusCode: 422,
-        statusMessage: 'Selected items need attention',
-        data: { code: 'selected_item_issues', itemIds: [item.id] }
-      }
-    }
+  const body = {
+    statusCode: 422,
+    statusMessage: 'Selected items need attention',
+    data: { code: 'selected_item_issues', itemIds: [item.id] }
   };
+  // ofetch's FetchError exposes the response body both as `data` and as `response._data`.
+  const fetchError = { name: 'FetchError', data: body, response: { status: 422, _data: body } };
   const setup = useStoryLifeSetup({
     user: ref({ id: 'user-1' }), registerLifecycle: false,
     api: { fetchApi: async () => { throw fetchError; } }
