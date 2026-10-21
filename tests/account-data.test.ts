@@ -2776,6 +2776,17 @@ test('preference writes bind few values for any patch size and never lose a conc
     assert.equal(undone.prefs.lifeSetupDismissed, true);
     assert.equal(undone.prefs.examplesDismissed.journal, true);
     assert.equal(undone.prefs.examplesDismissed.story, true);
+
+    // One invalid stored value must not reset or overwrite the other settings (Astra review, 2026-10-21).
+    const stored = { ...full, theme: 'not-a-theme', displayName: 'Rohit', lifeSetupDismissed: true, futureKey: 'kept' };
+    await state.client.execute({ sql: 'INSERT INTO user_preferences VALUES (?, ?, ?)', args: ['user-b', JSON.stringify(stored), '2026-10-01T00:00:00.000Z'] });
+    const repaired = await upsertUserPreferences('user-b', { weekStartsOn: 0 });
+    assert.equal(repaired.prefs.displayName, 'Rohit');
+    assert.equal(repaired.prefs.lifeSetupDismissed, true);
+    assert.equal(repaired.prefs.weekStartsOn, 0);
+    const raw = JSON.parse(String((await state.client.execute("SELECT prefs FROM user_preferences WHERE user_id = 'user-b'")).rows[0]?.prefs));
+    assert.equal(raw.futureKey, 'kept');
+    assert.equal(raw.displayName, 'Rohit');
   } finally {
     state.close();
   }
