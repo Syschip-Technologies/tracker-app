@@ -7,7 +7,9 @@ Hands off to: T0034 for real-provider qualification, deletion/cancellation order
 
 ## Status
 
-_As of 2026-10-13._ **Paused by the owner (2026-10-13)** at this state; resume with the preview sandbox purchases (USD card, INR UPI) and then the server/RevenueCat/webhook/cancel/refund checks.
+_As of 2026-10-21._ **Provider re-evaluation (owner, 2026-10-21): paused until the providers answer the written questions in §Provider re-evaluation.** Cashfree stays the first candidate; PayGlocal is the international challenger; Stripe India (invite requested) is a backup. Analysis and data: `_ops/artifacts/payments/` (fee model, Reddit archive) and Astra sessions 01a15e82, 01a15ea3.
+
+_Earlier status, as of 2026-10-13._ **Paused by the owner (2026-10-13)** at this state; resume with the preview sandbox purchases (USD card, INR UPI) and then the server/RevenueCat/webhook/cancel/refund checks.
 - **Outcome so far:** Implemented and on preview (`0052`/`0053` applied, Cashfree sandbox keys installed), off by default (`NUXT_BILLING_WEB_ENABLED=false`).
   - Paddle removed; web is a provider-neutral channel.
   - Ledger (migration `0053`), pure derivation, Cashfree adapter, fenced sync, ordered RevenueCat outbox.
@@ -23,6 +25,29 @@ _As of 2026-10-13._ **Paused by the owner (2026-10-13)** at this state; resume w
   - Web billing is enabled on preview (2026-10-13; secrets and vars installed; the Cashfree webhook test passes). Next: sandbox qualification (T0034).
 - **Decided (owner, 2026-10-13):** cancelling a subscription (Settings → Plan) and deleting the account stay separate; no scheduled "delete at period end". Deleting stops web renewal and ends remaining Pro time with **no automatic refund** (support may refund case by case through the operator reversal endpoint). Store subscriptions must be cancelled in the store; the delete flow says so and links there. Support-assisted recovery is deferred (K14).
 - **Decisions needed from the human:** the six Cashfree support questions (Human setup); accountant sign-off on §12/§18.
+
+## Provider re-evaluation (2026-10-21)
+
+Settled by the owner on 2026-10-21 (approver: developer/owner):
+
+| Topic | Decision |
+| --- | --- |
+| Merchant of record | Not used. Foreign VAT is handled per region once about $1,000 of VAT is owed there (KIM K10, accepted risk). With tax-inclusive prices an MoR cost ~7.5 points more. |
+| Prices | Tax-inclusive international prices (as the Terms say). |
+| If web billing slips | Launch the apps with store purchases first. |
+| App-to-web link | Not at launch. |
+| Checkout notice | One text line near the pay button: charged in USD by our payment partner in India; some banks add a foreign transaction fee. |
+| Switch rule | Build PayGlocal for foreign cards (Cashfree keeps INR) if Cashfree will not confirm in writing that US/UK/EU cards can subscribe without mandatory 3DS (step-up only when the issuer asks), or if a small genuine-card beta shows repeated avoidable declines (3DS or risk-check codes). |
+
+Findings that drive it (verify again before signing):
+- Quoted costs are close, ex-GST: Cashfree 2.99% + 2.5% forex ≈ 5.5%; PayGlocal 2.75% + 0.3% fraud screening + 2.75% forex ≈ 5.8%; Razorpay 3% + 0.9% subscription + undisclosed card FX. At ~$500 web MRR one point ≈ $5/month; approval rates and engineering time dominate.
+- PayGlocal's fraud screening excludes recurring/subscription/SI transactions (`payglocal.in/pg-go-tnc`), and its recurring product is international cards only ("supports Recurring Payments only on international credit and debit cards"), so it needs Cashfree beside it for INR.
+- Razorpay: non-3DS for international cards is opt-in and Risk-approved, with seller fraud liability; its subscription FAQ requires 2FA on the first charge; settlement up to T+7. Reddit reports from several merchants cite 25–70% international success, mostly 3DS `card_not_enrolled` and risk-check declines.
+- PayU recurring cards are INR only (out). Stripe India: invite-only; 4.3% USD-presentment international + 2% conversion; Stripe Billing 0.7% is avoided with RevenueCat Billing; disputes ₹1,000 each; account updater and Radar included on standard pricing; RevenueCat Billing does not support UPI.
+- Reddit sentiment (PullPush, 2025+): PayGlocal 60 comments/29 authors (two authors 38%, some promotion); Cashfree 257/202 with copied text across accounts (discounted); Razorpay 613/407. Mention counts, not merchant base rates.
+- All three contracts allow settlement withholding and post-termination retention (120–180 days).
+
+Written questions sent by the owner are kept with the reply in this section once answered.
 
 ## Objective
 
