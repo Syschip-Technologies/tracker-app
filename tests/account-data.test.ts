@@ -14,6 +14,7 @@ import * as schema from '../server/db/schema';
 import { runNativeD1Batch } from '../lib/database/d1Batch';
 import { getDb, setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
 import { userPreferencesSchema } from '../lib/domain/userPreferences';
+import { upsertUserPreferences } from '../server/db/repositories/userPreferences';
 import { accountExportDataSchema, safeExportMediaPath } from '../lib/domain/accountExport';
 import {
   accountExportDataChunks, createManifest, acquireExportPins, nextAccountExportDataFragment, nextAccountJournalMarkdownFragment, releaseExportPins, renewExportPins,
@@ -2750,4 +2751,32 @@ test('deletion re-authentication accepts only a recent OAuth sign-in of the same
   assert.equal(await check(token([{ method: 'password', timestamp: seconds }])), false);
   assert.equal(await check(token([{ method: 'oauth', timestamp: seconds }]), 'u2'), false);
   assert.equal(await check('not-a-jwt'), false);
+});
+
+test('preference writes bind few values for any patch size and never lose a concurrent or irreversible change', async () => {
+  const state = await setup();
+  try {
+    let maxParams = 0;
+    setDbClientForTesting(drizzle(state.client, { schema, logger: { logQuery: (_query, params) => { maxParams = Math.max(maxParams, params.length); } } }) as any);
+    const full = userPreferencesSchema.parse({});
+    // A sign-in pushes the whole object (~48 keys); D1 rejects statements binding over 100 values.
+    await upsertUserPreferences('user-a', full);
+    await upsertUserPreferences('user-a', { ...full, theme: 'light' });
+    assert.ok(Object.keys(full).length > 40);
+    assert.ok(maxParams <= 10, `bound ${maxParams} values`);
+
+    await Promise.all([upsertUserPreferences('user-a', { weekStartsOn: 0 }), upsertUserPreferences('user-a', { expandMonthsWithData: true })]);
+    const afterConcurrent = await upsertUserPreferences('user-a', {});
+    assert.equal(afterConcurrent.prefs.weekStartsOn, 0);
+    assert.equal(afterConcurrent.prefs.expandMonthsWithData, true);
+    assert.equal(afterConcurrent.prefs.theme, 'light');
+
+    await upsertUserPreferences('user-a', { lifeSetupDismissed: true, examplesDismissed: { ...full.examplesDismissed, journal: true } });
+    const undone = await upsertUserPreferences('user-a', { lifeSetupDismissed: false, examplesDismissed: { ...full.examplesDismissed, story: true } });
+    assert.equal(undone.prefs.lifeSetupDismissed, true);
+    assert.equal(undone.prefs.examplesDismissed.journal, true);
+    assert.equal(undone.prefs.examplesDismissed.story, true);
+  } finally {
+    state.close();
+  }
 });
