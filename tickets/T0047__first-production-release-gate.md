@@ -13,7 +13,7 @@ _As of 2026-10-21._
 - **A6:** Sentry events carry no content or tokens; IP storage now off (owner). PostHog canary when analytics is turned on (A8).
 - **Preview bugs fixed (2026-10-21):** every DELETE with a body hung on Workers; preference saves of 46+ keys exceeded D1's 100 bound values (now a compare-and-swap writing only patched keys; Astra review); Sentry sessions off.
 - **A7 k6 (2026-10-21, preview from India):** 10 synthetic multi-year accounts, 10→25 rps: full load, 0 errors, CPU p95 164 ms; p95 1.23 s misses 1 s, but idle latency matches (network and serial D1 trips, not capacity). Rerun from the US against production; cold-load pending.
-- **Needs first:** T0034 (billing), T0046 (signed builds).
+- **Needs first:** T0034, T0046.
 - **Remaining:** device check of the Capacitor bump (T0046), A7, then B3 on the release branch. No merge to `main` or production deploy without an explicit release instruction.
 
 ## Part A (continued) - Release checks
