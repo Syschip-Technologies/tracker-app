@@ -5,10 +5,11 @@ Created: 2026-10-14 18:45 · Split from [T0039](archive/T0039__ios-setup-and-mob
 
 ## Status
 
-_As of 2026-10-14._
+_As of 2026-10-21._
 - **Outcome so far:** split from T0039; nothing run yet. Stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds on iOS and Android pass the packaged checklist, and the stores are ready for the external beta.
 - **Needs first:** T0039 (done 2026-10-16: internal TestFlight, Mac build host), KIM K20/K21 (D-U-N-S: Apple organisation membership, Play account), T0035 A1–A4 (production environment and the production FCM secret), T0034's sandbox policy, T0040 (privacy URL, deletion URL).
 - **Scope notes:** includes T0036 and T0043 A12 device checks on signed builds; T0033 is not in v1. Final store screenshots and text are T0044 (stage 5); only listing basics are needed here.
+- **Since:** production is brought up (T0035: Supabase, Google/Apple callbacks, FCM secret, Sentry); production native builds read `wrangler.jsonc`, so they are qualifiable once production serves the new release. Signed builds must include Capacitor ≥8.4.3 (critical advisory, T0047).
 - **Remaining:** everything below. Store submission happens only on an explicit instruction, in T0045.
 
 ## Acceptance criteria
