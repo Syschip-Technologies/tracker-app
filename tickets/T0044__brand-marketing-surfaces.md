@@ -21,7 +21,7 @@ _As of 2026-10-14._
 ## User Summary
 
 - Bring the landing page, the App Store and Play listings and the Cashfree checkout in line with the new brand.
-- Replace the speed-first message ("under 20 seconds") with the new positioning: daily keeping plus My Story.
+- Replace the speed-first message ("under 20 seconds") with the Story-led positioning (a living personal archive; settled 2026-10-21).
 
 ## Worker Instructions
 
@@ -50,6 +50,7 @@ _As of 2026-10-14._
     - App Store icon `export/app-icon-1024.png`.
 - Settled (owner, 2026-10-14): scope is the landing refresh, store listings and checkout branding. The social kit moved to T0048 (not in v1).
 - Settled (developer, 2026-10-14): browser verification is **visual**.
+- Settled (owner, 2026-10-21; MRR review, Astra consulted): acquisition copy (landing and store listings) is **Story-led**. It presents a living personal archive ("Remember the life you're living" as the working hero line) and demonstrates a real timeline, then adding today's memory, then rediscovering an older one. Journal is the ongoing value; Habits stays available but in the background. First-run Life Setup ([T0049](T0049__first-run-life-setup.md)) is the in-app counterpart. The owner still approves the final hero copy in A1. This supersedes "daily keeping plus My Story" below where they differ.
 - Proposed (Astra, 2026-10-14; owner to confirm in A1/A2):
   - App Store subtitle "Journal & life timeline". The tagline is 31 characters, over Apple's 30-character limit.
   - Lead acquisition copy with daily keeping plus My Story.
@@ -71,7 +72,7 @@ _As of 2026-10-14._
 
 - [ ] A1: **Landing page.**
   - Header and footer use the lockup; the hero carries the tagline.
-  - Copy leads with daily keeping plus My Story instead of speed.
+  - Copy is Story-led (living personal archive; Habits in the background) per the 2026-10-21 decision, instead of speed.
   - Light and dark both hold.
   - Copy drafts are approved by the owner before landing.
 - [ ] A2: The site description meta matches the new positioning and is owner-approved.
