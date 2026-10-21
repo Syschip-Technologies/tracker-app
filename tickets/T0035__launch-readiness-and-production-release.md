@@ -6,11 +6,12 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 
 ## Status
 
-_As of 2026-10-17._
-- **In-repo work done:** `pnpm release:config --live <env>`; `SUPABASE_URL` in Wrangler vars (preview and production); `db:migrate` reads the `DB` binding; `releasing.md` Production Bring-up checklist; account-move preflight and importer (`scripts/account-move*.mjs`). Release tests pass.
+_As of 2026-10-21._
+- **In-repo work done:** `release:config --live`, bring-up checklist, account-move preflight and importer.
 - **Importer dry run:** a 16-photo preview account into a local migrated D1: rows and 32 object hashes verified, resume and rerun refusal work. Not yet exercised: archived habit, replacing defaults, `--auth`, a remote target.
-- **Production Supabase (`offline-review-4`, us-east-2, Postgres 17), 2026-10-17:** site URL and allowlist (owner); 6-digit codes (the confirm screen needs 6; it defaulted to 8), password minimum 8, Google on both projects uses the new `all-my-days` client (sign-in tested; consent shows "All My Days"); Apple uses preview's credentials; security notices on; keep-alive table and `auth_backup` role created; keep-alive targets and `SUPABASE_PROJECT_REFS` cover both projects. No CAPTCHA or leaked-password check (K26).
-- **Remaining (owner/provider):** Apple production callback, production Worker build commands (still `pnpm build`), dashboard MFA, `SUPABASE_KEY` build variable; then bring-up steps 4–5; email hook and rate limit with the first release; the move (`--auth` first).
+- **Production Supabase (`offline-review-4`, us-east-2, Postgres 17), 2026-10-17:** site URL, allowlist, 6-digit codes, password minimum 8, Google (new `all-my-days` client) and Apple; security notices on; keep-alive table and `auth_backup` role created; keep-alive and Apple renewal cover both. No CAPTCHA or leaked-password check (K26).
+- **Bring-up step 4 (2026-10-21):** fresh `allmydays-production` D1 (enam, 62 migrations), R2 (enam, preview's lifecycle rules) and KV; every non-billing switch on except Life Setup (needs the owner's provider attestation); D1 export/deletion gates stay 0 until after the release deploy; 13 secrets, Sentry DSN and alert, callbacks and build commands done. `--live` fails only on served values.
+- **Remaining:** billing (T0034: RevenueCat/Cashfree production, their secrets and switches); release; then D1 gates, email hook on, rate limit, backups, the move (`--auth` first).
 - **Decisions needed from the human:** how the owner gets production Pro before the move; whether retired custom reminders may be dropped (`--drop-custom-reminders`).
 
 ## Decisions (owner)
