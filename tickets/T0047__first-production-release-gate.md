@@ -7,14 +7,14 @@ Policy: [release-standard.md](../docs/release-standard.md) · Sequence owner: [r
 ## Status
 
 _As of 2026-10-21._
-- **B1/B2:** done 2026-10-15; release tests 8/8 after following the brought-up production config (2026-10-21).
-- **Gate suites (2026-10-21):** `gate --release`, security/privacy (340 tests; 9 stale failures fixed), media-upload and Cloudflare resources pass. `release:check` itself runs on the release branch (main has commits dev lacks).
-- **Dependency audit passes (2026-10-21):** Capacitor ~8.4.3, drizzle-orm 0.45, nuxt 4.6.2, @nuxt/ui 4.12 with @tiptap 3.32, robots 6.2.4, protobufjs 7.6.6; in-major overrides for build-only packages; `braces` and `node-forge` (no fixed release, build-time only, absent from `.output`) ignored by GHSA in `pnpm.auditConfig`. Suites and preview build pass.
-- **A5:** secret scan done (T0035, false positives only); Codex Security workflow not yet run.
-- **A6:** Sentry events carry no content, names, URLs or tokens; Sentry stored the sender IP and city at ingestion. Fixed: Sentry org setting prevents storing IPs (owner, 2026-10-21). PostHog canary when analytics is turned on (A8).
+- **B1/B2:** done; release tests 8/8. Gate suites pass (2026-10-21); `release:check` itself runs on the release branch (main has commits dev lacks).
+- **Dependency audit passes (2026-10-21):** Capacitor ~8.4.3, drizzle-orm 0.45, nuxt 4.6.2, @nuxt/ui 4.12/@tiptap 3.32, robots 6.2.4, protobufjs 7.6.6; `braces`/`node-forge` (build-time only, no fix) ignored by GHSA.
+- **A5 (2026-10-21):** secret scan clean (T0035); Codex Security review: 0 critical/high/medium, 4 low. Fixed: deep-link raw-token sessions (login), billing return ignoring its rate limit, the unflagged legacy `/api/account/export`. Media-link scope is K28.
+- **A6:** Sentry events carry no content or tokens; IP storage now off (owner). PostHog canary when analytics is turned on (A8).
+- **Preview bugs fixed (2026-10-21):** every DELETE with a body hung on Workers (Nitro forwards none: push-token revoke, Story cleanup, QR detach); preference saves of 46+ keys exceeded D1's 100 bound values (now one compare-and-swap write); Sentry session envelopes rejected by the bridge (sessions off).
 - **A7:** not run.
 - **Needs first:** T0034 (billing), T0046 (signed builds).
-- **Remaining:** device check of the Capacitor bump (T0046), A5 workflow, A7, the IP setting, then B3 on the release branch. No merge to `main` or production deploy without an explicit release instruction.
+- **Remaining:** device check of the Capacitor bump (T0046), A7, then B3 on the release branch. No merge to `main` or production deploy without an explicit release instruction.
 
 ## Part A (continued) - Release checks
 

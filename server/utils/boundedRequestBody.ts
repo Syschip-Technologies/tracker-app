@@ -27,7 +27,12 @@ export async function readBoundedRequestBytes(event: H3Event, maxBytes: number, 
     return existing;
   }
 
-  const stream = getRequestWebStream(event);
+  // Nitro's Workers entry forwards a body only for POST/PUT/PATCH; a DELETE body stays on the original Request,
+  // and h3's fallback stream for it never ends (the runtime cancels the request as hung).
+  const platformRequest = (event.context as { _platform?: { cloudflare?: { request?: Request } } })._platform?.cloudflare?.request;
+  const stream = platformRequest && !/^(post|put|patch)$/i.test(platformRequest.method)
+    ? platformRequest.body
+    : getRequestWebStream(event);
   if (!stream) {
     const empty = new Uint8Array();
     (event as H3Event & { _requestBody?: unknown })._requestBody = empty;

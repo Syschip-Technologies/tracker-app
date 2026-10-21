@@ -10,6 +10,7 @@ _As of 2026-10-21._
 - **Needs first:** T0039 (done 2026-10-16: internal TestFlight, Mac build host), KIM K20/K21 (D-U-N-S: Apple organisation membership, Play account), T0035 A1–A4 (production environment and the production FCM secret), T0034's sandbox policy, T0040 (privacy URL, deletion URL).
 - **Scope notes:** includes T0036 and T0043 A12 device checks on signed builds; T0033 is not in v1. Final store screenshots and text are T0044 (stage 5); only listing basics are needed here.
 - **Since:** production is brought up (T0035: Supabase, Google/Apple callbacks, FCM secret, Sentry); production native builds read `wrangler.jsonc`, so they are qualifiable once production serves the new release. Signed builds must include Capacitor ≥8.4.3 (critical advisory, T0047).
+- **Apple revocation (2026-10-21):** a TestFlight Apple sign-in saved its credential (row updated within 2 s of sign-in).
 - **Remaining:** everything below. Store submission happens only on an explicit instruction, in T0045.
 
 ## Acceptance criteria
