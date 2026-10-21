@@ -43,13 +43,19 @@ function toPersistablePrefsPayload(rawExisting: Record<string, unknown>, knownPr
 
 function safeParsePrefs(raw: string | null | undefined): UserPreferences {
   if (!raw) return { ...DEFAULT_PREFERENCES };
-  try {
-    const parsed = JSON.parse(raw);
-    return userPreferencesSchema.parse(parsed);
-  } catch {
-    console.warn('[userPreferences] invalid_stored_preferences', { code: 'schema_invalid' });
-    return { ...DEFAULT_PREFERENCES };
+  // Drop only the fields that fail validation: one bad stored value must not reset (or, on the next write,
+  // overwrite) every other setting.
+  const value: Record<string, unknown> = { ...parseRawPrefsObject(raw) };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const result = userPreferencesSchema.safeParse(value);
+    if (result.success) {
+      if (attempt) console.warn('[userPreferences] invalid_stored_preferences', { code: 'fields_dropped' });
+      return result.data;
+    }
+    for (const issue of result.error.issues) Reflect.deleteProperty(value, String(issue.path[0]));
   }
+  console.warn('[userPreferences] invalid_stored_preferences', { code: 'schema_invalid' });
+  return { ...DEFAULT_PREFERENCES };
 }
 
 export async function fetchUserPreferences(userId: string): Promise<{
@@ -134,7 +140,13 @@ export async function upsertUserPreferences(
       )
     });
     const updatedAt = nowIso();
-    const prefs = toPersistablePrefsPayload(parseRawPrefsObject(row?.prefs), merged);
+    // Only the patched keys change on an existing row; everything else stays exactly as stored.
+    const prefs = row
+      ? JSON.stringify({
+        ...parseRawPrefsObject(row.prefs),
+        ...Object.fromEntries(Object.keys(parsedPatch).map(key => [key, merged[key as keyof UserPreferences]]))
+      })
+      : toPersistablePrefsPayload({}, merged);
     const written = row
       ? await db.update(userPreferencesTable).set({ prefs, updatedAt })
         .where(and(eq(userPreferencesTable.userId, userId), eq(userPreferencesTable.prefs, row.prefs)))
