@@ -12,7 +12,7 @@ _As of 2026-10-21._
 - **A5 (2026-10-21):** secret scan clean (T0035); Codex Security review: 0 critical/high/medium, 4 low. Fixed: deep-link raw-token sessions, billing return rate limit, legacy `/api/account/export`. Media links now end at sign-out (former K28).
 - **A6:** Sentry events carry no content or tokens; IP storage now off (owner). PostHog canary when analytics is turned on (A8).
 - **Preview bugs fixed (2026-10-21):** every DELETE with a body hung on Workers; preference saves of 46+ keys exceeded D1's 100 bound values (now a compare-and-swap writing only patched keys; Astra review); Sentry sessions off.
-- **A7 (2026-10-21, accepted by owner):** k6 on preview from India, 10 synthetic multi-year accounts, 10→25 rps: full load, 0 errors, CPU p95 164 ms; p95 1.23 s (target 1 s) matches idle latency (network, serial D1 trips). No US rerun. Evidence in `_ops/artifacts/t0047/`. Web cold-load snapshot not run.
+- **A7 (2026-10-21, accepted by owner):** k6 on preview from India, 10 synthetic multi-year accounts, 10→25 rps: full load, 0 errors, CPU p95 164 ms; p95 1.23 s (target 1 s) is network-bound. No US rerun. Evidence in `_ops/artifacts/t0047/`. Web cold-load snapshot not run.
 - **Needs first:** T0034, T0046.
 - **Remaining:** device check of the Capacitor bump (T0046), then B3 on the release branch. No merge to `main` or production deploy without an explicit release instruction.
 
