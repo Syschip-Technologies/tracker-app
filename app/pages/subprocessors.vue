@@ -8,7 +8,7 @@ const providers = [
     name: 'Cloudflare',
     purpose: 'Hosting, database, file storage and sending app emails.',
     data: 'All account data and content, including media; email addresses for account, security and billing emails.',
-    location: 'Global network; the database and file storage are in the Asia-Pacific region.',
+    location: 'Global network; the database and file storage are in the eastern United States.',
     link: 'https://www.cloudflare.com/privacypolicy/'
   },
   {
