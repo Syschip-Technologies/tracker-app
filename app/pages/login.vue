@@ -6,6 +6,7 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
 import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonClass } from '~/utils/authUi';
 import { isAppleSignInCancel, markAppleOAuthStarted } from '~/utils/appleSignIn';
+import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
@@ -544,7 +545,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
     // Auto-confirmed (rare). Route straight to the app.
     if (signUpData?.user?.email_confirmed_at) {
       await trackSignupCandidate(signUpData.user.id)
-      await navigateTo(authRedirectTarget.value, { replace: true })
+      await navigateTo(signupLandingTarget(authRedirectTarget.value), { replace: true })
       return
     }
 

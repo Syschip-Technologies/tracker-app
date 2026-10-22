@@ -13,7 +13,7 @@ import { resolveHomeJournalAccent } from '~/utils/homeAccent';
 import { todayKey as resolveTodayKey } from '~/utils/dates';
 import { createHabitResolutionMotion, type HabitLogIdleEvent, type HabitLogMutationEvent, type HabitResolutionMotion } from '~/types/habitMotion';
 
-definePageMeta({ appView: 'home' });
+definePageMeta({ appView: 'home', middleware: ['first-run'] });
 
 const todayKeyState = useTodayKeyState();
 const exampleTodayKey = useExampleTodayKey();
