@@ -234,7 +234,8 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     }
   }
 
-  const pollProcessingDraft = async (draftId: string, requestGeneration: number) => {
+  // knownError: the server's own answer to this device's request; it outranks the message inferred from the settled state.
+  const pollProcessingDraft = async (draftId: string, requestGeneration: number, knownError: string | null = null) => {
     cancelPolling();
     let cancelled = false;
     const cancel = () => { cancelled = true; };
@@ -255,9 +256,9 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
           error.value = latest.state === 'failed'
             ? (latest.errorCode === 'processing_expired'
                 ? processingExpiredMessage()
-                : 'The draft could not be prepared. You can try this source again.')
+                : knownError ?? 'The draft could not be prepared. You can try this source again.')
             : latest.state === 'capturing'
-              ? 'The processing request was not confirmed. Try again to safely resend the same request.'
+              ? knownError ?? 'The processing request was not confirmed. Try again to safely resend the same request.'
               : null;
           if (latest.state === 'review' || latest.state === 'failed') pendingAttempt = null;
           if (pollCancel === cancel) pollCancel = null;
@@ -568,8 +569,11 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       return draft.value?.state === 'review';
     } catch (reason: any) {
       if (generation !== requestGeneration || !open.value) return false;
-      error.value = apiErrorMessage(reason, 'Could not prepare your draft.');
-      try { await pollProcessingDraft(attempt.draftId, requestGeneration); } catch { /* keep the actionable original error */ }
+      // One error, shown once processing settles: a server answer (e.g. 429) is kept as is; only a lost response
+      // (no status) is described from the draft's settled state.
+      const message = apiErrorMessage(reason, 'Could not prepare your draft.');
+      try { await pollProcessingDraft(attempt.draftId, requestGeneration, apiErrorStatus(reason) ? message : null); } catch { /* fall through */ }
+      if (generation === requestGeneration && open.value && !error.value && draft.value?.state !== 'review') error.value = message;
       if (draft.value?.state === 'review' || draft.value?.state === 'failed') pendingAttempt = null;
       return draft.value?.state === 'review';
     } finally {
