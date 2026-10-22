@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod';
+import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 import { authErrorAlertClass, authErrorToneClass, authLinkButtonClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
@@ -149,10 +150,9 @@ const completeSignupVerification = (userId: string | null | undefined) => {
   signupVerificationCompleted = true;
   isVerified.value = true;
   void trackSignupCompleted(userId);
+  // The toast outlives the route change, so the app opens at once.
   toastSuccess('Email verified', 'Taking you to All My Days…');
-  setTimeout(() => {
-    navigateTo(authRedirectTarget.value);
-  }, 1500);
+  void navigateTo(signupLandingTarget(authRedirectTarget.value), { replace: true });
 };
 
 // State management
@@ -333,24 +333,26 @@ const handleLinkVerification = async () => {
           });
         }
       } catch { /* ignore */ }
-      void trackSignupCompleted(verifiedUserId);
-      isVerified.value = true;
       isProcessing.value = false;
 
         if (isPopup.value) {
+          void trackSignupCompleted(verifiedUserId);
+          isVerified.value = true;
           // In popup, do not navigate anywhere—just notify and close quickly
           await notifyPopupAndClose('success')
           return
         } else if (isRecoveryFlow.value) {
+          isVerified.value = true;
           toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
           navigateTo(recoveryRedirectTarget.value);
+        } else if (isFromSignup.value) {
+          // Signup verification via token_hash
+          completeSignupVerification(verifiedUserId);
         } else {
-          // Email verification via token_hash
+          void trackSignupCompleted(verifiedUserId);
+          isVerified.value = true;
           toastSuccess('Email verified', 'Your email has been successfully verified');
-          await new Promise(resolve => setTimeout(resolve, 1500));
-          if (!(await notifyPopupAndClose('success'))) {
-            navigateTo(authRedirectTarget.value);
-          }
+          if (!(await notifyPopupAndClose('success'))) navigateTo(authRedirectTarget.value);
         }
       }
     }
@@ -363,9 +365,15 @@ const handleLinkVerification = async () => {
         // Before the popup closes: keeps Apple's token so account deletion can revoke it.
         await appleSignIn.captureOAuthCredential(session);
         const verifiedUserId = (session.user as { id?: string } | undefined)?.id;
+        isProcessing.value = false;
+
+        if (isFromSignup.value && !isPopup.value && !isRecoveryFlow.value) {
+          // The signup email link (PKCE code): same completion as the 6-digit code.
+          completeSignupVerification(verifiedUserId);
+          return;
+        }
         void trackSignupCompleted(verifiedUserId);
         isVerified.value = true;
-        isProcessing.value = false;
 
         if (isPopup.value) {
           await notifyPopupAndClose('success')
@@ -447,8 +455,9 @@ onMounted(async () => {
     await handleLinkVerification();
   }
 
-  // If no email is available and from signup, redirect back to login
-  if (isFromSignup.value && !email.value) {
+  // If no email is available and from signup, redirect back to login. A verification link opens in a new
+  // tab without the stored email; it has already signed in (or shown its own error), so it never goes back.
+  if (isFromSignup.value && !isFromLink.value && !email.value) {
     toastError('Session expired', 'Please sign up again');
     navigateTo({
       path: '/login',

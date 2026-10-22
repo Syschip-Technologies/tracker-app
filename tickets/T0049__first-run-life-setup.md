@@ -9,7 +9,7 @@ _As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to
 
 - **Flow:** signup → `/app/welcome` intro → full-page Share → Review → save lands on Story with the next-step card; Skip or close lands on Today. Refresh or checkout return resumes there. No Pro offer or usage-data prompt on the page.
 - **Code:** Story and welcome share `useLifeSetupSession`. Redesigned intro (outcome, three steps, one primary action); no Free-limit line before sharing (owner, 2026-10-22). Unit tests 81/81; lint and typecheck green.
-- **Fixed 2026-10-22 (owner's dev signup):** a signup carrying `redirect=/app/story` skipped the welcome page; the check now runs on any tab root. Icons no longer fall back to the CSP-blocked Iconify API.
+- **Fixed 2026-10-22 (owner's dev signups):** verified signups (code or email link) now go straight to `/app/welcome`; the email link no longer detours via `/login` or times out into Today. Leftover `redirect=` no longer skips first run. No Iconify API fallback.
 - **Not verified:** the welcome page in a browser (owner: no browser check this pass); A1, A2 and A9 need a re-check there.
 - **Blocked:** A7 and the runtime annual line (Cashfree sandbox); native A1 and the reminder action (next TestFlight).
 - **Known limit:** a server-rendered first app load skips the welcome page (the Story invitation remains).

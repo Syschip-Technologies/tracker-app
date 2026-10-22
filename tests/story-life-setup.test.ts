@@ -75,6 +75,7 @@ import { hasStoryItems } from '../server/db/repositories/story';
 import { fetchUserPreferences, upsertUserPreferences } from '../server/db/repositories/userPreferences';
 import { firstRunWelcomeEntry, isFirstRunLifeSetupEligible } from '../lib/domain/storyIngestion';
 import { lifeSetupCheckoutReturnPath, parseLifeSetupCheckoutReturn } from '../app/utils/lifeSetupCheckoutReturn';
+import { signupLandingTarget } from '../app/utils/firstRunLifeSetup';
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -1584,6 +1585,13 @@ test('/app/welcome admits refreshes and checkout returns the automatic redirect 
   assert.equal(firstRunWelcomeEntry({ ...empty, hasStoryItems: true }), 'leave');
   assert.equal(firstRunWelcomeEntry({ ...empty, hasStoryItems: true, hasActiveDraft: true }), 'leave');
   assert.equal(firstRunWelcomeEntry({ ...empty, available: false, hasActiveDraft: true }), 'leave');
+});
+
+test('a verified signup lands on the first run unless it carries an explicit intent (T0049 A1)', () => {
+  for (const target of ['/app', '/app/story', '/app/journal', '/app/habits']) assert.equal(signupLandingTarget(target), '/app/welcome');
+  for (const target of ['/app?upgrade=pro', '/app/story?setup=resume', '/app/settings/billing', '/app/journal#today']) {
+    assert.equal(signupLandingTarget(target), target);
+  }
 });
 
 test('a web checkout return reopens the review on the page it left from (T0049 A7)', () => {

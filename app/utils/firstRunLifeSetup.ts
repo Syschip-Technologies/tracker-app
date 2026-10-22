@@ -1,5 +1,11 @@
 // T0049: once this account's first-run Life Setup check is settled on a device, entering /app costs no request.
 export const LIFE_SETUP_WELCOME_PATH = '/app/welcome'
+const TAB_ROOTS = new Set(['/app', '/app/story', '/app/journal', '/app/habits'])
+
+/** Where a just-verified signup lands: the first run, unless the target carries an explicit intent (a query,
+ * a hash or a non-tab page such as settings). The welcome page itself sends ineligible accounts to Today,
+ * so a new account skips the blocking eligibility request on its way in. */
+export const signupLandingTarget = (target: string) => TAB_ROOTS.has(target) ? LIFE_SETUP_WELCOME_PATH : target
 const SETTLED_PREFIX = 'all-my-days:life-setup-first-run:v1:'
 
 export function firstRunLifeSetupSettled(userId: string) {
