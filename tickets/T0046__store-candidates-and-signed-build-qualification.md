@@ -10,7 +10,7 @@ _As of 2026-10-21._
 - **Needs first:** T0039 (done 2026-10-16: internal TestFlight, Mac build host), KIM K20/K21 (D-U-N-S: Apple organisation membership, Play account), T0035 A1–A4 (production environment and the production FCM secret), T0034's sandbox policy, T0040 (privacy URL, deletion URL).
 - **Scope notes:** includes T0036 and T0043 A12 device checks on signed builds; T0033 is not in v1. Store screenshots and text are T0044.
 - **Since:** production is brought up (T0035: Supabase, Google/Apple callbacks, FCM secret, Sentry); production native builds read `wrangler.jsonc`, so they are qualifiable once production serves the new release. Signed builds must include Capacitor ≥8.4.3 (critical advisory, T0047).
-- **TestFlight on preview (2026-10-21):** Apple sign-in saves its credential; preference saves and photo upload work; the post-#71 build sends no Sentry sessions. Sign-out's push-token and media revokes got 401: the global Supabase sign-out raced them (preview's HS256 tokens are checked with Supabase). Sign-out now awaits them first; re-check on the next build.
+- **TestFlight on preview (2026-10-21):** Apple sign-in saves its credential; preference saves and photo upload work; the post-#71 build sends no Sentry sessions. Sign-out's push-token and media revokes got 401 on two builds: even the local Supabase sign-out ends the session server-side (preview's HS256 tokens are checked with Supabase). Sign-out now awaits them before any sign-out call; re-check on the next build.
 - **Remaining:** everything below. Store submission happens only on an explicit instruction, in T0045.
 
 ## Acceptance criteria
