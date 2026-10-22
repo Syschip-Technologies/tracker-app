@@ -69,7 +69,7 @@ const {
   setStoryBirthDate,
   refresh: refreshPreferences,
   persistNow,
-  loading: prefsLoading
+  initialLoading: prefsLoading
 } = useUserPreferences();
 const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
