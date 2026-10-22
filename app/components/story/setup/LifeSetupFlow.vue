@@ -122,6 +122,7 @@ const emit = defineEmits<{
   'replace-source': [items: StoryIngestionItem[], take: LifeSetupRecordingTake | null];
   'add-item': [kind: 'memory' | 'phase'];
   'check-status': [];
+  'cancel-processing': [];
   upgrade: [selectedCount: number, items: StoryIngestionItem[]];
   skip: [];
 }>();
@@ -783,7 +784,10 @@ watch(sourceKind, async (kind) => {
           <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
           <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">Analyzing key moments and timeframes…</p>
         </div>
-        <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>
+        <div class="flex flex-wrap justify-center gap-2">
+          <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>
+          <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="emit('cancel-processing')">Cancel and go back</AppButton>
+        </div>
       </div>
 
       <div v-else-if="step === 'share'" class="mx-auto flex w-full max-w-xl flex-col gap-0">

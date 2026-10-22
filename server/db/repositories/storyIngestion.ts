@@ -286,6 +286,24 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
     await expireStoryIngestionDrafts(clock, userId);
     throw createError({ statusCode: 410, statusMessage: 'Life Setup draft expired' });
   }
+  if (patch.action === 'cancelProcessing') {
+    // Back to capturing with the source kept. The running attempt then no longer owns the lease, so its late result
+    // or error is dropped (finishStoryIngestionAttempt). A draft that already finished is returned as it is.
+    if (row.state === 'processing' && row.processingAttemptId) {
+      const cancelled = await getDb().update(storyIngestionDrafts).set({
+        state: 'capturing', processingAttemptId: null, processingDigest: null, processingLeaseExpiresAt: null,
+        errorCode: null, revision: row.revision + 1, updatedAt: now
+      }).where(and(
+        eq(storyIngestionDrafts.id, draftId), eq(storyIngestionDrafts.userId, userId),
+        eq(storyIngestionDrafts.state, 'processing'), eq(storyIngestionDrafts.revision, row.revision)
+      )).returning({ id: storyIngestionDrafts.id }).get();
+      if (cancelled) {
+        await getDb().update(storyIngestionAttempts).set({ outcomeCode: 'cancelled', completedAt: now })
+          .where(and(eq(storyIngestionAttempts.attemptId, row.processingAttemptId), sql`${storyIngestionAttempts.completedAt} IS NULL`)).run();
+      }
+    }
+    return await getStoryIngestionDraft(userId, draftId, clock);
+  }
   if (patch.action === 'addItem' && row.state === 'review') {
     const current = mapDraftRow(row);
     const replayedItem = current.items.find((item) => item.creationOperationId === patch.operationId);
