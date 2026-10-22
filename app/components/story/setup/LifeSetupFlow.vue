@@ -1145,11 +1145,13 @@ watch(sourceKind, async (kind) => {
       </div>
     </main>
 
+    <!-- First run is the welcome page inside the app shell, which already clears the home indicator. -->
     <footer
-      class="flex flex-col gap-2"
-      :class="props.mobile
-        ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
-        : 'border-t border-default bg-default px-5 py-4'"
+      class="flex flex-col"
+      :class="!props.mobile
+        ? 'gap-2 border-t border-default bg-default px-5 py-4'
+        : ['mobile-surface-footer gap-3 bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3',
+           props.firstRun ? 'pb-4' : 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]']"
     >
       <div class="flex min-h-11 w-full items-center justify-between gap-3" :class="props.fullPage && !props.mobile ? 'mx-auto max-w-2xl' : ''">
         <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">{{ props.firstRun ? 'Skip for now' : 'Cancel' }}</AppButton>
