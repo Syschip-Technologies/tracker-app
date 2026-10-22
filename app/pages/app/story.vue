@@ -1206,6 +1206,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           @replace-source="handleLifeSetupReplaceSource"
           @add-item="lifeSetup.addItem"
           @check-status="lifeSetup.checkStatus"
+          @cancel-processing="lifeSetup.cancelProcessing"
           @upgrade="handleGuidedUpgrade"
         />
       </MobileFullscreenSurface>
@@ -1438,6 +1439,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             @replace-source="handleLifeSetupReplaceSource"
             @add-item="lifeSetup.addItem"
             @check-status="lifeSetup.checkStatus"
+            @cancel-processing="lifeSetup.cancelProcessing"
             @upgrade="handleGuidedUpgrade"
           />
         </template>

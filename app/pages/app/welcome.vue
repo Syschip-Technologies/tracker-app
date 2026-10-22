@@ -309,6 +309,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
         @replace-source="session.replaceSource"
         @add-item="lifeSetup.addItem"
         @check-status="lifeSetup.checkStatus"
+        @cancel-processing="lifeSetup.cancelProcessing"
         @upgrade="session.upgrade"
       />
     </div>
@@ -352,6 +353,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
       @replace-source="session.replaceSource"
       @add-item="lifeSetup.addItem"
       @check-status="lifeSetup.checkStatus"
+      @cancel-processing="lifeSetup.cancelProcessing"
       @upgrade="session.upgrade"
     />
   </div>

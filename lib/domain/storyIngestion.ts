@@ -126,7 +126,9 @@ export const storyIngestionPatchSchema = z.discriminatedUnion('action', [
     expectedRevision: z.number().int().min(1),
     operationId: z.string().uuid(),
     kind: storyIngestionItemKindSchema.optional()
-  })
+  }),
+  // Whatever attempt is processing; no revision, since the claim moved it while the request was in flight.
+  z.object({ action: z.literal('cancelProcessing') })
 ]);
 
 export const storyIngestionCommitSchema = z.object({
