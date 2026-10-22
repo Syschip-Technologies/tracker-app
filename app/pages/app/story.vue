@@ -203,7 +203,6 @@ const {
   lifeSetup,
   flowRef: lifeSetupFlowRef,
   storyQuota: lifeSetupStoryQuota,
-  freeStoryLimit: lifeSetupFreeStoryLimit,
   annualPrice: lifeSetupAnnualPrice,
   purchasePending: lifeSetupPurchasePending,
   billingCommitProblem: lifeSetupBillingCommitProblem,
@@ -1193,7 +1192,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           :story-usage="lifeSetupStoryQuota.used"
           :story-limit="lifeSetupStoryQuota.limit"
           :plan-dialog-active="billingPaywall.isPresenting()"
-          :free-story-limit="lifeSetupFreeStoryLimit"
           :annual-price="lifeSetupAnnualPrice"
           :purchase-pending="lifeSetupPurchasePending"
           mobile
@@ -1427,8 +1425,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             :story-usage="lifeSetupStoryQuota.used"
             :story-limit="lifeSetupStoryQuota.limit"
             :plan-dialog-active="billingPaywall.isPresenting()"
-            :free-story-limit="lifeSetupFreeStoryLimit"
-            :annual-price="lifeSetupAnnualPrice"
+              :annual-price="lifeSetupAnnualPrice"
             :purchase-pending="lifeSetupPurchasePending"
               @close="lifeSetup.closeFlow"
               @save-capture="lifeSetup.saveCapture"
