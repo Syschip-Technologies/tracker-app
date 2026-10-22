@@ -11,7 +11,7 @@ _As of 2026-10-21._
 - **Scope notes:** includes T0036 and T0043 A12 device checks on signed builds; T0033 is not in v1. Store screenshots and text are T0044.
 - **Since:** production is brought up (T0035: Supabase, Google/Apple callbacks, FCM secret, Sentry); production native builds read `wrangler.jsonc`, so they are qualifiable once production serves the new release. Signed builds must include Capacitor ≥8.4.3 (critical advisory, T0047).
 - **TestFlight on preview (2026-10-21):** Apple sign-in, preference saves and photo upload work; no Sentry sessions after #71. Sign-out's push-token and media revokes got 401 on two builds: even the local Supabase sign-out ends the session server-side (preview's HS256 tokens are checked with Supabase). Sign-out now awaits them before any sign-out call; re-check on the next build.
-- **Remaining:** everything below. Store submission happens only on an explicit instruction, in T0045.
+- **Remaining:** everything below. Store submission only on explicit instruction (T0045).
 
 ## Acceptance criteria
 
