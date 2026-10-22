@@ -38,6 +38,8 @@ logs
 .env.*
 !.env.example
 .env.sentry-build-plugin
+.secrets.json
+.secrets.*.json
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
 ios/App/mobile.xcconfig
