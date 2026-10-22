@@ -1574,15 +1574,16 @@ test('first-run Life Setup is offered only to an untouched account with Life Set
   assert.equal(isFirstRunLifeSetupEligible({ ...fresh, hasActiveDraft: true }), false);
 });
 
-test('annual framing is worked out from offer amounts and hidden without both offers (T0049 A12)', () => {
+test('annual framing is worked out from offer amounts; the saving hides without a comparable monthly offer (T0049 A12)', () => {
   assert.deepEqual(annualPlanFraming({ amount: 49.99, currency: 'USD' }, { amount: 7.99, currency: 'USD' }, 'en-US'),
     { monthlyEquivalent: '$4.17', savingPercent: 48 });
   assert.deepEqual(annualPlanFraming({ amount: 1999, currency: 'INR' }, { amount: 299, currency: 'INR' }, 'en-IN'),
     { monthlyEquivalent: '₹167', savingPercent: 44 });
-  assert.equal(annualPlanFraming({ amount: 49.99, currency: 'USD' }, null), null);
+  assert.deepEqual(annualPlanFraming({ amount: 49.99, currency: 'USD' }, null, 'en-US'),
+    { monthlyEquivalent: '$4.17', savingPercent: null });
   assert.equal(annualPlanFraming(undefined, { amount: 7.99, currency: 'USD' }), null);
-  assert.equal(annualPlanFraming({ amount: 1999, currency: 'INR' }, { amount: 7.99, currency: 'USD' }), null);
-  assert.equal(annualPlanFraming({ amount: 120, currency: 'USD' }, { amount: 10, currency: 'USD' }), null);
+  assert.equal(annualPlanFraming({ amount: 1999, currency: 'INR' }, { amount: 7.99, currency: 'USD' }, 'en-IN')?.savingPercent, null);
+  assert.equal(annualPlanFraming({ amount: 120, currency: 'USD' }, { amount: 10, currency: 'USD' })?.savingPercent, null);
 });
 
 test('first-run and next-step markers are sticky and Story items are detected per account (T0049 A2, A9)', async () => {

@@ -2,6 +2,7 @@
   Invariants:
   Shown once per account after the first Life Setup save (T0049, choice A): one slim card above the timeline with
   "Add today's memory" and, where daily reminders exist (native push), "Turn on daily reminder", plus a close.
+  Emits shown on mount; the owner writes the once-per-account marker then.
   Same radial card family as StoryInitialSetup; never a modal or a multi-step sequence.
 -->
 <script setup lang="ts">
@@ -17,7 +18,11 @@ const emit = defineEmits<{
   'add-memory': []
   reminder: []
   dismiss: []
+  shown: []
 }>()
+
+// The once-per-account marker means "seen", so it is written when the card mounts, not when it is requested.
+onMounted(() => emit('shown'))
 </script>
 
 <template>

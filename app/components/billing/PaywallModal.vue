@@ -176,7 +176,7 @@ async function complete(action: () => Promise<unknown>) {
             </span>
             <span class="block text-base font-bold text-highlighted font-display break-words">{{ offer.price }} / {{ offer.cadence === 'annual' ? 'year' : 'month' }}</span>
             <span v-if="offer.cadence === 'annual' && annualFraming" class="block text-xs text-muted">
-              {{ annualFraming.monthlyEquivalent }} / month · save {{ annualFraming.savingPercent }}% vs monthly
+              {{ annualFraming.monthlyEquivalent }} / month<template v-if="annualFraming.savingPercent"> · save {{ annualFraming.savingPercent }}% vs monthly</template>
             </span>
             <span v-if="offer.trial" class="block text-xs text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
           </span>

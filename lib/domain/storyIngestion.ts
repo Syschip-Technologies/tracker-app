@@ -275,5 +275,7 @@ export function isFirstRunLifeSetupEligible(input: {
     && !input.hasStoryItems && !input.hasActiveDraft;
 }
 
-export const storyFirstRunSchema = z.object({ eligible: z.boolean() });
+/** `settled`: the answer will not change for this account (Life Setup was available), so a device may
+ * stop asking. A temporarily unavailable Life Setup is not settled. */
+export const storyFirstRunSchema = z.object({ eligible: z.boolean(), settled: z.boolean() });
 export type StoryFirstRun = z.infer<typeof storyFirstRunSchema>;
