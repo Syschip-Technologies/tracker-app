@@ -10,19 +10,18 @@ export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   disableCache(event);
   const available = getStoryIngestionConfig(event).enabled;
-  if (!available) return storyFirstRunSchema.parse({ eligible: false });
+  if (!available) return storyFirstRunSchema.parse({ eligible: false, settled: false });
   const [{ prefs }, storyItems, activeDraft] = await Promise.all([
     fetchUserPreferences(userId),
     hasStoryItems(userId),
     getActiveStoryIngestionDraft(userId)
   ]);
-  return storyFirstRunSchema.parse({
-    eligible: isFirstRunLifeSetupEligible({
-      available,
-      firstRunOffered: prefs.lifeSetupFirstRunOffered,
-      lifeSetupDismissed: prefs.lifeSetupDismissed,
-      hasStoryItems: storyItems,
-      hasActiveDraft: !!activeDraft
-    })
+  const eligible = isFirstRunLifeSetupEligible({
+    available,
+    firstRunOffered: prefs.lifeSetupFirstRunOffered,
+    lifeSetupDismissed: prefs.lifeSetupDismissed,
+    hasStoryItems: storyItems,
+    hasActiveDraft: !!activeDraft
   });
+  return storyFirstRunSchema.parse({ eligible, settled: !eligible });
 });

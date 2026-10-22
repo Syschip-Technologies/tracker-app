@@ -91,8 +91,9 @@ const lifeSetupFreeStoryLimit = computed(() => (
     : null
 ));
 const lifeSetupAnnualPrice = computed(() => billing.offers.value.find((offer) => offer.cadence === 'annual')?.price ?? null);
-// After a purchase the commit waits for the refreshed plan instead of re-showing the offer.
-const lifeSetupPurchasePending = computed(() => billing.webReturnPending.value || billing.pendingPurchase.value);
+// While a web checkout return is confirming, the review waits instead of re-showing the offer; an
+// unconfirmed or cancelled return ends that wait and the offer comes back.
+const lifeSetupPurchasePending = computed(() => billing.webReturnPending.value);
 
 const {
   phases,
@@ -206,14 +207,13 @@ const lifeSetup = useStoryLifeSetup({
       description: refreshFailed ? 'Saved successfully. Refresh if the new items are not visible yet.' : undefined,
       color: 'success'
     });
-    if (!lifeSetupNextStepShown.value) {
-      nextStepVisible.value = true;
-      void markLifeSetupShown('lifeSetupNextStepShown');
-    }
+    if (!lifeSetupNextStepShown.value) nextStepVisible.value = true;
   }
 });
-// T0049: one dismissible next step after the first Life Setup save, once per account.
+// T0049: one dismissible next step after the first Life Setup save, once per account; the marker is
+// written when the card actually mounts (handleNextStepShown).
 const nextStepVisible = ref(false);
+const handleNextStepShown = () => { void markLifeSetupShown('lifeSetupNextStepShown'); };
 const lifeSetupBillingCommitProblem = computed(() => billingMutationProblem(lifeSetup.lastCommitError.value));
 const {
   data: hydratedLifeSetupCapabilities,
@@ -289,30 +289,52 @@ const handleLifeSetupProcess = async (take: Parameters<typeof lifeSetup.processS
   }
 };
 const handleLifeSetupSaveReview = (items: StoryIngestionItem[]) => lifeSetup.scheduleReviewSave(items);
+// The commit closes the flow before its receipt is reconciled, so first-run routing reads this flag.
+let lifeSetupCommitInFlight = false;
 const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => {
-  const receipt = await lifeSetup.commit(items);
+  lifeSetupCommitInFlight = true;
+  let receipt: Awaited<ReturnType<typeof lifeSetup.commit>>;
+  try {
+    receipt = await lifeSetup.commit(items);
+  } finally {
+    lifeSetupCommitInFlight = false;
+  }
   if (receipt) {
     void billing.fetchStatus().catch(() => undefined);
     return;
   }
-  if (lifeSetup.lastCommitError.value) {
-    const problem = billingPaywall.handleMutationError(lifeSetup.lastCommitError.value, {
-      action: 'guided_story', requestedDelta: items.filter(item => item.included).length,
-      onUnlocked: () => handleLifeSetupCommit(items)
-    });
-    if (problem) void billing.fetchStatus(true).catch(() => undefined);
-    // A plan-limit rejection re-shows the reveal offer (from the refreshed usage), not an error.
-    if (problem?.resource === 'story_items') lifeSetup.clearCommitError();
+  const commitError = lifeSetup.lastCommitError.value;
+  if (!commitError) return;
+  const quota = billingMutationProblem(commitError);
+  if (quota?.code === 'quota_exceeded' && quota.resource === 'story_items') {
+    // A plan-limit rejection refreshes usage and re-shows the reveal offer inline, not an error or a dialog.
+    await billing.fetchStatus(true).catch(() => undefined);
+    lifeSetup.clearCommitError();
+    return;
   }
+  const problem = billingPaywall.handleMutationError(commitError, {
+    action: 'guided_story', requestedDelta: items.filter(item => item.included).length,
+    onUnlocked: () => handleLifeSetupCommit(items)
+  });
+  if (problem) void billing.fetchStatus(true).catch(() => undefined);
 };
-const handleGuidedUpgrade = (selectedCount: number) => {
+const handleGuidedUpgrade = async (selectedCount: number, items: StoryIngestionItem[]) => {
   const request = {
     resource: 'story_items', action: 'guided_story', requestedDelta: Math.max(1, selectedCount)
   } as const;
-  // A web checkout leaves the page; its return reopens this same review (layouts/default.vue).
   const draftId = lifeSetup.draft.value?.id;
-  if (draftId) rememberLifeSetupCheckoutReturn(draftId);
-  if (!billingPaywall.showKnownLimit(request)) void billingPaywall.admit(request);
+  const userId = currentStoryUserId();
+  if (!draftId || !userId) return;
+  // A web checkout leaves the page and its return reopens this review from the server, so the
+  // selection must be saved first; a failed save keeps the review and its error open instead.
+  try {
+    await lifeSetup.flushReview(items);
+  } catch {
+    return;
+  }
+  if (!lifeSetup.open.value || lifeSetup.draft.value?.id !== draftId) return;
+  rememberLifeSetupCheckoutReturn(userId, draftId);
+  if (!billingPaywall.showLimitDetails(request)) void billingPaywall.admit(request);
 };
 // The Pro screen closing without leaving for checkout forgets the remembered review.
 watch(() => billingPaywall.isPresenting(), (presenting, wasPresenting) => {
@@ -402,7 +424,9 @@ watch(setupEntryReady, async (ready) => {
   const setup = firstQueryValue(route.query.setup);
   if (setup === 'resume') {
     await clearSetupQuery();
-    if (canResumeLifeSetup.value && !lifeSetup.open.value) await openLifeSetup();
+    const intended = readLifeSetupCheckoutReturn();
+    if (intended && intended.userId === currentStoryUserId() && canResumeLifeSetup.value
+      && lifeSetup.capabilities.value?.activeDraft?.id === intended.draftId && !lifeSetup.open.value) await openLifeSetup();
     return;
   }
   if (setup !== 'first-run' || !lifeSetupFirstRun.value) return;
@@ -421,7 +445,7 @@ watch(setupEntryReady, async (ready) => {
 // Skip, save-for-later or discard during the first run land on Today; saving stays on Story.
 watch(() => lifeSetup.open.value, async (open, wasOpen) => {
   if (open || !wasOpen || !lifeSetupFirstRun.value) return;
-  if (lifeSetup.draft.value?.state === 'committed') {
+  if (lifeSetupCommitInFlight || lifeSetup.draft.value?.state === 'committed') {
     lifeSetupFirstRun.value = false;
     return;
   }
@@ -1271,6 +1295,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             @add-memory="startNextStepMemory"
             @reminder="openNextStepReminder"
             @dismiss="nextStepVisible = false"
+              @shown="handleNextStepShown"
           />
         </template>
       </MobileStoryView>
@@ -1407,6 +1432,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
               @add-memory="startNextStepMemory"
               @reminder="openNextStepReminder"
               @dismiss="nextStepVisible = false"
+              @shown="handleNextStepShown"
             />
           </div>
           <StoryCanvas

@@ -5,7 +5,7 @@
   Proposal pills: Kind, optional Category, Date last (respects precision, two-digit apostrophe year). Saved edits replace the local review item immediately.
   Web edits a proposal in a compact modal; mobile uses MobileStoryEditor in draft mode on a raised surface, whose native Back (with discard protection) runs before this flow's handler; never autosave an unfinished item on exit.
   Third-party AI disclosure (Apple 5.1.2(i)): iOS shows one caption under Create draft (showAiNotice); no provider naming in app UI and no separate permission step (owner, 2026-10-17).
-  T0049: Share asks for "a few moments that shaped you"; Free users see the combined Story limit (freeStoryLimit) before sharing. Over the remaining Free capacity, Review offers two equal choices, never a warning: choose up to N to save free (the normal selection) or save all with Pro at the annual price (emits upgrade). While a purchase confirms, the offer gives way to a pending note. First run swaps Cancel for Skip, which emits skip only when nothing was shared yet.
+  T0049: Share asks for "a few moments that shaped you"; Free users see the combined Story limit (freeStoryLimit) before sharing. Over the remaining Free capacity, Review offers two equal choices, never a warning: choose up to N to save free (the normal selection) or save all with Pro at the annual price (emits upgrade). While a purchase confirms, the offer gives way to a pending note. First run labels Cancel "Skip for now"; any close with nothing shared emits skip (the draft is removed), otherwise the normal leave choice applies.
 -->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons';
@@ -121,7 +121,7 @@ const emit = defineEmits<{
   'replace-source': [items: StoryIngestionItem[], take: LifeSetupRecordingTake | null];
   'add-item': [kind: 'memory' | 'phase'];
   'check-status': [];
-  upgrade: [selectedCount: number];
+  upgrade: [selectedCount: number, items: StoryIngestionItem[]];
   skip: [];
 }>();
 
@@ -589,16 +589,9 @@ async function closeRequested() {
   if (activeStep.value === 'review' || reviewedSource.value) { exitChoiceOpen.value = true; return; }
   if (recorder.take.value) { exitChoiceOpen.value = true; return; }
   if (typedText.value.trim()) { exitChoiceOpen.value = true; return; }
+  // First run (Skip, close or Back): nothing was shared, so the untouched draft is removed rather than kept.
+  if (props.firstRun) { emit('skip'); return; }
   emit('save-later', null);
-}
-
-// First-run Skip: an untouched draft is removed; anything shared goes through the normal leave choice.
-async function skipRequested() {
-  if (props.committing || props.planDialogActive) return;
-  const shared = activeStep.value === 'review' || !!reviewedSource.value || !!recorder.take.value || !!typedText.value.trim()
-    || recorder.status.value === 'recording' || recorder.status.value === 'paused';
-  if (shared) { await closeRequested(); return; }
-  emit('skip');
 }
 
 async function mobileBackRequested() {
@@ -942,7 +935,7 @@ watch(sourceKind, async (kind) => {
             <AppButton tone="secondary" class="justify-center text-sm" @click="choosingFree = true">
               Choose up to {{ remainingCapacity }} to save free
             </AppButton>
-            <AppButton tone="secondary" class="justify-center text-sm" @click="emit('upgrade', selectedCount)">
+            <AppButton tone="secondary" class="justify-center text-sm" @click="emit('upgrade', selectedCount, clonePlainData(items))">
               {{ saveAllLabel }}
             </AppButton>
           </div>
@@ -956,7 +949,7 @@ watch(sourceKind, async (kind) => {
           <p class="text-sm text-muted">
             Choose up to {{ remainingCapacity }} to save free · deselect {{ quotaOverage }} more.
           </p>
-          <UButton size="sm" color="primary" variant="link" class="px-0" @click="emit('upgrade', selectedCount)">
+          <UButton size="sm" color="primary" variant="link" class="px-0" @click="emit('upgrade', selectedCount, clonePlainData(items))">
             {{ saveAllLabel }}
           </UButton>
         </div>
@@ -984,7 +977,7 @@ watch(sourceKind, async (kind) => {
             color="neutral"
             variant="outline"
             class="shrink-0 self-start sm:self-center font-medium"
-            @click="emit('upgrade', selectedCount)"
+            @click="emit('upgrade', selectedCount, clonePlainData(items))"
           >
             View options
           </UButton>
@@ -1156,8 +1149,7 @@ watch(sourceKind, async (kind) => {
         : 'border-t border-default bg-default px-5 py-4'"
     >
       <div class="flex min-h-11 w-full items-center justify-between gap-3">
-        <AppButton v-if="props.firstRun" tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="skipRequested">Skip for now</AppButton>
-        <AppButton v-else tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
+        <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">{{ props.firstRun ? 'Skip for now' : 'Cancel' }}</AppButton>
         <AppButton
           v-if="step === 'share' && props.draft.state !== 'processing'"
           tone="primary"

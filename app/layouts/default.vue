@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 import type { AccountDataView } from '~/composables/useAccountDataModal';
-import { readLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
+import { peekLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
 
 const isOptionsModalOpen = ref(false);
 
@@ -89,7 +89,9 @@ onMounted(() => {
   if (route.query.checkout === 'return' && !useMobileShell.value) {
     // Back from Cashfree's hosted checkout: reopen the Life Setup review that started it (T0049), or
     // show Settings → Plan, while the server confirms payment.
-    if (readLifeSetupCheckoutReturn()) {
+    const lifeSetupReturn = peekLifeSetupCheckoutReturn();
+    const user = useSupabaseUser().value as { id?: string; sub?: string } | null;
+    if (lifeSetupReturn && lifeSetupReturn.userId === (user?.id || user?.sub)) {
       void router.replace({ path: '/app/story', query: { setup: 'resume' } });
     } else {
       void router.replace({ query: { ...route.query, checkout: undefined } });
