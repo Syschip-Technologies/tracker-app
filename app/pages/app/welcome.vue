@@ -192,7 +192,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
         <Logo cut="small" class="h-6" />
         <BrandWordmark class="h-3.5 text-highlighted" />
       </div>
-      <UButton color="neutral" variant="ghost" class="min-h-11 font-semibold text-muted hover:!bg-muted/20 hover:!text-default active:!bg-[color:var(--mobile-press-bg)]" :disabled="starting" @click="leave">
+      <UButton color="neutral" variant="ghost" class="min-h-11 shrink-0 whitespace-nowrap font-semibold text-muted hover:!bg-muted/20 hover:!text-default active:!bg-[color:var(--mobile-press-bg)]" :disabled="starting" @click="leave">
         Skip for now
       </UButton>
     </header>
@@ -226,7 +226,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
         <Logo cut="small" class="h-7" />
         <BrandWordmark class="h-4 text-highlighted" />
       </div>
-      <UButton color="neutral" variant="ghost" class="text-muted" :disabled="starting" @click="leave">Skip for now</UButton>
+      <UButton color="neutral" variant="ghost" class="shrink-0 whitespace-nowrap text-muted" :disabled="starting" @click="leave">Skip for now</UButton>
     </header>
     <main class="relative flex flex-1 flex-col items-center justify-center px-6 pb-16 pt-4">
       <div class="w-full max-w-3xl text-center">
