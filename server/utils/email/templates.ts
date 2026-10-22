@@ -174,6 +174,19 @@ export const authTemplates = {
   })
 } as const;
 
+const PROVIDER_NAMES: Record<string, string> = { google: 'Google', apple: 'Apple' };
+
+/** How the existing account signs in: email and password, Google/Apple, or both. */
+function existingAccountSignIn(providers: unknown) {
+  const list = Array.isArray(providers) ? providers.map(String) : [];
+  const social = list.map(provider => PROVIDER_NAMES[provider]).filter((name): name is string => !!name);
+  const password = list.includes('email') || !social.length;
+  const socialText = social.map(name => `“Continue with ${name}”`).join(' or ');
+  if (!social.length) return 'Sign in with this email and your password. If you’ve forgotten it, choose “Forgot password?” on the sign-in screen.';
+  if (!password) return `Sign in with ${socialText}.`;
+  return `Sign in with this email and your password, or with ${socialText}.`;
+}
+
 const money = (data: Record<string, unknown>) => new Intl.NumberFormat('en-US', {
   style: 'currency', currency: String(data.currency || 'USD'), minimumFractionDigits: data.currency === 'INR' ? 0 : 2
 }).format(Number(data.amountMinor || 0) / 100);
@@ -184,6 +197,19 @@ const MANAGE = 'You can stop renewal anytime in Settings → Plan.';
 /** Queued (outbox) templates, keyed by the name producers store. Billing notices are low-noise:
  * monthly renewals send nothing (receipts live in billing history). */
 export const queuedTemplates: Record<string, (data: Record<string, unknown>) => RenderedEmail> = {
+  // Sent when someone signs up with an address that already has a confirmed account (existingAccountNotice.ts).
+  'account.signup_existing': data => ({
+    subject: `You already have an ${APP_NAME} account`,
+    ...authLayout({
+      heading: 'You already have an account',
+      paragraphs: [
+        `Someone tried to sign up for ${APP_NAME} with this email address, which already has an account. Nothing new was created and your account is unchanged.`,
+        existingAccountSignIn(data.providers)
+      ],
+      action: { label: 'Sign in', url: `${webOrigin()}/login` },
+      footnote: 'If this wasn’t you, you can ignore this email.'
+    })
+  }),
   'billing.receipt': data => ({
     subject: data.first ? `Welcome to ${APP_NAME} Pro` : `Your ${APP_NAME} Pro renewal`,
     ...billingLayout({
