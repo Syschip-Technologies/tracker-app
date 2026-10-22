@@ -1,7 +1,8 @@
 import { storyFirstRunSchema } from '~~/lib/domain/storyIngestion'
 import { LIFE_SETUP_WELCOME_PATH, firstRunLifeSetupSettled, settleFirstRunLifeSetup, useFirstRunLifeSetupAttempted } from '~/utils/firstRunLifeSetup'
 
-const ELIGIBILITY_TIMEOUT_MS = 2500
+// Bounded so an unreachable server never strands app entry; generous enough for a cold mobile connection.
+const ELIGIBILITY_TIMEOUT_MS = 6000
 
 // T0049: the first client entry of a session into a tab root (Today, Journal, Habits, Story) with no query
 // asks once whether this account gets the one-time /app/welcome first run. Any tab root, not only /app:
