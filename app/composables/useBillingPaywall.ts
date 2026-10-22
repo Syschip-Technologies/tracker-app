@@ -34,6 +34,8 @@ type LimitRuntime = {
   onUnlocked?: LimitRequest['onUnlocked'];
   request?: LimitRequest;
   routePath?: string;
+  /** Pro details opened straight from an offer that already explained the limit: Back closes. */
+  directDetails?: boolean;
   handoff?: {
     from: 'limit' | 'details';
     to: 'limit' | 'details' | 'unavailable' | 'free' | 'retry' | 'unlocked';
@@ -84,6 +86,7 @@ export function useBillingPaywall() {
     runtime.onUnlocked = undefined;
     runtime.request = undefined;
     runtime.routePath = undefined;
+    runtime.directDetails = undefined;
   }
 
   if (import.meta.client && !runtime.watching) {
@@ -150,6 +153,16 @@ export function useBillingPaywall() {
     const { used, limit } = usageFor(status.value, request.resource);
     if (used + (request.requestedDelta ?? 1) <= limit) return false;
     present(request, status.value);
+    return true;
+  }
+
+  /** An inline offer that already showed the limit (Life Setup's reveal, T0049) opens Pro details
+   * directly, keeping the limit context for the upgrade continuation. */
+  function showLimitDetails(request: LimitRequest): boolean {
+    if (isPresenting() || !currentUserId() || !status.value) return false;
+    present(request, status.value, undefined, false);
+    runtime.directDetails = true;
+    stage.value = 'details';
     return true;
   }
 
@@ -229,7 +242,7 @@ export function useBillingPaywall() {
   }
   function returnToLimit() {
     if (stage.value !== 'details') return;
-    if (!context.value) { dismiss(); return; }
+    if (!context.value || runtime.directDetails) { dismiss(); return; }
     runtime.handoff = { from: 'details', to: 'limit', ownerId: currentUserId(), routePath: route.path };
     stage.value = null;
   }
@@ -279,6 +292,6 @@ export function useBillingPaywall() {
     runtime.handoff = { from: 'details', to: 'unlocked', ownerId: owner, routePath, action: continuation };
   }
 
-  return { open, reason, stage, context, admit, showKnownLimit, isPresenting, handleMutationError, showDetails, showPlanDetails, returnToLimit,
+  return { open, reason, stage, context, admit, showKnownLimit, showLimitDetails, isPresenting, handleMutationError, showDetails, showPlanDetails, returnToLimit,
     useFreeOption, afterLeave, completeUpgrade, dismiss, retry };
 }

@@ -188,6 +188,9 @@ async function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryP
   editorOpen.value = true
 }
 
+// Story's post-setup next step (T0049) opens the same composer as the Add sheet.
+defineExpose({ openEditor: (kind: MobileStoryEditorKind, item: null = null, date = today.value) => openEditor(kind, item, date) })
+
 function resetStoryDevelopment() {
   addSheetOpen.value = false
   emit('resetStoryDevelopment')
@@ -445,6 +448,9 @@ onBeforeUnmount(() => {
 
     <template v-else>
       <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && headerProgress != null ? 'pt-3' : ''">
+        <div v-if="$slots.top" class="px-[var(--mobile-page-x)] pt-3">
+          <slot name="top" />
+        </div>
         <div v-if="showLifeSetupInvitation" class="px-[var(--mobile-page-x)] pt-3">
           <StoryInitialSetup
             :life-setup-available="invitationLifeSetupAvailable"
