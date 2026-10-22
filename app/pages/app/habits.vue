@@ -31,7 +31,7 @@ import {
   type HabitResolutionOutcome
 } from '~/types/habitMotion';
 
-definePageMeta({ appView: 'habits' });
+definePageMeta({ appView: 'habits', middleware: ['first-run'] });
 
 const HabitChartModal = defineAsyncComponent(() => import('~/components/habits/HabitChartModal.vue'));
 const HabitDayModal = defineAsyncComponent(() => import('~/components/habits/HabitDayModal.vue'));

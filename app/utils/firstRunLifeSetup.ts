@@ -16,7 +16,8 @@ export function settleFirstRunLifeSetup(userId: string) {
   } catch { /* the server marker still prevents a second offer */ }
 }
 
-/** Set for the session after one first-run redirect, so leaving /app/welcome cannot loop back to it. */
+/** Set for the session once the first-run question is answered (or /app/welcome was entered), so tab
+ * changes do not ask again and leaving /app/welcome cannot loop back to it. */
 export const useFirstRunLifeSetupAttempted = () => useState<string | null>('life-setup-first-run-attempted', () => null)
 
 /** Account whose /app/welcome save just reconciled; Story consumes it once to show the next-step card. */
