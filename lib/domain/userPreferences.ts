@@ -224,6 +224,9 @@ const userPreferencesShape = z.object({
   dailyReminderTime: dailyReminderTimeSchema,
   examplesDismissed: exampleDismissalsSchema,
   lifeSetupDismissed: z.boolean().default(false),
+  // Set when the one-time first-run Life Setup step or the post-setup next-step card is actually shown (T0049).
+  lifeSetupFirstRunOffered: z.boolean().default(false),
+  lifeSetupNextStepShown: z.boolean().default(false),
   examplesFirstLoadedDate: dateKeySchema.nullable().default(null)
 });
 

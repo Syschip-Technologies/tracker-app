@@ -249,6 +249,16 @@ async function nextSortOrderForPhase(userId: string, phaseId: string) {
   return (row?.maxOrder ?? -1) + 1;
 }
 
+/** Whether the account has any saved Story memory or phase (examples are never stored). */
+export async function hasStoryItems(userId: string): Promise<boolean> {
+  const db = getDb();
+  const [event, phase] = await Promise.all([
+    db.select({ id: storyEvents.id }).from(storyEvents).where(eq(storyEvents.userId, userId)).limit(1).get(),
+    db.select({ id: storyPhases.id }).from(storyPhases).where(eq(storyPhases.userId, userId)).limit(1).get()
+  ]);
+  return Boolean(event || phase);
+}
+
 export async function getStoryMediaTargetTitle(userId: string, kind: 'memory' | 'phase', id: string) {
   const table = kind === 'phase' ? storyPhases : storyEvents;
   const row = await getDb().select({ title: table.title }).from(table)

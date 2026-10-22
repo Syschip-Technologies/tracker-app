@@ -12,6 +12,9 @@ import type { StoryEvent, StoryEventCreateInput, StoryEventMediaItem, StoryEvent
 import type { StoryIngestionItem } from '~~/lib/domain/storyIngestion';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
+import { PLAN_LIMITS } from '~~/lib/domain/billing';
+import { settleFirstRunLifeSetup, useFirstRunLifeSetupAttempted } from '~/utils/firstRunLifeSetup';
+import { readLifeSetupCheckoutReturn, rememberLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
 import { todayKey } from '~/utils/dates';
 import type { MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory';
 import type { MediaUploadProgress } from '~/types/mediaUpload';
@@ -60,8 +63,10 @@ const {
   weekStartsOn,
   examplesDismissed,
   lifeSetupDismissed,
+  lifeSetupNextStepShown,
   dismissExample,
   dismissLifeSetup,
+  markLifeSetupShown,
   setStoryBirthDate,
   refresh: refreshPreferences,
   persistNow,
@@ -79,6 +84,15 @@ const lifeSetupStoryQuota = computed(() => ({
     ? billing.status.value.usage.storyItems.limit
     : null
 }));
+// T0049: Free users see the combined Story limit before sharing; Pro users and unenforced plans do not.
+const lifeSetupFreeStoryLimit = computed(() => (
+  billing.status.value?.quotaEnforcementEnabled && billing.status.value.plan === 'free'
+    ? PLAN_LIMITS.free.maxStoryItems
+    : null
+));
+const lifeSetupAnnualPrice = computed(() => billing.offers.value.find((offer) => offer.cadence === 'annual')?.price ?? null);
+// After a purchase the commit waits for the refreshed plan instead of re-showing the offer.
+const lifeSetupPurchasePending = computed(() => billing.webReturnPending.value || billing.pendingPurchase.value);
 
 const {
   phases,
@@ -192,8 +206,14 @@ const lifeSetup = useStoryLifeSetup({
       description: refreshFailed ? 'Saved successfully. Refresh if the new items are not visible yet.' : undefined,
       color: 'success'
     });
+    if (!lifeSetupNextStepShown.value) {
+      nextStepVisible.value = true;
+      void markLifeSetupShown('lifeSetupNextStepShown');
+    }
   }
 });
+// T0049: one dismissible next step after the first Life Setup save, once per account.
+const nextStepVisible = ref(false);
 const lifeSetupBillingCommitProblem = computed(() => billingMutationProblem(lifeSetup.lastCommitError.value));
 const {
   data: hydratedLifeSetupCapabilities,
@@ -233,7 +253,7 @@ const { capture: captureAnalytics } = useAnalytics();
 const lifeSetupPlatform = computed(() => useMobileShell.value ? getCapacitorNativePlatform() : 'web');
 const trackedLifeSetupReviews = new Set<string>();
 const trackedLifeSetupStarts = new Set<string>();
-const openLifeSetup = async (): Promise<boolean> => {
+const openLifeSetup = async (surface: 'first_run' | 'story' = 'story'): Promise<boolean> => {
   if (!dataReady.value || hasSavedStoryItems.value) return false;
   const resume = canResumeLifeSetup.value;
   if (!(await lifeSetup.openFlow())) return false;
@@ -241,7 +261,7 @@ const openLifeSetup = async (): Promise<boolean> => {
   const draftId = lifeSetup.draft.value?.id;
   if (draftId && !trackedLifeSetupStarts.has(draftId)) {
     trackedLifeSetupStarts.add(draftId);
-    captureAnalytics('life_setup_started', { platform: lifeSetupPlatform.value, outcome_code: resume ? 'resumed' : 'new' });
+    captureAnalytics('life_setup_started', { platform: lifeSetupPlatform.value, outcome_code: resume ? 'resumed' : 'new', surface });
   }
   return true;
 };
@@ -281,14 +301,26 @@ const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => {
       onUnlocked: () => handleLifeSetupCommit(items)
     });
     if (problem) void billing.fetchStatus(true).catch(() => undefined);
+    // A plan-limit rejection re-shows the reveal offer (from the refreshed usage), not an error.
+    if (problem?.resource === 'story_items') lifeSetup.clearCommitError();
   }
 };
 const handleGuidedUpgrade = (selectedCount: number) => {
   const request = {
     resource: 'story_items', action: 'guided_story', requestedDelta: Math.max(1, selectedCount)
   } as const;
+  // A web checkout leaves the page; its return reopens this same review (layouts/default.vue).
+  const draftId = lifeSetup.draft.value?.id;
+  if (draftId) rememberLifeSetupCheckoutReturn(draftId);
   if (!billingPaywall.showKnownLimit(request)) void billingPaywall.admit(request);
 };
+// The Pro screen closing without leaving for checkout forgets the remembered review.
+watch(() => billingPaywall.isPresenting(), (presenting, wasPresenting) => {
+  if (wasPresenting && !presenting) readLifeSetupCheckoutReturn();
+});
+watch(() => billing.status.value?.quotaEnforcementEnabled && lifeSetup.open.value && lifeSetup.draft.value?.state === 'review', (reviewing) => {
+  if (reviewing && !billing.offers.value.length) void billing.loadOffers().catch(() => undefined);
+}, { immediate: true });
 watch([() => lifeSetupStoryQuota.value.used, () => lifeSetupStoryQuota.value.limit], ([used, limit], previous) => {
   if (used === previous?.[0] && limit === previous?.[1]) return;
   const problem = billingMutationProblem(lifeSetup.lastCommitError.value);
@@ -335,16 +367,83 @@ const requestLifeSetupBack = () => {
   void lifeSetupFlowRef.value?.requestBack();
 };
 let lifeSetupOfferedTracked = false;
+const lifeSetupFirstRun = ref(firstQueryValue(route.query.setup) === 'first-run');
 const lifeSetupOfferVisible = computed(() => (
   showLifeSetupInvitation.value
   && initialLifeSetupAvailable.value
 ));
 watch(lifeSetupOfferVisible, (offered) => {
-  if (offered && !lifeSetupOfferedTracked) {
+  if (offered && !lifeSetupOfferedTracked && !lifeSetupFirstRun.value) {
     lifeSetupOfferedTracked = true;
-    captureAnalytics('life_setup_offered', { platform: lifeSetupPlatform.value });
+    captureAnalytics('life_setup_offered', { platform: lifeSetupPlatform.value, surface: 'story' });
   }
 }, { immediate: true });
+
+// T0049 first run (`?setup=first-run`, from the Today middleware) and web checkout return
+// (`?setup=resume`): open the flow once Story, preferences and capabilities are known.
+const firstRunAttempted = useFirstRunLifeSetupAttempted();
+const currentStoryUserId = () => {
+  const current = useSupabaseUser().value as { id?: string; sub?: string } | null;
+  return current?.id || current?.sub || null;
+};
+const clearSetupQuery = async () => {
+  if (!route.query.setup) return;
+  const query = { ...route.query };
+  delete query.setup;
+  await router.replace({ query });
+};
+const leaveFirstRun = async () => {
+  lifeSetupFirstRun.value = false;
+  await router.replace('/app');
+};
+const setupEntryReady = computed(() => dataReady.value && !prefsLoading.value && !lifeSetupCapabilitiesPending.value);
+watch(setupEntryReady, async (ready) => {
+  if (!ready) return;
+  const setup = firstQueryValue(route.query.setup);
+  if (setup === 'resume') {
+    await clearSetupQuery();
+    if (canResumeLifeSetup.value && !lifeSetup.open.value) await openLifeSetup();
+    return;
+  }
+  if (setup !== 'first-run' || !lifeSetupFirstRun.value) return;
+  const userId = currentStoryUserId();
+  if (userId) firstRunAttempted.value = userId;
+  if (!initialLifeSetupAvailable.value || canResumeLifeSetup.value || !(await openLifeSetup('first_run'))) {
+    await leaveFirstRun();
+    return;
+  }
+  lifeSetupOfferedTracked = true;
+  captureAnalytics('life_setup_offered', { platform: lifeSetupPlatform.value, surface: 'first_run' });
+  void markLifeSetupShown('lifeSetupFirstRunOffered');
+  if (userId) settleFirstRunLifeSetup(userId);
+  await clearSetupQuery();
+}, { immediate: true });
+// Skip, save-for-later or discard during the first run land on Today; saving stays on Story.
+watch(() => lifeSetup.open.value, async (open, wasOpen) => {
+  if (open || !wasOpen || !lifeSetupFirstRun.value) return;
+  if (lifeSetup.draft.value?.state === 'committed') {
+    lifeSetupFirstRun.value = false;
+    return;
+  }
+  await leaveFirstRun();
+});
+const mobileStoryViewRef = ref<{ openEditor: (kind: 'memory' | 'phase', item?: null, date?: string) => Promise<void> } | null>(null);
+// Daily reminders are delivered as native push, so the reminder action is native-only.
+const nextStepReminderAvailable = isCapacitorNativeRuntime();
+const startNextStepMemory = async () => {
+  nextStepVisible.value = false;
+  if (useMobileShell.value) await mobileStoryViewRef.value?.openEditor('memory', null, todayKey());
+  else openCreateEvent(todayKey());
+};
+const openNextStepReminder = async () => {
+  nextStepVisible.value = false;
+  await navigateTo('/app/settings/notifications');
+};
+const skipFirstRunLifeSetup = async () => {
+  // Nothing was shared yet: remove the empty draft so Story offers a fresh start, not a resume.
+  await lifeSetup.discard();
+  if (lifeSetup.open.value) lifeSetup.closeFlow();
+};
 watch(() => lifeSetup.sourceKind.value, (sourceKind, previous) => {
   if (lifeSetup.open.value && sourceKind !== previous) captureAnalytics('life_setup_source_selected', { platform: lifeSetupPlatform.value, source_kind: sourceKind });
 });
@@ -1129,6 +1228,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
   <section class="min-w-0 overflow-x-clip">
     <ClientOnly v-if="useMobileShell">
       <MobileStoryView
+        ref="mobileStoryViewRef"
         :phases="storyCanvasPhases"
         :events="storyCanvasEvents"
         :categories="storyCategories"
@@ -1163,7 +1263,17 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         @reset-story-development="openDevelopmentReset"
         @clear-entry="clearMobileStoryQuery"
         @return-external="returnFromMobileStoryExternal"
-      />
+      >
+        <template v-if="nextStepVisible && !showLifeSetupInvitation" #top>
+          <StoryNextStepCard
+            mobile
+            :reminder-available="nextStepReminderAvailable"
+            @add-memory="startNextStepMemory"
+            @reminder="openNextStepReminder"
+            @dismiss="nextStepVisible = false"
+          />
+        </template>
+      </MobileStoryView>
 
       <MobileFullscreenSurface
         v-model:open="lifeSetup.open.value"
@@ -1208,8 +1318,13 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           :story-usage="lifeSetupStoryQuota.used"
           :story-limit="lifeSetupStoryQuota.limit"
           :plan-dialog-active="billingPaywall.isPresenting()"
+          :free-story-limit="lifeSetupFreeStoryLimit"
+          :annual-price="lifeSetupAnnualPrice"
+          :purchase-pending="lifeSetupPurchasePending"
+          :first-run="lifeSetupFirstRun"
           mobile
           @close="lifeSetup.closeFlow"
+          @skip="skipFirstRunLifeSetup"
           @save-capture="lifeSetup.saveCapture"
           @save-later="handleLifeSetupSaveLater"
           @process="handleLifeSetupProcess"
@@ -1286,6 +1401,14 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
               <div class="h-px w-full bg-[color:var(--story-right-panel-divider,var(--ui-border))]" />
             </div>
           </template>
+          <div v-if="nextStepVisible && !showLifeSetupInvitation" class="mx-auto mt-4 w-full max-w-lg px-4">
+            <StoryNextStepCard
+              :reminder-available="nextStepReminderAvailable"
+              @add-memory="startNextStepMemory"
+              @reminder="openNextStepReminder"
+              @dismiss="nextStepVisible = false"
+            />
+          </div>
           <StoryCanvas
             ref="storyCanvasRef"
             :birth-date="birthDateForCanvas"
@@ -1405,7 +1528,10 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         description="Share key moments and chapters to draft your story timeline."
         :close="false"
         :dismissible="false"
-        :ui="{ header: 'sr-only', content: 'app-modal-content max-h-[min(54rem,calc(100dvh-2.5rem))] w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-xl p-0 ring-0' }"
+        :fullscreen="lifeSetupFirstRun"
+        :ui="{ header: 'sr-only', content: lifeSetupFirstRun
+          ? 'app-modal-content overflow-hidden p-0 ring-0'
+          : 'app-modal-content max-h-[min(54rem,calc(100dvh-2.5rem))] w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-xl p-0 ring-0' }"
         @close:prevent="requestLifeSetupClose"
         @update:open="(val) => { if (!val) requestLifeSetupClose(); }"
       >
@@ -1430,7 +1556,12 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             :story-usage="lifeSetupStoryQuota.used"
             :story-limit="lifeSetupStoryQuota.limit"
             :plan-dialog-active="billingPaywall.isPresenting()"
+            :free-story-limit="lifeSetupFreeStoryLimit"
+            :annual-price="lifeSetupAnnualPrice"
+            :purchase-pending="lifeSetupPurchasePending"
+            :first-run="lifeSetupFirstRun"
             @close="lifeSetup.closeFlow"
+            @skip="skipFirstRunLifeSetup"
             @save-capture="lifeSetup.saveCapture"
             @save-later="handleLifeSetupSaveLater"
             @process="handleLifeSetupProcess"

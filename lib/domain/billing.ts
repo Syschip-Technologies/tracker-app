@@ -162,3 +162,24 @@ export function formatBytes(bytes: number, decimals = 1): string {
   const value = (bytes / Math.pow(k, i)).toFixed(decimals);
   return `${Number.parseFloat(value)} ${sizes[i]}`;
 }
+
+/** Annual-offer framing (T0049): the monthly equivalent and the saving against 12 monthly payments,
+ * worked out from the offers' numeric amounts (never hard-coded). Null when either offer is missing,
+ * the currencies differ, or the annual plan saves nothing. */
+export function annualPlanFraming(
+  annual: { amount: number; currency: string } | null | undefined,
+  monthly: { amount: number; currency: string } | null | undefined,
+  locale?: string
+) {
+  if (!annual || !monthly || annual.currency !== monthly.currency) return null;
+  if (!(annual.amount > 0) || !(monthly.amount > 0)) return null;
+  const savingPercent = Math.round((1 - annual.amount / (monthly.amount * 12)) * 100);
+  if (savingPercent <= 0) return null;
+  const perMonth = annual.amount / 12;
+  // Large-unit currencies (₹166.58) read better whole; cents stay for $4.17.
+  const digits = perMonth >= 100 ? 0 : 2;
+  const monthlyEquivalent = new Intl.NumberFormat(locale, {
+    style: 'currency', currency: annual.currency, minimumFractionDigits: digits, maximumFractionDigits: digits
+  }).format(perMonth);
+  return { monthlyEquivalent, savingPercent };
+}

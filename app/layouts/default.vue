@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 import type { AccountDataView } from '~/composables/useAccountDataModal';
+import { readLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
 
 const isOptionsModalOpen = ref(false);
 
@@ -86,10 +87,15 @@ onMounted(() => {
   if (!import.meta.client) return;
   window.addEventListener('open-options-modal', onOpenOptionsModal);
   if (route.query.checkout === 'return' && !useMobileShell.value) {
-    // Back from Cashfree's hosted checkout: show Settings → Plan while the server confirms payment.
-    void router.replace({ query: { ...route.query, checkout: undefined } });
-    settingsSectionCookie.value = 'billing';
-    onOpenOptionsModal();
+    // Back from Cashfree's hosted checkout: reopen the Life Setup review that started it (T0049), or
+    // show Settings → Plan, while the server confirms payment.
+    if (readLifeSetupCheckoutReturn()) {
+      void router.replace({ path: '/app/story', query: { setup: 'resume' } });
+    } else {
+      void router.replace({ query: { ...route.query, checkout: undefined } });
+      settingsSectionCookie.value = 'billing';
+      onOpenOptionsModal();
+    }
     void billing.confirmWebReturn();
   }
   window.addEventListener('habits:add-habit', onHabitsAddHabit);
