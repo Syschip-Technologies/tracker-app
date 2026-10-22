@@ -121,7 +121,6 @@ const emit = defineEmits<{
   reload: [];
   'replace-source': [items: StoryIngestionItem[], take: LifeSetupRecordingTake | null];
   'add-item': [kind: 'memory' | 'phase'];
-  'check-status': [];
   'cancel-processing': [];
   upgrade: [selectedCount: number, items: StoryIngestionItem[]];
   skip: [];
@@ -784,10 +783,7 @@ watch(sourceKind, async (kind) => {
           <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
           <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">Analyzing key moments and timeframes…</p>
         </div>
-        <div class="flex flex-wrap justify-center gap-2">
-          <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>
-          <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="emit('cancel-processing')">Cancel and go back</AppButton>
-        </div>
+        <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="emit('cancel-processing')">Cancel and go back</AppButton>
       </div>
 
       <div v-else-if="step === 'share'" class="mx-auto flex w-full max-w-xl flex-col gap-0">
@@ -1141,9 +1137,7 @@ watch(sourceKind, async (kind) => {
       >
         <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
         <p class="min-w-0 flex-1">{{ props.error }}</p>
-        <UButton v-if="props.statusCheckAvailable" size="sm" color="neutral" variant="outline" @click="emit('check-status')">Check status</UButton>
-        <UButton v-else-if="step === 'share' && !props.conflict && sourceReady" size="sm" color="neutral" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
-        <UButton v-else-if="step === 'share' && !props.conflict" size="sm" color="neutral" variant="outline" :disabled="props.processing" @click="emit('check-status')">Check latest draft</UButton>
+        <UButton v-if="step === 'share' && !props.conflict && !props.statusCheckAvailable && sourceReady" size="sm" color="neutral" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
         <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="sm" color="neutral" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
         <UButton v-else-if="!props.conflict" size="sm" color="neutral" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
       </div>

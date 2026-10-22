@@ -1,7 +1,7 @@
 <!--
   Invariants:
   Shown only inside the signed-in app after account consent loads; never on auth screens or the /app/welcome first run. Choices: Accept / Deny / Not now, plus a top-right close X that means Not now (a dismissal is never consent; repeated dismissals end as Deny like Not now). While a Deny is pending the X retries that Deny.
-  Not now hides the prompt for the current sign-in (sessionStorage per user, cleared on sign-out in useAnalyticsConsent). The server counts deferrals and the third becomes Deny (server/db/repositories/analyticsConsent.ts + DB check); an uncertain Not now response is reconciled with the server before another increment.
+  Not now hides the prompt for the current sign-in (sessionStorage per user, cleared on sign-out in useAnalyticsConsent). The server counts deferrals and the third becomes Deny (server/db/repositories/analyticsConsent.ts + DB check); an uncertain Not now response is reconciled with the server before another increment. Every choice hides the prompt at once (optimistic); a Not now confirmed lost brings it back with the error.
   While a device-local Deny is not yet saved to the account (denialPending) the prompt stays visible and Not now is disabled. Privacy settings can change a final decision.
   Banner keeps full touch-safe labels and clears mobile tabs/safe areas (hidden on /app/settings/* like the tabs).
 -->
