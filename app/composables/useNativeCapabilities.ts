@@ -183,20 +183,26 @@ export function useNativeCapabilities() {
     }
   }
 
-  // iOS resize None leaves WebKit unaware of the keyboard, so a focused field it covers is scrolled up inside its
-  // own scroll container (a lifted surface's field is usually clear already).
-  const revealFocusedField = (keyboardHeight: number) => {
+  // iOS resize None leaves WebKit unaware of the keyboard, so a focused field it covers is scrolled up: through its
+  // scroll containers first (a lifted surface's field is usually clear already), then the page, which keeps
+  // --native-keyboard-inset of room at the bottom while the keyboard is open (main.css). A field in a sheet or modal
+  // never scrolls the page behind it. Android needs none of this: its visual viewport shrinks and keeps focus in view.
+  const revealFocusedField = () => {
     const field = document.activeElement
-    if (!(field instanceof HTMLElement) || !field.matches('input, textarea, select, [contenteditable="true"]')) return
-    const overlap = field.getBoundingClientRect().bottom + 16 - (window.innerHeight - keyboardHeight)
-    if (overlap <= 0) return
-    for (let node = field.parentElement; node; node = node.parentElement) {
-      const { overflowY } = getComputedStyle(node)
-      if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
-        node.scrollBy({ top: overlap, behavior: 'smooth' })
-        return
-      }
+    const keyboardHeight = keyboard.value.height
+    if (!keyboardHeight || !(field instanceof HTMLElement) || !field.matches('input, textarea, select, [contenteditable="true"]')) return
+    let remaining = field.getBoundingClientRect().bottom + 16 - (window.innerHeight - keyboardHeight)
+    let inOverlay = false
+    for (let node = field.parentElement; node && remaining > 0; node = node.parentElement) {
+      const { overflowY, position } = getComputedStyle(node)
+      if (position === 'fixed') inOverlay = true
+      if (overflowY !== 'auto' && overflowY !== 'scroll') continue
+      const step = Math.min(remaining, node.scrollHeight - node.clientHeight - node.scrollTop)
+      if (step <= 0) continue
+      node.scrollBy({ top: step, behavior: 'smooth' })
+      remaining -= step
     }
+    if (remaining > 0 && !inOverlay) window.scrollBy({ top: remaining, behavior: 'smooth' })
   }
 
   const setupKeyboard = async () => {
@@ -206,8 +212,9 @@ export function useNativeCapabilities() {
     const ios = getCapacitorNativePlatform() === 'ios'
     if (ios) {
       // None: the keyboard floats over the full-height web view (its rounded corners show the app, not the window).
-      // Page content stays put under it; only surfaces that own a keyboard state (sheets, drawers, fullscreen
-      // editors) lift by --native-keyboard-inset. Android's web view resizes itself, so its inset stays 0.
+      // Surfaces that own a keyboard state (sheets, drawers, fullscreen editors) lift by --native-keyboard-inset;
+      // pages get that much room at the bottom so a covered field can be scrolled above it. Android's web view
+      // shrinks its visual viewport itself, so its inset stays 0.
       await Keyboard.setResizeMode({ mode: KeyboardResize.None }).catch(() => undefined)
       await Keyboard.setStyle({ style: KeyboardStyle.Default }).catch(() => undefined)
     }
@@ -220,7 +227,7 @@ export function useNativeCapabilities() {
         root.classList.add('native-keyboard-open')
       }),
       Keyboard.addListener('keyboardDidShow', () => {
-        if (ios) revealFocusedField(keyboard.value.height)
+        if (ios) revealFocusedField()
       }),
       Keyboard.addListener('keyboardWillHide', () => {
         keyboard.value = defaultKeyboardState()
@@ -228,8 +235,14 @@ export function useNativeCapabilities() {
         root.classList.remove('native-keyboard-open')
       })
     ])
+    if (!ios) return handles
 
-    return handles
+    // Moving to another field (email -> password) keeps the keyboard open, so no keyboard event fires for it.
+    const onFocusIn = () => {
+      if (keyboard.value.visible) requestAnimationFrame(revealFocusedField)
+    }
+    document.addEventListener('focusin', onFocusIn)
+    return [...handles, { remove: async () => document.removeEventListener('focusin', onFocusIn) }]
   }
 
   const setupNetwork = async () => {
