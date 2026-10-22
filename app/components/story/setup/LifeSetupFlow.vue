@@ -2,6 +2,7 @@
   Invariants:
   One focused Share -> Review flow; proposals stay editable and selected before the single canonical commit. This flow saves the birth date (saveBirthDateIfChanged).
   Drafts arriving from the server are never echoed back as save-review (applyingServerDraft flag, sync watcher, cleared in a microtask). Share reuses the existing review unless the source changed; "Update review" emits replace-source with edited items rather than re-processing.
+  Errors: one banner at the top of the step (above Birth date on Share), scrolled into view, never over the processing screen; processing offers only Cancel and go back (no status checks).
   Proposal pills: Kind, optional Category, Date last (respects precision, two-digit apostrophe year). Saved edits replace the local review item immediately.
   Web edits a proposal in a compact modal; mobile uses MobileStoryEditor in draft mode on a raised surface, whose native Back (with discard protection) runs before this flow's handler; never autosave an unfinished item on exit.
   Third-party AI disclosure (Apple 5.1.2(i)): iOS shows one caption under Create draft (showAiNotice); no provider naming in app UI and no separate permission step (owner, 2026-10-17).
@@ -266,6 +267,14 @@ watch(items, (next) => {
 }, { deep: true });
 
 const step = computed(() => activeStep.value);
+const processingShown = computed(() => props.processing || props.draft.state === 'processing');
+// The error leads the step but the user may be scrolled to the recorder or the list: bring it into view when it appears.
+const errorBanner = ref<HTMLElement | null>(null);
+watch(() => props.error && !processingShown.value ? props.error : null, async (message) => {
+  if (!message) return;
+  await nextTick();
+  errorBanner.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
 const selectedCount = computed(() => items.value.filter((item) => item.included).length);
 const commitActionLabel = computed(() => {
   const count = selectedCount.value;
@@ -776,7 +785,22 @@ watch(sourceKind, async (kind) => {
       <UAlert v-if="props.conflict" class="mx-auto mb-4 w-full max-w-2xl" color="warning" variant="soft" title="This draft changed elsewhere" :description="`${props.error ?? 'Reload the latest draft to continue.'} Reloading replaces unsaved changes on this device.`">
         <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
       </UAlert>
-      <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
+      <!-- Errors lead the step (above Birth date on Share) and wait until processing settles. -->
+      <div
+        v-if="props.error && !props.conflict && !processingShown"
+        ref="errorBanner"
+        class="mx-auto mb-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-error"
+        :class="props.mobile ? 'text-[13px]' : 'text-sm'"
+        role="alert"
+        aria-live="assertive"
+      >
+        <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
+        <p class="min-w-0 flex-1">{{ props.error }}</p>
+        <UButton v-if="step === 'share' && !props.conflict && !props.statusCheckAvailable && sourceReady" size="sm" color="neutral" variant="outline" @click="createDraft">Try again</UButton>
+        <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="sm" color="neutral" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
+        <UButton v-else-if="step !== 'share' && !props.conflict" size="sm" color="neutral" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
+      </div>
+      <div v-if="processingShown" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
@@ -1126,20 +1150,6 @@ watch(sourceKind, async (kind) => {
 
           </article>
         </div>
-      </div>
-
-      <div
-        v-if="props.error && !props.conflict"
-        class="mx-auto mt-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-error"
-        :class="props.mobile ? 'text-[13px]' : 'text-sm'"
-        role="alert"
-        aria-live="assertive"
-      >
-        <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
-        <p class="min-w-0 flex-1">{{ props.error }}</p>
-        <UButton v-if="step === 'share' && !props.conflict && !props.statusCheckAvailable && sourceReady" size="sm" color="neutral" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
-        <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="sm" color="neutral" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
-        <UButton v-else-if="!props.conflict" size="sm" color="neutral" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
       </div>
     </main>
 
