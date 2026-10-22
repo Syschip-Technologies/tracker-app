@@ -12,11 +12,11 @@ Scope extension (2026-10-05): complete account deletion, provider cancellation a
 ## Status
 
 _As of 2026-10-17._
-- **Outcome so far:** code is complete for everything decided. Deletion scope now follows the owner's 2026-10-13 decision (§5): web deletion cancels the Cashfree mandate and ends Pro time with no refund (T0041); App Store and Google Play subscriptions are cancelled by the user in the store, which the Delete view says and links to; recovering paid time after deletion is deferred (K14). Added 2026-10-17: the Delete view says up front when deletion is switched off, and the post-deletion screen shows the operation ID as a support reference. The sandbox-on-production policy (migration 0057) is implemented, not applied anywhere.
+- **Outcome so far:** code is complete for everything decided. Deletion scope now follows the owner's 2026-10-13 decision (§5): web deletion cancels the Cashfree mandate and ends Pro time with no refund (T0041); App Store and Google Play subscriptions are cancelled by the user in the store, which the Delete view says and links to; recovering paid time after deletion is deferred (K14). The sandbox-on-production policy (migration 0057) is implemented, not applied anywhere.
 - **Verified evidence:** none; 0 of 9 boxes. Every remaining box needs real providers, signed builds or devices.
 - **Decided (owner):** all channels at launch; USD $7.99/$49.99, INR ₹299/₹1,999; no trials at launch; sandbox purchases count only for operator-approved accounts (`POST /api/internal/billing/sandbox-approvals`), kept out of revenue metrics.
 - **Findings:** RevenueCat promotional grants do not unlock Pro; qualify the same product id in sandbox and production.
-- **Next (owner):** store products and RevenueCat offerings, signed sandbox builds, disposable test accounts, then the qualification table below. Preview deletion works end to end (2026-10-17).
+- **Next (owner):** store products and RevenueCat offerings, signed sandbox builds, disposable test accounts, then the qualification table below. Preview deletion works end to end (2026-10-17). Live test (owner, 2026-10-22): the owner buys Pro on production with a real web payment after the account move.
 
 ## Objective
 
