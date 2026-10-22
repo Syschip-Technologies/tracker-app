@@ -39,7 +39,7 @@ function safeOpaqueAccountId(value: unknown) {
 
 const SAFE_ROUTE_SEGMENTS = new Set([
   'api', 'account', 'deletion', 'challenge', 'verify', 'export', 'exports', 'download', 'retry',
-  'analytics', 'consent', 'session', 'app-data', 'auth', 'resend-verification', 'billing', 'customer',
+  'analytics', 'consent', 'session', 'app-data', 'auth', 'resend-verification', 'signup-existing', 'billing', 'customer',
   'offers', 'claim', 'convert', 'dismiss', 'refresh', 'status', 'webhooks', 'revenuecat', 'bridge',
   'envelope', 'day', 'media', 'display', 'thumb', 'order', 'dev', 'habits',
   'chart-meta', 'configs', 'entries', 'by-date', 'home', 'resurfacing', 'action', 'seen', 'internal',

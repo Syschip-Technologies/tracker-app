@@ -255,7 +255,7 @@ const resendVerification = async () => {
       method: 'POST',
       body: { email: email.value }
     });
-    resendMessage.value = 'A fresh code is on its way.';
+    resendMessage.value = 'Sent. Check your inbox.';
     startResendTimer();
   } catch (value) {
     setError(normalizeAuthError(value, 'Could not resend the code. Please try again.'), 'form');
@@ -502,7 +502,7 @@ onUnmounted(() => {
 <template>
   <AuthShell
     :title="isCodeEntry ? 'Verify your email' : (displayError ? 'Verification failed' : isVerified ? 'You’re verified' : isFromSignup ? 'Confirming your sign-up' : 'Verifying your email')"
-    :description="isCodeEntry ? `We sent a six-digit code to ${email}` : ''"
+    :description="isCodeEntry ? `We emailed ${email}` : ''"
     :show-brand="!isCodeEntry"
     :back-label="isCodeEntry ? 'Sign up' : ''"
     compact
@@ -584,6 +584,13 @@ onUnmounted(() => {
 
           <p class="text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
             You can also verify by opening the link in the same email.
+          </p>
+
+          <p class="text-center text-sm text-[color:var(--auth-text-muted)]">
+            Already have an account?
+            <UButton color="neutral" variant="link" :class="['min-h-11 px-1', authLinkButtonClass]" @click="goToLogin">
+              Sign in
+            </UButton>
           </p>
         </div>
       </Transition>

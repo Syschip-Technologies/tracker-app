@@ -531,6 +531,12 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
 
     if (signUpError) throw signUpError;
 
+    // An address that already has a confirmed account comes back as a signup with no identities, and Supabase sends
+    // nothing. The screen stays the same (it never reveals the account); the server emails the owner how to sign in.
+    if (signUpData?.user && signUpData.user.identities?.length === 0) {
+      void useAppApi().fetchApi('/api/auth/signup-existing', { method: 'POST', body: { email } }).catch(() => undefined);
+    }
+
     // If confirmation is required, move user into our verification page flow
     if (signUpData?.user && !signUpData.user.email_confirmed_at) {
       try {

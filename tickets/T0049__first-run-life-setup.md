@@ -9,7 +9,8 @@ _As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to
 
 - **Flow:** signup → `/app/welcome` intro → full-page Share → Review → save lands on Story with the next-step card; Skip or close lands on Today. Refresh or checkout return resumes there. No Pro offer or usage-data prompt on the page.
 - **Code:** Story and welcome share `useLifeSetupSession`; brief intro; no Free-limit line before sharing (owner, 2026-10-22). Unit tests and gate green.
-- **Fixed 2026-10-22 (owner's dev signups):** verified signups (code or email link) go straight to `/app/welcome`; the link shows "Confirming your sign-up" and preloads the welcome page (its ~7 s on dev is a fresh tab loading ~1,000 unbundled modules). Leftover `redirect=` no longer skips first run.
+- **Fixed 2026-10-22 (owner's dev signups):** verified signups (code or email link) go straight to `/app/welcome`; the link shows "Confirming your sign-up" and preloads the welcome page. Leftover `redirect=` no longer skips first run.
+- **Adjacent (owner, 2026-10-22):** signing up with a registered email now emails its owner how to sign in; the Supabase lookup is untested on preview.
 - **Not verified:** the welcome page in a browser (owner: no browser check this pass); A1, A2 and A9 need a re-check there.
 - **Blocked:** A7 and the runtime annual line (Cashfree sandbox); native A1 and the reminder action (next TestFlight).
 - **Known limit:** a server-rendered first app load skips the welcome page (the Story invitation remains).
