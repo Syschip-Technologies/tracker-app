@@ -27,7 +27,7 @@ const {
   storyCategories,
   lifeSetupFirstRunOffered,
   markLifeSetupShown,
-  loading: prefsLoading
+  initialLoading: prefsLoading
 } = useUserPreferences();
 const { phases, events, load: loadStory } = useStoryData();
 const { refresh: refreshHome } = useHomeData();

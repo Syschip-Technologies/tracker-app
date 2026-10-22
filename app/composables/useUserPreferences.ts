@@ -363,6 +363,9 @@ export function useUserPreferences() {
   const manualUpdatedAt = useState<string | null>('user.preferences.updatedAt', () => null);
   const isHydrated = useState<boolean>('user.preferences.hydrated', () => false);
   const isFetching = useState<boolean>('user.preferences.fetching', () => false);
+// The account whose server snapshot has been fetched at least once; later fetches (focus, tab return) are
+// background refreshes that pages must not treat as their first load.
+const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFor', () => null);
   const isSaving = useState<boolean>('user.preferences.saving', () => false);
   const isApplying = useState<boolean>('user.preferences.applying', () => false);
   const isDirty = useState<boolean>('user.preferences.dirty', () => false);
@@ -747,6 +750,12 @@ export function useUserPreferences() {
               try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(localeDefault))};path=/;max-age=31536000`; } catch { /* ignore */ }
             }
           }
+          // The pin cookie is per browser, so a new account would inherit whatever the previous account on this
+          // browser chose; a new account starts pinned.
+          if (import.meta.client && !localSnapshot?.prefs && !state.value.sidebarPinned) {
+            state.value = { ...state.value, sidebarPinned: true };
+            try { document.cookie = 'tracker-sidebar-pinned=1;path=/;max-age=31536000'; } catch { /* ignore */ }
+          }
           const hasMeaningfulLocal = JSON.stringify(state.value) !== JSON.stringify(response.prefs);
           if (hasMeaningfulLocal) {
             const stamp = manualUpdatedAt.value ?? new Date().toISOString();
@@ -788,6 +797,7 @@ export function useUserPreferences() {
       } finally {
         if (authUserId.value === uid && preferenceOwnerEpoch() === generation) {
           isFetching.value = false;
+          serverLoadedFor.value = uid;
           fetchPromise = null;
         }
       }
@@ -848,6 +858,7 @@ export function useUserPreferences() {
           isDirty.value = false;
           pendingServerPush.value = false;
           isFetching.value = false;
+          serverLoadedFor.value = null;
           isSaving.value = false;
           writeSeq.value = 0;
           pendingPatch.value = {};
@@ -1463,6 +1474,8 @@ export function useUserPreferences() {
     hydrated: computed(() => isHydrated.value),
     applying: computed(() => isApplying.value),
     loading: computed(() => isFetching.value),
+    /** Only the account's first server load; background refreshes keep the page as it is. */
+    initialLoading: computed(() => isFetching.value && serverLoadedFor.value !== authUserId.value),
     saving: computed(() => isSaving.value),
     pendingSync: computed(() => Object.keys(unsyncedPatch.value).length > 0),
     lastSyncedAt: computed(() => manualUpdatedAt.value),
