@@ -3,19 +3,17 @@
   Setup invitation shows only while there are no saved memories/phases (examples excluded) and (!birthDateReady || !lifeSetupDismissed); loading waits for capabilities while the user is a setup candidate to avoid flicker. openLifeSetup re-checks hasSavedStoryItems. Continue requires a valid active draft and an empty timeline.
   Both platforms' invitation card uses initialLifeSetupAvailable, so "Not now" stops it offering guided setup (Add manually remains). Deliberate entry points (web right panel, mobile Add sheet) use canStartLifeSetup and stay available.
   Example editors open read-only (isReadonlyExample); callers keep drafts when a plan limit rejects a save (useBillingPaywall).
-  T0049: `?setup=first-run` (from middleware/first-run.ts) opens Life Setup once after capabilities settle and writes lifeSetupFirstRunOffered only after it opened; closing it without saving returns to Today, saving stays here. `?setup=resume` reopens the review a web checkout left from, only for the remembered account and draft. The next-step card shows once after the first save; its marker is written on mount.
+  T0049: Life Setup orchestration is useLifeSetupSession (shared with the /app/welcome first run); Story keeps the invitation, the modal/surface and post-save scrolling. `?setup=resume` reopens the review a web checkout left from, only for the remembered account and draft. The next-step card shows once after the first save (here, or handed over from /app/welcome by useLifeSetupCompletedHandoff); its marker is written on mount.
 -->
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { defineAsyncComponent } from 'vue';
 import { buildStoryExampleEvent, buildStoryExamplePhase } from '~~/lib/domain/firstLoadExamples';
 import type { StoryEvent, StoryEventCreateInput, StoryEventMediaItem, StoryEventUpdateInput, StoryPhase, StoryPhaseCreateInput, StoryPhaseUpdateInput } from '~~/lib/domain/story';
-import type { StoryIngestionItem } from '~~/lib/domain/storyIngestion';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
-import { PLAN_LIMITS } from '~~/lib/domain/billing';
-import { settleFirstRunLifeSetup, useFirstRunLifeSetupAttempted } from '~/utils/firstRunLifeSetup';
-import { readLifeSetupCheckoutReturn, rememberLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
+import { useLifeSetupCompletedHandoff } from '~/utils/firstRunLifeSetup';
+import { readLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
 import { todayKey } from '~/utils/dates';
 import type { MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory';
 import type { MediaUploadProgress } from '~/types/mediaUpload';
@@ -78,23 +76,6 @@ const toast = useToast();
 const appApi = useAppApi();
 const contextualReminderOffer = useContextualReminderOffer();
 const billingPaywall = useBillingPaywall();
-const billing = useBilling();
-const lifeSetupStoryQuota = computed(() => ({
-  used: billing.status.value?.usage.storyItems.used ?? null,
-  limit: billing.status.value?.quotaEnforcementEnabled
-    ? billing.status.value.usage.storyItems.limit
-    : null
-}));
-// T0049: Free users see the combined Story limit before sharing; Pro users and unenforced plans do not.
-const lifeSetupFreeStoryLimit = computed(() => (
-  billing.status.value?.quotaEnforcementEnabled && billing.status.value.plan === 'free'
-    ? PLAN_LIMITS.free.maxStoryItems
-    : null
-));
-const lifeSetupAnnualPrice = computed(() => billing.offers.value.find((offer) => offer.cadence === 'annual')?.price ?? null);
-// While a web checkout return is confirming, the review waits instead of re-showing the offer; an
-// unconfirmed or cancelled return ends that wait and the offer comes back.
-const lifeSetupPurchasePending = computed(() => billing.webReturnPending.value);
 
 const {
   phases,
@@ -187,7 +168,12 @@ onMounted(() => {
 });
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', handleStoryVisibility));
 
-const lifeSetup = useStoryLifeSetup({
+// T0049: one dismissible next step after the first Life Setup save, once per account; the marker is
+// written when the card actually mounts (handleNextStepShown).
+const nextStepVisible = ref(false);
+const handleNextStepShown = () => { void markLifeSetupShown('lifeSetupNextStepShown'); };
+const lifeSetupSession = useLifeSetupSession({
+  surface: 'story',
   onCommitted: async (canonicalIds) => {
     const [storyRefresh, homeRefresh] = await Promise.allSettled([
       loadStory({ force: true, throwOnError: true }),
@@ -213,11 +199,23 @@ const lifeSetup = useStoryLifeSetup({
     if (showNextStep) nextStepVisible.value = true;
   }
 });
-// T0049: one dismissible next step after the first Life Setup save, once per account; the marker is
-// written when the card actually mounts (handleNextStepShown).
-const nextStepVisible = ref(false);
-const handleNextStepShown = () => { void markLifeSetupShown('lifeSetupNextStepShown'); };
-const lifeSetupBillingCommitProblem = computed(() => billingMutationProblem(lifeSetup.lastCommitError.value));
+const {
+  lifeSetup,
+  flowRef: lifeSetupFlowRef,
+  storyQuota: lifeSetupStoryQuota,
+  freeStoryLimit: lifeSetupFreeStoryLimit,
+  annualPrice: lifeSetupAnnualPrice,
+  purchasePending: lifeSetupPurchasePending,
+  billingCommitProblem: lifeSetupBillingCommitProblem,
+  process: handleLifeSetupProcess,
+  saveReview: handleLifeSetupSaveReview,
+  commit: handleLifeSetupCommit,
+  upgrade: handleGuidedUpgrade,
+  saveLater: handleLifeSetupSaveLater,
+  replaceSource: handleLifeSetupReplaceSource,
+  requestClose: requestLifeSetupClose,
+  requestBack: requestLifeSetupBack
+} = lifeSetupSession;
 const {
   data: hydratedLifeSetupCapabilities,
   pending: lifeSetupCapabilitiesPending,
@@ -254,20 +252,9 @@ const dismissLifeSetupInvitation = async () => {
   await persistNow({ lifeSetupDismissed: true });
 };
 const { capture: captureAnalytics } = useAnalytics();
-const lifeSetupPlatform = computed(() => useMobileShell.value ? getCapacitorNativePlatform() : 'web');
-const trackedLifeSetupReviews = new Set<string>();
-const trackedLifeSetupStarts = new Set<string>();
-const openLifeSetup = async (surface: 'first_run' | 'story' = 'story'): Promise<boolean> => {
+const openLifeSetup = async (): Promise<boolean> => {
   if (!dataReady.value || hasSavedStoryItems.value) return false;
-  const resume = canResumeLifeSetup.value;
-  if (!(await lifeSetup.openFlow())) return false;
-  if (!billing.status.value) void billing.fetchStatus().catch(() => undefined);
-  const draftId = lifeSetup.draft.value?.id;
-  if (draftId && !trackedLifeSetupStarts.has(draftId)) {
-    trackedLifeSetupStarts.add(draftId);
-    captureAnalytics('life_setup_started', { platform: lifeSetupPlatform.value, outcome_code: resume ? 'resumed' : 'new', surface });
-  }
-  return true;
+  return await lifeSetupSession.start();
 };
 const lifeSetupOpenError = () => hasSavedStoryItems.value
   ? 'Life Setup is only available before adding a memory or phase.'
@@ -284,178 +271,43 @@ const openMobileLifeSetup = async () => {
   if (await openLifeSetup()) return;
   throw new Error(lifeSetupOpenError());
 };
-const handleLifeSetupProcess = async (take: Parameters<typeof lifeSetup.processSource>[0]) => {
-  const openedReview = await lifeSetup.processSource(take);
-  const draftId = lifeSetup.draft.value?.id;
-  if (openedReview && draftId && !trackedLifeSetupReviews.has(draftId)) {
-    trackedLifeSetupReviews.add(draftId);
-    captureAnalytics('life_setup_review_opened', { platform: lifeSetupPlatform.value, source_kind: lifeSetup.sourceKind.value, proposal_count: lifeSetup.draft.value?.items.length ?? 0 });
-  }
-};
-const handleLifeSetupSaveReview = (items: StoryIngestionItem[]) => lifeSetup.scheduleReviewSave(items);
-// The commit closes the flow before its receipt is reconciled, so first-run routing reads this flag.
-let lifeSetupCommitInFlight = false;
-const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => {
-  lifeSetupCommitInFlight = true;
-  let receipt: Awaited<ReturnType<typeof lifeSetup.commit>>;
-  try {
-    receipt = await lifeSetup.commit(items);
-  } finally {
-    lifeSetupCommitInFlight = false;
-  }
-  if (receipt) {
-    void billing.fetchStatus().catch(() => undefined);
-    return;
-  }
-  const commitError = lifeSetup.lastCommitError.value;
-  if (!commitError) return;
-  const quota = billingMutationProblem(commitError);
-  if (quota?.code === 'quota_exceeded' && quota.resource === 'story_items') {
-    // A plan-limit rejection refreshes usage and re-shows the reveal offer inline, not an error or a dialog.
-    await billing.fetchStatus(true).catch(() => undefined);
-    lifeSetup.clearCommitError();
-    return;
-  }
-  const problem = billingPaywall.handleMutationError(commitError, {
-    action: 'guided_story', requestedDelta: items.filter(item => item.included).length,
-    onUnlocked: () => handleLifeSetupCommit(items)
-  });
-  if (problem) void billing.fetchStatus(true).catch(() => undefined);
-};
-const handleGuidedUpgrade = async (selectedCount: number, items: StoryIngestionItem[]) => {
-  const request = {
-    resource: 'story_items', action: 'guided_story', requestedDelta: Math.max(1, selectedCount)
-  } as const;
-  const draftId = lifeSetup.draft.value?.id;
-  const userId = currentStoryUserId();
-  if (!draftId || !userId) return;
-  // A web checkout leaves the page and its return reopens this review from the server, so the
-  // selection must be saved first; a failed save keeps the review and its error open instead.
-  try {
-    await lifeSetup.flushReview(items);
-  } catch {
-    return;
-  }
-  if (!lifeSetup.open.value || lifeSetup.draft.value?.id !== draftId) return;
-  rememberLifeSetupCheckoutReturn(userId, draftId);
-  if (!billingPaywall.showLimitDetails(request)) void billingPaywall.admit(request);
-};
-// The Pro screen closing without leaving for checkout forgets the remembered review.
-watch(() => billingPaywall.isPresenting(), (presenting, wasPresenting) => {
-  if (wasPresenting && !presenting) readLifeSetupCheckoutReturn();
-});
-watch(() => billing.status.value?.quotaEnforcementEnabled && lifeSetup.open.value && lifeSetup.draft.value?.state === 'review', (reviewing) => {
-  if (reviewing && !billing.offers.value.length) void billing.loadOffers().catch(() => undefined);
-}, { immediate: true });
-watch([() => lifeSetupStoryQuota.value.used, () => lifeSetupStoryQuota.value.limit], ([used, limit], previous) => {
-  if (used === previous?.[0] && limit === previous?.[1]) return;
-  const problem = billingMutationProblem(lifeSetup.lastCommitError.value);
-  if (problem?.code === 'billing_unavailable' || problem?.resource === 'story_items') lifeSetup.clearCommitError();
-});
-const handleLifeSetupSaveLater = async (items: StoryIngestionItem[] | null, onComplete?: (closed: boolean) => void) => {
-  const draftId = lifeSetup.draft.value?.id;
-  let closed = false;
-  try {
-    const saved = items ? (await lifeSetup.flushReview(items), true) : await lifeSetup.saveCapture();
-    if (saved && draftId && lifeSetup.open.value && lifeSetup.draft.value?.id === draftId && !lifeSetup.conflict.value) {
-      await lifeSetupFlowRef.value?.discardRecording();
-      if (lifeSetup.open.value && lifeSetup.draft.value?.id === draftId) {
-        lifeSetup.closeFlow();
-        closed = true;
-      }
-    }
-  } catch { /* the flow keeps local edits open and shows its save error */ }
-  finally { onComplete?.(closed); }
-};
-const handleLifeSetupReplaceSource = async (
-  items: StoryIngestionItem[],
-  take: Parameters<typeof lifeSetup.processSource>[0]
-) => {
-  const draftId = lifeSetup.draft.value?.id;
-  try {
-    await lifeSetup.flushReview(items);
-    if (!draftId || !lifeSetup.open.value || lifeSetup.draft.value?.id !== draftId) return;
-    const replaced = await lifeSetup.replaceSource();
-    if (replaced) await handleLifeSetupProcess(take);
-  } catch { /* preserve review edits and show the existing save/conflict error */ }
-};
-const lifeSetupFlowRef = ref<{
-  requestClose: () => Promise<void>;
-  requestBack: () => Promise<void>;
-  discardRecording: () => Promise<void>;
-} | null>(null);
-const requestLifeSetupClose = () => {
-  if (billingPaywall.isPresenting()) return;
-  void lifeSetupFlowRef.value?.requestClose();
-};
-const requestLifeSetupBack = () => {
-  if (billingPaywall.isPresenting()) return;
-  void lifeSetupFlowRef.value?.requestBack();
-};
 let lifeSetupOfferedTracked = false;
-const lifeSetupFirstRun = ref(firstQueryValue(route.query.setup) === 'first-run');
 const lifeSetupOfferVisible = computed(() => (
   showLifeSetupInvitation.value
   && initialLifeSetupAvailable.value
 ));
 watch(lifeSetupOfferVisible, (offered) => {
-  if (offered && !lifeSetupOfferedTracked && !lifeSetupFirstRun.value) {
+  if (offered && !lifeSetupOfferedTracked) {
     lifeSetupOfferedTracked = true;
-    captureAnalytics('life_setup_offered', { platform: lifeSetupPlatform.value, surface: 'story' });
+    captureAnalytics('life_setup_offered', { platform: lifeSetupSession.platform.value, surface: 'story' });
   }
 }, { immediate: true });
 
-// T0049 first run (`?setup=first-run`, from the Today middleware) and web checkout return
-// (`?setup=resume`): open the flow once Story, preferences and capabilities are known.
-const firstRunAttempted = useFirstRunLifeSetupAttempted();
 const currentStoryUserId = () => {
   const current = useSupabaseUser().value as { id?: string; sub?: string } | null;
   return current?.id || current?.sub || null;
 };
-const clearSetupQuery = async () => {
-  if (!route.query.setup) return;
-  const query = { ...route.query };
-  delete query.setup;
-  await router.replace({ query });
-};
-const leaveFirstRun = async () => {
-  lifeSetupFirstRun.value = false;
-  await router.replace('/app');
-};
+// T0049 web checkout return (`?setup=resume`, from the default layout): reopen the review it left from,
+// only for the remembered account and draft, once Story, preferences and capabilities are known.
 // `pending` is false before a lazy fetch starts, so entry waits for the capabilities request to finish.
 const setupEntryReady = computed(() => dataReady.value && !prefsLoading.value
   && (lifeSetupCapabilitiesStatus.value === 'success' || lifeSetupCapabilitiesStatus.value === 'error'));
 watch(setupEntryReady, async (ready) => {
-  if (!ready) return;
-  const setup = firstQueryValue(route.query.setup);
-  if (setup === 'resume') {
-    await clearSetupQuery();
-    const intended = readLifeSetupCheckoutReturn();
-    if (intended && intended.userId === currentStoryUserId() && canResumeLifeSetup.value
-      && lifeSetup.capabilities.value?.activeDraft?.id === intended.draftId && !lifeSetup.open.value) await openLifeSetup();
-    return;
-  }
-  if (setup !== 'first-run' || !lifeSetupFirstRun.value) return;
-  const userId = currentStoryUserId();
-  if (userId) firstRunAttempted.value = userId;
-  if (!initialLifeSetupAvailable.value || canResumeLifeSetup.value || !(await openLifeSetup('first_run'))) {
-    await leaveFirstRun();
-    return;
-  }
-  lifeSetupOfferedTracked = true;
-  captureAnalytics('life_setup_offered', { platform: lifeSetupPlatform.value, surface: 'first_run' });
-  void markLifeSetupShown('lifeSetupFirstRunOffered');
-  if (userId) settleFirstRunLifeSetup(userId);
-  await clearSetupQuery();
+  if (!ready || firstQueryValue(route.query.setup) !== 'resume') return;
+  const query = { ...route.query };
+  delete query.setup;
+  await router.replace({ query });
+  const intended = readLifeSetupCheckoutReturn();
+  if (intended && intended.userId === currentStoryUserId() && canResumeLifeSetup.value
+    && lifeSetup.capabilities.value?.activeDraft?.id === intended.draftId && !lifeSetup.open.value) await openLifeSetup();
 }, { immediate: true });
-// Skip, save-for-later or discard during the first run land on Today; saving stays on Story.
-watch(() => lifeSetup.open.value, async (open, wasOpen) => {
-  if (open || !wasOpen || !lifeSetupFirstRun.value) return;
-  if (lifeSetupCommitInFlight || lifeSetup.draft.value?.state === 'committed') {
-    lifeSetupFirstRun.value = false;
-    return;
-  }
-  await leaveFirstRun();
+// A first-run save on /app/welcome lands here; its next-step card shows once for that account.
+const completedHandoff = useLifeSetupCompletedHandoff();
+onMounted(() => {
+  const userId = currentStoryUserId();
+  if (!userId || completedHandoff.value !== userId) return;
+  completedHandoff.value = null;
+  if (!lifeSetupNextStepShown.value) nextStepVisible.value = true;
 });
 const mobileStoryViewRef = ref<{ openEditor: (kind: 'memory' | 'phase', item?: null, date?: string) => Promise<void> } | null>(null);
 // Daily reminders are delivered as native push, so the reminder action is native-only.
@@ -469,14 +321,6 @@ const openNextStepReminder = async () => {
   nextStepVisible.value = false;
   await navigateTo('/app/settings/notifications');
 };
-const skipFirstRunLifeSetup = async () => {
-  // Nothing was shared yet: remove the empty draft so Story offers a fresh start, not a resume.
-  await lifeSetup.discard();
-  if (lifeSetup.open.value) lifeSetup.closeFlow();
-};
-watch(() => lifeSetup.sourceKind.value, (sourceKind, previous) => {
-  if (lifeSetup.open.value && sourceKind !== previous) captureAnalytics('life_setup_source_selected', { platform: lifeSetupPlatform.value, source_kind: sourceKind });
-});
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -1294,7 +1138,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         @clear-entry="clearMobileStoryQuery"
         @return-external="returnFromMobileStoryExternal"
       >
-        <template v-if="nextStepVisible && !showLifeSetupInvitation" #top>
+        <template v-if="nextStepVisible && dataReady && !showLifeSetupInvitation" #top>
           <StoryNextStepCard
             mobile
             :reminder-available="nextStepReminderAvailable"
@@ -1352,10 +1196,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           :free-story-limit="lifeSetupFreeStoryLimit"
           :annual-price="lifeSetupAnnualPrice"
           :purchase-pending="lifeSetupPurchasePending"
-          :first-run="lifeSetupFirstRun"
           mobile
           @close="lifeSetup.closeFlow"
-          @skip="skipFirstRunLifeSetup"
           @save-capture="lifeSetup.saveCapture"
           @save-later="handleLifeSetupSaveLater"
           @process="handleLifeSetupProcess"
@@ -1432,7 +1274,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
               <div class="h-px w-full bg-[color:var(--story-right-panel-divider,var(--ui-border))]" />
             </div>
           </template>
-          <div v-if="nextStepVisible && !showLifeSetupInvitation" class="mx-auto mt-4 w-full max-w-lg px-4">
+          <div v-if="nextStepVisible && dataReady && !showLifeSetupInvitation" class="mx-auto mt-4 w-full max-w-lg px-4">
             <StoryNextStepCard
               :reminder-available="nextStepReminderAvailable"
               @add-memory="startNextStepMemory"
@@ -1560,10 +1402,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         description="Share key moments and chapters to draft your story timeline."
         :close="false"
         :dismissible="false"
-        :fullscreen="lifeSetupFirstRun"
-        :ui="{ header: 'sr-only', content: lifeSetupFirstRun
-          ? 'app-modal-content overflow-hidden p-0 ring-0'
-          : 'app-modal-content max-h-[min(54rem,calc(100dvh-2.5rem))] w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-xl p-0 ring-0' }"
+        :ui="{ header: 'sr-only', content: 'app-modal-content max-h-[min(54rem,calc(100dvh-2.5rem))] w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-xl p-0 ring-0' }"
         @close:prevent="requestLifeSetupClose"
         @update:open="(val) => { if (!val) requestLifeSetupClose(); }"
       >
@@ -1591,10 +1430,8 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             :free-story-limit="lifeSetupFreeStoryLimit"
             :annual-price="lifeSetupAnnualPrice"
             :purchase-pending="lifeSetupPurchasePending"
-            :first-run="lifeSetupFirstRun"
-            @close="lifeSetup.closeFlow"
-            @skip="skipFirstRunLifeSetup"
-            @save-capture="lifeSetup.saveCapture"
+              @close="lifeSetup.closeFlow"
+              @save-capture="lifeSetup.saveCapture"
             @save-later="handleLifeSetupSaveLater"
             @process="handleLifeSetupProcess"
             @save-review="handleLifeSetupSaveReview"

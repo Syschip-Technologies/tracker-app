@@ -844,6 +844,11 @@ html.is-capacitor-native .mobile-bottom-tabs::after {
   min-height: 0;
 }
 
+/* The first-run page hosts Life Setup inline, so it rises with the iOS keyboard like a fullscreen surface. */
+.mobile-welcome-page {
+  height: calc(100dvh - var(--native-safe-area-top) - var(--native-safe-area-bottom) - var(--native-keyboard-inset));
+}
+
 .mobile-page {
   min-height: 100%;
   padding: 16px var(--mobile-page-x);

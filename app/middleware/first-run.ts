@@ -1,10 +1,10 @@
 import { storyFirstRunSchema } from '~~/lib/domain/storyIngestion'
-import { firstRunLifeSetupSettled, settleFirstRunLifeSetup, useFirstRunLifeSetupAttempted } from '~/utils/firstRunLifeSetup'
+import { LIFE_SETUP_WELCOME_PATH, firstRunLifeSetupSettled, settleFirstRunLifeSetup, useFirstRunLifeSetupAttempted } from '~/utils/firstRunLifeSetup'
 
 const ELIGIBILITY_TIMEOUT_MS = 2500
 
-// T0049: entering the default /app (no query, no explicit target) after signup opens the one-time
-// Life Setup step on Story. Server-rendered entries are left alone so Today never flashes.
+// T0049: entering the default /app (no query, no explicit target) after signup goes to the one-time
+// /app/welcome first run. Server-rendered entries are left alone so Today never flashes.
 export default defineNuxtRouteMiddleware(async (to) => {
   if (import.meta.server) return
   const nuxtApp = useNuxtApp()
@@ -32,5 +32,5 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
   attempted.value = userId
-  return navigateTo({ path: '/app/story', query: { setup: 'first-run' } }, { replace: true })
+  return navigateTo(LIFE_SETUP_WELCOME_PATH, { replace: true })
 })
