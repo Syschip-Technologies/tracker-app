@@ -7,8 +7,8 @@ Created: 2026-10-21 23:40
 
 _As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to K28). First run is its own page, `/app/welcome`, not Story auto-opening a modal (owner feedback; Astra consulted).
 
-- **Flow:** signup → `/app/welcome` (no app navigation) → short intro (Start / Skip for now) → Share → Review on the page → save lands on Story with the next-step card; Skip or close lands on Today. Refresh or web checkout return resumes there. No launch Pro offer on the page or the hop out.
-- **Code:** Story and welcome share `useLifeSetupSession`. Unit tests 81/81; lint and typecheck green.
+- **Flow:** signup → `/app/welcome` intro → full-page Share → Review → save lands on Story with the next-step card; Skip or close lands on Today. Refresh or checkout return resumes there. No Pro offer or usage-data prompt on the page.
+- **Code:** Story and welcome share `useLifeSetupSession`. Redesigned intro (outcome, three steps, one primary action); no Free-limit line before sharing (owner, 2026-10-22). Unit tests 81/81; lint and typecheck green.
 - **Fixed 2026-10-22 (owner's dev signup):** a signup carrying `redirect=/app/story` skipped the welcome page; the check now runs on any tab root. Icons no longer fall back to the CSP-blocked Iconify API.
 - **Not verified:** the welcome page in a browser (owner: no browser check this pass); A1, A2 and A9 need a re-check there.
 - **Blocked:** A7 and the runtime annual line (Cashfree sandbox); native A1 and the reminder action (next TestFlight).
@@ -17,7 +17,7 @@ _As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to
 ## User Summary
 
 - A new account lands on a short welcome page after signup that explains Life Setup, then runs it on the same page, on web, iOS and Android, once, with a clear Skip.
-- The first ask is small: a few moments that shaped you. Free users see the 8-item limit before they share.
+- The first ask is small: a few moments that shaped you. The Free limit only comes up if they share more than it allows.
 - The reveal offers two choices, "save up to 8 free" or "save all with Pro" at the real price, instead of a warning. The Pro screen everywhere leads with what Pro unlocks.
 - After saving, one small card suggests a next step (add today's memory, or turn on a daily reminder), then the user is left alone.
 - The Pro screen shows what the annual plan costs per month and how much it saves.
@@ -50,7 +50,7 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 - **First run:** full screen right after signup, skippable, shown once, on web, iOS and Android. The Story page invitation stays as the fallback.
 - **First-run page (owner, 2026-10-22):** a dedicated `/app/welcome` page with a short intro, not Story auto-opening its modal, so the step neither appears out of the blue nor flashes Story first. Saving lands on Story; Skip on Today. Astra consulted (session `01a16218`); not adopted: a server-rendered eligibility handoff for a direct first `/app` load (rare, kept as a known limit).
 - **Smaller first ask:** the share step invites "a few moments that shaped you", with concrete examples (a move, a school, a first job, a person), instead of the whole life story. It applies to every Life Setup entry, so there is one flow.
-- **Free limit up front:** Free users see one line before sharing, in substance "Free keeps 8 memories and phases combined; Pro keeps your whole story". Phases count toward the limit, so the line must say so. It reads the number from `PLAN_LIMITS`. Pro users don't see it.
+- **Free limit (owner, 2026-10-22, replaces "limit up front"):** no limit line before sharing; a constraint at the moment of starting costs starts. The limit first appears in the Review offer when the selection exceeds it, and on the existing Pro entry points.
 - **Offer at the reveal:** when the selection exceeds the remaining Free capacity, offer two equal choices instead of the warning. "Choose up to N to save free" keeps the existing selection review. "Save all with Pro", with the localized annual price, starts the purchase. The offer is not styled as a warning or `role="alert"`. Rejected: blurring or view-only overflow, and exempting the setup from the limit.
 - **Pro screen** (`PaywallModal`): leads with what Pro unlocks (the whole story, unlimited habits, more storage), with usage limits below as supporting detail. This applies everywhere it opens.
 - **Next step (owner, 2026-10-22: choice A):** after a Life Setup save, one slim dismissible card with two actions: add today's memory, and turn on the daily check-in reminder. Shown once per account. No guided prompts.
@@ -84,7 +84,7 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 - [ ] A2: Skip lands on Today. The step never shows again for that account on any device; the Story invitation follows its existing rules.
 - [ ] A3: If Life Setup is unavailable (capabilities unavailable or failing to load), the user lands on Today with no error or visible redirect, and the marker is not set.
 - [x] A4: An account with saved Story items, or with `lifeSetupDismissed` set, never sees the step, and Today shows no flash or redirect loop.
-- [x] A5: The share step shows the smaller "few moments" ask with examples. Free users also see the limit line with the number from `PLAN_LIMITS`; Pro users don't.
+- [x] A5: The share step shows the smaller "few moments" ask with examples and no plan-limit line (owner, 2026-10-22).
 - [x] A6: When a Free user's selection exceeds the remaining capacity, the reveal shows "Choose up to N to save free" and "Save all with Pro" with the localized annual price, styled as an offer, not a warning.
 - [ ] A7: After a confirmed Pro purchase from that offer (web via redirect, or native in-app), the user is back in the same review with the selection intact and can save all. A cancelled purchase changes nothing. A save rejected for quota shows the offer again.
 - [x] A8: The Pro screen leads with what Pro unlocks; usage limits appear below as supporting detail.

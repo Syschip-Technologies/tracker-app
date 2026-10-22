@@ -1,11 +1,13 @@
 <!--
   Invariants:
-  Shown only inside the signed-in app after account consent loads; never on auth screens. Choices: Accept / Deny / Not now.
+  Shown only inside the signed-in app after account consent loads; never on auth screens or the /app/welcome first run. Choices: Accept / Deny / Not now.
   Not now hides the prompt for the current sign-in (sessionStorage per user, cleared on sign-out in useAnalyticsConsent). The server counts deferrals and the third becomes Deny (server/db/repositories/analyticsConsent.ts + DB check); an uncertain Not now response is reconciled with the server before another increment.
   While a device-local Deny is not yet saved to the account (denialPending) the prompt stays visible and Not now is disabled. Privacy settings can change a final decision.
   Banner keeps full touch-safe labels and clears mobile tabs/safe areas (hidden on /app/settings/* like the tabs).
 -->
 <script setup lang="ts">
+import { LIFE_SETUP_WELCOME_PATH } from '~/utils/firstRunLifeSetup'
+
 const route = useRoute()
 const user = useSupabaseUser()
 const consent = useAnalyticsConsent()
@@ -15,7 +17,7 @@ const ready = ref(false)
 
 const userId = computed(() => user.value?.id || (user.value as { sub?: string } | null)?.sub || null)
 const visible = computed(() => ready.value && authReady.value && Boolean(userId.value)
-  && (route.path === '/app' || route.path.startsWith('/app/'))
+  && (route.path === '/app' || route.path.startsWith('/app/')) && route.path !== LIFE_SETUP_WELCOME_PATH
   && (!useMobileShell.value || route.path === '/app/settings')
   && consent.ownerId.value === userId.value && consent.accountReady.value
   && !consent.promptDismissed.value

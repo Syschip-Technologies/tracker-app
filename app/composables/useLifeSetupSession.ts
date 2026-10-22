@@ -1,4 +1,3 @@
-import { PLAN_LIMITS } from '~~/lib/domain/billing';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import type { StoryIngestionItem } from '~~/lib/domain/storyIngestion';
 import { readLifeSetupCheckoutReturn, rememberLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
@@ -43,12 +42,6 @@ export function useLifeSetupSession(options: {
       ? billing.status.value.usage.storyItems.limit
       : null
   }));
-  // Free users see the combined Story limit before sharing; Pro users and unenforced plans do not.
-  const freeStoryLimit = computed(() => (
-    billing.status.value?.quotaEnforcementEnabled && billing.status.value.plan === 'free'
-      ? PLAN_LIMITS.free.maxStoryItems
-      : null
-  ));
   const annualPrice = computed(() => billing.offers.value.find((offer) => offer.cadence === 'annual')?.price ?? null);
   // While a web checkout return is confirming, the review waits instead of re-showing the offer; an
   // unconfirmed or cancelled return ends that wait and the offer comes back.
@@ -185,7 +178,6 @@ export function useLifeSetupSession(options: {
     flowRef,
     platform,
     storyQuota,
-    freeStoryLimit,
     annualPrice,
     purchasePending,
     billingCommitProblem,

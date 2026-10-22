@@ -5,7 +5,7 @@
   Proposal pills: Kind, optional Category, Date last (respects precision, two-digit apostrophe year). Saved edits replace the local review item immediately.
   Web edits a proposal in a compact modal; mobile uses MobileStoryEditor in draft mode on a raised surface, whose native Back (with discard protection) runs before this flow's handler; never autosave an unfinished item on exit.
   Third-party AI disclosure (Apple 5.1.2(i)): iOS shows one caption under Create draft (showAiNotice); no provider naming in app UI and no separate permission step (owner, 2026-10-17).
-  T0049: Share asks for "a few moments that shaped you"; Free users see the combined Story limit (freeStoryLimit) before sharing. Over the remaining Free capacity, Review offers two equal choices, never a warning: choose up to N to save free (the normal selection) or save all with Pro at the annual price (emits upgrade). While a purchase confirms, the offer gives way to a pending note. First run (/app/welcome) labels Cancel "Skip for now", sets the title and shows the finished Welcome step (check only at phone width); any close with nothing shared emits skip (the draft is removed), otherwise the normal leave choice applies.
+  T0049: Share asks for "a few moments that shaped you"; the Free limit is not shown before sharing (owner, 2026-10-22: it first appears in the Review offer). Over the remaining Free capacity, Review offers two equal choices, never a warning: choose up to N to save free (the normal selection) or save all with Pro at the annual price (emits upgrade). While a purchase confirms, the offer gives way to a pending note. First run (/app/welcome) labels Cancel "Skip for now", sets the title and is full page (fullPage: brand mark in the header, footer actions held to the content width); any close with nothing shared emits skip (the draft is removed), otherwise the normal leave choice applies.
 -->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons';
@@ -55,12 +55,11 @@ const props = defineProps<{
   storyUsage?: number | null;
   storyLimit?: number | null;
   planDialogActive?: boolean;
-  freeStoryLimit?: number | null;
   annualPrice?: string | null;
   purchasePending?: boolean;
   firstRun?: boolean;
   title?: string;
-  welcomeStep?: boolean;
+  fullPage?: boolean;
   mobile?: boolean;
 }>();
 const sourceKind = defineModel<StoryIngestionSourceKind>('sourceKind', { required: true });
@@ -657,6 +656,9 @@ watch(sourceKind, async (kind) => {
   >
     <div v-if="!props.mobile" class="relative shrink-0 overflow-hidden">
       <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-5">
+        <div v-if="props.fullPage" class="absolute left-5 top-1/2 -translate-y-1/2">
+          <Logo cut="small" class="h-7" />
+        </div>
         <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">{{ props.title ?? 'Story view setup' }}</h2>
         <div class="absolute right-5 top-1/2 -translate-y-1/2">
           <UButton
@@ -677,25 +679,6 @@ watch(sourceKind, async (kind) => {
         class="border-b border-default bg-elevated/50 px-5 py-2.5"
       >
         <ol class="mx-auto flex w-fit max-w-full items-center justify-center gap-2">
-          <!-- Phone width fits three labelled steps only with the finished one reduced to its check. -->
-          <template v-if="props.welcomeStep">
-            <li class="flex min-h-11 items-center">
-              <span class="grid size-6 shrink-0 place-items-center rounded-full border border-primary bg-primary text-inverted shadow-xs">
-                <UIcon name="i-lucide-check" class="size-3" />
-              </span>
-              <span class="sr-only">Welcome</span>
-            </li>
-            <li aria-hidden="true" class="h-px w-5 shrink-0 bg-primary/60" />
-          </template>
-          <template v-if="props.welcomeStep">
-            <li class="flex min-h-9 items-center gap-2 px-2.5 py-1.5 text-sm font-semibold text-muted">
-              <span class="grid size-6 shrink-0 place-items-center rounded-full border border-primary bg-primary text-inverted shadow-xs">
-                <UIcon name="i-lucide-check" class="size-3" />
-              </span>
-              <span>Welcome</span>
-            </li>
-            <li aria-hidden="true" class="h-px w-8 shrink-0 bg-primary/60 sm:w-12" />
-          </template>
           <li>
             <button
               type="button"
@@ -828,7 +811,6 @@ watch(sourceKind, async (kind) => {
           <div class="space-y-1.5">
             <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">A few moments that shaped you</h3>
             <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">A move, a school, a first job, a person who mattered. Start with a few; approximate dates work fine, and you can change details later.</p>
-            <p v-if="props.freeStoryLimit" class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Free keeps {{ props.freeStoryLimit }} memories and phases combined; Pro keeps your whole story.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
@@ -1169,7 +1151,7 @@ watch(sourceKind, async (kind) => {
         ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
         : 'border-t border-default bg-default px-5 py-4'"
     >
-      <div class="flex min-h-11 w-full items-center justify-between gap-3">
+      <div class="flex min-h-11 w-full items-center justify-between gap-3" :class="props.fullPage && !props.mobile ? 'mx-auto max-w-2xl' : ''">
         <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">{{ props.firstRun ? 'Skip for now' : 'Cancel' }}</AppButton>
         <AppButton
           v-if="step === 'share' && props.draft.state !== 'processing'"
