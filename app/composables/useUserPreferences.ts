@@ -1368,6 +1368,13 @@ export function useUserPreferences() {
     state.value = { ...state.value, lifeSetupDismissed: true };
   };
 
+  // One-time T0049 markers: set only when the step or card is actually shown; the server keeps them sticky.
+  const markLifeSetupShown = async (key: 'lifeSetupFirstRunOffered' | 'lifeSetupNextStepShown') => {
+    if (state.value[key]) return true;
+    state.value = { ...state.value, [key]: true };
+    return await persistNow({ [key]: true });
+  };
+
 
   const persistNow = async (patch?: Partial<UserPreferences>) => {
     if (!import.meta.client) return false;
@@ -1449,6 +1456,8 @@ export function useUserPreferences() {
     dailyReminderTime: computed(() => state.value.dailyReminderTime),
     examplesDismissed: computed(() => state.value.examplesDismissed),
     lifeSetupDismissed: computed(() => state.value.lifeSetupDismissed),
+    lifeSetupFirstRunOffered: computed(() => state.value.lifeSetupFirstRunOffered),
+    lifeSetupNextStepShown: computed(() => state.value.lifeSetupNextStepShown),
     examplesFirstLoadedDate: computed(() => state.value.examplesFirstLoadedDate ?? todayDateKey),
     // neutralColor removed
     hydrated: computed(() => isHydrated.value),
@@ -1460,6 +1469,7 @@ export function useUserPreferences() {
     refresh: loadFromServer,
     persistNow,
     dismissLifeSetup,
+    markLifeSetupShown,
     setDisplayName,
     setMode,
     setJournalLayout,

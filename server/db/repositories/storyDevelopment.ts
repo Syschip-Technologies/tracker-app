@@ -11,9 +11,10 @@ export function buildStoryDevelopmentResetStatements(userId: string, updatedAt: 
     { sql: 'DELETE FROM home_resurfacing_daily_cache WHERE user_id=?', params: [userId] },
     {
       sql: `INSERT INTO user_preferences (user_id,prefs,updated_at)
-        VALUES (?,json_object('lifeSetupDismissed',json('false')),?)
+        VALUES (?,json_object('lifeSetupDismissed',json('false'),'lifeSetupFirstRunOffered',json('false'),'lifeSetupNextStepShown',json('false')),?)
         ON CONFLICT(user_id) DO UPDATE SET
-          prefs=json_set(CASE WHEN json_valid(prefs) THEN prefs ELSE '{}' END, '$.lifeSetupDismissed', json('false')),
+          prefs=json_set(CASE WHEN json_valid(prefs) THEN prefs ELSE '{}' END, '$.lifeSetupDismissed', json('false'),
+            '$.lifeSetupFirstRunOffered', json('false'), '$.lifeSetupNextStepShown', json('false')),
           updated_at=excluded.updated_at`,
       params: [userId, updatedAt]
     }

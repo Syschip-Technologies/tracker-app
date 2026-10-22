@@ -5,6 +5,7 @@
   Proposal pills: Kind, optional Category, Date last (respects precision, two-digit apostrophe year). Saved edits replace the local review item immediately.
   Web edits a proposal in a compact modal; mobile uses MobileStoryEditor in draft mode on a raised surface, whose native Back (with discard protection) runs before this flow's handler; never autosave an unfinished item on exit.
   Third-party AI disclosure (Apple 5.1.2(i)): iOS shows one caption under Create draft (showAiNotice); no provider naming in app UI and no separate permission step (owner, 2026-10-17).
+  T0049: Share asks for "a few moments that shaped you"; Free users see the combined Story limit (freeStoryLimit) before sharing. Over the remaining Free capacity, Review offers two equal choices, never a warning: choose up to N to save free (the normal selection) or save all with Pro at the annual price (emits upgrade). While a purchase confirms, the offer gives way to a pending note. First run swaps Cancel for Skip, which emits skip only when nothing was shared yet.
 -->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons';
@@ -54,6 +55,10 @@ const props = defineProps<{
   storyUsage?: number | null;
   storyLimit?: number | null;
   planDialogActive?: boolean;
+  freeStoryLimit?: number | null;
+  annualPrice?: string | null;
+  purchasePending?: boolean;
+  firstRun?: boolean;
   mobile?: boolean;
 }>();
 const sourceKind = defineModel<StoryIngestionSourceKind>('sourceKind', { required: true });
@@ -117,6 +122,7 @@ const emit = defineEmits<{
   'add-item': [kind: 'memory' | 'phase'];
   'check-status': [];
   upgrade: [selectedCount: number];
+  skip: [];
 }>();
 
 const recorder = useLifeSetupRecorder();
@@ -269,6 +275,11 @@ const quota = computed(() => evaluateStorySetupQuota(selectedCount.value, props.
 const remainingCapacity = computed(() => quota.value.remaining);
 const quotaOverage = computed(() => quota.value.overage);
 const quotaBlocksCommit = computed(() => quota.value.blocksCommit);
+// The offer appears only when some Free capacity is left; a full Free plan keeps the limit-reached note.
+const quotaOfferVisible = computed(() => quotaBlocksCommit.value && (remainingCapacity.value ?? 0) > 0 && !props.purchasePending);
+const choosingFree = ref(false);
+watch(quotaBlocksCommit, (blocks) => { if (!blocks) choosingFree.value = false; });
+const saveAllLabel = computed(() => props.annualPrice ? `Save all with Pro · ${props.annualPrice}/year` : 'Save all with Pro');
 const phaseConflictIds = computed(() => lifeSetupPhaseConflictIds(items.value, props.phases, todayKey()));
 const selectedHaveIssues = computed(() => items.value.some((item) => item.included && (
   item.issues.some((issue) => STORY_INGESTION_BLOCKING_ISSUES.has(issue)) || phaseConflictIds.value.has(item.canonicalId)
@@ -581,6 +592,15 @@ async function closeRequested() {
   emit('save-later', null);
 }
 
+// First-run Skip: an untouched draft is removed; anything shared goes through the normal leave choice.
+async function skipRequested() {
+  if (props.committing || props.planDialogActive) return;
+  const shared = activeStep.value === 'review' || !!reviewedSource.value || !!recorder.take.value || !!typedText.value.trim()
+    || recorder.status.value === 'recording' || recorder.status.value === 'paused';
+  if (shared) { await closeRequested(); return; }
+  emit('skip');
+}
+
 async function mobileBackRequested() {
   if (editingItem.value) {
     cancelCurrentEditing();
@@ -792,8 +812,9 @@ watch(sourceKind, async (kind) => {
 
         <div class="space-y-3" :class="props.mobile ? 'pt-4' : 'pt-5'">
           <div class="space-y-1.5">
-            <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
-            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
+            <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">A few moments that shaped you</h3>
+            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">A move, a school, a first job, a person who mattered. Start with a few; approximate dates work fine, and you can change details later.</p>
+            <p v-if="props.freeStoryLimit" class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Free keeps {{ props.freeStoryLimit }} memories and phases combined; Pro keeps your whole story.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
@@ -895,36 +916,53 @@ watch(sourceKind, async (kind) => {
         <UAlert v-if="props.draft.issues.length" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
 
         <div
-          v-if="quotaBlocksCommit"
-          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-card border border-warning/30 bg-warning/5 p-4 text-start"
-          role="alert"
+          v-if="props.purchasePending && quotaBlocksCommit"
+          class="flex items-center gap-3 rounded-card border border-default/70 bg-elevated/70 p-4 text-start"
+          role="status"
+          aria-live="polite"
         >
-          <div class="flex items-center gap-3.5 min-w-0">
-            <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-warning/15 text-warning">
-              <UIcon name="i-lucide-circle-alert" class="size-5" aria-hidden="true" />
-            </div>
-            <div class="space-y-0.5 min-w-0">
-              <h4 class="text-base font-semibold text-highlighted">
-                Reduce your selection or upgrade
-              </h4>
-              <p class="text-sm leading-relaxed text-muted">
-                Deselect {{ quotaOverage }} {{ quotaOverage === 1 ? 'item' : 'items' }} to fit your Free plan, or upgrade to Pro for unlimited items.
-              </p>
-            </div>
+          <UIcon name="i-lucide-circle-dashed" class="size-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+          <p class="text-sm leading-relaxed text-muted">Confirming your Pro purchase. Your selection is kept; you can save everything once it's confirmed.</p>
+        </div>
+
+        <div
+          v-else-if="quotaOfferVisible && !choosingFree"
+          class="space-y-3.5 rounded-card border border-default/70 bg-elevated/70 p-4 text-start"
+          data-testid="life-setup-offer"
+        >
+          <div class="space-y-0.5">
+            <h4 class="text-base font-semibold text-highlighted">
+              Your story has {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }}
+            </h4>
+            <p class="text-sm leading-relaxed text-muted">
+              Free keeps {{ remainingCapacity }} more. Pick the ones to keep, or keep everything with Pro.
+            </p>
           </div>
-          <UButton
-            size="md"
-            color="warning"
-            variant="outline"
-            class="shrink-0 self-start sm:self-center font-medium"
-            @click="emit('upgrade', selectedCount)"
-          >
-            View options
+          <div class="grid gap-2 sm:grid-cols-2">
+            <AppButton tone="secondary" class="justify-center text-sm" @click="choosingFree = true">
+              Choose up to {{ remainingCapacity }} to save free
+            </AppButton>
+            <AppButton tone="secondary" class="justify-center text-sm" @click="emit('upgrade', selectedCount)">
+              {{ saveAllLabel }}
+            </AppButton>
+          </div>
+        </div>
+
+        <div
+          v-else-if="quotaOfferVisible"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-card border border-default/70 bg-elevated/70 px-4 py-3 text-start"
+          role="status"
+        >
+          <p class="text-sm text-muted">
+            Choose up to {{ remainingCapacity }} to save free · deselect {{ quotaOverage }} more.
+          </p>
+          <UButton size="sm" color="primary" variant="link" class="px-0" @click="emit('upgrade', selectedCount)">
+            {{ saveAllLabel }}
           </UButton>
         </div>
 
         <div
-          v-else-if="remainingCapacity === 0"
+          v-else-if="remainingCapacity === 0 && !props.purchasePending"
           class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-card border border-default/70 bg-elevated/70 p-4 text-start"
           role="status"
         >
@@ -1118,7 +1156,8 @@ watch(sourceKind, async (kind) => {
         : 'border-t border-default bg-default px-5 py-4'"
     >
       <div class="flex min-h-11 w-full items-center justify-between gap-3">
-        <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
+        <AppButton v-if="props.firstRun" tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="skipRequested">Skip for now</AppButton>
+        <AppButton v-else tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
         <AppButton
           v-if="step === 'share' && props.draft.state !== 'processing'"
           tone="primary"

@@ -41,8 +41,8 @@ const propertyContracts: Record<AnalyticsEventName, readonly string[]> = {
   on_this_day_viewed: ['source', 'layout', 'lookbackKind', 'sourceKind'],
   on_this_day_clicked: ['source', 'layout', 'lookbackKind', 'sourceKind'],
   storage_quota_hit: ['resource', 'usage', 'limit', 'requested_delta', 'platform'],
-  life_setup_offered: ['platform'],
-  life_setup_started: ['platform', 'outcome_code'],
+  life_setup_offered: ['platform', 'surface'],
+  life_setup_started: ['platform', 'outcome_code', 'surface'],
   life_setup_source_selected: ['platform', 'source_kind'],
   life_setup_extraction_result: ['source_kind', 'outcome_code', 'proposal_count', 'issue_count', 'token_count', 'model', 'prompt_version', 'duration_bucket'],
   life_setup_review_opened: ['platform', 'source_kind', 'proposal_count'],
@@ -83,7 +83,7 @@ const propertyContracts: Record<AnalyticsEventName, readonly string[]> = {
 }
 
 const enums: Record<string, ReadonlySet<string>> = {
-  surface: new Set(['landing', 'pricing', 'auth']),
+  surface: new Set(['landing', 'pricing', 'auth', 'first_run', 'story']),
   source: new Set(['confirm', 'habits', 'home', 'journal', 'story', 'landing', 'pricing', 'auth', 'direct', 'other', 'unknown']),
   platform: new Set(['ios', 'android', 'web', 'server', 'unknown']),
   result: new Set(['granted', 'denied', 'unknown']),

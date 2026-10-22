@@ -261,3 +261,19 @@ export function deriveItemSemanticIssues(args: {
 
   return [...issues];
 }
+
+/** First-run Life Setup (T0049): offered once, full screen, only to an account that has never
+ * seen it, has not dismissed Life Setup, has no saved Story items and no draft to resume. */
+export function isFirstRunLifeSetupEligible(input: {
+  available: boolean;
+  firstRunOffered: boolean;
+  lifeSetupDismissed: boolean;
+  hasStoryItems: boolean;
+  hasActiveDraft: boolean;
+}) {
+  return input.available && !input.firstRunOffered && !input.lifeSetupDismissed
+    && !input.hasStoryItems && !input.hasActiveDraft;
+}
+
+export const storyFirstRunSchema = z.object({ eligible: z.boolean() });
+export type StoryFirstRun = z.infer<typeof storyFirstRunSchema>;
