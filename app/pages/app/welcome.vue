@@ -213,7 +213,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
       </ol>
     </div>
     <div class="mobile-surface-footer relative bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pb-4 pt-3">
-      <UButton block size="lg" color="primary" class="min-h-11 rounded-full font-semibold" trailing-icon="i-lucide-move-right" :loading="starting" @click="startSetup">
+      <UButton block size="lg" color="primary" class="min-h-11 rounded-full font-semibold" trailing-icon="i-lucide-arrow-right" :loading="starting" @click="startSetup">
         Start my story
       </UButton>
     </div>
@@ -248,7 +248,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
           </li>
         </ol>
         <div class="mt-10 flex justify-center">
-          <UButton size="xl" color="primary" class="min-w-56 justify-center px-8 font-semibold" trailing-icon="i-lucide-move-right" :loading="starting" @click="startSetup">
+          <UButton size="xl" color="primary" class="min-w-56 justify-center px-8 font-semibold" trailing-icon="i-lucide-arrow-right" :loading="starting" @click="startSetup">
             Start my story
           </UButton>
         </div>
