@@ -73,7 +73,8 @@ import {
 import { resetStoryForDevelopment } from '../server/db/repositories/storyDevelopment';
 import { hasStoryItems } from '../server/db/repositories/story';
 import { fetchUserPreferences, upsertUserPreferences } from '../server/db/repositories/userPreferences';
-import { isFirstRunLifeSetupEligible } from '../lib/domain/storyIngestion';
+import { firstRunWelcomeEntry, isFirstRunLifeSetupEligible } from '../lib/domain/storyIngestion';
+import { lifeSetupCheckoutReturnPath, parseLifeSetupCheckoutReturn } from '../app/utils/lifeSetupCheckoutReturn';
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -1572,6 +1573,31 @@ test('first-run Life Setup is offered only to an untouched account with Life Set
   assert.equal(isFirstRunLifeSetupEligible({ ...fresh, lifeSetupDismissed: true }), false);
   assert.equal(isFirstRunLifeSetupEligible({ ...fresh, hasStoryItems: true }), false);
   assert.equal(isFirstRunLifeSetupEligible({ ...fresh, hasActiveDraft: true }), false);
+});
+
+test('/app/welcome admits refreshes and checkout returns the automatic redirect would refuse (T0049 A1, A7, A10)', () => {
+  const empty = { available: true, hasStoryItems: false, hasActiveDraft: false };
+  assert.equal(firstRunWelcomeEntry(empty), 'intro');
+  // Already offered (a refresh after the intro marked it) is not part of admission.
+  assert.equal(isFirstRunLifeSetupEligible({ ...empty, firstRunOffered: true, lifeSetupDismissed: false }), false);
+  assert.equal(firstRunWelcomeEntry({ ...empty, hasActiveDraft: true }), 'resume');
+  assert.equal(firstRunWelcomeEntry({ ...empty, hasStoryItems: true }), 'leave');
+  assert.equal(firstRunWelcomeEntry({ ...empty, hasStoryItems: true, hasActiveDraft: true }), 'leave');
+  assert.equal(firstRunWelcomeEntry({ ...empty, available: false, hasActiveDraft: true }), 'leave');
+});
+
+test('a web checkout return reopens the review on the page it left from (T0049 A7)', () => {
+  const now = 1_000_000;
+  const entry = (value: object) => JSON.stringify({ userId: 'u1', draftId: 'd1', at: now - 1000, ...value });
+  assert.deepEqual(parseLifeSetupCheckoutReturn(entry({ surface: 'welcome' }), now), { userId: 'u1', draftId: 'd1', surface: 'welcome' });
+  // Entries written before the surface existed, or with an unknown one, came from Story.
+  assert.equal(parseLifeSetupCheckoutReturn(entry({}), now)?.surface, 'story');
+  assert.equal(parseLifeSetupCheckoutReturn(entry({ surface: 'elsewhere' }), now)?.surface, 'story');
+  assert.equal(parseLifeSetupCheckoutReturn(entry({ at: now - 60 * 60 * 1000 }), now), null);
+  assert.equal(parseLifeSetupCheckoutReturn(JSON.stringify({ userId: 'u1', at: now }), now), null);
+  assert.equal(parseLifeSetupCheckoutReturn(null, now), null);
+  assert.equal(lifeSetupCheckoutReturnPath('welcome'), '/app/welcome');
+  assert.equal(lifeSetupCheckoutReturnPath('story'), '/app/story');
 });
 
 test('annual framing is worked out from offer amounts; the saving hides without a comparable monthly offer (T0049 A12)', () => {

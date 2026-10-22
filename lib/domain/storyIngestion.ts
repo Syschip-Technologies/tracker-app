@@ -262,8 +262,8 @@ export function deriveItemSemanticIssues(args: {
   return [...issues];
 }
 
-/** First-run Life Setup (T0049): offered once, full screen, only to an account that has never
- * seen it, has not dismissed Life Setup, has no saved Story items and no draft to resume. */
+/** First-run Life Setup (T0049): the automatic redirect to /app/welcome happens once, only for an account
+ * that has never seen it, has not dismissed Life Setup, has no saved Story items and no draft to resume. */
 export function isFirstRunLifeSetupEligible(input: {
   available: boolean;
   firstRunOffered: boolean;
@@ -273,6 +273,13 @@ export function isFirstRunLifeSetupEligible(input: {
 }) {
   return input.available && !input.firstRunOffered && !input.lifeSetupDismissed
     && !input.hasStoryItems && !input.hasActiveDraft;
+}
+
+/** What /app/welcome shows once loaded. Separate from the automatic redirect rule: a refresh or a web
+ * checkout return reaches the page after the offer was marked or a draft exists, and must not be turned away. */
+export function firstRunWelcomeEntry(input: { available: boolean; hasStoryItems: boolean; hasActiveDraft: boolean }) {
+  if (!input.available || input.hasStoryItems) return 'leave' as const;
+  return input.hasActiveDraft ? 'resume' as const : 'intro' as const;
 }
 
 /** `settled`: the answer will not change for this account (Life Setup was available), so a device may

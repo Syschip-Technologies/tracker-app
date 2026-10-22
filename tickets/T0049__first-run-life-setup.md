@@ -5,21 +5,17 @@ Created: 2026-10-21 23:40
 
 ## Status
 
-_As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to K28). Astra reviewed the code pass; all six findings are fixed.
+_As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to K28). Reworked after owner feedback: first run is now its own page, `/app/welcome`, instead of Story auto-opening a modal (Astra consulted; plan accepted).
 
-- **Verified on web and the mobile-shell preview (2026-10-22, disposable preview account, since removed):**
-  - Sign-in opens first-run Life Setup full screen. Skip, the close button and Back land on Today and remove an untouched draft; it never returns, even with the device memo cleared.
-  - Save for later lands on Today and Story offers "Continue setup".
-  - New share copy and Free-limit line; the over-limit offer and its free path; Pro opens directly with benefits first.
-  - Saving stays on Story with the next-step card once; Add today's memory opens the editor.
-  - Unit tests and gate green.
-- **Found and fixed in testing:** Story decided before the capabilities request finished.
-- **Not verified:** A7 and the runtime annual line (preview has no web purchases; needs Cashfree sandbox), A1 native and the reminder action (next TestFlight).
-- **Known limits:** a server-rendered first `/app` load skips the step (the Story invitation remains). A capabilities failure after the redirect returns to Today visibly.
+- **New flow:** signup → `/app/welcome` with no app navigation → short intro (what happens, Start / Skip for now) → the same Share → Review on the page → save lands on Story with the next-step card; Skip or closing lands on Today. A refresh or web checkout return resumes the draft there. The launch Pro offer is not checked on the page or on the hop out.
+- **Code:** Story and welcome share `useLifeSetupSession`. Unit tests 81/81; lint and typecheck green.
+- **Not verified (owner: no browser check this pass):** the welcome page in a browser, on web or phone. The earlier runtime pass (A2, A4–A6, A8–A10) covered the Story-hosted version; A1, A2 and A9 need a re-check on the new page.
+- **Still blocked:** A7 and the runtime annual line (Cashfree sandbox), native A1 and the reminder action (next TestFlight).
+- **Known limits:** a server-rendered first `/app` load skips the welcome page (the Story invitation remains).
 
 ## User Summary
 
-- A new account goes straight into Life Setup after signup, on web, iOS and Android, once, with a clear Skip.
+- A new account lands on a short welcome page after signup that explains Life Setup, then runs it on the same page, on web, iOS and Android, once, with a clear Skip.
 - The first ask is small: a few moments that shaped you. Free users see the 8-item limit before they share.
 - The reveal offers two choices, "save up to 8 free" or "save all with Pro" at the real price, instead of a warning. The Pro screen everywhere leads with what Pro unlocks.
 - After saving, one small card suggests a next step (add today's memory, or turn on a daily reminder), then the user is left alone.
@@ -51,6 +47,7 @@ _As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to
 All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consulted (`_ops/astra/mrr-reshape-2026-10-21.out`).
 
 - **First run:** full screen right after signup, skippable, shown once, on web, iOS and Android. The Story page invitation stays as the fallback.
+- **First-run page (owner, 2026-10-22):** a dedicated `/app/welcome` page with a short intro, not Story auto-opening its modal, so the step neither appears out of the blue nor flashes Story first. Saving lands on Story; Skip on Today. Astra consulted (session `01a16218`); not adopted: a server-rendered eligibility handoff for a direct first `/app` load (rare, kept as a known limit).
 - **Smaller first ask:** the share step invites "a few moments that shaped you", with concrete examples (a move, a school, a first job, a person), instead of the whole life story. It applies to every Life Setup entry, so there is one flow.
 - **Free limit up front:** Free users see one line before sharing, in substance "Free keeps 8 memories and phases combined; Pro keeps your whole story". Phases count toward the limit, so the line must say so. It reads the number from `PLAN_LIMITS`. Pro users don't see it.
 - **Offer at the reveal:** when the selection exceeds the remaining Free capacity, offer two equal choices instead of the warning. "Choose up to N to save free" keeps the existing selection review. "Save all with Pro", with the localized annual price, starts the purchase. The offer is not styled as a warning or `role="alert"`. Rejected: blurring or view-only overflow, and exempting the setup from the limit.
@@ -64,7 +61,7 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 
 ### Owners and contracts
 
-- `app/pages/app/story.vue` (`Invariants:` line 3, `openLifeSetup`, `storySetupCandidate`, `canResumeLifeSetup`): already wires the flow, birth date, quota, billing and commit. Preferred route: send the first-run user to Story with a first-run query flag, and have Story auto-open the flow. Skip goes to `/app`; finishing stays on Story. Extract the wiring into a new page only if this route cannot meet the criteria.
+- `app/pages/app/welcome.vue` (first run: intro, admission `firstRunWelcomeEntry`, exits, hand-over to Story) and `app/pages/app/story.vue` (invitation, modal, next-step card) both host the flow through `app/composables/useLifeSetupSession.ts` (commit, plan limit, checkout, save-later, analytics). `app/middleware/first-run.ts` redirects; `app/pages/app.vue` skips acquisition checks on and right after the welcome page.
 - `app/composables/useStoryLifeSetup.ts` `openFlow`, `recoverPendingCommit`: keep draft create/resume and pending-commit recovery.
 - `app/components/story/setup/LifeSetupFlow.vue`:
   - share-step copy (the "Share your story" block);
@@ -82,15 +79,15 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 
 ### Acceptance criteria
 
-- [x] A1: Given a new account with no saved Story items and Life Setup available, when it first enters `/app` after signup (web, iOS or Android), then Life Setup opens full screen with a visible Skip.
-- [x] A2: Skip lands on Today. The step never shows again for that account on any device; the Story invitation follows its existing rules.
+- [ ] A1: Given a new account with no saved Story items and Life Setup available, when it first enters `/app` after signup (web, iOS or Android), then the welcome page explains the step and offers Start and a visible Skip; Start opens Life Setup on that page.
+- [ ] A2: Skip lands on Today. The step never shows again for that account on any device; the Story invitation follows its existing rules.
 - [ ] A3: If Life Setup is unavailable (capabilities unavailable or failing to load), the user lands on Today with no error or visible redirect, and the marker is not set.
 - [x] A4: An account with saved Story items, or with `lifeSetupDismissed` set, never sees the step, and Today shows no flash or redirect loop.
 - [x] A5: The share step shows the smaller "few moments" ask with examples. Free users also see the limit line with the number from `PLAN_LIMITS`; Pro users don't.
 - [x] A6: When a Free user's selection exceeds the remaining capacity, the reveal shows "Choose up to N to save free" and "Save all with Pro" with the localized annual price, styled as an offer, not a warning.
 - [ ] A7: After a confirmed Pro purchase from that offer (web via redirect, or native in-app), the user is back in the same review with the selection intact and can save all. A cancelled purchase changes nothing. A save rejected for quota shows the offer again.
 - [x] A8: The Pro screen leads with what Pro unlocks; usage limits appear below as supporting detail.
-- [x] A9: After the first Life Setup save, the user lands on the Story timeline and sees one dismissible next-step card (add today's memory; turn on the daily reminder), shown once per account.
+- [ ] A9: After the first Life Setup save, the user lands on the Story timeline and sees one dismissible next-step card (add today's memory; turn on the daily reminder), shown once per account.
 - [x] A10: An app closed mid-draft lands on Today next time, and the Story invitation offers to resume the draft.
 - [ ] A12: The annual offer shows the annual total, the monthly equivalent and the saving, worked out from the offers' amounts (about 48% in USD and 44% in INR). The saving is hidden when either offer is missing.
 - [x] A11: `life_setup_offered` and `life_setup_started` carry `surface: 'first_run'` or `'story'`.
@@ -99,13 +96,13 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1–A6, A8–A10 | Runtime browser check (`./agent pw-open`), no console errors:<br>• a new web account: signup → step → Skip → Today;<br>• a second new account: share → over-limit offer → save 8 free → Story with the next-step prompt;<br>• an account with Story items: Today, no redirect;<br>• the Pro screen opened from a habit limit leads with benefits | Done 2026-10-22 on web and `?mobileShell=1` (dev server w5, preview D1/Supabase, disposable account): A1, A2, A4–A6, A8–A10 pass; no console errors from this work. A3 by inspection (endpoint returns ineligible when Life Setup is off). |
+| A1–A6, A8–A10 | Runtime browser check (re-run on `/app/welcome`) (`./agent pw-open`), no console errors:<br>• a new web account: signup → step → Skip → Today;<br>• a second new account: share → over-limit offer → save 8 free → Story with the next-step prompt;<br>• an account with Story items: Today, no redirect;<br>• the Pro screen opened from a habit limit leads with benefits | Done 2026-10-22 on web and `?mobileShell=1` for the Story-hosted version (dev server w5, preview D1/Supabase, disposable account): A1, A2, A4–A6, A8–A10 passed. The `/app/welcome` rework is not browser-checked yet (owner: none this pass). A3 by inspection (endpoint returns ineligible when Life Setup is off). |
 | A7 (web) | Cashfree sandbox: purchase from the offer → return → same review → save all; cancel path leaves the review unchanged | Blocked: preview has web purchases disabled (Pro screen says subscriptions are not available). Code: review flushed, return bound to account + draft, cancelled return re-shows the offer. |
 | A7 (native) | Apple/Google sandbox purchase from the offer. BLOCKED until T0046 sandbox access; until then, inspect the purchase-success → billing refresh → save path | Pending |
 | A1 (native) | iOS TestFlight or simulator: a new account sees the step after signup | Pending next TestFlight build. |
-| A2, A4, A9 | Focused unit tests of the eligibility and marker rules (marker set only when shown; dismissed or non-empty accounts excluded; next step once) | Done: `tests/story-life-setup.test.ts` (rule, sticky markers, hasStoryItems); 79/79. |
+| A2, A4, A9 | Focused unit tests of the eligibility and marker rules (marker set only when shown; dismissed or non-empty accounts excluded; next step once) | Done: `tests/story-life-setup.test.ts` (rule, sticky markers, hasStoryItems, welcome admission, checkout return page); 81/81. |
 | A12 | Unit test of the price-framing helper (USD and INR, missing offer) plus the runtime check of the Pro screen | Unit test done (USD 48%, INR 44%, no monthly offer, currency mismatch). Runtime line pending purchasable offers. |
-| A11 | Unit test or inspection of the analytics schema and both call sites | Done by inspection: `lib/domain/analytics.ts` allowlist and both Story call sites send `surface`. |
+| A11 | Unit test or inspection of the analytics schema and both call sites | Done by inspection: `lib/domain/analytics.ts` allowlist; `useLifeSetupSession` (started) and the Story and welcome pages (offered) send `surface`. |
 
 ### Development plan
 

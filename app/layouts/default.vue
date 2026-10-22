@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 import type { AccountDataView } from '~/composables/useAccountDataModal';
-import { peekLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
+import { lifeSetupCheckoutReturnPath, peekLifeSetupCheckoutReturn } from '~/utils/lifeSetupCheckoutReturn';
+import { LIFE_SETUP_WELCOME_PATH } from '~/utils/firstRunLifeSetup';
 
 const isOptionsModalOpen = ref(false);
 
@@ -81,18 +82,20 @@ const onAccountDataAfterLeave = () => {
 const route = useRoute();
 const router = useRouter();
 const billing = useBilling();
+// The first run (T0049) is a focused page: no app header or sidebar.
+const onboardingRoute = computed(() => route.path === LIFE_SETUP_WELCOME_PATH);
 const settingsSectionCookie = useCookie<string>('tracker-settings-last-section', { sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 });
 
 onMounted(() => {
   if (!import.meta.client) return;
   window.addEventListener('open-options-modal', onOpenOptionsModal);
   if (route.query.checkout === 'return' && !useMobileShell.value) {
-    // Back from Cashfree's hosted checkout: reopen the Life Setup review that started it (T0049), or
+    // Back from Cashfree's hosted checkout: reopen the Life Setup review that started it, on its page (T0049), or
     // show Settings → Plan, while the server confirms payment.
     const lifeSetupReturn = peekLifeSetupCheckoutReturn();
     const user = useSupabaseUser().value as { id?: string; sub?: string } | null;
     if (lifeSetupReturn && lifeSetupReturn.userId === (user?.id || user?.sub)) {
-      void router.replace({ path: '/app/story', query: { setup: 'resume' } });
+      void router.replace({ path: lifeSetupCheckoutReturnPath(lifeSetupReturn.surface), query: { setup: 'resume' } });
     } else {
       void router.replace({ query: { ...route.query, checkout: undefined } });
       settingsSectionCookie.value = 'billing';
@@ -126,6 +129,9 @@ onBeforeUnmount(() => {
     >
       <slot />
     </MobileAppShell>
+    <div v-else-if="onboardingRoute" class="min-h-screen min-w-0 bg-default text-default">
+      <slot />
+    </div>
     <div v-else class="min-h-screen min-w-0 bg-default text-default flex flex-col">
       <!-- Thin sticky app header -->
       <AppHeader/>
