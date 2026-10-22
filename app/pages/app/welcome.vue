@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  T0049 first run: the target of middleware/first-run.ts after signup. The intro leads with the outcome, three steps (share, we draft, you review) and one primary "Start my story"; Skip for now stays visible but quiet in the header, with the brand mark and theme-aware wordmark. Then the same Share -> Review flow runs full page (LifeSetupFlow fullPage on web; the page itself on mobile), never as a modal over another page (useLifeSetupSession). The shell omits app navigation, the usage-data prompt and acquisition-offer checks here (default layout, MobileAppShell, AnalyticsConsentPrompt, pages/app.vue).
+  T0049 first run: the target of middleware/first-run.ts after signup. The intro is brief: an outcome headline and one line, three one-line steps (share, we place, you review) and one primary "Start my story"; Skip for now stays visible but quiet in the header, with the brand mark and theme-aware wordmark. Then the same Share -> Review flow runs full page (LifeSetupFlow fullPage on web; the page itself on mobile), never as a modal over another page (useLifeSetupSession). The shell omits app navigation, the usage-data prompt and acquisition-offer checks here (default layout, MobileAppShell, AnalyticsConsentPrompt, pages/app.vue).
   Admission: any account whose story is empty while Life Setup is available; an active draft (refresh, web checkout return) skips the intro and resumes. Anything else, or a failed load, goes to Today. The intro writes lifeSetupFirstRunOffered once it shows, not before.
   Exits: Skip and every close without saving go to Today; route changes while the flow is open run its close first. A reconciled save (including a recovered one) goes to Story, which shows the next-step card once (useLifeSetupCompletedHandoff); the draft being closed by the commit is never read as an exit.
 -->
@@ -154,12 +154,12 @@ onBeforeRouteLeave((to) => {
   return false;
 });
 
-// The intro sells the outcome and removes doubt before the first tap: what to share, what happens, what stays in
-// the user's control. Same three steps on web (cards) and phone (rows).
+// The intro sells the outcome and removes doubt before the first tap, in as few words as possible: what to
+// share, what happens, what stays in the user's control. Same three steps on web (cards) and phone (rows).
 const introSteps = [
-  { icon: 'i-lucide-mic', title: 'Share a few moments', body: 'Speak or type: a move, a school, a first job, a person who mattered.' },
-  { icon: 'i-lucide-wand-sparkles', title: 'We draft your timeline', body: 'Your memories and life chapters, placed in time.' },
-  { icon: 'i-lucide-list-checks', title: 'You review it', body: 'Edit or remove anything. Nothing is added until you save.' }
+  { icon: 'i-lucide-mic', title: 'Speak or type a few moments' },
+  { icon: 'i-lucide-wand-sparkles', title: 'We place them on your timeline' },
+  { icon: 'i-lucide-list-checks', title: 'You review before anything is saved' }
 ] as const;
 
 // Android Back: the flow's own back (editor, then close) while it is open, otherwise Skip.
@@ -197,32 +197,25 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
       </UButton>
     </header>
     <div class="relative min-h-0 flex-1 overflow-y-auto px-[var(--mobile-page-x)] pb-6 pt-5">
-      <p class="text-eyebrow uppercase text-muted">Welcome to All My Days</p>
-      <h1 class="mt-2 font-display text-3xl font-bold tracking-tight text-highlighted">Let's start your story</h1>
-      <p class="mt-3 text-pretty text-base leading-6 text-muted">
-        Share a few moments that shaped you and we'll turn them into your life timeline.
-      </p>
+      <h1 class="font-display text-3xl font-bold tracking-tight text-highlighted">Let's start your story</h1>
+      <p class="mt-3 text-pretty text-base leading-6 text-muted">The moments that shaped you, on one timeline.</p>
       <ol class="mt-6 space-y-2.5">
         <li
           v-for="item in introSteps"
           :key="item.title"
-          class="flex items-start gap-3.5 rounded-card bg-[color:var(--mobile-ledger-card)] p-4 shadow-[var(--mobile-ledger-shadow)]"
+          class="flex items-center gap-3.5 rounded-card bg-[color:var(--mobile-ledger-card)] p-4 shadow-[var(--mobile-ledger-shadow)]"
         >
           <span class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/12 text-primary">
             <UIcon :name="item.icon" class="size-4.5" />
           </span>
-          <div class="min-w-0">
-            <h2 class="font-semibold text-highlighted">{{ item.title }}</h2>
-            <p class="mt-0.5 text-sm leading-5 text-muted">{{ item.body }}</p>
-          </div>
+          <h2 class="min-w-0 font-semibold text-highlighted">{{ item.title }}</h2>
         </li>
       </ol>
     </div>
-    <div class="mobile-surface-footer relative flex flex-col gap-2.5 bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pb-4 pt-3">
-      <UButton block size="lg" color="primary" class="min-h-11 rounded-full font-semibold" trailing-icon="i-lucide-arrow-right" :loading="starting" @click="startSetup">
+    <div class="mobile-surface-footer relative bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pb-4 pt-3">
+      <UButton block size="lg" color="primary" class="min-h-11 rounded-full font-semibold" trailing-icon="i-lucide-move-right" :loading="starting" @click="startSetup">
         Start my story
       </UButton>
-      <p class="text-center text-caption text-muted">You can also do this later from My Story.</p>
     </div>
   </div>
 
@@ -237,11 +230,8 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
     </header>
     <main class="relative flex flex-1 flex-col items-center justify-center px-6 pb-16 pt-4">
       <div class="w-full max-w-3xl text-center">
-        <p class="text-eyebrow uppercase text-muted">Welcome to All My Days</p>
-        <h1 class="mt-3 text-balance font-display text-4xl font-bold tracking-tight text-highlighted sm:text-5xl">Let's start your story</h1>
-        <p class="mx-auto mt-4 max-w-xl text-pretty text-lg leading-8 text-muted">
-          Share a few moments that shaped you and we'll turn them into your life timeline.
-        </p>
+        <h1 class="text-balance font-display text-4xl font-bold tracking-tight text-highlighted sm:text-5xl">Let's start your story</h1>
+        <p class="mx-auto mt-4 max-w-xl text-pretty text-lg leading-8 text-muted">The moments that shaped you, on one timeline.</p>
         <ol class="mt-10 grid gap-3 text-left sm:grid-cols-3">
           <li
             v-for="(item, index) in introSteps"
@@ -254,15 +244,13 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
               </span>
               <span class="text-caption font-semibold text-dimmed">{{ index + 1 }}</span>
             </div>
-            <h2 class="mt-4 font-semibold text-highlighted">{{ item.title }}</h2>
-            <p class="mt-1 text-sm leading-6 text-muted">{{ item.body }}</p>
+            <h2 class="mt-4 text-pretty font-semibold text-highlighted">{{ item.title }}</h2>
           </li>
         </ol>
-        <div class="mt-10 flex flex-col items-center gap-3">
-          <UButton size="xl" color="primary" class="min-w-56 justify-center px-8 font-semibold" trailing-icon="i-lucide-arrow-right" :loading="starting" @click="startSetup">
+        <div class="mt-10 flex justify-center">
+          <UButton size="xl" color="primary" class="min-w-56 justify-center px-8 font-semibold" trailing-icon="i-lucide-move-right" :loading="starting" @click="startSetup">
             Start my story
           </UButton>
-          <p class="text-sm text-muted">You can also do this later from My Story.</p>
         </div>
       </div>
     </main>
