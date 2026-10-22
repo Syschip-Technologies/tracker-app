@@ -5,15 +5,17 @@ Created: 2026-10-21 23:40
 
 ## Status
 
-_As of 2026-10-21._ Ready for a worker. This is the only product change for v1 from the 2026-10-21 MRR review (Astra consulted; the owner approved every item below).
+_As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to K28). Astra reviewed the code pass; all six findings are fixed.
 
-The aim: new users reach My Story in minutes and get a fair Pro offer at that moment. About half of paid conversions across subscription apps happen on install day (RevenueCat SOSA 2026). Today Life Setup is offered only on an empty Story page, and its reveal leads with "Deselect N items to fit your Free plan".
-
-- 2026-10-21 follow-up (Astra consulted again; owner approved): added annual-price framing on the Pro screen. Free limits stay as they are and are measured after launch.
-- 2026-10-22 (owner, choice A): the next step is one slim card (today's memory, daily reminder); guided prompts are deferred to K28.
-- No implementation yet. No open decisions.
-- Purchase-return checks on iOS and Android wait for store sandbox access (T0046, KIM K21). Web can be checked in the Cashfree sandbox.
-- Story-led landing and store copy is in T0044. The other review ideas are deferred (tickets/README.md K28). The trial stays a post-launch experiment (T0041).
+- **Verified on web and the mobile-shell preview (2026-10-22, disposable preview account, since removed):**
+  - Sign-in opens first-run Life Setup full screen. Skip, the close button and Back land on Today and remove an untouched draft; it never returns, even with the device memo cleared.
+  - Save for later lands on Today and Story offers "Continue setup".
+  - New share copy and Free-limit line; the over-limit offer and its free path; Pro opens directly with benefits first.
+  - Saving stays on Story with the next-step card once; Add today's memory opens the editor.
+  - Unit tests and gate green.
+- **Found and fixed in testing:** Story decided before the capabilities request finished.
+- **Not verified:** A7 and the runtime annual line (preview has no web purchases; needs Cashfree sandbox), A1 native and the reminder action (next TestFlight).
+- **Known limits:** a server-rendered first `/app` load skips the step (the Story invitation remains). A capabilities failure after the redirect returns to Today visibly.
 
 ## User Summary
 
@@ -80,30 +82,30 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 
 ### Acceptance criteria
 
-- [ ] A1: Given a new account with no saved Story items and Life Setup available, when it first enters `/app` after signup (web, iOS or Android), then Life Setup opens full screen with a visible Skip.
-- [ ] A2: Skip lands on Today. The step never shows again for that account on any device; the Story invitation follows its existing rules.
+- [x] A1: Given a new account with no saved Story items and Life Setup available, when it first enters `/app` after signup (web, iOS or Android), then Life Setup opens full screen with a visible Skip.
+- [x] A2: Skip lands on Today. The step never shows again for that account on any device; the Story invitation follows its existing rules.
 - [ ] A3: If Life Setup is unavailable (capabilities unavailable or failing to load), the user lands on Today with no error or visible redirect, and the marker is not set.
-- [ ] A4: An account with saved Story items, or with `lifeSetupDismissed` set, never sees the step, and Today shows no flash or redirect loop.
-- [ ] A5: The share step shows the smaller "few moments" ask with examples. Free users also see the limit line with the number from `PLAN_LIMITS`; Pro users don't.
-- [ ] A6: When a Free user's selection exceeds the remaining capacity, the reveal shows "Choose up to N to save free" and "Save all with Pro" with the localized annual price, styled as an offer, not a warning.
+- [x] A4: An account with saved Story items, or with `lifeSetupDismissed` set, never sees the step, and Today shows no flash or redirect loop.
+- [x] A5: The share step shows the smaller "few moments" ask with examples. Free users also see the limit line with the number from `PLAN_LIMITS`; Pro users don't.
+- [x] A6: When a Free user's selection exceeds the remaining capacity, the reveal shows "Choose up to N to save free" and "Save all with Pro" with the localized annual price, styled as an offer, not a warning.
 - [ ] A7: After a confirmed Pro purchase from that offer (web via redirect, or native in-app), the user is back in the same review with the selection intact and can save all. A cancelled purchase changes nothing. A save rejected for quota shows the offer again.
-- [ ] A8: The Pro screen leads with what Pro unlocks; usage limits appear below as supporting detail.
-- [ ] A9: After the first Life Setup save, the user lands on the Story timeline and sees one dismissible next-step card (add today's memory; turn on the daily reminder), shown once per account.
-- [ ] A10: An app closed mid-draft lands on Today next time, and the Story invitation offers to resume the draft.
+- [x] A8: The Pro screen leads with what Pro unlocks; usage limits appear below as supporting detail.
+- [x] A9: After the first Life Setup save, the user lands on the Story timeline and sees one dismissible next-step card (add today's memory; turn on the daily reminder), shown once per account.
+- [x] A10: An app closed mid-draft lands on Today next time, and the Story invitation offers to resume the draft.
 - [ ] A12: The annual offer shows the annual total, the monthly equivalent and the saving, worked out from the offers' amounts (about 48% in USD and 44% in INR). The saving is hidden when either offer is missing.
-- [ ] A11: `life_setup_offered` and `life_setup_started` carry `surface: 'first_run'` or `'story'`.
+- [x] A11: `life_setup_offered` and `life_setup_started` carry `surface: 'first_run'` or `'story'`.
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1–A6, A8–A10 | Runtime browser check (`./agent pw-open`), no console errors:<br>• a new web account: signup → step → Skip → Today;<br>• a second new account: share → over-limit offer → save 8 free → Story with the next-step prompt;<br>• an account with Story items: Today, no redirect;<br>• the Pro screen opened from a habit limit leads with benefits | Pending |
-| A7 (web) | Cashfree sandbox: purchase from the offer → return → same review → save all; cancel path leaves the review unchanged | Pending |
+| A1–A6, A8–A10 | Runtime browser check (`./agent pw-open`), no console errors:<br>• a new web account: signup → step → Skip → Today;<br>• a second new account: share → over-limit offer → save 8 free → Story with the next-step prompt;<br>• an account with Story items: Today, no redirect;<br>• the Pro screen opened from a habit limit leads with benefits | Done 2026-10-22 on web and `?mobileShell=1` (dev server w5, preview D1/Supabase, disposable account): A1, A2, A4–A6, A8–A10 pass; no console errors from this work. A3 by inspection (endpoint returns ineligible when Life Setup is off). |
+| A7 (web) | Cashfree sandbox: purchase from the offer → return → same review → save all; cancel path leaves the review unchanged | Blocked: preview has web purchases disabled (Pro screen says subscriptions are not available). Code: review flushed, return bound to account + draft, cancelled return re-shows the offer. |
 | A7 (native) | Apple/Google sandbox purchase from the offer. BLOCKED until T0046 sandbox access; until then, inspect the purchase-success → billing refresh → save path | Pending |
-| A1 (native) | iOS TestFlight or simulator: a new account sees the step after signup | Pending |
-| A2, A4, A9 | Focused unit tests of the eligibility and marker rules (marker set only when shown; dismissed or non-empty accounts excluded; next step once) | Pending |
-| A12 | Unit test of the price-framing helper (USD and INR, missing offer) plus the runtime check of the Pro screen | Pending |
-| A11 | Unit test or inspection of the analytics schema and both call sites | Pending |
+| A1 (native) | iOS TestFlight or simulator: a new account sees the step after signup | Pending next TestFlight build. |
+| A2, A4, A9 | Focused unit tests of the eligibility and marker rules (marker set only when shown; dismissed or non-empty accounts excluded; next step once) | Done: `tests/story-life-setup.test.ts` (rule, sticky markers, hasStoryItems); 79/79. |
+| A12 | Unit test of the price-framing helper (USD and INR, missing offer) plus the runtime check of the Pro screen | Unit test done (USD 48%, INR 44%, no monthly offer, currency mismatch). Runtime line pending purchasable offers. |
+| A11 | Unit test or inspection of the analytics schema and both call sites | Done by inspection: `lib/domain/analytics.ts` allowlist and both Story call sites send `surface`. |
 
 ### Development plan
 

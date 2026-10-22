@@ -3,6 +3,7 @@
   Setup invitation shows only while there are no saved memories/phases (examples excluded) and (!birthDateReady || !lifeSetupDismissed); loading waits for capabilities while the user is a setup candidate to avoid flicker. openLifeSetup re-checks hasSavedStoryItems. Continue requires a valid active draft and an empty timeline.
   Both platforms' invitation card uses initialLifeSetupAvailable, so "Not now" stops it offering guided setup (Add manually remains). Deliberate entry points (web right panel, mobile Add sheet) use canStartLifeSetup and stay available.
   Example editors open read-only (isReadonlyExample); callers keep drafts when a plan limit rejects a save (useBillingPaywall).
+  T0049: `?setup=first-run` (from middleware/first-run.ts) opens Life Setup once after capabilities settle and writes lifeSetupFirstRunOffered only after it opened; closing it without saving returns to Today, saving stays here. `?setup=resume` reopens the review a web checkout left from, only for the remembered account and draft. The next-step card shows once after the first save; its marker is written on mount.
 -->
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
@@ -192,7 +193,9 @@ const lifeSetup = useStoryLifeSetup({
       loadStory({ force: true, throwOnError: true }),
       refreshHome({ force: true, silent: true })
     ]);
-    if (storyRefresh.status === 'fulfilled') {
+    // The first save shows the next-step card above the timeline, so the view stays at the top.
+    const showNextStep = !lifeSetupNextStepShown.value;
+    if (storyRefresh.status === 'fulfilled' && !showNextStep) {
       await nextTick();
       const dates = [
         ...events.value.filter((item) => canonicalIds.includes(item.id)).map((item) => item.eventDate),
@@ -207,7 +210,7 @@ const lifeSetup = useStoryLifeSetup({
       description: refreshFailed ? 'Saved successfully. Refresh if the new items are not visible yet.' : undefined,
       color: 'success'
     });
-    if (!lifeSetupNextStepShown.value) nextStepVisible.value = true;
+    if (showNextStep) nextStepVisible.value = true;
   }
 });
 // T0049: one dismissible next step after the first Life Setup save, once per account; the marker is
@@ -217,7 +220,8 @@ const handleNextStepShown = () => { void markLifeSetupShown('lifeSetupNextStepSh
 const lifeSetupBillingCommitProblem = computed(() => billingMutationProblem(lifeSetup.lastCommitError.value));
 const {
   data: hydratedLifeSetupCapabilities,
-  pending: lifeSetupCapabilitiesPending
+  pending: lifeSetupCapabilitiesPending,
+  status: lifeSetupCapabilitiesStatus
 } = useAsyncData(
   'page:story:life-setup-capabilities',
   () => lifeSetup.loadCapabilities(),
@@ -418,7 +422,9 @@ const leaveFirstRun = async () => {
   lifeSetupFirstRun.value = false;
   await router.replace('/app');
 };
-const setupEntryReady = computed(() => dataReady.value && !prefsLoading.value && !lifeSetupCapabilitiesPending.value);
+// `pending` is false before a lazy fetch starts, so entry waits for the capabilities request to finish.
+const setupEntryReady = computed(() => dataReady.value && !prefsLoading.value
+  && (lifeSetupCapabilitiesStatus.value === 'success' || lifeSetupCapabilitiesStatus.value === 'error'));
 watch(setupEntryReady, async (ready) => {
   if (!ready) return;
   const setup = firstQueryValue(route.query.setup);
