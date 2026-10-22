@@ -245,6 +245,9 @@ export default defineNuxtConfig({
     fonts: false
   },
   icon: {
+    // Every collection the app uses is installed and served by /api/_nuxt_icon. The public Iconify API is
+    // outside CSP connect-src, so a slow local response must not race into a blocked request.
+    fallbackToApi: false,
     clientBundle: {
       // Web fetches other icons from its server on demand. Bundled mobile builds have no server, so they bundle
       // every icon the source names, plus Nuxt UI's built-in defaults (close, chevrons, loaders).

@@ -5,13 +5,14 @@ Created: 2026-10-21 23:40
 
 ## Status
 
-_As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to K28). Reworked after owner feedback: first run is now its own page, `/app/welcome`, instead of Story auto-opening a modal (Astra consulted; plan accepted).
+_As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to K28). First run is its own page, `/app/welcome`, not Story auto-opening a modal (owner feedback; Astra consulted).
 
-- **New flow:** signup → `/app/welcome` with no app navigation → short intro (what happens, Start / Skip for now) → the same Share → Review on the page → save lands on Story with the next-step card; Skip or closing lands on Today. A refresh or web checkout return resumes the draft there. The launch Pro offer is not checked on the page or on the hop out.
+- **Flow:** signup → `/app/welcome` (no app navigation) → short intro (Start / Skip for now) → Share → Review on the page → save lands on Story with the next-step card; Skip or close lands on Today. Refresh or web checkout return resumes there. No launch Pro offer on the page or the hop out.
 - **Code:** Story and welcome share `useLifeSetupSession`. Unit tests 81/81; lint and typecheck green.
-- **Not verified (owner: no browser check this pass):** the welcome page in a browser, on web or phone. The earlier runtime pass (A2, A4–A6, A8–A10) covered the Story-hosted version; A1, A2 and A9 need a re-check on the new page.
-- **Still blocked:** A7 and the runtime annual line (Cashfree sandbox), native A1 and the reminder action (next TestFlight).
-- **Known limits:** a server-rendered first `/app` load skips the welcome page (the Story invitation remains).
+- **Fixed 2026-10-22 (owner's dev signup):** a signup carrying `redirect=/app/story` skipped the welcome page; the check now runs on any tab root. Icons no longer fall back to the CSP-blocked Iconify API.
+- **Not verified:** the welcome page in a browser (owner: no browser check this pass); A1, A2 and A9 need a re-check there.
+- **Blocked:** A7 and the runtime annual line (Cashfree sandbox); native A1 and the reminder action (next TestFlight).
+- **Known limit:** a server-rendered first app load skips the welcome page (the Story invitation remains).
 
 ## User Summary
 
@@ -73,7 +74,7 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
   - the entitlement may lag the purchase. Saving waits on the refreshed billing status, and a commit rejected for quota shows the offer again, not an error;
   - a cancelled or failed purchase leaves the review and selection unchanged.
 - `lib/domain/userPreferences.ts` (next to `lifeSetupDismissed`): server-side markers for "first run offered" and "next step shown". Set each when actually shown, never when merely eligible.
-- `app/middleware/prefs.global.ts`, `app/utils/authRouting.ts` (`DEFAULT_AUTH_REDIRECT`): the first-run redirect applies only on entry to the default `/app`. Explicit redirect targets (deep links, notifications, `redirect=`) are honoured.
+- `app/middleware/first-run.ts` on the tab roots (Today, Journal, Habits, Story): the first client entry of a session without a query asks once. A bare tab-root `redirect=` (e.g. `/app/story` left from a signed-out visit) does not skip first run (found 2026-10-22: a new signup landed on Story); targets with a query (checkout return, upgrade, notifications) and settings are honoured.
 - `lib/domain/analytics.ts`: allow `surface: 'first_run' | 'story'` on `life_setup_offered` and `life_setup_started`.
 - `lib/domain/billingClient.ts` `BillingOffer.amount`, `PaywallModal.vue` offer rows: the annual framing.
 

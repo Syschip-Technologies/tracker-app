@@ -46,7 +46,7 @@ type StoryDeleteTarget = {
 const StoryDeleteConfirmModal = defineAsyncComponent(() => import('~/components/story/StoryDeleteConfirmModal.vue'));
 
 definePageMeta({
-  middleware: 'auth',
+  middleware: ['auth', 'first-run'],
   appView: 'story'
 });
 
