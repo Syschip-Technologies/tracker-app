@@ -12,7 +12,7 @@ The aim: new users reach My Story in minutes and get a fair Pro offer at that mo
 - 2026-10-21 follow-up (Astra consulted again; owner approved): added annual-price framing on the Pro screen and a small set of guided memory prompts. Free limits stay as they are and are measured after launch.
 - No implementation yet. No open decisions.
 - Purchase-return checks on iOS and Android wait for store sandbox access (T0046, KIM K21). Web can be checked in the Cashfree sandbox.
-- Story-led landing and store copy is in T0044. The other review ideas are deferred (tickets/README.md K28). The trial stays a post-launch experiment (T0041).
+- Story-led landing and store copy is in T0044. The other review ideas are deferred (tickets/README.md K29). The trial stays a post-launch experiment (T0041).
 
 ## User Summary
 
@@ -41,7 +41,7 @@ The aim: new users reach My Story in minutes and get a fair Pro offer at that mo
   - the AI extraction pipeline and prompt;
   - the iOS AI caption;
   - landing page and store copy (T0044);
-  - a full-timeline share poster and the other ideas in K28;
+  - a full-timeline share poster and the other ideas in K29;
   - any onboarding tour, or required habit or reminder setup.
 
 ### Decisions and dependencies
