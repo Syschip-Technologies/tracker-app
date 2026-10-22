@@ -269,7 +269,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     if (!cancelled && open.value && generation === requestGeneration) {
       processing.value = false;
       statusCheckAvailable.value = true;
-      error.value = 'Processing is taking longer than expected. Check its status when you are connected.';
+      error.value = 'Processing is taking longer than expected. Cancel and try again.';
     }
     if (pollCancel === cancel) pollCancel = null;
   };
@@ -517,7 +517,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       const recovered = await checkStatus();
       if (generation !== requestGeneration || !open.value) return false;
       if (recovered || draft.value?.state === 'processing' || statusCheckAvailable.value) return recovered;
-      error.value = 'No recording is available on this device. Continue on the device you recorded on, or record here. You can also check for a draft prepared elsewhere.';
+      error.value = 'No recording is available on this device. Continue on the device you recorded on, or record here.';
       statusCheckAvailable.value = true;
       processing.value = false;
       return false;
@@ -597,7 +597,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       return true;
     } catch (reason: any) {
       if (generation !== cancelGeneration || !open.value) return false;
-      error.value = apiErrorMessage(reason, 'Could not cancel. Check the status and try again.');
+      error.value = apiErrorMessage(reason, 'Could not cancel. Try again.');
       statusCheckAvailable.value = true;
       return false;
     } finally {

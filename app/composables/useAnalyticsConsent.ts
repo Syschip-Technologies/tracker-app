@@ -331,6 +331,8 @@ export function useAnalyticsConsent() {
     error.value = null
     control()?.suspend()
     setPendingDeferral(userId, targetCount)
+    // Optimistic: the prompt hides at once and comes back only if the deferral is confirmed lost.
+    setPromptDismissed(userId, true)
     try {
       const headers = accountHeaders(userId)
       if (!headers) throw new Error('account_session_unavailable')
@@ -342,7 +344,6 @@ export function useAnalyticsConsent() {
       revision.value = response.consent.revision
       deferralCount.value = response.consent.deferralCount ?? 0
       consumeAnonymousChoice()
-      setPromptDismissed(userId, true)
       setPendingDeferral(userId, null)
       return true
     } catch {
@@ -351,10 +352,8 @@ export function useAnalyticsConsent() {
       saving.value = false
       const refreshed = await refreshAccount(userId)
       if (ownerId.value !== userId || !refreshed) return false
-      if (deferralCount.value >= targetCount || state.value !== 'unknown') {
-        setPromptDismissed(userId, true)
-        return true
-      }
+      if (deferralCount.value >= targetCount || state.value !== 'unknown') return true
+      setPromptDismissed(userId, false)
       error.value = 'Your choice could not be saved. Please try again when you are online.'
       return false
     } finally {
