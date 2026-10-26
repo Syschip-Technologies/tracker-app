@@ -5,15 +5,13 @@ Created: 2026-10-21 23:40
 
 ## Status
 
-_As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to K28). First run is its own page, `/app/welcome`, not Story auto-opening a modal (owner feedback; Astra consulted).
+_As of 2026-10-26._ Built on `agent/T0049`; PRs #75–#77 merged, #78 open (preview build green). First run is its own page, `/app/welcome` (Astra consulted).
 
-- **Flow:** signup → `/app/welcome` intro → full-page Share → Review → save lands on Story with the next-step card; Skip or close lands on Today. Refresh or checkout return resumes there. No Pro offer or usage-data prompt on the page.
-- **Code:** Story and welcome share `useLifeSetupSession`; brief intro; no Free-limit line before sharing.
-- **Fixed 2026-10-22 (owner's dev signups):** verified signups (code or email link) go straight to `/app/welcome`; the link shows "Confirming your sign-up" and preloads the welcome page. Leftover `redirect=` no longer skips first run.
-- **Adjacent (owner, 2026-10-22):** signing up with a registered email now emails its owner how to sign in; the Supabase lookup is untested on preview.
-- **Not verified:** the welcome page in a browser (owner: no browser check this pass); A1, A2 and A9 need a re-check there.
+- **Flow:** signup → `/app/welcome` → full-page Share → Review → save lands on Story with the next-step card; Skip lands on Today.
+- **Since 2026-10-22 (owner, iOS live):** signup goes straight to welcome; mobile header/footer spacing fixed; processing can be cancelled; status checks removed; one error at the top of the step, after processing; a registered email at signup gets a sign-in notice (Supabase lookup untested on preview).
+- **Not verified:** A1, A2, A9 on `/app/welcome` in a browser; the latest error and cancel changes on the phone.
 - **Blocked:** A7 and the runtime annual line (Cashfree sandbox); native A1 and the reminder action (next TestFlight).
-- **Known limit:** a server-rendered first app load skips the welcome page (the Story invitation remains).
+- **Known limit:** a server-rendered first app load skips the welcome page.
 
 ## User Summary
 
