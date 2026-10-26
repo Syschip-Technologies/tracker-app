@@ -1061,6 +1061,45 @@ test('production repository atomically claims and replays one processing attempt
   }
 });
 
+test('cancelling processing returns the draft to capturing and drops the late result', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const base = draftFixture();
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,typed_source,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'cancel-user', '11111111-1111-4111-8111-111111111113', 'capturing', 1, 'life_setup_text', 'Moved in 2020', base.createdAt, base.createdAt, base.expiresAt]
+    });
+    const clock = { now: () => new Date('2026-09-07T12:00:00.000Z') };
+    const claim = {
+      userId: 'cancel-user', draftId: base.id, expectedRevision: 1,
+      attemptId: '12111111-1111-4111-8111-111111111112', sourceKind: 'life_setup_text' as const,
+      contentDigest: 'cancel-digest', leaseExpiresAt: '2026-09-07T12:02:00.000Z', clock, userDailyLimit: 3, globalDailyLimit: 100
+    };
+    await claimStoryIngestionAttempt(claim);
+    const cancelled = await patchStoryIngestionDraft(claim.userId, claim.draftId, { action: 'cancelProcessing' }, clock);
+    assert.equal(cancelled.state, 'capturing');
+    const kept = await database.client.execute({ sql: 'SELECT typed_source FROM story_ingestion_drafts WHERE id=?', args: [base.id] });
+    assert.equal(kept.rows[0]?.typed_source, 'Moved in 2020');
+    const attempt = await database.client.execute({ sql: 'SELECT outcome_code FROM story_ingestion_attempts WHERE attempt_id=?', args: [claim.attemptId] });
+    assert.equal(attempt.rows[0]?.outcome_code, 'cancelled');
+
+    const late = await finishStoryIngestionAttempt({
+      userId: claim.userId, draftId: claim.draftId, attemptId: claim.attemptId, contentDigest: claim.contentDigest,
+      items: draftFixture({ state: 'review' }).items, clock
+    });
+    assert.equal(late.state, 'capturing');
+    const again = await patchStoryIngestionDraft(claim.userId, claim.draftId, { action: 'cancelProcessing' }, clock);
+    assert.equal(again.revision, cancelled.revision);
+    const resaved = await patchStoryIngestionDraft(claim.userId, claim.draftId, {
+      action: 'saveCapture', expectedRevision: cancelled.revision, sourceKind: 'life_setup_text', typedText: 'Moved in 2021'
+    }, clock);
+    assert.equal(resaved.state, 'capturing');
+  } finally {
+    database.close();
+  }
+});
+
 test('production cleanup advances revision and prevents an expired writer from reviving a draft', async () => {
   const database = await productionRepositoryDatabase();
   try {
