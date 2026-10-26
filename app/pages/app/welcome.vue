@@ -257,7 +257,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
   </div>
 
   <div v-else-if="useMobileShell" class="mobile-welcome-page flex min-h-0 flex-col bg-[color:var(--mobile-ledger-page)]">
-    <MobileFullscreenHeader title="Start your story" layout="centered-actions">
+    <MobileFullscreenHeader title="Start your story" layout="centered-actions" edge>
       <template #actions>
         <UButton
           class="mobile-icon-button mobile-icon-button--close"
@@ -308,7 +308,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
         @reload="lifeSetup.reloadLatest"
         @replace-source="session.replaceSource"
         @add-item="lifeSetup.addItem"
-        @check-status="lifeSetup.checkStatus"
+        @cancel-processing="lifeSetup.cancelProcessing"
         @upgrade="session.upgrade"
       />
     </div>
@@ -351,7 +351,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
       @reload="lifeSetup.reloadLatest"
       @replace-source="session.replaceSource"
       @add-item="lifeSetup.addItem"
-      @check-status="lifeSetup.checkStatus"
+      @cancel-processing="lifeSetup.cancelProcessing"
       @upgrade="session.upgrade"
     />
   </div>

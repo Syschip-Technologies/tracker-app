@@ -151,10 +151,14 @@ async function providerPost(config: ExtractorConfig, action: 'countTokens' | 'ge
       body: JSON.stringify(body),
       signal
     });
-    if (!response.ok) throw safeProviderError(response.status);
+    if (!response.ok) {
+      if (import.meta.dev) console.warn(`[story] provider ${action} HTTP ${response.status}`);
+      throw safeProviderError(response.status);
+    }
     return await readBoundedProviderJson(response) as any;
   } catch (error: any) {
     if (error?.statusCode || error?.name === 'AbortError') throw error;
+    if (import.meta.dev) console.warn(`[story] provider ${action} failed: ${error?.cause?.code ?? error?.name ?? 'unknown'}`);
     throw createError({ statusCode: 502, statusMessage: 'Life Setup is temporarily unavailable', data: { code: 'provider_unavailable' } });
   }
 }
