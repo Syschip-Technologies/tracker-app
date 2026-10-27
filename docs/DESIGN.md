@@ -65,7 +65,7 @@ Web (`app/components/...`):
 - Home: `home/HomeJournalCard.vue`, `HomeHabitsCard.vue`, `HomeResurfacingCard.vue`
 - Journal: `journal/JournalCard.vue`, `JournalModal.vue`, `MonthFlowRows.vue`, `WeekFlowRow.vue`, `MonthAccordionHeader.vue`
 - Habits: `habits/HabitSummaryCard.vue`, `HabitDayModal.vue`, `AddHabitModal.vue`, `HabitsManagerModal.vue`, `HabitChartModal.vue`
-- Story: `story/StoryCanvas.vue`, `StoryRightPanel.vue`, `EventModal.vue`, `PhaseModal.vue`; setup `story/setup/StoryInitialSetup.vue`, `LifeSetupFlow.vue`
+- Story: `story/StoryCanvas.vue`, `StoryRightPanel.vue`, `EventModal.vue`, `PhaseModal.vue`; setup `story/setup/StoryInitialSetup.vue`, `LifeSetupFlow.vue` (first-run page `pages/app/welcome.vue`)
 - Settings/forms: `app/OptionsModal.vue` (label/control grids stack when narrow; sentence-like groups wrap)
 
 Mobile (`app/components/mobile/...`; preview any route with `?mobileShell=1`):

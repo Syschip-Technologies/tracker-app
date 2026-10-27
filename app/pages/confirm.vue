@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod';
+import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 import { authErrorAlertClass, authErrorToneClass, authLinkButtonClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
@@ -112,6 +113,7 @@ const resolveCodeCallbackSession = async () => {
 };
 
 // Use unified auth flow composable
+const { useMobileShell } = useMobileShellRuntime();
 const { authError, checkUrlErrors, normalizeAuthError, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
 
 // Check if this is a password recovery link - redirect immediately to update-password
@@ -130,6 +132,8 @@ const isRecoveryFlow = computed(() =>
   route.query.type === 'recovery' || route.hash.includes('type=recovery')
 );
 const isOAuthFlow = computed(() => !!route.query.code && !isRecoveryFlow.value);
+// The signup screen waiting for the 6-digit code; the email link (source=signup too) confirms by itself instead.
+const isCodeEntry = computed(() => isFromSignup.value && !isFromLink.value);
 // Detect popup context: explicit flag from OAuth redirect or having a window.opener
 const isPopup = ref(route.query.popup === '1')
 const recoveryRedirectTarget = computed(() =>
@@ -149,10 +153,9 @@ const completeSignupVerification = (userId: string | null | undefined) => {
   signupVerificationCompleted = true;
   isVerified.value = true;
   void trackSignupCompleted(userId);
-  toastSuccess('Email verified', 'Taking you to All My Days…');
-  setTimeout(() => {
-    navigateTo(authRedirectTarget.value);
-  }, 1500);
+  // Web: the toast outlives the route change, so the app opens at once. The app goes straight to the welcome page.
+  if (!useMobileShell.value) toastSuccess('Email verified', 'Taking you to All My Days…');
+  void navigateTo(signupLandingTarget(authRedirectTarget.value), { replace: true });
 };
 
 // State management
@@ -253,7 +256,7 @@ const resendVerification = async () => {
       method: 'POST',
       body: { email: email.value }
     });
-    resendMessage.value = 'A fresh code is on its way.';
+    resendMessage.value = 'Sent. Check your inbox.';
     startResendTimer();
   } catch (value) {
     setError(normalizeAuthError(value, 'Could not resend the code. Please try again.'), 'form');
@@ -333,24 +336,26 @@ const handleLinkVerification = async () => {
           });
         }
       } catch { /* ignore */ }
-      void trackSignupCompleted(verifiedUserId);
-      isVerified.value = true;
       isProcessing.value = false;
 
         if (isPopup.value) {
+          void trackSignupCompleted(verifiedUserId);
+          isVerified.value = true;
           // In popup, do not navigate anywhere—just notify and close quickly
           await notifyPopupAndClose('success')
           return
         } else if (isRecoveryFlow.value) {
+          isVerified.value = true;
           toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
           navigateTo(recoveryRedirectTarget.value);
+        } else if (isFromSignup.value) {
+          // Signup verification via token_hash
+          completeSignupVerification(verifiedUserId);
         } else {
-          // Email verification via token_hash
+          void trackSignupCompleted(verifiedUserId);
+          isVerified.value = true;
           toastSuccess('Email verified', 'Your email has been successfully verified');
-          await new Promise(resolve => setTimeout(resolve, 1500));
-          if (!(await notifyPopupAndClose('success'))) {
-            navigateTo(authRedirectTarget.value);
-          }
+          if (!(await notifyPopupAndClose('success'))) navigateTo(authRedirectTarget.value);
         }
       }
     }
@@ -363,9 +368,15 @@ const handleLinkVerification = async () => {
         // Before the popup closes: keeps Apple's token so account deletion can revoke it.
         await appleSignIn.captureOAuthCredential(session);
         const verifiedUserId = (session.user as { id?: string } | undefined)?.id;
+        isProcessing.value = false;
+
+        if (isFromSignup.value && !isPopup.value && !isRecoveryFlow.value) {
+          // The signup email link (PKCE code): same completion as the 6-digit code.
+          completeSignupVerification(verifiedUserId);
+          return;
+        }
         void trackSignupCompleted(verifiedUserId);
         isVerified.value = true;
-        isProcessing.value = false;
 
         if (isPopup.value) {
           await notifyPopupAndClose('success')
@@ -440,30 +451,15 @@ onMounted(async () => {
     email.value = storedEmail;
   }
 
-  if (isFromSignup.value) startResendTimer();
-
-  // If coming from link, handle verification
-  if (isFromLink.value) {
-    await handleLinkVerification();
-  }
-
-  // If no email is available and from signup, redirect back to login
-  if (isFromSignup.value && !email.value) {
-    toastError('Session expired', 'Please sign up again');
-    navigateTo({
-      path: '/login',
-      query: {
-        tab: 'signup',
-        ...(authRedirectTarget.value !== '/app'
-          ? { redirect: authRedirectTarget.value }
-          : {})
-      }
-    });
+  // Fetch the landing page while the code is typed or the link exchanged, so verifying opens it at once.
+  if (isFromSignup.value && !isPopup.value) {
+    void preloadRouteComponents(signupLandingTarget(authRedirectTarget.value)).catch(() => undefined);
   }
 
   // Listen for auth state changes - if user verifies email on another device and signs in
-  // this page should automatically redirect to home
-  if (isFromSignup.value) {
+  // this page should automatically redirect to home. Registered before any await so its cleanup binds.
+  if (isCodeEntry.value) {
+    startResendTimer();
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       // User signed in (verified email on another device and logged in)
       if (event === 'SIGNED_IN' && session) {
@@ -473,6 +469,26 @@ onMounted(async () => {
 
     onUnmounted(() => {
       authListener.subscription.unsubscribe();
+    });
+  }
+
+  // If coming from link, handle verification
+  if (isFromLink.value) {
+    await handleLinkVerification();
+  }
+
+  // If no email is available and from signup, redirect back to login. A verification link opens in a new
+  // tab without the stored email; it has already signed in (or shown its own error), so it never goes back.
+  if (isCodeEntry.value && !email.value) {
+    toastError('Session expired', 'Please sign up again');
+    navigateTo({
+      path: '/login',
+      query: {
+        tab: 'signup',
+        ...(authRedirectTarget.value !== '/app'
+          ? { redirect: authRedirectTarget.value }
+          : {})
+      }
     });
   }
 });
@@ -486,20 +502,20 @@ onUnmounted(() => {
 
 <template>
   <AuthShell
-    :title="isFromSignup ? 'Verify your email' : (displayError ? 'Verification failed' : isVerified ? 'You’re verified' : 'Verifying your email')"
-    :description="isFromSignup ? `We sent a six-digit code to ${email}` : ''"
-    :show-brand="!isFromSignup"
-    :back-label="isFromSignup ? 'Sign up' : ''"
+    :title="isCodeEntry ? 'Verify your email' : (displayError ? 'Verification failed' : isVerified ? 'You’re verified' : isFromSignup ? 'Confirming your sign-up' : 'Verifying your email')"
+    :description="isCodeEntry ? `We emailed ${email}` : ''"
+    :show-brand="!isCodeEntry"
+    :back-label="isCodeEntry ? 'Sign up' : ''"
     compact
     @back="goToSignUp"
   >
-    <template v-if="isFromSignup" #leading>
+    <template v-if="isCodeEntry" #leading>
       <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[var(--auth-primary-text)]">
         <UIcon name="i-lucide-mail" class="size-6" />
       </div>
     </template>
 
-    <AuthCard v-if="isFromSignup">
+    <AuthCard v-if="isCodeEntry">
       <Transition
         mode="out-in"
         enter-active-class="transition-all duration-200 ease-out"
@@ -511,7 +527,7 @@ onUnmounted(() => {
             <UIcon name="i-lucide-check" class="size-8" />
           </div>
           <p class="mt-4 font-display text-xl font-bold">Email verified</p>
-          <p class="mt-1 text-sm text-[color:var(--auth-text-muted)]">Opening your journal…</p>
+          <p class="mt-1 text-sm text-[color:var(--auth-text-muted)]">Opening All My Days…</p>
         </div>
 
         <div v-else key="code" class="space-y-5">
@@ -570,6 +586,13 @@ onUnmounted(() => {
           <p class="text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
             You can also verify by opening the link in the same email.
           </p>
+
+          <p class="text-center text-sm text-[color:var(--auth-text-muted)]">
+            Already have an account?
+            <UButton color="neutral" variant="link" :class="['min-h-11 px-1', authLinkButtonClass]" @click="goToLogin">
+              Sign in
+            </UButton>
+          </p>
         </div>
       </Transition>
     </AuthCard>
@@ -585,7 +608,7 @@ onUnmounted(() => {
         </div>
 
         <p class="mt-4 text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
-          {{ verificationPending ? 'Please wait while we securely confirm your link.' : isVerified ? 'Your email is confirmed. Opening your journal…' : displayError }}
+          {{ verificationPending ? (isFromSignup ? 'Signing you in…' : 'Please wait while we securely confirm your link.') : isVerified ? 'Your email is confirmed. Opening All My Days…' : displayError }}
         </p>
         <UButton v-if="displayError" block color="primary" variant="solid" size="xl" class="mt-5" :class="authPrimaryButtonClass" @click="goToLogin">
           Return to sign in

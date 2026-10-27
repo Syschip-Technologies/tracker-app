@@ -1,6 +1,7 @@
 <!--
   Invariants:
   Header controls match MobileFullscreenSurface: a back chevron goes in #leading and then no close X renders; otherwise the close X (#close, error soft pill) sits on the right. #done replaces the whole right side. No placeholder spans.
+  Like MobileFullscreenSurface, the content pads by --native-keyboard-inset so its scroller ends above the iOS keyboard.
 -->
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
@@ -32,7 +33,8 @@ const accessibleDescription = computed(() => props.description || 'Full screen m
 const modalUi = computed(() => ({
   overlay: props.layer === 'raised' ? 'z-[60]' : undefined,
   content: [
-    '!fixed !inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--mobile-ledger-page)] p-0 sm:rounded-none',
+    // Rises with the iOS keyboard like MobileFullscreenSurface, so its scroller ends above it.
+    '!fixed !inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--mobile-ledger-page)] p-0 pb-[var(--native-keyboard-inset)] sm:rounded-none',
     props.layer === 'raised' ? 'z-[70]' : undefined
   ]
 }))

@@ -16,7 +16,7 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 | Home | `pages/app/index.vue` | `useHomePageData`, `useHomeData` | `api/home/` | `home.ts` (Home payload + resurfacing) |
 | Journal | `pages/app/journal.vue` | `useDiaryData`, `useJournalSearch` | `api/day/`, `api/app-data/`, `api/journal/`, `api/search/` | `appData.ts` |
 | Habits | `pages/app/habits.vue` | `useHabitsApi`, `useHabitEntries`, `useHabitChartCache` | `api/habits/` | `habits.ts` |
-| My Story | `pages/app/story.vue` | `useStoryPageData`, `useStoryData`, `useStoryLifeSetup` | `api/story/` | `story.ts`, `storyIngestion.ts`; AI extraction `server/utils/storyExtraction.ts` |
+| My Story | `pages/app/story.vue`; first-run Life Setup `pages/app/welcome.vue` | `useStoryPageData`, `useStoryData`, `useLifeSetupSession` → `useStoryLifeSetup` | `api/story/` | `story.ts`, `storyIngestion.ts`; AI extraction `server/utils/storyExtraction.ts` |
 | Preferences | web `OptionsModal.vue`, mobile `pages/app/settings/` | `useUserPreferences` | `api/preferences/` | `userPreferences.ts` |
 
 ## Cross-cutting owners

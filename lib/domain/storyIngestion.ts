@@ -11,6 +11,8 @@ export const STORY_INGESTION_MAX_ITEMS = 40;
 export const STORY_INGESTION_DRAFT_MAX_BYTES = 256 * 1024;
 // 14 MiB remains below Gemini's inline request ceiling after base64 expansion.
 export const STORY_INGESTION_AUDIO_MAX_BYTES = 14 * 1024 * 1024;
+// Below this a recording holds no audio: an iOS take whose recorder never started is only the 28-byte file header.
+export const STORY_INGESTION_AUDIO_MIN_BYTES = 1024;
 export const STORY_INGESTION_REQUEST_MAX_BYTES = 15 * 1024 * 1024;
 export const STORY_INGESTION_AUDIO_MAX_DURATION_MS = 10 * 60 * 1000;
 export const STORY_INGESTION_AUDIO_MAX_SOURCE_TOKENS = 20_000;
@@ -126,7 +128,9 @@ export const storyIngestionPatchSchema = z.discriminatedUnion('action', [
     expectedRevision: z.number().int().min(1),
     operationId: z.string().uuid(),
     kind: storyIngestionItemKindSchema.optional()
-  })
+  }),
+  // Whatever attempt is processing; no revision, since the claim moved it while the request was in flight.
+  z.object({ action: z.literal('cancelProcessing') })
 ]);
 
 export const storyIngestionCommitSchema = z.object({
@@ -261,3 +265,28 @@ export function deriveItemSemanticIssues(args: {
 
   return [...issues];
 }
+
+/** First-run Life Setup (T0049): the automatic redirect to /app/welcome happens once, only for an account
+ * that has never seen it, has not dismissed Life Setup, has no saved Story items and no draft to resume. */
+export function isFirstRunLifeSetupEligible(input: {
+  available: boolean;
+  firstRunOffered: boolean;
+  lifeSetupDismissed: boolean;
+  hasStoryItems: boolean;
+  hasActiveDraft: boolean;
+}) {
+  return input.available && !input.firstRunOffered && !input.lifeSetupDismissed
+    && !input.hasStoryItems && !input.hasActiveDraft;
+}
+
+/** What /app/welcome shows once loaded. Separate from the automatic redirect rule: a refresh or a web
+ * checkout return reaches the page after the offer was marked or a draft exists, and must not be turned away. */
+export function firstRunWelcomeEntry(input: { available: boolean; hasStoryItems: boolean; hasActiveDraft: boolean }) {
+  if (!input.available || input.hasStoryItems) return 'leave' as const;
+  return input.hasActiveDraft ? 'resume' as const : 'intro' as const;
+}
+
+/** `settled`: the answer will not change for this account (Life Setup was available), so a device may
+ * stop asking. A temporarily unavailable Life Setup is not settled. */
+export const storyFirstRunSchema = z.object({ eligible: z.boolean(), settled: z.boolean() });
+export type StoryFirstRun = z.infer<typeof storyFirstRunSchema>;

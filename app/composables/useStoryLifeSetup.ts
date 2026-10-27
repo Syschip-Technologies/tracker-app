@@ -105,6 +105,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   } | null = null;
   let pendingAdd: { draftId: string; kind: 'memory' | 'phase'; id: string } | null = null;
   let pollCancel: (() => void) | null = null;
+  let processAbort: AbortController | null = null;
   const reconciledReceipts = new Set<string>();
 
   const accountId = (value: unknown) => {
@@ -233,7 +234,8 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     }
   }
 
-  const pollProcessingDraft = async (draftId: string, requestGeneration: number) => {
+  // knownError: the server's own answer to this device's request; it outranks the message inferred from the settled state.
+  const pollProcessingDraft = async (draftId: string, requestGeneration: number, knownError: string | null = null) => {
     cancelPolling();
     let cancelled = false;
     const cancel = () => { cancelled = true; };
@@ -254,9 +256,9 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
           error.value = latest.state === 'failed'
             ? (latest.errorCode === 'processing_expired'
                 ? processingExpiredMessage()
-                : 'The draft could not be prepared. You can try this source again.')
+                : knownError ?? 'The draft could not be prepared. You can try this source again.')
             : latest.state === 'capturing'
-              ? 'The processing request was not confirmed. Try again to safely resend the same request.'
+              ? knownError ?? 'The processing request was not confirmed. Try again to safely resend the same request.'
               : null;
           if (latest.state === 'review' || latest.state === 'failed') pendingAttempt = null;
           if (pollCancel === cancel) pollCancel = null;
@@ -268,7 +270,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     if (!cancelled && open.value && generation === requestGeneration) {
       processing.value = false;
       statusCheckAvailable.value = true;
-      error.value = 'Processing is taking longer than expected. Check its status when you are connected.';
+      error.value = 'Processing is taking longer than expected. Cancel and try again.';
     }
     if (pollCancel === cancel) pollCancel = null;
   };
@@ -516,7 +518,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       const recovered = await checkStatus();
       if (generation !== requestGeneration || !open.value) return false;
       if (recovered || draft.value?.state === 'processing' || statusCheckAvailable.value) return recovered;
-      error.value = 'No recording is available on this device. Continue on the device you recorded on, or record here. You can also check for a draft prepared elsewhere.';
+      error.value = 'No recording is available on this device. Continue on the device you recorded on, or record here.';
       statusCheckAvailable.value = true;
       processing.value = false;
       return false;
@@ -553,8 +555,10 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     } else {
       form.set('audio', attempt.sourceTake!.blob, recordingFilename(attempt.sourceTake!.mimeType));
     }
+    const abort = new AbortController();
+    processAbort = abort;
     try {
-      const response = await api.fetchApi(`/api/story/ingestions/${attempt.draftId}/process`, { method: 'POST', body: form });
+      const response = await api.fetchApi(`/api/story/ingestions/${attempt.draftId}/process`, { method: 'POST', body: form, signal: abort.signal });
       if (generation !== requestGeneration || !open.value) return false;
       const responseDraft = setDraft(response);
       if (responseDraft.state === 'processing') {
@@ -565,12 +569,43 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       return draft.value?.state === 'review';
     } catch (reason: any) {
       if (generation !== requestGeneration || !open.value) return false;
-      error.value = apiErrorMessage(reason, 'Could not prepare your draft.');
-      try { await pollProcessingDraft(attempt.draftId, requestGeneration); } catch { /* keep the actionable original error */ }
+      // One error, shown once processing settles: a server answer (e.g. 429) is kept as is; only a lost response
+      // (no status) is described from the draft's settled state.
+      const message = apiErrorMessage(reason, 'Could not prepare your draft.');
+      try { await pollProcessingDraft(attempt.draftId, requestGeneration, apiErrorStatus(reason) ? message : null); } catch { /* fall through */ }
+      if (generation === requestGeneration && open.value && !error.value && draft.value?.state !== 'review') error.value = message;
       if (draft.value?.state === 'review' || draft.value?.state === 'failed') pendingAttempt = null;
       return draft.value?.state === 'review';
     } finally {
+      if (processAbort === abort) processAbort = null;
       if (generation === requestGeneration && draft.value?.state !== 'processing') processing.value = false;
+    }
+  };
+
+  // Stops this device's request (an unfinished upload never reaches the provider) and returns the draft to capturing
+  // with the source kept, so another take or edited text can be sent. A draft that finished meanwhile is shown as is.
+  const cancelProcessing = async () => {
+    if (!draft.value) return false;
+    const draftId = draft.value.id;
+    const cancelGeneration = ++generation;
+    cancelPolling();
+    processAbort?.abort();
+    processAbort = null;
+    pendingAttempt = null;
+    try {
+      const updated = await api.fetchApi(`/api/story/ingestions/${draftId}`, { method: 'PATCH', body: { action: 'cancelProcessing' } });
+      if (generation !== cancelGeneration || !open.value) return false;
+      setDraft(updated);
+      error.value = null;
+      statusCheckAvailable.value = false;
+      return true;
+    } catch (reason: any) {
+      if (generation !== cancelGeneration || !open.value) return false;
+      error.value = apiErrorMessage(reason, 'Could not cancel. Try again.');
+      statusCheckAvailable.value = true;
+      return false;
+    } finally {
+      if (generation === cancelGeneration) processing.value = false;
     }
   };
 
@@ -813,5 +848,5 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   if (options.registerLifecycle !== false) onBeforeUnmount(dispose);
   return { capabilities, draft, open, sourceKind, typedText, processing, committing, saving, addingKind, error, lastCommitError, conflict, problemItemIds, statusCheckAvailable,
     loadCapabilities, applyCapabilities, openFlow, closeFlow, reloadLatest, saveCapture, replaceSource, processSource,
-    scheduleReviewSave, flushReview, commit, clearCommitError, discard, addItem, checkStatus, checkForRemoteChanges, recoverPendingCommit };
+    cancelProcessing, scheduleReviewSave, flushReview, commit, clearCommitError, discard, addItem, checkStatus, checkForRemoteChanges, recoverPendingCommit };
 }

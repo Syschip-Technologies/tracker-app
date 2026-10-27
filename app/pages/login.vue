@@ -6,6 +6,7 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
 import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonClass } from '~/utils/authUi';
 import { isAppleSignInCancel, markAppleOAuthStarted } from '~/utils/appleSignIn';
+import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
@@ -530,6 +531,12 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
 
     if (signUpError) throw signUpError;
 
+    // An address that already has a confirmed account comes back as a signup with no identities, and Supabase sends
+    // nothing. The screen stays the same (it never reveals the account); the server emails the owner how to sign in.
+    if (signUpData?.user && signUpData.user.identities?.length === 0) {
+      void useAppApi().fetchApi('/api/auth/signup-existing', { method: 'POST', body: { email } }).catch(() => undefined);
+    }
+
     // If confirmation is required, move user into our verification page flow
     if (signUpData?.user && !signUpData.user.email_confirmed_at) {
       try {
@@ -544,7 +551,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
     // Auto-confirmed (rare). Route straight to the app.
     if (signUpData?.user?.email_confirmed_at) {
       await trackSignupCandidate(signUpData.user.id)
-      await navigateTo(authRedirectTarget.value, { replace: true })
+      await navigateTo(signupLandingTarget(authRedirectTarget.value), { replace: true })
       return
     }
 

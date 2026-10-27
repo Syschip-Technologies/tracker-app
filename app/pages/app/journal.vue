@@ -20,7 +20,7 @@ import { endOfMonthKey, journalViewRange, minDateKey, startOfMonthKey } from '~/
 // Client-only rendering for journal to avoid SSR width issues
 // Use auth middleware and default layout to show email verification banner
 definePageMeta({ 
-  middleware: 'auth',
+  middleware: ['auth', 'first-run'],
   appView: 'journal'
 });
 const {

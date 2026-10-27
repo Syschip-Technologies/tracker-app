@@ -184,14 +184,15 @@ export const useSignOut = () => {
       const nativeCleanup = cleanupNativeSignOutState(native, sessionResult.data.session.access_token)
       const left = await leaveApp()
 
+      // Push-token and media revokes authenticate with this session, so they must reach the server
+      // before any sign-out ends it: even scope 'local' calls /logout for the current session.
+      // Bounded by the cleanup timeout.
+      await nativeCleanup
+
       // Fast local sign-out to avoid network hangs
       try {
         await supabase.auth.signOut({ scope: 'local' as any })
       } catch { /* ignore */ }
-
-      // Push-token and media revokes authenticate with this session, so they must reach the
-      // server before the global revoke ends it (bounded by the cleanup timeout).
-      await nativeCleanup
 
       // Best-effort global revoke with a short timeout
       try {

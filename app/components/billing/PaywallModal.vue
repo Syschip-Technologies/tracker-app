@@ -2,7 +2,7 @@
 import { createReusableTemplate } from '@vueuse/core';
 import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
-import { formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
+import { annualPlanFraming, formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
 import { INDIAN_STATES } from '~~/lib/domain/webBilling';
 
@@ -34,6 +34,10 @@ function selectCurrency(value: unknown) {
 }
 const cadence = ref<BillingCadence>('annual');
 const selected = computed(() => offers.value.find((offer) => offer.cadence === cadence.value));
+const annualFraming = computed(() => annualPlanFraming(
+  offers.value.find((offer) => offer.cadence === 'annual'),
+  offers.value.find((offer) => offer.cadence === 'monthly')
+));
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
 const busy = computed(() => isPurchasing.value || isRestoring.value);
 const purchaseEnabled = computed(() => status.value?.purchaseChannels[channel].enabled ?? false);
@@ -131,52 +135,24 @@ async function complete(action: () => Promise<unknown>) {
 <template>
   <DefineContent>
     <div class="space-y-4">
-      <!-- Subsection: Free Plan Limits -->
-      <div v-if="usageLimits.length" class="space-y-2">
-        <div class="flex items-center justify-center text-sm font-semibold text-highlighted">
-          <span class="flex items-center gap-1.5">
-            <UIcon name="i-lucide-gauge" class="size-4.5 text-warning" />
-            <span>Free plan limits</span>
-          </span>
+      <!-- Subsection: What Pro unlocks (leads; T0049) -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-center gap-1.5 text-sm font-semibold text-highlighted">
+          <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
+          <span>Pro keeps your whole story</span>
         </div>
-        <div class="grid grid-cols-2 gap-2 rounded-card border border-default/60 bg-elevated/70 p-3.5">
-          <div
-            v-for="item in usageLimits"
-            :key="item.label"
-            class="rounded-md border px-2.5 py-2 text-sm flex"
-            :class="[
-              useMobileShell
-                ? 'flex-col items-center justify-center gap-1.5 p-3 text-center'
-                : 'sm:flex-row sm:items-center sm:justify-between sm:gap-x-1 sm:gap-y-1',
-              item.isAtOrNear ? 'border-warning/40 bg-warning/10' : 'border-default/60 bg-default/50'
-            ]"
-          >
-            <!-- Mobile: centered compact card -->
-            <template v-if="useMobileShell">
-              <div class="flex items-center justify-center gap-1.5 min-w-0 max-w-full">
-                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
-                <span class="truncate text-xs font-medium" :class="item.isAtOrNear ? 'text-highlighted' : 'text-muted'">{{ item.label }}</span>
-              </div>
-              <div
-                class="font-display text-xs font-bold tabular-nums"
-                :class="item.isAtOrNear ? 'text-warning' : 'text-muted'"
-              >
-                {{ item.used }}
-              </div>
-            </template>
-            <!-- Web / Desktop: row layout -->
-            <template v-else>
-              <div class="flex min-w-0 flex-1 items-center gap-1.5 break-words">
-                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
-                <span :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
-              </div>
-              <span
-                class="max-w-full shrink-0 font-display text-xs font-semibold tabular-nums"
-                :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
-              >
-                {{ item.used }}
-              </span>
-            </template>
+        <div class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-3.5 text-sm text-default">
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">Every memory and phase of your story, with no limit</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">Unlimited active habits</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
+            <span class="min-w-0 break-words">{{ formatBytes(PLAN_LIMITS.pro.maxStorageBytes) }} cloud storage for photos, videos and previews</span>
           </div>
         </div>
       </div>
@@ -199,6 +175,9 @@ async function complete(action: () => Promise<unknown>) {
               <UBadge v-if="offer.cadence === 'annual'" color="primary" variant="subtle" size="xs">Best value</UBadge>
             </span>
             <span class="block text-base font-bold text-highlighted font-display break-words">{{ offer.price }} / {{ offer.cadence === 'annual' ? 'year' : 'month' }}</span>
+            <span v-if="offer.cadence === 'annual' && annualFraming" class="block text-xs text-muted">
+              {{ annualFraming.monthlyEquivalent }} / month<template v-if="annualFraming.savingPercent"> · save {{ annualFraming.savingPercent }}% vs monthly</template>
+            </span>
             <span v-if="offer.trial" class="block text-xs text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
           </span>
         </label>
@@ -244,20 +223,52 @@ async function complete(action: () => Promise<unknown>) {
         </UFormField>
       </div>
 
-      <!-- Subsection: What's included with Pro -->
-      <div class="space-y-2 border-t border-default/40 pt-4">
-        <div class="flex items-center justify-center gap-1.5 text-sm font-semibold text-highlighted">
-          <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
-          <span>Included with Pro</span>
+      <!-- Subsection: Free plan usage (supporting detail, below the plans) -->
+      <div v-if="usageLimits.length" class="space-y-2">
+        <div class="flex items-center justify-center text-xs font-medium text-muted">
+          <span class="flex items-center gap-1.5">
+            <UIcon name="i-lucide-gauge" class="size-4 text-muted" />
+            <span>Your Free plan usage</span>
+          </span>
         </div>
-        <div class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-3.5 text-sm text-muted">
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-            <span class="min-w-0 break-words">Unlimited active habits, memories, and phases</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-            <span class="min-w-0 break-words">{{ formatBytes(PLAN_LIMITS.pro.maxStorageBytes) }} cloud storage for photos, videos and previews</span>
+        <div class="grid grid-cols-2 gap-2 rounded-card border border-default/60 bg-elevated/70 p-3.5">
+          <div
+            v-for="item in usageLimits"
+            :key="item.label"
+            class="rounded-md border px-2.5 py-2 text-sm flex"
+            :class="[
+              useMobileShell
+                ? 'flex-col items-center justify-center gap-1.5 p-3 text-center'
+                : 'sm:flex-row sm:items-center sm:justify-between sm:gap-x-1 sm:gap-y-1',
+              item.isAtOrNear ? 'border-warning/40 bg-warning/10' : 'border-default/60 bg-default/50'
+            ]"
+          >
+            <!-- Mobile: centered compact card -->
+            <template v-if="useMobileShell">
+              <div class="flex items-center justify-center gap-1.5 min-w-0 max-w-full">
+                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
+                <span class="truncate text-xs font-medium" :class="item.isAtOrNear ? 'text-highlighted' : 'text-muted'">{{ item.label }}</span>
+              </div>
+              <div
+                class="font-display text-xs font-bold tabular-nums"
+                :class="item.isAtOrNear ? 'text-warning' : 'text-muted'"
+              >
+                {{ item.used }}
+              </div>
+            </template>
+            <!-- Web / Desktop: row layout -->
+            <template v-else>
+              <div class="flex min-w-0 flex-1 items-center gap-1.5 break-words">
+                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
+                <span :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
+              </div>
+              <span
+                class="max-w-full shrink-0 font-display text-xs font-semibold tabular-nums"
+                :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
+              >
+                {{ item.used }}
+              </span>
+            </template>
           </div>
         </div>
       </div>
