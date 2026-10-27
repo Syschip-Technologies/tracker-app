@@ -5,12 +5,12 @@ Created: 2026-10-21 23:40
 
 ## Status
 
-_As of 2026-10-26._ Built on `agent/T0049`; PRs #75–#77 merged, #78 open (preview build green). First run is its own page, `/app/welcome` (Astra consulted).
+_As of 2026-10-27._ **Owner accepted** (2026-10-27, after iOS live use): built and in PR #78; open only for the blocked checks below.
 
-- **Flow:** signup → `/app/welcome` → full-page Share → Review → save lands on Story with a one-time photo tip; Skip lands on Today.
-- **Since 2026-10-22 (owner, iOS live):** signup goes straight to welcome; mobile header/footer spacing fixed; processing can be cancelled; status checks removed; one error at the top of the step, after processing; a registered email at signup gets a sign-in notice (Supabase lookup untested on preview).
-- **Not verified:** A1, A2, A9 on `/app/welcome` in a browser; the latest error and cancel changes on the phone.
-- **Blocked:** A7 and the runtime annual line (Cashfree sandbox); native A1 and the reminder action (next TestFlight).
+- **Flow:** signup → `/app/welcome` → full-page Share → Review → save lands on Story with a one-time photo tip (owner, 2026-10-27, replaces the add-memory/reminder card); Skip lands on Today.
+- **Owner's iOS live pass (2026-10-22–27):** mobile spacing, cancel while processing, one error after processing, no status checks, 10 attempts per user per day (1,000 globally), empty iPhone recordings refused (cause: 8 kbps AAC; now 16 kHz / 32 kbps). A registered email at signup gets a sign-in notice.
+- **BLOCKED:** A7 and A12's on-screen line: Cashfree sandbox purchases (Human, T0034); unblock when the sandbox offers are purchasable. Native A1 and the iPhone voice recheck: next TestFlight build (Human).
+- **Unchecked, owner accepted without a separate pass:** A1, A2, A9 in a web browser; A3 by inspection only; the Supabase lookup behind the sign-in notice on preview.
 - **Known limit:** a server-rendered first app load skips the welcome page.
 
 ## User Summary
