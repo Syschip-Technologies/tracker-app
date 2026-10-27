@@ -152,7 +152,7 @@ function fakeRecorder() {
   const listeners = new Map<string, Array<(value: any) => void>>();
   const permission = deferred<{ recordAudio: 'granted' }>();
   let recorderStatus = 'INACTIVE';
-  let stopResult = Promise.resolve<any>({ blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1000 });
+  let stopResult = Promise.resolve<any>({ blob: new Blob(['a'.repeat(2048)], { type: 'audio/webm' }), duration: 1000 });
   const calls = { start: 0, stop: 0, cancel: 0, remove: 0 };
   const plugin = {
     requestPermissions: () => permission.promise,
@@ -1337,6 +1337,13 @@ test('production multipart parser rejects duplicate, unknown, and mixed source f
     ...base,
     { name: 'audio', filename: 'recording.webm', type: 'audio/webm', data: new Uint8Array([1]) }
   ]), (reason: any) => reason?.statusCode === 400);
+  // A header-only iOS take (28 bytes) is rejected as silent before any provider call.
+  const audioParts = (bytes: number) => [
+    text('expectedRevision', '1'), text('attemptId', '12111111-1111-4111-8111-111111111119'), text('sourceKind', 'life_setup_audio'),
+    { name: 'audio', filename: 'recording.m4a', type: 'audio/mp4', data: new Uint8Array(bytes) }
+  ];
+  assert.throws(() => parseStoryIngestionProcessParts(audioParts(28)), (reason: any) => reason?.data?.code === 'empty_audio');
+  assert.equal(parseStoryIngestionProcessParts(audioParts(4096)).source.kind, 'life_setup_audio');
 });
 
 test('production extractor counts source separately and accepts a normal ten-minute token count', async () => {
@@ -1818,7 +1825,7 @@ test('production recorder shares concurrent Stop and reconciles event-first comp
   const first = controller.stop();
   const second = controller.stop();
   assert.equal(first, second);
-  const result = { blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1200 };
+  const result = { blob: new Blob(['a'.repeat(2048)], { type: 'audio/webm' }), duration: 1200 };
   fake.emit('recordingStopped', result);
   stopped.resolve(result);
   const [take1, take2] = await Promise.all([first, second]);
@@ -1830,7 +1837,7 @@ test('production recorder shares concurrent Stop and reconciles event-first comp
 test('production recorder reconciles promise-first completion before a late event', async () => {
   const fake = fakeRecorder();
   let objectUrls = 0;
-  const result = { blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1200 };
+  const result = { blob: new Blob(['a'.repeat(2048)], { type: 'audio/webm' }), duration: 1200 };
   fake.setStopResult(Promise.resolve(result));
   const controller = recorderController(fake, { createObjectURL: () => `blob:${++objectUrls}` });
   const starting = controller.start();
@@ -1856,12 +1863,12 @@ test('production recorder ignores a late stopped event after cancel and a newer 
   fake.plugin.requestPermissions = () => newerPermission;
   starting = controller.start();
   await starting;
-  fake.emit('recordingStopped', { blob: new Blob(['old'], { type: 'audio/webm' }), duration: 100 });
+  fake.emit('recordingStopped', { blob: new Blob(['o'.repeat(1536)], { type: 'audio/webm' }), duration: 100 });
   await tickPromises();
   assert.equal(controller.status.value, 'recording');
   assert.equal(controller.take.value, null);
   await controller.stop();
-  assert.equal(controller.take.value?.blob.size, 5);
+  assert.equal(controller.take.value?.blob.size, 2048);
 });
 
 test('production recorder ignores queued callbacks owned by a previous recording generation', async () => {
@@ -1877,7 +1884,7 @@ test('production recorder ignores queued callbacks owned by a previous recording
   starting = controller.start();
   await starting;
   oldError({ message: 'late old error' });
-  oldStopped({ blob: new Blob(['old'], { type: 'audio/webm' }), duration: 100 });
+  oldStopped({ blob: new Blob(['o'.repeat(1536)], { type: 'audio/webm' }), duration: 100 });
   await tickPromises();
   assert.equal(controller.status.value, 'recording');
   assert.equal(controller.error.value, null);
