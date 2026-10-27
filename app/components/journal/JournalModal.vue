@@ -2,6 +2,7 @@
   Invariants:
   Search/resurfacing links pass webInitialPanel (journal.vue) to open the matching panel; without one the modal infers a default (prefers media). Once the user toggles panels, the initial panel is not reapplied.
   Read-only examples: every mutation, media and save path returns early (isReadonlyExample) and the shared ExampleReadonlyNotice is shown; its Today action opens the real entry.
+  T0051 archive (trial ended, no purchase): isReadOnly also covers it, so editing, uploads and reordering stop and a one-line notice opens the Pro offer; removing media stays available (deletes are always allowed).
   Writing font/size apply to the whole long-form entry: 10-24px, default 16px (lib/domain/userPreferences.ts), web line height 1.6; padding after the document and the editor scroll inset keep the active line above the modal edge. Font menu is the fixed JOURNAL_FONT_OPTIONS list (utils/journalTypography.ts); typography triggers size from their longest label (JournalFontSelect/JournalFontSizeSelect).
   Upload progress handed to MediaUploadProgress is a high-water mark: it never moves backwards within a batch.
 -->
@@ -182,8 +183,11 @@ const authUserId = computed<string | null>(() => {
 });
 
 const isReadonlyExample = computed(() => props.example === true);
-const canUpload = computed(() => !isReadonlyExample.value && !!authUserId.value && expectedMediaCount.value < MAX_DAY_MEDIA_ITEMS);
-const uploadControlsDisabled = computed(() => isReadonlyExample.value || !authUserId.value);
+// T0051: the archive (trial ended, no purchase) keeps entries viewable; editing and uploads need Pro, media deletes stay.
+const accessArchived = useAccessState().archived;
+const isReadOnly = computed(() => isReadonlyExample.value || accessArchived.value);
+const canUpload = computed(() => !isReadOnly.value && !!authUserId.value && expectedMediaCount.value < MAX_DAY_MEDIA_ITEMS);
+const uploadControlsDisabled = computed(() => isReadOnly.value || !authUserId.value);
 
 const exampleMediaItems = computed<DayMediaItem[]>(() => (
   (props.exampleMedia ?? []).map((item) => ({
@@ -676,7 +680,7 @@ const hasChanges = () => {
 };
 
 const emitSaveIfChanged = () => {
-  if (isReadonlyExample.value) return;
+  if (isReadOnly.value) return;
   if (!hasChanges()) return;
   const signature = draftSignature();
   if (signature === lastEmittedSignature.value) return;
@@ -700,7 +704,7 @@ const clearAutosaveTimer = () => {
 };
 
 const scheduleAutosave = () => {
-  if (!props.isOpen || syncingFromEntry || isReadonlyExample.value) return;
+  if (!props.isOpen || syncingFromEntry || isReadOnly.value) return;
   clearAutosaveTimer();
   autosaveTimer = setTimeout(() => {
     autosaveTimer = null;
@@ -734,7 +738,7 @@ const syncDraftFromEntry = (entry?: DayEntry, opts: { resetPanelShell?: boolean 
 };
 
 const selectStatus = (seriesId: string, rawValue: unknown) => {
-  if (isReadonlyExample.value) return;
+  if (isReadOnly.value) return;
   const optionId = typeof rawValue === 'string'
     ? rawValue
     : rawValue && typeof rawValue === 'object' && 'value' in rawValue
@@ -897,7 +901,7 @@ const resetInlineTagEdit = () => {
 };
 
 const setStatusPickerOpen = (seriesId: string, value: boolean) => {
-  if (isReadonlyExample.value) return;
+  if (isReadOnly.value) return;
   statusPickerOpenSeriesId.value = value ? seriesId : null;
   if (!value && statusEditSeriesId.value === seriesId) {
     resetInlineStatusEdit();
@@ -905,7 +909,7 @@ const setStatusPickerOpen = (seriesId: string, value: boolean) => {
 };
 
 const setTagPickerOpen = (value: boolean) => {
-  if (isReadonlyExample.value) return;
+  if (isReadOnly.value) return;
   tagPickerOpen.value = value;
   if (!value) {
     resetInlineTagEdit();
@@ -1177,7 +1181,7 @@ const saveTagEditor = async () => {
 };
 
 const toggleTagSelection = (tagId: string) => {
-  if (isReadonlyExample.value) return;
+  if (isReadOnly.value) return;
   if (tagIds.value.includes(tagId)) {
     tagIds.value = tagIds.value.filter((value) => value !== tagId);
     return;
@@ -2474,6 +2478,13 @@ onBeforeUnmount(() => {
                 @action="emit('createEntry')"
                 @dismiss="emit('clearExample')"
               />
+              <div
+                v-else-if="accessArchived"
+                class="flex items-center justify-between gap-3 rounded-card border border-default/60 bg-elevated/70 px-3.5 py-2.5"
+              >
+                <p class="min-w-0 text-sm text-muted">Your free trial has ended. This entry is read-only.</p>
+                <UButton size="sm" color="primary" variant="link" class="shrink-0 px-0" @click="billingPaywall.showArchivedOffer()">Get Pro</UButton>
+              </div>
 
               <div :class="coreBodyClass">
                 <section class="space-y-3">
@@ -2484,7 +2495,7 @@ onBeforeUnmount(() => {
                       placeholder="How was your day?"
                       :rows="2"
                       autoresize
-                      :disabled="isReadonlyExample"
+                      :disabled="isReadOnly"
                       autofocus
                       class="w-full"
                       :ui="{ base: 'rounded-md border-0 !border-transparent !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-0 focus:!border-transparent focus:outline-none focus:ring-0 focus-visible:!ring-0' }"
@@ -2853,7 +2864,7 @@ onBeforeUnmount(() => {
                       v-model="journalEntry"
                       content-type="markdown"
                       :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
-                      :editable="!isReadonlyExample"
+                      :editable="!isReadOnly"
                       :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
                       class="flex min-h-0 flex-1 flex-col"
                       :ui="{
@@ -2952,6 +2963,8 @@ onBeforeUnmount(() => {
                 <div v-if="!canUpload" class="text-xs text-muted">
                   {{ isReadonlyExample
                     ? 'Example media is read-only.'
+                    : accessArchived
+                      ? 'Get Pro to add media.'
                     : !authUserId
                       ? 'Sign in to upload media.'
                       : mediaItemLimitMessage('journal entry') }}
@@ -3051,7 +3064,7 @@ onBeforeUnmount(() => {
                       <div
                         v-for="{ item: m, index } in columnItems"
                         :key="m.id"
-                        :draggable="!isReadonlyExample"
+                        :draggable="!isReadOnly"
                         class="group relative cursor-grab active:cursor-grabbing"
                         :class="mediaDragState?.id === m.id ? 'opacity-55' : ''"
                         @dragstart="startMediaDrag(m, $event)"
@@ -3107,7 +3120,7 @@ onBeforeUnmount(() => {
                         </button>
 
                         <div
-                          v-if="!isReadonlyExample"
+                          v-if="!isReadOnly"
                           aria-hidden="true"
                           class="pointer-events-none absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
                         >

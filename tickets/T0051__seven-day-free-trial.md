@@ -5,23 +5,26 @@ Created: 2026-10-27 23:40
 
 ## Status
 
-_As of 2026-10-28._ **Implemented in root `dev` (not pushed); migration 0058 applied to preview only.** Astra review pending.
-- **Server:**
-  - `account_trials` (one fixed 7-day trial per account and environment);
-  - access states `trial`/`archived`, with `isPro` paid-only;
-  - quota triggers use paid → trial → archive (`EFFECTIVE_ACCESS_PLAN_SQL`); plan rows pro / trial (2 GB) / archive (0), read by the app from D1;
-  - `assertContentWriteAccess` guards journal, habits and logs, Story and plans, media, Life Setup (before AI) and enabling reminders;
-  - check-in and habit reminders go quiet in the archive;
-  - hourly trial notices (one reminder email, the ended fact); `in_trial`/`trial_day` on purchases.
-- **Client:**
-  - purchases allowed in trial and archive;
-  - archive refusals open the Pro offer app-wide;
-  - pricing, landing, Terms, plan card, Pro screen, limit modal and Life Setup reveal say "free trial";
-  - a trial row on Today.
-- **Evidence:** billing 67/67 (3 new trial tests), account-data, life-setup 83/83, notification-retention 96/96, web-billing, email, media-upload, security-privacy; `gate --dev` clean. Visual: public pages captured in `_ops/artifacts/t0051/`.
-- **BLOCKED (Human):** the signed-in visual loop (trial row, paywall in trial and archive, plan card, reveal) needs a browser login: run `./agent pw-login root`.
-- **Production:** apply 0058 together with the production release, not before. Production enforces quotas, and old code would see every account as archived.
-- **Not done:** the journal editors don't pre-disable typing in the archive; the server refuses the save and the Pro offer opens.
+_As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra reviewed the build; its P1/P2 findings are fixed:
+- clearing a journal day stays allowed in the archive;
+- one access decision (former subscribers are re-verified, and an outage gives `billing_unavailable`);
+- missing trial rows count as trial (0059), so the migrations are safe before deploy;
+- tag/status/category definitions are guarded;
+- reminders are re-checked at delivery;
+- editors are read-only in the archive;
+- countdown clock and a web header chip.
+
+**Evidence:** billing 68/68, account-data, life-setup, notification-retention, web-billing, email, media-upload, security-privacy; `gate --dev` clean; public pages in `_ops/artifacts/t0051/`.
+
+**BLOCKED (Human):** the signed-in visual loop (trial chip and row, paywall in trial and archive, plan card, read-only journal, reveal). Unblock: `./agent pw-login root`.
+
+**Production:** apply 0058 and 0059 (safe before the deploy), then release. Submit the iOS review note (T0046).
+
+**Known limits:**
+- text typed in the minute after the trial ends can be lost when the save is refused;
+- Life Setup's existing 7-day unfinished-draft expiry still applies;
+- `account_trial_reminder_sent` means queued;
+- the trial row on mobile is on Today only.
 
 ## User Summary
 
@@ -123,12 +126,12 @@ _As of 2026-10-28._ **Implemented in root `dev` (not pushed); migration 0058 app
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1, A3, A5 | Focused repository tests: one trial under concurrency; RevenueCat refresh during the trial keeps `trial`; backfill writes once; outage gives `verification_unavailable` | Pending |
-| A2, A4 | Real-SQL tests with the billing fixture: trial limits incl. 2 GB; archive rejects each listed write (journal upsert, habit log, Story create and edit, media reservation, Life Setup commit, reminder enable) and allows deletes and export | Pending |
-| A2 (purchase) | Unit tests of `useBilling` purchase gating for `trial` and `archived`; Cashfree sandbox purchase during the trial where available (T0034) | Pending |
-| A6 | Test: the reminder is idempotent and skipped after purchase | Pending |
-| A7 | Visual Playwright loop, web 1536 px (light and dark) and mobile 390 px: pricing, landing hero, trial banner, paywall in trial and archived, plan card, the Life Setup reveal, the archive state; screenshots in `_ops/artifacts/t0051/` | Pending |
-| A8 | Inspect the analytics schema and the call sites | Pending |
+| A1, A3, A5 | Focused repository tests: one trial under concurrency; RevenueCat refresh during the trial keeps `trial`; backfill writes once; outage gives `verification_unavailable` | Passed: `tests/billing.test.ts` 'a trial starts once…', 'the archive still deletes…' (2026-10-28) |
+| A2, A4 | Real-SQL tests with the billing fixture: trial limits incl. 2 GB; archive rejects each listed write (journal upsert, habit log, Story create and edit, media reservation, Life Setup commit, reminder enable) and allows deletes and export | Passed: 'the archive blocks every content write…', 'the archive still deletes…' (journal clear, definitions, former subscriber → 503) |
+| A2 (purchase) | Unit tests of `useBilling` purchase gating for `trial` and `archived`; Cashfree sandbox purchase during the trial where available (T0034) | Partly: `isPurchasableAccess` asserted in billing tests; client purchase-gate tests updated; sandbox purchase not run (T0034) |
+| A6 | Test: the reminder is idempotent and skipped after purchase | Passed: 'trial notices remind once…' plus the delivery re-check in 'the archive still deletes…' |
+| A7 | Visual Playwright loop, web 1536 px (light and dark) and mobile 390 px: pricing, landing hero, trial banner, paywall in trial and archived, plan card, the Life Setup reveal, the archive state; screenshots in `_ops/artifacts/t0051/` | Partly: public pricing (web/mobile), landing and Terms captured; signed-in surfaces BLOCKED on a browser login |
+| A8 | Inspect the analytics schema and the call sites | Passed by inspection: `lib/domain/analytics.ts` events/props; `accountTrials.ts`, `trialNotices.ts`, `billing.ts` `trialFacts` |
 
 ### Development plan
 

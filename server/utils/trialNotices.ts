@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, lte } from 'drizzle-orm';
 import { executeD1Batch, getDb } from '~~/server/db/client';
 import { accountTrials } from '~~/server/db/schema';
 import { getBillingRuntimeState, hasProjectedPaidPro } from '~~/server/db/repositories/billing';
@@ -13,6 +13,14 @@ import { TRIAL_REMINDER_LEAD_MS } from '~~/lib/domain/billing';
  * the trial row in the same batch as its outbox insert, so retries and overlapping runs send once.
  * Inert while quota enforcement is off (there is no archive then).
  */
+/** Re-checked just before delivery: a queued or retried reminder is dropped once the account pays or the
+ * trial has already ended (the queue only guarantees one enqueue, not that it is still true). */
+export async function trialReminderStillDue(userId: string, data: Record<string, unknown>, now = new Date()) {
+  const endsAt = typeof data.endsAt === 'string' ? data.endsAt : '';
+  if (!endsAt || endsAt <= now.toISOString()) return false;
+  return !await hasProjectedPaidPro(userId, now.toISOString());
+}
+
 export async function processTrialNotices(now = new Date(), limit = 25) {
   const runtime = await getBillingRuntimeState();
   if (!runtime?.quotaEnforcementEnabled) return;
@@ -23,7 +31,7 @@ export async function processTrialNotices(now = new Date(), limit = 25) {
   const dueReminders = await db.select().from(accountTrials).where(and(
     eq(accountTrials.environment, environment), isNull(accountTrials.reminderSentAt),
     gt(accountTrials.endsAt, at), lte(accountTrials.endsAt, new Date(now.getTime() + TRIAL_REMINDER_LEAD_MS).toISOString())
-  )).limit(limit).all();
+  )).orderBy(asc(accountTrials.endsAt)).limit(limit).all();
   for (const trial of dueReminders) {
     const stamp = {
       sql: `UPDATE account_trials SET reminder_sent_at=? WHERE user_id=? AND environment=? AND reminder_sent_at IS NULL`,
@@ -34,9 +42,13 @@ export async function processTrialNotices(now = new Date(), limit = 25) {
         await executeD1Batch([stamp]);
         continue;
       }
-      // No confirmed address (or a lookup outage): try again next hour until the trial ends.
+      // A lookup outage throws and retries next hour; an account with no confirmed address is stamped
+      // (there is nobody to email), so it can't keep taking a slot from the next run.
       const email = await lookupConfirmedAccountEmail(trial.userId);
-      if (!email) continue;
+      if (!email) {
+        await executeD1Batch([stamp]);
+        continue;
+      }
       await executeD1Batch([
         emailOutboxInsertStatement({
           userId: trial.userId, category: 'billing', template: 'billing.trial_ending',

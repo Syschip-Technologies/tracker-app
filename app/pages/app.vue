@@ -39,8 +39,22 @@ const onAccessArchived = () => {
   void billing.fetchStatus(true).catch(() => undefined)
   if (!onboardingPath(route.path)) contextualPaywall.showArchivedOffer()
 }
-onMounted(() => window.addEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived))
-onBeforeUnmount(() => window.removeEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived))
+// Tick the shared access clock each minute; when the trial's end passes, reload status so the archive shows
+// (and editors turn read-only) before a write is refused.
+const accessClock = useState<number>('access-clock', () => Date.now())
+let accessTimer: ReturnType<typeof setInterval> | null = null
+onMounted(() => {
+  window.addEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived)
+  accessTimer = setInterval(() => {
+    accessClock.value = Date.now()
+    const endsAt = billing.status.value?.accessStatus === 'trial' ? billing.status.value.trial?.endsAt : null
+    if (endsAt && Date.parse(endsAt) <= accessClock.value) void billing.fetchStatus(true).catch(() => undefined)
+  }, 60_000)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived)
+  if (accessTimer) clearInterval(accessTimer)
+})
 watch(() => route.fullPath, (path, previous) => {
   if (onboardingPath(path) || onboardingPath(previous)) return
   void acquisition.check(path)
