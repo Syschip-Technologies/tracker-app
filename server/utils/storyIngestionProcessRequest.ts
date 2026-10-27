@@ -2,6 +2,7 @@ import { createError } from 'h3';
 import { z } from 'zod';
 import {
   STORY_INGESTION_AUDIO_MAX_BYTES,
+  STORY_INGESTION_AUDIO_MIN_BYTES,
   STORY_INGESTION_TEXT_MAX_LENGTH,
   storyIngestionSourceKindSchema
 } from '~~/lib/domain/storyIngestion';
@@ -54,6 +55,9 @@ export function parseStoryIngestionProcessParts(parts: StoryIngestionMultipartPa
     const mimeType = String(file?.type ?? '').toLowerCase().split(';', 1)[0] ?? '';
     if (!file || file.data.byteLength === 0 || file.data.byteLength > STORY_INGESTION_AUDIO_MAX_BYTES) {
       throw createError({ statusCode: file?.data.byteLength ? 413 : 400, statusMessage: 'The recording is empty or too large' });
+    }
+    if (file.data.byteLength < STORY_INGESTION_AUDIO_MIN_BYTES) {
+      throw createError({ statusCode: 400, statusMessage: 'No sound was recorded. Please record again.', data: { code: 'empty_audio' } });
     }
     if (!isAllowedStoryAudioType(mimeType)) {
       throw createError({ statusCode: 400, statusMessage: 'This recording format is not supported', data: { code: 'unsupported_audio' } });

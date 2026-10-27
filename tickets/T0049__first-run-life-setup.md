@@ -5,15 +5,13 @@ Created: 2026-10-21 23:40
 
 ## Status
 
-_As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to K28). First run is its own page, `/app/welcome`, not Story auto-opening a modal (owner feedback; Astra consulted).
+_As of 2026-10-27._ **Owner accepted** (2026-10-27, after iOS live use): built and in PR #78; open only for the blocked checks below.
 
-- **Flow:** signup → `/app/welcome` intro → full-page Share → Review → save lands on Story with the next-step card; Skip or close lands on Today. Refresh or checkout return resumes there. No Pro offer or usage-data prompt on the page.
-- **Code:** Story and welcome share `useLifeSetupSession`; brief intro; no Free-limit line before sharing.
-- **Fixed 2026-10-22 (owner's dev signups):** verified signups (code or email link) go straight to `/app/welcome`; the link shows "Confirming your sign-up" and preloads the welcome page. Leftover `redirect=` no longer skips first run.
-- **Adjacent (owner, 2026-10-22):** signing up with a registered email now emails its owner how to sign in; the Supabase lookup is untested on preview.
-- **Not verified:** the welcome page in a browser (owner: no browser check this pass); A1, A2 and A9 need a re-check there.
-- **Blocked:** A7 and the runtime annual line (Cashfree sandbox); native A1 and the reminder action (next TestFlight).
-- **Known limit:** a server-rendered first app load skips the welcome page (the Story invitation remains).
+- **Flow:** signup → `/app/welcome` → full-page Share → Review → save lands on Story with a one-time photo tip (owner, 2026-10-27, replaces the add-memory/reminder card); Skip lands on Today.
+- **Owner's iOS live pass (2026-10-22–27):** mobile spacing, cancel while processing, one error after processing, no status checks, 10 attempts per user per day (1,000 globally), empty iPhone recordings refused (cause: 8 kbps AAC; now 16 kHz / 32 kbps). A registered email at signup gets a sign-in notice.
+- **BLOCKED:** A7 and A12's on-screen line: Cashfree sandbox purchases (Human, T0034); unblock when the sandbox offers are purchasable. Native A1 and the iPhone voice recheck: next TestFlight build (Human).
+- **Unchecked, owner accepted without a separate pass:** A1, A2, A9 in a web browser; A3 by inspection only; the Supabase lookup behind the sign-in notice on preview.
+- **Known limit:** a server-rendered first app load skips the welcome page.
 
 ## User Summary
 
@@ -32,7 +30,7 @@ _As of 2026-10-22._ Built on `agent/T0049` (choice A; guided prompts deferred to
   - Life Setup share-step copy and the Free-limit line;
   - the reveal's over-limit offer;
   - the Pro screen's content order;
-  - a one-time next-step card after a Life Setup save (add today's memory; turn on the daily check-in reminder);
+  - a one-time photo tip after a Life Setup save (owner, 2026-10-27: replaces the add-memory/reminder card);
   - annual-price framing on the Pro screen;
   - a `surface` property on the existing Life Setup analytics events.
 - Out:
@@ -54,7 +52,7 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 - **Free limit (owner, 2026-10-22, replaces "limit up front"):** no limit line before sharing; a constraint at the moment of starting costs starts. The limit first appears in the Review offer when the selection exceeds it, and on the existing Pro entry points.
 - **Offer at the reveal:** when the selection exceeds the remaining Free capacity, offer two equal choices instead of the warning. "Choose up to N to save free" keeps the existing selection review. "Save all with Pro", with the localized annual price, starts the purchase. The offer is not styled as a warning or `role="alert"`. Rejected: blurring or view-only overflow, and exempting the setup from the limit.
 - **Pro screen** (`PaywallModal`): leads with what Pro unlocks (the whole story, unlimited habits, more storage), with usage limits below as supporting detail. This applies everywhere it opens.
-- **Next step (owner, 2026-10-22: choice A):** after a Life Setup save, one slim dismissible card with two actions: add today's memory, and turn on the daily check-in reminder. Shown once per account. No guided prompts.
+- **Next step (owner, 2026-10-27, replaces choice A):** after the first Life Setup save, one brief dismissible line that photos can be added to its moments (open a moment). No actions, shown once per account; the add-memory and reminder card is removed.
 - **Annual-price framing:** the annual offer shows the annual total first, then the monthly equivalent and the saving against 12 monthly payments. Both are worked out from the offers' numeric `amount`, never hard-coded: about 48% in USD and 44% in INR. Keep "Best value". Hide the saving if either offer is missing.
 - **Unchanged:** $7.99/$49.99 (₹299/₹1,999), annual default, no trial at launch, limits 3 habits / 8 Story items / 250 MB.
 - **Planner default:** finishing lands on the Story timeline.
@@ -89,7 +87,7 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 - [x] A6: When a Free user's selection exceeds the remaining capacity, the reveal shows "Choose up to N to save free" and "Save all with Pro" with the localized annual price, styled as an offer, not a warning.
 - [ ] A7: After a confirmed Pro purchase from that offer (web via redirect, or native in-app), the user is back in the same review with the selection intact and can save all. A cancelled purchase changes nothing. A save rejected for quota shows the offer again.
 - [x] A8: The Pro screen leads with what Pro unlocks; usage limits appear below as supporting detail.
-- [ ] A9: After the first Life Setup save, the user lands on the Story timeline and sees one dismissible next-step card (add today's memory; turn on the daily reminder), shown once per account.
+- [ ] A9: After the first Life Setup save, the user lands on the Story timeline and sees one brief dismissible tip that photos can be added to its moments, shown once per account (owner, 2026-10-27).
 - [x] A10: An app closed mid-draft lands on Today next time, and the Story invitation offers to resume the draft.
 - [ ] A12: The annual offer shows the annual total, the monthly equivalent and the saving, worked out from the offers' amounts (about 48% in USD and 44% in INR). The saving is hidden when either offer is missing.
 - [x] A11: `life_setup_offered` and `life_setup_started` carry `surface: 'first_run'` or `'story'`.

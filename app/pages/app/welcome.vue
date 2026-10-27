@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  T0049 first run: the target of middleware/first-run.ts after signup. The intro is brief: an outcome headline and one line, three one-line steps (share, we place, you review) and one primary "Start my story"; Skip for now stays visible but quiet in the header, with the brand mark and theme-aware wordmark. Then the same Share -> Review flow runs full page (LifeSetupFlow fullPage on web; the page itself on mobile), never as a modal over another page (useLifeSetupSession). The shell omits app navigation, the usage-data prompt and acquisition-offer checks here (default layout, MobileAppShell, AnalyticsConsentPrompt, pages/app.vue).
+  T0049 first run: the target of middleware/first-run.ts after signup. The intro is brief: an outcome headline and one line, three one-line steps (share, we place, you review) and one solid primary "Start my story"; Skip for now stays visible but quiet in the header, with the brand mark and theme-aware wordmark. Then the same Share -> Review flow runs full page (LifeSetupFlow fullPage on web; the page itself on mobile), never as a modal over another page (useLifeSetupSession). The shell omits app navigation, the usage-data prompt and acquisition-offer checks here (default layout, MobileAppShell, AnalyticsConsentPrompt, pages/app.vue).
   Admission: any account whose story is empty while Life Setup is available; an active draft (refresh, web checkout return) skips the intro and resumes. Anything else, or a failed load, goes to Today. The intro writes lifeSetupFirstRunOffered once it shows, not before.
   Exits: Skip and every close without saving go to Today; route changes while the flow is open run its close first. A reconciled save (including a recovered one) goes to Story, which shows the next-step card once (useLifeSetupCompletedHandoff); the draft being closed by the commit is never read as an exit.
 -->
@@ -213,7 +213,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
       </ol>
     </div>
     <div class="mobile-surface-footer relative flex justify-end bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pb-4 pt-3">
-      <UButton size="lg" color="primary" class="min-h-11 w-fit rounded-full font-semibold whitespace-nowrap" trailing-icon="i-lucide-arrow-right" :loading="starting" @click="startSetup">
+      <UButton size="lg" color="primary" variant="solid" class="min-h-11 w-fit rounded-full font-semibold whitespace-nowrap" trailing-icon="i-lucide-arrow-right" :loading="starting" @click="startSetup">
         Start my story
       </UButton>
     </div>
@@ -248,7 +248,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
           </li>
         </ol>
         <div class="mt-10 flex justify-center">
-          <UButton size="xl" color="primary" class="min-w-56 justify-center px-8 font-semibold" trailing-icon="i-lucide-arrow-right" :loading="starting" @click="startSetup">
+          <UButton size="xl" color="primary" variant="solid" class="min-w-56 justify-center px-8 font-semibold" trailing-icon="i-lucide-arrow-right" :loading="starting" @click="startSetup">
             Start my story
           </UButton>
         </div>

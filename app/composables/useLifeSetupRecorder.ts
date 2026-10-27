@@ -3,7 +3,8 @@ import type { CapacitorAudioRecorderPlugin, StopRecordingResult } from '@capgo/c
 import { onBeforeUnmount, readonly, ref, shallowRef, watch, type Ref } from 'vue';
 import {
   STORY_INGESTION_AUDIO_MAX_BYTES,
-  STORY_INGESTION_AUDIO_MAX_DURATION_MS
+  STORY_INGESTION_AUDIO_MAX_DURATION_MS,
+  STORY_INGESTION_AUDIO_MIN_BYTES
 } from '~~/lib/domain/storyIngestion';
 
 export type LifeSetupRecordingTake = {
@@ -284,15 +285,16 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
       }
     }
     if (blob && blob.type !== mimeType) blob = new Blob([blob], { type: mimeType });
-    if (!blob || blob.size === 0) {
+    if (!blob || blob.size < STORY_INGESTION_AUDIO_MIN_BYTES) {
       if (nativeUri) await releaseNativePath(nativeUri);
-      throw new Error('The recording is empty. Please record again.');
+      throw new Error('No sound was recorded. Please record again.');
     }
     if (blob.size > STORY_INGESTION_AUDIO_MAX_BYTES) {
       if (nativeUri) await releaseNativePath(nativeUri);
       throw new Error('The recording is too large. Please make a shorter recording.');
     }
-    const durationMs = Math.min(STORY_INGESTION_AUDIO_MAX_DURATION_MS, Math.max(0, Math.round(result.duration ?? elapsedMs.value)));
+    // iOS reports 0 (the recorder's clock after stop), so a non-positive duration falls back to the elapsed timer.
+    const durationMs = Math.min(STORY_INGESTION_AUDIO_MAX_DURATION_MS, Math.max(0, Math.round(result.duration && result.duration > 0 ? result.duration : elapsedMs.value)));
     return { blob, mimeType, durationMs, playbackUrl: dependencies.createObjectURL(blob), nativeUri };
   };
 
@@ -436,7 +438,9 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
       accumulatedActiveMs = 0;
       activeStartedAt = dependencies.now();
       settledResult = null;
-      await plugin.startRecording(dependencies.native ? { bitRate: 8_000, sampleRate: 44_100 } : undefined);
+      // Standard speech AAC (16 kHz mono, 32 kbps; ~2.4 MB at the 10-minute cap). 8 kbps at 44.1 kHz is below what
+      // AAC-LC encodes at that rate; iOS takes then held only the file header.
+      await plugin.startRecording(dependencies.native ? { bitRate: 32_000, sampleRate: 16_000 } : undefined);
       if (generation !== operationGeneration) {
         await plugin.cancelRecording().catch(() => undefined);
         recordingOwners.delete(generation);
