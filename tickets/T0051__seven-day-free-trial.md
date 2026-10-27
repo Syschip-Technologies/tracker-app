@@ -5,26 +5,25 @@ Created: 2026-10-27 23:40
 
 ## Status
 
-_As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra reviewed the build; its P1/P2 findings are fixed:
-- clearing a journal day stays allowed in the archive;
-- one access decision (former subscribers are re-verified, and an outage gives `billing_unavailable`);
-- missing trial rows count as trial (0059), so the migrations are safe before deploy;
-- tag/status/category definitions are guarded;
+_As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra reviewed it twice; all of its P1/P2 findings are fixed and tested:
+- clearing a journal day is allowed in the archive;
+- one access decision (a former subscriber is re-verified; a pending or failed check gives `billing_unavailable`);
+- tag/status/category additions and edits are guarded;
 - reminders are re-checked at delivery;
 - editors are read-only in the archive;
 - countdown clock and a web header chip.
 
 **Evidence:** billing 68/68, account-data, life-setup, notification-retention, web-billing, email, media-upload, security-privacy; `gate --dev` clean; public pages in `_ops/artifacts/t0051/`.
 
-**BLOCKED (Human):** the signed-in visual loop (trial chip and row, paywall in trial and archive, plan card, read-only journal, reveal). Unblock: `./agent pw-login root`.
+**BLOCKED (Human):** the signed-in visual loop. Unblock: `./agent pw-login root`.
 
-**Production:** apply 0058 and 0059, then release. Each migration is safe on its own with the old code: an account with no trial row counts as trial (reproduced after 0058 alone). Submit the iOS review note (T0046). Astra's second pass (pending refresh lease, 0058 alone, reminder fail-open, removing a status option) is fixed and tested.
+**Production:** apply 0058 and 0059, then release. Each is safe with the old code (no trial row counts as trial). Submit the iOS review note (T0046).
 
 **Known limits:**
-- text typed in the minute after the trial ends can be lost when the save is refused;
-- Life Setup's existing 7-day unfinished-draft expiry still applies;
+- text typed in the minute after expiry can be lost on a refused save;
+- Life Setup's 7-day draft expiry stays;
 - `account_trial_reminder_sent` means queued;
-- the trial row on mobile is on Today only.
+- the mobile trial row is on Today only.
 
 ## User Summary
 
