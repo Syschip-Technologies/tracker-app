@@ -5,19 +5,23 @@ Created: 2026-10-27 23:40
 
 ## Status
 
-_As of 2026-10-27._ Ready for a worker. **Launch blocker:** the launch offer in [docs/launch-marketing.md](../docs/launch-marketing.md) assumes it.
-
-Owner decision, 2026-10-27: there is no permanent free mode any more. Every account gets a 7-day free trial of Pro with no card, on web, iOS and Android. When the trial ends without a purchase, the account becomes an **archive**: everything can be viewed, exported and deleted, but nothing can be added or changed until the user buys Pro. Prices and payment providers are unchanged.
-
-Astra was consulted on 2026-10-27, and its two main corrections are adopted:
-- the trial is a separate access state, never written as paid Pro, because that would block purchases during the trial;
-- after the trial nothing is editable, because "edit existing entries" would let someone keep journaling inside one old day.
-
-This supersedes the "Trials: none at launch" row in T0041 and the Free column in T0029 §3.
-
-**Budget:** about 5–7 engineering days plus visual verification. Stop and report if enforcement of the archive spreads past the listed owners.
-
-No implementation yet. No open decisions.
+_As of 2026-10-28._ **Implemented in root `dev` (not pushed); migration 0058 applied to preview only.** Astra review pending.
+- **Server:**
+  - `account_trials` (one fixed 7-day trial per account and environment);
+  - access states `trial`/`archived`, with `isPro` paid-only;
+  - quota triggers use paid → trial → archive (`EFFECTIVE_ACCESS_PLAN_SQL`); plan rows pro / trial (2 GB) / archive (0), read by the app from D1;
+  - `assertContentWriteAccess` guards journal, habits and logs, Story and plans, media, Life Setup (before AI) and enabling reminders;
+  - check-in and habit reminders go quiet in the archive;
+  - hourly trial notices (one reminder email, the ended fact); `in_trial`/`trial_day` on purchases.
+- **Client:**
+  - purchases allowed in trial and archive;
+  - archive refusals open the Pro offer app-wide;
+  - pricing, landing, Terms, plan card, Pro screen, limit modal and Life Setup reveal say "free trial";
+  - a trial row on Today.
+- **Evidence:** billing 67/67 (3 new trial tests), account-data, life-setup 83/83, notification-retention 96/96, web-billing, email, media-upload, security-privacy; `gate --dev` clean. Visual: public pages captured in `_ops/artifacts/t0051/`.
+- **BLOCKED (Human):** the signed-in visual loop (trial row, paywall in trial and archive, plan card, reveal) needs a browser login: run `./agent pw-login root`.
+- **Production:** apply 0058 together with the production release, not before. Production enforces quotas, and old code would see every account as archived.
+- **Not done:** the journal editors don't pre-disable typing in the archive; the server refuses the save and the Pro offer opens.
 
 ## User Summary
 

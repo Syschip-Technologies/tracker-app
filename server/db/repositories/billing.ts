@@ -13,7 +13,8 @@ import {
   billingWebhookInbox,
   accountLifecycle
 } from '../schema';
-import { BILLING_POLICY_VERSION, PLAN_LIMITS } from '~~/lib/domain/billing';
+import { BILLING_POLICY_VERSION, PLAN_LIMITS, accessPlanSchema, type AccessPlan } from '~~/lib/domain/billing';
+import { getAccountTrial } from './accountTrials';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import {
   parseStoredSubscriptions,
@@ -23,6 +24,8 @@ import {
   type ProviderEnvironment
 } from '~~/server/utils/revenueCat';
 import { sanitizeAnalyticsProperties, type AnalyticsEventName } from '~~/lib/domain/analytics';
+
+const ACCESS_PLANS = accessPlanSchema.options;
 
 const nowIso = () => new Date().toISOString();
 const NEVER_VERIFIED_AT = '1970-01-01T00:00:00.000Z';
@@ -45,46 +48,25 @@ export async function syncBillingRuntimeProjection() {
   // projection so local processes sharing preview D1 cannot change its policy.
   const config = getBillingConfig();
   const now = nowIso();
-  const values = (plan: 'free' | 'pro') => {
+  const planStatement = (plan: AccessPlan) => {
     const limits = PLAN_LIMITS[plan];
-    return [
-      plan,
-      BILLING_POLICY_VERSION,
-      limits.maxActiveHabits,
-      limits.maxStoryItems,
-      limits.maxStorageBytes,
-      now,
-      now
-    ];
+    return {
+      sql: `INSERT INTO billing_plan_limits
+        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
+          max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
+          max_storage_bytes=excluded.max_storage_bytes, updated_at=excluded.updated_at
+        WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
+          OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
+          OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
+          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes`,
+      params: [plan, BILLING_POLICY_VERSION, limits.maxActiveHabits, limits.maxStoryItems, limits.maxStorageBytes, now, now]
+    };
   };
 
   await executeD1Batch([
-    {
-      sql: `INSERT INTO billing_plan_limits
-        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
-          max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
-          max_storage_bytes=excluded.max_storage_bytes, updated_at=excluded.updated_at
-        WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
-          OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
-          OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
-          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes`,
-      params: values('free')
-    },
-    {
-      sql: `INSERT INTO billing_plan_limits
-        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
-          max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
-          max_storage_bytes=excluded.max_storage_bytes, updated_at=excluded.updated_at
-        WHERE billing_plan_limits.policy_version IS NOT excluded.policy_version
-          OR billing_plan_limits.max_active_habits IS NOT excluded.max_active_habits
-          OR billing_plan_limits.max_story_items IS NOT excluded.max_story_items
-          OR billing_plan_limits.max_storage_bytes IS NOT excluded.max_storage_bytes`,
-      params: values('pro')
-    },
+    ...ACCESS_PLANS.map(planStatement),
     {
       sql: `INSERT INTO billing_runtime_state
         (id, environment, policy_version, quota_enforcement_enabled, reminder_dispatch_enabled, updated_at)
@@ -327,10 +309,17 @@ export async function saveBillingEntitlement(
   inbox?: BillingWebhookFacts | null
 ) {
   const now = nowIso();
-  const [previous, offerTouch] = await Promise.all([
+  const [previous, offerTouch, accountTrial] = await Promise.all([
     getBillingEntitlement(userId, lease.environment),
-    getAcquisitionOffer(userId)
+    getAcquisitionOffer(userId),
+    getAccountTrial(userId, lease.environment)
   ]);
+  // T0051: was this purchase made during the free trial, and on which day of it?
+  const trialFacts = (at: string) => {
+    if (!accountTrial || at < accountTrial.startsAt) return { in_trial: false };
+    const inTrial = at < accountTrial.endsAt;
+    return { in_trial: inTrial, trial_day: inTrial ? Math.floor((Date.parse(at) - Date.parse(accountTrial.startsAt)) / 86_400_000) : null };
+  };
   const touchAt = offerTouch?.lastContextualTouchAt ?? offerTouch?.shownAt ?? null;
   const attributed = Boolean(touchAt && Date.parse(touchAt) >= Date.now() - 7 * 24 * 60 * 60_000);
   const committedLeaseToken = `committed:${lease.token}`;
@@ -432,7 +421,8 @@ export async function saveBillingEntitlement(
           JSON.stringify(sanitizeAnalyticsProperties(event.name as AnalyticsEventName, { provider: snapshot.source, cadence: snapshot.cadence, product_id: inbox.productId ?? snapshot.productId,
             platform: snapshot.source,
             attributed_touch_at: attributed ? touchAt : null,
-            attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null }, analyticsPolicyFromRuntime(analyticsRuntime))),
+            attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null,
+            ...trialFacts(inbox.eventTimestampAt) }, analyticsPolicyFromRuntime(analyticsRuntime))),
           now,
           inbox.eventTimestampAt,
           now,
@@ -820,7 +810,8 @@ export async function setMediaAccountingState(userId: string, state: 'pending' |
   }).run();
 }
 
-export async function getProjectedPlan(userId: string, now = nowIso()) {
+/** True when RevenueCat-verified paid Pro is projected for the active billing environment. */
+export async function hasProjectedPaidPro(userId: string, now = nowIso()) {
   const row = await getDb().select({
     plan: billingAccessProjection.plan,
     validUntil: billingAccessProjection.validUntil
@@ -829,12 +820,10 @@ export async function getProjectedPlan(userId: string, now = nowIso()) {
     eq(billingAccessProjection.environment, billingRuntimeState.environment),
     eq(billingAccessProjection.policyVersion, billingRuntimeState.policyVersion)
   )).where(eq(billingAccessProjection.userId, userId)).get();
-  return row?.plan === 'pro' && row.validUntil && row.validUntil > now
-    ? 'pro'
-    : 'free';
+  return Boolean(row?.plan === 'pro' && row.validUntil && row.validUntil > now);
 }
 
-export async function readPersistedPlanLimits(plan: 'free' | 'pro') {
+export async function readPersistedPlanLimits(plan: AccessPlan) {
   return await getDb().select().from(billingPlanLimits).where(eq(billingPlanLimits.plan, plan)).get();
 }
 

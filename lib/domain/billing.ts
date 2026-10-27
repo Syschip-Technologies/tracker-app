@@ -1,7 +1,18 @@
 import { z } from 'zod';
 
+/** The paid plan RevenueCat verifies. `free` means "not paying", never a product (T0051). */
 export const planIdSchema = z.enum(['free', 'pro']);
 export type PlanId = z.infer<typeof planIdSchema>;
+
+/** What the account can do now (T0051): paid Pro, the one-time free trial, or the read-only archive
+ * after a trial that ended without a purchase. There is no permanent free plan. */
+export const accessPlanSchema = z.enum(['pro', 'trial', 'archive']);
+export type AccessPlan = z.infer<typeof accessPlanSchema>;
+
+export const TRIAL_DURATION_DAYS = 7;
+export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
+/** The pre-expiry reminder goes out once, about this long before the trial ends. */
+export const TRIAL_REMINDER_LEAD_MS = 24 * 60 * 60 * 1000;
 
 export const billingCadenceSchema = z.enum(['monthly', 'annual']);
 export type BillingCadence = z.infer<typeof billingCadenceSchema>;
@@ -10,7 +21,8 @@ export const billingSourceSchema = z.enum(['web', 'apple', 'google', 'multiple']
 export type BillingSource = z.infer<typeof billingSourceSchema>;
 
 export const billingAccessStatusSchema = z.enum([
-  'confirmed_free',
+  'trial',
+  'archived',
   'confirmed_pro',
   'purchase_pending',
   'verification_unavailable'
@@ -46,6 +58,13 @@ export const quotaExceededErrorSchema = z.object({
 });
 export type QuotaExceededErrorData = z.infer<typeof quotaExceededErrorSchema>;
 
+/** A content write in the archive (trial ended, no purchase). */
+export const accessArchivedErrorSchema = z.object({
+  code: z.literal('access_archived'),
+  message: z.string()
+});
+export type AccessArchivedErrorData = z.infer<typeof accessArchivedErrorSchema>;
+
 export const billingUnavailableErrorSchema = z.object({
   code: z.literal('billing_unavailable'),
   message: z.string()
@@ -53,15 +72,22 @@ export const billingUnavailableErrorSchema = z.object({
 export type BillingUnavailableErrorData = z.infer<typeof billingUnavailableErrorSchema>;
 
 export const PLAN_LIMITS = {
-  free: {
-    maxActiveHabits: 3,
-    maxStoryItems: 8,
-    maxStorageBytes: 250_000_000 // 250 MB
-  },
   pro: {
     maxActiveHabits: 200, // safety cap
     maxStoryItems: 5_000, // safety cap
     maxStorageBytes: 20_000_000_000 // 20 GB (decimal, including originals and previews)
+  },
+  /** Pro, with less storage to cap the cost of throwaway trial accounts. */
+  trial: {
+    maxActiveHabits: 200,
+    maxStoryItems: 5_000,
+    maxStorageBytes: 2_000_000_000 // 2 GB
+  },
+  /** Nothing new: the archive keeps everything viewable, exportable and deletable. */
+  archive: {
+    maxActiveHabits: 0,
+    maxStoryItems: 0,
+    maxStorageBytes: 0
   }
 } as const;
 // Reminders are not a plan limit: every plan gets one Check-in, one Memories schedule and one
@@ -70,11 +96,7 @@ export const PLAN_LIMITS = {
 export const BILLING_POLICY_VERSION = 1;
 export const DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID = 'allmydays_development_plan_override';
 
-export type PlanLimits = typeof PLAN_LIMITS[PlanId];
-
-export function getPlanLimits(isPro: boolean): PlanLimits {
-  return isPro ? PLAN_LIMITS.pro : PLAN_LIMITS.free;
-}
+export type PlanLimits = typeof PLAN_LIMITS[AccessPlan];
 
 export const billingUsageSummarySchema = z.object({
   activeHabits: z.object({
@@ -104,7 +126,9 @@ export const billingStatusResponseSchema = z.object({
   quotaEnforcementEnabled: z.boolean(),
   accessStatus: billingAccessStatusSchema,
   isPro: z.boolean(),
-  plan: planIdSchema,
+  plan: accessPlanSchema,
+  /** The account's one free trial; null only before it starts. */
+  trial: z.object({ startsAt: z.string(), endsAt: z.string() }).nullable(),
   cadence: billingCadenceSchema.nullable(),
   source: billingSourceSchema.nullable(),
   subscriptionState: subscriptionLifecycleStateSchema.nullable(),
@@ -132,11 +156,19 @@ export const billingStatusResponseSchema = z.object({
   }),
   usage: billingUsageSummarySchema,
   capabilities: z.object({
+    /** False in the archive while enforcement is on: content can be viewed, exported and deleted only. */
+    canWrite: z.boolean(),
     canCreateHabit: z.boolean(),
     canCreateStoryItem: z.boolean()
   })
 });
 export type BillingStatusResponse = z.infer<typeof billingStatusResponseSchema>;
+
+/** Verified as not paying (in the trial or the archive), so a purchase may start. `isPro` stays
+ * paid-only: trial access must never read as a confirmed purchase (T0051). */
+export function isPurchasableAccess(accessStatus: BillingAccessStatus | null | undefined) {
+  return accessStatus === 'trial' || accessStatus === 'archived';
+}
 
 export const QUOTA_WARNING_RATIO = 0.8;
 

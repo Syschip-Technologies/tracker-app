@@ -627,6 +627,20 @@ export const billingSandboxApprovals = sqliteTable('billing_sandbox_approvals', 
   pk: primaryKey({ columns: [table.environment, table.userId] })
 }));
 
+export const accountTrials = sqliteTable('account_trials', {
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  startsAt: text('starts_at').notNull(),
+  endsAt: text('ends_at').notNull(),
+  source: text('source').notNull(),
+  reminderSentAt: text('reminder_sent_at'),
+  endedRecordedAt: text('ended_recorded_at'),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.environment] }),
+  endsIdx: index('idx_account_trials_ends').on(table.environment, table.endsAt)
+}));
+
 export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),

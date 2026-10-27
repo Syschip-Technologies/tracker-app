@@ -38,7 +38,7 @@ import { MAX_DAY_MEDIA_ITEMS, type MediaKind } from '~~/lib/domain/media';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import { projectStoryDate, storyDateValueFromProjection, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 import { accountTodayKey, latestTodayKey } from '~~/server/utils/accountToday';
-import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
+import { assertQuotaAvailable, mapQuotaError, assertContentWriteAccess } from '~~/server/utils/entitlements';
 
 type StoryPhaseRow = InferSelectModel<typeof storyPhases>;
 type StoryEventRow = InferSelectModel<typeof storyEvents>;
@@ -347,6 +347,7 @@ function phaseMatchesCreate(row: StoryPhaseRow, payload: StoryPhaseCreateInput) 
 }
 
 export async function createPhase(userId: string, input: StoryPhaseCreateInput): Promise<StoryPhase> {
+  await assertContentWriteAccess(userId);
   const today = await accountTodayKey(userId);
   const payload = storyPhaseCreateSchema.parse(input ?? {});
   const title = payload.title;
@@ -437,6 +438,7 @@ export async function updatePhase(
   phaseId: string,
   patch: StoryPhaseUpdateInput
 ): Promise<{ value: StoryPhase; meaningfulChanged: boolean }> {
+  await assertContentWriteAccess(userId);
   const today = await accountTodayKey(userId);
   const payload = storyPhaseUpdateSchema.parse(patch ?? {});
   const { expectedRevision: _expectedRevision, ...changes } = payload;
@@ -615,6 +617,7 @@ export async function attachMediaToEvent(
   eventId: string,
   input: AttachStoryEventMediaInput
 ): Promise<StoryEventMediaItem[]> {
+  await assertContentWriteAccess(userId);
   await ensureEventExists(userId, eventId);
 
   const current = await listMediaForEvent(userId, eventId);
@@ -647,6 +650,7 @@ export async function attachMediaToEvent(
 }
 
 export async function reorderMediaForEvent(userId: string, eventId: string, mediaIds: string[]): Promise<StoryEventMediaItem[]> {
+  await assertContentWriteAccess(userId);
   await ensureEventExists(userId, eventId);
   const db = getDb();
   const current = await listMediaForEvent(userId, eventId);
@@ -723,6 +727,7 @@ export async function attachMediaToPhase(
   phaseId: string,
   input: AttachStoryEventMediaInput
 ): Promise<StoryEventMediaItem[]> {
+  await assertContentWriteAccess(userId);
   await ensurePhaseExists(userId, phaseId);
 
   const current = await listMediaForPhase(userId, phaseId);
@@ -755,6 +760,7 @@ export async function attachMediaToPhase(
 }
 
 export async function reorderMediaForPhase(userId: string, phaseId: string, mediaIds: string[]): Promise<StoryEventMediaItem[]> {
+  await assertContentWriteAccess(userId);
   await ensurePhaseExists(userId, phaseId);
   const db = getDb();
   const current = await listMediaForPhase(userId, phaseId);
@@ -839,6 +845,7 @@ export async function attachMediaToEventDraft(
   draftId: string,
   input: AttachStoryEventMediaInput
 ): Promise<StoryEventMediaItem[]> {
+  await assertContentWriteAccess(userId);
   const now = nowIso();
   const sortOrder = await nextSortOrderForDraft(userId, draftId);
 
@@ -865,6 +872,7 @@ export async function attachMediaToEventDraft(
 }
 
 export async function reorderMediaForEventDraft(userId: string, draftId: string, mediaIds: string[]): Promise<StoryEventMediaItem[]> {
+  await assertContentWriteAccess(userId);
   const db = getDb();
   const current = await listMediaForEventDraft(userId, draftId);
   const currentIds = new Set(current.map((item) => item.id));
@@ -899,6 +907,7 @@ export async function attachEventDraftMediaToEvent(
   draftId: string,
   eventId: string
 ): Promise<StoryEventMediaItem[]> {
+  await assertContentWriteAccess(userId);
   await ensureEventExists(userId, eventId);
   const db = getDb();
   const rows = await db
@@ -942,6 +951,7 @@ export async function attachEventDraftMediaToPhase(
   draftId: string,
   phaseId: string
 ): Promise<StoryEventMediaItem[]> {
+  await assertContentWriteAccess(userId);
   await ensurePhaseExists(userId, phaseId);
   const db = getDb();
   const rows = await db
@@ -1161,6 +1171,7 @@ function eventMatchesCreate(row: StoryEventRow, payload: StoryEventCreateInput) 
 }
 
 export async function createEvent(userId: string, input: StoryEventCreateInput): Promise<StoryEvent> {
+  await assertContentWriteAccess(userId);
   const payload = storyEventCreateSchema.parse(input ?? {});
   const title = payload.title;
   const eventDatePrecision = payload.eventDatePrecision ?? 'day';
@@ -1223,6 +1234,8 @@ export async function updateEvent(
   if (Object.keys(changes).length === 0) {
     throw createError({ statusCode: 400, statusMessage: 'No fields to update' });
   }
+  // Dismissing the detail prompt is a display preference, not content (T0051 archive).
+  if (Object.keys(changes).some((key) => key !== 'detailPromptDismissed')) await assertContentWriteAccess(userId);
 
   const db = getDb();
   const updatedAt = nowIso();
@@ -1314,6 +1327,7 @@ export async function listBucketItems(userId: string): Promise<StoryBucketItem[]
 }
 
 export async function createBucketItem(userId: string, input: StoryBucketItemCreateInput): Promise<StoryBucketItem> {
+  await assertContentWriteAccess(userId);
   const payload = storyBucketItemCreateSchema.parse(input ?? {});
   const title = payload.title;
 
@@ -1340,6 +1354,7 @@ export async function createBucketItem(userId: string, input: StoryBucketItemCre
 }
 
 export async function updateBucketItem(userId: string, itemId: string, patch: StoryBucketItemUpdateInput): Promise<StoryBucketItem> {
+  await assertContentWriteAccess(userId);
   const payload = storyBucketItemUpdateSchema.parse(patch ?? {});
   if (Object.keys(payload).length === 0) {
     throw createError({ statusCode: 400, statusMessage: 'No fields to update' });

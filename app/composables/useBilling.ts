@@ -3,7 +3,7 @@ import { useAppApi } from './useAppApi';
 import { getCapacitorNativePlatform, isCapacitorNativeRuntime } from '~~/app/utils/capacitorRuntime';
 import { createBillingSdk, type PurchaseChannel } from '~~/app/utils/billingSdk';
 import { createBillingSession, billingPurchaseFailure, type BillingOffer } from '~~/lib/domain/billingClient';
-import type { BillingStatusResponse, BillingCadence } from '~~/lib/domain/billing';
+import { isPurchasableAccess, type BillingStatusResponse, type BillingCadence } from '~~/lib/domain/billing';
 import type { WebBillingHistoryItem, WebCurrencyCode, WebOffersResponse, WebSubscriptionSummary } from '~~/lib/domain/webBilling';
 
 type BillingStatusRequest = { forceRefresh: boolean; pending: boolean; promise: Promise<BillingStatusResponse> };
@@ -45,7 +45,7 @@ export function useBilling() {
   // A web subscriber whose renewal keeps failing (grace) may subscribe again with a new payment
   // method; the server ends the failing mandate before opening the new checkout.
   const canReplaceWebMandate = computed(() => channel === 'web' && webSubscription.value?.state === 'grace');
-  const canPurchase = computed(() => (status.value?.accessStatus === 'confirmed_free' || canReplaceWebMandate.value)
+  const canPurchase = computed(() => (isPurchasableAccess(status.value?.accessStatus) || canReplaceWebMandate.value)
     && Boolean(status.value?.purchaseChannels[channel].enabled) && !pendingPurchase.value && !busy.value);
 
   const currentUserId = () => {
@@ -278,7 +278,7 @@ export function useBilling() {
         if (cadence) {
           const latest = await fetchStatus(true);
           current();
-          if (latest.accessStatus !== 'confirmed_free') return latest;
+          if (!isPurchasableAccess(latest.accessStatus)) return latest;
           const offer = offers.value.find((item) => item.cadence === cadence);
           analytics.capture('purchase_started', { platform: channel, cadence, product_id: offer?.productId,
             offering_id: offer?.offeringId, eligible_trial: Boolean(offer?.trial) });
@@ -335,7 +335,7 @@ export function useBilling() {
     }
     const latest = await fetchStatus(true);
     current();
-    if (latest.accessStatus !== 'confirmed_free' && !canReplaceWebMandate.value) return latest;
+    if (!isPurchasableAccess(latest.accessStatus) && !canReplaceWebMandate.value) return latest;
     const currency = webCurrency.value ?? 'USD';
     const suggested = webOffers.value?.suggestedCountry ?? null;
     const offer = offers.value.find((item) => item.cadence === cadence);

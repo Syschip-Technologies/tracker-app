@@ -5,6 +5,7 @@ import {
   isAuthoritativeMissingAccountError,
   purgeCurrentAccountClientData
 } from '~/utils/accountDeletionClient'
+import { announceAccessArchived } from '~/utils/accessArchived'
 
 type AppApiOptions = {
   method?: string
@@ -152,6 +153,7 @@ export function useAppApi() {
     } catch (error) {
       if (!(error instanceof AccountClientOperationInvalidatedError)) {
         await handleAccountUnavailable(error, account)
+        announceAccessArchived(error)
       }
       throw error
     }
@@ -170,6 +172,7 @@ export function useAppApi() {
       } catch (error) {
         if (!(error instanceof AccountClientOperationInvalidatedError)) {
           await handleAccountUnavailable(error, account)
+          announceAccessArchived(error)
         }
         throw error
       }
@@ -182,6 +185,7 @@ export function useAppApi() {
     } catch (error) {
       if (!(error instanceof AccountClientOperationInvalidatedError)) {
         await handleAccountUnavailable(error, account)
+        announceAccessArchived(error)
       }
       throw error
     }

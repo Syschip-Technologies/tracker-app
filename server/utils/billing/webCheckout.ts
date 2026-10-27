@@ -6,6 +6,7 @@ import { getOrCreateBillingCustomer } from '~~/server/db/repositories/billing';
 import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, OpenWebSubscriptionExists, requestWebCancel, setWebProviderRef } from '~~/server/db/repositories/webBilling';
 import { getVerifiedAccountEmail } from '~~/server/utils/auth';
 import { configuredWebOrigin } from '~~/server/utils/mutationOrigin';
+import { isPurchasableAccess } from '~~/lib/domain/billing';
 import { normalizePhone, type WebCheckoutRequest, type WebOffersResponse } from '~~/lib/domain/webBilling';
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
 import { cancelMandate, CashfreeError, createCheckout } from './providers/cashfree';
@@ -51,7 +52,7 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
     }
   }
   const status = await getAccountBillingStatus(userId, true);
-  if (status.isPro || status.accessStatus !== 'confirmed_free') {
+  if (status.isPro || !isPurchasableAccess(status.accessStatus)) {
     throw createError({ statusCode: 409, statusMessage: status.isPro ? 'You already have Pro' : 'Purchases could not be verified. Refresh and try again.' });
   }
   if (open?.state === 'checkout') {

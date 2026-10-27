@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
     }
 
     const now = new Date().toISOString();
-    for (const plan of ['free', 'pro'] as const) {
+    for (const plan of ['pro', 'trial', 'archive'] as const) {
       const limits = PLAN_LIMITS[plan];
       await db.run(sql`
         INSERT OR IGNORE INTO billing_plan_limits (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, created_at, updated_at)

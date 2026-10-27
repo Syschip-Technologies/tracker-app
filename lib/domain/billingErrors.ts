@@ -7,7 +7,7 @@ const quotaResources = new Set<QuotaResource>([
 ]);
 
 export type BillingMutationProblem = {
-  code: 'quota_exceeded' | 'billing_unavailable';
+  code: 'quota_exceeded' | 'billing_unavailable' | 'access_archived';
   resource: QuotaResource | null;
   message: string;
   used: number | null;
@@ -33,6 +33,13 @@ export function billingMutationProblem(error: unknown): BillingMutationProblem |
       .find(candidate => typeof candidate === 'string' && candidate.trim()) as string | undefined;
     if (message && !fallbackMessage) fallbackMessage = message;
     const code = record.code;
+    if (code === 'access_archived') {
+      return {
+        code, resource: null, used: null, limit: null, requestedDelta: null, remainingCapacity: null,
+        message: (typeof record.message === 'string' && record.message.trim()) || message || fallbackMessage
+          || 'Your free trial has ended. Get Pro to add or change things.'
+      };
+    }
     if (code === 'quota_exceeded' || code === 'billing_unavailable') {
       const rawResource = record.resource;
       const resource = typeof rawResource === 'string' && quotaResources.has(rawResource as QuotaResource)

@@ -13,8 +13,9 @@ const legalLink = useLegalLink();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
   canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription,
   webOffers, webCurrency, webDetails, applyWebCurrency, canReplaceWebMandate } = useBilling();
-// Free accounts can buy; a web subscriber in a failed-renewal grace period can switch payment method.
+// Trial and archived accounts can buy (T0051); a web subscriber in a failed-renewal grace period can switch payment method.
 const canBuy = computed(() => !isPro.value || canReplaceWebMandate.value);
+const access = useAccessState();
 // Web (Cashfree) checkout needs the currency, the State for INR (GST) and a phone for renewal notices.
 const showWebForm = computed(() => channel === 'web' && canBuy.value && offers.value.length > 0 && !pendingPurchase.value);
 const currencyItems = [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }];
@@ -135,6 +136,20 @@ async function complete(action: () => Promise<unknown>) {
 <template>
   <DefineContent>
     <div class="space-y-4">
+      <!-- T0051: where the account stands (trial days left, or the archive after the trial) -->
+      <div
+        v-if="!isPro && (access.archived.value || access.trialLabel.value)"
+        class="space-y-1 rounded-card border border-default/60 bg-elevated/70 p-3.5 text-center"
+      >
+        <p class="text-sm font-semibold text-highlighted">
+          {{ access.archived.value ? 'Your free trial has ended' : access.trialLabel.value }}
+        </p>
+        <p class="text-xs text-muted">
+          {{ access.archived.value
+            ? 'Everything you saved is safe and stays viewable and exportable. Get Pro to add or change things.'
+            : 'Buying now starts Pro today. Nothing is charged automatically when the trial ends.' }}
+        </p>
+      </div>
       <!-- Subsection: What Pro unlocks (leads; T0049) -->
       <div class="space-y-2">
         <div class="flex items-center justify-center gap-1.5 text-sm font-semibold text-highlighted">
@@ -223,12 +238,12 @@ async function complete(action: () => Promise<unknown>) {
         </UFormField>
       </div>
 
-      <!-- Subsection: Free plan usage (supporting detail, below the plans) -->
-      <div v-if="usageLimits.length" class="space-y-2">
+      <!-- Subsection: trial usage (supporting detail, below the plans; meaningless in the archive) -->
+      <div v-if="usageLimits.length && !access.archived.value" class="space-y-2">
         <div class="flex items-center justify-center text-xs font-medium text-muted">
           <span class="flex items-center gap-1.5">
             <UIcon name="i-lucide-gauge" class="size-4 text-muted" />
-            <span>Your Free plan usage</span>
+            <span>{{ access.inTrial.value ? 'Your trial usage' : 'Your usage' }}</span>
           </span>
         </div>
         <div class="grid grid-cols-2 gap-2 rounded-card border border-default/60 bg-elevated/70 p-3.5">
@@ -311,7 +326,7 @@ async function complete(action: () => Promise<unknown>) {
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" @click="handleFooterDismiss">
-          {{ trigger === 'acquisition' ? 'Continue with Free' : trigger === 'contextual' ? 'Back to options' : 'Close' }}
+          {{ trigger === 'contextual' ? 'Back to options' : access.inTrial.value ? 'Continue with your trial' : trigger === 'acquisition' ? 'Not now' : 'Close' }}
         </UButton>
         <UButton
           v-if="purchaseEnabled || pendingPurchase || sources.length"

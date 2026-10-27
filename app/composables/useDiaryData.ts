@@ -13,6 +13,7 @@ import {
   removeStorageKey,
   writeJsonToStorage
 } from '~~/lib/utils/browserStorage';
+import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
 const STORAGE_KEY_PREFIX = 'tracker.journal.cache.v2';
@@ -868,6 +869,8 @@ export function useJournalData() {
         };
         markDayChanged(dateKey);
       }
+      // T0051: a write refused in the archive is expected (the app-wide offer answers it), not an error.
+      if (billingMutationProblem(e)?.code === 'access_archived') throw e;
       error.value = 'Failed to save data';
       console.error('[useJournalData] save_failed_after_retries');
       captureHandledError(e, {

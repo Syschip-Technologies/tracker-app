@@ -2,11 +2,12 @@
  * Invariants:
  * Expanding actions are admitted at their entry point; callers (story.vue, AddHabitModal, ...) keep the user's draft when a concurrent server-side quota check rejects the save.
  * Everything is dismissed when the user or route changes; admit/retry/upgrade re-check owner and path after each await. A failed status fetch goes to 'unavailable' with retry. completeUpgrade re-checks the quota even after becoming Pro.
- * One contextual limit surface with a clear Free alternative comes first (LimitReachedModal: centered, mobile body scrolls on short screens); Pro details follow (PaywallModal, fullscreen on mobile). Finish one surface's exit before opening the next.
+ * T0051: in the archive (trial ended, no purchase) every write opens Pro details directly ("Your trial has ended"); there is no Free alternative.
+ * One contextual limit surface comes first (LimitReachedModal: centered, mobile body scrolls on short screens); Pro details follow (PaywallModal, fullscreen on mobile). Finish one surface's exit before opening the next.
  */
 import { computed, watch } from 'vue';
 import { billingMutationProblem, type BillingMutationProblem } from '~~/lib/domain/billingErrors';
-import type { BillingStatusResponse, QuotaResource } from '~~/lib/domain/billing';
+import { isPurchasableAccess, type BillingStatusResponse, type QuotaResource } from '~~/lib/domain/billing';
 
 export type LimitAction = 'create_habit' | 'restore_habit' | 'story_item' | 'guided_story' | 'media';
 
@@ -115,7 +116,7 @@ export function useBillingPaywall() {
       requestedDelta: numbers?.requestedDelta ?? request.requestedDelta ?? 1,
       isPro: billingStatus.isPro
     };
-    if (show) stage.value = billingStatus.accessStatus === 'confirmed_free' || billingStatus.accessStatus === 'confirmed_pro'
+    if (show) stage.value = isPurchasableAccess(billingStatus.accessStatus) || billingStatus.accessStatus === 'confirmed_pro'
       ? 'limit' : 'unavailable';
   }
 
@@ -138,6 +139,10 @@ export function useBillingPaywall() {
       return false;
     }
     if (currentUserId() !== owner || route.path !== originPath) return false;
+    if (latest.quotaEnforcementEnabled && latest.accessStatus === 'archived') {
+      showArchivedOffer(request.onUnlocked);
+      return false;
+    }
     const { used, limit } = usageFor(latest, request.resource);
     const constrained = (request.requiresPro && !latest.isPro)
       || (latest.quotaEnforcementEnabled && used + (request.requestedDelta ?? 1) > limit);
@@ -150,6 +155,7 @@ export function useBillingPaywall() {
   // Mutation admission still fetches fresh status and the server enforces the quota.
   function showKnownLimit(request: LimitRequest): boolean {
     if (isPresenting() || !currentUserId() || !status.value?.quotaEnforcementEnabled) return false;
+    if (status.value.accessStatus === 'archived') return showArchivedOffer(request.onUnlocked);
     const { used, limit } = usageFor(status.value, request.resource);
     if (used + (request.requestedDelta ?? 1) <= limit) return false;
     present(request, status.value);
@@ -166,8 +172,26 @@ export function useBillingPaywall() {
     return true;
   }
 
+  /** The archive's one surface: Pro details with the trial-ended header; a purchase resumes `onUnlocked`. */
+  function showArchivedOffer(onUnlocked?: () => void | Promise<void>): boolean {
+    const owner = currentUserId();
+    if (isPresenting() || !owner) return false;
+    dismiss();
+    runtime.ownerId = owner;
+    runtime.onUnlocked = onUnlocked;
+    runtime.routePath = route.path;
+    runtime.directDetails = true;
+    stage.value = 'details';
+    return true;
+  }
+
   function handleMutationError(error: unknown, options: Partial<LimitRequest> = {}): BillingMutationProblem | null {
     const problem = billingMutationProblem(error);
+    if (problem?.code === 'access_archived') {
+      showArchivedOffer(options.onUnlocked);
+      void fetchStatus(true).catch(() => undefined);
+      return problem;
+    }
     if (!problem || problem.code !== 'quota_exceeded' || !problem.resource) return problem;
     if (stage.value || runtime.handoff) {
       if (context.value?.resource === problem.resource) {
@@ -292,6 +316,6 @@ export function useBillingPaywall() {
     runtime.handoff = { from: 'details', to: 'unlocked', ownerId: owner, routePath, action: continuation };
   }
 
-  return { open, reason, stage, context, admit, showKnownLimit, showLimitDetails, isPresenting, handleMutationError, showDetails, showPlanDetails, returnToLimit,
+  return { open, reason, stage, context, admit, showKnownLimit, showLimitDetails, showArchivedOffer, isPresenting, handleMutationError, showDetails, showPlanDetails, returnToLimit,
     useFreeOption, afterLeave, completeUpgrade, dismiss, retry };
 }

@@ -37,7 +37,7 @@ const resourceInfo = computed(() => {
     return {
       icon: 'i-lucide-alert-circle',
       title: 'Plan limit',
-      allowance: 'Free plan',
+      allowance: 'Free trial',
       ratio: '—',
       statusLabel: 'At limit',
       isAboveLimit: false
@@ -51,7 +51,7 @@ const resourceInfo = computed(() => {
     return {
       icon: appIcons.habits,
       title: 'Active habits',
-      allowance: `Free plan includes ${limit}`,
+      allowance: `Your trial includes ${limit}`,
       ratio: `${used} / ${limit}`,
       statusLabel: isAbove ? 'Above limit' : 'At limit',
       isAboveLimit: isAbove
@@ -65,7 +65,7 @@ const resourceInfo = computed(() => {
     return {
       icon: appIcons.story,
       title: 'Story items (Memories + Phases)',
-      allowance: `Free plan includes ${limit}`,
+      allowance: `Your trial includes ${limit}`,
       ratio: `${displayedTotal} / ${limit}`,
       statusLabel: ifAdded ? 'If added' : isAbove ? 'Above limit' : 'At limit',
       isAboveLimit: isAbove
@@ -85,7 +85,7 @@ const resourceInfo = computed(() => {
   return {
     icon: appIcons.media,
     title: 'Media storage',
-    allowance: `Free plan includes ${formatBytes(limit)}`,
+    allowance: `Your trial includes ${formatBytes(limit)}`,
     ratio: `${formatValueOnly(used)} / ${formatBytes(limit)}`,
     statusLabel: isAbove ? 'Above limit' : 'At limit',
     isAboveLimit: isAbove
@@ -102,23 +102,24 @@ const description = computed(() => {
     return 'This account has reached its capacity limit. Archive or delete items to make space.';
   }
 
-  const { resource, action } = context.value;
+  // T0051: in the trial only storage is smaller than Pro; habits and Story items share Pro's capacity caps.
+  const { resource, action, limit } = context.value;
 
   if (resource === 'active_habits') {
-    return 'Free includes 3 active habits. Upgrade to Pro for unlimited habits, or archive inactive ones to make room.';
+    return `Your trial includes ${limit} active habits. Archive inactive ones to make room.`;
   }
 
   if (action === 'guided_story') {
     const count = context.value.requestedDelta;
-    return `Adding ${count} selected ${count === 1 ? 'item' : 'items'} would exceed the Free plan allowance. Upgrade to Pro to import everything, or choose fewer items.`;
+    return `Adding ${count} selected ${count === 1 ? 'item' : 'items'} would go past your trial's allowance. Choose fewer items.`;
   }
 
   if (resource === 'story_items') {
-    return 'Free includes 8 memories and phases. Upgrade to Pro for more, or remove earlier items.';
+    return `Your trial includes ${limit} memories and phases. Remove earlier items to make room.`;
   }
 
   if (resource === 'storage_bytes') {
-    return `Free includes ${formatBytes(PLAN_LIMITS.free.maxStorageBytes)} of media storage. Upgrade to Pro for ${formatBytes(PLAN_LIMITS.pro.maxStorageBytes)}, or delete existing media to free space.`;
+    return `Your trial includes ${formatBytes(limit)} of media storage. Pro includes ${formatBytes(PLAN_LIMITS.pro.maxStorageBytes)}. Delete existing media to free space, or get Pro.`;
   }
 
   return '';
@@ -126,7 +127,7 @@ const description = computed(() => {
 
 const descriptionLines = computed(() => {
   const value = description.value;
-  if (!value.startsWith('Free includes ') && !(context.value?.action === 'guided_story' && !unavailable.value && !context.value.isPro)) {
+  if (!value.startsWith('Your trial includes ') && !(context.value?.action === 'guided_story' && !unavailable.value && !context.value.isPro)) {
     return { summary: value, guidance: null };
   }
 

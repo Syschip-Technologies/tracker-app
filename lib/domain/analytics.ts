@@ -9,6 +9,7 @@ export const analyticsEventNames = [
   'life_setup_review_opened', 'life_setup_committed', 'life_setup_discarded',
   'paywall_viewed', 'paywall_dismissed', 'billing_plan_selected', 'purchase_started', 'purchase_pending',
   'purchase_failed', 'purchase_restored', 'billing_trial_started', 'billing_trial_converted',
+  'account_trial_started', 'account_trial_reminder_sent', 'account_trial_ended',
   'billing_verified_purchase', 'billing_renewed', 'billing_renewal_failed', 'billing_renewal_recovered',
   'billing_cancellation_requested', 'billing_cancellation_reversed', 'billing_entitlement_expired',
   'billing_refunded_or_revoked', 'billing_product_changed', 'billing_subscription_transfer',
@@ -55,7 +56,8 @@ const propertyContracts: Record<AnalyticsEventName, readonly string[]> = {
   purchase_restored: ['provider', 'cadence', 'platform'],
   billing_trial_started: ['provider', 'cadence', 'product_id', 'platform', 'attributed_resource'],
   billing_trial_converted: ['provider', 'cadence', 'product_id', 'platform', 'attributed_resource'],
-  billing_verified_purchase: ['provider', 'cadence', 'product_id', 'platform', 'attributed_resource'],
+  billing_verified_purchase: ['provider', 'cadence', 'product_id', 'platform', 'attributed_resource', 'in_trial', 'trial_day'],
+  account_trial_started: ['trial_source'], account_trial_reminder_sent: [], account_trial_ended: [],
   billing_renewed: ['provider', 'cadence', 'product_id', 'platform', 'attributed_resource'],
   billing_renewal_failed: ['provider', 'cadence', 'product_id', 'platform', 'attributed_resource'],
   billing_renewal_recovered: ['provider', 'cadence', 'product_id', 'platform', 'attributed_resource'],
@@ -116,7 +118,8 @@ const enums: Record<string, ReadonlySet<string>> = {
     'fcm_oauth_timeout', 'fcm_oauth_failed', 'fcm_response_unknown', 'fcm_send_timeout',
     'fcm_transport_unknown', 'submission_worker_lost', 'dispatch_exception'
   ]),
-  attributed_resource: new Set(['active_habits', 'story_items', 'storage_bytes'])
+  attributed_resource: new Set(['active_habits', 'story_items', 'storage_bytes']),
+  trial_source: new Set(['signup', 'release'])
 }
 
 const numericBounds: Record<string, number> = {
@@ -136,7 +139,8 @@ const numericBounds: Record<string, number> = {
   storage_used_bytes: 100 * 1024 ** 4,
   storage_reserved_bytes: 100 * 1024 ** 4,
   timing_ms: 31 * 24 * 60 * 60_000,
-  delay_ms: 31 * 24 * 60 * 60_000
+  delay_ms: 31 * 24 * 60 * 60_000,
+  trial_day: 7
 }
 
 export function isOpaqueAnalyticsId(value: unknown) {
@@ -165,7 +169,7 @@ export function sanitizeAnalyticsProperties(eventName: AnalyticsEventName, prope
       }
       continue
     }
-    if (key === 'eligible_trial') {
+    if (key === 'eligible_trial' || key === 'in_trial') {
       if (typeof value === 'boolean') result[key] = value
       continue
     }
