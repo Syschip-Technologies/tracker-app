@@ -31,7 +31,7 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 | Need | Command |
 | --- | --- |
 | Commit finished work (every completed turn) | `./agent commit "<summary>"` |
-| Second opinion (see Consult Astra) | `./agent astra ask <brief\|->`, `./agent astra reply <id> <msg\|->` |
+| Second opinion (see Consult an advisor) | `./agent consult ask [--advisor astra] <brief\|->`, `./agent consult reply <id> <msg\|->` |
 | Browser checks (only when requested) | `./agent pw-open <root\|wN> [path]`, then `./agent pw <target> snapshot` |
 | Dev server (only when requested) | `./agent dev <root\|wN>` |
 | Slots and landing | `./agent status`, `./agent sync <wN>`, `./agent pr <wN>` |
@@ -44,12 +44,12 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 
 * Any reply may end with a short **Advisor note** (1–2 lines): what a candid, experienced mentor watching this work would want the developer to hear. Step back from the task at hand and think ahead — where the current path is likely to lead, what is being assumed or overlooked, a better route, a consequence that hasn't surfaced yet — or anything else you judge worth saying. Be specific and direct, and disagree when warranted. Write one only when you have something genuinely worth the developer's attention.
 
-## Consult Astra
+## Consult an advisor
 
-On "Consult Astra", get a second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision. Astra investigates, runs tests and searches the web, but never changes the project.
+On "Consult", get a second opinion before deciding; you own the decision. Two advisors, both at high effort: **Sol** (`gpt-6.1-sol`) and **Astra** (`gpt-6-astra`). "Consult Astra" means Astra (`--advisor astra`); "Consult Sol", a plain "consult" or an unprompted consultation means Sol, the default. Advisors investigate, run tests and search the web, but never change the project.
 
 * Brief it after your own investigation: goal, context, where to look, your position, 2–5 questions; include inconvenient evidence.
-* Ask with `./agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands). Calls have no time limit, so run them in the background.
+* Ask with `./agent consult ask`; at most 3 follow-ups with `consult reply`, which keeps the session's advisor (see Commands). Calls have no time limit, so run them in the background. Transcripts go to `_ops/<advisor>/`.
 * Verify its claims, then report its view, your disagreements and your decision.
 
 Also consult unprompted when an independent view would likely change the outcome:
