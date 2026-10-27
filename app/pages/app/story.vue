@@ -1256,12 +1256,17 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
               <div class="h-px w-full bg-[color:var(--story-right-panel-divider,var(--ui-border))]" />
             </div>
           </template>
-          <div v-if="nextStepVisible && dataReady && !showLifeSetupInvitation" class="mx-auto mt-4 w-full max-w-lg px-4">
-            <StoryNextStepCard
-              @dismiss="nextStepVisible = false"
-              @shown="handleNextStepShown"
-            />
-          </div>
+          <template v-if="nextStepVisible && dataReady && !showLifeSetupInvitation">
+            <div class="mx-auto mt-4 w-full max-w-lg px-4">
+              <StoryNextStepCard
+                @dismiss="nextStepVisible = false"
+                @shown="handleNextStepShown"
+              />
+            </div>
+            <div class="my-8 w-full px-0">
+              <div class="h-px w-full bg-[color:var(--story-right-panel-divider,var(--ui-border))]" />
+            </div>
+          </template>
           <StoryCanvas
             ref="storyCanvasRef"
             :birth-date="birthDateForCanvas"
