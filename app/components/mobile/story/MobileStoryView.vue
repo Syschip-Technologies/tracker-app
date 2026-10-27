@@ -451,6 +451,11 @@ onBeforeUnmount(() => {
         <div v-if="$slots.top" class="px-[var(--mobile-page-x)] pt-3">
           <slot name="top" />
         </div>
+        <div
+          v-if="$slots.top && hasStoryItems && rows.length"
+          class="mx-[var(--mobile-page-x)] my-6 h-px bg-[color:var(--story-right-panel-divider,var(--ui-border))]"
+          aria-hidden="true"
+        />
         <div v-if="showLifeSetupInvitation" class="px-[var(--mobile-page-x)] pt-3">
           <StoryInitialSetup
             :life-setup-available="invitationLifeSetupAvailable"
