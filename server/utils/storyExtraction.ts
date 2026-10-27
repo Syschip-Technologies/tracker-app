@@ -152,7 +152,12 @@ async function providerPost(config: ExtractorConfig, action: 'countTokens' | 'ge
       signal
     });
     if (!response.ok) {
-      if (import.meta.dev) console.warn(`[story] provider ${action} HTTP ${response.status}`);
+      if (import.meta.dev) {
+        const parts = (body as { contents?: Array<{ parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> }> })?.contents?.[0]?.parts ?? [];
+        const audio = parts.find(part => part.inlineData)?.inlineData;
+        const detail = (await response.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);
+        console.warn(`[story] provider ${action} HTTP ${response.status}${audio ? ` audio=${audio.mimeType} ${Math.round((audio.data?.length ?? 0) * 0.75)}B` : ''} ${detail}`);
+      }
       throw safeProviderError(response.status);
     }
     return await readBoundedProviderJson(response) as any;
