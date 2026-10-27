@@ -5,9 +5,11 @@ Created: 2026-10-22 10:30
 
 ## Status
 
-_As of 2026-10-22._ Ready for a worker. **Not a launch blocker:** ship it with v1 if it lands in time, otherwise right after.
+_As of 2026-10-27._ Ready for a worker. **Not a launch blocker:** ship it with v1 if it lands in time, otherwise right after.
 
-From the 2026-10-22 launch-strategy review (marketing plan: [docs/launch-marketing.md](../docs/launch-marketing.md)). Journal entries never become Story items today, so "your days grow your story" isn't true yet. This link is our honest differentiator against AI-timeline competitors, and it gives Free users a second, later point where they meet the 8-item limit.
+From the 2026-10-22 launch-strategy review (marketing plan: [docs/launch-marketing.md](../docs/launch-marketing.md)). Journal entries never become Story items today, so "your days grow your story" isn't true yet. This link is our honest differentiator against AI-timeline competitors. It also gives trial users a second reason to buy: their story visibly grows from their days.
+
+**Extended 2026-10-27 for the free trial (T0051):** there is no Free plan any more. Saving to My Story works during the trial and with Pro; an archived account (trial ended, no purchase) can't save, and the action leads to the Pro offer instead. A4 changed accordingly.
 
 Implementation plan reviewed with Astra and settled with the owner on 2026-10-22: Journal hands a prefilled draft to the Story page. The server creates the memory and links the chosen existing photos in one atomic batch.
 
@@ -19,7 +21,7 @@ No implementation yet. No open decisions.
 
 - A saved journal day with text or photos offers "Save to My Story". It opens My Story with the new-memory editor prefilled: the day's date, a title and an excerpt, all editable.
 - The day's photos and videos come along preselected and can be unticked. They are linked, not copied, so storage is unchanged. New photos can be added as usual.
-- After saving, the memory is on the timeline. It counts as one Story item; a Free user at the limit gets the same Pro offer as everywhere else.
+- After saving, the memory is on the timeline. It counts as one Story item. After the trial ends without a purchase, the action opens the Pro offer instead of saving.
 
 ## Worker Instructions
 
@@ -53,7 +55,7 @@ No implementation yet. No open decisions.
   - date = the journal day (day precision);
   - title = the summary (`text`) trimmed to 120 characters; otherwise the first line of `journalEntry`; otherwise the formatted date;
   - description = a word-safe excerpt of `journalEntry` of at most 2,000 characters, using `truncateTextAtWordBoundary` (`lib/utils/textExcerpt.ts`), not `storyExportExcerpt` (that one can split words).
-- Dependency: none. The existing quota error path already opens the Pro screen; T0049 is not required.
+- Dependency: T0051 (the trial and archive states). If T0051 hasn't landed, the existing quota error path still opens the Pro screen, so the work can proceed; A4 is checked against T0051's archive guard once it lands.
 
 ### Owners and contracts
 
@@ -96,7 +98,7 @@ No implementation yet. No open decisions.
 - [ ] A1: On a saved journal day with a summary, journal text or media (web and mobile), "Save to My Story" opens My Story with the new-memory editor prefilled (date, title, excerpt) and editable. A media-only day gets the date as the title.
 - [ ] A2: The day's media appears preselected. Unticking removes it from this save only. Saving links the chosen items without uploading or copying, and storage usage is unchanged. Newly added photos upload as in the normal editor.
 - [ ] A3: The event and its links save atomically. Foreign, deleted or unstored media is rejected with no event created. A retried save with the same ID and content returns the saved memory. The same ID with a different media set returns 409. Two concurrent different requests never merge.
-- [ ] A4: A Free user at the Story limit gets the existing Pro offer, and nothing is saved.
+- [ ] A4: In an archived account (trial ended, no purchase) the action opens the Pro offer and nothing is saved; the server rejects a direct create through T0051's archive guard. During the trial the save works, and linking existing media adds no storage against the 2 GB trial limit.
 - [ ] A5: Deleting the journal day's media after saving leaves the memory's copy viewable; deleting the memory leaves the journal's copy intact.
 - [ ] A6: The action is absent on read-only examples and on days with only habits, statuses or tags.
 - [ ] A7: The action proceeds only after the journal day is confirmed saved. A failed or pending save shows an error and keeps the draft, and the editor does not open with unsaved text.
@@ -106,7 +108,7 @@ No implementation yet. No open decisions.
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A3, A4, A5, A2 (storage) | Focused real-SQL repository tests using the billing fixture (see `tests/billing.test.ts` ~465): invalid allocation rolls back; identical retry returns the event; different-set retry is 409; concurrent different requests don't merge; final-slot quota; cross-delete keeps the other link's object; usage bytes unchanged | Pending |
+| A3, A4, A5, A2 (storage) | Focused real-SQL repository tests using the billing fixture (see `tests/billing.test.ts` ~465): invalid allocation rolls back; identical retry returns the event; different-set retry is 409; concurrent different requests don't merge; archive rejects the create (T0051), trial allows it; cross-delete keeps the other link's object; usage bytes unchanged | Pending |
 | A7 | Unit/component tests: a pending follow-up save is drained before handoff; a failed save blocks it | Pending |
 | A1, A2, A6 | Visual Playwright loop: web 1536 px (light and dark) and mobile 390 px. Journal day → action → Story with prefilled editor and preselected media → untick one → save → memory on the timeline with the rest. Also: a media-only day, an example, and a habits-only day. Screenshots in `_ops/artifacts/t0050/`; no console errors | Pending |
 | A8 | Inspect the analytics schema and the call site | Pending |
