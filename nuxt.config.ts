@@ -405,7 +405,10 @@ export default defineNuxtConfig({
       requireProviderPolicyAttestation: appEnv === 'production' || appEnv === 'preview',
       geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
       model: STORY_EXTRACTION_DEFAULT_MODEL,
-      globalDailyAttempts: 100
+      // Every processing attempt counts, including provider failures and cancels, so 3 a day could end a first run.
+      // 10 per user leaves room to retry; the global cap bounds worst-case spend (~$0.03 per 10-minute recording).
+      userDailyAttempts: 10,
+      globalDailyAttempts: 1000
     },
     fcm: {
       projectId: process.env.FCM_PROJECT_ID || '',
