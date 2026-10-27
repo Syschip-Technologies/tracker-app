@@ -1186,8 +1186,10 @@ const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table)
 ));
 
 /** T0051: the plan whose limits a quota trigger applies to the account in NEW.user_id: verified paid Pro,
- * else an unexpired trial in the active billing environment, else the archive (zero limits). The
- * account trial row is created by the shared write guard before any guarded insert. */
+ * else the archive (zero limits) once the account's trial in the active billing environment has ended,
+ * else the trial. An account with no trial row yet counts as in its trial: the app starts the row on the
+ * first status read or guarded write, and a worker still on pre-trial code (which never writes rows)
+ * keeps working during a deploy (0059). */
 export const EFFECTIVE_ACCESS_PLAN_SQL = `(CASE
         WHEN EXISTS (SELECT 1 FROM billing_access_projection p WHERE p.user_id = NEW.user_id AND p.plan = 'pro'
           AND p.valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -1195,8 +1197,8 @@ export const EFFECTIVE_ACCESS_PLAN_SQL = `(CASE
           AND p.policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)) THEN 'pro'
         WHEN EXISTS (SELECT 1 FROM account_trials t WHERE t.user_id = NEW.user_id
           AND t.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND t.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'trial'
-        ELSE 'archive' END)`;
+          AND t.ends_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'archive'
+        ELSE 'trial' END)`;
 
 export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_web_subscriptions_provider_ref ON billing_web_subscriptions(environment, provider, provider_ref) WHERE provider_ref IS NOT NULL`,

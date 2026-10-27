@@ -123,7 +123,23 @@ export async function assertContentWriteAccess(userId: string) {
     });
   }
   if (!runtime.quotaEnforcementEnabled) return;
-  if (await getEffectiveAccessPlan(userId, runtime.environment) === 'archive') throw archivedError();
+  if (await getEffectiveAccessPlan(userId, runtime.environment) !== 'archive') return;
+  // An account that has paid before may only be waiting on a renewal RevenueCat hasn't confirmed:
+  // settle that before archiving, and never read an outage as an ended trial.
+  const entitlement = await getBillingEntitlement(userId, runtime.environment);
+  if (entitlement?.currentPeriodEndsAt) {
+    try {
+      await refreshAccountEntitlement(userId);
+    } catch {
+      throw createError({
+        statusCode: 503,
+        statusMessage: 'Billing verification is temporarily unavailable',
+        data: { code: 'billing_unavailable', message: 'We could not confirm your plan. Retry in a moment.' }
+      });
+    }
+    if (await getEffectiveAccessPlan(userId, runtime.environment) !== 'archive') return;
+  }
+  throw archivedError();
 }
 
 /** Read-only archive check for background work (reminders): never starts a trial, so an account that
@@ -208,12 +224,12 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
   const confirmedPro = fresh && entitlementCurrentlyPro(entitlement, now.toISOString());
   const trial = await ensureAccountTrial(userId, runtime.environment, now);
   const trialActive = trialIsActive(trial, now);
-  // An outage never reads as an ended trial: keep paid limits the projection still holds.
-  const plan: AccessPlan = confirmedPro || (verificationUnavailable && await hasProjectedPaidPro(userId, now.toISOString()))
-    ? 'pro'
-    : trialActive ? 'trial' : 'archive';
+  // One access decision with the write guard and the triggers: paid access the projection still holds
+  // keeps Pro limits, and without a fresh verification it reads as unverified, never as an ended trial.
+  const projectedPaid = await hasProjectedPaidPro(userId, now.toISOString());
+  const plan: AccessPlan = confirmedPro || projectedPaid ? 'pro' : trialActive ? 'trial' : 'archive';
   const usage = await getAccountUsage(userId, plan);
-  const accessStatus: BillingStatusResponse['accessStatus'] = verificationUnavailable
+  const accessStatus: BillingStatusResponse['accessStatus'] = verificationUnavailable || (projectedPaid && !confirmedPro)
     ? 'verification_unavailable'
     : entitlement?.pendingSync
       ? 'purchase_pending'

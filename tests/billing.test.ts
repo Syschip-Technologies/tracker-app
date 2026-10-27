@@ -20,7 +20,8 @@ import { getHabitPeriodStatus } from '../lib/domain/habitProgress';
 import { getHabitStreak } from '../lib/domain/homeHabits';
 import { createEvent, createPhase, updateEvent, deleteEvent, createBucketItem } from '../server/db/repositories/story';
 import { ensureAccountTrial, getAccountTrial } from '../server/db/repositories/accountTrials';
-import { processTrialNotices } from '../server/utils/trialNotices';
+import { processTrialNotices, trialReminderStillDue } from '../server/utils/trialNotices';
+import { upsertUserPreferences } from '../server/db/repositories/userPreferences';
 import { setAccountEmailLookupForTesting } from '../server/utils/email/accountEmail';
 import { createReminderSchedule, ensureReminderAccountSettings, updateReminderSchedule,
   updateReminderAccountSettings, listReminderSchedules } from '../server/db/repositories/reminders';
@@ -2548,4 +2549,53 @@ test('trial notices remind once a day ahead, skip paying accounts and record unp
     setAccountEmailLookupForTesting(null);
     db.close();
   }
+});
+
+test('the archive still deletes days and definitions, settles paid uncertainty first, and old workers see a trial', async () => {
+  const db = await setup();
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const archived = (error: any) => error.statusCode === 403 && error.data?.code === 'access_archived';
+
+    // Journal: clearing a day is its deletion; changing it is an edit.
+    await upsertDayEntry('d', today, { text: 'Kept' });
+    const { prefs } = await upsertUserPreferences('d', {
+      journalTags: [{ id: 'one', label: 'One', swatch: 'blue', enabled: true, sortOrder: 0 },
+        { id: 'two', label: 'Two', swatch: 'blue', enabled: true, sortOrder: 1 }]
+    });
+    await endTrial(db.client, 'd');
+    await assert.rejects(upsertDayEntry('d', today, { text: 'Changed' }), archived);
+    await upsertDayEntry('d', today, { text: '' });
+    assert.equal(await db.count('days'), 0);
+
+    // Definitions: removing (which renumbers the rest) works; adding or renaming does not.
+    await upsertUserPreferences('d', { journalTags: prefs.journalTags.filter(tag => tag.id === 'two') });
+    await assert.rejects(upsertUserPreferences('d', {
+      journalTags: [{ id: 'two', label: 'Renamed', swatch: 'blue', enabled: true, sortOrder: 0 }]
+    }), archived);
+    await upsertUserPreferences('d', { weekStartsOn: 0 });
+
+    // A former subscriber whose paid period lapsed is checked with RevenueCat before archiving; when that
+    // can't be settled the write fails as billing-unavailable, never as an ended trial.
+    await grant('p', true);
+    await getAccountBillingStatus('p');
+    await endTrial(db.client, 'p');
+    await db.client.execute("UPDATE billing_access_projection SET valid_until='2026-01-01T00:00:00.000Z' WHERE user_id='p'");
+    await db.client.execute("UPDATE billing_entitlements SET current_period_ends_at='2026-01-01T00:00:00.000Z' WHERE user_id='p'");
+    await assert.rejects(createEvent('p', { title: 'Renewal pending', eventDate: '2026-01-01' }),
+      (error: any) => error.statusCode === 503 && error.data?.code === 'billing_unavailable');
+
+    // A worker on pre-trial code never writes account_trials: the triggers treat that account as in its trial.
+    await db.client.execute(`INSERT INTO habits (id, user_id, title, start_date, created_at, updated_at)
+      VALUES ('legacy', 'old-worker', 'Legacy', '2026-01-01', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`);
+    assert.equal(await db.count('habits'), 1);
+
+    // The reminder is re-checked at delivery.
+    await ensureAccountTrial('r', 'test');
+    const endsAt = (await getAccountTrial('r', 'test'))!.endsAt;
+    assert.equal(await trialReminderStillDue('r', { endsAt }), true);
+    await grant('r', true);
+    assert.equal(await trialReminderStillDue('r', { endsAt }), false);
+    assert.equal(await trialReminderStillDue('x', { endsAt: '2026-01-01T00:00:00.000Z' }), false);
+  } finally { db.close(); }
 });

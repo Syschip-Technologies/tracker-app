@@ -459,7 +459,6 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
 }
 
 export async function upsertDayEntryWithOutcome(userId: string, dateKey: string, patch: Partial<any>) {
-  await assertContentWriteAccess(userId);
   const now = nowIso();
   const db = getDb();
 
@@ -533,6 +532,9 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
     Object.keys(metadata.statusSelections).length > 0 ||
     metadata.tagIds.length > 0 ||
     hasExistingMedia;
+
+  // T0051: clearing a day is its deletion, which the archive allows; any other result is an add or edit.
+  if (hasContent) await assertContentWriteAccess(userId);
 
   if (!hasContent) {
     await executeD1Batch([

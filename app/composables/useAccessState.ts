@@ -14,9 +14,11 @@ export function useAccessState() {
   const canWrite = computed(() => status.value?.capabilities.canWrite ?? true);
   const canBuy = computed(() => isPurchasableAccess(status.value?.accessStatus));
   const trialEndsAt = computed(() => status.value?.trial?.endsAt ?? null);
+  // A shared minute clock (ticked by pages/app.vue) keeps the countdown current without per-component timers.
+  const clock = useState<number>('access-clock', () => Date.now());
   const trialDaysLeft = computed(() => {
     if (!inTrial.value || !trialEndsAt.value) return null;
-    return Math.max(1, Math.ceil((Date.parse(trialEndsAt.value) - Date.now()) / 86_400_000));
+    return Math.max(1, Math.ceil((Date.parse(trialEndsAt.value) - clock.value) / 86_400_000));
   });
   const trialLabel = computed(() => trialDaysLeft.value === null ? null
     : trialDaysLeft.value === 1 ? 'Last day of your free trial' : `${trialDaysLeft.value} days left in your free trial`);

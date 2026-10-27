@@ -288,6 +288,18 @@ const menuIconClass = 'size-4.5 shrink-0';
 const journalControlsStyle = computed(() => ({
   transform: pinned.value ? `translateX(${sidebarWidth.value / 2}px)` : 'translateX(0px)'
 }));
+
+const trialAccess = useAccessState();
+const trialPaywall = useBillingPaywall();
+const trialChipLabel = computed(() => {
+  if (trialAccess.archived.value) return 'Trial ended · Get Pro';
+  const days = trialAccess.trialDaysLeft.value;
+  return days === null ? null : `${days} ${days === 1 ? 'day' : 'days'} left · Get Pro`;
+});
+function openTrialOffer() {
+  if (trialAccess.archived.value) trialPaywall.showArchivedOffer();
+  else trialPaywall.showPlanDetails();
+}
 </script>
 
 <template>
@@ -404,6 +416,19 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div class="col-start-3 flex items-center justify-self-end gap-2">
+        <!-- T0051: the trial countdown (or trial ended) on every web app page; opens Pro details. -->
+        <UButton
+          v-if="trialChipLabel"
+          color="primary"
+          variant="soft"
+          size="xs"
+          class="rounded-full"
+          icon="i-lucide-hourglass"
+          data-testid="trial-chip"
+          @click="openTrialOffer"
+        >
+          {{ trialChipLabel }}
+        </UButton>
         <UButton
           v-if="currentView === 'story'"
           variant="ghost"

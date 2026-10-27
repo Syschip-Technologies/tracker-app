@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { assertContentWriteAccess } from '~~/server/utils/entitlements';
 import { createError } from 'h3';
 import { getDb } from '../client';
 import { userPreferences as userPreferencesTable } from '../schema';
@@ -103,6 +104,18 @@ export async function fetchLegacyReminderPreference(userId: string): Promise<{
   };
 }
 
+const CONTENT_DEFINITION_KEYS = ['journalTags', 'journalStatusSeries', 'storyCategories'] as const;
+
+function addsOrEditsContentDefinitions(existing: UserPreferences, merged: UserPreferences, patch: Record<string, unknown>) {
+  return CONTENT_DEFINITION_KEYS.some((key) => {
+    if (!Object.hasOwn(patch, key)) return false;
+    // Position is not content: removing an item renumbers the ones after it.
+    const identity = (item: unknown) => JSON.stringify(item && typeof item === 'object' ? { ...item as object, sortOrder: undefined } : item);
+    const before = new Set(((existing[key] ?? []) as unknown[]).map(identity));
+    return ((merged[key] ?? []) as unknown[]).some(item => !before.has(identity(item)));
+  });
+}
+
 export async function upsertUserPreferences(
   userId: string,
   patch: unknown
@@ -141,6 +154,9 @@ export async function upsertUserPreferences(
         ])
       )
     });
+    // T0051 archive: tag, status and Story category definitions are content; adding or editing one needs
+    // write access, while removing or reordering (and every other setting) stays available.
+    if (addsOrEditsContentDefinitions(existingPrefs, merged, parsedPatch)) await assertContentWriteAccess(userId);
     const updatedAt = nowIso();
     // Only the patched keys change on an existing row; everything else stays exactly as stored.
     const prefs = row
