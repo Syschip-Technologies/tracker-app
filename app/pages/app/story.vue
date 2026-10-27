@@ -168,7 +168,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', handleStoryVisibility));
 
-// T0049: one dismissible next step after the first Life Setup save, once per account; the marker is
+// T0049: one dismissible photo tip after the first Life Setup save, once per account; the marker is
 // written when the card actually mounts (handleNextStepShown).
 const nextStepVisible = ref(false);
 const handleNextStepShown = () => { void markLifeSetupShown('lifeSetupNextStepShown'); };
@@ -308,18 +308,6 @@ onMounted(() => {
   completedHandoff.value = null;
   if (!lifeSetupNextStepShown.value) nextStepVisible.value = true;
 });
-const mobileStoryViewRef = ref<{ openEditor: (kind: 'memory' | 'phase', item?: null, date?: string) => Promise<void> } | null>(null);
-// Daily reminders are delivered as native push, so the reminder action is native-only.
-const nextStepReminderAvailable = isCapacitorNativeRuntime();
-const startNextStepMemory = async () => {
-  nextStepVisible.value = false;
-  if (useMobileShell.value) await mobileStoryViewRef.value?.openEditor('memory', null, todayKey());
-  else openCreateEvent(todayKey());
-};
-const openNextStepReminder = async () => {
-  nextStepVisible.value = false;
-  await navigateTo('/app/settings/notifications');
-};
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -1101,7 +1089,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
   <section class="min-w-0 overflow-x-clip">
     <ClientOnly v-if="useMobileShell">
       <MobileStoryView
-        ref="mobileStoryViewRef"
         :phases="storyCanvasPhases"
         :events="storyCanvasEvents"
         :categories="storyCategories"
@@ -1140,9 +1127,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         <template v-if="nextStepVisible && dataReady && !showLifeSetupInvitation" #top>
           <StoryNextStepCard
             mobile
-            :reminder-available="nextStepReminderAvailable"
-            @add-memory="startNextStepMemory"
-            @reminder="openNextStepReminder"
             @dismiss="nextStepVisible = false"
               @shown="handleNextStepShown"
           />
@@ -1274,9 +1258,6 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
           </template>
           <div v-if="nextStepVisible && dataReady && !showLifeSetupInvitation" class="mx-auto mt-4 w-full max-w-lg px-4">
             <StoryNextStepCard
-              :reminder-available="nextStepReminderAvailable"
-              @add-memory="startNextStepMemory"
-              @reminder="openNextStepReminder"
               @dismiss="nextStepVisible = false"
               @shown="handleNextStepShown"
             />
