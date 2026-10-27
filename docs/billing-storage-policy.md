@@ -1,9 +1,11 @@
 # Plan limits (storage and quotas)
 
-Purpose: how plan limits are owned and safely changed. Owners: `lib/domain/billing.ts` (limits; currently Free 250 MB, Pro 20 GB, decimal bytes), D1 quota triggers on `billing_plan_limits`, `syncBillingRuntimeProjection()` (minute cron). Read before changing any plan allowance.
+Purpose: how plan limits are owned and safely changed. Owners: `lib/domain/billing.ts` (limits; currently Pro 20 GB, the 7-day trial 2 GB, the archive after an unpaid trial 0; decimal bytes), D1 quota triggers on `billing_plan_limits`, `syncBillingRuntimeProjection()` (minute cron). Read before changing any plan allowance.
+
+- **Plans (T0051):** there is no Free plan. Every account gets one 7-day trial (`account_trials`, started on its first authenticated status read or guarded write; dates never move). The triggers apply paid Pro, else an unexpired trial, else the archive (`EFFECTIVE_ACCESS_PLAN_SQL` in `lib/database/schemaDefinition.ts`). The app reads the same synced rows. Writes other than quota resources (journal days, habit logs, edits) go through `assertContentWriteAccess` in `server/utils/entitlements.ts`. Everything is inert while quota enforcement is off.
 
 - Originals, display copies, previews, active upload reservations and objects awaiting cleanup all count toward storage. Upload admission is server-authoritative; D1 triggers enforce limits atomically, including concurrent reservations.
 - Changing a limit: change `lib/domain/billing.ts`, deploy server and web together, and let the minute cron sync `billing_plan_limits`. Keep the billing policy version unless entitlement validity or guard semantics change. No migration or backfill is needed; old migration seeds are historical, and fresh databases converge through the sync.
 - Never patch live D1 limits by hand and avoid overlapping old/new cron ownership: an old worker re-syncs its own values.
 - Verify before declaring it live: `SELECT plan, policy_version, max_storage_bytes FROM billing_plan_limits ORDER BY plan;` matches the code, and a Pro account's billing status reports the new `usage.storageBytes.limitBytes`. Publish native bundles for changed upgrade copy.
-- Rollback: deploying older code restores its limits on the next sync. Accounts above a lowered limit keep their data but cannot add more.
+- Rollback: deploying older code restores its limits on the next sync. Accounts above a lowered limit keep their data but cannot add more. Rolling back T0051 needs more than older code: 0058 rebuilt `billing_plan_limits` and the triggers to read `account_trials` (use the D1 restore point or a forward migration).

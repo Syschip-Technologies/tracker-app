@@ -31,6 +31,7 @@
     "billing_acquisition_offers": "delete-derived",
     "billing_analytics_outbox": "delete-telemetry",
     "billing_sandbox_approvals": "delete-operator-grant",
+    "account_trials": "delete-derived",
     "analytics_consent": "export-delete",
     "account_analytics_measurement": "delete-derived",
     "analytics_erasure_handoffs": "retain-restricted-provider-erasure",

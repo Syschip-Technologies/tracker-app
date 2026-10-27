@@ -6,6 +6,7 @@
   Proposal pills: Kind, optional Category, Date last (respects precision, two-digit apostrophe year). Saved edits replace the local review item immediately.
   Web edits a proposal in a compact modal; mobile uses MobileStoryEditor in draft mode on a raised surface, whose native Back (with discard protection) runs before this flow's handler; never autosave an unfinished item on exit.
   Third-party AI disclosure (Apple 5.1.2(i)): iOS shows one caption under Create draft (showAiNotice); no provider naming in app UI and no separate permission step (owner, 2026-10-17).
+  T0051: there is no Free plan; during the 7-day trial everything selected saves, and Review carries one quiet line offering Pro at the annual price (emits upgrade). The capacity choices below apply only if a trial limit is reached.
   T0049: Share asks for "a few moments that shaped you"; the Free limit is not shown before sharing (owner, 2026-10-22: it first appears in the Review offer). Over the remaining Free capacity, Review offers two equal choices, never a warning: choose up to N to save free (the normal selection) or save all with Pro at the annual price (emits upgrade). While a purchase confirms, the offer gives way to a pending note. First run (/app/welcome) labels Cancel "Skip for now", sets the title and is full page (fullPage: brand mark in the header, footer actions held to the content width); any close with nothing shared emits skip (the draft is removed), otherwise the normal leave choice applies.
 -->
 <script setup lang="ts">
@@ -285,9 +286,13 @@ const quota = computed(() => evaluateStorySetupQuota(selectedCount.value, props.
 const remainingCapacity = computed(() => quota.value.remaining);
 const quotaOverage = computed(() => quota.value.overage);
 const quotaBlocksCommit = computed(() => quota.value.blocksCommit);
-// The offer appears only when some Free capacity is left; a full Free plan keeps the limit-reached note.
+// The capacity offer appears only when some trial capacity is left; a full Story keeps the limit-reached note.
 const quotaOfferVisible = computed(() => quotaBlocksCommit.value && (remainingCapacity.value ?? 0) > 0 && !props.purchasePending);
 const choosingFree = ref(false);
+// T0051: the day-0 Pro offer during the free trial, when nothing blocks saving.
+const access = useAccessState();
+const trialOfferVisible = computed(() => access.inTrial.value && !quotaBlocksCommit.value && !props.purchasePending && selectedCount.value > 0);
+const keepWithProLabel = computed(() => props.annualPrice ? `Keep it with Pro · ${props.annualPrice}/year` : 'Keep it with Pro');
 watch(quotaBlocksCommit, (blocks) => { if (!blocks) choosingFree.value = false; });
 const saveAllLabel = computed(() => props.annualPrice ? `Save all with Pro · ${props.annualPrice}/year` : 'Save all with Pro');
 const phaseConflictIds = computed(() => lifeSetupPhaseConflictIds(items.value, props.phases, todayKey()));
@@ -955,12 +960,12 @@ watch(sourceKind, async (kind) => {
               Your story has {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }}
             </h4>
             <p class="text-sm leading-relaxed text-muted">
-              Free keeps {{ remainingCapacity }} more. Pick the ones to keep, or keep everything with Pro.
+              Your trial keeps {{ remainingCapacity }} more. Pick the ones to keep, or keep everything with Pro.
             </p>
           </div>
           <div class="grid gap-2 sm:grid-cols-2">
             <AppButton tone="secondary" class="justify-center text-sm" @click="choosingFree = true">
-              Choose up to {{ remainingCapacity }} to save free
+              Choose up to {{ remainingCapacity }} to save
             </AppButton>
             <AppButton tone="secondary" class="justify-center text-sm" @click="emit('upgrade', selectedCount, clonePlainData(items))">
               {{ saveAllLabel }}
@@ -974,7 +979,7 @@ watch(sourceKind, async (kind) => {
           role="status"
         >
           <p class="text-sm text-muted">
-            Choose up to {{ remainingCapacity }} to save free · deselect {{ quotaOverage }} more.
+            Choose up to {{ remainingCapacity }} to save · deselect {{ quotaOverage }} more.
           </p>
           <UButton size="sm" color="primary" variant="link" class="px-0" @click="emit('upgrade', selectedCount, clonePlainData(items))">
             {{ saveAllLabel }}
@@ -992,10 +997,10 @@ watch(sourceKind, async (kind) => {
             </div>
             <div class="space-y-0.5 min-w-0">
               <h4 class="text-base font-semibold text-highlighted">
-                Free plan limit reached
+                Story limit reached
               </h4>
               <p class="text-sm leading-relaxed text-muted">
-                Your Free plan Story limit is full. Remove items elsewhere or upgrade to Pro to add more.
+                Your Story is full for now. Remove items elsewhere or get Pro to add more.
               </p>
             </div>
           </div>
@@ -1007,6 +1012,19 @@ watch(sourceKind, async (kind) => {
             @click="emit('upgrade', selectedCount, clonePlainData(items))"
           >
             View options
+          </UButton>
+        </div>
+
+        <div
+          v-if="trialOfferVisible"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-card border border-default/70 bg-elevated/70 px-4 py-3 text-start"
+          data-testid="life-setup-trial-offer"
+        >
+          <p class="min-w-0 text-sm text-muted">
+            Everything you pick saves during your free trial. Pro keeps your story growing after it.
+          </p>
+          <UButton size="sm" color="primary" variant="link" class="px-0" @click="emit('upgrade', selectedCount, clonePlainData(items))">
+            {{ keepWithProLabel }}
           </UButton>
         </div>
 

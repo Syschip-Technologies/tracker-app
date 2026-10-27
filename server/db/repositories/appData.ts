@@ -5,7 +5,7 @@ import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
-import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
+import { assertQuotaAvailable, mapQuotaError, assertContentWriteAccess } from '~~/server/utils/entitlements';
 import type { MediaKind } from '~~/lib/domain/media';
 import {
   dayColorSchema,
@@ -382,6 +382,7 @@ export async function fetchJournalMeta(userId: string, knownRevision?: number): 
 }
 
 export async function saveAppData(userId: string, payload: unknown) {
+  await assertContentWriteAccess(userId);
   const parsed = parseAppData(payload);
   const validHabitIds = new Set(parsed.habits.map((habit) => habit.id));
   const now = nowIso();
@@ -458,6 +459,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
 }
 
 export async function upsertDayEntryWithOutcome(userId: string, dateKey: string, patch: Partial<any>) {
+  await assertContentWriteAccess(userId);
   const now = nowIso();
   const db = getDb();
 

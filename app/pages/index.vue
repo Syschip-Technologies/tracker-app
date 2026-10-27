@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing';
 definePageMeta({ layout: 'landing', ssr: true });
 
 const colorMode = useColorMode()
@@ -67,7 +68,7 @@ const stats = [
           <div class="max-w-2xl">
             <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--ui-primary)_22%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-primary)_7%,var(--ui-bg))] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-widest text-[color:color-mix(in_srgb,var(--ui-primary)_80%,var(--ui-text))]">
               <UIcon name="i-lucide-sparkles" class="h-3.5 w-3.5" />
-              Private beta — free to join
+              Private beta — {{ TRIAL_DURATION_DAYS }}-day free trial
             </div>
 
             <h1 class="font-display text-5xl sm:text-6xl font-bold tracking-tight leading-[1.05]">
@@ -87,7 +88,7 @@ const stats = [
 
             <div class="mt-8 flex flex-wrap gap-3">
               <UButton color="primary" variant="solid" size="lg" to="/login" class="rounded-xl px-6">
-                Start for free
+                Start your free trial
               </UButton>
               <UButton color="primary" variant="soft" size="lg" to="/pricing" class="rounded-xl px-6">
                 View plans
@@ -211,10 +212,10 @@ const stats = [
       <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
         <div class="rounded-2xl bg-[color:color-mix(in_srgb,var(--ui-primary)_9%,var(--ui-bg))] border border-[color:color-mix(in_srgb,var(--ui-primary)_20%,var(--ui-border))] px-8 py-10 text-center">
           <h2 class="font-display text-3xl font-bold tracking-tight text-highlighted">Start building better days.</h2>
-          <p class="mt-3 text-muted max-w-md mx-auto">Free during beta. No credit card required.</p>
+          <p class="mt-3 text-muted max-w-md mx-auto">{{ TRIAL_DURATION_DAYS }} days of Pro free. No card needed.</p>
           <div class="mt-6 flex flex-wrap justify-center gap-3">
             <UButton color="primary" variant="solid" size="lg" to="/login" class="rounded-xl px-8">
-              Get started free
+              Start your free trial
             </UButton>
           </div>
         </div>

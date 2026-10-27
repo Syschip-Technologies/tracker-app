@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../client';
-import { BILLING_POLICY_VERSION, PLAN_LIMITS } from '~~/lib/domain/billing';
+import { BILLING_POLICY_VERSION, PLAN_LIMITS, type AccessPlan } from '~~/lib/domain/billing';
 import { isWebBillingConfigured, type BillingConfig } from '~~/server/utils/billingConfig';
 import { getEmailConfig } from '~~/server/utils/email/config';
 
@@ -12,14 +12,14 @@ export async function getScheduledWork(config: BillingConfig, now = new Date(), 
   const stale = new Date(now.getTime() - 5 * 60_000).toISOString();
   const nearExpiry = new Date(now.getTime() + 6 * 60 * 60_000).toISOString();
   const providerConfigured = Boolean(config.revenueCat.secretKey && config.revenueCat.projectId);
-  const planMatches = (plan: 'free' | 'pro') => {
+  const planMatches = (plan: AccessPlan) => {
     const limits = PLAN_LIMITS[plan];
     return sql`EXISTS (SELECT 1 FROM billing_plan_limits WHERE plan=${plan}
       AND policy_version=${BILLING_POLICY_VERSION} AND max_active_habits=${limits.maxActiveHabits}
       AND max_story_items=${limits.maxStoryItems} AND max_storage_bytes=${limits.maxStorageBytes})`;
   };
   const work = await getDb().select({
-    policy: sql<number>`NOT (${planMatches('free')} AND ${planMatches('pro')} AND EXISTS (
+    policy: sql<number>`NOT (${planMatches('pro')} AND ${planMatches('trial')} AND ${planMatches('archive')} AND EXISTS (
       SELECT 1 FROM billing_runtime_state WHERE id=1 AND environment=${config.environment}
         AND policy_version=${BILLING_POLICY_VERSION}
         AND quota_enforcement_enabled=${Number(config.quotaEnforcementEnabled)}

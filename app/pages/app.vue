@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { LIFE_SETUP_WELCOME_PATH } from '~/utils/firstRunLifeSetup'
+import { ACCESS_ARCHIVED_EVENT } from '~/utils/accessArchived'
 
 definePageMeta({
   middleware: ['auth']
@@ -28,6 +29,18 @@ watch([canRenderApp, () => route.query.upgrade], ([ready, upgrade]) => {
 // check rather than hide the modal; the next ordinary navigation shows it.
 const onboardingPath = (path: string | undefined) => !!path && path.startsWith(LIFE_SETUP_WELCOME_PATH)
 onMounted(() => { if (!onboardingPath(route.path)) void acquisition.check(route.fullPath) })
+// T0051: the first authenticated visit starts the 7-day trial (server side) and loads the trial status shown on Today.
+const billing = useBilling()
+watch(canRenderApp, (ready) => {
+  if (import.meta.client && ready && !billing.status.value) void billing.fetchStatus().catch(() => undefined)
+}, { immediate: true })
+// A write refused because the trial ended (any API path) opens the archive's Pro offer once.
+const onAccessArchived = () => {
+  void billing.fetchStatus(true).catch(() => undefined)
+  if (!onboardingPath(route.path)) contextualPaywall.showArchivedOffer()
+}
+onMounted(() => window.addEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived))
+onBeforeUnmount(() => window.removeEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived))
 watch(() => route.fullPath, (path, previous) => {
   if (onboardingPath(path) || onboardingPath(previous)) return
   void acquisition.check(path)

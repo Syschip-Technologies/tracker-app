@@ -12,13 +12,15 @@ import {
   claimEntitlementRefresh,
   getBillingEntitlement,
   getBillingRuntimeState,
-  getProjectedPlan,
+  hasProjectedPaidPro,
+  readPersistedPlanLimits,
   recordContextualOfferTouch,
   releaseEntitlementRefresh,
   saveBillingEntitlement,
   type EntitlementRefreshLease
 } from '../db/repositories/billing';
 import { enqueueBillingAnalytics } from '../db/repositories/billingAnalytics';
+import { ensureAccountTrial, getAccountTrial, trialIsActive } from '../db/repositories/accountTrials';
 import { fetchRevenueCatCustomerInfo, parseStoredSubscriptions } from './revenueCat';
 import { sandboxPurchasesAllowed } from '../db/repositories/billingSandboxApprovals';
 import { getBillingConfig, getPurchaseChannelStatus } from './billingConfig';
@@ -26,6 +28,7 @@ import {
   DEVELOPMENT_PLAN_OVERRIDE_PRODUCT_ID,
   PLAN_LIMITS,
   evaluateQuotaState,
+  type AccessPlan,
   type BillingStatusResponse,
   type BillingUsageSummary,
   type QuotaResource
@@ -88,10 +91,64 @@ export async function refreshAccountEntitlement(userId: string) {
   return await promise;
 }
 
-export async function getAccountUsage(userId: string, planOverride?: 'free' | 'pro'): Promise<BillingUsageSummary> {
+/** The plan the D1 quota triggers apply now: projected paid Pro, else the account's unexpired trial,
+ * else the archive. Starts the trial on first use (T0051). */
+export async function getEffectiveAccessPlan(userId: string, environment: string, now = new Date()): Promise<AccessPlan> {
+  if (await hasProjectedPaidPro(userId, now.toISOString())) return 'pro';
+  return trialIsActive(await ensureAccountTrial(userId, environment, now), now) ? 'trial' : 'archive';
+}
+
+const ARCHIVED_MESSAGE = 'Your free trial has ended. Everything you saved is safe; get Pro to add or change it.';
+
+function archivedError() {
+  return createError({
+    statusCode: 403,
+    statusMessage: 'Your free trial has ended',
+    data: { code: 'access_archived', message: ARCHIVED_MESSAGE }
+  });
+}
+
+/**
+ * T0051 archive guard, shared by every content write (creates and edits of journal days, habits and
+ * their logs, Story items, plans, media, Life Setup, reminders). Deletes, exports, settings and billing
+ * never call it. Inert while quota enforcement is off, like the quota triggers.
+ */
+export async function assertContentWriteAccess(userId: string) {
+  const runtime = await getBillingRuntimeState();
+  if (!runtime) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Billing policy is temporarily unavailable',
+      data: { code: 'billing_unavailable', message: 'Retry after billing policy initialization completes.' }
+    });
+  }
+  if (!runtime.quotaEnforcementEnabled) return;
+  if (await getEffectiveAccessPlan(userId, runtime.environment) === 'archive') throw archivedError();
+}
+
+/** Read-only archive check for background work (reminders): never starts a trial, so an account that
+ * hasn't been back since T0051 shipped isn't archived until its own trial has run. */
+export async function accountIsArchived(userId: string, now = new Date()) {
+  const runtime = await getBillingRuntimeState();
+  if (!runtime?.quotaEnforcementEnabled) return false;
+  if (await hasProjectedPaidPro(userId, now.toISOString())) return false;
+  const trial = await getAccountTrial(userId, runtime.environment);
+  return Boolean(trial && !trialIsActive(trial, now));
+}
+
+/** The limits the D1 quota triggers enforce for `plan` (the deployment-synced rows), so the app's
+ * pre-check and the atomic guard never disagree; the code policy is the fallback before the first sync. */
+async function planLimitsFor(plan: AccessPlan) {
+  const row = await readPersistedPlanLimits(plan);
+  return row
+    ? { maxActiveHabits: row.maxActiveHabits, maxStoryItems: row.maxStoryItems, maxStorageBytes: row.maxStorageBytes }
+    : PLAN_LIMITS[plan];
+}
+
+export async function getAccountUsage(userId: string, planOverride?: AccessPlan): Promise<BillingUsageSummary> {
   const db = getDb();
-  const plan = planOverride ?? await getProjectedPlan(userId);
-  const limits = PLAN_LIMITS[plan];
+  const plan = planOverride ?? await getEffectiveAccessPlan(userId, (await getBillingRuntimeState())?.environment ?? getBillingConfig().environment);
+  const limits = await planLimitsFor(plan);
   const [habitsRow, eventsRow, phasesRow, storedRow, reservedRow] = await Promise.all([
     db.select({ count: sql<number>`count(*)` }).from(habits).where(and(eq(habits.userId, userId), isNull(habits.archivedAt))).get(),
     db.select({ count: sql<number>`count(*)` }).from(storyEvents).where(eq(storyEvents.userId, userId)).get(),
@@ -149,22 +206,28 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
 
   const fresh = isDevelopmentPlanOverride(entitlement) || isFresh(entitlement?.lastVerifiedAt, now.getTime());
   const confirmedPro = fresh && entitlementCurrentlyPro(entitlement, now.toISOString());
-  const plan = confirmedPro ? 'pro' : 'free';
+  const trial = await ensureAccountTrial(userId, runtime.environment, now);
+  const trialActive = trialIsActive(trial, now);
+  // An outage never reads as an ended trial: keep paid limits the projection still holds.
+  const plan: AccessPlan = confirmedPro || (verificationUnavailable && await hasProjectedPaidPro(userId, now.toISOString()))
+    ? 'pro'
+    : trialActive ? 'trial' : 'archive';
   const usage = await getAccountUsage(userId, plan);
-  const limits = PLAN_LIMITS[plan];
   const accessStatus: BillingStatusResponse['accessStatus'] = verificationUnavailable
     ? 'verification_unavailable'
     : entitlement?.pendingSync
       ? 'purchase_pending'
       : confirmedPro
         ? 'confirmed_pro'
-        : 'confirmed_free';
+        : trialActive ? 'trial' : 'archived';
+  const enforcing = Boolean(runtime.quotaEnforcementEnabled);
 
   return {
     quotaEnforcementEnabled: Boolean(runtime.quotaEnforcementEnabled),
     accessStatus,
     isPro: confirmedPro,
     plan,
+    trial: trial ? { startsAt: trial.startsAt, endsAt: trial.endsAt } : null,
     cadence: (entitlement?.cadence as BillingStatusResponse['cadence']) ?? null,
     source: (entitlement?.source as BillingStatusResponse['source']) ?? null,
     subscriptionState: (entitlement?.status as BillingStatusResponse['subscriptionState']) ?? null,
@@ -178,8 +241,9 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     purchaseChannels: getPurchaseChannelStatus(config),
     usage,
     capabilities: {
-      canCreateHabit: !runtime.quotaEnforcementEnabled || usage.activeHabits.used < limits.maxActiveHabits,
-      canCreateStoryItem: !runtime.quotaEnforcementEnabled || usage.storyItems.used < limits.maxStoryItems
+      canWrite: !enforcing || accessStatus !== 'archived',
+      canCreateHabit: !runtime.quotaEnforcementEnabled || usage.activeHabits.used < usage.activeHabits.limit,
+      canCreateStoryItem: !runtime.quotaEnforcementEnabled || usage.storyItems.used < usage.storyItems.limit
     }
   };
 }
@@ -201,6 +265,7 @@ export async function assertQuotaAvailable(userId: string, resource: QuotaResour
     });
   }
   if (!runtime.quotaEnforcementEnabled) return;
+  await assertContentWriteAccess(userId);
   const status = await getAccountBillingStatus(userId);
   const { used, limit } = quotaValues(status, resource);
   const evaluation = evaluateQuotaState(used, limit, requestedDelta);
@@ -250,6 +315,7 @@ export async function mapQuotaError(
     });
   }
   if (!message.includes(`quota_exceeded:${resource}`)) throw error;
+  await assertContentWriteAccess(userId);
   const status = await getAccountBillingStatus(userId);
   const { used, limit } = quotaValues(status, resource);
   const remainingCapacity = Math.max(0, limit - used);

@@ -1054,8 +1054,10 @@ const handleHabitDayClosed = () => {
           <span class="font-display text-sm text-muted sm:hidden">{{ headerWeekdayLabel }}, {{ mobileHeaderDateLabel }}</span>
         </div>
       </header>
+      <TrialStatusBar v-if="!useMobileShell" class="mb-2" />
 
       <div v-if="useMobileShell" class="mobile-today-flow flex flex-col gap-3.5 px-[var(--mobile-today-gutter)] py-3.5">
+        <TrialStatusBar mobile />
         <MobileTodayResurfacing
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"

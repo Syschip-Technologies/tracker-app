@@ -18,7 +18,10 @@ import { setDevelopmentBillingPlan } from '../server/db/repositories/billingDeve
 import { createHabit, createHabitEntryWithOutcome, getHabit, updateHabit } from '../server/db/repositories/habits';
 import { getHabitPeriodStatus } from '../lib/domain/habitProgress';
 import { getHabitStreak } from '../lib/domain/homeHabits';
-import { createEvent, createPhase } from '../server/db/repositories/story';
+import { createEvent, createPhase, updateEvent, deleteEvent, createBucketItem } from '../server/db/repositories/story';
+import { ensureAccountTrial, getAccountTrial } from '../server/db/repositories/accountTrials';
+import { processTrialNotices } from '../server/utils/trialNotices';
+import { setAccountEmailLookupForTesting } from '../server/utils/email/accountEmail';
 import { createReminderSchedule, ensureReminderAccountSettings, updateReminderSchedule,
   updateReminderAccountSettings, listReminderSchedules } from '../server/db/repositories/reminders';
 import { upsertPushDeviceToken, listEnabledPushDeviceTokens } from '../server/db/repositories/pushDeviceTokens';
@@ -49,7 +52,7 @@ import { evaluateAndDispatchReminders, setReminderSenderForTesting } from '../se
 import { processRevenueCatInboxEvent, setRevenueCatCustomerFetcherForTesting } from '../server/utils/billingReconciliation';
 import { setBlobUploadPartForTesting } from './support/hub-blob';
 import { commitStoryIngestionDraft } from '../server/db/repositories/storyIngestion';
-import { saveAppData } from '../server/db/repositories/appData';
+import { saveAppData, upsertDayEntry } from '../server/db/repositories/appData';
 import { useHabitsApi } from '../app/composables/useHabitsApi';
 import { useBillingPaywall } from '../app/composables/useBillingPaywall';
 import { useBilling } from '../app/composables/useBilling';
@@ -57,7 +60,7 @@ import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload'
 import { computed, ref } from 'vue';
 import { visibleTrialPeriod } from '../app/utils/billingSdk';
 import { setRuntimeConfigForTesting } from './support/nuxt-imports';
-import { formatBytes, PLAN_LIMITS } from '../lib/domain/billing';
+import { formatBytes, isPurchasableAccess, PLAN_LIMITS, TRIAL_DURATION_MS } from '../lib/domain/billing';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES } from '../lib/domain/media';
 
@@ -94,6 +97,9 @@ async function setup() {
   const previous = process.env.NUXT_BILLING_QUOTA_ENFORCEMENT;
   process.env.NUXT_BILLING_QUOTA_ENFORCEMENT = 'true';
   await syncBillingRuntimeProjection();
+  // T0051: final-slot races are exercised at small trial limits (the pre-trial Free numbers); the real
+  // trial and Pro limits are asserted where a test re-syncs the policy.
+  await client.execute("UPDATE billing_plan_limits SET max_active_habits=3, max_story_items=8, max_storage_bytes=250000000 WHERE plan='trial'");
   return {
     client,
     async count(table: string) {
@@ -123,6 +129,7 @@ test('production migration and reset definitions expose the same billing, media,
     'billing_acquisition_offers',
     'billing_analytics_outbox',
     'billing_sandbox_approvals',
+    'account_trials',
     'analytics_consent',
     'account_analytics_measurement',
     'analytics_erasure_handoffs',
@@ -192,7 +199,9 @@ test('production migration and reset definitions expose the same billing, media,
       'analytics_consent_account_active_update',
       'account_analytics_measurement_account_active_insert',
       'account_analytics_measurement_account_active_update',
-      'billing_sandbox_approvals_account_active_insert'
+      'billing_sandbox_approvals_account_active_insert',
+      'account_trials_account_active_insert',
+      'idx_account_trials_ends'
     ];
     for (const required of requiredObjects) assert.ok(names.has(required), `missing migration invariant ${required}`);
 
@@ -204,8 +213,9 @@ test('production migration and reset definitions expose the same billing, media,
     });
     const limits = await client.execute('SELECT plan, max_active_habits, max_story_items, max_storage_bytes FROM billing_plan_limits ORDER BY plan');
     assert.deepEqual(limits.rows, [
-      { plan: 'free', max_active_habits: 3, max_story_items: 8, max_storage_bytes: 250000000 },
-      { plan: 'pro', max_active_habits: 200, max_story_items: 5000, max_storage_bytes: 10000000000 }
+      { plan: 'archive', max_active_habits: 0, max_story_items: 0, max_storage_bytes: 0 },
+      { plan: 'pro', max_active_habits: 200, max_story_items: 5000, max_storage_bytes: 10000000000 },
+      { plan: 'trial', max_active_habits: 200, max_story_items: 5000, max_storage_bytes: 2000000000 }
     ]);
     // 0055: reminders are not a plan limit; the old columns remain only as nullable legacy columns.
     const legacy = (await client.execute('PRAGMA table_info(billing_plan_limits)')).rows
@@ -284,16 +294,18 @@ async function grant(userId: string, pro: boolean) {
   assert.equal(await saveBillingEntitlement(userId, snapshot(pro), lease), true);
 }
 
-test('storage quota is 20 decimal GB for Pro and 250 MB for Free', async () => {
+test('storage quota is 20 decimal GB for Pro, 2 GB in the trial and none in the archive', async () => {
   assert.equal(PLAN_LIMITS.pro.maxStorageBytes, 20_000_000_000);
-  assert.equal(PLAN_LIMITS.free.maxStorageBytes, 250_000_000);
+  assert.equal(PLAN_LIMITS.trial.maxStorageBytes, 2_000_000_000);
+  assert.equal(PLAN_LIMITS.archive.maxStorageBytes, 0);
   assert.equal(formatBytes(PLAN_LIMITS.pro.maxStorageBytes), '20 GB');
   const db = await setup();
   try {
+    await syncBillingRuntimeProjection();
     await grant('pro-user', true);
     await grant('free-user', false);
     assert.equal((await getAccountBillingStatus('pro-user')).usage.storageBytes.limitBytes, 20_000_000_000);
-    assert.equal((await getAccountBillingStatus('free-user')).usage.storageBytes.limitBytes, 250_000_000);
+    assert.equal((await getAccountBillingStatus('free-user')).usage.storageBytes.limitBytes, 2_000_000_000);
     const projection = (await db.client.execute('SELECT * FROM billing_access_projection')).rows;
     await db.client.execute("UPDATE billing_plan_limits SET max_storage_bytes=10000000000 WHERE plan='pro'");
     await syncBillingRuntimeProjection();
@@ -714,9 +726,10 @@ test('development plan override is account-scoped, reversible, and drives quota 
 
     await setDevelopmentBillingPlan('u', 'free');
     const freeStatus = await getAccountBillingStatus('u', true);
-    assert.equal(freeStatus.accessStatus, 'confirmed_free');
-    assert.equal(freeStatus.plan, 'free');
-    assert.equal((await getAccountBillingStatus('other')).plan, 'free');
+    // T0051: not paying means the account's trial (here at the small test limits), never a Free plan.
+    assert.equal(freeStatus.accessStatus, 'trial');
+    assert.equal(freeStatus.plan, 'trial');
+    assert.equal((await getAccountBillingStatus('other')).plan, 'trial');
     await assert.rejects(
       createHabit('u', habit('Blocked after development downgrade')),
       (error: any) => error.statusCode === 409 && error.data?.code === 'quota_exceeded'
@@ -777,7 +790,7 @@ test('limit handoffs wait for the outgoing modal and ignore stale account or rou
   const user = ref({ id: 'u' });
   const route = { path: '/app/habits' };
   const status = ref({
-    accessStatus: 'confirmed_free', isPro: false, quotaEnforcementEnabled: true,
+    accessStatus: 'trial', isPro: false, quotaEnforcementEnabled: true,
     usage: { activeHabits: { used: 3, limit: 3 } }
   } as any);
   let failStatus = false;
@@ -839,7 +852,7 @@ test('limit handoffs wait for the outgoing modal and ignore stale account or rou
     assert.equal(unlockedActions, 0);
     await paywall.afterLeave('details');
     assert.equal(unlockedActions, 1);
-    status.value = { ...status.value, isPro: false, accessStatus: 'confirmed_free',
+    status.value = { ...status.value, isPro: false, accessStatus: 'trial',
       usage: { activeHabits: { used: 3, limit: 3 } } };
 
     await paywall.admit(request);
@@ -864,7 +877,7 @@ test('guided story limit uses known quota without refetching and guards parent m
   const previous = new Map(names.map(name => [name, globals[name]]));
   const states = new Map<string, ReturnType<typeof ref>>();
   const status = ref({
-    accessStatus: 'confirmed_free', isPro: false, quotaEnforcementEnabled: true,
+    accessStatus: 'trial', isPro: false, quotaEnforcementEnabled: true,
     usage: { storyItems: { used: 7, limit: 8 } }
   } as any);
   let statusFetches = 0;
@@ -2436,4 +2449,103 @@ test('billing analytics outbox deduplicates, leases, bounds retries and retains 
     await enqueueBillingAnalytics('u', 'quota_hit', 'quota:u:story:8', { resource: 'story_items', usage: 8, limit: 8 });
     assert.equal((await claimBillingAnalytics(10)).length, 0, 'a delayed source cannot replay a purged payload');
   } finally { db.close(); }
+});
+
+// T0051: the 7-day free trial and the archive that follows it.
+async function endTrial(client: { execute: (sql: string) => Promise<unknown> }, userId: string) {
+  await client.execute(`UPDATE account_trials SET starts_at='2026-01-01T00:00:00.000Z', ends_at='2026-01-08T00:00:00.000Z' WHERE user_id='${userId}'`);
+}
+
+test('a trial starts once, lasts seven days and survives RevenueCat refreshes', async () => {
+  const db = await setup();
+  try {
+    const [first, second] = await Promise.all([getAccountBillingStatus('t'), getAccountBillingStatus('t')]);
+    assert.equal(await db.count('account_trials'), 1);
+    assert.deepEqual(first.trial, second.trial);
+    assert.equal(first.accessStatus, 'trial');
+    assert.equal(first.plan, 'trial');
+    assert.equal(first.isPro, false, 'a trial never reads as a confirmed purchase');
+    assert.equal(Date.parse(first.trial!.endsAt) - Date.parse(first.trial!.startsAt), TRIAL_DURATION_MS);
+    assert.ok(isPurchasableAccess(first.accessStatus), 'purchases can start during the trial');
+
+    await grant('t', false);
+    const afterRefresh = await getAccountBillingStatus('t');
+    assert.equal(afterRefresh.accessStatus, 'trial', 'a refresh that finds no purchase keeps the trial');
+    assert.deepEqual(afterRefresh.trial, first.trial, 'dates never move');
+    assert.equal((await ensureAccountTrial('t', 'test', new Date(Date.now() + 86_400_000)))?.startsAt,
+      (await getAccountTrial('t', 'test'))?.startsAt);
+
+    await grant('t', true);
+    const paid = await getAccountBillingStatus('t');
+    assert.deepEqual([paid.accessStatus, paid.plan, paid.isPro], ['confirmed_pro', 'pro', true]);
+  } finally { db.close(); }
+});
+
+test('the archive blocks every content write, keeps deletes and archiving, and never shows during an outage', async () => {
+  const db = await setup();
+  try {
+    await syncBillingRuntimeProjection();
+    const today = new Date().toISOString().slice(0, 10);
+    const created = await createHabit('a', habit('Kept'));
+    const event = await createEvent('a', { title: 'Kept memory', eventDate: '2026-01-01' });
+    await endTrial(db.client, 'a');
+
+    const status = await getAccountBillingStatus('a');
+    assert.deepEqual([status.accessStatus, status.plan, status.capabilities.canWrite], ['archived', 'archive', false]);
+    assert.ok(isPurchasableAccess(status.accessStatus));
+    assert.equal(status.usage.storyItems.limit, 0);
+
+    const archived = (error: any) => error.statusCode === 403 && error.data?.code === 'access_archived';
+    await assert.rejects(upsertDayEntry('a', today, { text: 'New words' }), archived);
+    await assert.rejects(createHabit('a', habit('New')), archived);
+    await assert.rejects(createHabitEntryWithOutcome('a', created.id, { entryDate: today, valueCount: 1 }), archived);
+    await assert.rejects(updateHabit('a', created.id, { title: 'Renamed' }), archived);
+    await assert.rejects(createEvent('a', { title: 'New memory', eventDate: '2026-01-02' }), archived);
+    await assert.rejects(updateEvent('a', event.id, { title: 'Edited' }), archived);
+    await assert.rejects(createBucketItem('a', { title: 'Someday' }), archived);
+    await assert.rejects(createMediaUploadReservation({
+      userId: 'a', mediaId: 'archived-media', expectedBytes: 1_000,
+      contentType: 'image/jpeg', allowedPathnames: ['users/a/media/archived-media/original.jpg']
+    }), archived);
+    await assert.rejects(configureSchedule('a', {
+      kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
+    }), archived);
+
+    await updateEvent('a', event.id, { detailPromptDismissed: true });
+    assert.ok((await updateHabit('a', created.id, { archivedAt: new Date().toISOString(), lifecycleDate: today }))?.archivedAt,
+      'archiving stays available');
+    await deleteEvent('a', event.id);
+    assert.equal(await db.count('story_events'), 0);
+
+    // A paid projection wins over an ended trial, and the guard reads it even when RevenueCat is down.
+    await grant('a', true);
+    await createEvent('a', { title: 'Paid memory', eventDate: '2026-01-03' });
+  } finally { db.close(); }
+});
+
+test('trial notices remind once a day ahead, skip paying accounts and record unpaid ends', async () => {
+  const db = await setup();
+  const sent: string[] = [];
+  setAccountEmailLookupForTesting(async (userId) => { sent.push(userId); return `${userId}@example.com`; });
+  try {
+    const now = new Date();
+    await ensureAccountTrial('soon', 'test', new Date(now.getTime() - TRIAL_DURATION_MS + 3_600_000));
+    await ensureAccountTrial('paid', 'test', new Date(now.getTime() - TRIAL_DURATION_MS + 3_600_000));
+    await ensureAccountTrial('fresh', 'test', now);
+    await ensureAccountTrial('over', 'test', new Date(now.getTime() - TRIAL_DURATION_MS - 3_600_000));
+    await grant('paid', true);
+
+    await processTrialNotices(now);
+    await processTrialNotices(now);
+    const emails = (await db.client.execute("SELECT user_id, template FROM email_outbox ORDER BY user_id")).rows;
+    assert.deepEqual(emails.map(row => [row.user_id, row.template]), [['soon', 'billing.trial_ending']]);
+    assert.deepEqual(sent, ['soon'], 'paying accounts and stamped trials are never looked up again');
+    const stamps = (await db.client.execute(
+      "SELECT user_id, reminder_sent_at IS NOT NULL AS reminded, ended_recorded_at IS NOT NULL AS ended FROM account_trials ORDER BY user_id"
+    )).rows.map(row => [row.user_id, Number(row.reminded), Number(row.ended)]);
+    assert.deepEqual(stamps, [['fresh', 0, 0], ['over', 0, 1], ['paid', 1, 0], ['soon', 1, 0]]);
+  } finally {
+    setAccountEmailLookupForTesting(null);
+    db.close();
+  }
 });
