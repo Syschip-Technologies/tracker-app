@@ -1,109 +1,109 @@
 # Launch marketing playbook
 
-Purpose: the founder's working plan for selling All My Days from launch to launch + 30 days. Read it when preparing or running launch marketing, choosing a channel, or spending money on acquisition.
+Purpose: the founder's step-by-step setup for selling All My Days from now to launch + 30 days. Read it when preparing or running launch marketing, choosing a channel, or spending money on acquisition.
 
 Owners:
 - prices: `lib/domain/webBilling.ts` and the store products (T0034);
-- acquisition tracking codes: `NUXT_PUBLIC_ANALYTICS_SOURCES`, `_MEDIA` and `_CAMPAIGNS` in `nuxt.config.ts`, defined in `docs/lean-analytics.md`.
+- the trial: T0051;
+- acquisition codes: `NUXT_PUBLIC_ANALYTICS_SOURCES`, `_MEDIA` and `_CAMPAIGNS` in `nuxt.config.ts`, defined in `docs/lean-analytics.md`.
 
-Settled by the owner on 2026-10-22, with Astra consulted (three rounds). Reassess at day 30.
+Settled by the owner on 2026-10-22, revised on 2026-10-27; Astra consulted both times. Reassess at day 30.
 
-## Goal and rules
+**How to use it:** do Part 1 once, before launch. Then run Part 2 ([launch-marketing-channels.md](launch-marketing-channels.md)) every week. Each step says **why**, **what to do**, and **when it's done**.
 
-- **Goal: cash collected**, with a short-term bias. $3k MRR is a stretch goal; its odds are judged at about 2–5% within three months, with no existing audience.
-- **Founder time:** 5–7 hours a week. Founder time is the scarcest resource, so agents do research, drafts and production.
-- **Money** (₹10–20k): spend nothing until a channel produces purchases we can trace to it. The one exception is the paid creator test below. Release later money ₹2–3k at a time, and only while the traced cost per purchase leaves clear margin after fees, refunds and a service reserve.
-- **A channel succeeds on purchases, not views.** A view, signup or "this is cool" proves nothing.
+## The rules
+
+| Rule | Why |
+| --- | --- |
+| **Judge on net cash collected**, not views, signups or MRR. | Cash is what can be compared with your other projects. Praise and views are cheap and don't show that anyone will pay. |
+| **Founder time: 10–15 hours a week.** Agents do research, drafts, edits and the weekly numbers; you decide, send, approve and fix what testers hit. | Your time is the scarcest resource; the extra hours over the first plan go to creator outreach and tester fixes. |
+| **Money: a ₹50k ceiling**, released ₹2–3k at a time, and only to a channel whose traced purchases already cover its cost. One paid creator test (₹3–5k) is the only spend before proof. | Small tranches cap the loss of any single mistake. |
+| **Thresholds are warning signs, not verdicts.** | Numbers like 2 purchases from 200 visitors are too small to prove anything either way. |
+| **Other projects stay frozen** for this window (Pollinate, PickMyPhone); other outreach gets at most 2–3 hours a week. | Splitting a 10–15 hour week makes every channel too thin to read. |
+
+**Expectations:** $3K a month by July is possible but less likely than not. A good result is $1K or more a month from a channel you can repeat.
+
+**Cash per sale** (annual plan, $49.99, after about 7% card and FX fees, before EU VAT):
+
+| Sale | You keep | Sales a month for $3K cash |
+| --- | --- | --- |
+| Direct | about $46 | about 65 |
+| Through a creator on a 50% share | about $23 | about 130 |
+
+Cash isn't MRR: $3K MRR means about 720 active annual subscribers.
 
 ## The offer
 
-- **Prices unchanged:** $49.99/year or $7.99/month (India ₹1,999/₹299). Show the annual plan first and keep monthly plainly available. No launch discount: $39.99 would need 25% more buyers just to collect the same cash.
-- **No lifetime pass, gift codes or prepaid year at launch.** Revisit after day 30, using purchase data.
-- **The product side is in tickets:**
-  - [T0049](../tickets/T0049__first-run-life-setup.md): first-run Life Setup, the Pro offer at the reveal, and annual savings;
-  - [T0050](../tickets/T0050__save-journal-moment-to-story.md): save a journal moment to My Story.
+| What | Why |
+| --- | --- |
+| **A 7-day free trial of Pro, no card needed,** for every new account on web, iOS and Android. There's no permanent free plan (T0051). | No card means less friction for cold creator traffic, and billing stays as it is. Seven days keeps the decision close to the day-0 Life Setup reveal, and gives completed trial results by the day-14 checkpoint. |
+| **During the trial:** everything in Pro, with 2 GB of storage. One reminder email about 24 hours before it ends. | The whole story gets saved, so there's more to lose by not buying. The storage limit caps the cost of throwaway accounts. |
+| **After the trial, without a purchase, the account becomes an archive:** everything stays viewable, searchable, exportable and deletable, but nothing can be added or edited. | It's honest (nothing is held hostage or deleted), and the user's own timeline keeps showing them what Pro protects. |
+| **Pro at $49.99 a year or $7.99 a month** (India ₹1,999/₹299). Annual is shown first; monthly stays plainly available. | Annual collects a year of cash on day one. |
+| **Buying stays possible at any time during the trial,** including at the Life Setup reveal, and it charges that day. | Across subscription apps about half of paid conversions happen on install day; the trial shouldn't make people wait. |
+| **No launch discount, lifetime deal or Apple Search Ads.** | $39.99 needs 25% more buyers just to collect the same cash. A lifetime deal is a promise you can't take back. Search Ads cost about $50–200 per paying user. |
 
-## Positioning and the demo
+## The message
 
-- **Angle:** "A journal for remembering your life beyond today's entry." My Story leads, Journal is the ongoing reason to stay, and Habits stays in the background. Landing and store copy follow T0044.
-- **Don't lead on "AI builds your timeline":** LifeCharted and Lifecharts already do that for free (25–30 items). What sets us apart is that the story keeps growing from your days.
-- **One demo, three moments, shown truthfully:**
-  1. Build the starting story with Life Setup.
-  2. Save something ordinary from today.
-  3. Rediscover an older memory.
-- **Hooks to test** (one per video or pitch):
+- **Lead with:** "A journal for remembering your life beyond today's entry", and "the story keeps growing from your days". My Story draws people in, Journal is why they stay, Habits stays in the background. Landing and store copy follow T0044.
+- **Don't lead with "AI builds your timeline":** LifeCharted and Lifecharts already do that free (25–30 items).
+- **The demo, three moments, shown truthfully:** build the starting story with Life Setup; save something ordinary from today; rediscover an older memory.
+- **Hooks to test, one per video or pitch:**
   - "I remembered my jobs. I'd forgotten the people."
   - "My life in 60 seconds, from a 5-minute ramble."
   - "I started keeping one memory a day. Here's month one."
 - **Never claim:**
-  - that entries become the timeline automatically (saving to the Story is a deliberate action);
+  - that entries join the timeline automatically (saving to My Story is a deliberate action, T0050);
   - "anonymous" or "not logged" AI;
-  - provider names.
+  - provider names;
+  - a bigger or smaller timeline than a competitor's. Comparison pages compare the whole product.
 
-## Assets to prepare (agents draft, the founder approves)
+## Part 1 — Setup, once before launch
 
-1. **One screen recording of the demo** on a real-looking account, about 90 seconds. Cut it into three hook versions of 20–40 seconds each.
-2. **Screenshot kit:** the reveal, the Story timeline, a journal day and resurfacing. These are reused for store listings (T0044).
-3. **Creator kit:**
-   - a one-page brief: what the app is, the three moments, the price, the tracked link, and what we're asking for;
-   - the raw demo clip;
-   - three suggested hooks.
-4. **Launch email or message:** short, with the price shown, sent to warm contacts and testers.
-5. **Comparison pages:** two honest pages, "Day One alternative" and "All My Days vs LifeCharted". Agents draft them; the founder fact-checks every claim against the competitors' live pages.
+### Step 1. Prove strangers can start and pay
+- **Why:** traffic into a broken first run or checkout is wasted money, and a missing purchase can't be told apart from a missing buyer.
+- **Do:**
+  1. Run the tester beta (T0045) with 10–20 people who have seen the price (Step 6 recruits them).
+  2. Watch at least 5 complete Life Setup unaided, and confirm a real purchase on web, iOS and Android.
+  3. Write down every objection in their own words.
+- **Done when:** strangers finish Life Setup without help, purchases and refunds work on every channel, and the top three objections are fixed or answered in the copy.
 
-## Channels, in priority order
+### Step 2. Set up funnel tracking
+- **Why:** each funnel (creators, workbook bundle, paid test, videos, warm network, search and listicles) must show its own trial starts and purchases, or you can't tell which one to feed.
+- **Do:**
+  1. **One code per placement:** `?utm_source=<creator-or-site>&utm_medium=<creator|bundle|paid|video|warm|listicle>&utm_campaign=launch-2026`. Before the link goes out, add each new value to the analytics allowlists (ask an agent; it's a production config change). Unlisted values are recorded as `other`.
+  2. **One PostHog dashboard, "Launch funnels"** (an agent builds it): `public_entry_viewed` → `signup_completed` (the trial starts here) → `life_setup_committed` → `billing_verified_purchase` (marked `in_trial` when bought during the trial), plus `account_trial_ended` for trials that end unpaid, broken down by source and medium. Add refunds (`billing_refunded_or_revoked`).
+  3. **One sheet, "Funnel log":** a row per placement per week, with date, funnel, placement, code, ₹ spent, founder hours, visits, trials, Life Setups, purchases, refunds and net cash.
+- **Done when:** a test visit with a code shows up under that code on the dashboard.
+- **Know the limit:** PostHog only counts visitors who accept analytics, so funnel numbers undercount. Purchases are counted in full from the billing records.
 
-### 1. Borrowed audiences (the engine)
-- **Who:** small journaling, reflection and memory-keeping creators (Instagram, YouTube, TikTok); sellers of annual-review, autobiography or prompt workbooks; niche newsletters. Their audience must already pay for journals or reflection tools; general motivation content doesn't count.
-- **Agent work:**
-  - build a shortlist of 20, with recent reach, audience country and evidence of link clicks;
-  - draft a personalised pitch for each.
-- **Founder work:** about 4 hours to send the pitches and handle replies.
-- **Ask:** a genuine use of the app, plus one follow-up post, ideally with rights to reuse it. Unpaid pitches offer early Pro access; workbook sellers get a co-branded "turn your workbook into your story" angle.
-- **Listicles:** pitch the authors of 10 existing "best journaling apps" articles to be added. Low effort; a placement is a bonus, not part of the plan.
+### Step 3. Make the assets
+- **Why:** one good recording feeds every channel. Agents draft, you approve.
+- **Do:**
+  1. **Demo recording:** a faceless screen recording of the three moments, about 90 seconds, on a realistic account, then three 20–40 second cuts, one per hook. AI-assisted edits and captions.
+  2. **Screenshot kit:** the reveal, the Story timeline, a journal day, a rediscovered memory. Reused for the store listings (T0044).
+  3. **Creator kit:** a one-page brief (what it is, the three moments, the trial and price, their tracked link, what we ask), the raw demo clip and the three hooks.
+  4. **Launch message:** short, with the trial and price shown, for warm contacts and testers.
+  5. **Two comparison pages:** "Day One alternative" and "All My Days vs LifeCharted". Agents draft them; you check every claim against the competitors' live pages.
+- **Done when:** all five are approved.
 
-### 2. Paid creator test (one, ₹3–5k)
-- **Pick the creator** with the best audience fit from the shortlist above.
-- **Track it:** a dedicated link with its own campaign code (see Tracking).
-- **Break-even:** at about ₹1,500 net per Indian annual sale, ₹4,000 needs 3 sales.
-- **Repeat only after 6 unrefunded sales.** Stop after 7 days with no sale, and judge final payback after the refund window.
+### Step 4. Store and site hygiene (about 4 hours, time-boxed)
+- **Why:** cheap, and it keeps working, but none of it alone brings buyers.
+- **Do:**
+  1. Store keywords around journal, diary, life timeline, memory and memories, plus the screenshot kit.
+  2. Submit the Apple featuring nomination in App Store Connect.
+  3. Prepare one launch post where the rules allow it: Show HN with a hands-on example and a candid build write-up, or one moderator-approved community demo. No subreddit tour; many journaling subreddits ban promotion.
+- **Done when:** the listings are live and the nomination is sent.
 
-### 3. Founder videos (capped lottery)
-- **Cap:** at most 12 videos or 20 founder hours across the three hooks. Agents write the scripts, captions and cuts for each platform; the founder films.
-- **Continue a hook** only if it repeatedly brings people who finish Life Setup. Views alone don't count.
+## Part 2 — Channels, run every week
 
-### 4. Warm network (seed, not revenue)
-- Use the WhatsApp communities and LinkedIn to recruit **10–20 testers who have seen the price**. Ask each for an honest testimonial, and for an introduction to one creator or community.
-- Friends' praise is not evidence that people will pay.
+The channel steps, the not-doing list and the tools to build later are in [launch-marketing-channels.md](launch-marketing-channels.md).
 
-### 5. Hygiene bundle (time-boxed, about 4 hours total)
-- **Store listings:** keywords around journal, diary, life timeline, memory and memories, plus the screenshot kit.
-- **Apple featuring nomination** in App Store Connect.
-- **One launch post** where the rules allow it: Show HN (with a hands-on example and a candid write-up of how it's built), or one demo approved by a community's moderators. No subreddit tour: many journaling subreddits ban promotion.
+## The weekly routine (about 1 hour)
 
-### Not doing (and why)
-- **Apple Search Ads and cold paid traffic:** each install costs about $2–4, so each payer would cost $50–200.
-- **Boosting posts for views.**
-- **Celebrity-timeline or prompt SEO, and directory tours:** weak buyer intent.
-- **A free AI tool for anonymous visitors:** running costs before any proven traffic.
-- **Lifetime deals or AppSumo.**
-- **Booths, workshops the founder runs, and one-to-one setups beyond 5 test sessions:** too many hours per payer.
-- **Press about the founder's own journey:** it attracts other founders, not buyers.
-
-## Tracking
-
-- **Give every placement its own campaign code,** tagged on the link with UTM source, medium and campaign. Add each code to the analytics allowlists before the link goes out; codes that aren't on the list are recorded as `other`.
-- **Weekly scoreboard, one row per channel:**
-  - qualified visits;
-  - signups;
-  - Life Setup finished;
-  - purchases;
-  - refunds;
-  - cash collected net of fees;
-  - founder hours.
-
-  An agent builds it every Monday from PostHog and the billing data.
-- **Purchases are the verified billing events, not the client's purchase intent** (`docs/lean-analytics.md`).
+1. **Monday, 30 minutes:** an agent fills the Funnel log from the PostHog dashboard and the billing dashboards (Cashfree, RevenueCat). Add your hours and spend.
+2. **Read three numbers per funnel:** trials started, purchases, net cash per founder hour.
+3. **Decide:** feed the best funnel, fix the leakiest step (Step 1 problems first), and stop anything past its cap.
 
 ## Calendar
 
@@ -111,23 +111,26 @@ Dates assume launch around 3 December. Shift the later weeks if launch moves.
 
 | Week | Work |
 | --- | --- |
-| Oct 22–28 | Lock the offer. Agents shortlist 20 creators and 10 listicle authors. Recruit testers from the warm network. |
-| Oct 29–Nov 4 | Record the demo; cut the three hooks. Draft the creator kit. |
-| Nov 5–11 | Send pitches. Draft the comparison pages and the store keyword set. |
-| Nov 12–18 | Tester beta (per T0045): collect objections, signs of people coming back, and testimonials. |
-| Nov 19–25 | Final screenshots. Book the paid creator placement for launch week. Write the launch message. |
-| Nov 26–Dec 2 | Confirm purchases and refunds work on every channel. Set up the tracking codes. |
-| Launch week | Warm-network launch, creator demo, the launch post, the Apple nomination. |
-| Launch + 14 days | Checkpoint 1 (below). |
-| Dec 24–30 | "Keep your 2027 memories" campaign, using only the assets that worked. |
-| Launch + 30 days | Checkpoint 2: decide January's effort and whether to test lifetime, a prepaid year or gifting. |
+| Oct 27–Nov 2 | Lock the offer and the trial (T0051). Agents shortlist 20 creators, 10 workbook sellers and 10 listicle authors. Recruit testers. |
+| Nov 3–9 | Record the demo after the first-run screens are final; cut the three hooks; draft the creator kit. Set up funnel tracking (Step 2). |
+| Nov 10–16 | Send creator and workbook pitches. Draft the comparison pages and store keywords. |
+| Nov 17–23 | Tester beta (T0045): objections, signs of people coming back, testimonials. |
+| Nov 24–30 | Final screenshots. Book the paid creator test for launch week. Write the launch message. Confirm purchases and refunds on every channel. |
+| Launch week | Warm-network launch, creator demo, launch post, Apple nomination. |
+| Launch + 14 days | Checkpoint 1. |
+| Dec 24–30 | "Keep your 2027 memories" push, using only the assets that worked; workbook bundles at their peak. |
+| Launch + 30 days | Checkpoint 2. |
 
 ## Checkpoints
 
-- **Day 14:**
-  - fewer than 2 purchases from 200 qualified visitors means fix the offer or onboarding before adding traffic;
-  - no creator replies after 20 well-matched pitches means change the creator profile, not the product.
+At each one, diagnose **product, payment and acquisition separately**, so one problem isn't mistaken for another.
+
+- **Day 14 (warning signs):**
+  - trials start but few finish Life Setup → a first-run problem;
+  - Life Setups finish but few buy → an offer or trial problem: check the trial-end screen and the reminder first. A 14-day trial is the next thing to test, not a discount;
+  - purchases fail or are refunded → a payment problem;
+  - few visits → an acquisition problem: change the creator profile, not the product.
 - **Day 30:**
-  - keep paying for distribution only if its contribution is positive and placements repeat;
+  - keep paying for a channel only if its traced purchases cover its cost and placements repeat;
   - aim for 10 buyers outside personal contacts; fewer means distribution is still unproven;
-  - compare cash per founder hour against the founder's other projects. If this loses, cut it back to the hygiene bundle plus whatever channel is proven.
+  - compare net cash per founder hour with your other projects. If this loses, cut back to the hygiene steps plus whatever channel is proven.
