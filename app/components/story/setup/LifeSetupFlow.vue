@@ -2,9 +2,11 @@
   Invariants:
   One focused Share -> Review flow; proposals stay editable and selected before the single canonical commit. This flow saves the birth date (saveBirthDateIfChanged).
   Drafts arriving from the server are never echoed back as save-review (applyingServerDraft flag, sync watcher, cleared in a microtask). Share reuses the existing review unless the source changed; "Update review" emits replace-source with edited items rather than re-processing.
+  Errors: one banner at the top of the step (above Birth date on Share), scrolled into view, never over the processing screen; processing offers only Cancel and go back (no status checks).
   Proposal pills: Kind, optional Category, Date last (respects precision, two-digit apostrophe year). Saved edits replace the local review item immediately.
   Web edits a proposal in a compact modal; mobile uses MobileStoryEditor in draft mode on a raised surface, whose native Back (with discard protection) runs before this flow's handler; never autosave an unfinished item on exit.
   Third-party AI disclosure (Apple 5.1.2(i)): iOS shows one caption under Create draft (showAiNotice); no provider naming in app UI and no separate permission step (owner, 2026-10-17).
+  T0049: Share asks for "a few moments that shaped you"; the Free limit is not shown before sharing (owner, 2026-10-22: it first appears in the Review offer). Over the remaining Free capacity, Review offers two equal choices, never a warning: choose up to N to save free (the normal selection) or save all with Pro at the annual price (emits upgrade). While a purchase confirms, the offer gives way to a pending note. First run (/app/welcome) labels Cancel "Skip for now", sets the title and is full page (fullPage: brand mark in the header, footer actions held to the content width); any close with nothing shared emits skip (the draft is removed), otherwise the normal leave choice applies.
 -->
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons';
@@ -54,6 +56,11 @@ const props = defineProps<{
   storyUsage?: number | null;
   storyLimit?: number | null;
   planDialogActive?: boolean;
+  annualPrice?: string | null;
+  purchasePending?: boolean;
+  firstRun?: boolean;
+  title?: string;
+  fullPage?: boolean;
   mobile?: boolean;
 }>();
 const sourceKind = defineModel<StoryIngestionSourceKind>('sourceKind', { required: true });
@@ -115,8 +122,9 @@ const emit = defineEmits<{
   reload: [];
   'replace-source': [items: StoryIngestionItem[], take: LifeSetupRecordingTake | null];
   'add-item': [kind: 'memory' | 'phase'];
-  'check-status': [];
-  upgrade: [selectedCount: number];
+  'cancel-processing': [];
+  upgrade: [selectedCount: number, items: StoryIngestionItem[]];
+  skip: [];
 }>();
 
 const recorder = useLifeSetupRecorder();
@@ -259,6 +267,14 @@ watch(items, (next) => {
 }, { deep: true });
 
 const step = computed(() => activeStep.value);
+const processingShown = computed(() => props.processing || props.draft.state === 'processing');
+// The error leads the step but the user may be scrolled to the recorder or the list: bring it into view when it appears.
+const errorBanner = ref<HTMLElement | null>(null);
+watch(() => props.error && !processingShown.value ? props.error : null, async (message) => {
+  if (!message) return;
+  await nextTick();
+  errorBanner.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
 const selectedCount = computed(() => items.value.filter((item) => item.included).length);
 const commitActionLabel = computed(() => {
   const count = selectedCount.value;
@@ -269,6 +285,11 @@ const quota = computed(() => evaluateStorySetupQuota(selectedCount.value, props.
 const remainingCapacity = computed(() => quota.value.remaining);
 const quotaOverage = computed(() => quota.value.overage);
 const quotaBlocksCommit = computed(() => quota.value.blocksCommit);
+// The offer appears only when some Free capacity is left; a full Free plan keeps the limit-reached note.
+const quotaOfferVisible = computed(() => quotaBlocksCommit.value && (remainingCapacity.value ?? 0) > 0 && !props.purchasePending);
+const choosingFree = ref(false);
+watch(quotaBlocksCommit, (blocks) => { if (!blocks) choosingFree.value = false; });
+const saveAllLabel = computed(() => props.annualPrice ? `Save all with Pro · ${props.annualPrice}/year` : 'Save all with Pro');
 const phaseConflictIds = computed(() => lifeSetupPhaseConflictIds(items.value, props.phases, todayKey()));
 const selectedHaveIssues = computed(() => items.value.some((item) => item.included && (
   item.issues.some((issue) => STORY_INGESTION_BLOCKING_ISSUES.has(issue)) || phaseConflictIds.value.has(item.canonicalId)
@@ -578,6 +599,8 @@ async function closeRequested() {
   if (activeStep.value === 'review' || reviewedSource.value) { exitChoiceOpen.value = true; return; }
   if (recorder.take.value) { exitChoiceOpen.value = true; return; }
   if (typedText.value.trim()) { exitChoiceOpen.value = true; return; }
+  // First run (Skip, close or Back): nothing was shared, so the untouched draft is removed rather than kept.
+  if (props.firstRun) { emit('skip'); return; }
   emit('save-later', null);
 }
 
@@ -642,7 +665,10 @@ watch(sourceKind, async (kind) => {
   >
     <div v-if="!props.mobile" class="relative shrink-0 overflow-hidden">
       <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-5">
-        <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">Story view setup</h2>
+        <div v-if="props.fullPage" class="absolute left-5 top-1/2 -translate-y-1/2">
+          <Logo cut="small" class="h-7" />
+        </div>
+        <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">{{ props.title ?? 'Story view setup' }}</h2>
         <div class="absolute right-5 top-1/2 -translate-y-1/2">
           <UButton
             class="web-close-x shrink-0"
@@ -759,14 +785,29 @@ watch(sourceKind, async (kind) => {
       <UAlert v-if="props.conflict" class="mx-auto mb-4 w-full max-w-2xl" color="warning" variant="soft" title="This draft changed elsewhere" :description="`${props.error ?? 'Reload the latest draft to continue.'} Reloading replaces unsaved changes on this device.`">
         <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
       </UAlert>
-      <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
+      <!-- Errors lead the step (above Birth date on Share) and wait until processing settles. -->
+      <div
+        v-if="props.error && !props.conflict && !processingShown"
+        ref="errorBanner"
+        class="mx-auto mb-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-error"
+        :class="props.mobile ? 'text-[13px]' : 'text-sm'"
+        role="alert"
+        aria-live="assertive"
+      >
+        <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
+        <p class="min-w-0 flex-1">{{ props.error }}</p>
+        <UButton v-if="step === 'share' && !props.conflict && !props.statusCheckAvailable && sourceReady" size="sm" color="neutral" variant="outline" @click="createDraft">Try again</UButton>
+        <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="sm" color="neutral" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
+        <UButton v-else-if="step !== 'share' && !props.conflict" size="sm" color="neutral" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
+      </div>
+      <div v-if="processingShown" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-circle-dashed" class="size-7 animate-spin text-primary" />
         <UIcon v-else name="i-lucide-cloud-off" class="size-7 text-muted" />
         <div>
           <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Processing recording…' : 'Preparing your draft…' }}</h3>
           <p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-1 text-muted" :class="props.mobile ? 'text-[13px]' : 'text-sm'">Analyzing key moments and timeframes…</p>
         </div>
-        <AppButton v-if="props.statusCheckAvailable" tone="secondary" @click="emit('check-status')">Check status</AppButton>
+        <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 px-4 text-sm font-medium' : ''" @click="emit('cancel-processing')">Cancel and go back</AppButton>
       </div>
 
       <div v-else-if="step === 'share'" class="mx-auto flex w-full max-w-xl flex-col gap-0">
@@ -792,8 +833,8 @@ watch(sourceKind, async (kind) => {
 
         <div class="space-y-3" :class="props.mobile ? 'pt-4' : 'pt-5'">
           <div class="space-y-1.5">
-            <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">Share your story</h3>
-            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">Mention key places you've lived, education, career milestones, trips, or meaningful relationships. Approximate dates work fine, details can be changed later.</p>
+            <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">A few moments that shaped you</h3>
+            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">A move, a school, a first job, a person who mattered. Start with a few; approximate dates work fine, and you can change details later.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
@@ -841,7 +882,7 @@ watch(sourceKind, async (kind) => {
                 aria-label="Memories and periods from your life"
                 :ui="{ base: props.mobile
                   ? 'rounded-md border border-[color:var(--mobile-ledger-border)] !ring-0 bg-[color:var(--mobile-ledger-field)] px-3.5 py-3 text-sm leading-6 shadow-none text-[color:var(--mobile-ledger-heading)] placeholder:text-[color:var(--mobile-ledger-placeholder)] outline-none focus:border-primary focus:outline-none focus:ring-0 focus-visible:!ring-0'
-                  : 'h-44 resize-none overflow-y-auto overscroll-contain rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none placeholder:text-[color:var(--ui-text-muted)] focus:border-primary' }"
+                  : 'h-44 resize-none overflow-y-auto overscroll-contain rounded-md border border-default bg-default px-3.5 py-3 text-sm leading-6 shadow-none focus:border-primary' }"
               />
               <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
             </div>
@@ -895,36 +936,53 @@ watch(sourceKind, async (kind) => {
         <UAlert v-if="props.draft.issues.length" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="props.draft.issues.map((issue) => issueLabels[issue]).join(' ')" />
 
         <div
-          v-if="quotaBlocksCommit"
-          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-card border border-warning/30 bg-warning/5 p-4 text-start"
-          role="alert"
+          v-if="props.purchasePending && quotaBlocksCommit"
+          class="flex items-center gap-3 rounded-card border border-default/70 bg-elevated/70 p-4 text-start"
+          role="status"
+          aria-live="polite"
         >
-          <div class="flex items-center gap-3.5 min-w-0">
-            <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-warning/15 text-warning">
-              <UIcon name="i-lucide-circle-alert" class="size-5" aria-hidden="true" />
-            </div>
-            <div class="space-y-0.5 min-w-0">
-              <h4 class="text-base font-semibold text-highlighted">
-                Reduce your selection or upgrade
-              </h4>
-              <p class="text-sm leading-relaxed text-muted">
-                Deselect {{ quotaOverage }} {{ quotaOverage === 1 ? 'item' : 'items' }} to fit your Free plan, or upgrade to Pro for unlimited items.
-              </p>
-            </div>
+          <UIcon name="i-lucide-circle-dashed" class="size-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+          <p class="text-sm leading-relaxed text-muted">Confirming your Pro purchase. Your selection is kept; you can save everything once it's confirmed.</p>
+        </div>
+
+        <div
+          v-else-if="quotaOfferVisible && !choosingFree"
+          class="space-y-3.5 rounded-card border border-default/70 bg-elevated/70 p-4 text-start"
+          data-testid="life-setup-offer"
+        >
+          <div class="space-y-0.5">
+            <h4 class="text-base font-semibold text-highlighted">
+              Your story has {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }}
+            </h4>
+            <p class="text-sm leading-relaxed text-muted">
+              Free keeps {{ remainingCapacity }} more. Pick the ones to keep, or keep everything with Pro.
+            </p>
           </div>
-          <UButton
-            size="md"
-            color="warning"
-            variant="outline"
-            class="shrink-0 self-start sm:self-center font-medium"
-            @click="emit('upgrade', selectedCount)"
-          >
-            View options
+          <div class="grid gap-2 sm:grid-cols-2">
+            <AppButton tone="secondary" class="justify-center text-sm" @click="choosingFree = true">
+              Choose up to {{ remainingCapacity }} to save free
+            </AppButton>
+            <AppButton tone="secondary" class="justify-center text-sm" @click="emit('upgrade', selectedCount, clonePlainData(items))">
+              {{ saveAllLabel }}
+            </AppButton>
+          </div>
+        </div>
+
+        <div
+          v-else-if="quotaOfferVisible"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-card border border-default/70 bg-elevated/70 px-4 py-3 text-start"
+          role="status"
+        >
+          <p class="text-sm text-muted">
+            Choose up to {{ remainingCapacity }} to save free · deselect {{ quotaOverage }} more.
+          </p>
+          <UButton size="sm" color="primary" variant="link" class="px-0" @click="emit('upgrade', selectedCount, clonePlainData(items))">
+            {{ saveAllLabel }}
           </UButton>
         </div>
 
         <div
-          v-else-if="remainingCapacity === 0"
+          v-else-if="remainingCapacity === 0 && !props.purchasePending"
           class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-card border border-default/70 bg-elevated/70 p-4 text-start"
           role="status"
         >
@@ -946,7 +1004,7 @@ watch(sourceKind, async (kind) => {
             color="neutral"
             variant="outline"
             class="shrink-0 self-start sm:self-center font-medium"
-            @click="emit('upgrade', selectedCount)"
+            @click="emit('upgrade', selectedCount, clonePlainData(items))"
           >
             View options
           </UButton>
@@ -1093,32 +1151,18 @@ watch(sourceKind, async (kind) => {
           </article>
         </div>
       </div>
-
-      <div
-        v-if="props.error && !props.conflict"
-        class="mx-auto mt-4 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-md border border-error/35 bg-error/10 px-3.5 py-2.5 text-error"
-        :class="props.mobile ? 'text-[13px]' : 'text-sm'"
-        role="alert"
-        aria-live="assertive"
-      >
-        <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
-        <p class="min-w-0 flex-1">{{ props.error }}</p>
-        <UButton v-if="props.statusCheckAvailable" size="sm" color="neutral" variant="outline" @click="emit('check-status')">Check status</UButton>
-        <UButton v-else-if="step === 'share' && !props.conflict && sourceReady" size="sm" color="neutral" variant="outline" :disabled="props.processing" @click="createDraft">Try again</UButton>
-        <UButton v-else-if="step === 'share' && !props.conflict" size="sm" color="neutral" variant="outline" :disabled="props.processing" @click="emit('check-status')">Check latest draft</UButton>
-        <UButton v-else-if="props.commitRetryAvailable && !quotaBlocksCommit" size="sm" color="neutral" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton>
-        <UButton v-else-if="!props.conflict" size="sm" color="neutral" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton>
-      </div>
     </main>
 
+    <!-- First run is the welcome page inside the app shell, which already clears the home indicator. -->
     <footer
-      class="flex flex-col gap-2"
-      :class="props.mobile
-        ? 'mobile-surface-footer bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3 pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]'
-        : 'border-t border-default bg-default px-5 py-4'"
+      class="flex flex-col"
+      :class="!props.mobile
+        ? 'gap-2 border-t border-default bg-default px-5 py-4'
+        : ['mobile-surface-footer gap-3 bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] pt-3',
+           props.firstRun ? 'pb-4' : 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]']"
     >
-      <div class="flex min-h-11 w-full items-center justify-between gap-3">
-        <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">Cancel</AppButton>
+      <div class="flex min-h-11 w-full items-center justify-between gap-3" :class="props.fullPage && !props.mobile ? 'mx-auto max-w-2xl' : ''">
+        <AppButton tone="secondary" :class="props.mobile ? 'min-h-11 shrink-0 px-4 text-sm font-medium' : ''" @click="closeRequested">{{ props.firstRun ? 'Skip for now' : 'Cancel' }}</AppButton>
         <AppButton
           v-if="step === 'share' && props.draft.state !== 'processing'"
           tone="primary"

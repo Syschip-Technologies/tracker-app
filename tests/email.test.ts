@@ -14,6 +14,7 @@ import { buildHookEmails, hookPayloadSchema, UnsupportedHookAction, verifyHookSi
 import { processEmailOutbox } from '../server/utils/email/outbox';
 import { authTemplates, queuedTemplates } from '../server/utils/email/templates';
 import { setEmailTransportForTesting, EmailDeliveryError, type OutgoingEmail } from '../server/utils/email/transport';
+import { adminEmailFilter, confirmedAccountFor, EXISTING_ACCOUNT_COOLDOWN_MS, EXISTING_ACCOUNT_DAILY_LIMIT, EXISTING_ACCOUNT_TEMPLATE, notifyExistingAccountSignup, setExistingAccountLookupForTesting } from '../server/utils/email/existingAccountNotice';
 import type { EmailConfig } from '../server/utils/email/config';
 
 const config: EmailConfig = {
@@ -295,4 +296,79 @@ test('migrations create the same email_outbox contract as the reset schema', asy
   } finally {
     client.close();
   }
+});
+
+test('an existing account is matched exactly, confirmed and active only', () => {
+  const users = [
+    { id: 'u-sub', email: 'xa@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
+    { id: 'u-1', email: 'A@Example.com', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: { providers: ['email', 'google', 7] } }
+  ];
+  assert.deepEqual(confirmedAccountFor(users, 'a@example.com'), { id: 'u-1', email: 'A@Example.com', providers: ['email', 'google'] });
+  assert.equal(confirmedAccountFor(users, 'b@example.com'), null);
+  assert.equal(confirmedAccountFor([{ id: 'u-2', email: 'a@example.com', email_confirmed_at: null }], 'a@example.com'), null);
+  assert.equal(confirmedAccountFor([{ id: 'u-3', email: 'a@example.com', email_confirmed_at: '2026-01-01T00:00:00Z', banned_until: '2999-01-01T00:00:00Z' }], 'a@example.com'), null);
+});
+
+test('the existing-account notice names how the account signs in and links to sign-in only', () => {
+  const render = queuedTemplates[EXISTING_ACCOUNT_TEMPLATE]!;
+  const password = render({ providers: ['email'] });
+  assert.equal(password.subject, 'You already have an All My Days account');
+  assert.match(password.text, /Sign in with this email and your password\. If you’ve forgotten it, choose “Forgot password\?”/);
+  assert.match(render({ providers: ['google'] }).text, /Sign in with “Continue with Google”\./);
+  assert.match(render({ providers: ['email', 'apple'] }).text, /your password, or with “Continue with Apple”\./);
+  assert.match(render({}).text, /Sign in with this email and your password/);
+  assert.equal((password.html.match(/href="/g) ?? []).length, 1);
+  assert.match(password.html, /href="https?:\/\/[^"]+\/login"/);
+  assert.match(password.html, /You’re receiving this because[^<]+<br>Questions\? Write to support@allmydays\.co/);
+});
+
+test('signup with a confirmed address queues one notice per hour, three a day, none while deleting; the scheduler sends it', async () => {
+  const state = await setup();
+  const previousAuth = process.env.EMAIL_FROM_AUTH;
+  process.env.EMAIL_FROM_AUTH = config.fromAuth;
+  const notices = async (userId = 'u-owner') => (await state.client.execute({
+    sql: 'SELECT count(*) AS n FROM email_outbox WHERE user_id=? AND template=?', args: [userId, EXISTING_ACCOUNT_TEMPLATE]
+  })).rows[0]!.n;
+  try {
+    const sent: OutgoingEmail[] = [];
+    setEmailTransportForTesting(async message => { sent.push(message); return { messageId: `m-${sent.length}` }; });
+    setExistingAccountLookupForTesting(async email => email === 'owner@example.com'
+      ? { id: 'u-owner', email: 'Owner@example.com', providers: ['apple'] }
+      : email === 'leaving@example.com' ? { id: 'u-leaving', email, providers: ['email'] } : null);
+    // Real time: the outbox discards rows older than its 3-day delivery window.
+    const now = Date.now();
+    await Promise.all([notifyExistingAccountSignup('owner@example.com', now), notifyExistingAccountSignup('owner@example.com', now)]);
+    await notifyExistingAccountSignup('owner@example.com', now + EXISTING_ACCOUNT_COOLDOWN_MS - 1);
+    await notifyExistingAccountSignup('stranger@example.com', now);
+    assert.equal(await notices(), 1);
+    assert.equal(sent.length, 0);
+    await processEmailOutbox(5);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0]!.to, 'Owner@example.com');
+    assert.equal(sent[0]!.from, config.fromAuth);
+    assert.match(sent[0]!.text, /“Continue with Apple”/);
+
+    for (let hour = 1; hour <= 3; hour += 1) await notifyExistingAccountSignup('owner@example.com', now + hour * EXISTING_ACCOUNT_COOLDOWN_MS + 1);
+    assert.equal(await notices(), EXISTING_ACCOUNT_DAILY_LIMIT);
+    await notifyExistingAccountSignup('owner@example.com', now + 24 * 60 * 60_000 + 1);
+    assert.equal(await notices(), EXISTING_ACCOUNT_DAILY_LIMIT + 1);
+
+    await state.client.execute({ sql: `INSERT INTO account_lifecycle (user_id,state,content_revision,created_at,updated_at)
+      VALUES ('u-leaving','deleting',0,?,?)`, args: [new Date(now).toISOString(), new Date(now).toISOString()] });
+    await notifyExistingAccountSignup('leaving@example.com', now);
+    assert.equal(await notices('u-leaving'), 0);
+
+    setExistingAccountLookupForTesting(async () => { throw new Error('lookup_503'); });
+    await notifyExistingAccountSignup('owner@example.com', now + 3 * 24 * 60 * 60_000);
+    assert.equal(await notices(), EXISTING_ACCOUNT_DAILY_LIMIT + 1);
+  } finally {
+    setExistingAccountLookupForTesting(null);
+    if (previousAuth === undefined) Reflect.deleteProperty(process.env, 'EMAIL_FROM_AUTH'); else process.env.EMAIL_FROM_AUTH = previousAuth;
+    state.close();
+  }
+});
+
+test('the admin email filter escapes LIKE wildcards', () => {
+  assert.equal(adminEmailFilter('first_last+50%@example.com'), 'first\\_last+50\\%@example.com');
+  assert.equal(adminEmailFilter('plain@example.com'), 'plain@example.com');
 });

@@ -571,11 +571,16 @@ html.is-capacitor-native {
 }
 
 /* iOS keyboards overlay the full-height web view (Keyboard resize None), so surfaces that rise with the keyboard
-   (sheets, drawers, fullscreen editors) pad by --native-keyboard-inset; page content stays under it. The keyboard
-   also covers the home indicator, so the bottom safe area no longer applies. Android's web view shrinks itself. */
+   (sheets, drawers, fullscreen editors) pad by --native-keyboard-inset, and pages keep that much room at the bottom
+   so a covered field can be scrolled above the keyboard (useNativeCapabilities). The keyboard also covers the home
+   indicator, so the bottom safe area no longer applies. Android's web view shrinks its visual viewport itself. */
 html.is-capacitor-ios.native-keyboard-open {
   --native-keyboard-inset: var(--native-keyboard-height);
   --native-safe-area-bottom: 0px;
+}
+
+html.is-capacitor-ios.native-keyboard-open body {
+  padding-bottom: var(--native-keyboard-inset);
 }
 
 html.is-capacitor-native .native-safe-area-root {
@@ -842,6 +847,11 @@ html.is-capacitor-native .mobile-bottom-tabs::after {
 .mobile-app-frame[data-has-bottom-tabs="false"] .mobile-settings-page {
   height: calc(100dvh - var(--native-safe-area-top) - var(--native-safe-area-bottom));
   min-height: 0;
+}
+
+/* The first-run page hosts Life Setup inline, so it rises with the iOS keyboard like a fullscreen surface. */
+.mobile-welcome-page {
+  height: calc(100dvh - var(--native-safe-area-top) - var(--native-safe-area-bottom) - var(--native-keyboard-inset));
 }
 
 .mobile-page {

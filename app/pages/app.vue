@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { LIFE_SETUP_WELCOME_PATH } from '~/utils/firstRunLifeSetup'
+
 definePageMeta({
   middleware: ['auth']
 });
@@ -22,8 +24,14 @@ watch([canRenderApp, () => route.query.upgrade], ([ready, upgrade]) => {
   void router.replace({ query: { ...route.query, upgrade: undefined } })
   contextualPaywall.showPlanDetails()
 }, { immediate: true })
-onMounted(() => { void acquisition.check(route.fullPath) })
-watch(() => route.fullPath, (path) => { void acquisition.check(path) })
+// Checking claims the offer server-side, so the first run (T0049) and the page it hands over to skip the
+// check rather than hide the modal; the next ordinary navigation shows it.
+const onboardingPath = (path: string | undefined) => !!path && path.startsWith(LIFE_SETUP_WELCOME_PATH)
+onMounted(() => { if (!onboardingPath(route.path)) void acquisition.check(route.fullPath) })
+watch(() => route.fullPath, (path, previous) => {
+  if (onboardingPath(path) || onboardingPath(previous)) return
+  void acquisition.check(path)
+})
 </script>
 
 <template>

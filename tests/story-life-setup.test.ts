@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
-import { PLAN_LIMITS } from '../lib/domain/billing';
+import { annualPlanFraming, PLAN_LIMITS } from '../lib/domain/billing';
 import { evaluateNormalized } from '../scripts/life-setup-eval-scoring';
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
@@ -71,6 +71,11 @@ import {
   patchStoryIngestionDraft
 } from '../server/db/repositories/storyIngestion';
 import { resetStoryForDevelopment } from '../server/db/repositories/storyDevelopment';
+import { hasStoryItems } from '../server/db/repositories/story';
+import { fetchUserPreferences, upsertUserPreferences } from '../server/db/repositories/userPreferences';
+import { firstRunWelcomeEntry, isFirstRunLifeSetupEligible } from '../lib/domain/storyIngestion';
+import { lifeSetupCheckoutReturnPath, parseLifeSetupCheckoutReturn } from '../app/utils/lifeSetupCheckoutReturn';
+import { signupLandingTarget } from '../app/utils/firstRunLifeSetup';
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -147,7 +152,7 @@ function fakeRecorder() {
   const listeners = new Map<string, Array<(value: any) => void>>();
   const permission = deferred<{ recordAudio: 'granted' }>();
   let recorderStatus = 'INACTIVE';
-  let stopResult = Promise.resolve<any>({ blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1000 });
+  let stopResult = Promise.resolve<any>({ blob: new Blob(['a'.repeat(2048)], { type: 'audio/webm' }), duration: 1000 });
   const calls = { start: 0, stop: 0, cancel: 0, remove: 0 };
   const plugin = {
     requestPermissions: () => permission.promise,
@@ -1056,6 +1061,45 @@ test('production repository atomically claims and replays one processing attempt
   }
 });
 
+test('cancelling processing returns the draft to capturing and drops the late result', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const base = draftFixture();
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,typed_source,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'cancel-user', '11111111-1111-4111-8111-111111111113', 'capturing', 1, 'life_setup_text', 'Moved in 2020', base.createdAt, base.createdAt, base.expiresAt]
+    });
+    const clock = { now: () => new Date('2026-09-07T12:00:00.000Z') };
+    const claim = {
+      userId: 'cancel-user', draftId: base.id, expectedRevision: 1,
+      attemptId: '12111111-1111-4111-8111-111111111112', sourceKind: 'life_setup_text' as const,
+      contentDigest: 'cancel-digest', leaseExpiresAt: '2026-09-07T12:02:00.000Z', clock, userDailyLimit: 3, globalDailyLimit: 100
+    };
+    await claimStoryIngestionAttempt(claim);
+    const cancelled = await patchStoryIngestionDraft(claim.userId, claim.draftId, { action: 'cancelProcessing' }, clock);
+    assert.equal(cancelled.state, 'capturing');
+    const kept = await database.client.execute({ sql: 'SELECT typed_source FROM story_ingestion_drafts WHERE id=?', args: [base.id] });
+    assert.equal(kept.rows[0]?.typed_source, 'Moved in 2020');
+    const attempt = await database.client.execute({ sql: 'SELECT outcome_code FROM story_ingestion_attempts WHERE attempt_id=?', args: [claim.attemptId] });
+    assert.equal(attempt.rows[0]?.outcome_code, 'cancelled');
+
+    const late = await finishStoryIngestionAttempt({
+      userId: claim.userId, draftId: claim.draftId, attemptId: claim.attemptId, contentDigest: claim.contentDigest,
+      items: draftFixture({ state: 'review' }).items, clock
+    });
+    assert.equal(late.state, 'capturing');
+    const again = await patchStoryIngestionDraft(claim.userId, claim.draftId, { action: 'cancelProcessing' }, clock);
+    assert.equal(again.revision, cancelled.revision);
+    const resaved = await patchStoryIngestionDraft(claim.userId, claim.draftId, {
+      action: 'saveCapture', expectedRevision: cancelled.revision, sourceKind: 'life_setup_text', typedText: 'Moved in 2021'
+    }, clock);
+    assert.equal(resaved.state, 'capturing');
+  } finally {
+    database.close();
+  }
+});
+
 test('production cleanup advances revision and prevents an expired writer from reviving a draft', async () => {
   const database = await productionRepositoryDatabase();
   try {
@@ -1293,6 +1337,13 @@ test('production multipart parser rejects duplicate, unknown, and mixed source f
     ...base,
     { name: 'audio', filename: 'recording.webm', type: 'audio/webm', data: new Uint8Array([1]) }
   ]), (reason: any) => reason?.statusCode === 400);
+  // A header-only iOS take (28 bytes) is rejected as silent before any provider call.
+  const audioParts = (bytes: number) => [
+    text('expectedRevision', '1'), text('attemptId', '12111111-1111-4111-8111-111111111119'), text('sourceKind', 'life_setup_audio'),
+    { name: 'audio', filename: 'recording.m4a', type: 'audio/mp4', data: new Uint8Array(bytes) }
+  ];
+  assert.throws(() => parseStoryIngestionProcessParts(audioParts(28)), (reason: any) => reason?.data?.code === 'empty_audio');
+  assert.equal(parseStoryIngestionProcessParts(audioParts(4096)).source.kind, 'life_setup_audio');
 });
 
 test('production extractor counts source separately and accepts a normal ten-minute token count', async () => {
@@ -1561,6 +1612,84 @@ test('multi-statement transaction rolls back completely on statement failure', a
   assert.equal(result.rows[0]?.val, 'kept');
 });
 
+test('first-run Life Setup is offered only to an untouched account with Life Setup available (T0049 A1-A4, A10)', () => {
+  const fresh = { available: true, firstRunOffered: false, lifeSetupDismissed: false, hasStoryItems: false, hasActiveDraft: false };
+  assert.equal(isFirstRunLifeSetupEligible(fresh), true);
+  assert.equal(isFirstRunLifeSetupEligible({ ...fresh, available: false }), false);
+  assert.equal(isFirstRunLifeSetupEligible({ ...fresh, firstRunOffered: true }), false);
+  assert.equal(isFirstRunLifeSetupEligible({ ...fresh, lifeSetupDismissed: true }), false);
+  assert.equal(isFirstRunLifeSetupEligible({ ...fresh, hasStoryItems: true }), false);
+  assert.equal(isFirstRunLifeSetupEligible({ ...fresh, hasActiveDraft: true }), false);
+});
+
+test('/app/welcome admits refreshes and checkout returns the automatic redirect would refuse (T0049 A1, A7, A10)', () => {
+  const empty = { available: true, hasStoryItems: false, hasActiveDraft: false };
+  assert.equal(firstRunWelcomeEntry(empty), 'intro');
+  // Already offered (a refresh after the intro marked it) is not part of admission.
+  assert.equal(isFirstRunLifeSetupEligible({ ...empty, firstRunOffered: true, lifeSetupDismissed: false }), false);
+  assert.equal(firstRunWelcomeEntry({ ...empty, hasActiveDraft: true }), 'resume');
+  assert.equal(firstRunWelcomeEntry({ ...empty, hasStoryItems: true }), 'leave');
+  assert.equal(firstRunWelcomeEntry({ ...empty, hasStoryItems: true, hasActiveDraft: true }), 'leave');
+  assert.equal(firstRunWelcomeEntry({ ...empty, available: false, hasActiveDraft: true }), 'leave');
+});
+
+test('a verified signup lands on the first run unless it carries an explicit intent (T0049 A1)', () => {
+  for (const target of ['/app', '/app/story', '/app/journal', '/app/habits']) assert.equal(signupLandingTarget(target), '/app/welcome');
+  for (const target of ['/app?upgrade=pro', '/app/story?setup=resume', '/app/settings/billing', '/app/journal#today']) {
+    assert.equal(signupLandingTarget(target), target);
+  }
+});
+
+test('a web checkout return reopens the review on the page it left from (T0049 A7)', () => {
+  const now = 1_000_000;
+  const entry = (value: object) => JSON.stringify({ userId: 'u1', draftId: 'd1', at: now - 1000, ...value });
+  assert.deepEqual(parseLifeSetupCheckoutReturn(entry({ surface: 'welcome' }), now), { userId: 'u1', draftId: 'd1', surface: 'welcome' });
+  // Entries written before the surface existed, or with an unknown one, came from Story.
+  assert.equal(parseLifeSetupCheckoutReturn(entry({}), now)?.surface, 'story');
+  assert.equal(parseLifeSetupCheckoutReturn(entry({ surface: 'elsewhere' }), now)?.surface, 'story');
+  assert.equal(parseLifeSetupCheckoutReturn(entry({ at: now - 60 * 60 * 1000 }), now), null);
+  assert.equal(parseLifeSetupCheckoutReturn(JSON.stringify({ userId: 'u1', at: now }), now), null);
+  assert.equal(parseLifeSetupCheckoutReturn(null, now), null);
+  assert.equal(lifeSetupCheckoutReturnPath('welcome'), '/app/welcome');
+  assert.equal(lifeSetupCheckoutReturnPath('story'), '/app/story');
+});
+
+test('annual framing is worked out from offer amounts; the saving hides without a comparable monthly offer (T0049 A12)', () => {
+  assert.deepEqual(annualPlanFraming({ amount: 49.99, currency: 'USD' }, { amount: 7.99, currency: 'USD' }, 'en-US'),
+    { monthlyEquivalent: '$4.17', savingPercent: 48 });
+  assert.deepEqual(annualPlanFraming({ amount: 1999, currency: 'INR' }, { amount: 299, currency: 'INR' }, 'en-IN'),
+    { monthlyEquivalent: '₹167', savingPercent: 44 });
+  assert.deepEqual(annualPlanFraming({ amount: 49.99, currency: 'USD' }, null, 'en-US'),
+    { monthlyEquivalent: '$4.17', savingPercent: null });
+  assert.equal(annualPlanFraming(undefined, { amount: 7.99, currency: 'USD' }), null);
+  assert.equal(annualPlanFraming({ amount: 1999, currency: 'INR' }, { amount: 7.99, currency: 'USD' }, 'en-IN')?.savingPercent, null);
+  assert.equal(annualPlanFraming({ amount: 120, currency: 'USD' }, { amount: 10, currency: 'USD' })?.savingPercent, null);
+});
+
+test('first-run and next-step markers are sticky and Story items are detected per account (T0049 A2, A9)', async () => {
+  const db = await productionRepositoryDatabase();
+  try {
+    assert.equal(await hasStoryItems('user-1'), false);
+    await db.client.execute(`INSERT INTO story_phases
+      (id,user_id,title,start_date,start_date_precision,end_date,end_date_precision,color_key,sort_order,created_at,updated_at)
+      VALUES ('phase-2','user-2','Other phase','2021-01-01','month',NULL,NULL,'violet',0,'2026-09-07','2026-09-07')`);
+    assert.equal(await hasStoryItems('user-1'), false);
+    assert.equal(await hasStoryItems('user-2'), true);
+    await db.client.execute(`INSERT INTO story_events
+      (id,user_id,title,event_date,event_date_precision,category,color_key,created_at,updated_at)
+      VALUES ('event-1','user-1','First memory','2020-01-01','month','none','violet','2026-09-07','2026-09-07')`);
+    assert.equal(await hasStoryItems('user-1'), true);
+
+    assert.equal((await fetchUserPreferences('user-1')).prefs.lifeSetupFirstRunOffered, false);
+    await upsertUserPreferences('user-1', { lifeSetupFirstRunOffered: true, lifeSetupNextStepShown: true });
+    const undone = await upsertUserPreferences('user-1', { lifeSetupFirstRunOffered: false, lifeSetupNextStepShown: false });
+    assert.equal(undone.prefs.lifeSetupFirstRunOffered, true);
+    assert.equal(undone.prefs.lifeSetupNextStepShown, true);
+  } finally {
+    db.close();
+  }
+});
+
 test('development Story reset is atomic and scoped to one user', async () => {
   const db = await productionRepositoryDatabase();
   try {
@@ -1603,7 +1732,7 @@ test('development Story reset is atomic and scoped to one user', async () => {
     assert.deepEqual(otherUserCounts.rows[0], { phases: 1, events: 1 });
 
     const preferences = await db.client.execute(`SELECT prefs FROM user_preferences WHERE user_id='user-1'`);
-    assert.deepEqual(JSON.parse(String(preferences.rows[0]?.prefs)), { theme: 'dark', lifeSetupDismissed: false });
+    assert.deepEqual(JSON.parse(String(preferences.rows[0]?.prefs)), { theme: 'dark', lifeSetupDismissed: false, lifeSetupFirstRunOffered: false, lifeSetupNextStepShown: false });
   } finally {
     db.close();
   }
@@ -1696,7 +1825,7 @@ test('production recorder shares concurrent Stop and reconciles event-first comp
   const first = controller.stop();
   const second = controller.stop();
   assert.equal(first, second);
-  const result = { blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1200 };
+  const result = { blob: new Blob(['a'.repeat(2048)], { type: 'audio/webm' }), duration: 1200 };
   fake.emit('recordingStopped', result);
   stopped.resolve(result);
   const [take1, take2] = await Promise.all([first, second]);
@@ -1708,7 +1837,7 @@ test('production recorder shares concurrent Stop and reconciles event-first comp
 test('production recorder reconciles promise-first completion before a late event', async () => {
   const fake = fakeRecorder();
   let objectUrls = 0;
-  const result = { blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1200 };
+  const result = { blob: new Blob(['a'.repeat(2048)], { type: 'audio/webm' }), duration: 1200 };
   fake.setStopResult(Promise.resolve(result));
   const controller = recorderController(fake, { createObjectURL: () => `blob:${++objectUrls}` });
   const starting = controller.start();
@@ -1734,12 +1863,12 @@ test('production recorder ignores a late stopped event after cancel and a newer 
   fake.plugin.requestPermissions = () => newerPermission;
   starting = controller.start();
   await starting;
-  fake.emit('recordingStopped', { blob: new Blob(['old'], { type: 'audio/webm' }), duration: 100 });
+  fake.emit('recordingStopped', { blob: new Blob(['o'.repeat(1536)], { type: 'audio/webm' }), duration: 100 });
   await tickPromises();
   assert.equal(controller.status.value, 'recording');
   assert.equal(controller.take.value, null);
   await controller.stop();
-  assert.equal(controller.take.value?.blob.size, 5);
+  assert.equal(controller.take.value?.blob.size, 2048);
 });
 
 test('production recorder ignores queued callbacks owned by a previous recording generation', async () => {
@@ -1755,7 +1884,7 @@ test('production recorder ignores queued callbacks owned by a previous recording
   starting = controller.start();
   await starting;
   oldError({ message: 'late old error' });
-  oldStopped({ blob: new Blob(['old'], { type: 'audio/webm' }), duration: 100 });
+  oldStopped({ blob: new Blob(['o'.repeat(1536)], { type: 'audio/webm' }), duration: 100 });
   await tickPromises();
   assert.equal(controller.status.value, 'recording');
   assert.equal(controller.error.value, null);

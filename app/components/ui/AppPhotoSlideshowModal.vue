@@ -490,7 +490,9 @@ function handlePointerMove(event: PointerEvent) {
     return;
   }
 
-  if (moved && gestureMode === 'tap' && (Math.abs(deltaX) < 16 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15)) {
+  // Only a mostly vertical drag is a non-swipe move. A horizontal drag stays undecided until it
+  // travels far enough to be a swipe; locking it at the 8px tap slop broke ordinary-speed swipes.
+  if (moved && gestureMode === 'tap' && Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) {
     gestureMode = 'move';
     suppressMediaClickUntil = Date.now() + 500;
     return;
