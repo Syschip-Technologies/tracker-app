@@ -2585,6 +2585,22 @@ test('the archive still deletes days and definitions, settles paid uncertainty f
     await assert.rejects(createEvent('p', { title: 'Renewal pending', eventDate: '2026-01-01' }),
       (error: any) => error.statusCode === 503 && error.data?.code === 'billing_unavailable');
 
+    // Another request holding the refresh lease is not a completed verification: still unsettled.
+    const lease = await claimEntitlementRefresh('p');
+    assert.ok(lease);
+    await assert.rejects(createEvent('p', { title: 'Renewal pending', eventDate: '2026-01-01' }),
+      (error: any) => error.statusCode === 503 && error.data?.code === 'billing_unavailable');
+
+    // Removing one option inside a status series is a removal, not an edit.
+    await upsertUserPreferences('s', { journalStatusSeries: [{ id: 'mood', label: 'Mood', source: 'custom', enabled: true, options: [
+      { id: 'a', label: 'A', swatch: 'blue', sortOrder: 0 }, { id: 'b', label: 'B', swatch: 'blue', sortOrder: 1 },
+      { id: 'c', label: 'C', swatch: 'blue', sortOrder: 2 }] }] });
+    await endTrial(db.client, 's');
+    await upsertUserPreferences('s', { journalStatusSeries: [{ id: 'mood', label: 'Mood', source: 'custom', enabled: true, options: [
+      { id: 'a', label: 'A', swatch: 'blue', sortOrder: 0 }, { id: 'c', label: 'C', swatch: 'blue', sortOrder: 1 }] }] });
+    await assert.rejects(upsertUserPreferences('s', { journalStatusSeries: [{ id: 'mood', label: 'Feeling', source: 'custom', enabled: true, options: [
+      { id: 'a', label: 'A', swatch: 'blue', sortOrder: 0 }, { id: 'c', label: 'C', swatch: 'blue', sortOrder: 1 }] }] }), archived);
+
     // A worker on pre-trial code never writes account_trials: the triggers treat that account as in its trial.
     await db.client.execute(`INSERT INTO habits (id, user_id, title, start_date, created_at, updated_at)
       VALUES ('legacy', 'old-worker', 'Legacy', '2026-01-01', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`);
