@@ -335,7 +335,8 @@ test('signup with a confirmed address queues one notice per hour, three a day, n
     setExistingAccountLookupForTesting(async email => email === 'owner@example.com'
       ? { id: 'u-owner', email: 'Owner@example.com', providers: ['apple'] }
       : email === 'leaving@example.com' ? { id: 'u-leaving', email, providers: ['email'] } : null);
-    const now = Date.parse('2026-10-22T10:00:00Z');
+    // Real time: the outbox discards rows older than its 3-day delivery window.
+    const now = Date.now();
     await Promise.all([notifyExistingAccountSignup('owner@example.com', now), notifyExistingAccountSignup('owner@example.com', now)]);
     await notifyExistingAccountSignup('owner@example.com', now + EXISTING_ACCOUNT_COOLDOWN_MS - 1);
     await notifyExistingAccountSignup('stranger@example.com', now);
