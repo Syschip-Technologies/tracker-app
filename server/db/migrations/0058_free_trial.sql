@@ -49,7 +49,9 @@ INSERT OR IGNORE INTO billing_plan_limits (plan, policy_version, max_active_habi
 INSERT OR IGNORE INTO billing_plan_limits (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, created_at, updated_at)
   VALUES ('archive', 1, 0, 0, 0, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 
--- Quota triggers: paid Pro, else an unexpired trial, else the archive.
+-- Quota triggers: paid Pro, else the archive once a trial row shows the trial ended, else the trial. An
+-- account with no trial row counts as in its trial, so workers still on pre-trial code keep working (0059
+-- repeats these for databases that applied an earlier draft of this file).
 CREATE TRIGGER IF NOT EXISTS habits_active_quota_insert
   BEFORE INSERT ON habits
   WHEN NEW.archived_at IS NULL
@@ -67,8 +69,8 @@ CREATE TRIGGER IF NOT EXISTS habits_active_quota_insert
           AND p.policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)) THEN 'pro'
         WHEN EXISTS (SELECT 1 FROM account_trials t WHERE t.user_id = NEW.user_id
           AND t.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND t.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'trial'
-        ELSE 'archive' END)
+          AND t.ends_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'archive'
+        ELSE 'trial' END)
     ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:active_habits');
@@ -90,8 +92,8 @@ CREATE TRIGGER IF NOT EXISTS habits_active_quota_update
           AND p.policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)) THEN 'pro'
         WHEN EXISTS (SELECT 1 FROM account_trials t WHERE t.user_id = NEW.user_id
           AND t.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND t.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'trial'
-        ELSE 'archive' END)
+          AND t.ends_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'archive'
+        ELSE 'trial' END)
     ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:active_habits');
@@ -112,8 +114,8 @@ CREATE TRIGGER IF NOT EXISTS story_events_quota_insert
           AND p.policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)) THEN 'pro'
         WHEN EXISTS (SELECT 1 FROM account_trials t WHERE t.user_id = NEW.user_id
           AND t.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND t.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'trial'
-        ELSE 'archive' END)
+          AND t.ends_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'archive'
+        ELSE 'trial' END)
     ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:story_items');
@@ -134,8 +136,8 @@ CREATE TRIGGER IF NOT EXISTS story_phases_quota_insert
           AND p.policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)) THEN 'pro'
         WHEN EXISTS (SELECT 1 FROM account_trials t WHERE t.user_id = NEW.user_id
           AND t.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND t.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'trial'
-        ELSE 'archive' END)
+          AND t.ends_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'archive'
+        ELSE 'trial' END)
     ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:story_items');
@@ -152,8 +154,8 @@ CREATE TRIGGER IF NOT EXISTS media_reservation_quota_insert BEFORE INSERT ON med
           AND p.policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)) THEN 'pro'
         WHEN EXISTS (SELECT 1 FROM account_trials t WHERE t.user_id = NEW.user_id
           AND t.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND t.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'trial'
-        ELSE 'archive' END)), 0)
+          AND t.ends_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'archive'
+        ELSE 'trial' END)), 0)
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:storage_bytes'); END;
 
 CREATE TRIGGER IF NOT EXISTS media_reservation_quota_complete BEFORE UPDATE OF status ON media_upload_reservations
@@ -168,7 +170,6 @@ CREATE TRIGGER IF NOT EXISTS media_reservation_quota_complete BEFORE UPDATE OF s
           AND p.policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)) THEN 'pro'
         WHEN EXISTS (SELECT 1 FROM account_trials t WHERE t.user_id = NEW.user_id
           AND t.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND t.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'trial'
-        ELSE 'archive' END)), 0)
+          AND t.ends_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'archive'
+        ELSE 'trial' END)), 0)
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:storage_bytes'); END;
-

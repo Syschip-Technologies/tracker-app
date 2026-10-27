@@ -18,7 +18,7 @@ _As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 an
 
 **BLOCKED (Human):** the signed-in visual loop (trial chip and row, paywall in trial and archive, plan card, read-only journal, reveal). Unblock: `./agent pw-login root`.
 
-**Production:** apply 0058 and 0059 (safe before the deploy), then release. Submit the iOS review note (T0046).
+**Production:** apply 0058 and 0059, then release. Each migration is safe on its own with the old code: an account with no trial row counts as trial (reproduced after 0058 alone). Submit the iOS review note (T0046). Astra's second pass (pending refresh lease, 0058 alone, reminder fail-open, removing a status option) is fixed and tested.
 
 **Known limits:**
 - text typed in the minute after the trial ends can be lost when the save is refused;

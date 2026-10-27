@@ -128,16 +128,21 @@ export async function assertContentWriteAccess(userId: string) {
   // settle that before archiving, and never read an outage as an ended trial.
   const entitlement = await getBillingEntitlement(userId, runtime.environment);
   if (entitlement?.currentPeriodEndsAt) {
+    const unsettled = () => createError({
+      statusCode: 503,
+      statusMessage: 'Billing verification is temporarily unavailable',
+      data: { code: 'billing_unavailable', message: 'We could not confirm your plan. Retry in a moment.' }
+    });
+    const checkStartedAt = new Date().toISOString();
     try {
       await refreshAccountEntitlement(userId);
     } catch {
-      throw createError({
-        statusCode: 503,
-        statusMessage: 'Billing verification is temporarily unavailable',
-        data: { code: 'billing_unavailable', message: 'We could not confirm your plan. Retry in a moment.' }
-      });
+      throw unsettled();
     }
     if (await getEffectiveAccessPlan(userId, runtime.environment) !== 'archive') return;
+    // Another request may hold the refresh lease: only a verification completed after this check began counts.
+    const verifiedAt = (await getBillingEntitlement(userId, runtime.environment))?.lastVerifiedAt;
+    if (!verifiedAt || verifiedAt < checkStartedAt) throw unsettled();
   }
   throw archivedError();
 }
