@@ -6,8 +6,10 @@ import {
   MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_PREVIEW_MAX_BYTES,
   MediaSizeLimitError,
-  type MediaKind
+  type MediaKind,
+  type MediaOriginalNormalization
 } from '~~/lib/domain/media';
+import { planMp4Faststart } from '~~/lib/media/mp4Faststart';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
@@ -66,6 +68,8 @@ export type NormalizedMediaFile = {
   previewHeight: number;
   durationMs: number | null;
   posterTimeMs: number | null;
+  /** Set when originalFile is not the picked bytes: see MEDIA_ORIGINAL_NORMALIZATIONS. */
+  originalNormalization: MediaOriginalNormalization | null;
 };
 
 export function isAllowedImageType(type: string): type is AllowedImageType {
@@ -553,8 +557,30 @@ async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile>
     previewWidth: thumbnail.previewDimensions.width,
     previewHeight: thumbnail.previewDimensions.height,
     durationMs: null,
-    posterTimeMs: null
+    posterTimeMs: null,
+    originalNormalization: null
   };
+}
+
+// Faststart (T0046): a camera MP4/MOV usually keeps its index (moov) after the media, so playback must fetch the end
+// of the file before it can start. The rearranged file has the same samples and metadata and the same size; any
+// unsupported layout or failure keeps the picked file.
+async function faststartVideoFile(file: File): Promise<File | null> {
+  if (file.type !== 'video/mp4' && file.type !== 'video/quicktime') return null;
+  try {
+    const parts = await planMp4Faststart({
+      size: file.size,
+      read: async (start, end) => new Uint8Array(await file.slice(start, end).arrayBuffer())
+    });
+    if (!parts) return null;
+    const output = new File(parts.map(part => (part instanceof Uint8Array ? part : file.slice(part.start, part.end))), file.name, {
+      type: file.type,
+      lastModified: file.lastModified
+    });
+    return output.size === file.size ? output : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFile> {
@@ -591,14 +617,24 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
     throw new MediaSizeLimitError('video');
   }
 
-  const poster = await makeVideoPoster(normalizedVideo);
+  const faststart = await faststartVideoFile(normalizedVideo);
+  let originalFile = faststart ?? normalizedVideo;
+  let poster: Awaited<ReturnType<typeof makeVideoPoster>>;
+  try {
+    poster = await makeVideoPoster(originalFile);
+  } catch (error) {
+    // A rearranged file the browser cannot read must never fail an upload the picked file would pass.
+    if (!faststart) throw error;
+    originalFile = normalizedVideo;
+    poster = await makeVideoPoster(originalFile);
+  }
   if (poster.file.size > MEDIA_PREVIEW_MAX_BYTES) {
     throw new MediaSizeLimitError('video', 'preview');
   }
 
   return {
     mediaKind: 'video',
-    originalFile: normalizedVideo,
+    originalFile,
     displayFile: null,
     previewFile: poster.file,
     originalWidth: poster.originalWidth,
@@ -608,7 +644,8 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
     previewWidth: poster.width,
     previewHeight: poster.height,
     durationMs: poster.durationMs,
-    posterTimeMs: poster.posterTimeMs
+    posterTimeMs: poster.posterTimeMs,
+    originalNormalization: originalFile === faststart ? 'mp4-faststart' : null
   };
 }
 

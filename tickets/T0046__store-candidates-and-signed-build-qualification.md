@@ -10,7 +10,7 @@ _As of 2026-10-28._
 - **Needs first:** D-U-N-S (K20/K21: Apple organisation membership, Play account), T0034 sandbox policy and products, T0035 production release. Signed builds must include Capacitor ≥8.4.3.
 - **TestFlight on preview:** Apple sign-in, saves, photo upload and sign-out revocation work; Capacitor 8.4.3, image swipe and the Apple credential save pass (2026-10-28). Deletion → Apple revocation still needs a disposable Apple account.
 - **iOS push fixed (2026-10-28):** Firebase's Production APNs key slot was empty; after the owner filled it, a test send to the TestFlight iPhone was accepted. Rejections log `[reminders] device_send_failed`.
-- **Media (2026-10-28, advisors consulted):** viewer reworked (swipes, centred play/pause, iOS fullscreen with rotation, recent videos kept loaded across close); needs an iPhone check. Preview now signs ES256. Next: 8 of 13 stored videos keep their index (`moov`) after the data, costing a round trip before playback; propose faststart on upload plus a backfill. Android fullscreen needs a native custom view (button hidden).
+- **Media (2026-10-28, advisors consulted):** viewer reworked (swipes, centred play/pause, iOS fullscreen rotation, recent videos kept loaded); needs an iPhone check. Faststart (Astra-reviewed): uploads rearrange tail-index MP4/MOV losslessly (export v9 `container-normalized`, migration 0060); the account move does the same for 5 of preview's 7 tail-index videos (2 refused: C2PA, unknown box).
 - **Remaining:** everything below. Store submission only on explicit instruction (T0045).
 
 ## Acceptance criteria

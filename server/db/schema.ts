@@ -101,6 +101,7 @@ export const media = sqliteTable('media', {
   id: text('id').notNull(),
   mediaKind: text('media_kind').notNull().default('image'),
   originalFidelity: text('original_fidelity').notNull().default('legacy-stored'),
+  originalNormalization: text('original_normalization'),
   originalPathname: text('original_pathname').notNull(),
   displayPathname: text('display_pathname'),
   thumbPathname: text('thumb_pathname').notNull(),

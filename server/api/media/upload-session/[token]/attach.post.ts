@@ -6,7 +6,8 @@ import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db
 import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import {
   MEDIA_KIND_VALUES,
-  MEDIA_MAX_DIMENSION_PX
+  MEDIA_MAX_DIMENSION_PX,
+  MEDIA_ORIGINAL_NORMALIZATIONS
 } from '~~/lib/domain/media';
 import { disableCache } from '~~/server/utils/auth';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
@@ -29,7 +30,8 @@ const BodySchema = z.object({
   thumbHeight: z.number().int().positive().max(MEDIA_MAX_DIMENSION_PX).nullable().optional(),
   durationMs: z.number().int().positive().nullable().optional(),
   posterTimeMs: z.number().int().nonnegative().nullable().optional(),
-  originalFilename: z.string().max(512).nullable().optional()
+  originalFilename: z.string().max(512).nullable().optional(),
+  originalNormalization: z.enum(MEDIA_ORIGINAL_NORMALIZATIONS).nullable().optional()
 }).strict();
 
 export default defineEventHandler(async (event) => {
@@ -92,6 +94,7 @@ export default defineEventHandler(async (event) => {
     thumbHeight: parsed.thumbHeight ?? null,
     durationMs: parsed.mediaKind === 'video' ? parsed.durationMs ?? null : null,
     posterTimeMs: parsed.mediaKind === 'video' ? parsed.posterTimeMs ?? null : null,
+    originalNormalization: parsed.mediaKind === 'video' ? parsed.originalNormalization ?? null : null,
     source: 'phone' as const,
     originalFilename: parsed.originalFilename ?? null
   };

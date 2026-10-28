@@ -2,7 +2,7 @@
 
 ## Ownership boundary
 
-Purpose: which account data is exported, excluded or deleted, and in what order. Owners: `docs/account-data-ownership.json` (machine-checked by `tests/account-data.test.ts`; update it with every user-scoped table or storage producer), `server/utils/accountDeletionJobs.ts`, `accountStorageProducers.ts`. Exported content and its shape: [account-export-v8.md](account-export-v8.md) (current; builds on v5–v7). Reminder configuration includes the habit reminder mode and photo-preview choice.
+Purpose: which account data is exported, excluded or deleted, and in what order. Owners: `docs/account-data-ownership.json` (machine-checked by `tests/account-data.test.ts`; update it with every user-scoped table or storage producer), `server/utils/accountDeletionJobs.ts`, `accountStorageProducers.ts`. Exported content and its shape: [account-export-v9.md](account-export-v9.md) (current; builds on v5–v8). Reminder configuration includes the habit reminder mode and photo-preview choice.
 
 Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. The account's optional-analytics choice is retained under `privacy`; activation measurement/acquisition and contextual-reminder-offer state are operational, excluded since v5 and still deleted with the account. Global policy/runtime tables are neither exported nor deleted.
 
