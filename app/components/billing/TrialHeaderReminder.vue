@@ -28,18 +28,18 @@ function openOffer() {
 <template>
   <div
     v-if="detail"
-    class="flex min-h-10 max-w-full items-center gap-4 rounded-card bg-accented px-3 py-1"
+    class="flex min-h-10 max-w-full items-center gap-4 rounded-lg bg-accented px-3 py-1"
     role="status"
     data-testid="trial-chip"
   >
-    <div class="flex min-w-0 items-center gap-2" :class="props.row ? 'flex-1' : ''">
+    <div class="flex min-w-0 items-center gap-1" :class="props.row ? 'flex-1' : ''">
       <UIcon v-if="access.archived.value" name="i-lucide-archive" class="size-4 shrink-0 text-primary" aria-hidden="true" />
       <p class="min-w-0 text-sm leading-snug">
         <span class="font-semibold text-highlighted">{{ access.archived.value ? 'Free trial' : 'Free trial,' }}</span>
         <span class="text-muted">{{ access.archived.value ? ' ended' : ` ${detail}` }}</span>
       </p>
     </div>
-    <UButton size="sm" color="primary" variant="solid" class="shrink-0 px-3" @click="openOffer">
+    <UButton size="sm" color="primary" variant="solid" class="shrink-0 px-3 py-1" @click="openOffer">
       Get Pro
     </UButton>
   </div>
