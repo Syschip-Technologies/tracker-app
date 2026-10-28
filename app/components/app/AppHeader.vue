@@ -25,8 +25,9 @@ const {
   goNextMonth
 } = useJournalScope();
 
-// Measure header height and expose as CSS var
+// Measure header height and expose as CSS var (observed: the trial reminder row can appear after status loads)
 const headerEl = ref<HTMLElement | null>(null);
+let headerObserver: ResizeObserver | null = null;
 const setHeaderVar = () => {
   if (!import.meta.client) return;
   const h = headerEl.value?.offsetHeight || 0;
@@ -42,13 +43,16 @@ const onVisibility = () => { if (document.visibilityState === 'visible') tooltip
 onMounted(() => {
   journalControlsMounted.value = true;
   setHeaderVar();
-  window.addEventListener('resize', setHeaderVar);
+  if (headerEl.value) {
+    headerObserver = new ResizeObserver(setHeaderVar);
+    headerObserver.observe(headerEl.value);
+  }
   window.addEventListener('focus', onWindowFocus);
   document.addEventListener('visibilitychange', onVisibility);
 });
 onBeforeUnmount(() => {
   if (import.meta.client) {
-    window.removeEventListener('resize', setHeaderVar);
+    headerObserver?.disconnect();
     window.removeEventListener('focus', onWindowFocus);
     document.removeEventListener('visibilitychange', onVisibility);
   }
@@ -289,18 +293,6 @@ const journalControlsStyle = computed(() => ({
   transform: pinned.value ? `translateX(${sidebarWidth.value / 2}px)` : 'translateX(0px)'
 }));
 
-const trialAccess = useAccessState();
-const trialPaywall = useBillingPaywall();
-const trialChipLabel = computed(() => {
-  if (trialAccess.archived.value) return 'Free trial ended';
-  if (!trialAccess.trialNoticeVisible.value) return null;
-  const days = trialAccess.trialDaysLeft.value;
-  return days === null ? null : `Free trial · ${days === 1 ? 'last day' : `${days} days left`}`;
-});
-function openTrialOffer() {
-  if (trialAccess.archived.value) trialPaywall.showArchivedOffer();
-  else trialPaywall.showPlanDetails();
-}
 </script>
 
 <template>
@@ -416,30 +408,10 @@ function openTrialOffer() {
         </div>
       </div>
 
-      <div class="col-start-3 flex items-center justify-self-end gap-2">
-        <!-- T0051: the only web trial reminder (until closed) or trial ended (always); Get Pro opens Pro details. -->
-        <div
-          v-if="trialChipLabel"
-          class="flex items-center gap-1.5 rounded-full bg-muted/60 py-0.5 pl-3 pr-0.5"
-          role="status"
-          data-testid="trial-chip"
-        >
-          <UIcon :name="trialAccess.archived.value ? 'i-lucide-archive' : 'i-lucide-hourglass'" class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span class="whitespace-nowrap text-xs font-medium text-muted">{{ trialChipLabel }}</span>
-          <UButton size="xs" color="primary" variant="solid" class="rounded-full px-2.5" @click="openTrialOffer">
-            Get Pro
-          </UButton>
-          <UButton
-            v-if="!trialAccess.archived.value"
-            size="xs"
-            color="neutral"
-            variant="ghost"
-            square
-            icon="i-lucide-x"
-            class="rounded-full"
-            aria-label="Close free trial reminder"
-            @click="trialAccess.dismissTrialNotice"
-          />
+      <div class="col-start-3 flex min-w-0 max-w-full items-center justify-self-end gap-2">
+        <!-- T0051 trial reminder inline where the bar has room (Journal's centred controls need xl); otherwise the row below. -->
+        <div :class="currentView === 'journal' ? 'hidden xl:block' : 'hidden md:block'">
+          <TrialHeaderReminder />
         </div>
         <UButton
           v-if="currentView === 'story'"
@@ -514,6 +486,9 @@ function openTrialOffer() {
           </template>
         </UPopover>
       </div>
+    </div>
+    <div :class="currentView === 'journal' ? 'xl:hidden' : 'md:hidden'">
+      <TrialHeaderReminder row class="mx-2 mb-2" />
     </div>
   </header>
 </template>
