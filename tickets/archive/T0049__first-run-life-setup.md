@@ -5,12 +5,11 @@ Created: 2026-10-21 23:40
 
 ## Status
 
-_As of 2026-10-27._ **Owner accepted** (2026-10-27, after iOS live use): built and in PR #78; open only for the blocked checks below.
+_As of 2026-10-28._ **Done** (owner, 2026-10-28). Landed in PRs #75–#79. The two purchase-dependent checks (A7, A12's on-screen line) moved to [T0034](../T0034__billing-provider-activation-and-release-qualification.md), which owns sandbox purchases.
 
 - **Flow:** signup → `/app/welcome` → full-page Share → Review → save lands on Story with a one-time photo tip (owner, 2026-10-27, replaces the add-memory/reminder card); Skip lands on Today.
-- **Owner's iOS live pass (2026-10-22–27):** mobile spacing, cancel while processing, one error after processing, no status checks, 10 attempts per user per day (1,000 globally), empty iPhone recordings refused (cause: 8 kbps AAC; now 16 kHz / 32 kbps). A registered email at signup gets a sign-in notice.
-- **BLOCKED:** A7 and A12's on-screen line: Cashfree sandbox purchases (Human, T0034); unblock when the sandbox offers are purchasable. Native A1 and the iPhone voice recheck: next TestFlight build (Human).
-- **Unchecked, owner accepted without a separate pass:** A1, A2, A9 in a web browser; A3 by inspection only; the Supabase lookup behind the sign-in notice on preview.
+- **Owner's iOS pass (2026-10-22–28):** first run on iPhone, mobile spacing, cancel while processing, one error after processing, no status checks, 10 attempts per user per day (1,000 globally), relative dates ("last week") anchored to today. Voice recording verified after the fix (2026-10-28; cause: 8 kbps AAC, now 16 kHz / 32 kbps). A registered email at signup gets a sign-in notice.
+- **Accepted by the owner without a separate pass:** A1, A2, A9 in a web browser; A3 by inspection only; the Supabase lookup behind the sign-in notice on preview.
 - **Known limit:** a server-rendered first app load skips the welcome page.
 
 ## User Summary
@@ -79,17 +78,17 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 
 ### Acceptance criteria
 
-- [ ] A1: Given a new account with no saved Story items and Life Setup available, when it first enters `/app` after signup (web, iOS or Android), then the welcome page explains the step and offers Start and a visible Skip; Start opens Life Setup on that page.
-- [ ] A2: Skip lands on Today. The step never shows again for that account on any device; the Story invitation follows its existing rules.
-- [ ] A3: If Life Setup is unavailable (capabilities unavailable or failing to load), the user lands on Today with no error or visible redirect, and the marker is not set.
+- [x] A1: Given a new account with no saved Story items and Life Setup available, when it first enters `/app` after signup (web, iOS or Android), then the welcome page explains the step and offers Start and a visible Skip; Start opens Life Setup on that page.
+- [x] A2: Skip lands on Today. The step never shows again for that account on any device; the Story invitation follows its existing rules.
+- [x] A3: If Life Setup is unavailable (capabilities unavailable or failing to load), the user lands on Today with no error or visible redirect, and the marker is not set.
 - [x] A4: An account with saved Story items, or with `lifeSetupDismissed` set, never sees the step, and Today shows no flash or redirect loop.
 - [x] A5: The share step shows the smaller "few moments" ask with examples and no plan-limit line (owner, 2026-10-22).
 - [x] A6: When a Free user's selection exceeds the remaining capacity, the reveal shows "Choose up to N to save free" and "Save all with Pro" with the localized annual price, styled as an offer, not a warning.
-- [ ] A7: After a confirmed Pro purchase from that offer (web via redirect, or native in-app), the user is back in the same review with the selection intact and can save all. A cancelled purchase changes nothing. A save rejected for quota shows the offer again.
+- [ ] A7 (moved to T0034, 2026-10-28): After a confirmed Pro purchase from that offer (web via redirect, or native in-app), the user is back in the same review with the selection intact and can save all. A cancelled purchase changes nothing. A save rejected for quota shows the offer again.
 - [x] A8: The Pro screen leads with what Pro unlocks; usage limits appear below as supporting detail.
-- [ ] A9: After the first Life Setup save, the user lands on the Story timeline and sees one brief dismissible tip that photos can be added to its moments, shown once per account (owner, 2026-10-27).
+- [x] A9: After the first Life Setup save, the user lands on the Story timeline and sees one brief dismissible tip that photos can be added to its moments, shown once per account (owner, 2026-10-27).
 - [x] A10: An app closed mid-draft lands on Today next time, and the Story invitation offers to resume the draft.
-- [ ] A12: The annual offer shows the annual total, the monthly equivalent and the saving, worked out from the offers' amounts (about 48% in USD and 44% in INR). The saving is hidden when either offer is missing.
+- [ ] A12 (on-screen line moved to T0034, 2026-10-28; helper tested): The annual offer shows the annual total, the monthly equivalent and the saving, worked out from the offers' amounts (about 48% in USD and 44% in INR). The saving is hidden when either offer is missing.
 - [x] A11: `life_setup_offered` and `life_setup_started` carry `surface: 'first_run'` or `'story'`.
 
 ### Verification and evidence
@@ -99,7 +98,7 @@ All settled by the owner on 2026-10-21 unless marked otherwise. Astra was consul
 | A1–A6, A8–A10 | Runtime browser check (re-run on `/app/welcome`) (`./agent pw-open`), no console errors:<br>• a new web account: signup → step → Skip → Today;<br>• a second new account: share → over-limit offer → save 8 free → Story with the next-step prompt;<br>• an account with Story items: Today, no redirect;<br>• the Pro screen opened from a habit limit leads with benefits | Done 2026-10-22 on web and `?mobileShell=1` for the Story-hosted version (dev server w5, preview D1/Supabase, disposable account): A1, A2, A4–A6, A8–A10 passed. The `/app/welcome` rework is not browser-checked yet (owner: none this pass). A3 by inspection (endpoint returns ineligible when Life Setup is off). |
 | A7 (web) | Cashfree sandbox: purchase from the offer → return → same review → save all; cancel path leaves the review unchanged | Blocked: preview has web purchases disabled (Pro screen says subscriptions are not available). Code: review flushed, return bound to account + draft, cancelled return re-shows the offer. |
 | A7 (native) | Apple/Google sandbox purchase from the offer. BLOCKED until T0046 sandbox access; until then, inspect the purchase-success → billing refresh → save path | Pending |
-| A1 (native) | iOS TestFlight or simulator: a new account sees the step after signup | Pending next TestFlight build. |
+| A1 (native) | iOS TestFlight or simulator: a new account sees the step after signup | Owner on iPhone (2026-10-22–28): signup → welcome → Life Setup, voice recording verified 2026-10-28. |
 | A2, A4, A9 | Focused unit tests of the eligibility and marker rules (marker set only when shown; dismissed or non-empty accounts excluded; next step once) | Done: `tests/story-life-setup.test.ts` (rule, sticky markers, hasStoryItems, welcome admission, checkout return page); 81/81. |
 | A12 | Unit test of the price-framing helper (USD and INR, missing offer) plus the runtime check of the Pro screen | Unit test done (USD 48%, INR 44%, no monthly offer, currency mismatch). Runtime line pending purchasable offers. |
 | A11 | Unit test or inspection of the analytics schema and both call sites | Done by inspection: `lib/domain/analytics.ts` allowlist; `useLifeSetupSession` (started) and the Story and welcome pages (offered) send `surface`. |
