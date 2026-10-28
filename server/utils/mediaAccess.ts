@@ -62,21 +62,29 @@ export async function verifyMediaAccessToken(token: string, now = Date.now()) {
   } catch { return null; }
 }
 
-/** The user allowed to read a media endpoint (a valid ?access= token, otherwise the normal session/bearer) and,
- * for a token, when it expires. */
-export async function requireMediaReaderAccess(event: H3Event): Promise<{ userId: string; tokenExpires: number | null }> {
+/** The user allowed to read a media endpoint (a valid ?access= token, otherwise the normal session/bearer), for a
+ * token when it expires, and `load(userId)`: once a token's signature has named the user, the read runs alongside
+ * the lifecycle and revocation checks (one round trip instead of two) and is returned only if both pass. */
+export async function requireMediaReaderAccess<T = undefined>(
+  event: H3Event,
+  load: (userId: string) => Promise<T> = async () => undefined as T
+): Promise<{ userId: string; tokenExpires: number | null; value: T }> {
   const access = getQuery(event).access;
-  if (access === undefined) return { userId: await requireUserId(event), tokenExpires: null };
+  if (access === undefined) {
+    const userId = await requireUserId(event);
+    return { userId, tokenExpires: null, value: await load(userId) };
+  }
   const claims = typeof access === 'string' ? await verifyMediaAccessToken(access) : null;
   if (!claims) throw createError({ statusCode: 401, statusMessage: 'Media access expired' });
   // A token ends with its session (sign-out) and with the account (the lifecycle row must still be active).
   // (Bytes a device already cached stay readable there until their max-age ends; see mediaCacheSeconds.)
-  const [, revoked] = await Promise.all([
+  const [, revoked, value] = await Promise.all([
     requireActiveAccountLifecycle(claims.sub, async () => false),
-    claims.v === 2 ? isMediaAccessSessionRevoked(claims.sid) : false
+    claims.v === 2 ? isMediaAccessSessionRevoked(claims.sid) : false,
+    load(claims.sub)
   ]);
   if (revoked) throw createError({ statusCode: 401, statusMessage: 'Media access expired' });
-  return { userId: claims.sub, tokenExpires: claims.expires };
+  return { userId: claims.sub, tokenExpires: claims.expires, value };
 }
 
 /** Called at sign-out. Kept as long as any token of the session can still verify. */
@@ -92,12 +100,9 @@ async function isMediaAccessSessionRevoked(sessionId: string) {
   });
 }
 
-export async function requireMediaReader(event: H3Event) {
-  return (await requireMediaReaderAccess(event)).userId;
-}
-
 /** Private-cache lifetime for media bytes: a day, never beyond the access token that authorised them. Cached bytes
- * are not revoked by sign-out or deletion, so only immutable image bytes use this (thumbs and image displays). */
+ * are not revoked by sign-out or deletion, so only immutable bytes use this (thumbs and displays, video ranges
+ * included); downloads and notification previews stay no-store. */
 export function mediaCacheSeconds(tokenExpires: number | null, now = Date.now()) {
   const seconds = Math.min(86_400, tokenExpires === null ? 86_400 : Math.floor((tokenExpires - now) / 1000));
   return seconds > 0 ? seconds : 0;

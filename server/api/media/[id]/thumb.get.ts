@@ -4,13 +4,12 @@ import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { mediaCacheSeconds, requireMediaReaderAccess } from '~~/server/utils/mediaAccess';
 
 export default defineEventHandler(async (event) => {
-  const { userId, tokenExpires } = await requireMediaReaderAccess(event);
   const id = getRouterParam(event, 'id');
   if (!id) {
     throw createError({ statusCode: 400, statusMessage: 'Missing media id' });
   }
 
-  const row = await getMediaRow(userId, id);
+  const { tokenExpires, value: row } = await requireMediaReaderAccess(event, owner => getMediaRow(owner, id));
   if (!row) {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
