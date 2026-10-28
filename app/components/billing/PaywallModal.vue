@@ -51,13 +51,15 @@ const usageLimits = computed(() => {
   const usage = status.value?.usage;
   if (!usage) return [];
 
-  const formatStorageValue = (bytes: number) => {
-    if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)}`;
-    return `${Math.ceil(bytes / 1_000_000)}`;
-  };
   const formatStorageLimit = (bytes: number) => {
     if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)} GB`;
     return `${Math.ceil(bytes / 1_000_000)} MB`;
+  };
+  // The unit is shown once when usage and limit share it ("120 / 250 MB"), on both otherwise ("546 MB / 2 GB").
+  const formatStorageValue = (bytes: number) => {
+    const value = formatStorageLimit(bytes);
+    const limitUnit = formatStorageLimit(usage.storageBytes.limitBytes).split(' ')[1];
+    return value.endsWith(` ${limitUnit}`) ? value.slice(0, -limitUnit!.length - 1) : value;
   };
 
   const habitsAtLimit = usage.activeHabits.used >= usage.activeHabits.limit;

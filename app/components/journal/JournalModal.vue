@@ -2478,13 +2478,14 @@ onBeforeUnmount(() => {
                 @action="emit('createEntry')"
                 @dismiss="emit('clearExample')"
               />
-              <div
+              <ExampleReadonlyNotice
                 v-else-if="accessArchived"
-                class="flex items-center justify-between gap-3 rounded-card border border-default/60 bg-elevated/70 px-3.5 py-2.5"
-              >
-                <p class="min-w-0 text-sm text-muted">Your free trial has ended. This entry is read-only.</p>
-                <UButton size="sm" color="primary" variant="link" class="shrink-0 px-0" @click="billingPaywall.showArchivedOffer()">Get Pro</UButton>
-              </div>
+                icon="i-lucide-archive"
+                title="Your free trial has ended"
+                message="This entry is read-only."
+                action-label="Get Pro"
+                @action="billingPaywall.showArchivedOffer()"
+              />
 
               <div :class="coreBodyClass">
                 <section class="space-y-3">

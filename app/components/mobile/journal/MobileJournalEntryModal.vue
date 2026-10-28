@@ -1356,9 +1356,14 @@ watch(exampleGuide, (element) => {
             @dismiss="emit('dismissExample')"
           />
         </div>
-        <div v-else-if="accessArchived" class="flex shrink-0 items-center justify-between gap-3 border-b border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)] py-2.5">
-          <p class="min-w-0 text-sm text-muted">Your free trial has ended. This entry is read-only.</p>
-          <UButton size="sm" color="primary" variant="link" class="shrink-0 px-0" @click="billingPaywall.showArchivedOffer()">Get Pro</UButton>
+        <div v-else-if="accessArchived" class="shrink-0">
+          <MobileExampleGuide
+            label="Your free trial has ended"
+            description="This entry is read-only."
+            action-label="Get Pro"
+            placement="internal-header"
+            @create="billingPaywall.showArchivedOffer()"
+          />
         </div>
         <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
           <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">

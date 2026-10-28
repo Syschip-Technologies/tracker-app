@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  Mobile first-use guide (mirrors ExampleGuide): sits immediately above a preview faithful to the real card. Left context; right action column with a centered three-quarter-height divider sized by the widest action; equal widths; Create above Hide; Hide alone when the preview already offers exploration.
+  Mobile first-use guide (mirrors ExampleGuide), also the T0051 trial-ended read-only notice in the journal entry: sits immediately above a preview faithful to the real card. Left context; right action column with a centered three-quarter-height divider sized by the widest action; equal widths; Create above Hide; Hide alone when the preview already offers exploration.
   Behavior owned elsewhere: dismissal is account-level (examplesDismissed in useUserPreferences) and examples vanish once real content exists; read-only/local example data, raised editors over example details, Journal divider/squircle placement, today-following dates and Story pair dismissal live in the feature owners (MobileJournalView, MobileJournalEntryModal, MobileTodayResurfacing, MobileStory*, MobileHabitDetail, pages/app/*).
 -->
 <script setup lang="ts">
