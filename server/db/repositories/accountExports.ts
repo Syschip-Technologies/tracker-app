@@ -455,7 +455,8 @@ export async function* mediaRows(
         originalFilename: row.originalFilename, mimeType: row.originalContentType,
         bytes: row.originalBytes, kind: row.mediaKind, width: row.originalWidth,
         height: row.originalHeight, durationMs: row.durationMs, createdAt: row.createdAt,
-        originalFidelity: row.originalFidelity,
+        // A rearranged container is no longer the source bytes, whatever the row's provenance (export v9).
+        originalFidelity: row.originalNormalization ? 'container-normalized' : row.originalFidelity,
         links: linksByMedia.get(row.id) ?? []
       });
       emitted += 1;

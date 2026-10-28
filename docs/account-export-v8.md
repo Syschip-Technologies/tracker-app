@@ -1,6 +1,7 @@
 # Account export v8
 
-The current canonical ZIP source contract is `all-my-days-export`, schema version **8**.
+This historical canonical ZIP contract is `all-my-days-export`, schema version **8**.
+The current source contract is [v9](account-export-v9.md).
 It retains [v7's package, content, counts and reminder semantics](account-export-v7.md)
 and adds the explicit `settings.reminders.account.photoPreviewsEnabled` boolean.
 Both generation paths use the same schema/mapper. No importer is provided.

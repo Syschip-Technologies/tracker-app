@@ -133,7 +133,8 @@ export const expectedSchema = {
       'display_content_type',
       'display_bytes',
       'display_width',
-      'display_height'
+      'display_height',
+      'original_normalization'
     ],
     createSql: `CREATE TABLE media (
       user_id TEXT NOT NULL,
@@ -161,6 +162,7 @@ export const expectedSchema = {
       display_bytes INTEGER,
       display_width INTEGER,
       display_height INTEGER,
+      original_normalization TEXT CHECK (original_normalization IS NULL OR original_normalization = 'mp4-faststart'),
       PRIMARY KEY (user_id, id)
     )`
   },

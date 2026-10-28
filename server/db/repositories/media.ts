@@ -3,7 +3,7 @@ import { createError } from 'h3';
 import { executeD1Batch, getDb } from '~~/server/db/client';
 import type { D1BatchStatement } from '~~/lib/database/d1Batch';
 import { dayMedia, days, media } from '~~/server/db/schema';
-import type { MediaKind } from '~~/lib/domain/media';
+import type { MediaKind, MediaOriginalNormalization } from '~~/lib/domain/media';
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media';
 import { recordStoredMediaItem, unlinkAndMarkOrphanMedia } from '~~/server/db/repositories/usage';
 
@@ -120,6 +120,8 @@ export type AttachDayMediaInput = {
   mediaId: string;
   mediaKind: MediaKind;
   originalFidelity?: 'source-preserved' | 'legacy-stored';
+  /** Set when the stored original is not the picked bytes (lib/domain/media MEDIA_ORIGINAL_NORMALIZATIONS). */
+  originalNormalization?: MediaOriginalNormalization | null;
   originalPathname: string;
   displayPathname?: string | null;
   thumbPathname: string;
@@ -151,8 +153,8 @@ export function buildMediaAllocationStatement(
       (user_id, id, media_kind, original_fidelity, original_pathname, display_pathname, thumb_pathname,
        original_content_type, display_content_type, thumb_content_type, original_bytes, display_bytes, thumb_bytes,
        original_width, original_height, display_width, display_height, thumb_width, thumb_height, duration_ms,
-      poster_time_ms, source, original_filename, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      poster_time_ms, source, original_filename, created_at, updated_at, original_normalization)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id, id) DO NOTHING`,
     params: [
       userId,
@@ -179,7 +181,8 @@ export function buildMediaAllocationStatement(
       input.source,
       input.originalFilename ?? null,
       now,
-      now
+      now,
+      input.mediaKind === 'video' ? input.originalNormalization ?? null : null
     ]
   };
 }

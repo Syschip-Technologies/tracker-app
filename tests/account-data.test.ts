@@ -227,6 +227,9 @@ test('account-data migrations match reset columns and install lifecycle invarian
     await client.executeMultiple(readFileSync(
       resolve(process.cwd(), 'server/db/migrations/0032_storage_producers.sql'), 'utf8'
     ));
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0060_media_original_normalization.sql'), 'utf8'
+    ));
     for (const name of ACCOUNT_TABLES) {
       const columns = await client.execute(`PRAGMA table_info(${name})`);
       assert.deepEqual(columns.rows.map(row => row.name), expectedSchema[name as keyof typeof expectedSchema].columns);
@@ -364,6 +367,20 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
           'image/jpeg','image/jpeg',3,3,'desktop','résumé.jpg',?,?)`, args: [now, now]
     });
     await client.execute({ sql: "INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES ('u1','2026-09-07','m1',0,?)", args: [now] });
+    // A video stored faststart is labelled container-normalized (export v9).
+    await client.execute({
+      sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+        VALUES ('o2','u1','users/u1/media/m2/original.mp4','m2','original',3,'stored',?,?),
+               ('p2','u1','users/u1/media/m2/thumb.jpg','m2','preview',3,'stored',?,?)`,
+      args: [now, now, now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO media(user_id,id,media_kind,original_fidelity,original_normalization,original_pathname,thumb_pathname,
+        original_content_type,thumb_content_type,original_bytes,thumb_bytes,duration_ms,source,created_at,updated_at)
+        VALUES ('u1','m2','video','source-preserved','mp4-faststart','users/u1/media/m2/original.mp4','users/u1/media/m2/thumb.jpg',
+          'video/mp4','image/jpeg',3,3,1000,'phone',?,?)`, args: [now, now]
+    });
+    await client.execute({ sql: "INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES ('u1','2026-09-07','m2',1,?)", args: [now] });
     await client.execute({
       sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
         VALUES ('draft-o','u1','users/u1/media/draft-only/original.jpg','draft-only','original',3,'stored',?,?),
@@ -446,7 +463,8 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(data.media[0]?.path, safeExportMediaPath('m1', 'image/jpeg'));
     assert.equal(data.media[0]?.path.endsWith('.jpg'), true);
     assert.equal(data.media[0]?.originalFidelity, 'source-preserved');
-    assert.deepEqual(data.media.map(item => item.id), ['m1']);
+    assert.equal(data.media[1]?.originalFidelity, 'container-normalized');
+    assert.deepEqual(data.media.map(item => item.id), ['m1', 'm2']);
     assert.equal(data.habits[0]?.configurations.length, 101);
     assert.equal(data.habits[0]?.entries.length, 101);
     assert.equal(data.habits[0]?.entries[0]?.valueCount, 0);
@@ -525,7 +543,7 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     const pinExpiry = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString();
     const renewedPinExpiry = new Date(Date.now() + 8 * 24 * 60 * 60_000).toISOString();
     await acquireExportPins(drizzleJob, pinExpiry);
-    assert.equal((await client.execute("SELECT count(*) AS n FROM account_export_media_pins")).rows[0]?.n, 1);
+    assert.equal((await client.execute("SELECT count(*) AS n FROM account_export_media_pins")).rows[0]?.n, 2, 'both exported media (m1, m2)');
     await renewExportPins('e1', 1, renewedPinExpiry);
     assert.equal((await client.execute(
       "SELECT expires_at FROM account_export_media_pins WHERE job_id='e1' AND generation=1"

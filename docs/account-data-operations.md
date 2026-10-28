@@ -1,6 +1,6 @@
 # Account data operations
 
-Purpose: enable, operate and recover account export and deletion. Owners: `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`, `accountDeletionSecurity.ts`, `accountStorageProducers.ts`, `accountArchiveStorage.ts`. Contracts: [account-export-v8.md](account-export-v8.md) (current; v5–v7 underneath), [account-data-ownership.md](account-data-ownership.md). Read before enabling either feature in an environment, migrating account-data tables, restoring D1, or handling a stuck job.
+Purpose: enable, operate and recover account export and deletion. Owners: `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`, `accountDeletionSecurity.ts`, `accountStorageProducers.ts`, `accountArchiveStorage.ts`. Contracts: [account-export-v9.md](account-export-v9.md) (current; v5–v8 underneath), [account-data-ownership.md](account-data-ownership.md). Read before enabling either feature in an environment, migrating account-data tables, restoring D1, or handling a stuck job.
 
 ## Enabling in an environment
 
