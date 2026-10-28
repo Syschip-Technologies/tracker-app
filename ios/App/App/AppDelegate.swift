@@ -1,3 +1,4 @@
+import AVKit
 import UIKit
 import Capacitor
 
@@ -9,6 +10,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
         return true
+    }
+
+    // The app is portrait-only (Info.plist), except the fullscreen video player WebKit presents (AVKit), which turns
+    // with the phone so landscape videos can fill the screen.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        var controller = window?.rootViewController
+        while let presented = controller?.presentedViewController { controller = presented }
+        guard let controller else { return .portrait }
+        let isVideoFullScreen = controller is AVPlayerViewController || String(describing: type(of: controller)).contains("FullScreen")
+        return isVideoFullScreen ? .allButUpsideDown : .portrait
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

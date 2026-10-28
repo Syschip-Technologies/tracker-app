@@ -13,8 +13,9 @@ export default defineEventHandler(async (event) => {
   return await privateMediaResponse(event, {
     pathname, contentType, knownBytes: row.displayBytes ?? row.originalBytes,
     mediaId: row.id, userId, attachment: false,
-    // Bytes are immutable per id, so repeat views and replays come from the device cache (videos by range, with
-    // an ETag the cache revalidates against). Downloads ([id].get.ts) and notification previews stay no-store.
+    // Bytes are immutable per id, so the device may cache them (with an ETag to revalidate). Images reuse that
+    // cache; WebKit does not reliably reuse cached video ranges, so the viewer keeps recent players mounted instead
+    // (AppPhotoSlideshowModal). Downloads ([id].get.ts) and notification previews stay no-store.
     cacheSeconds: mediaCacheSeconds(tokenExpires) || undefined
   });
 });
