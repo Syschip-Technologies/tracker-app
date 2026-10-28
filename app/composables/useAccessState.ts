@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import { isPurchasableAccess } from '~~/lib/domain/billing';
+import { isPurchasableAccess, TRIAL_DURATION_DAYS } from '~~/lib/domain/billing';
 
 /**
  * Invariants:
@@ -21,7 +21,9 @@ export function useAccessState() {
   const clock = useState<number>('access-clock', () => Date.now());
   const trialDaysLeft = computed(() => {
     if (!inTrial.value || !trialEndsAt.value) return null;
-    return Math.max(1, Math.ceil((Date.parse(trialEndsAt.value) - clock.value) / 86_400_000));
+    // Clamped: the clock can trail the trial's server start (it ticks each minute, and device clocks drift), which
+    // would otherwise round a fresh 7-day trial up to "8 days left".
+    return Math.min(TRIAL_DURATION_DAYS, Math.max(1, Math.ceil((Date.parse(trialEndsAt.value) - clock.value) / 86_400_000)));
   });
   const trialLabel = computed(() => trialDaysLeft.value === null ? null
     : trialDaysLeft.value === 1 ? 'Last day of your free trial' : `${trialDaysLeft.value} days left in your free trial`);

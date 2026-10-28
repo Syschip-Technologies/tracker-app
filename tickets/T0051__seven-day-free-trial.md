@@ -5,21 +5,21 @@ Created: 2026-10-27 23:40
 
 ## Status
 
-_As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra's two reviews are fixed and tested.
+_As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra's reviews are fixed and tested.
 
 **Owner UI decisions (2026-10-28):**
-- web shows the days-left reminder only as a header chip;
-- mobile shows it as a Today row;
-- both have a close button, and closing is sticky per account (`trialNoticeDismissed`);
-- trial-ended notices stay, without a close button (Today row, header chip, journal read-only notices);
-- these reuse the Today card surface and the example notice owners.
+- web: the days-left reminder only in the header, as one pill ("**Free trial** 7 days left", solid Get Pro, close X); it sits inline where the bar has room, otherwise in a row under the bar;
+- mobile: the same as a Today row;
+- closing is sticky per account (`trialNoticeDismissed`);
+- trial-ended notices stay, without a close button;
+- days left are capped at 7 (a lagging clock showed 8).
 
 **Evidence:**
-- billing 68/68, life-setup 83/83, the other affected suites and `gate --dev` pass;
-- signed-in screens were checked with a mocked trial/archive status on the owner's paid account, at web 1536 px (light and dark) and mobile 390 px; screenshots in `_ops/artifacts/t0051/`.
+- billing 68/68, life-setup 83/83, `gate --dev`;
+- signed-in screens checked with a mocked trial and archive status, web 320–1536 px, mobile 320–390 px (`_ops/artifacts/t0051/`).
 
 **Remaining:**
-- optional: an end-to-end run on a fresh test account (trial start, reminder email, archive) on preview;
+- optional: an end-to-end run on a fresh preview account;
 - Cashfree sandbox purchase (T0034).
 
 **Production:** apply 0058 and 0059 (each is safe with the old code), then release. Submit the iOS review note (T0046). Known limits and the conversion check: KIM K31.
