@@ -706,8 +706,10 @@ watch(activeViewerKey, () => {
   activeImageLoaded.value = false;
 }, { flush: 'sync' });
 
+// Keyed by the active item's identity, not only its index: a reordered or rolled-back list can put another video at
+// the same index, and that video must be retained (rendered) too.
 watch(
-  [modalOpen, activeIndex, activeItemKind],
+  [modalOpen, activeViewerKey, activeItemKind],
   () => {
     resetZoom(false);
     downloadBusy.value = false;
