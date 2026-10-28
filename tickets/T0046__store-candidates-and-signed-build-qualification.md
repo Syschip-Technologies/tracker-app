@@ -5,12 +5,12 @@ Created: 2026-10-14 18:45 · Split from [T0039](archive/T0039__ios-setup-and-mob
 
 ## Status
 
-_As of 2026-10-21._
-- **Outcome so far:** split from T0039. Stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds on iOS and Android pass the packaged checklist, and the stores are ready for the external beta.
-- **Needs first:** T0039 (done 2026-10-16: internal TestFlight, Mac build host), KIM K20/K21 (D-U-N-S: Apple organisation membership, Play account), T0035 A1–A4 (production environment and the production FCM secret), T0034's sandbox policy, T0040 (privacy URL, deletion URL).
-- **Scope notes:** includes T0036 and T0043 A12 device checks on signed builds; T0033 is not in v1. Store screenshots and text are T0044.
-- **Since:** production is brought up (T0035: Supabase, Google/Apple callbacks, FCM secret, Sentry); production native builds read `wrangler.jsonc`, so they are qualifiable once production serves the new release. Signed builds must include Capacitor ≥8.4.3 (critical advisory, T0047).
-- **TestFlight on preview (2026-10-21):** Apple sign-in, preference saves and photo upload work; no Sentry sessions after #71. Sign-out revokes the push token and media access (both 200, post-#73 build, 2026-10-22). Full-screen swipe between media did not advance; fixed, re-check on the next build.
+_As of 2026-10-28._
+- **Scope:** stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds pass the packaged checklist and the stores are ready for the external beta (includes T0036/T0043 A12 device checks).
+- **Needs first:** D-U-N-S (K20/K21: Apple organisation membership, Play account), T0034 sandbox policy and products, T0035 production release. Signed builds must include Capacitor ≥8.4.3.
+- **TestFlight on preview:** Apple sign-in, saves, photo upload and sign-out revocation work; Capacitor 8.4.3, image swipe and the Apple credential save pass (2026-10-28). Deletion → Apple revocation still needs a disposable Apple account.
+- **BLOCKED: iOS push on TestFlight (Human, Firebase console).** FCM rejects every iPhone send: `THIRD_PARTY_AUTH_ERROR` ("Invalid APNs credential"); Android receives. TestFlight uses production APNs, which Firebase (`all-my-days`) has no valid credential for. Unblock: upload the APNs auth key (.p8) under Cloud Messaging → Apple app `co.allmydays.app`, then resend a reminder. Rejections now log `[reminders] device_send_failed`.
+- **Media pass (2026-10-28, Astra consulted):** swipes move between videos, larger mobile video controls, Vidstack buffering state, thumb-first images, PNG viewing copies; needs an iPhone check. Preview's Supabase still signs with the legacy HS256 secret (~2 s per authenticated call); migrating to ES256 needs owner approval.
 - **Remaining:** everything below. Store submission only on explicit instruction (T0045).
 
 ## Acceptance criteria

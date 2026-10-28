@@ -4,10 +4,9 @@ import { mediaCacheSeconds, requireMediaReaderAccess } from '~~/server/utils/med
 import { privateMediaResponse } from '~~/server/utils/privateMediaResponse';
 
 export default defineEventHandler(async (event) => {
-  const { userId, tokenExpires } = await requireMediaReaderAccess(event);
   const id = getRouterParam(event, 'id');
   if (!id) throw createError({ statusCode: 400, statusMessage: 'Missing media id' });
-  const row = await getMediaRow(userId, id);
+  const { userId, tokenExpires, value: row } = await requireMediaReaderAccess(event, owner => getMediaRow(owner, id));
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Not found' });
   const pathname = row.displayPathname || row.originalPathname;
   const contentType = row.displayContentType || row.originalContentType;

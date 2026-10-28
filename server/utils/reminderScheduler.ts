@@ -886,6 +886,11 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
     return { device, sent };
   }));
 
+  // A device rejected while another accepts leaves no trace in the outbox (an invalid APNs credential drops every
+  // iPhone that way), so each rejection is logged.
+  for (const { device, sent } of sends) {
+    if (!sent.ok && !sent.disabled) console.warn('[reminders] device_send_failed', { platform: device.platform, kind: sent.kind, code: sent.code });
+  }
   // One device accepting is a delivered reminder: retrying would ring the others twice.
   const accepted = sends.find(({ sent }) => sent.ok);
   if (accepted) {
