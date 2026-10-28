@@ -28,7 +28,7 @@ function openOffer() {
 <template>
   <div
     v-if="detail"
-    class="flex min-h-10 max-w-full items-center gap-4 rounded-card bg-accented p-1 pl-3"
+    class="flex min-h-10 max-w-full items-center gap-4 rounded-card bg-accented px-3 py-1"
     role="status"
     data-testid="trial-chip"
   >
