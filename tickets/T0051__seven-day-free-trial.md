@@ -8,9 +8,8 @@ Created: 2026-10-27 23:40
 _As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra's reviews are fixed and tested.
 
 **Owner UI decisions (2026-10-28):**
-- web: the days-left reminder only in the header, as one pill ("**Free trial** 7 days left", solid Get Pro, close X); it sits inline where the bar has room, otherwise in a row under the bar;
-- mobile: the same as a Today row;
-- closing is sticky per account (`trialNoticeDismissed`);
+- web: the days-left reminder only in the header, as one persistent group ("**Free trial,** 7 days left", solid Get Pro, no close; neutral fill, web card corners); inline where the bar has room, otherwise in a row under the bar;
+- mobile: the same as a Today row with a close X; closing is sticky per account (`trialNoticeDismissed`, mobile only);
 - trial-ended notices stay, without a close button;
 - days left are capped at 7 (a lagging clock showed 8).
 
@@ -97,7 +96,7 @@ _As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 an
   - `app/components/billing/PaywallModal.vue`: trial-aware header ("N days left in your trial" / "Your trial has ended");
   - `PlanUsageCard.vue`: plan and trial status;
   - `LimitReachedModal.vue`: trial storage limit and archive copy;
-  - the days-left reminder: a web header chip and a mobile Today row, each with a close button that hides it for the account (owner, 2026-10-28); no new layout owners (follow `docs/DESIGN.md`);
+  - the days-left reminder: a persistent web header group and a mobile Today row with a close button that hides it for the account (owner, 2026-10-28); no new layout owners (follow `docs/DESIGN.md`);
   - a trial-ended archive state that explains what still works and leads to the offer;
   - `app/components/story/setup/LifeSetupFlow.vue` reveal: the "save up to N free" choice is removed, because everything is saved during the trial and Pro stays offered. `app/utils/storySetupQuota.ts` follows;
   - habit create flows (`AddHabitModal.vue`, `MobileHabitCreateFlow.vue`): no Free-limit copy;

@@ -3,8 +3,8 @@
   T0051 trial status on Today, on the Today card surface (web: a .home-dashboard-card row; mobile: an unlabelled
   MobileLedgerCard in the today context), so it never carries its own colour. Get Pro is the solid primary button
   (44px effective on mobile); the mobile close X sits in its own 44px box so the two targets never overlap.
-  Mobile shows the days-left reminder with a close button; closing hides every days-left reminder for the account
-  (useAccessState.trialNoticeVisible). Web shows no reminder here (the header chip carries it).
+  Mobile shows the days-left reminder with a close button; closing hides it for good on the account's mobile apps
+  (useAccessState.mobileTrialNoticeVisible). Web shows no reminder here (the persistent header pill carries it).
   Both show the trial-ended row, without a close button, because it explains why adding and editing are blocked.
   The page owns its spacing (the Today card gap). Hidden for paid Pro, while status is loading or unverified,
   and when quota enforcement is off (no trial is enforced then).
@@ -15,7 +15,7 @@ const access = useAccessState()
 const { status } = useBilling()
 const paywall = useBillingPaywall()
 const visible = computed(() => Boolean(status.value?.quotaEnforcementEnabled)
-  && (access.archived.value || (props.mobile && access.trialNoticeVisible.value)))
+  && (access.archived.value || (props.mobile && access.mobileTrialNoticeVisible.value)))
 const dismissible = computed(() => !access.archived.value)
 
 function openOffer() {

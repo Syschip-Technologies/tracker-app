@@ -6,8 +6,10 @@ import { isPurchasableAccess, TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
  * T0051 access as the UI shows it: paid Pro, the 7-day free trial (with days left) or the archive.
  * `archived` is true only while quota enforcement is on and the server confirmed it, never during a
  * verification outage, so a failed status check never locks someone out. The server enforces writes.
- * `trialNoticeVisible`: the trial's "days left" reminder (web header chip, mobile Today row) until the account
- * closes it; the trial-ended notices stay, because they explain why adding and editing are blocked.
+ * `trialNoticeVisible`: the trial's "days left" reminder, persistent on web (header pill, no close).
+ * `mobileTrialNoticeVisible`: the mobile Today row, which can be closed for good (`trialNoticeDismissed`, per
+ * account) and stays hidden until preferences load. Trial-ended notices never close, on either platform, because
+ * they explain why adding and editing are blocked.
  */
 export function useAccessState() {
   const { status } = useBilling();
@@ -35,10 +37,11 @@ export function useAccessState() {
     if (value.isPro) return 'Pro';
     return inTrial.value ? 'Free trial' : 'Trial ended';
   });
-  const trialNoticeVisible = computed(() => Boolean(status.value?.quotaEnforcementEnabled) && trialLabel.value !== null
+  const trialNoticeVisible = computed(() => Boolean(status.value?.quotaEnforcementEnabled) && trialLabel.value !== null);
+  const mobileTrialNoticeVisible = computed(() => trialNoticeVisible.value
     && preferences.hydrated.value && !preferences.trialNoticeDismissed.value);
   return {
     inTrial, archived, canWrite, canBuy, trialEndsAt, trialDaysLeft, trialLabel, planLabel,
-    trialNoticeVisible, dismissTrialNotice: preferences.dismissTrialNotice
+    trialNoticeVisible, mobileTrialNoticeVisible, dismissTrialNotice: preferences.dismissTrialNotice
   };
 }
