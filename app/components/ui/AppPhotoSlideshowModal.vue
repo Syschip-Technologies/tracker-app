@@ -137,10 +137,11 @@ const viewerChromeVisibilityClass = computed(() => (
     : 'pointer-events-none opacity-0 -translate-y-1'
 ));
 
-// Mobile chrome matches the video controls: 44px targets, 24px icons.
-const viewerChromeButtonClass = computed(() => props.mobile ? 'h-11 w-11 text-white' : 'h-9 w-9');
-const viewerChromeButtonIconClass = computed(() => props.mobile ? 'size-6 shrink-0' : 'size-4 shrink-0');
-const viewerChromeLabelClass = 'flex items-center justify-center text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]';
+// Top chrome shares the video controls' colour (--viewer-chrome-fg). On mobile the count and the icons meet at one
+// visual size (14px count, 20px icons) on 44px targets; the video's own control row keeps its larger icons.
+const viewerChromeButtonClass = computed(() => props.mobile ? 'h-11 w-11' : 'h-9 w-9');
+const viewerChromeButtonIconClass = computed(() => props.mobile ? 'size-5 shrink-0' : 'size-4 shrink-0');
+const viewerChromeLabelClass = computed(() => props.mobile ? 'h-11 text-sm' : 'h-10 text-xs');
 const viewerChromeIconButtonClass = 'flex items-center justify-center rounded-[4px] bg-transparent text-zinc-400 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)]/60 active:bg-[color:var(--ui-primary)] focus:outline-none';
 
 function closeSlideshow() {
@@ -762,7 +763,7 @@ onBeforeUnmount(() => {
         >
           <div class="pointer-events-auto flex items-center gap-2">
             <div
-              class="h-10 px-3 text-xs font-semibold"
+              class="flex items-center justify-center px-3 font-semibold tabular-nums text-[color:var(--viewer-chrome-fg)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]"
               :class="viewerChromeLabelClass"
             >
               {{ activeIndex + 1 }} / {{ itemCount }}
@@ -775,7 +776,7 @@ onBeforeUnmount(() => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="justify-center rounded-full text-zinc-300 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              class="justify-center rounded-full text-[color:var(--viewer-chrome-fg)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
               :class="viewerChromeButtonClass"
               :loading="downloadBusy"
               :disabled="downloadBusy"
@@ -788,7 +789,7 @@ onBeforeUnmount(() => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="justify-center rounded-full text-zinc-300 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              class="justify-center rounded-full text-[color:var(--viewer-chrome-fg)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
               :class="viewerChromeButtonClass"
               :ui="{ base: 'items-center justify-center', leadingIcon: viewerChromeButtonIconClass }"
               aria-label="Close viewer"
@@ -899,6 +900,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .app-photo-slideshow-shell {
   --slideshow-safe-y: max(12px, calc(var(--native-safe-area-top) + 8px));
+  /* One foreground for the count, the top buttons and the video controls. */
+  --viewer-chrome-fg: rgb(255 255 255 / 0.85);
 }
 
 @media (min-width: 40rem) {
