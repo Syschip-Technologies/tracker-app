@@ -1,9 +1,9 @@
 <!--
   Invariants:
   The media viewer's video surface (AppPhotoSlideshowModal only). Vidstack core: desktop uses the Plyr layout; mobile
-  a two-row bar on Vidstack primitives (full-width scrub row, then 44px play, time, mute and fullscreen) where a tap on
-  the video toggles the controls and the time slider never scrubs on a swipe, because the viewer owns horizontal
-  swipes for moving between items.
+  a two-row bar on Vidstack primitives (full-width scrub row, then 44px play, time and mute; no fullscreen, as the
+  viewer already fills the screen) in the viewer's --viewer-chrome-fg, where a tap on the video toggles the controls
+  and the time slider never scrubs on a swipe, because the viewer owns horizontal swipes for moving between items.
   Loading and rebuffering follow Vidstack's normalised state (data-buffering: not yet playable, or waiting while
   playing): a delayed spinner that never hides the poster or frame. A media error offers Retry.
   playback-enabled gates playback (an inactive retained player stays muted and paused); autoplay only decides whether
@@ -275,10 +275,6 @@ watch(
               <UIcon name="i-lucide-volume-2" class="app-video-icon app-video-icon-sound" />
               <UIcon name="i-lucide-volume-x" class="app-video-icon app-video-icon-muted" />
             </media-mute-button>
-            <media-fullscreen-button class="app-video-button" aria-label="Full screen">
-              <UIcon name="i-lucide-maximize" class="app-video-icon app-video-icon-enter" />
-              <UIcon name="i-lucide-minimize" class="app-video-icon app-video-icon-exit" />
-            </media-fullscreen-button>
           </media-controls-group>
         </media-controls>
       </template>
@@ -411,7 +407,7 @@ watch(
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  color: white;
+  color: var(--viewer-chrome-fg);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -427,10 +423,7 @@ watch(
 media-play-button[data-paused] .app-video-icon-pause,
 media-play-button:not([data-paused]) .app-video-icon-play,
 media-mute-button[data-muted] .app-video-icon-sound,
-media-mute-button:not([data-muted]) .app-video-icon-muted,
-media-fullscreen-button[data-active] .app-video-icon-enter,
-media-fullscreen-button:not([data-active]) .app-video-icon-exit,
-media-fullscreen-button:not([data-supported]) {
+media-mute-button:not([data-muted]) .app-video-icon-muted {
   display: none;
 }
 
@@ -438,7 +431,7 @@ media-fullscreen-button:not([data-supported]) {
   padding: 0 6px;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--viewer-chrome-fg);
   white-space: nowrap;
 }
 
