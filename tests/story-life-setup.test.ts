@@ -1681,10 +1681,11 @@ test('first-run and next-step markers are sticky and Story items are detected pe
     assert.equal(await hasStoryItems('user-1'), true);
 
     assert.equal((await fetchUserPreferences('user-1')).prefs.lifeSetupFirstRunOffered, false);
-    await upsertUserPreferences('user-1', { lifeSetupFirstRunOffered: true, lifeSetupNextStepShown: true });
-    const undone = await upsertUserPreferences('user-1', { lifeSetupFirstRunOffered: false, lifeSetupNextStepShown: false });
+    await upsertUserPreferences('user-1', { lifeSetupFirstRunOffered: true, lifeSetupNextStepShown: true, trialNoticeDismissed: true });
+    const undone = await upsertUserPreferences('user-1', { lifeSetupFirstRunOffered: false, lifeSetupNextStepShown: false, trialNoticeDismissed: false });
     assert.equal(undone.prefs.lifeSetupFirstRunOffered, true);
     assert.equal(undone.prefs.lifeSetupNextStepShown, true);
+    assert.equal(undone.prefs.trialNoticeDismissed, true);
   } finally {
     db.close();
   }

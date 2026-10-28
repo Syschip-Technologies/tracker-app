@@ -292,9 +292,10 @@ const journalControlsStyle = computed(() => ({
 const trialAccess = useAccessState();
 const trialPaywall = useBillingPaywall();
 const trialChipLabel = computed(() => {
-  if (trialAccess.archived.value) return 'Trial ended · Get Pro';
+  if (trialAccess.archived.value) return 'Free trial ended';
+  if (!trialAccess.trialNoticeVisible.value) return null;
   const days = trialAccess.trialDaysLeft.value;
-  return days === null ? null : `${days} ${days === 1 ? 'day' : 'days'} left · Get Pro`;
+  return days === null ? null : `Free trial · ${days === 1 ? 'last day' : `${days} days left`}`;
 });
 function openTrialOffer() {
   if (trialAccess.archived.value) trialPaywall.showArchivedOffer();
@@ -416,19 +417,30 @@ function openTrialOffer() {
       </div>
 
       <div class="col-start-3 flex items-center justify-self-end gap-2">
-        <!-- T0051: the trial countdown (or trial ended) on every web app page; opens Pro details. -->
-        <UButton
+        <!-- T0051: the only web trial reminder (until closed) or trial ended (always); Get Pro opens Pro details. -->
+        <div
           v-if="trialChipLabel"
-          color="primary"
-          variant="soft"
-          size="xs"
-          class="rounded-full"
-          icon="i-lucide-hourglass"
+          class="flex items-center gap-1.5 rounded-full bg-muted/60 py-0.5 pl-3 pr-0.5"
+          role="status"
           data-testid="trial-chip"
-          @click="openTrialOffer"
         >
-          {{ trialChipLabel }}
-        </UButton>
+          <UIcon :name="trialAccess.archived.value ? 'i-lucide-archive' : 'i-lucide-hourglass'" class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span class="whitespace-nowrap text-xs font-medium text-muted">{{ trialChipLabel }}</span>
+          <UButton size="xs" color="primary" variant="solid" class="rounded-full px-2.5" @click="openTrialOffer">
+            Get Pro
+          </UButton>
+          <UButton
+            v-if="!trialAccess.archived.value"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            square
+            icon="i-lucide-x"
+            class="rounded-full"
+            aria-label="Close free trial reminder"
+            @click="trialAccess.dismissTrialNotice"
+          />
+        </div>
         <UButton
           v-if="currentView === 'story'"
           variant="ghost"

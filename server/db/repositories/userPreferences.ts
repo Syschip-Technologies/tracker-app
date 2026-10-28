@@ -154,12 +154,13 @@ export async function upsertUserPreferences(
     if (!hasPatch) return { prefs: existingPrefs, updatedAt: row?.updatedAt ?? null };
 
     const mergedCandidate = userPreferencesSchema.parse({ ...existingPrefs, ...parsedPatch });
-    // Life Setup markers and example dismissals are irreversible per account (example keys merge individually).
+    // Life Setup markers, the trial notice and example dismissals are irreversible per account (example keys merge individually).
     const merged = userPreferencesSchema.parse({
       ...mergedCandidate,
       lifeSetupDismissed: existingPrefs.lifeSetupDismissed || mergedCandidate.lifeSetupDismissed,
       lifeSetupFirstRunOffered: existingPrefs.lifeSetupFirstRunOffered || mergedCandidate.lifeSetupFirstRunOffered,
       lifeSetupNextStepShown: existingPrefs.lifeSetupNextStepShown || mergedCandidate.lifeSetupNextStepShown,
+      trialNoticeDismissed: existingPrefs.trialNoticeDismissed || mergedCandidate.trialNoticeDismissed,
       examplesDismissed: Object.fromEntries(
         Object.keys(existingPrefs.examplesDismissed).map((key) => [
           key,

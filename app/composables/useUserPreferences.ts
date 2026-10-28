@@ -1379,6 +1379,12 @@ const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFo
     state.value = { ...state.value, lifeSetupDismissed: true };
   };
 
+  const dismissTrialNotice = () => {
+    if (state.value.trialNoticeDismissed) return;
+    state.value = { ...state.value, trialNoticeDismissed: true };
+    void persistNow({ trialNoticeDismissed: true });
+  };
+
   // One-time T0049 markers: set only when the step or card is actually shown; the server keeps them sticky.
   const markLifeSetupShown = async (key: 'lifeSetupFirstRunOffered' | 'lifeSetupNextStepShown') => {
     if (state.value[key]) return true;
@@ -1469,6 +1475,7 @@ const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFo
     lifeSetupDismissed: computed(() => state.value.lifeSetupDismissed),
     lifeSetupFirstRunOffered: computed(() => state.value.lifeSetupFirstRunOffered),
     lifeSetupNextStepShown: computed(() => state.value.lifeSetupNextStepShown),
+    trialNoticeDismissed: computed(() => state.value.trialNoticeDismissed),
     examplesFirstLoadedDate: computed(() => state.value.examplesFirstLoadedDate ?? todayDateKey),
     // neutralColor removed
     hydrated: computed(() => isHydrated.value),
@@ -1482,6 +1489,7 @@ const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFo
     refresh: loadFromServer,
     persistNow,
     dismissLifeSetup,
+    dismissTrialNotice,
     markLifeSetupShown,
     setDisplayName,
     setMode,

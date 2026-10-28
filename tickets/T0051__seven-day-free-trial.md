@@ -5,25 +5,24 @@ Created: 2026-10-27 23:40
 
 ## Status
 
-_As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra reviewed it twice; all of its P1/P2 findings are fixed and tested:
-- clearing a journal day is allowed in the archive;
-- one access decision (a former subscriber is re-verified; a pending or failed check gives `billing_unavailable`);
-- tag/status/category additions and edits are guarded;
-- reminders are re-checked at delivery;
-- editors are read-only in the archive;
-- countdown clock and a web header chip.
+_As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra's two reviews are fixed and tested.
 
-**Evidence:** billing 68/68, account-data, life-setup, notification-retention, web-billing, email, media-upload, security-privacy; `gate --dev` clean; public pages in `_ops/artifacts/t0051/`.
+**Owner UI decisions (2026-10-28):**
+- web shows the days-left reminder only as a header chip;
+- mobile shows it as a Today row;
+- both have a close button, and closing is sticky per account (`trialNoticeDismissed`);
+- trial-ended notices stay, without a close button (Today row, header chip, journal read-only notices);
+- these reuse the Today card surface and the example notice owners.
 
-**BLOCKED (Human):** the signed-in visual loop. Unblock: `./agent pw-login root`.
+**Evidence:**
+- billing 68/68, life-setup 83/83, the other affected suites and `gate --dev` pass;
+- signed-in screens were checked with a mocked trial/archive status on the owner's paid account, at web 1536 px (light and dark) and mobile 390 px; screenshots in `_ops/artifacts/t0051/`.
 
-**Production:** apply 0058 and 0059, then release. Each is safe with the old code (no trial row counts as trial). Submit the iOS review note (T0046).
+**Remaining:**
+- optional: an end-to-end run on a fresh test account (trial start, reminder email, archive) on preview;
+- Cashfree sandbox purchase (T0034).
 
-**Known limits:**
-- text typed in the minute after expiry can be lost on a refused save;
-- Life Setup's 7-day draft expiry stays;
-- `account_trial_reminder_sent` means queued;
-- the mobile trial row is on Today only.
+**Production:** apply 0058 and 0059 (each is safe with the old code), then release. Submit the iOS review note (T0046). Known limits and the conversion check: KIM K31.
 
 ## User Summary
 
@@ -98,7 +97,7 @@ _As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 an
   - `app/components/billing/PaywallModal.vue`: trial-aware header ("N days left in your trial" / "Your trial has ended");
   - `PlanUsageCard.vue`: plan and trial status;
   - `LimitReachedModal.vue`: trial storage limit and archive copy;
-  - a small persistent trial banner or chip on web and mobile, without new layout owners (follow `docs/DESIGN.md`);
+  - the days-left reminder: a web header chip and a mobile Today row, each with a close button that hides it for the account (owner, 2026-10-28); no new layout owners (follow `docs/DESIGN.md`);
   - a trial-ended archive state that explains what still works and leads to the offer;
   - `app/components/story/setup/LifeSetupFlow.vue` reveal: the "save up to N free" choice is removed, because everything is saved during the trial and Pro stays offered. `app/utils/storySetupQuota.ts` follows;
   - habit create flows (`AddHabitModal.vue`, `MobileHabitCreateFlow.vue`): no Free-limit copy;
@@ -129,7 +128,7 @@ _As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 an
 | A2, A4 | Real-SQL tests with the billing fixture: trial limits incl. 2 GB; archive rejects each listed write (journal upsert, habit log, Story create and edit, media reservation, Life Setup commit, reminder enable) and allows deletes and export | Passed: 'the archive blocks every content write…', 'the archive still deletes…' (journal clear, definitions, former subscriber → 503) |
 | A2 (purchase) | Unit tests of `useBilling` purchase gating for `trial` and `archived`; Cashfree sandbox purchase during the trial where available (T0034) | Partly: `isPurchasableAccess` asserted in billing tests; client purchase-gate tests updated; sandbox purchase not run (T0034) |
 | A6 | Test: the reminder is idempotent and skipped after purchase | Passed: 'trial notices remind once…' plus the delivery re-check in 'the archive still deletes…' |
-| A7 | Visual Playwright loop, web 1536 px (light and dark) and mobile 390 px: pricing, landing hero, trial banner, paywall in trial and archived, plan card, the Life Setup reveal, the archive state; screenshots in `_ops/artifacts/t0051/` | Partly: public pricing (web/mobile), landing and Terms captured; signed-in surfaces BLOCKED on a browser login |
+| A7 | Visual Playwright loop, web 1536 px (light and dark) and mobile 390 px: pricing, landing hero, trial banner, paywall in trial and archived, plan card, the Life Setup reveal, the archive state; screenshots in `_ops/artifacts/t0051/` | Passed (2026-10-28, mocked trial/archive status on a signed-in account): web Today and header chip in trial and archive, Pro screen in trial (storage reads "546 MB / 2 GB"), web and mobile journal read-only notices, mobile Today row, dismissed state hides the reminders; public pricing, landing and Terms earlier. Life Setup reveal not re-shot |
 | A8 | Inspect the analytics schema and the call sites | Passed by inspection: `lib/domain/analytics.ts` events/props; `accountTrials.ts`, `trialNotices.ts`, `billing.ts` `trialFacts` |
 
 ### Development plan
