@@ -1,9 +1,10 @@
 <!--
   Invariants:
-  T0051 web trial reminder, the only web days-left reminder, as one group (the journal composer's control-pill
-  precedent): icon, "Free trial" (strong) with the days left (muted), solid primary Get Pro (opens Pro details) and,
-  during the trial only, a close X (closing is sticky per account via useAccessState). Trial ended: label and Get
-  Pro, no close, because it explains why adding and editing are blocked.
+  T0051 web trial reminder, the only web days-left reminder, as one borderless pill on the neutral bg-accented fill
+  (the neutral token that stays distinct from the header in light and dark): "Free trial," (strong) with the days
+  left (muted), solid primary Get Pro (opens Pro details) and, during the trial only, a close X (closing is sticky
+  per account via useAccessState). Trial ended: archive icon, "Free trial ended" and Get Pro, no close, because it
+  explains why adding and editing are blocked.
   AppHeader places it inline where the bar has room and as a full-width row under the bar otherwise (`row`), so it
   never collides with the centred Journal controls; the label wraps rather than truncates.
 -->
@@ -27,13 +28,13 @@ function openOffer() {
 <template>
   <div
     v-if="detail"
-    class="flex min-h-10 max-w-full items-center gap-2 rounded-full border border-default/70 bg-default/90 p-1 pl-3"
+    class="flex min-h-10 max-w-full items-center gap-2 rounded-full bg-accented p-1 pl-3.5"
     role="status"
     data-testid="trial-chip"
   >
-    <UIcon :name="access.archived.value ? 'i-lucide-archive' : 'i-lucide-hourglass'" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+    <UIcon v-if="access.archived.value" name="i-lucide-archive" class="size-4 shrink-0 text-primary" aria-hidden="true" />
     <p class="min-w-0 text-sm leading-snug" :class="props.row ? 'flex-1' : ''">
-      <span class="font-semibold text-highlighted">Free trial</span>
+      <span class="font-semibold text-highlighted">{{ access.archived.value ? 'Free trial' : 'Free trial,' }}</span>
       <span class="text-muted">{{ access.archived.value ? ' ended' : ` ${detail}` }}</span>
     </p>
     <UButton size="sm" color="primary" variant="solid" class="shrink-0 rounded-full px-3" @click="openOffer">
