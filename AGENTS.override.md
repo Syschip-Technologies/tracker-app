@@ -58,7 +58,13 @@ Also consult unprompted when an independent view would likely change the outcome
 * a problem that has survived two genuine fix attempts, or a root cause you cannot pin down with evidence;
 * low confidence in a plan whose failure would surface late or expensively.
 
-Not for routine work, questions the code, docs or user already settle, or in place of the user's approval. At most once per task unless asked; continue work that doesn't depend on the answer, and say in your summary that you consulted and what changed.
+Not for routine work, questions the code, docs or user already settle, or in place of the user's approval. At most once per task unless asked (completion reviews are separate); continue work that doesn't depend on the answer, and say in your summary that you consulted and what changed.
+
+## Completion review
+
+* A Stop hook has an advisor review large or risky committed passes in the background and wakes the session with the findings; it can't be skipped. For small but tricky work, run `./agent review now --note "<what was asked and changed>"` in the background.
+* When one lands, finish the current request first. Verify each finding against the code (the reviewed head may be behind HEAD), fix what holds with its focused check, and commit the fixes separately. Optional: one consolidated `./agent consult reply <session> -` for disputed or unclear findings, one to check consequential fixes. Destructive or provider changes, product decisions and large new scope stay with the user.
+* Close with `./agent review close <id> <fix-sha>...` and report each finding as fixed, already resolved, rejected (with evidence) or deferred (with reason).
 
 ## Backend reliability
 
