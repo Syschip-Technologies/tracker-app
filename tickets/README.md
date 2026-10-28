@@ -10,6 +10,7 @@ Each change is driven by one ticket file (`tickets/T0001__slug.md`); it is the w
 - **Blocked work:** record `BLOCKED:` in Status with the affected criteria, owner and unblock condition, and keep working on independent authorized criteria.
 - **Size:** about 1,000 words of worker instructions is a review trigger, not a limit. Split by independently reviewable outcome, different owners or readiness, or separate rollback boundaries; not by criterion count or shared files alone. A phased ticket names its current phase, and each phase must be landable on its own.
 - Completed tickets move to `archive/` (history only; numbering still counts them).
+- The human owns the order of pending tickets in [HUMAN_TICKET_PLAN.md](HUMAN_TICKET_PLAN.md). Agents read it, but change it only when asked.
 
 ## Keep in mind (KIM)
 
