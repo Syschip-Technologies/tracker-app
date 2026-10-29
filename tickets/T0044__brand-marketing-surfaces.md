@@ -5,9 +5,11 @@ Created: 2026-10-14 12:40
 
 ## Status
 
-_As of 2026-10-29._
-- **A1 in progress** on `agent/T0023` (redesigned landing page, synced with `dev`): dark only, hero headline is the tagline. **Conversion strategy settled 2026-10-29** (owner + Astra; `docs/landing-strategy.md`): trial-led CTAs, three demo moments, compressed scattered-tools section, AI disclosed in the onboarding demo, demo account and capture pipeline, consent-free request counts. Next: agent prep pack for **Checkpoint 1** (copy, storyboard, fixture, photos). A2–A5 not started.
-- **Done 2026-10-29:** page restructured with the final copy and capture placeholders; no overflow at 360/390/768/1440. Built: `scripts/demo-seed.mjs` + fixture (dry run passes), 23 of 25 licensed photos (running photos missing), `scripts/landing-capture.mjs`. **Owner:** create the two demo accounts; land root `dev` (T0051, playbook), then w2 syncs (the page uses a local 7-day constant until then).
+_As of 2026-10-30._
+- **A1 in progress** on `agent/T0023`. The redesigned landing page is on `dev` (PR #84, preview). Strategy: `docs/landing-strategy.md` (trial-led, three demo moments, consent-free counts, one-plan pricing).
+- **Done since (local, not yet landed):** one public-site shell (shared nav, compact footer, tokens in `main.css`) for landing, pricing and legal; pricing rebuilt (one plan plus trial path, visitor's checkout currency); Privacy Policy absorbs Your choices and Service providers (old paths 301 with anchors kept); Terms restyled.
+- **On sync with T0051:** pricing swaps its local trial constants for `TRIAL_DURATION_DAYS`/`PLAN_LIMITS.trial`; Terms `#plans` takes T0051's trial wording into the new markup.
+- **Owner:** create the two demo accounts; land root `dev` (T0051, playbook). Decide whether auth pages follow the dark public site.
 - **Brand inputs:** mark F4, Varela Round wordmark, tagline; assets in `design/brand/`.
 - **Timing:** stage 5 of T0045. Screenshots come from the current iOS TestFlight build (owner, 2026-10-29); recapture only screens the beta changes.
 - **Depends on:** store accounts (T0046; Play waits on D-U-N-S, K21); Cashfree dashboard access (human).

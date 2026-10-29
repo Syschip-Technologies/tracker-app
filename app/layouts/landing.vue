@@ -1,86 +1,194 @@
 <script setup lang="ts">
+import { LEGAL_COMPANY } from '~/utils/legal'
 import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
-// Use global color mode so theme toggles behave consistently
-const colorMode = useColorMode()
-const isDark = computed(() => colorMode.value === 'dark')
-const currentYear = useState<number>('landing.current-year', () => new Date().getFullYear())
+
+// Public site shell (landing, pricing, legal): shared nav and compact footer. Pages set colorMode 'dark'.
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime())
-const toggleTheme = () => {
-  colorMode.preference = isDark.value ? 'light' : 'dark'
+const currentYear = useState<number>('landing.current-year', () => new Date().getFullYear())
+const isScrolled = ref(false)
+// Seeds the visitor's checkout currency during server render, so /pricing shows it even after client navigation.
+useVisitorCurrency()
+
+const navLinks = [
+  { label: 'Timeline', to: '/#timeline' },
+  { label: 'How it starts', to: '/#start' },
+  { label: 'Privacy', to: '/#privacy' },
+  { label: 'Pricing', to: '/pricing' }
+]
+
+const handleScroll = () => {
+  isScrolled.value = window.scrollY > 12
 }
-const footerLinks = {
-  product: [
-    { label: 'App', to: '/app' },
-    { label: 'Pricing', to: '/pricing' }
-  ],
-  legal: LEGAL_DOCUMENTS
-}
+
+onMounted(() => {
+  handleScroll()
+  window.addEventListener('scroll', handleScroll, { passive: true })
+})
+
+onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
 </script>
 
 <template>
-  <div class="landing-layout min-h-screen bg-default text-default flex flex-col">
-    <!-- Top Nav -->
-    <header v-if="!isNativeRuntime" class="border-b border-default/60 bg-default/80 backdrop-blur sticky top-0 z-10">
-      <div class="mx-auto w-full max-w-screen-xl py-3 px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-3 items-center font-display w-full">
-          <!-- Left: Logo -->
-          <div class="flex items-center gap-3">
-            <Logo cut="small" class="h-7" />
-            <span class="font-medium text-xl sm:text-2xl" style="font-family: var(--font-display)">All My Days</span>
-          </div>
-          <!-- Center: (removed App/Pricing nav) -->
-          <div/>
-          <!-- Right: Auth -->
-          <div class="flex items-center justify-end gap-2 text-base">
-            <UButton to="/login" color="primary" variant="soft" size="md" class="font-display">Log in</UButton>
-            <UButton to="/login?tab=signup" color="primary" variant="solid" size="md" class="font-display">Sign up</UButton>
-            <UButton
-              :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
-              variant="ghost"
-              color="neutral"
-              size="sm"
-              square
-              @click="toggleTheme"
-            >
-              <UIcon :name="isDark ? 'i-lucide-moon' : 'i-lucide-sun'" class="h-4 w-4" />
-            </UButton>
-          </div>
-        </div>
+  <div class="marketing">
+    <nav v-if="!isNativeRuntime" class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
+      <NuxtLink to="/" class="brand" aria-label="All My Days home">
+        <Logo class="brand-mark" />
+        <BrandWordmark class="brand-word" />
+      </NuxtLink>
+      <div class="nav-links">
+        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
       </div>
-    </header>
-
-    <!-- Page -->
-    <main class="flex-1">
-      <slot />
-    </main>
-
-    <!-- Footer -->
-    <footer v-if="!isNativeRuntime" class="mt-8 border-t border-default/60 bg-default/60">
-      <div class="mx-auto w-full max-w-screen-xl py-8 px-4 sm:px-6 lg:px-8 grid gap-6 sm:grid-cols-2">
-        <div>
-          <div class="flex items-center gap-2.5">
-            <Logo cut="small" class="h-5" />
-            <span class="font-display font-semibold" style="font-family: var(--font-display)">All My Days</span>
-          </div>
-          <p class="text-sm text-muted mt-2">A fast, joyful home for moods, habits, memories, and notes.</p>
-        </div>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Product</p>
-            <div class="flex flex-col gap-1">
-              <NuxtLink v-for="l in footerLinks.product" :key="l.to" :to="l.to" class="text-sm hover:underline">{{ l.label }}</NuxtLink>
-            </div>
-          </div>
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Legal</p>
-            <div class="flex flex-col gap-1">
-              <NuxtLink v-for="l in footerLinks.legal" :key="l.id" :to="l.to" class="text-sm hover:underline">{{ l.label }}</NuxtLink>
-            </div>
-          </div>
-        </div>
+      <div class="nav-actions">
+        <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
+        <NuxtLink to="/login?tab=signup" class="btn-solid btn-small">Start free trial</NuxtLink>
       </div>
-      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} All My Days. All rights reserved.</div>
+    </nav>
+
+    <slot />
+
+    <footer v-if="!isNativeRuntime" class="footer tone-b">
+      <div class="wrap footer-inner">
+        <NuxtLink to="/" class="brand" aria-label="All My Days home">
+          <Logo class="brand-mark" />
+          <BrandWordmark class="brand-word" />
+        </NuxtLink>
+        <nav class="footer-nav" aria-label="Footer">
+          <NuxtLink to="/pricing">Pricing</NuxtLink>
+          <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
+          <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
+        </nav>
+        <p class="footer-copy">© {{ currentYear }} All My Days · Private by default.</p>
+      </div>
     </footer>
   </div>
-  
 </template>
+
+<style scoped>
+/* Invariants: the nav and footer of every public page; tokens and shared primitives live in main.css (.marketing). */
+/* Brand */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--lp-t1);
+}
+
+.brand-mark {
+  height: 30px;
+}
+
+.brand-word {
+  height: 18px;
+}
+
+/* Navigation */
+.nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 400;
+  display: flex;
+  height: 74px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0 calc(var(--lp-gutter) / 2);
+  border-bottom: 1px solid transparent;
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.nav.scrolled {
+  border-bottom-color: var(--lp-line);
+  background: rgba(10, 10, 12, 0.78);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.nav-links {
+  display: flex;
+  gap: 30px;
+  font-family: var(--lp-display);
+  font-size: 14px;
+  color: var(--lp-t2);
+}
+
+.nav-links a:hover,
+.nav-signin:hover,
+.footer-nav a:hover {
+  color: var(--lp-t1);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.nav-signin {
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: 14px;
+}
+
+/* Footer: one compact line, two when narrow. */
+.footer {
+  padding: 26px var(--lp-gutter);
+  border-top: 1px solid var(--lp-line);
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+
+.footer .brand-mark {
+  height: 22px;
+}
+
+.footer .brand-word {
+  height: 13px;
+}
+
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin-left: auto;
+  color: var(--lp-t2);
+  font-size: 14px;
+}
+
+.footer-copy {
+  color: var(--lp-t3);
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .nav-links {
+    display: none;
+  }
+
+  .footer-nav {
+    margin-left: 0;
+  }
+
+  .footer-copy {
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .nav {
+    height: 67px;
+  }
+
+  .nav-actions {
+    gap: 12px;
+  }
+
+  .nav .brand-word {
+    display: none;
+  }
+}
+</style>
