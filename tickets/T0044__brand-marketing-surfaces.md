@@ -5,18 +5,13 @@ Created: 2026-10-14 12:40
 
 ## Status
 
-_As of 2026-10-14._
-- **Not started.** It applies the brand approved in [T0043](archive/T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
-- **Brand inputs:**
-  - mark F4;
-  - Varela Round 400 wordmark (outlined);
-  - tagline "Keep your days. See your story.";
-  - assets in `design/brand/final/` and `design/brand/export/`.
-- **Timing (owner, 2026-10-14):** stage 5 of T0045, after the production beta; the landing page will use real screenshots of the post-beta app. Social work moved to T0048 (not in v1).
-- **Depends on other work:**
-  - Store listings need the store accounts and listing setup (T0046; Play waits on the D-U-N-S number, KIM K21).
-  - Checkout branding needs Cashfree dashboard access (human).
-- **Decisions needed:** final landing hero and description copy (draft in A1, owner approves). Store screenshot set and framing (A3).
+_As of 2026-10-29._
+- **A1 in progress** on `agent/T0023` (redesigned landing page, synced with `dev`): dark only, hero headline is the tagline. **Conversion strategy settled 2026-10-29** (owner + Astra; `docs/landing-strategy.md`): trial-led CTAs, three demo moments, compressed scattered-tools section, AI disclosed in the onboarding demo, demo account and capture pipeline, consent-free request counts. Next: agent prep pack for **Checkpoint 1** (copy, storyboard, fixture, photos). A2–A5 not started.
+- **Done 2026-10-29:** page restructured with the final copy and capture placeholders; no overflow at 360/390/768/1440. Built: `scripts/demo-seed.mjs` + fixture (dry run passes), 23 of 25 licensed photos (running photos missing), `scripts/landing-capture.mjs`. **Owner:** create the two demo accounts; land root `dev` (T0051, playbook), then w2 syncs (the page uses a local 7-day constant until then).
+- **Brand inputs:** mark F4, Varela Round wordmark, tagline; assets in `design/brand/`.
+- **Timing:** stage 5 of T0045. Screenshots come from the current iOS TestFlight build (owner, 2026-10-29); recapture only screens the beta changes.
+- **Depends on:** store accounts (T0046; Play waits on D-U-N-S, K21); Cashfree dashboard access (human).
+- **Decisions needed:** the copy deck at Checkpoint 1 (subhead, section copy, FAQ, description meta); the counter migration and privacy-policy line (measurement); store screenshot set and framing (A3).
 
 ## User Summary
 
@@ -50,6 +45,7 @@ _As of 2026-10-14._
     - App Store icon `export/app-icon-1024.png`.
 - Settled (owner, 2026-10-14): scope is the landing refresh, store listings and checkout branding. The social kit moved to T0048 (not in v1).
 - Settled (developer, 2026-10-14): browser verification is **visual**.
+- Settled (owner, 2026-10-29): the ticket stays whole (not split). The landing page is **dark only**. The hero headline is the tagline "Keep your days. See your story.", superseding the working hero line below.
 - Settled (owner, 2026-10-21; MRR review, Astra consulted): acquisition copy (landing and store listings) is **Story-led**. It presents a living personal archive ("Remember the life you're living" as the working hero line) and demonstrates a real timeline, then adding today's memory, then rediscovering an older one. Journal is the ongoing value; Habits stays available but in the background. First-run Life Setup ([T0049](T0049__first-run-life-setup.md)) is the in-app counterpart. The owner still approves the final hero copy in A1. This supersedes "daily keeping plus My Story" below where they differ.
 - Proposed (Astra, 2026-10-14; owner to confirm in A1/A2):
   - App Store subtitle "Journal & life timeline". The tagline is 31 characters, over Apple's 30-character limit.
@@ -58,10 +54,27 @@ _As of 2026-10-14._
   - Keep AI (Life Setup) out of the brand promise.
 - Prerequisite: store listing access (T0046, KIM K21; owner: human) for A3/A4. A1 and A2 can proceed meanwhile.
 - Prerequisite: Cashfree dashboard access (owner: human) for A5.
+- Landing positioning, narrative, proof, demo and measurement: `docs/landing-strategy.md` (rewritten 2026-10-29; it supersedes the June T0023 proposals).
+- Settled (owner, 2026-10-29; Astra consulted twice; conversion strategy session):
+  - **Offer on the page:** the 7-day trial, no card (T0051). CTAs "Start your free trial"; trial line beside each CTA from `TRIAL_DURATION_DAYS`; the archive promise in the commitment section; prices only on `/pricing`.
+  - **Structure:** hero → timeline proof → compressed scattered-tools section → start in minutes (Life Setup) → keep today → rediscover → commitment (privacy, trial, FAQ) → final CTA. Same order at 390px.
+  - **Scattered-tools section:** compressed, after the first proof, visually distinctive with small visual chips per tool, a converging chip row on phones.
+  - **AI (revised later on 2026-10-29):** the Life Setup demonstration is shown as "speak or type, review before adding" without naming AI on the page; the required disclosure is made at the step in the app and in the web policies. Astra advised disclosing it; owner decided against.
+  - **Days into the story:** copy may say "save the moments that matter / save it to your story" on the assumption that T0050 ships before go-live; if it slips, change that copy before launch.
+  - **Phones (pending until the apps are in the stores):** on phone widths the primary CTA becomes the platform's store badge, with web signup as a quieter "or continue on the web" link; minimal change (store URLs in one constant, platform picked after mount). Until then the hero says the apps are coming soon.
+  - **Photos:** agents source licensed images (no identifiable people) with a provenance manifest; the owner supplies stock images only for gaps the agent lists.
+  - **Measurement:** consent-free aggregate counts from existing server requests (no browser beacon, no cookies), chosen over a landing consent banner (reasoning in `docs/landing-strategy.md`); PostHog stays consent-gated. The migration and privacy-policy reconciliation need owner approval.
+- Settled (developer, 2026-10-29): two fictional demo accounts on preview, both on paid Pro through the development override (no trial chrome in captures): an empty one for recording Life Setup, an established archive. The seeder replays a fixture through normal APIs (dry-run by default, preview by default, manifest of created IDs). The internal TestFlight build uses preview, so capture needs no production step; a production App Review account (T0046) is a later, separately approved replay.
+- Dependency: T0050 (save a journal moment to My Story) is not required; the "Save to My Story" moment appears on the page only once it ships.
+- **Checkpoints (human):**
+  1. Copy deck: approved by owner delegation on 2026-10-29 and implemented with placeholders (hero, sections, FAQ, description meta). Fixture and photos follow the agreed demo plan.
+  2. Numbered native shot list on seeded preview accounts (agent prepares and rehearses) → owner captures in TestFlight.
+  3. Finished page with 390/768/1440 evidence and claim checks → owner signs off. Measurement migration and privacy-policy line are approved separately.
+- Known in-app copy issue for a separate ticket: the first-run step "You review before anything is saved" (`app/pages/app/welcome.vue`) is broader than true; capture text is stored through the ingestion API before the commit.
 
 ### Owners and contracts
 
-- **Landing:** `app/pages/index.vue` (hero copy at about line 80 still says "built for speed… under 20 seconds") and `app/layouts/landing.vue` (live-text brand name next to `Logo`). For brand placements, use `BrandLockup` (light surfaces; served from `public/brand/lockup-horizontal.svg`) or `Logo` plus `BrandWordmark` where the ink must change colour, for example in dark mode. Both come from T0043, and `pnpm brand:assets` regenerates their files.
+- **Landing:** `app/pages/index.vue` (the T0023 redesign on `agent/T0023` renders its own header and footer with `layout: false`; on `dev` the older page still says "built for speed… under 20 seconds") and `app/layouts/landing.vue` (live-text brand name next to `Logo`). For brand placements, use `BrandLockup` (light surfaces; served from `public/brand/lockup-horizontal.svg`) or `Logo` plus `BrandWordmark` where the ink must change colour, for example in dark mode. Both come from T0043, and `pnpm brand:assets` regenerates their files.
 - **Meta:** `app/app.vue` `useSeoMeta` `description`. T0043 owns `og:image`.
 - **Brand assets:** `design/brand/`.
   - New compositions (store screenshots frame) are added to `gen_kit.py` and rendered by `build_assets.py` (`pnpm brand:assets`), not hand-made, so they stay reproducible.
@@ -72,8 +85,9 @@ _As of 2026-10-14._
 
 - [ ] A1: **Landing page.**
   - Header and footer use the lockup; the hero carries the tagline.
-  - Copy is Story-led (living personal archive; Habits in the background) per the 2026-10-21 decision, instead of speed.
-  - Light and dark both hold.
+  - Copy is Story-led (living personal archive; Habits in the background) per the 2026-10-21 decision, instead of speed, following the 2026-10-29 structure; trial wording, no Free plan anywhere.
+  - Every placeholder is replaced by real captures of the demo account; 390px reads fully (Sign in reachable, nothing clipped); initial mobile transfer about 1 MB excluding deferred video.
+  - Dark only (owner, 2026-10-29); the page holds whatever the visitor's colour mode.
   - Copy drafts are approved by the owner before landing.
 - [ ] A2: The site description meta matches the new positioning and is owner-approved.
 - [ ] A3: **App Store listing.**
@@ -89,12 +103,12 @@ _As of 2026-10-14._
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1, A2 | Visual mode: Playwright screenshots of the landing page at 390 and 1440 wide, light and dark → `_ops/artifacts/t0044/`. Meta-tag check | Pending |
+| A1, A2 | Visual mode: Playwright screenshots of the landing page at 390, 768 and 1440 wide (dark only) → `_ops/artifacts/t0044/`; transfer size; claim checks against code and the playbook's never-claim list. Meta-tag check | Pending |
 | A3, A4 | Store console previews (human), screenshots of each listing page | Pending |
 | A5 | A sandbox checkout screenshot showing the branding | Pending |
 
 ### Development plan
 
-1. A1–A2: landing copy draft → owner approval → implementation → visual check.
+1. A1–A2: after root `dev` lands and w2 syncs: prep pack → Checkpoint 1 → seeder (`scripts/demo-seed.mjs`, fixture in `design/landing/`), dev Pro route, capture script → seed preview + rehearse → Checkpoint 2 (TestFlight capture) → page implementation and consent-free counters → visual check → Checkpoint 3. Timing follows the playbook calendar (demo recording Nov 3–9, final screenshots Nov 24–30).
 2. A3–A4: once store listing access exists (T0046).
 3. A5: with the owner in the Cashfree dashboard.

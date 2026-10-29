@@ -103,11 +103,25 @@ const previewKvNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, '
 const previewCacheNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'CACHE', 'id')
 const previewR2BucketName = extractWranglerBindingValue(previewWranglerJsonc, 'BLOB', 'bucket_name')
 
+// Dev-only pre-bundling: list lazily imported client packages here, or the first visit that reaches one
+// triggers a Vite re-optimize and full page reload. Add entries Vite reports as "discovered at runtime".
 const VITE_OPTIMIZE_DEPS_INCLUDE = [
+  '@aparajita/capacitor-secure-storage',
   '@capacitor/app',
   '@capacitor/browser',
+  '@capacitor/camera',
   '@capacitor/core',
+  '@capacitor/filesystem',
+  '@capacitor/haptics',
+  '@capacitor/keyboard',
+  '@capacitor/local-notifications',
+  '@capacitor/network',
+  '@capacitor/splash-screen',
+  '@capacitor/status-bar',
+  '@capgo/capacitor-audio-recorder',
   '@internationalized/date',
+  '@revenuecat/purchases-capacitor',
+  'posthog-js',
   '@sentry/browser',
   '@sentry/nuxt',
   '@nuxt/ui > prosemirror-state',
