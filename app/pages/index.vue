@@ -111,12 +111,11 @@ const buildHeroDays = () => {
 }
 const heroDays = buildHeroDays()
 
-// "One home" section: the same moments twice, scattered across apps on the left and kept on a story
-// timeline on the right, drawn like My Story cards. Photos are licensed demo images
-// (design/landing/photos/manifest.json); everything else is fictional.
+// "One home" section: the same four moments twice. Left, scattered across other apps, each drawn in that app's
+// own look; right, kept on a story timeline drawn like My Story. Each fragment shares a photo or a name with
+// exactly one card. Photos are licensed demo images (design/landing/photos/manifest.json); the rest is fictional.
 const rollPhotos = ['coast-move', 'sunday-market', 'lisbon', 'sourdough', 'autumn-walk', 'kyoto']
   .map(slot => `/landing/fragments/roll-${slot}.webp`)
-const streakDays = [1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]
 // Chronological, in the DOM too; CSS alternates memories either side of the spine, as in the app.
 const storyPhases = [
   {
@@ -125,7 +124,7 @@ const storyPhases = [
     toneClass: 'tone-teal',
     memories: [
       { title: 'Moving to the coast', date: 'Aug 2020', photo: '/landing/fragments/coast-move.webp' },
-      { title: 'A week in Lisbon', date: 'Apr 2021', photo: '/landing/fragments/lisbon.webp', desc: 'Pastéis every morning at the café by the tram stop.' }
+      { title: 'A week in Lisbon', date: 'Apr 2021', photo: '/landing/fragments/lisbon.webp' }
     ]
   },
   {
@@ -133,10 +132,8 @@ const storyPhases = [
     dates: 'May 2022 – now',
     toneClass: 'tone-rose',
     memories: [
-      { title: 'New role at work', date: 'Jan 2024', achievement: true },
       { title: 'Pepper\'s first beach', date: 'Jun 2024', photo: '/landing/fragments/pepper-beach.webp' },
-      { title: 'Grandma turns 90', date: 'Oct 2024', photo: '/landing/fragments/grandma-90.webp', desc: 'Ninety candles, and the whole family in one kitchen.' },
-      { title: 'First marathon', date: 'Oct 2025', achievement: true, desc: 'Sixteen weeks of early runs, all worth it.' }
+      { title: 'First marathon', date: 'Oct 2025', achievement: true }
     ]
   }
 ]
@@ -199,11 +196,11 @@ const faqs = [
 
 // Claims must match docs/legal-launch.md: privacy is server-side, so never imply end-to-end encryption.
 const privacyPledges = [
-  { title: 'Only you can see it.', desc: 'Your journal, memories, habits and timeline are private to your account.' },
-  { title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads or used to train models.' },
-  { title: 'No public links.', desc: 'Photos and videos open through temporary links, never public ones.' },
-  { title: 'Yours to take.', desc: 'Export everything, or delete your account, whenever you choose.' },
-  { title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
+  { icon: 'i-solar-lock-keyhole-minimalistic-line-duotone', title: 'Only you can see it.', desc: 'Your journal, memories, habits and timeline are private to your account.' },
+  { icon: 'i-solar-forbidden-circle-line-duotone', title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads or used to train models.' },
+  { icon: 'i-solar-link-broken-line-duotone', title: 'No public links.', desc: 'Photos and videos open through temporary links, never public ones.' },
+  { icon: 'i-solar-export-line-duotone', title: 'Yours to take.', desc: 'Export everything, or delete your account, whenever you choose.' },
+  { icon: 'i-solar-hand-stars-line-duotone', title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
 ]
 
 const handleScroll = () => {
@@ -310,33 +307,36 @@ onBeforeUnmount(() => {
             <div class="gather-side">
               <p class="gather-label">Scattered across apps</p>
               <div class="scatter" aria-hidden="true">
+                <!-- Photos: the most of everything, the least sorted; behind the rest, a little out of focus. -->
                 <div class="frag frag-roll">
                   <div class="roll-grid">
                     <img v-for="src in rollPhotos" :key="src" :src="src" alt="" width="96" height="96" loading="lazy">
                   </div>
-                  <p class="frag-meta">Recents <span>12,408</span></p>
+                  <p class="roll-meta">Recents · 12,408</p>
+                </div>
+                <div class="frag frag-chat">
+                  <img src="/landing/fragments/coast-move.webp" alt="" width="200" height="120" loading="lazy">
+                  <p class="chat-bubble">we got the cottage by the harbour!!</p>
+                  <p class="chat-time">Sat 8 Aug 2020 · Delivered</p>
                 </div>
                 <div class="frag frag-note">
                   <p class="note-title">Lisbon</p>
-                  <p class="note-body">café by the tram stop. pastéis every morning!!</p>
-                  <p class="frag-meta">Notes · 9 Apr 2021</p>
+                  <p class="note-body">tram 28 → café by the stop<br>pastéis every morning!!</p>
+                  <p class="note-time">9/4/21, 08:14</p>
                 </div>
-                <div class="frag frag-streak">
-                  <p class="streak-title">Run <span>9 day streak</span></p>
-                  <div class="streak-dots">
-                    <i v-for="(done, index) in streakDays" :key="index" :class="{ done }" />
+                <div class="frag frag-notif">
+                  <span class="notif-app"><UIcon name="i-solar-gallery-wide-bold" /></span>
+                  <div class="notif-text">
+                    <p class="notif-head"><b>Photos</b><span>now</span></p>
+                    <p>Pepper's first beach · June 2024</p>
                   </div>
+                  <img src="/landing/fragments/pepper-beach.webp" alt="" width="40" height="40" loading="lazy">
                 </div>
-                <div class="frag frag-memory">
-                  <img src="/landing/fragments/pepper-beach.webp" alt="" width="44" height="44" loading="lazy">
-                  <div>
-                    <p class="memory-title">On this day</p>
-                    <p class="frag-meta">2 years ago · 14 photos</p>
-                  </div>
-                </div>
-                <div class="frag frag-post">
-                  <img src="/landing/fragments/grandma-90.webp" alt="" width="240" height="160" loading="lazy">
-                  <p class="frag-meta">♡ 128 · 12 comments</p>
+                <div class="frag frag-run">
+                  <p class="run-kind">Outdoor run</p>
+                  <p class="run-distance">42.2<small>km</small></p>
+                  <svg class="run-route" viewBox="0 0 120 36"><path d="M3 28 C 18 6, 32 34, 50 18 S 82 4, 94 20 S 112 32, 117 10" /></svg>
+                  <p class="run-meta">4:12:36 · 19 Oct 2025</p>
                 </div>
               </div>
             </div>
@@ -358,7 +358,7 @@ onBeforeUnmount(() => {
                       :class="index % 2 ? 'story-right' : 'story-left'"
                       :style="{ gridRow: `${index + 1} / span ${index === phase.memories.length - 1 ? 1 : 2}` }"
                     >
-                      <img v-if="memory.photo" :src="memory.photo" alt="" width="240" height="96" loading="lazy">
+                      <img v-if="memory.photo" :src="memory.photo" alt="" width="240" height="72" loading="lazy">
                       <div class="memory-body">
                         <p class="memory-head">
                           <span class="memory-name">
@@ -367,7 +367,6 @@ onBeforeUnmount(() => {
                           </span>
                           <span class="story-date">{{ memory.date }}</span>
                         </p>
-                        <p v-if="memory.desc" class="memory-desc">{{ memory.desc }}</p>
                       </div>
                     </li>
                   </ol>
@@ -402,6 +401,7 @@ onBeforeUnmount(() => {
           <p class="lede reveal d1">A record of your life deserves the care you would give a diary in a drawer.</p>
           <ul class="pledges reveal d2">
             <li v-for="item in privacyPledges" :key="item.title">
+              <UIcon :name="item.icon" class="pledge-icon" aria-hidden="true" />
               <p class="pledge-title">{{ item.title }}</p>
               <p class="pledge-desc">{{ item.desc }}</p>
             </li>
@@ -449,7 +449,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Invariants: dark only (page colorMode); two faces (Outfit display, Source Sans 3 text); the brand name is
+/* Invariants: dark only (page colorMode); two faces (Outfit display, Source Sans 3 text), except the section II
+   fragments, which borrow other apps' system and serif faces on purpose; the brand name is
    always Logo + BrandWordmark (outlined Varela Round), never live text; sections alternate tone-a / tone-b;
    one accent (blue) for actions, and its softer tone for the second phrase of titles; content is readable before any script runs (reveal is progressive). */
 :global(html) {
@@ -872,47 +873,38 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
 }
 
+/* Scattered: every fragment speaks another app's language (its own face, colour, corners, date format) and
+   none share an edge, a baseline or an angle. Only the photos and names tie each one to its card opposite. */
 .scatter {
   position: relative;
-  height: 600px;
+  height: 470px;
+  --sys: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .frag {
   position: absolute;
-  padding: 12px;
-  border: 1px solid var(--lp-line-2);
-  border-radius: 16px;
-  background: #1a1a1f;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
-.frag-meta {
-  margin-top: 8px;
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: 12px;
+.frag-roll {
+  z-index: 1;
+  top: 6px;
+  left: 0;
+  width: 200px;
+  padding: 6px 6px 8px;
+  border-radius: 10px;
+  background: #1c1c1e;
+  filter: blur(0.6px) brightness(0.72);
+  transform: rotate(-7deg);
 }
-
-.frag-meta span {
-  color: var(--lp-t3);
-}
-
-.frag-roll { top: 20px; left: 2%; width: 232px; transform: rotate(-4deg); }
-.frag-note { top: 64px; right: 2%; width: 210px; transform: rotate(3deg); background: #221f17; border-color: rgba(230, 162, 60, 0.18); }
-.frag-streak { top: 290px; left: 26%; width: 236px; transform: rotate(-1.5deg); }
-.frag-memory { bottom: 110px; left: 0; display: flex; align-items: center; gap: 12px; width: 230px; border-radius: 20px; transform: rotate(2.5deg); background: rgba(40, 40, 46, 0.92); }
-.frag-post { right: 4%; bottom: 40px; width: 196px; transform: rotate(-3deg); }
 
 .roll-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-  overflow: hidden;
-  border-radius: 8px;
+  gap: 2px;
 }
 
-.roll-grid img,
-.frag-post img {
+.roll-grid img {
   display: block;
   width: 100%;
   height: auto;
@@ -920,60 +912,196 @@ onBeforeUnmount(() => {
   object-fit: cover;
 }
 
-.frag-post img {
-  aspect-ratio: 3 / 2;
-  border-radius: 8px;
+.roll-meta {
+  margin-top: 6px;
+  color: #8e8e93;
+  font-family: var(--sys);
+  font-size: 11px;
 }
 
-.frag-memory img {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+.frag-chat {
+  z-index: 3;
+  top: 0;
+  right: 3%;
+  display: flex;
+  width: 210px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  box-shadow: none;
+  transform: rotate(3.5deg);
+}
+
+.frag-chat img {
+  width: 170px;
+  height: 104px;
+  border-radius: 18px;
+  object-fit: cover;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.chat-bubble {
+  padding: 8px 13px;
+  border-radius: 18px 18px 4px 18px;
+  background: #2f9e5a;
+  color: #fff;
+  font-family: var(--sys);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.chat-time {
+  color: #8e8e93;
+  font-family: var(--sys);
+  font-size: 10.5px;
+}
+
+/* Notes: ruled paper, a serif hand, the only light surface on the page. */
+.frag-note {
+  z-index: 4;
+  top: 186px;
+  left: 14%;
+  width: 196px;
+  padding: 12px 14px 10px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(transparent 0 21px, rgba(120, 100, 40, 0.18) 21px 22px) 0 34px / 100% calc(100% - 44px) no-repeat,
+    #ebe1b9;
+  color: #3b3320;
+  transform: rotate(-2.5deg);
+}
+
+.note-title {
+  font-family: ui-serif, Georgia, serif;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.note-body {
+  margin-top: 6px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.note-time {
+  margin-top: 6px;
+  color: #8a7c55;
+  font-family: var(--sys);
+  font-size: 10.5px;
+}
+
+/* A lock-screen notification: frosted, system type, its own app icon. */
+.frag-notif {
+  z-index: 5;
+  top: 300px;
+  right: 0;
+  display: flex;
+  width: 304px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 20px;
+  background: rgba(64, 64, 70, 0.9);
+  color: #f2f2f7;
+  font-family: var(--sys);
+  font-size: 13px;
+  line-height: 1.3;
+  backdrop-filter: blur(12px);
+  transform: rotate(1.5deg);
+}
+
+.notif-app {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 7px;
+  background: linear-gradient(140deg, #f9d46a, #f0675a 55%, #8e6cf0);
+  color: #fff;
+  font-size: 16px;
+}
+
+.notif-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.notif-head {
+  display: flex;
+  justify-content: space-between;
+  color: #c7c7cc;
+  font-size: 11.5px;
+}
+
+.notif-head b {
+  color: #f2f2f7;
+  font-weight: 600;
+}
+
+.frag-notif img {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
   object-fit: cover;
 }
 
-.note-title,
-.streak-title,
-.memory-title {
-  color: var(--lp-t1);
+/* A workout summary: black, lime numerals, a route line. */
+.frag-run {
+  z-index: 2;
+  bottom: 0;
+  left: 0;
+  width: 196px;
+  padding: 14px 16px 12px;
+  border-radius: 24px;
+  background: #050505;
+  border: 1px solid #1f1f1f;
+  transform: rotate(-4deg);
+}
+
+.run-kind {
+  color: #8e8e93;
+  font-family: var(--sys);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.run-distance {
+  color: #c6f432;
   font-family: var(--lp-display);
+  font-size: 40px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.run-distance small {
+  margin-left: 3px;
   font-size: 15px;
   font-weight: 500;
 }
 
-.note-body {
-  margin-top: 4px;
-  color: #cfc6b3;
-  font-size: 14px;
-  line-height: 1.45;
+.run-route {
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin: 6px 0 4px;
+  fill: none;
+  stroke: #c6f432;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+  opacity: 0.75;
 }
 
-.streak-title span {
-  margin-left: 6px;
-  color: var(--lp-t2);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.streak-dots {
-  display: grid;
-  grid-template-columns: repeat(14, 1fr);
-  gap: 4px;
-  margin-top: 10px;
-}
-
-.streak-dots i {
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.streak-dots i.done {
-  background: var(--lp-teal);
-}
-
-.memory-title + .frag-meta {
-  margin-top: 2px;
+.run-meta {
+  color: #8e8e93;
+  font-family: var(--sys);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .story {
@@ -1059,7 +1187,7 @@ onBeforeUnmount(() => {
 }
 
 .story-left { grid-column: 1; }
-.story-right { grid-column: 3; }
+.story-right { grid-column: 3; margin-top: 40px; }
 
 .memory-card {
   position: relative;
@@ -1086,7 +1214,7 @@ onBeforeUnmount(() => {
 .memory-card img {
   display: block;
   width: 100%;
-  height: 96px;
+  height: 72px;
   border-radius: 13px 13px 0 0;
   object-fit: cover;
 }
@@ -1117,16 +1245,6 @@ onBeforeUnmount(() => {
   height: 1em;
   margin-right: 3px;
   vertical-align: -0.12em;
-}
-
-.memory-desc {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 13.5px;
-  line-height: 1.45;
-  text-wrap: pretty;
 }
 
 /* III–V · scenes: copy and product side by side, alternating. */
@@ -1191,6 +1309,14 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 60px rgba(59, 130, 246, 0.18);
   color: var(--lp-accent-text);
   font-size: 48px;
+}
+
+.pledge-icon {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 20px;
+  color: var(--lp-accent-text);
 }
 
 .pledge-title {
@@ -1341,11 +1467,15 @@ onBeforeUnmount(() => {
   .pledges li,
   .pledges li:first-child {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: 30px minmax(0, 2fr) minmax(0, 3fr);
     gap: 22px;
     padding: 24px 0;
     border-bottom: 1px solid var(--lp-line);
     border-left: 0;
+  }
+
+  .pledge-icon {
+    margin: 0;
   }
 
   .pledge-desc {
@@ -1356,18 +1486,10 @@ onBeforeUnmount(() => {
     order: 0;
   }
 
-  /* Stacked, the fragments no longer need to match the story's height. */
   .scatter {
-    max-width: 460px;
-    height: 440px;
+    max-width: 480px;
     margin: 0 auto;
   }
-
-  .frag-roll { top: 0; }
-  .frag-note { top: 34px; }
-  .frag-streak { top: 214px; left: 30%; }
-  .frag-memory { bottom: 34px; }
-  .frag-post { bottom: 0; }
 }
 
 @media (max-width: 720px) {
@@ -1377,8 +1499,12 @@ onBeforeUnmount(() => {
 
   .pledges li,
   .pledges li:first-child {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 30px minmax(0, 1fr);
     row-gap: 6px;
+  }
+
+  .pledge-desc {
+    grid-column: 2;
   }
 }
 
@@ -1396,13 +1522,14 @@ onBeforeUnmount(() => {
   }
 
   .scatter {
-    height: 400px;
+    height: 540px;
   }
 
-  .frag-roll { left: 0; width: 176px; }
-  .frag-note { top: 26px; right: 0; width: 156px; }
-  .frag-streak { top: 186px; left: 8%; width: 214px; }
-  .frag-memory { bottom: 40px; z-index: 1; width: 188px; }
-  .frag-post { right: 0; width: 136px; }
+  .frag-roll { width: 158px; }
+  .frag-chat { width: 176px; }
+  .frag-chat img { width: 140px; height: 86px; }
+  .frag-note { top: 176px; left: 4%; width: 176px; }
+  .frag-notif { top: 318px; width: 262px; }
+  .frag-run { width: 172px; }
 }
 </style>
