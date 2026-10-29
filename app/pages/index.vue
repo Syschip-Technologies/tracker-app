@@ -22,8 +22,12 @@ watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immedia
 // Matches TRIAL_DURATION_DAYS (T0051, lib/domain/billing.ts); import it once T0051 reaches this branch.
 const TRIAL_DAYS = 7
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
-const siteDescription =
-  'Your memories, photos, journal and habits, kept together in one private place, with the moments that matter arranged into a timeline of your life.'
+// Two sentences, set as two lines from tablet width up; joined, they are the site description.
+const heroSubLines = [
+  'Memories, photos, journal and habits in one private place.',
+  'The moments that matter, on a timeline of your life.'
+]
+const siteDescription = heroSubLines.join(' ')
 
 useHead({
   title: 'All My Days — Your private life archive',
@@ -39,12 +43,8 @@ const isScrolled = ref(false)
 // SSR content stays visible; reveal effects hide off-screen sections only once the observer is live.
 const revealReady = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
-const starsCanvas = ref<HTMLCanvasElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
-let starFrameId: number | null = null
-let lastStarFrameTime = 0
-let cleanupStarResize: (() => void) | null = null
 
 const heroPreview = {
   src: '/landing/hero-app-preview.png',
@@ -59,6 +59,34 @@ const navLinks = [
   { label: 'Privacy', to: '#privacy' },
   { label: 'Pricing', to: '/pricing' }
 ]
+
+// Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page) with a few
+// lit runs for chapters and single lit days. Fixed cells keep SSR and hydration identical.
+const HERO_DAYS = [
+  { k: -34, j: 5, run: 7, tone: 'blue' },
+  { k: 22, j: 3, run: 10, tone: 'amber' },
+  { k: -27, j: 19, run: 5, tone: 'rose' },
+  { k: 27, j: 24, run: 6, tone: 'teal' },
+  { k: -8, j: 5, tone: 'amber' },
+  { k: 7, j: 4, tone: 'blue' },
+  { k: -12, j: 4, tone: 'teal' },
+  { k: 17, j: 11, tone: 'rose' },
+  { k: -39, j: 30, tone: 'amber' },
+  { k: 37, j: 13, tone: 'rose' },
+  { k: -20, j: 34, tone: 'teal' },
+  { k: 15, j: 36, tone: 'blue' },
+  { k: -7, j: 24, tone: 'rose' },
+  { k: 8, j: 29, tone: 'amber' },
+  { k: 33, j: 41, tone: 'blue' },
+  { k: -31, j: 44, tone: 'rose' }
+]
+const heroDays = HERO_DAYS.flatMap(({ k, j, run = 1, tone }) =>
+  Array.from({ length: run }, (_, step) => ({
+    key: `${k + step}:${j}`,
+    toneClass: `tone-${tone}`,
+    style: { left: `calc(50% + ${(k + step) * 20}px)`, top: `${10 + j * 20}px` }
+  }))
+)
 
 // "One home" section: the same life as scattered fragments, then kept in order on a story spine.
 // Photos are licensed demo images (design/landing/photos/manifest.json); text belongs to the fictional demo persona.
@@ -88,8 +116,7 @@ const moments = [
     chapter: 'Begin',
     title: 'Start with',
     accent: 'a few memories.',
-    desc:
-      'Speak or type a few moments, big or small, and watch them take their place on your timeline. Review everything before it is added. Your first chapters, in one sitting.',
+    desc: 'Speak or type a few moments, review them, and your first chapters are in place.',
     preview: 'First timeline, from a few spoken memories'
   },
   {
@@ -98,8 +125,7 @@ const moments = [
     chapter: 'Keep',
     title: 'Keep',
     accent: 'today.',
-    desc:
-      'A calm journal for the small things: a line, a photo, how the day felt. When a day deserves remembering, save it to your story.',
+    desc: 'A line, a photo, how the day felt. Save the days worth keeping to your story.',
     preview: 'A journal day, saved to the story'
   },
   {
@@ -108,8 +134,7 @@ const moments = [
     chapter: 'Rediscover',
     title: 'Rediscover',
     accent: 'what mattered.',
-    desc:
-      'On an ordinary day, a moment comes back: a year ago, six months ago, the day a chapter began. The longer you keep your days, the more they give back.',
+    desc: 'Memories from a year ago, or the day a chapter began, return on ordinary days.',
     preview: 'A memory from a year ago, resurfaced'
   }
 ]
@@ -138,34 +163,14 @@ const faqs = [
   }
 ]
 
-const privacyGuarantees = [
-  { title: 'Private by default', desc: 'Your journal, memories, habits and timeline are visible only to you.' },
-  { title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads, or used to train models.' },
-  { title: 'Protected media', desc: 'Photos and videos stay private. Access links are temporary, never public.' },
-  { title: 'Yours to take', desc: 'Export your archive or delete your account whenever you choose.' },
-  { title: 'Optional AI', desc: 'AI features are opt-in and only process what the feature needs.' }
+// Claims must match docs/legal-launch.md: privacy is server-side, so never imply end-to-end encryption.
+const privacyPledges = [
+  { title: 'Only you can see it.', desc: 'Your journal, memories, habits and timeline are private to your account.' },
+  { title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads or used to train models.' },
+  { title: 'No public links.', desc: 'Photos and videos open through temporary links, never public ones.' },
+  { title: 'Yours to take.', desc: 'Export everything, or delete your account, whenever you choose.' },
+  { title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
 ]
-
-type CanvasHeroStar = {
-  baseX: number
-  y: number
-  radius: number
-  speed: number
-  opacity: number
-  glow: number
-  drift: number
-  driftRate: number
-  twinkleRate: number
-  phase: number
-}
-
-let heroStarSeed = 230617
-let canvasHeroStars: CanvasHeroStar[] = []
-
-const seededRandom = () => {
-  heroStarSeed = (heroStarSeed * 1664525 + 1013904223) >>> 0
-  return heroStarSeed / 4294967296
-}
 
 const handleScroll = () => {
   isScrolled.value = window.scrollY > 12
@@ -189,141 +194,16 @@ const setupRevealObserver = () => {
   pageEl.value.querySelectorAll('.reveal').forEach((el) => revealObserver?.observe(el))
 }
 
-const stopHeroStarAnimation = () => {
-  if (starFrameId !== null) {
-    cancelAnimationFrame(starFrameId)
-    starFrameId = null
-  }
-  lastStarFrameTime = 0
-}
-
-const makeCanvasHeroStar = (width: number, height: number, startBelow = false): CanvasHeroStar => {
-  const depthRoll = seededRandom()
-  const depth = depthRoll < 0.42 ? 0 : depthRoll < 0.78 ? 1 : 2
-
-  return {
-    baseX: seededRandom() * width,
-    y: startBelow ? height + seededRandom() * height * 0.28 : seededRandom() * height,
-    radius: depth === 0
-      ? 0.75 + seededRandom() * 0.45
-      : depth === 1
-        ? 1 + seededRandom() * 0.7
-        : 1.45 + seededRandom() * 1.1,
-    speed: depth === 0
-      ? 4 + seededRandom() * 2.2
-      : depth === 1
-        ? 6.2 + seededRandom() * 3.5
-        : 9.2 + seededRandom() * 5.3,
-    opacity: depth === 0
-      ? 0.12 + seededRandom() * 0.14
-      : depth === 1
-        ? 0.24 + seededRandom() * 0.22
-        : 0.4 + seededRandom() * 0.32,
-    glow: depth === 0
-      ? 2 + seededRandom() * 3
-      : depth === 1
-        ? 5 + seededRandom() * 7
-        : 10 + seededRandom() * 14,
-    drift: depth === 0
-      ? 2 + seededRandom() * 3
-      : depth === 1
-        ? 4 + seededRandom() * 6
-        : 7 + seededRandom() * 10,
-    driftRate: 0.2 + seededRandom() * 0.45,
-    twinkleRate: 0.7 + seededRandom() * 1.9,
-    phase: seededRandom() * Math.PI * 2
-  }
-}
-
-const resizeHeroStarCanvas = () => {
-  const canvas = starsCanvas.value
-  const context = canvas?.getContext('2d')
-  if (!canvas || !context) return false
-
-  const rect = canvas.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0) return false
-
-  const ratio = window.devicePixelRatio || 1
-  canvas.width = Math.max(1, Math.floor(rect.width * ratio))
-  canvas.height = Math.max(1, Math.floor(rect.height * ratio))
-  context.setTransform(ratio, 0, 0, ratio, 0, 0)
-
-  heroStarSeed = 230617
-  canvasHeroStars = Array.from({ length: 96 }, () => makeCanvasHeroStar(rect.width, rect.height))
-  return true
-}
-
-const paintHeroStarCanvas = (time: number, moveStars: boolean) => {
-  const canvas = starsCanvas.value
-  const context = canvas?.getContext('2d')
-  if (!canvas || !context) return
-
-  const rect = canvas.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0) return
-
-  const deltaSeconds = lastStarFrameTime === 0 ? 0 : Math.min(0.05, (time - lastStarFrameTime) / 1000)
-  context.clearRect(0, 0, rect.width, rect.height)
-
-  canvasHeroStars.forEach((star, index) => {
-    let drawableStar = star
-
-    if (moveStars) {
-      drawableStar.y -= drawableStar.speed * deltaSeconds
-      if (drawableStar.y < -drawableStar.radius - drawableStar.glow) {
-        drawableStar = makeCanvasHeroStar(rect.width, rect.height, true)
-        canvasHeroStars[index] = drawableStar
-      }
-    }
-
-    const glowWave = (Math.sin(time * 0.001 * drawableStar.twinkleRate + drawableStar.phase) + 1) / 2
-    const x = drawableStar.baseX + Math.sin(time * 0.001 * drawableStar.driftRate + drawableStar.phase) * drawableStar.drift
-    const opacity = drawableStar.opacity * (0.52 + glowWave * 0.58)
-    const glow = drawableStar.glow * (0.55 + glowWave * 0.95)
-
-    context.save()
-    context.shadowBlur = glow
-    context.shadowColor = `rgba(255,255,255,${Math.min(0.88, opacity + 0.22)})`
-    context.fillStyle = `rgba(255,255,255,${Math.min(0.82, opacity)})`
-    context.beginPath()
-    context.arc(x, drawableStar.y, drawableStar.radius, 0, Math.PI * 2)
-    context.fill()
-    context.restore()
-  })
-
-  lastStarFrameTime = time
-}
-
-const stepHeroStars = (time: number) => {
-  paintHeroStarCanvas(time, true)
-  starFrameId = requestAnimationFrame(stepHeroStars)
-}
-
-const startHeroStarAnimation = () => {
-  stopHeroStarAnimation()
-  if (!resizeHeroStarCanvas()) return
-
-  // The slow star drift runs even with prefers-reduced-motion (owner, 2026-10-29); reveal transitions still honour it.
-  starFrameId = requestAnimationFrame(stepHeroStars)
-}
-
-onMounted(async () => {
+onMounted(() => {
   routeNativeLaunch()
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
-  cleanupStarResize = () => window.removeEventListener('resize', startHeroStarAnimation)
-  window.addEventListener('resize', startHeroStarAnimation, { passive: true })
-
   setupRevealObserver()
-
-  await nextTick()
-  startHeroStarAnimation()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
   revealObserver?.disconnect()
-  cleanupStarResize?.()
-  stopHeroStarAnimation()
 })
 </script>
 
@@ -346,11 +226,13 @@ onBeforeUnmount(() => {
     <main>
       <!-- Poster: promise first, then the product itself. -->
       <section class="hero tone-a">
-        <canvas ref="starsCanvas" class="stars" aria-hidden="true" />
+        <div class="days" aria-hidden="true">
+          <i v-for="day in heroDays" :key="day.key" :class="day.toneClass" :style="day.style" />
+        </div>
         <div class="hero-copy">
           <h1 class="hero-title reveal">Keep your days.<br><span class="accent">See your story.</span></h1>
           <p class="hero-sub reveal d1">
-            {{ siteDescription }}
+            <span v-for="line in heroSubLines" :key="line">{{ line }} </span>
           </p>
           <div class="hero-actions reveal d2">
             <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
@@ -468,17 +350,16 @@ onBeforeUnmount(() => {
       </section>
 
       <section id="privacy" class="chapter-section tone-a">
-        <div class="wrap privacy">
-          <div class="privacy-head reveal">
-            <h2 class="title title-left">Private <span class="accent">by design.</span></h2>
-            <p class="lede lede-left">A record of your life deserves the same care you would give a diary in a drawer.</p>
-          </div>
-          <dl class="guarantees reveal d1">
-            <div v-for="item in privacyGuarantees" :key="item.title">
-              <dt>{{ item.title }}</dt>
-              <dd>{{ item.desc }}</dd>
-            </div>
-          </dl>
+        <div class="wrap">
+          <h2 class="title title-xl reveal">Private <span class="accent">by design.</span></h2>
+          <p class="lede reveal d1">A record of your life deserves the care you would give a diary in a drawer.</p>
+          <ul class="pledges reveal d2">
+            <li v-for="item in privacyPledges" :key="item.title">
+              <i aria-hidden="true" />
+              <p class="pledge-title">{{ item.title }}</p>
+              <p class="pledge-desc">{{ item.desc }}</p>
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -583,6 +464,7 @@ onBeforeUnmount(() => {
 .tone-blue { --tone: var(--lp-primary); }
 .tone-amber { --tone: var(--lp-amber); }
 .tone-rose { --tone: var(--lp-rose); }
+.tone-teal { --tone: var(--lp-teal); }
 
 .wrap {
   width: 100%;
@@ -599,11 +481,11 @@ onBeforeUnmount(() => {
 }
 
 .brand-mark {
-  height: 26px;
+  height: 30px;
 }
 
 .brand-word {
-  height: 15px;
+  height: 18px;
 }
 
 /* Navigation */
@@ -712,12 +594,27 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-.stars {
+/* A life in weeks: faint cells centred on the page, a few lit days and chapters, fading out from the headline. */
+.days {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.11) 1px, transparent 1.5px);
+  background-position: 50% 0;
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 30%, #000 20%, transparent 88%);
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 30%, #000 20%, transparent 88%);
+}
+
+.days i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tone) 55%, transparent);
+  opacity: 0.8;
+  transform: translate(-50%, -50%);
 }
 
 .hero-copy,
@@ -729,18 +626,21 @@ onBeforeUnmount(() => {
 
 .hero-title {
   font-family: var(--lp-display);
-  font-size: clamp(44px, 7.4vw, 96px);
+  font-size: clamp(40px, 6.4vw, 82px);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.02;
 }
 
 .hero-sub {
-  max-width: 40ch;
   margin: 28px auto 0;
   color: var(--lp-t2);
   font-size: clamp(18px, 1.6vw, 21px);
   line-height: 1.5;
+}
+
+.hero-sub span {
+  display: block;
 }
 
 .hero-actions {
@@ -754,6 +654,19 @@ onBeforeUnmount(() => {
 .hero-visual {
   width: min(100%, 1040px);
   margin: clamp(56px, 8vw, 96px) 0 0;
+}
+
+/* Light rising behind the product: cool from the accent, a little warmth to one side. */
+.hero-visual::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -10% 2% 35%;
+  background:
+    radial-gradient(closest-side, rgba(59, 130, 246, 0.3), transparent),
+    radial-gradient(40% 55% at 72% 62%, rgba(230, 162, 60, 0.12), transparent);
+  filter: blur(48px);
+  pointer-events: none;
 }
 
 .hero-visual img {
@@ -821,6 +734,13 @@ onBeforeUnmount(() => {
   line-height: 1.6;
   text-align: center;
   text-wrap: pretty;
+}
+
+.title-xl,
+.closing-title {
+  font-size: clamp(38px, 5.6vw, 72px);
+  letter-spacing: -0.035em;
+  line-height: 1.04;
 }
 
 .title-left,
@@ -1047,9 +967,10 @@ onBeforeUnmount(() => {
 }
 
 /* III–V · scenes: copy and product side by side, alternating. */
+/* Equal halves, so the alternating scenes mirror each other exactly. */
 .scene {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: clamp(32px, 6vw, 96px);
   scroll-margin-top: 96px;
@@ -1067,42 +988,60 @@ onBeforeUnmount(() => {
   justify-content: flex-start;
 }
 
-/* Privacy and questions: lists, not cards. */
-.privacy {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: clamp(32px, 6vw, 96px);
+.scene .accent {
+  white-space: nowrap;
 }
 
-.guarantees {
-  margin: 0;
-}
-
-.guarantees div {
+/* Privacy: one large statement over a strip of five pledges, each marked with a lit day from the hero. */
+.pledges {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 24px;
-  padding: 22px 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: clamp(56px, 8vw, 96px) 0 0;
+  padding: 0;
   border-top: 1px solid var(--lp-line);
+  list-style: none;
 }
 
-.guarantees div:last-child {
-  border-bottom: 1px solid var(--lp-line);
+.pledges li {
+  padding: 30px 22px 0;
+  border-left: 1px solid var(--lp-line);
 }
 
-.guarantees dt {
+.pledges li:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.pledges li:last-child {
+  padding-right: 0;
+}
+
+.pledges i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin-bottom: 22px;
+  border-radius: 50%;
+  background: var(--lp-accent-text);
+  box-shadow: 0 0 14px rgba(126, 166, 248, 0.55);
+}
+
+.pledge-title {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 500;
+  line-height: 1.25;
 }
 
-.guarantees dd {
-  margin: 0;
+.pledge-desc {
+  margin-top: 10px;
   color: var(--lp-t2);
-  font-size: 16px;
+  font-size: 15px;
+  line-height: 1.55;
 }
 
+/* Questions: a list, not cards. */
 .faq {
   max-width: 820px;
 }
@@ -1164,10 +1103,7 @@ onBeforeUnmount(() => {
 
 .closing-title {
   font-family: var(--lp-display);
-  font-size: clamp(40px, 6.4vw, 84px);
   font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 1.04;
 }
 
 .closing-actions {
@@ -1226,9 +1162,30 @@ onBeforeUnmount(() => {
 
 @media (max-width: 900px) {
   .gather,
-  .scene,
-  .privacy {
+  .scene {
     grid-template-columns: 1fr;
+  }
+
+  .pledges {
+    grid-template-columns: 1fr;
+  }
+
+  .pledges li,
+  .pledges li:first-child {
+    display: grid;
+    grid-template-columns: 6px minmax(0, 2fr) minmax(0, 3fr);
+    gap: 22px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--lp-line);
+    border-left: 0;
+  }
+
+  .pledges i {
+    margin: 9px 0 0;
+  }
+
+  .pledge-desc {
+    margin-top: 0;
   }
 
   .scene.flip .scene-copy {
@@ -1246,9 +1203,22 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .guarantees div {
-    grid-template-columns: 1fr;
-    gap: 6px;
+  .hero-sub span {
+    display: inline;
+  }
+
+  .hero-sub {
+    text-wrap: balance;
+  }
+
+  .pledges li,
+  .pledges li:first-child {
+    grid-template-columns: 6px minmax(0, 1fr);
+    row-gap: 6px;
+  }
+
+  .pledge-desc {
+    grid-column: 2;
   }
 }
 
