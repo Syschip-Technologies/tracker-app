@@ -22,12 +22,11 @@ watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immedia
 // Matches TRIAL_DURATION_DAYS (T0051, lib/domain/billing.ts); import it once T0051 reaches this branch.
 const TRIAL_DAYS = 7
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
-// Two sentences, set as two lines from tablet width up; joined, they are the site description.
-const heroSubLines = [
-  'Memories, photos, journal and habits in one private place.',
-  'The moments that matter, on a timeline of your life.'
+const heroDescription = [
+  'Memories, photos, journal and habits, together and private,',
+  "with your life's best moments on one beautiful timeline."
 ]
-const siteDescription = heroSubLines.join(' ')
+const siteDescription = heroDescription.join(' ')
 
 useHead({
   title: 'All My Days — Your private life archive',
@@ -60,65 +59,90 @@ const navLinks = [
   { label: 'Pricing', to: '/pricing' }
 ]
 
-// Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page) with a few
-// lit runs for chapters and single lit days. Fixed cells keep SSR and hydration identical.
-const HERO_DAYS = [
-  { k: -34, j: 5, run: 7, tone: 'blue' },
-  { k: 22, j: 3, run: 10, tone: 'amber' },
-  { k: -27, j: 19, run: 5, tone: 'rose' },
-  { k: 27, j: 24, run: 6, tone: 'teal' },
-  { k: -8, j: 5, tone: 'amber' },
-  { k: 7, j: 4, tone: 'blue' },
-  { k: -12, j: 4, tone: 'teal' },
-  { k: 17, j: 11, tone: 'rose' },
-  { k: -39, j: 30, tone: 'amber' },
-  { k: 37, j: 13, tone: 'rose' },
-  { k: -20, j: 34, tone: 'teal' },
-  { k: 15, j: 36, tone: 'blue' },
-  { k: -7, j: 24, tone: 'rose' },
-  { k: 8, j: 29, tone: 'amber' },
-  { k: 33, j: 41, tone: 'blue' },
-  { k: -31, j: 44, tone: 'rose' },
-  { k: -24, j: 12, tone: 'blue' },
-  { k: 25, j: 16, tone: 'amber' },
-  { k: -16, j: 27, tone: 'blue' },
-  { k: 20, j: 31, tone: 'rose' },
-  { k: -3, j: 6, tone: 'teal' },
-  { k: 4, j: 33, tone: 'teal' },
-  { k: -36, j: 22, tone: 'amber' },
-  { k: 38, j: 32, tone: 'blue' }
-]
-// Motion: each chapter run lights day by day, in turn; single days glow at staggered offsets.
-const heroDays = HERO_DAYS.flatMap(({ k, j, run = 1, tone }, index) =>
-  Array.from({ length: run }, (_, step) => ({
-    key: `${k + step}:${j}`,
-    toneClass: [`tone-${tone}`, run > 1 ? 'day-run' : 'day-single'],
-    style: {
-      left: `calc(50% + ${(k + step) * 20}px)`,
-      top: `${10 + j * 20}px`,
-      animationDelay: `${(run > 1 ? index * 2.6 + step * 0.16 : index * 0.9).toFixed(2)}s`
-    }
-  }))
-)
+// Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page). Lit days are
+// placed pseudo-randomly from a fixed seed, so SSR and hydration match: horizontal runs, vertical runs and single
+// days in roughly equal numbers. Runs light day by day; singles glow at staggered offsets.
+const HERO_DAY_TONES = ['blue', 'amber', 'rose', 'teal']
+const HERO_DAYS_PER_KIND = 16
 
-// "One home" section: the same life as scattered fragments, then kept in order on a story spine.
-// Photos are licensed demo images (design/landing/photos/manifest.json); text belongs to the fictional demo persona.
-const rollPhotos = ['sunday-market', 'autumn-walk', 'sourdough', 'lisbon', 'kyoto', 'coast-move']
+const buildHeroDays = () => {
+  let seed = 20261029
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
+  const taken = new Set<string>()
+  // Keeps lit days off the headline, subhead and CTA (cells within 14 of centre, rows 8–34) at every width.
+  const free = (k: number, j: number) => {
+    if (Math.abs(k) <= 14 && j >= 8 && j <= 34) return false
+    for (let dk = -1; dk <= 1; dk += 1) for (let dj = -1; dj <= 1; dj += 1) if (taken.has(`${k + dk}:${j + dj}`)) return false
+    return true
+  }
+  const days: { key: string, toneClass: string[], style: Record<string, string> }[] = []
+  let group = 0
+
+  for (const kind of ['row', 'column', 'single'] as const) {
+    let placed = 0
+    while (placed < HERO_DAYS_PER_KIND) {
+      // The first group of each kind sits above the headline near the centre, so phones see it too.
+      const nearTop = placed === 0
+      const length = kind === 'single' ? 1 : Math.min((nearTop ? 3 : 3 + Math.floor(random() * 4)), HERO_DAYS_PER_KIND - placed)
+      const k = nearTop
+        ? Math.floor(random() * (17 - (kind === 'row' ? length - 1 : 0))) - 8
+        : Math.floor(random() * 77) - 38
+      const j = nearTop
+        ? 3 + Math.floor(random() * (5 - (kind === 'column' ? length - 1 : 0)))
+        : 4 + Math.floor(random() * 40)
+      const cells = Array.from({ length }, (_, step): [number, number] => kind === 'column' ? [k, j + step] : [k + step, j])
+      if (!cells.every(([ck, cj]) => free(ck, cj))) continue
+      const tone = HERO_DAY_TONES[Math.floor(random() * HERO_DAY_TONES.length)]
+      const start = kind === 'single' ? random() * 6 : (group % 8) * 1.25
+      cells.forEach(([ck, cj], step) => {
+        taken.add(`${ck}:${cj}`)
+        days.push({
+          key: `${ck}:${cj}`,
+          toneClass: [`tone-${tone}`, kind === 'single' ? 'day-single' : 'day-run'],
+          style: { left: `calc(50% + ${ck * 20}px)`, top: `${10 + cj * 20}px`, animationDelay: `${(start + step * 0.16).toFixed(2)}s` }
+        })
+      })
+      placed += length
+      group += 1
+    }
+  }
+  return days
+}
+const heroDays = buildHeroDays()
+
+// "One home" section: the same moments twice, scattered across apps on the left and kept on a story
+// timeline on the right, drawn like My Story cards. Photos are licensed demo images
+// (design/landing/photos/manifest.json); everything else is fictional.
+const rollPhotos = ['coast-move', 'sunday-market', 'lisbon', 'sourdough', 'autumn-walk', 'kyoto']
   .map(slot => `/landing/fragments/roll-${slot}.webp`)
 const streakDays = [1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]
-// Chronological; each phase ribbon spans exactly the rows of its moments (grid rows, 1-based).
-const spineMoments = [
-  { title: 'First solo trip north', date: 'Jul 2014', photo: '/landing/fragments/highlands-trip.webp', toneClass: 'tone-blue' },
-  { title: 'Graduation', date: 'Jul 2016', photo: '/landing/fragments/graduation.webp', toneClass: 'tone-blue' },
-  { title: 'Keys to my first flat', date: 'Oct 2016', photo: '/landing/fragments/first-flat-keys.webp', toneClass: 'tone-amber' },
-  { title: 'Pepper comes home', date: 'Aug 2023', photo: '/landing/fragments/pepper-arrives.webp', toneClass: 'tone-rose' },
-  { title: 'Bonfire night with Sam', date: 'Nov 2025', photo: '/landing/fragments/fireworks.webp', toneClass: 'tone-rose' }
-]
-const spinePhases = [
-  { label: 'University', toneClass: 'tone-blue', row: '1 / span 2' },
-  { label: 'First job', toneClass: 'tone-amber', row: '3 / span 1' },
-  { label: 'Home with Sam', toneClass: 'tone-rose', row: '4 / span 2' }
-]
+// Chronological. Each phase spans its own memories; `side` alternates them around the spine, as in the app.
+const storyPhases = [
+  {
+    title: 'By the sea',
+    dates: 'Mar 2020 – Apr 2022',
+    toneClass: 'tone-teal',
+    memories: [
+      { title: 'Moving to the coast', date: 'Aug 2020', photo: '/landing/fragments/coast-move.webp' },
+      { title: 'A week in Lisbon', date: 'Apr 2021', photo: '/landing/fragments/lisbon.webp', desc: 'Pastéis every morning at the café by the tram stop.' }
+    ]
+  },
+  {
+    title: 'Home with Sam',
+    dates: 'May 2022 – now',
+    toneClass: 'tone-rose',
+    memories: [
+      { title: 'New role at work', date: 'Jan 2024', achievement: true },
+      { title: 'Pepper\'s first beach', date: 'Jun 2024', photo: '/landing/fragments/pepper-beach.webp' },
+      { title: 'Grandma turns 90', date: 'Oct 2024', photo: '/landing/fragments/grandma-90.webp', desc: 'Ninety candles, and the whole family in one kitchen.' },
+      { title: 'First marathon', date: 'Oct 2025', achievement: true, desc: 'Sixteen weeks of early runs, all worth it.' }
+    ]
+  }
+].map(phase => ({
+  ...phase,
+  left: phase.memories.filter((_, index) => index % 2 === 0),
+  right: phase.memories.filter((_, index) => index % 2 === 1)
+}))
 
 // The three demo moments (docs/landing-strategy.md): start, keep today, rediscover.
 // `preview` labels the frame until the demo-account capture replaces it.
@@ -177,13 +201,12 @@ const faqs = [
 ]
 
 // Claims must match docs/legal-launch.md: privacy is server-side, so never imply end-to-end encryption.
-// Icons: Solar line duotone (DESIGN.md keeps Lucide for actions; these are marketing marks).
 const privacyPledges = [
-  { icon: 'i-solar-lock-keyhole-minimalistic-line-duotone', title: 'Only you can see it.', desc: 'Your journal, memories, habits and timeline are private to your account.' },
-  { icon: 'i-solar-forbidden-circle-line-duotone', title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads or used to train models.' },
-  { icon: 'i-solar-link-broken-line-duotone', title: 'No public links.', desc: 'Photos and videos open through temporary links, never public ones.' },
-  { icon: 'i-solar-export-line-duotone', title: 'Yours to take.', desc: 'Export everything, or delete your account, whenever you choose.' },
-  { icon: 'i-solar-hand-stars-line-duotone', title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
+  { title: 'Only you can see it.', desc: 'Your journal, memories, habits and timeline are private to your account.' },
+  { title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads or used to train models.' },
+  { title: 'No public links.', desc: 'Photos and videos open through temporary links, never public ones.' },
+  { title: 'Yours to take.', desc: 'Export everything, or delete your account, whenever you choose.' },
+  { title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
 ]
 
 const handleScroll = () => {
@@ -246,13 +269,18 @@ onBeforeUnmount(() => {
         <div class="hero-copy">
           <h1 class="hero-title reveal">Keep your days.<br><span class="accent">See your story.</span></h1>
           <p class="hero-sub reveal d1">
-            <span v-for="line in heroSubLines" :key="line">{{ `${line} ` }}</span>
+            <span v-for="line in heroDescription" :key="line">{{ line }} </span>
           </p>
           <div class="hero-actions reveal d2">
             <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
             <p class="fine">{{ trialNote }}</p>
             <!-- Native app routing on phones is pending until the store listings are live (T0044). -->
-            <p class="fine hero-platforms">On the web now · iPhone and Android apps coming soon</p>
+            <p class="fine hero-platforms">
+              <UIcon name="i-simple-icons-apple" aria-hidden="true" />
+              <span>iPhone and</span>
+              <UIcon name="i-simple-icons-android" aria-hidden="true" />
+              <span>Android coming soon</span>
+            </p>
           </div>
         </div>
         <figure class="hero-visual reveal d2">
@@ -292,9 +320,9 @@ onBeforeUnmount(() => {
                   <p class="frag-meta">Recents <span>12,408</span></p>
                 </div>
                 <div class="frag frag-note">
-                  <p class="note-title">Lisbon??</p>
-                  <p class="note-body">that café by the tram stop. go back with someone</p>
-                  <p class="frag-meta">Notes · 3 Apr 2021</p>
+                  <p class="note-title">Lisbon</p>
+                  <p class="note-body">café by the tram stop. pastéis every morning!!</p>
+                  <p class="frag-meta">Notes · 9 Apr 2021</p>
                 </div>
                 <div class="frag frag-streak">
                   <p class="streak-title">Run <span>9 day streak</span></p>
@@ -310,7 +338,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
                 <div class="frag frag-post">
-                  <img src="/landing/fragments/dinner-friends.webp" alt="" width="240" height="160" loading="lazy">
+                  <img src="/landing/fragments/grandma-90.webp" alt="" width="240" height="160" loading="lazy">
                   <p class="frag-meta">♡ 128 · 12 comments</p>
                 </div>
               </div>
@@ -318,29 +346,28 @@ onBeforeUnmount(() => {
 
             <div class="gather-side">
               <p class="gather-label">Kept as one story</p>
-              <ol class="spine" aria-label="Example: the same life on a story timeline">
-                <li
-                  v-for="(moment, index) in spineMoments"
-                  :key="moment.title"
-                  class="spine-moment"
-                  :class="moment.toneClass"
-                  :style="{ gridRow: index + 1 }"
-                >
-                  <img :src="moment.photo" alt="" width="64" height="64" loading="lazy">
-                  <div>
-                    <p class="spine-title">{{ moment.title }}</p>
-                    <p class="spine-date">{{ moment.date }}</p>
+              <ol class="story" aria-label="Example: the same moments on a story timeline">
+                <li v-for="phase in storyPhases" :key="phase.title" class="story-phase" :class="phase.toneClass">
+                  <div class="phase-card">
+                    <p class="phase-title">{{ phase.title }}</p>
+                    <p class="story-date">{{ phase.dates }}</p>
                   </div>
-                </li>
-                <li
-                  v-for="phase in spinePhases"
-                  :key="phase.label"
-                  class="spine-phase"
-                  :class="phase.toneClass"
-                  :style="{ gridRow: phase.row }"
-                  aria-hidden="true"
-                >
-                  <em>{{ phase.label }}</em>
+                  <i class="story-spine" aria-hidden="true" />
+                  <ol v-for="side in (['left', 'right'] as const)" :key="side" class="story-column" :class="`story-${side}`">
+                    <li v-for="memory in phase[side]" :key="memory.title" class="memory-card">
+                      <img v-if="memory.photo" :src="memory.photo" alt="" width="240" height="96" loading="lazy">
+                      <div class="memory-body">
+                        <p class="memory-head">
+                          <span class="memory-name">
+                            <UIcon v-if="memory.achievement" name="i-noto-sports-medal" class="memory-medal" aria-hidden="true" />
+                            {{ memory.title }}
+                          </span>
+                          <span class="story-date">{{ memory.date }}</span>
+                        </p>
+                        <p v-if="memory.desc" class="memory-desc">{{ memory.desc }}</p>
+                      </div>
+                    </li>
+                  </ol>
                 </li>
               </ol>
             </div>
@@ -365,11 +392,13 @@ onBeforeUnmount(() => {
 
       <section id="privacy" class="chapter-section tone-a">
         <div class="wrap">
+          <div class="privacy-mark reveal" aria-hidden="true">
+            <UIcon name="i-solar-shield-keyhole-line-duotone" />
+          </div>
           <h2 class="title title-xl reveal">Private <span class="accent">by design.</span></h2>
           <p class="lede reveal d1">A record of your life deserves the care you would give a diary in a drawer.</p>
           <ul class="pledges reveal d2">
             <li v-for="item in privacyPledges" :key="item.title">
-              <UIcon :name="item.icon" class="pledge-icon" aria-hidden="true" />
               <p class="pledge-title">{{ item.title }}</p>
               <p class="pledge-desc">{{ item.desc }}</p>
             </li>
@@ -508,7 +537,7 @@ onBeforeUnmount(() => {
   inset: 0 0 auto;
   z-index: 400;
   display: flex;
-  height: 64px;
+  height: 74px;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
@@ -657,9 +686,13 @@ onBeforeUnmount(() => {
   z-index: 1;
 }
 
+.hero-copy {
+  width: min(100%, 680px);
+}
+
 .hero-title {
   font-family: var(--lp-display);
-  font-size: clamp(40px, 6.4vw, 82px);
+  font-size: clamp(40px, 6.4vw, 79px);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.02;
@@ -681,7 +714,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  margin-top: 36px;
+  margin-top: 72px;
 }
 
 .hero-visual {
@@ -712,6 +745,10 @@ onBeforeUnmount(() => {
 }
 
 .hero-platforms {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   margin-top: -8px;
   font-size: 13px;
 }
@@ -816,6 +853,7 @@ onBeforeUnmount(() => {
 .gather {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-items: start;
   gap: clamp(32px, 6vw, 96px);
   margin-top: clamp(56px, 8vw, 96px);
 }
@@ -833,7 +871,7 @@ onBeforeUnmount(() => {
 
 .scatter {
   position: relative;
-  height: 440px;
+  height: 600px;
 }
 
 .frag {
@@ -856,11 +894,11 @@ onBeforeUnmount(() => {
   color: var(--lp-t3);
 }
 
-.frag-roll { top: 0; left: 2%; width: 232px; transform: rotate(-4deg); }
-.frag-note { top: 34px; right: 2%; width: 210px; transform: rotate(3deg); background: #221f17; border-color: rgba(230, 162, 60, 0.18); }
-.frag-streak { top: 214px; left: 30%; width: 236px; transform: rotate(-1.5deg); }
-.frag-memory { bottom: 34px; left: 0; display: flex; align-items: center; gap: 12px; width: 230px; border-radius: 20px; transform: rotate(2.5deg); background: rgba(40, 40, 46, 0.92); }
-.frag-post { right: 4%; bottom: 0; width: 196px; transform: rotate(-3deg); }
+.frag-roll { top: 20px; left: 2%; width: 232px; transform: rotate(-4deg); }
+.frag-note { top: 64px; right: 2%; width: 210px; transform: rotate(3deg); background: #221f17; border-color: rgba(230, 162, 60, 0.18); }
+.frag-streak { top: 290px; left: 26%; width: 236px; transform: rotate(-1.5deg); }
+.frag-memory { bottom: 110px; left: 0; display: flex; align-items: center; gap: 12px; width: 230px; border-radius: 20px; transform: rotate(2.5deg); background: rgba(40, 40, 46, 0.92); }
+.frag-post { right: 4%; bottom: 40px; width: 196px; transform: rotate(-3deg); }
 
 .roll-grid {
   display: grid;
@@ -935,68 +973,153 @@ onBeforeUnmount(() => {
   margin-top: 2px;
 }
 
-.spine {
-  display: grid;
-  grid-template-columns: 26px 1fr;
-  column-gap: 18px;
-  row-gap: 12px;
+.story {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.spine-phase {
-  position: relative;
-  grid-column: 1;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tone) 55%, transparent);
+/* One phase: its card across the spine, then its memories alternating either side, as in My Story. */
+.story-phase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
 }
 
-.spine-phase em {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  color: rgba(255, 255, 255, 0.92);
-  font-family: var(--lp-display);
-  font-size: 11px;
-  font-style: normal;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  transform: translate(-50%, -50%) rotate(180deg);
-  writing-mode: vertical-rl;
-}
-
-.spine-moment {
-  display: flex;
+.story-spine {
   grid-column: 2;
-  align-items: center;
-  gap: 14px;
-  padding: 10px;
-  border: 1px solid var(--lp-line-2);
-  border-left: 3px solid var(--tone);
+  grid-row: 1 / 3;
+  justify-self: center;
+  width: 3px;
+  background: color-mix(in srgb, var(--tone) 70%, transparent);
+}
+
+.story-phase:first-child .story-spine {
+  border-radius: 3px 3px 0 0;
+}
+
+.story-phase:last-child .story-spine {
+  border-radius: 0 0 3px 3px;
+}
+
+.phase-card {
+  z-index: 1;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: center;
+  margin: 0 0 16px;
+  padding: 10px 22px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
   border-radius: 14px;
-  background: var(--lp-surface);
+  background: color-mix(in srgb, var(--tone) 20%, #141418);
+  text-align: center;
 }
 
-.spine-moment img {
-  width: 64px;
-  height: 64px;
-  flex-shrink: 0;
-  border-radius: 10px;
-  object-fit: cover;
+.story-phase + .story-phase .phase-card {
+  margin-top: 4px;
 }
 
-.spine-title {
+.phase-title {
   color: var(--lp-t1);
   font-family: var(--lp-display);
   font-size: 16px;
-  font-weight: 500;
-  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
-.spine-date {
-  color: var(--lp-t2);
-  font-size: 14px;
+.story-date {
+  color: rgba(255, 255, 255, 0.62);
+  font-family: var(--lp-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.phase-card .story-date {
+  margin-top: 4px;
+}
+
+.story-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0 0 20px;
+  list-style: none;
+}
+
+.story-left { grid-column: 1; grid-row: 2; }
+.story-right { grid-column: 3; grid-row: 2; padding-top: 48px; }
+
+.memory-card {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tone) 24%, #141418);
+}
+
+/* The ring where the memory meets the spine. */
+.memory-card::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--tone);
+  border-radius: 50%;
+  background: var(--lp-bg);
+}
+
+.story-left .memory-card::after { right: -20px; }
+.story-right .memory-card::after { left: -20px; }
+
+.memory-card img {
+  display: block;
+  width: 100%;
+  height: 96px;
+  border-radius: 13px 13px 0 0;
+  object-fit: cover;
+}
+
+.memory-body {
+  padding: 10px 12px 12px;
+}
+
+.memory-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+}
+
+.memory-name {
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.memory-medal {
+  width: 1em;
+  height: 1em;
+  margin-right: 3px;
+  vertical-align: -0.12em;
+}
+
+.memory-desc {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
 /* III–V · scenes: copy and product side by side, alternating. */
@@ -1025,7 +1148,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-/* Privacy: one large statement over a strip of five pledges, each with its mark. */
+/* Privacy: one mark, one large statement, then a strip of five pledges. */
 .pledges {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1049,12 +1172,18 @@ onBeforeUnmount(() => {
   padding-right: 0;
 }
 
-.pledge-icon {
-  display: block;
-  width: 30px;
-  height: 30px;
-  margin-bottom: 20px;
+.privacy-mark {
+  display: grid;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 32px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--lp-accent-text) 30%, transparent);
+  border-radius: 26px;
+  background: radial-gradient(circle at 50% 30%, rgba(59, 130, 246, 0.22), rgba(59, 130, 246, 0.04) 70%);
+  box-shadow: 0 0 60px rgba(59, 130, 246, 0.18);
   color: var(--lp-accent-text);
+  font-size: 48px;
 }
 
 .pledge-title {
@@ -1205,15 +1334,11 @@ onBeforeUnmount(() => {
   .pledges li,
   .pledges li:first-child {
     display: grid;
-    grid-template-columns: 30px minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 22px;
     padding: 24px 0;
     border-bottom: 1px solid var(--lp-line);
     border-left: 0;
-  }
-
-  .pledge-icon {
-    margin: 0;
   }
 
   .pledge-desc {
@@ -1224,10 +1349,18 @@ onBeforeUnmount(() => {
     order: 0;
   }
 
+  /* Stacked, the fragments no longer need to match the story's height. */
   .scatter {
     max-width: 460px;
+    height: 440px;
     margin: 0 auto;
   }
+
+  .frag-roll { top: 0; }
+  .frag-note { top: 34px; }
+  .frag-streak { top: 214px; left: 30%; }
+  .frag-memory { bottom: 34px; }
+  .frag-post { bottom: 0; }
 }
 
 @media (max-width: 720px) {
@@ -1235,28 +1368,16 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .hero-sub span {
-    display: inline;
-  }
-
-  .hero-sub {
-    text-wrap: balance;
-  }
-
   .pledges li,
   .pledges li:first-child {
-    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     row-gap: 6px;
-  }
-
-  .pledge-desc {
-    grid-column: 2;
   }
 }
 
 @media (max-width: 520px) {
   .nav {
-    height: 58px;
+    height: 67px;
   }
 
   .nav-actions {
