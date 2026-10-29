@@ -1,25 +1,29 @@
 import { and, eq, gte, lte, desc, asc, sql, inArray } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
-import { getDb } from '../client';
+import { getDb, executeD1Batch } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
-import { unwrapFirstRow, unwrapRows } from '../utils';
+import { D1_IN_LIST_CHUNK, selectInChunks, unwrapFirstRow } from '../utils';
 import { invalidateAppDataCache } from './appData';
+import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import {
   habitCreateSchema,
   habitUpdateSchema,
   habitConfigInputSchema,
   habitEntryInputSchema,
+  habitEntryMutationChangesReport,
   habitEntryUpdateSchema,
   habitSchema,
   habitConfigVersionSchema,
   habitEntrySchema,
+  habitArchivePeriodSchema,
   type HabitCreateInput,
   type HabitUpdateInput,
   type HabitConfigInput,
   type HabitEntryInput
 } from '~~/lib/domain/habits';
 import { timePartsSchema } from '~~/lib/domain/habits';
+import { accountTodayKey, earliestTodayKey } from '~~/server/utils/accountToday';
 
 type HabitRow = InferSelectModel<typeof habits>;
 type HabitConfigRow = InferSelectModel<typeof habitConfigVersions>;
@@ -28,61 +32,16 @@ type HabitConfigInsert = typeof habitConfigVersions.$inferInsert;
 type HabitEntryInsert = typeof habitEntries.$inferInsert;
 
 const nowIso = () => new Date().toISOString();
-const todayKey = () => new Date().toISOString().slice(0, 10);
 const normalizeHabitTitle = (value: string) => value.trim().toLocaleLowerCase();
 
-let habitsSortOrderEnsured = false;
-async function ensureHabitsSortOrderColumn() {
-  if (habitsSortOrderEnsured) return;
-  const database = getDb();
-
-  let hasSortOrder = false;
-  try {
-    const info = await database.run(sql.raw(`PRAGMA table_info('habits')`));
-    const columns = unwrapRows<unknown>(info);
-    hasSortOrder = columns.some((col) => {
-      if (!col) return false;
-      if (Array.isArray(col)) {
-        return col[1] === 'sort_order';
-      }
-      return (col as { name?: string }).name === 'sort_order';
-    });
-  } catch {
-    // If PRAGMA fails (proxy quirks), continue with an ALTER attempt below.
-    hasSortOrder = false;
-  }
-
-  if (!hasSortOrder) {
-    // Runtime safeguard: ensure schema is usable even if migrations haven't run yet.
-    try {
-      await database.run(sql.raw(`ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`));
-    } catch (err: any) {
-      // If the column already exists (race/mis-detection), treat as success.
-      const msg = String(err?.message ?? err ?? '');
-      if (/duplicate column name:\\s*sort_order/i.test(msg)) {
-        hasSortOrder = true;
-      } else {
-        throw err;
-      }
+function rethrowHabitEntryError(error: unknown): never {
+  let current: any = error;
+  for (let depth = 0; depth < 6 && current; depth += 1, current = current.cause) {
+    if (String(current.message ?? '').includes('habit_archived')) {
+      throw createError({ statusCode: 409, statusMessage: 'This habit is archived or this day was paused' });
     }
-
-    await database.run(sql.raw(`
-        UPDATE habits
-        SET sort_order = (
-          SELECT COUNT(*)
-          FROM habits h2
-          WHERE h2.user_id = habits.user_id
-            AND (
-              h2.created_at < habits.created_at
-              OR (h2.created_at = habits.created_at AND h2.id <= habits.id)
-            )
-        ) - 1
-      `));
-
-    await database.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order)`));
   }
-
-  habitsSortOrderEnsured = true;
+  throw error;
 }
 
 async function assertHabitTitleAvailable(userId: string, title: string, excludeHabitId?: string) {
@@ -91,7 +50,7 @@ async function assertHabitTitleAvailable(userId: string, title: string, excludeH
 
   const db = getDb();
   const existing = await db
-    .select({ id: habits.id })
+    .select({ id: habits.id, archivedAt: habits.archivedAt })
     .from(habits)
     .where(and(
       eq(habits.userId, userId),
@@ -103,7 +62,8 @@ async function assertHabitTitleAvailable(userId: string, title: string, excludeH
   if (existing?.id) {
     throw createError({
       statusCode: 409,
-      statusMessage: 'A habit with this name already exists'
+      statusMessage: 'A habit with this name already exists',
+      data: { code: 'habit_title_taken', archived: Boolean(existing.archivedAt) }
     });
   }
 }
@@ -177,6 +137,7 @@ function mapHabit(row: HabitRow, configRow?: HabitConfigRow | null, hasEntries =
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     archivedAt: row.archivedAt ?? null,
+    archivePeriods: habitArchivePeriodSchema.array().parse(JSON.parse(row.archivePeriodsJson)),
     hasEntries: !!hasEntries,
     currentConfig: mapConfig(configRow)
   });
@@ -238,34 +199,20 @@ function buildConfigInsert(
 function resolveEffectiveFrom(
   scope: 'history' | 'future',
   requested: string | undefined,
-  habitStart: string
+  habitStart: string,
+  today: string
 ) {
-  const today = todayKey();
   if (scope === 'history') {
     return requested ?? habitStart ?? today;
   }
-  // "future" means "do not retroactively change history by default".
-  //
-  // The UI uses local day-keys, but the server's `todayKey()` is UTC-based.
-  // Around UTC midnight, local "today" can be `today - 1`, and clamping would
-  // incorrectly push the effective date forward by one day (making the UI pick
-  // the previous config until local midnight).
-  //
-  // Accept an explicitly requested effectiveFrom as long as it's not far in the
-  // past. We allow a 1-day tolerance relative to UTC "today" to cover timezone
-  // differences, while still preventing accidental backdating when applyScope is
-  // 'future'.
-  if (requested) {
-    const utc = new Date(today + 'T00:00:00Z');
-    const prev = new Date(utc.getTime() - 24 * 60 * 60 * 1000);
-    const prevKey = prev.toISOString().slice(0, 10);
-    if (requested >= prevKey) return requested;
-  }
+  // "future" means "do not retroactively change history by default". The client sends its local day, so accept
+  // any requested date that is today somewhere (server/utils/accountToday.ts) while still refusing backdating;
+  // without a request, start from the account's today.
+  if (requested && requested >= earliestTodayKey()) return requested;
   return today;
 }
 
 export async function listHabits(userId: string) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const rows = await db
     .select({
@@ -283,7 +230,6 @@ export async function listHabits(userId: string) {
 }
 
 export async function getHabit(userId: string, habitId: string) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const row = await db
     .select({
@@ -301,14 +247,22 @@ export async function getHabit(userId: string, habitId: string) {
 }
 
 export async function createHabit(userId: string, payload: HabitCreateInput) {
-  await ensureHabitsSortOrderColumn();
   const parsed = habitCreateSchema.parse(payload);
+  // A replayed create (lost response, same client id) returns the habit it made
+  // instead of a misleading duplicate-title conflict.
+  if (parsed.id) {
+    const existing = await getDb().select({ title: habits.title }).from(habits)
+      .where(and(eq(habits.userId, userId), eq(habits.id, parsed.id))).get();
+    if (existing?.title === parsed.title) return await getHabit(userId, parsed.id);
+    if (existing) throw createError({ statusCode: 409, statusMessage: 'This habit already exists' });
+  }
   await assertHabitTitleAvailable(userId, parsed.title);
   const habitId = parsed.id ?? crypto.randomUUID();
   const configId = crypto.randomUUID();
   const now = nowIso();
-  const startDate = parsed.startDate ?? todayKey();
-  const missedEntryMode = parsed.missedEntryMode ?? 'neutral';
+  const today = await accountTodayKey(userId);
+  const startDate = parsed.startDate ?? today;
+  const missedEntryMode = parsed.missedEntryMode ?? (parsed.config.direction === 'at-least' ? 'not-done' : 'neutral');
   const db = getDb();
 
   const nextSortRow = await db
@@ -318,31 +272,41 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
     .get();
   const nextSortOrder = (nextSortRow?.max ?? -1) + 1;
 
-  await db.insert(habits).values({
-    id: habitId,
-    userId,
-    title: parsed.title,
-    description: parsed.description ?? null,
-    startDate,
-    endDate: parsed.endDate ?? null,
-    missedEntryMode,
-    completedAt: null,
-    sortOrder: nextSortOrder,
-    createdAt: now,
-    updatedAt: now,
-    currentConfigId: configId
-  }).run();
-
-  const effectiveFrom = resolveEffectiveFrom(parsed.config.applyScope ?? 'future', parsed.config.effectiveFrom, startDate);
+  const effectiveFrom = resolveEffectiveFrom(parsed.config.applyScope ?? 'future', parsed.config.effectiveFrom, startDate, today);
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed.config, now);
-  await db.insert(habitConfigVersions).values(configRow).run();
+  await assertQuotaAvailable(userId, 'active_habits', 1);
+
+  try {
+    await executeD1Batch([
+      {
+        sql: `INSERT INTO habits (id, user_id, title, description, start_date, end_date, missed_entry_mode, completed_at, sort_order, created_at, updated_at, current_config_id)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        params: [habitId, userId, parsed.title, parsed.description ?? null, startDate, parsed.endDate ?? null, missedEntryMode, null, nextSortOrder, now, now, configId]
+      },
+      {
+        sql: `INSERT INTO habit_config_versions (id, user_id, habit_id, effective_from, tracking_mode, direction, boolean_count, boolean_once_per_day, boolean_interval, boolean_unit, measurement_category, measurement_unit, measurement_time_format, measurement_goal_value, measurement_goal_unit, measurement_goal_parts, measurement_every_interval, measurement_every_unit, measurement_every_count, measurement_count_label_singular, measurement_count_label_plural, custom_count_label, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        params: [
+          configRow.id, configRow.userId, configRow.habitId, configRow.effectiveFrom,
+          configRow.trackingMode, configRow.direction, configRow.booleanCount,
+          configRow.booleanOncePerDay, configRow.booleanInterval, configRow.booleanUnit,
+          configRow.measurementCategory, configRow.measurementUnit, configRow.measurementTimeFormat,
+          configRow.measurementGoalValue, configRow.measurementGoalUnit, configRow.measurementGoalParts,
+          configRow.measurementEveryInterval, configRow.measurementEveryUnit, configRow.measurementEveryCount,
+          configRow.measurementCountLabelSingular, configRow.measurementCountLabelPlural, configRow.customCountLabel,
+          configRow.createdAt, configRow.updatedAt
+        ]
+      }
+    ]);
+  } catch (error) {
+    await mapQuotaError(error, userId, 'active_habits');
+  }
 
   invalidateAppDataCache(userId);
   return await getHabit(userId, habitId);
 }
 
 export async function reorderHabits(userId: string, orderedIds: string[]) {
-  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const now = nowIso();
   const unique = Array.from(new Set((orderedIds || []).map(String).filter(Boolean)));
@@ -388,8 +352,64 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   if (Object.keys(parsed).length === 0) {
     return await getHabit(userId, habitId);
   }
+  if (parsed.archivedAt !== undefined) {
+    if (Object.keys(parsed).some((key) => key !== 'archivedAt' && key !== 'lifecycleDate')) {
+      throw createError({ statusCode: 400, statusMessage: 'Archive state must be changed separately' });
+    }
+    const now = nowIso();
+    const utcDay = now.slice(0, 10);
+    const day = parsed.lifecycleDate ?? utcDay;
+    if (Math.abs(Date.parse(`${day}T00:00:00Z`) - Date.parse(`${utcDay}T00:00:00Z`)) > 86400000) {
+      throw createError({ statusCode: 400, statusMessage: 'Archive date must be today' });
+    }
+    const db = getDb();
+    const existing = await db.select({ archivedAt: habits.archivedAt }).from(habits)
+      .where(and(eq(habits.userId, userId), eq(habits.id, habitId))).get();
+    if (!existing) return null;
+    if (parsed.archivedAt === null && existing.archivedAt) await assertQuotaAvailable(userId, 'active_habits', 1);
+    try {
+      if (parsed.archivedAt !== null) {
+        await db.update(habits).set({
+          archivedAt: now, updatedAt: now,
+          archivePeriodsJson: sql`json_insert(${habits.archivePeriodsJson}, '$[#]', json_object(
+            'startedAt', ${now}, 'startDate', ${day}, 'endedAt', NULL, 'endDate', NULL))`
+        }).where(and(eq(habits.userId, userId), eq(habits.id, habitId), sql`${habits.archivedAt} IS NULL`)).run();
+      } else {
+        await db.update(habits).set({
+          archivedAt: null, updatedAt: now,
+          archivePeriodsJson: sql`CASE WHEN json_array_length(${habits.archivePeriodsJson}) = 0 THEN
+            json_array(json_object('startedAt', ${habits.archivedAt}, 'startDate', substr(${habits.archivedAt}, 1, 10),
+              'endedAt', ${now}, 'endDate', ${day}))
+            ELSE json_set(${habits.archivePeriodsJson},
+              '$[' || (json_array_length(${habits.archivePeriodsJson}) - 1) || '].endedAt', ${now},
+              '$[' || (json_array_length(${habits.archivePeriodsJson}) - 1) || '].endDate', ${day}) END`
+        }).where(and(eq(habits.userId, userId), eq(habits.id, habitId), sql`${habits.archivedAt} IS NOT NULL`)).run();
+      }
+    } catch (error) {
+      await mapQuotaError(error, userId, 'active_habits');
+    }
+    invalidateAppDataCache(userId);
+    return await getHabit(userId, habitId);
+  }
+  if (parsed.lifecycleDate !== undefined) {
+    throw createError({ statusCode: 400, statusMessage: 'Archive date requires archive state' });
+  }
   if (parsed.title !== undefined) {
     await assertHabitTitleAvailable(userId, parsed.title, habitId);
+  }
+
+  if (parsed.startDate !== undefined) {
+    const earliestEntry = await getDb()
+      .select({ date: sql<string | null>`min(${habitEntries.entryDate})` })
+      .from(habitEntries)
+      .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId)))
+      .get();
+    if (earliestEntry?.date && parsed.startDate > earliestEntry.date) {
+      throw createError({
+        statusCode: 400,
+        statusMessage: 'Start date must be on or before the first existing entry'
+      });
+    }
   }
 
   const now = nowIso();
@@ -399,12 +419,15 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   if (parsed.startDate !== undefined) updatePayload.startDate = parsed.startDate;
   if (parsed.endDate !== undefined) updatePayload.endDate = parsed.endDate ?? null;
   if (parsed.missedEntryMode !== undefined) updatePayload.missedEntryMode = parsed.missedEntryMode;
-  if (parsed.archivedAt !== undefined) updatePayload.archivedAt = parsed.archivedAt ?? null;
   const db = getDb();
-  await db.update(habits)
-    .set(updatePayload)
-    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
-    .run();
+  try {
+    await db.update(habits)
+      .set(updatePayload)
+      .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+      .run();
+  } catch (error) {
+    await mapQuotaError(error, userId, 'active_habits');
+  }
 
   invalidateAppDataCache(userId);
   return await getHabit(userId, habitId);
@@ -456,28 +479,30 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
 
   const now = nowIso();
   const configId = crypto.randomUUID();
-  const effectiveFrom = resolveEffectiveFrom(parsed.applyScope ?? 'future', parsed.effectiveFrom, habitRow.startDate);
+  const effectiveFrom = resolveEffectiveFrom(parsed.applyScope ?? 'future', parsed.effectiveFrom, habitRow.startDate, await accountTodayKey(userId));
 
   // When applying a config to the entire history, ensure it truly overrides
   // any previously-created config versions (including those with later
   // effectiveFrom dates). We do this by normalizing all existing config
   // versions for the habit to the same effectiveFrom, so the most recently
   // created config wins via the (effectiveFrom desc, createdAt desc) ordering.
-  if ((parsed.applyScope ?? 'future') === 'history') {
-    await db
-      .update(habitConfigVersions)
-      .set({ effectiveFrom, updatedAt: now })
-      .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
-      .run();
-  }
-
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed, now);
 
-  await db.insert(habitConfigVersions).values(configRow).run();
-  await db.update(habits)
-    .set({ currentConfigId: configId, updatedAt: now })
-    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
-    .run();
+  // History normalization, the new version and the current pointer commit together.
+  await executeD1Batch([
+    ...((parsed.applyScope ?? 'future') === 'history'
+      ? [db
+        .update(habitConfigVersions)
+        .set({ effectiveFrom, updatedAt: now })
+        .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
+        .toSQL()]
+      : []),
+    db.insert(habitConfigVersions).values(configRow).toSQL(),
+    db.update(habits)
+      .set({ currentConfigId: configId, updatedAt: now })
+      .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+      .toSQL()
+  ]);
 
   return mapConfig({ ...configRow, createdAt: now, updatedAt: now } as HabitConfigRow);
 }
@@ -485,24 +510,48 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
 export async function listHabitEntriesBulk(
   userId: string,
   habitIds: string[],
-  opts: { from?: string; to?: string } = {}
+  opts: { from?: string; to?: string; limit?: number } = {}
 ) {
-  if (!habitIds.length) return [];
+  return (await listHabitEntriesBulkPage(userId, habitIds, opts)).entries;
+}
+
+/** Exposes raw-row truncation so eligibility never guesses from incomplete history. */
+export async function listHabitEntriesBulkPage(
+  userId: string,
+  habitIds: string[],
+  opts: { from?: string; to?: string; limit?: number } = {}
+) {
+  if (!habitIds.length) return { entries: [], truncated: false };
   const db = getDb();
-  const rows = await db
+  const chunked = habitIds.length > D1_IN_LIST_CHUNK;
+  let rows = await selectInChunks(habitIds, chunk => db
     .select()
     .from(habitEntries)
     .where(
       and(
         eq(habitEntries.userId, userId),
-        inArray(habitEntries.habitId, habitIds),
+        inArray(habitEntries.habitId, chunk),
         opts.from ? gte(habitEntries.entryDate, opts.from) : undefined,
         opts.to ? lte(habitEntries.entryDate, opts.to) : undefined
       )
     )
     // Ensure newest entry wins if duplicates exist for the same day.
-    .orderBy(asc(habitEntries.habitId), desc(habitEntries.entryDate), desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
-    .all() as HabitEntryRow[];
+    .orderBy(
+      asc(habitEntries.habitId),
+      desc(habitEntries.entryDate),
+      desc(habitEntries.updatedAt),
+      desc(habitEntries.createdAt),
+      desc(habitEntries.id)
+    )
+    .limit(opts.limit ?? -1)
+    .all() as Promise<HabitEntryRow[]>);
+  if (chunked) {
+    // Re-apply the SQL order and limit across chunks.
+    const cmp = (a: unknown, b: unknown) => (String(a ?? '') < String(b ?? '') ? -1 : String(a ?? '') > String(b ?? '') ? 1 : 0);
+    rows.sort((a, b) => cmp(a.habitId, b.habitId) || cmp(b.entryDate, a.entryDate)
+      || cmp(b.updatedAt, a.updatedAt) || cmp(b.createdAt, a.createdAt) || cmp(b.id, a.id));
+    if (opts.limit != null && opts.limit >= 0) rows = rows.slice(0, opts.limit);
+  }
 
   // Deduplicate by (habitId, entryDate). The app treats a day as having a
   // single aggregated entry; older duplicates can exist due to previous bugs.
@@ -514,7 +563,24 @@ export async function listHabitEntriesBulk(
     seen.add(key);
     deduped.push(row);
   }
-  return deduped.map(mapEntry);
+  return { entries: deduped.map(mapEntry), truncated: opts.limit != null && opts.limit > 0 && rows.length >= opts.limit };
+}
+
+/** One configuration per owned habit, with the same date/tie rules as the domain resolver. */
+export async function listHabitsForReminderDate(userId: string, habitIds: string[], date: string) {
+  if (!habitIds.length) return [];
+  const rows = await getDb().select({ habit: habits, config: habitConfigVersions }).from(habits)
+    .leftJoin(habitConfigVersions, sql`${habitConfigVersions.userId}=${userId}
+      AND ${habitConfigVersions.habitId}=${habits.id} AND ${habitConfigVersions.id} = COALESCE(
+      (SELECT c.id FROM habit_config_versions c
+        WHERE c.user_id=${userId} AND c.habit_id=${habits.id} AND c.effective_from<=${date}
+        ORDER BY c.effective_from DESC, c.created_at DESC, c.id DESC LIMIT 1),
+      (SELECT c.id FROM habit_config_versions c
+        WHERE c.user_id=${userId} AND c.habit_id=${habits.id}
+        ORDER BY c.effective_from ASC, c.created_at DESC, c.id DESC LIMIT 1),
+      ${habits.currentConfigId})`)
+    .where(and(eq(habits.userId, userId), inArray(habits.id, habitIds))).all();
+  return rows.map(row => mapHabit(row.habit, row.config));
 }
 
 export async function listHabitConfigVersions(userId: string, habitId: string) {
@@ -526,7 +592,10 @@ export async function listHabitConfigVersions(userId: string, habitId: string) {
     .orderBy(desc(habitConfigVersions.effectiveFrom), desc(habitConfigVersions.createdAt))
     .all() as HabitConfigRow[];
 
-  return rows.map((row) => mapConfig(row));
+  return rows.flatMap((row) => {
+    const config = mapConfig(row);
+    return config ? [config] : [];
+  });
 }
 
 export async function listHabitEntries(userId: string, habitId: string, opts?: { from?: string; to?: string }) {
@@ -544,7 +613,12 @@ export async function listHabitEntries(userId: string, habitId: string, opts?: {
     .from(habitEntries)
     .where(and(...conditions))
     // Ensure newest entry wins if duplicates exist for the same day.
-    .orderBy(desc(habitEntries.entryDate), desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
+    .orderBy(
+      desc(habitEntries.entryDate),
+      desc(habitEntries.updatedAt),
+      desc(habitEntries.createdAt),
+      desc(habitEntries.id)
+    )
     .all() as HabitEntryRow[];
 
   const seenDates = new Set<string>();
@@ -601,32 +675,45 @@ async function getHabitEntry(userId: string, habitId: string, entryId: string) {
   return mapEntry(typedRow);
 }
 
-export async function createHabitEntry(userId: string, habitId: string, payload: HabitEntryInput) {
-  const parsed = habitEntryInputSchema.parse(payload);
-  const now = nowIso();
-  const entryId = parsed.id ?? crypto.randomUUID();
-
-  // Defensive upsert: there should be at most one aggregated entry per day.
-  // If a duplicate exists (from older clients/bugs), update the newest one
-  // instead of inserting a new row.
+export async function getHabitEntryForDate(userId: string, habitId: string, entryDate: string) {
   const db = getDb();
-  const existing = await db
-    .select({ id: habitEntries.id })
+  const result = await db
+    .select()
     .from(habitEntries)
-    .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.entryDate, parsed.entryDate)))
-    .orderBy(desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
+    .where(and(
+      eq(habitEntries.userId, userId),
+      eq(habitEntries.habitId, habitId),
+      eq(habitEntries.entryDate, entryDate)
+    ))
+    .orderBy(desc(habitEntries.updatedAt), desc(habitEntries.createdAt), desc(habitEntries.id))
     .get();
-  const existingRow = unwrapFirstRow<{ id: string }>(existing);
+  const typedRow = unwrapFirstRow<HabitEntryRow>(result);
+  return typedRow ? mapEntry(typedRow) : null;
+}
 
-  if (existingRow?.id) {
-    return await updateHabitEntry(userId, habitId, existingRow.id, parsed);
-  }
+export async function upsertHabitEntryForDate(
+  userId: string,
+  habitId: string,
+  entryDate: string,
+  payload: HabitEntryInput
+) {
+  return (await upsertHabitEntryForDateWithOutcome(userId, habitId, entryDate, payload)).value;
+}
 
+export async function upsertHabitEntryForDateWithOutcome(
+  userId: string,
+  habitId: string,
+  entryDate: string,
+  payload: HabitEntryInput
+) {
+  const parsed = habitEntryInputSchema.parse({ ...payload, entryDate });
+  const previous = await getHabitEntryForDate(userId, habitId, entryDate);
+  const now = nowIso();
   const insertRow: HabitEntryInsert = {
-    id: entryId,
+    id: parsed.id ?? crypto.randomUUID(),
     userId,
     habitId,
-    entryDate: parsed.entryDate,
+    entryDate,
     valueNumber: parsed.valueNumber ?? null,
     valueCount: parsed.valueCount ?? null,
     valueParts: parsed.valueParts ? serializeParts(parsed.valueParts) : null,
@@ -634,8 +721,38 @@ export async function createHabitEntry(userId: string, habitId: string, payload:
     createdAt: now,
     updatedAt: now
   };
-  await db.insert(habitEntries).values(insertRow).run();
-  return await getHabitEntry(userId, habitId, entryId);
+
+  const db = getDb();
+  try { await db.insert(habitEntries)
+    .values(insertRow)
+    .onConflictDoUpdate({
+      target: [habitEntries.userId, habitEntries.habitId, habitEntries.entryDate],
+      set: {
+        valueNumber: insertRow.valueNumber,
+        valueCount: insertRow.valueCount,
+        valueParts: insertRow.valueParts,
+        note: insertRow.note,
+        updatedAt: now
+      }
+    })
+    .run();
+  } catch (error) { rethrowHabitEntryError(error); }
+
+  invalidateAppDataCache(userId);
+  return {
+    value: await getHabitEntryForDate(userId, habitId, entryDate),
+    meaningfulReportChanged: habitEntryMutationChangesReport(previous, parsed)
+  };
+}
+
+export async function createHabitEntry(userId: string, habitId: string, payload: HabitEntryInput) {
+  const parsed = habitEntryInputSchema.parse(payload);
+  return await upsertHabitEntryForDate(userId, habitId, parsed.entryDate, parsed);
+}
+
+export async function createHabitEntryWithOutcome(userId: string, habitId: string, payload: HabitEntryInput) {
+  const parsed = habitEntryInputSchema.parse(payload);
+  return await upsertHabitEntryForDateWithOutcome(userId, habitId, parsed.entryDate, parsed);
 }
 
 export async function updateHabitEntry(
@@ -644,9 +761,19 @@ export async function updateHabitEntry(
   entryId: string,
   patch: Partial<HabitEntryInput>
 ) {
+  return (await updateHabitEntryWithOutcome(userId, habitId, entryId, patch)).value;
+}
+
+export async function updateHabitEntryWithOutcome(
+  userId: string,
+  habitId: string,
+  entryId: string,
+  patch: Partial<HabitEntryInput>
+) {
   const parsed = habitEntryUpdateSchema.parse(patch ?? {});
+  const previous = await getHabitEntry(userId, habitId, entryId);
   if (Object.keys(parsed).length === 0) {
-    return await getHabitEntry(userId, habitId, entryId);
+    return { value: previous, meaningfulReportChanged: false };
   }
   const now = nowIso();
   const updatePayload: Partial<typeof habitEntries.$inferInsert> = { updatedAt: now };
@@ -656,12 +783,29 @@ export async function updateHabitEntry(
   if (parsed.valueParts !== undefined) updatePayload.valueParts = parsed.valueParts ? serializeParts(parsed.valueParts) : null;
   if (parsed.note !== undefined) updatePayload.note = parsed.note ?? null;
   const db = getDb();
-  await db.update(habitEntries)
+  try { await db.update(habitEntries)
     .set(updatePayload)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
     .run();
+  } catch (error) { rethrowHabitEntryError(error); }
 
-  return await getHabitEntry(userId, habitId, entryId);
+  invalidateAppDataCache(userId);
+  return {
+    value: await getHabitEntry(userId, habitId, entryId),
+    meaningfulReportChanged: habitEntryMutationChangesReport(previous, parsed)
+  };
+}
+
+export async function deleteHabitEntryForDate(userId: string, habitId: string, entryDate: string) {
+  const db = getDb();
+  await db.delete(habitEntries)
+    .where(and(
+      eq(habitEntries.userId, userId),
+      eq(habitEntries.habitId, habitId),
+      eq(habitEntries.entryDate, entryDate)
+    ))
+    .run();
+  invalidateAppDataCache(userId);
 }
 
 export async function deleteHabitEntry(userId: string, habitId: string, entryId: string) {
@@ -669,13 +813,23 @@ export async function deleteHabitEntry(userId: string, habitId: string, entryId:
   await db.delete(habitEntries)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
     .run();
+  invalidateAppDataCache(userId);
 }
 
 export async function deleteHabit(userId: string, habitId: string) {
-  const db = getDb();
-  await db.delete(habits)
-    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
-    .run();
+  const now = nowIso();
+  // Habit reminder schedules have no foreign key to the habit. They go with it, and
+  // their unsent occurrences are suppressed exactly as a schedule delete does.
+  await executeD1Batch([
+    {
+      sql: `UPDATE reminder_delivery_outbox SET status='suppressed', diagnostic_code='schedule_deleted', updated_at=?
+        WHERE user_id=? AND status IN ('pending', 'processing') AND submitted_at IS NULL
+          AND schedule_id IN (SELECT id FROM reminder_schedules WHERE user_id=? AND habit_id=?)`,
+      params: [now, userId, userId, habitId]
+    },
+    { sql: 'DELETE FROM reminder_schedules WHERE user_id=? AND habit_id=?', params: [userId, habitId] },
+    { sql: 'DELETE FROM habits WHERE user_id=? AND id=?', params: [userId, habitId] }
+  ]);
 
   invalidateAppDataCache(userId);
 }

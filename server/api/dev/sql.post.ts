@@ -1,14 +1,13 @@
 import { createError, readBody } from 'h3';
 import { sql as sqlTag } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 type SqlBody = {
   sql?: string;
   params?: unknown[];
   allowWrite?: boolean;
 };
-
-const isDev = () => process.env.NODE_ENV === 'development';
 
 const firstKeyword = (sql: string) => {
   const s = sql.trim().replace(/^--.*$/gm, '').trim();
@@ -92,11 +91,7 @@ const describeSqlExecutionError = (error: unknown): string => {
 };
 
 export default defineEventHandler(async (event) => {
-  // This endpoint is intentionally dev-only; never expose raw SQL execution in
-  // preview/prod deployments.
-  if (!isDev()) {
-    throw createError({ statusCode: 404, statusMessage: 'Not found' });
-  }
+  assertDevApiRoute(event);
 
   const body = (await readBody<SqlBody>(event)) ?? {};
   const sql = String(body.sql ?? '').trim();

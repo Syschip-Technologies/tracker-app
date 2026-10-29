@@ -1,6 +1,7 @@
-import { useDebounceFn } from '@vueuse/core';
 import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
+import { detectBrowserTimeZone } from '~/utils/timeZone';
+import { resolveNeutralPalette as resolveThemeNeutralPalette } from '~~/lib/utils/themePreferences';
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
@@ -9,16 +10,28 @@ import {
   type UserPreferences,
   type ViewMode,
   type JournalLayout,
+  type JournalMobileView,
+  type JournalSortOrder,
   type ThemePreference,
   type BodyFont,
   type TitleFont,
+  type JournalFont,
+  type JournalFontSize,
   type NeutralPalette,
   type WeekStartsOn,
   type JournalCardStatusColoringMode,
+  type StoryDescriptionDisplayMode,
+  type StoryCardAccentMode,
+  type MobileStoryProgressMode,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
+import type { ExampleVisibilityKey } from '~~/lib/domain/firstLoadExamples';
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
 import { cloneJournalStatusSeries, cloneJournalTags } from '~~/lib/domain/journal';
+import type { StoryCategory } from '~~/lib/domain/story';
+import { cloneStoryCategories } from '~~/lib/domain/story';
+import { readPendingPreferences, remainingPreferencePatch, writePendingPreferences } from '~/utils/pendingPreferenceWrites';
+import { currentAccountClientEpoch } from '~/utils/accountDeletionClient';
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
 const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
@@ -71,8 +84,8 @@ const readLocalCache = (
     const prefs = userPreferencesSchema.parse(parsed.prefs ?? {});
     const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
     return { prefs, updatedAt };
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to read local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] cache_read_failed');
     // Fall through to legacy cache migration attempt below.
   }
 
@@ -88,8 +101,8 @@ const readLocalCache = (
       localStorage.removeItem(LEGACY_LOCAL_CACHE_KEY);
     } catch { /* ignore */ }
     return { prefs, updatedAt };
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to read legacy local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] legacy_cache_read_failed');
     return null;
   }
 };
@@ -110,14 +123,14 @@ const writeLocalCache = (
       localCacheKeyForUser(userId),
       JSON.stringify({ prefs, updatedAt })
     );
-  } catch (error) {
-    console.warn('[useUserPreferences] Failed to write local cache', error);
+  } catch {
+    console.warn('[useUserPreferences] cache_write_failed');
   }
 };
 
 const readStorySetupCache = (
   userId: string | null | undefined
-): Pick<UserPreferences, 'storyBirthDate' | 'storyExpectedLifespanYears' | 'storyTimeZone'> | null => {
+): Pick<UserPreferences, 'storyBirthDate' | 'storyTimeZone' | 'storyLifeExpectancyYears'> | null => {
   if (!import.meta.client) {
     return null;
   }
@@ -134,10 +147,8 @@ const readStorySetupCache = (
     if (!prefs.storyBirthDate) return null;
     return {
       storyBirthDate: prefs.storyBirthDate ?? null,
-      storyExpectedLifespanYears: typeof prefs.storyExpectedLifespanYears === 'number'
-        ? prefs.storyExpectedLifespanYears
-        : 80,
-      storyTimeZone: prefs.storyTimeZone ?? null
+      storyTimeZone: prefs.storyTimeZone ?? null,
+      storyLifeExpectancyYears: prefs.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears
     };
   } catch {
     return null;
@@ -162,8 +173,8 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
       JSON.stringify({
         prefs: {
           storyBirthDate: prefs.storyBirthDate ?? null,
-          storyExpectedLifespanYears: prefs.storyExpectedLifespanYears,
-          storyTimeZone: prefs.storyTimeZone ?? null
+          storyTimeZone: prefs.storyTimeZone ?? null,
+          storyLifeExpectancyYears: prefs.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears
         }
       })
     );
@@ -175,6 +186,8 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
 
 export function useUserPreferences() {
   const nuxtApp = useNuxtApp();
+  const appApi = useAppApi();
+  const appConfig = useAppConfig() as { ui?: { colors?: Record<string, string> } };
   const normalizeThemeMode = (value: string | null | undefined): 'light' | 'dark' | null => {
     return value === 'light' || value === 'dark' ? value : null;
   };
@@ -185,11 +198,10 @@ export function useUserPreferences() {
   const colorMode = import.meta.client
     ? useColorMode()
     : ({
-        preference: 'system' as const,
-        value: serverMode ?? serverResolvedTheme ?? 'light'
+        preference: 'dark' as const,
+        value: serverMode ?? serverResolvedTheme ?? 'dark'
       } as const);
   const user = useSupabaseUser();
-  const { isDemoMode } = useDemoMode();
   const authUserId = computed<string | null>(() => {
     const u = user.value as any;
     const id = (u?.sub ?? u?.id ?? null) as string | null;
@@ -201,6 +213,11 @@ export function useUserPreferences() {
   const today = useTodayDateParts();
   const currentYear = today.value.year;
   const currentMonth = today.value.month;
+  const todayDateKey = [
+    String(today.value.year).padStart(4, '0'),
+    String(today.value.month).padStart(2, '0'),
+    String(today.value.day).padStart(2, '0')
+  ].join('-');
 
   const clampYear = (value: number) => {
     if (Number.isNaN(value)) return currentYear;
@@ -226,6 +243,8 @@ export function useUserPreferences() {
     'inter': 'Inter',
     'geist': 'Geist'
   };
+  const fontFamily = (font: BodyFont | TitleFont) =>
+    `'${fontMap[String(font)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
 
   const cookieDefaults: Partial<UserPreferences> = {};
 
@@ -264,9 +283,11 @@ export function useUserPreferences() {
   const neutralCookie = getCookie('tracker-neutral');
   const pinnedCookie = getCookie('tracker-sidebar-pinned');
   const showMonthsCookie = getCookie('tracker-journal-show-months');
+  const storyShowStatsCookie = getCookie('tracker-story-show-stats');
   const yearCookie = getCookie('tracker-journal-year');
   const monthCookie = getCookie('tracker-journal-month');
   const weekStartsOnCookie = getCookie('tracker-week-starts-on');
+  const homeHabitsStatusFiltersCookie = getCookie('tracker-home-habits-status-filters');
 
   if (bodyCookie && fontMap[bodyCookie]) {
     cookieDefaults.bodyFont = bodyCookie as BodyFont;
@@ -283,6 +304,9 @@ export function useUserPreferences() {
   if (showMonthsCookie != null) {
     cookieDefaults.journalShowMonths = showMonthsCookie === '1' || showMonthsCookie === 'true';
   }
+  if (storyShowStatsCookie != null) {
+    cookieDefaults.storyShowStats = storyShowStatsCookie === '1' || storyShowStatsCookie === 'true';
+  }
   if (yearCookie) {
     const y = Number(yearCookie);
     if (Number.isFinite(y)) cookieDefaults.journalYear = clampYear(y);
@@ -296,10 +320,13 @@ export function useUserPreferences() {
     if (raw === '0' || raw === 'sun' || raw === 'sunday') cookieDefaults.weekStartsOn = 0;
     if (raw === '1' || raw === 'mon' || raw === 'monday') cookieDefaults.weekStartsOn = 1;
   }
+  if (homeHabitsStatusFiltersCookie != null) {
+    cookieDefaults.homeHabitsShowStatusFilters = homeHabitsStatusFiltersCookie === '1' || homeHabitsStatusFiltersCookie === 'true';
+  }
 
   const state = useState<UserPreferences>('user.preferences.state', () => ({
     ...baseDefaults,
-    ...(isDemoMode.value ? {} : cookieDefaults)
+    ...cookieDefaults
   }));
 
   const getResolvedTheme = () => {
@@ -318,48 +345,71 @@ export function useUserPreferences() {
   };
 
   const resolveNeutralPalette = (palette: NeutralPalette) => (
-    getResolvedTheme() === 'light' && palette === 'neutral'
-      ? 'slate'
-      : palette
+    resolveThemeNeutralPalette(palette, getResolvedTheme()) as NeutralPalette
   );
 
   // Ensure SSR + client hydration both have the correct neutral palette attribute
   // so CSS tokens apply before any user interaction.
   useHead({
     htmlAttrs: {
-      'data-neutral': computed(() => resolveNeutralPalette(state.value.neutralPalette) as unknown as string)
+      'data-neutral': computed(() => resolveNeutralPalette(state.value.neutralPalette) as unknown as string),
+      style: computed(() => ({
+        '--font-sans': fontFamily(state.value.bodyFont),
+        '--font-display': fontFamily(state.value.titleFont)
+      }))
     }
   });
 
   const manualUpdatedAt = useState<string | null>('user.preferences.updatedAt', () => null);
   const isHydrated = useState<boolean>('user.preferences.hydrated', () => false);
   const isFetching = useState<boolean>('user.preferences.fetching', () => false);
+// The account whose server snapshot has been fetched at least once; later fetches (focus, tab return) are
+// background refreshes that pages must not treat as their first load.
+const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFor', () => null);
   const isSaving = useState<boolean>('user.preferences.saving', () => false);
   const isApplying = useState<boolean>('user.preferences.applying', () => false);
   const isDirty = useState<boolean>('user.preferences.dirty', () => false);
   const pendingServerPush = useState<boolean>('user.preferences.pendingServerPush', () => false);
+  const pendingPatch = useState<Partial<UserPreferences>>('user.preferences.pendingPatch', () => ({}));
+  const unsyncedPatch = useState<Partial<UserPreferences>>('user.preferences.unsyncedPatch', () => ({}));
+  const pendingDurable = useState<boolean>('user.preferences.pendingDurable', () => false);
+  const pendingWriteCount = useState<number>('user.preferences.pendingWriteCount', () => 0);
   // Monotonic sequence to guard against out-of-order server responses
   const writeSeq = useState<number>('user.preferences.writeSeq', () => 0);
+  const ownerGeneration = useState<number>('user.preferences.ownerGeneration', () => 0);
+  const preferenceOwnerEpoch = () => `${ownerGeneration.value}:${currentAccountClientEpoch()}`;
+
+  const mergePendingPatch = (patch: Partial<UserPreferences>) => {
+    if (!Object.keys(patch).length) return;
+    pendingPatch.value = { ...pendingPatch.value, ...patch };
+    unsyncedPatch.value = { ...unsyncedPatch.value, ...patch };
+    const uid = authUserId.value;
+    if (import.meta.client && uid) {
+      pendingDurable.value = writePendingPreferences(uid, unsyncedPatch.value);
+    }
+  };
+  const takePendingPatch = () => {
+    const patch = pendingPatch.value;
+    pendingPatch.value = {};
+    return patch;
+  };
 
   const applyFonts = (bodyFont: BodyFont, titleFont: TitleFont) => {
     if (!import.meta.client) return;
 
-    const bodyFontFamily = `'${fontMap[String(bodyFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
-    const titleFontFamily = `'${fontMap[String(titleFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+    const bodyFontFamily = fontFamily(bodyFont);
+    const titleFontFamily = fontFamily(titleFont);
 
     document.documentElement.style.setProperty('--font-sans', bodyFontFamily);
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
-    document.documentElement.style.setProperty('--font-title', titleFontFamily);
     ensureFontsLoaded(bodyFont, titleFont);
 
-    // Persist as cookies for SSR pre-paint (skip in demo mode to keep demo preferences ephemeral)
-    if (!isDemoMode.value) {
-      try {
+    // Persist as cookies for SSR pre-paint
+    try {
       document.cookie = `tracker-font-body=${encodeURIComponent(String(bodyFont))};path=/;max-age=31536000`;
       document.cookie = `tracker-font-title=${encodeURIComponent(String(titleFont))};path=/;max-age=31536000`;
     } catch { /* ignore */ }
-  }
-};
+  };
 
   const ensureFontsLoaded = (bodyFont: BodyFont, titleFont: TitleFont) => {
     if (!import.meta.client) return;
@@ -378,13 +428,12 @@ export function useUserPreferences() {
 
   const getCurrentConfiguredNeutral = () => {
     if (!import.meta.client) return null;
-    const app = useAppConfig() as { ui?: { colors?: Record<string, string> } };
-    return typeof app.ui?.colors?.neutral === 'string' ? app.ui.colors.neutral : null;
+    return typeof appConfig.ui?.colors?.neutral === 'string' ? appConfig.ui.colors.neutral : null;
   };
 
   const applyNeutralPalette = (palette: NeutralPalette) => {
     if (!import.meta.client) return;
-    const app = useAppConfig() as any;
+    const app = appConfig;
     if (!app.ui) app.ui = {};
     const effectivePalette = resolveNeutralPalette(palette);
     const currentConfiguredNeutral = getCurrentConfiguredNeutral();
@@ -395,23 +444,27 @@ export function useUserPreferences() {
     }
     // In light mode, "neutral" intentionally falls back to slate so the
     // light theme keeps sufficient hierarchy while dark can still use true neutral.
-    // Keep SSR and pre-paint in sync (but do not persist cookies in demo mode)
+    // Keep SSR and pre-paint in sync
     try {
       if (currentHtmlNeutral !== effectivePalette) {
         document.documentElement.setAttribute('data-neutral', effectivePalette as unknown as string);
       }
-      if (!isDemoMode.value) {
-        document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
-      }
+      document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
     } catch { /* ignore */ }
   };
 
   const applyPreferences = (prefs: Partial<UserPreferences>, options: { updatedAt?: string | null } = {}) => {
     isApplying.value = true;
+    const cachedDismissals = import.meta.client ? readLocalCache(authUserId.value)?.prefs.examplesDismissed : null;
+    const dismissals = { ...(prefs.examplesDismissed ?? state.value.examplesDismissed) };
+    for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
+      dismissals[key] = Boolean(dismissals[key] || cachedDismissals?.[key]);
+    }
     const merged = userPreferencesSchema.parse({
       ...baseDefaults,
       ...state.value,
-      ...prefs
+      ...prefs,
+      examplesDismissed: dismissals
     });
 
     state.value = merged;
@@ -422,8 +475,8 @@ export function useUserPreferences() {
 
     if (import.meta.client) {
       const html = document.documentElement;
-      const expectedBody = `'${fontMap[String(merged.bodyFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
-      const expectedTitle = `'${fontMap[String(merged.titleFont)]}','Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+      const expectedBody = fontFamily(merged.bodyFont);
+      const expectedTitle = fontFamily(merged.titleFont);
       const currentSans = html.style.getPropertyValue('--font-sans');
       const currentDisplay = html.style.getPropertyValue('--font-display');
       const effectiveNeutral = resolveNeutralPalette(merged.neutralPalette);
@@ -433,12 +486,10 @@ export function useUserPreferences() {
       if (typeof colorMode === 'object' && 'preference' in colorMode && colorMode.preference !== merged.theme) {
         (colorMode as { preference: ThemePreference }).preference = merged.theme;
       }
-      if (!isDemoMode.value) {
-        const resolvedTheme = (colorMode as any).value === 'dark' ? 'dark' : 'light';
-        try {
-          document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
-        } catch { /* ignore */ }
-      }
+      const resolvedTheme = (colorMode as any).value === 'dark' ? 'dark' : 'light';
+      try {
+        document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
+      } catch { /* ignore */ }
       // Always ensure the active fonts are requested, even when CSS vars match,
       // otherwise the browser can remain on fallback until a user-triggered change.
       ensureFontsLoaded(merged.bodyFont, merged.titleFont);
@@ -449,11 +500,9 @@ export function useUserPreferences() {
       if (currentNeutral !== effectiveNeutral || currentConfiguredNeutral !== effectiveNeutral) {
         applyNeutralPalette(merged.neutralPalette);
       }
-      if (!isDemoMode.value) {
-        const uid = authUserId.value;
-        if (uid) {
-          writeLocalCache(uid, merged, manualUpdatedAt.value);
-        }
+      const uid = authUserId.value;
+      if (uid) {
+        writeLocalCache(uid, merged, manualUpdatedAt.value);
       }
     }
     // server: no remap
@@ -463,24 +512,36 @@ export function useUserPreferences() {
     });
   };
 
+  const applyStorySetupCache = (userId: string | null | undefined) => {
+    const storySetup = readStorySetupCache(userId ?? null);
+    if (!storySetup || state.value.storyBirthDate) return;
+
+    isApplying.value = true;
+    state.value = {
+      ...state.value,
+      storyBirthDate: storySetup.storyBirthDate,
+      storyTimeZone: storySetup.storyTimeZone,
+      storyLifeExpectancyYears: storySetup.storyLifeExpectancyYears
+    };
+    queueMicrotask(() => {
+      isApplying.value = false;
+    });
+  };
+
   if (import.meta.client && !isHydrated.value) {
-    if (!isDemoMode.value) {
-      const cached = readLocalCache(authUserId.value);
-      if (cached) {
-        applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
-      }
+    const cached = readLocalCache(authUserId.value);
+    if (cached) {
+      applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
     }
-    // Always rehydrate story setup from local cache (demo mode + pre-auth),
-    // so refreshing the story view doesn't lose DOB/lifespan.
-    const storySetup = readStorySetupCache(authUserId.value ?? null);
-    if (storySetup && !state.value.storyBirthDate) {
+    if (!state.value.examplesFirstLoadedDate) {
       state.value = {
         ...state.value,
-        storyBirthDate: storySetup.storyBirthDate,
-        storyExpectedLifespanYears: Math.min(Math.max(40, Math.round(storySetup.storyExpectedLifespanYears ?? 80)), 120),
-        storyTimeZone: storySetup.storyTimeZone
+        examplesFirstLoadedDate: todayDateKey
       };
     }
+    // Always rehydrate story setup from local cache (including pre-auth),
+    // so refreshing the story view doesn't lose DOB/lifespan.
+    applyStorySetupCache(authUserId.value ?? null);
     // Apply neutral palette immediately so tokens reflect the user's selection on first load,
     // even before theme toggles or any settings interaction.
     const effectiveNeutral = resolveNeutralPalette(state.value.neutralPalette);
@@ -506,43 +567,108 @@ export function useUserPreferences() {
 
   let fetchPromise: Promise<void> | null = null;
 
-  const pushPreferences = async (prefs: UserPreferences) => {
+  const performPreferencePush = async (prefs: Partial<UserPreferences>, expectedUserId: string, expectedOwnerGeneration: string) => {
     const uid = authUserId.value;
-    if (!uid) {
-      return;
+    if (!uid || uid !== expectedUserId || preferenceOwnerEpoch() !== expectedOwnerGeneration) {
+      return false;
     }
     // Capture sequence for this request and mark saving state for the latest write
     const seq = ++writeSeq.value;
     isSaving.value = true;
     try {
-      const response = await $fetch<{ prefs: UserPreferences; updatedAt: string }>('/api/preferences', {
+      const response = await appApi.fetchApi<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences', {
         method: 'PUT',
         body: prefs
       });
+      if (authUserId.value !== uid || preferenceOwnerEpoch() !== expectedOwnerGeneration) return false;
+      pendingPatch.value = remainingPreferencePatch(pendingPatch.value, prefs);
+      unsyncedPatch.value = remainingPreferencePatch(unsyncedPatch.value, prefs);
+      const durable = remainingPreferencePatch(readPendingPreferences(uid), prefs);
+      pendingDurable.value = writePendingPreferences(uid, { ...durable, ...unsyncedPatch.value });
       // Ignore stale/out-of-order responses
       if (seq !== writeSeq.value) {
-        return;
+        // The request still reached the server successfully. A newer write now owns
+        // the shared state, so this is superseded work rather than a save failure.
+        return true;
       }
       // Trust local state as source of truth; only update server timestamp and cache
-      manualUpdatedAt.value = response.updatedAt;
-      isDirty.value = false;
+      const dismissals = { ...state.value.examplesDismissed };
+      for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
+        dismissals[key] ||= response.prefs.examplesDismissed[key];
+      }
+      if (JSON.stringify(dismissals) !== JSON.stringify(state.value.examplesDismissed)) {
+        state.value = { ...state.value, examplesDismissed: dismissals };
+      }
+      manualUpdatedAt.value = response.updatedAt ?? manualUpdatedAt.value;
+      isDirty.value = Object.keys(pendingPatch.value).length > 0 || pendingWriteCount.value > 1;
+      if (!isDirty.value) pendingServerPush.value = false;
       if (import.meta.client) {
         writeLocalCache(uid, state.value, manualUpdatedAt.value);
       }
+      return true;
     } catch (error) {
-      console.error('[useUserPreferences] Failed to persist preferences', error);
+      if (authUserId.value !== uid || preferenceOwnerEpoch() !== expectedOwnerGeneration) return false;
+      // A newer local value wins when the failed patch and pending patch touch
+      // the same field.
+      const status = extractStatusCode(error);
+      // 409: the server lost a compare-and-swap race to other writes; keep the change and retry.
+      const retryable = !status || status >= 500 || status === 408 || status === 409 || status === 429;
+      if (retryable) {
+        pendingPatch.value = { ...prefs, ...pendingPatch.value, ...unsyncedPatch.value };
+      } else {
+        pendingPatch.value = remainingPreferencePatch(pendingPatch.value, prefs);
+        unsyncedPatch.value = remainingPreferencePatch(unsyncedPatch.value, prefs);
+      }
+      isDirty.value = Object.keys(pendingPatch.value).length > 0 || pendingWriteCount.value > 1;
+      pendingServerPush.value = isDirty.value;
+      pendingDurable.value = writePendingPreferences(uid, unsyncedPatch.value);
+      console.error('[useUserPreferences] persist_failed');
       captureHandledError(error, {
         feature: 'preferences',
         operation: 'persist_preferences',
         level: 'error',
         statusCode: extractStatusCode(error)
       })
+      return false;
     } finally {
       // Only clear saving if this was the latest write
-      if (seq === writeSeq.value) {
+      if (authUserId.value === uid && preferenceOwnerEpoch() === expectedOwnerGeneration && seq === writeSeq.value) {
         isSaving.value = false;
       }
     }
+  };
+
+  const preferenceWriteQueueKey = '__trackerPreferenceWriteQueue';
+  const pushPreferences = (prefs: Partial<UserPreferences>) => {
+    const uid = authUserId.value;
+    if (!uid) return Promise.resolve(false);
+    const generation = preferenceOwnerEpoch();
+    unsyncedPatch.value = { ...unsyncedPatch.value, ...prefs };
+    pendingDurable.value = writePendingPreferences(uid, unsyncedPatch.value);
+    const app = nuxtApp as unknown as Record<string, unknown>;
+    const previous = (app[preferenceWriteQueueKey] as Promise<void> | undefined) ?? Promise.resolve();
+    pendingWriteCount.value += 1;
+    const result = previous
+      .catch(() => undefined)
+      .then(() => performPreferencePush(prefs, uid, generation))
+      .finally(() => {
+        if (authUserId.value === uid && preferenceOwnerEpoch() === generation) pendingWriteCount.value = Math.max(0, pendingWriteCount.value - 1);
+      });
+    app[preferenceWriteQueueKey] = result.then(() => undefined, () => undefined);
+    return result;
+  };
+
+  const persistDetectedStoryTimeZone = async () => {
+    const uid = authUserId.value;
+    if (!import.meta.client || !uid || state.value.storyTimeZone) return;
+    const storyTimeZone = detectBrowserTimeZone();
+    if (!storyTimeZone) return;
+    const stamp = new Date().toISOString();
+    state.value = { ...state.value, storyTimeZone };
+    manualUpdatedAt.value = stamp;
+    writeLocalCache(uid, state.value, stamp);
+    writeStorySetupCache(uid, state.value);
+    await pushPreferences({ storyTimeZone });
   };
 
   const loadFromServer = async () => {
@@ -552,12 +678,14 @@ export function useUserPreferences() {
     }
 
     isFetching.value = true;
+    const generation = preferenceOwnerEpoch();
     const localSnapshot = import.meta.client ? readLocalCache(uid) : null;
     const localUpdatedAtAtStart = manualUpdatedAt.value;
 
     fetchPromise = (async () => {
       try {
-        const response = await $fetch<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
+        const response = await appApi.fetchApi<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
+        if (authUserId.value !== uid || preferenceOwnerEpoch() !== generation) return;
 
         // If local state changed while this request was in-flight, never apply the
         // fetched snapshot over the user's latest in-memory preferences.
@@ -592,8 +720,17 @@ export function useUserPreferences() {
           const nextPrefs = userPreferencesSchema.parse({
             ...response.prefs,
             storyBirthDate: state.value.storyBirthDate,
-            storyExpectedLifespanYears: state.value.storyExpectedLifespanYears,
             storyTimeZone: state.value.storyTimeZone
+          });
+          applyPreferences(nextPrefs, { updatedAt: response.updatedAt });
+          await pushPreferences(state.value);
+          return;
+        }
+
+        if (!response.prefs.examplesFirstLoadedDate && state.value.examplesFirstLoadedDate) {
+          const nextPrefs = userPreferencesSchema.parse({
+            ...response.prefs,
+            examplesFirstLoadedDate: state.value.examplesFirstLoadedDate
           });
           applyPreferences(nextPrefs, { updatedAt: response.updatedAt });
           await pushPreferences(state.value);
@@ -610,17 +747,16 @@ export function useUserPreferences() {
             const localeDefault = detectLocaleWeekStartsOn();
             if (localeDefault !== state.value.weekStartsOn) {
               state.value = { ...state.value, weekStartsOn: localeDefault };
-              if (!isDemoMode.value) {
-                try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(localeDefault))};path=/;max-age=31536000`; } catch { /* ignore */ }
-              }
+              try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(localeDefault))};path=/;max-age=31536000`; } catch { /* ignore */ }
             }
           }
-          const strip = (p: UserPreferences) => {
-            // Avoid treating internal demo version as meaningful.
-            const { demoInternalVersion: _demo, ...rest } = p as any;
-            return rest;
-          };
-          const hasMeaningfulLocal = JSON.stringify(strip(state.value)) !== JSON.stringify(strip(response.prefs));
+          // The pin cookie is per browser, so a new account would inherit whatever the previous account on this
+          // browser chose; a new account starts pinned.
+          if (import.meta.client && !localSnapshot?.prefs && !state.value.sidebarPinned) {
+            state.value = { ...state.value, sidebarPinned: true };
+            try { document.cookie = 'tracker-sidebar-pinned=1;path=/;max-age=31536000'; } catch { /* ignore */ }
+          }
+          const hasMeaningfulLocal = JSON.stringify(state.value) !== JSON.stringify(response.prefs);
           if (hasMeaningfulLocal) {
             const stamp = manualUpdatedAt.value ?? new Date().toISOString();
             manualUpdatedAt.value = stamp;
@@ -634,17 +770,24 @@ export function useUserPreferences() {
 
         const responseUpdatedAt = response.updatedAt;
         const localUpdatedAt = manualUpdatedAt.value;
+        const missingDismissals = (['journal', 'story', 'habits', 'resurfacing'] as const)
+          .some(key => state.value.examplesDismissed[key] && !response.prefs.examplesDismissed[key]);
         // If server snapshot is older than our local edits, prefer local and optionally re-push
         if (responseUpdatedAt && localUpdatedAt && responseUpdatedAt < localUpdatedAt) {
-          if (user.value && isDirty.value) {
+          if (missingDismissals) {
+            await pushPreferences({ examplesDismissed: state.value.examplesDismissed });
+          } else if (user.value && isDirty.value) {
             await pushPreferences(state.value);
           }
           return;
         }
 
         applyPreferences(response.prefs, { updatedAt: response.updatedAt });
+        if (missingDismissals) {
+          await pushPreferences({ examplesDismissed: state.value.examplesDismissed });
+        }
       } catch (error) {
-        console.error('[useUserPreferences] Failed to load preferences', error);
+        console.error('[useUserPreferences] load_failed');
         captureHandledError(error, {
           feature: 'preferences',
           operation: 'load_preferences',
@@ -652,12 +795,47 @@ export function useUserPreferences() {
           statusCode: extractStatusCode(error)
         })
       } finally {
-        isFetching.value = false;
-        fetchPromise = null;
+        if (authUserId.value === uid && preferenceOwnerEpoch() === generation) {
+          isFetching.value = false;
+          serverLoadedFor.value = uid;
+          fetchPromise = null;
+        }
       }
     })();
 
     return fetchPromise;
+  };
+
+  let scheduledPersistTimer: ReturnType<typeof setTimeout> | null = null;
+  const cancelScheduledPersist = () => {
+    if (!scheduledPersistTimer) return;
+    clearTimeout(scheduledPersistTimer);
+    scheduledPersistTimer = null;
+  };
+  const runScheduledPersist = () => {
+    scheduledPersistTimer = null;
+    if (!import.meta.client) {
+      return;
+    }
+    const stamp = manualUpdatedAt.value ?? new Date().toISOString();
+    manualUpdatedAt.value = stamp;
+
+    const uid = authUserId.value;
+    if (!uid) {
+      // During hydration/auth transitions, user can be temporarily unavailable.
+      // Keep local state and push to server once we have a real user session.
+      pendingServerPush.value = true;
+      return;
+    }
+
+    const patch = takePendingPatch();
+    if (!Object.keys(patch).length) return;
+    writeLocalCache(uid, state.value, stamp);
+    void pushPreferences(patch);
+  };
+  const schedulePersist = () => {
+    cancelScheduledPersist();
+    scheduledPersistTimer = setTimeout(runScheduledPersist, 600);
   };
 
   const sideEffectsKey = '__trackerUserPreferencesSideEffectsAttached';
@@ -674,18 +852,24 @@ export function useUserPreferences() {
         const loggedOut = !!prevUid && !uid;
 
         if (switchedUsers || loggedOut) {
+          ownerGeneration.value += 1;
           // Reset per-user state so timestamps and dirty flags never leak across logins.
           isApplying.value = true;
           isDirty.value = false;
           pendingServerPush.value = false;
           isFetching.value = false;
+          serverLoadedFor.value = null;
           isSaving.value = false;
           writeSeq.value = 0;
+          pendingPatch.value = {};
+          unsyncedPatch.value = {};
+          pendingDurable.value = false;
+          pendingWriteCount.value = 0;
           manualUpdatedAt.value = null;
           fetchPromise = null;
           state.value = userPreferencesSchema.parse({
             ...baseDefaults,
-            ...(isDemoMode.value ? {} : cookieDefaults)
+            ...cookieDefaults
           });
           queueMicrotask(() => {
             isApplying.value = false;
@@ -693,59 +877,101 @@ export function useUserPreferences() {
         }
 
         if (!uid) return;
+        const durable = readPendingPreferences(uid);
+        if (Object.keys(durable).length) {
+          const cached = readLocalCache(uid);
+          applyPreferences({ ...(cached?.prefs ?? state.value), ...durable }, { updatedAt: cached?.updatedAt ?? null });
+          mergePendingPatch(durable);
+          isDirty.value = true;
+          pendingServerPush.value = true;
+        }
 
-        // If we had changes while the user wasn't available (or while in demo),
+        // If we had changes while the user wasn't available,
         // persist the current in-memory state first. This avoids overwriting it
         // with stale local/server snapshots before pushing.
-        if (!isDemoMode.value && pendingServerPush.value) {
+        if (pendingServerPush.value) {
           pendingServerPush.value = false;
           const stamp = manualUpdatedAt.value ?? new Date().toISOString();
           manualUpdatedAt.value = stamp;
           writeLocalCache(uid, state.value, stamp);
-          await pushPreferences(state.value);
-        } else if (!isDemoMode.value) {
+          const patch = takePendingPatch();
+          await pushPreferences(Object.keys(patch).length ? patch : state.value);
+        } else {
           const cached = readLocalCache(uid);
           if (cached) {
             applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
           }
+          applyStorySetupCache(uid);
         }
 
+        if (authUserId.value !== uid) return;
         await loadFromServer();
+        await persistDetectedStoryTimeZone();
       },
       { immediate: true }
     );
+
+    const refreshWhenActive = () => {
+      if (document.visibilityState !== 'visible' || isSaving.value) return;
+      if (Object.keys(pendingPatch.value).length) {
+        schedulePersist();
+        return;
+      }
+      if (isDirty.value) return;
+      void loadFromServer();
+    };
+    const retryPendingPreferences = () => {
+      if (Object.keys(pendingPatch.value).length) schedulePersist();
+    };
+    const syncFromAnotherTab = (event: StorageEvent) => {
+      const uid = authUserId.value;
+      if (!uid || event.key !== localCacheKeyForUser(uid) || isDirty.value || isSaving.value) return;
+      const cached = readLocalCache(uid);
+      if (!cached) return;
+      if (cached.updatedAt && manualUpdatedAt.value && cached.updatedAt <= manualUpdatedAt.value) return;
+      applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
+    };
+
+    window.addEventListener('focus', refreshWhenActive);
+    window.addEventListener('online', retryPendingPreferences);
+    document.addEventListener('visibilitychange', refreshWhenActive);
+    window.addEventListener('storage', syncFromAnotherTab);
+    const removeBrowserSyncListeners = () => {
+      cancelScheduledPersist();
+      window.removeEventListener('focus', refreshWhenActive);
+      window.removeEventListener('online', retryPendingPreferences);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+      window.removeEventListener('storage', syncFromAnotherTab);
+    };
+    import.meta.hot?.dispose(removeBrowserSyncListeners);
+    let disposed = false;
+    let removeResume: (() => void) | undefined;
+    void useNativeLifecycle().onResume(retryPendingPreferences).then(remove => {
+      if (disposed) remove();
+      else removeResume = remove;
+    }).catch(() => undefined);
+    import.meta.hot?.dispose(() => { disposed = true; removeResume?.(); });
   }
-
-  const schedulePersist = useDebounceFn(() => {
-    if (!import.meta.client) {
-      return;
-    }
-    const stamp = manualUpdatedAt.value ?? new Date().toISOString();
-    manualUpdatedAt.value = stamp;
-
-    const uid = authUserId.value;
-    if (!uid || isDemoMode.value) {
-      // During hydration/auth transitions (or demo mode), user can be temporarily unavailable.
-      // Keep local state and push to server once we have a real user session.
-      pendingServerPush.value = true;
-      return;
-    }
-
-    writeLocalCache(uid, state.value, stamp);
-    pushPreferences(state.value);
-  }, 600);
 
   if (shouldAttachSideEffects) {
     watch(
-      state,
-      () => {
+      () => JSON.stringify(state.value),
+      (nextJson, previousJson) => {
         if (isApplying.value) return;
+        const next = JSON.parse(nextJson) as UserPreferences;
+        const previous = JSON.parse(previousJson) as UserPreferences;
+        const changed = Object.fromEntries(
+          (Object.keys(next) as Array<keyof UserPreferences>)
+            .filter(key => JSON.stringify(next[key]) !== JSON.stringify(previous[key]))
+            .map(key => [key, next[key]])
+        ) as Partial<UserPreferences>;
+        mergePendingPatch(changed);
         const stamp = new Date().toISOString();
         manualUpdatedAt.value = stamp;
         isDirty.value = true;
         schedulePersist();
       },
-      { deep: true, flush: 'sync' }
+      { flush: 'sync' }
     );
   }
 
@@ -754,12 +980,10 @@ export function useUserPreferences() {
       () => (colorMode as any).value,
       (mode) => {
         if (!mode || isApplying.value) return;
-        if (!isDemoMode.value) {
-          const resolvedTheme = mode === 'dark' ? 'dark' : 'light';
-          try {
-            document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
-          } catch { /* ignore */ }
-        }
+        const resolvedTheme = mode === 'dark' ? 'dark' : 'light';
+        try {
+          document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
+        } catch { /* ignore */ }
         // Keep theme state and re-apply neutral palette scoped to dark only
         const pref = (colorMode as any).preference as ThemePreference | undefined;
         if (pref && state.value.theme !== pref) {
@@ -818,13 +1042,29 @@ export function useUserPreferences() {
     }
   };
 
+  const setJournalMobileView = (value: JournalMobileView) => {
+    if (state.value.journalMobileView === value) return;
+    state.value = { ...state.value, journalMobileView: value };
+  };
+
+  const setJournalSortOrder = (value: JournalSortOrder) => {
+    const key = state.value.journalMobileView === 'calendar'
+      ? 'journalCalendarSortOrder'
+      : 'journalListSortOrder';
+    if (state.value[key] === value && state.value.journalSortOrder === value) return;
+    state.value = { ...state.value, [key]: value, journalSortOrder: value };
+  };
+
+  const setJournalCurrentMonthSummaryOpen = (value: boolean) => {
+    if (state.value.journalCurrentMonthSummaryOpen === value) return;
+    state.value = { ...state.value, journalCurrentMonthSummaryOpen: value };
+  };
+
   const setSidebarPinned = (value: boolean) => {
     if (state.value.sidebarPinned === value) return;
     state.value = { ...state.value, sidebarPinned: value };
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
-      }
+      try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
 
@@ -837,9 +1077,7 @@ export function useUserPreferences() {
     if (state.value.weekStartsOn === value) return;
     state.value = { ...state.value, weekStartsOn: value };
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(value))};path=/;max-age=31536000`; } catch { /* ignore */ }
-      }
+      try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(value))};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
 
@@ -858,6 +1096,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsSectionCollapse: value };
   };
 
+  const setMobileHabitsDivideIntoSections = (value: boolean) => {
+    if (state.value.mobileHabitsDivideIntoSections === value) return;
+    state.value = { ...state.value, mobileHabitsDivideIntoSections: value };
+  };
+
   const setHabitsShowStreakPill = (value: boolean) => {
     if (state.value.habitsShowStreakPill === value) return;
     state.value = { ...state.value, habitsShowStreakPill: value };
@@ -868,9 +1111,12 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsUsePartialFill: value };
   };
 
-  const clampLifespan = (value: number) => {
-    if (!Number.isFinite(value)) return 80;
-    return Math.min(Math.max(40, Math.round(value)), 120);
+  const setHomeHabitsShowStatusFilters = (value: boolean) => {
+    if (import.meta.client) {
+      try { document.cookie = `tracker-home-habits-status-filters=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
+    }
+    if (state.value.homeHabitsShowStatusFilters === value) return;
+    state.value = { ...state.value, homeHabitsShowStatusFilters: value };
   };
 
   const setStoryBirthDate = (value: string | null) => {
@@ -879,23 +1125,41 @@ export function useUserPreferences() {
     writeStorySetupCache(authUserId.value ?? null, state.value);
   };
 
-  const setStoryExpectedLifespanYears = (value: number) => {
-    const next = clampLifespan(value);
-    if (state.value.storyExpectedLifespanYears === next) return;
-    state.value = { ...state.value, storyExpectedLifespanYears: next };
+  const setStoryTimeZone = (value: string | null) => {
+    const next = value && value.trim().length > 0 ? value.trim() : null;
+    if (state.value.storyTimeZone === next) return;
+    state.value = { ...state.value, storyTimeZone: next };
     writeStorySetupCache(authUserId.value ?? null, state.value);
   };
 
   const setStoryShowStats = (value: boolean) => {
     if (state.value.storyShowStats === value) return;
     state.value = { ...state.value, storyShowStats: value };
+    if (import.meta.client) {
+      try { document.cookie = `tracker-story-show-stats=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
+    }
   };
 
-  const setStoryTimeZone = (value: string | null) => {
-    const next = value && value.trim().length > 0 ? value.trim() : null;
-    if (state.value.storyTimeZone === next) return;
-    state.value = { ...state.value, storyTimeZone: next };
+  const setMobileStoryProgressMode = (value: MobileStoryProgressMode) => {
+    if (!['life', 'year', 'none'].includes(value) || state.value.mobileStoryProgressMode === value) return;
+    state.value = { ...state.value, mobileStoryProgressMode: value };
+  };
+
+  const setStoryLifeExpectancyYears = (value: number) => {
+    const next = Math.min(130, Math.max(40, Math.round(value)));
+    if (state.value.storyLifeExpectancyYears === next) return;
+    state.value = { ...state.value, storyLifeExpectancyYears: next };
     writeStorySetupCache(authUserId.value ?? null, state.value);
+  };
+
+  const setStoryDescriptionDisplayMode = (value: StoryDescriptionDisplayMode) => {
+    if (state.value.storyDescriptionDisplayMode === value) return;
+    state.value = { ...state.value, storyDescriptionDisplayMode: value };
+  };
+
+  const setStoryCardAccentMode = (value: StoryCardAccentMode) => {
+    if (!['dots', 'tint', 'none'].includes(value) || state.value.storyCardAccentMode === value) return;
+    state.value = { ...state.value, storyCardAccentMode: value };
   };
 
   const setTheme = (value: ThemePreference) => {
@@ -920,6 +1184,21 @@ export function useUserPreferences() {
     if (import.meta.client) {
       applyFonts(state.value.bodyFont, value);
     }
+  };
+
+  const setJournalFont = (value: JournalFont) => {
+    if (state.value.journalFont === value) return;
+    state.value = { ...state.value, journalFont: value };
+  };
+
+  const setJournalFontSizeWeb = (value: JournalFontSize) => {
+    if (state.value.journalFontSizeWeb === value) return;
+    state.value = { ...state.value, journalFontSizeWeb: value };
+  };
+
+  const setJournalFontSizeMobile = (value: JournalFontSize) => {
+    if (state.value.journalFontSizeMobile === value) return;
+    state.value = { ...state.value, journalFontSizeMobile: value };
   };
 
   const setNeutralPalette = (value: NeutralPalette) => {
@@ -948,6 +1227,11 @@ export function useUserPreferences() {
     };
   };
 
+  const setMobileJournalCardStatusColoringMode = (value: 'dots' | 'tint' | 'none') => {
+    if (!['dots', 'tint', 'none'].includes(value)) return;
+    state.value = { ...state.value, mobileJournalCardStatusColoringMode: value };
+  };
+
   const setJournalCardTintStatusSeriesId = (value: string | null) => {
     const next = value && value.trim().length > 0 ? value.trim() : null;
     if (state.value.journalCardTintStatusSeriesId === next) return;
@@ -970,6 +1254,14 @@ export function useUserPreferences() {
     };
   };
 
+  const setStoryCategories = (value: StoryCategory[]) => {
+    const next = cloneStoryCategories(value);
+    state.value = {
+      ...state.value,
+      storyCategories: next
+    };
+  };
+
   const setJournalYear = (value: number) => {
     const nextYear = clampYear(value);
     const nextMonth = clampMonth(state.value.journalMonth, nextYear);
@@ -984,12 +1276,10 @@ export function useUserPreferences() {
       schedulePersist();
     }
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try {
-          document.cookie = `tracker-journal-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
-          document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
-        } catch { /* ignore */ }
-      }
+      try {
+        document.cookie = `tracker-journal-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
+        document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
+      } catch { /* ignore */ }
     }
   };
 
@@ -1006,9 +1296,7 @@ export function useUserPreferences() {
       schedulePersist();
     }
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try { document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch { /* ignore */ }
-      }
+      try { document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
 
@@ -1024,9 +1312,7 @@ export function useUserPreferences() {
       schedulePersist();
     }
     if (import.meta.client) {
-      if (!isDemoMode.value) {
-        try { document.cookie = `tracker-journal-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
-      }
+      try { document.cookie = `tracker-journal-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
     }
   };
 
@@ -1041,6 +1327,9 @@ export function useUserPreferences() {
       && currentValue.mode === nextValue.mode
       && currentValue.recentPreset === nextValue.recentPreset
       && currentValue.calendarYear === nextValue.calendarYear
+      && currentValue.mobileMode === nextValue.mobileMode
+      && currentValue.mobileRecentPreset === nextValue.mobileRecentPreset
+      && currentValue.mobileCalendarYear === nextValue.mobileCalendarYear
       && currentValue.showGoalLine === nextValue.showGoalLine
       && currentValue.showBarColors === nextValue.showBarColors
     ) {
@@ -1056,47 +1345,73 @@ export function useUserPreferences() {
     };
   };
 
-  const persistNow = async () => {
-    if (!import.meta.client) return;
+  const setNotificationsEnabled = (value: boolean) => {
+    if (state.value.notificationsEnabled === value) return;
+    state.value = { ...state.value, notificationsEnabled: value };
+  };
+
+  const setDailyReminderEnabled = (value: boolean) => {
+    if (state.value.dailyReminderEnabled === value) return;
+    state.value = { ...state.value, dailyReminderEnabled: value };
+  };
+
+  const setDailyReminderTime = (value: string) => {
+    const next = /^\d{2}:\d{2}$/.test(value) ? value : schemaDefaults.dailyReminderTime;
+    if (state.value.dailyReminderTime === next) return;
+    state.value = { ...state.value, dailyReminderTime: next };
+  };
+
+  const dismissExample = (key: ExampleVisibilityKey) => {
+    if (state.value.examplesDismissed[key]) return;
+    state.value = {
+      ...state.value,
+      examplesDismissed: {
+        ...state.value.examplesDismissed,
+        [key]: true
+      }
+    };
+    // Persist this permanent choice immediately; local cache covers offline retry.
+    void persistNow();
+  };
+
+  const dismissLifeSetup = () => {
+    if (state.value.lifeSetupDismissed) return;
+    state.value = { ...state.value, lifeSetupDismissed: true };
+  };
+
+  // One-time T0049 markers: set only when the step or card is actually shown; the server keeps them sticky.
+  const markLifeSetupShown = async (key: 'lifeSetupFirstRunOffered' | 'lifeSetupNextStepShown') => {
+    if (state.value[key]) return true;
+    state.value = { ...state.value, [key]: true };
+    return await persistNow({ [key]: true });
+  };
+
+
+  const persistNow = async (patch?: Partial<UserPreferences>) => {
+    if (!import.meta.client) return false;
+    cancelScheduledPersist();
     const uid = authUserId.value;
+    const generation = preferenceOwnerEpoch();
     const stamp = new Date().toISOString();
     manualUpdatedAt.value = stamp;
+    if (patch) mergePendingPatch(patch);
 
-    if (!uid || isDemoMode.value) {
+    if (!uid) {
       pendingServerPush.value = true;
-      return;
+      return true;
     }
 
     pendingServerPush.value = false;
     writeLocalCache(uid, state.value, stamp);
-    await pushPreferences(state.value);
+    const pending = takePendingPatch();
+    if (!Object.keys(pending).length) return true;
+    const saved = await pushPreferences(pending);
+    // Callers may close an editor once the choice is durably accepted locally;
+    // pendingSync distinguishes that from server confirmation.
+    return saved || (authUserId.value === uid && preferenceOwnerEpoch() === generation && pendingDurable.value
+      && Object.keys(pending).every(key => JSON.stringify(unsyncedPatch.value[key as keyof UserPreferences])
+        === JSON.stringify(pending[key as keyof UserPreferences])));
   };
-
-  if (shouldAttachSideEffects) {
-    const preDemoSnapshot = useState<UserPreferences | null>('user.preferences.preDemoSnapshot', () => null);
-    const preDemoUpdatedAt = useState<string | null>('user.preferences.preDemoUpdatedAt', () => null);
-
-    watch(
-      () => isDemoMode.value,
-      (active, wasActive) => {
-        if (active === wasActive) return;
-
-        if (active) {
-          if (!preDemoSnapshot.value) {
-            preDemoSnapshot.value = { ...state.value };
-            preDemoUpdatedAt.value = manualUpdatedAt.value;
-          }
-          applyPreferences(baseDefaults, { updatedAt: null });
-        } else {
-          if (preDemoSnapshot.value) {
-            applyPreferences(preDemoSnapshot.value, { updatedAt: preDemoUpdatedAt.value });
-          }
-          preDemoSnapshot.value = null;
-          preDemoUpdatedAt.value = null;
-        }
-      }
-    );
-  }
 
   // removed setNeutralColor
 
@@ -1104,66 +1419,113 @@ export function useUserPreferences() {
     mode: computed(() => state.value.mode),
     displayName: computed(() => state.value.displayName),
     journalLayout: computed(() => state.value.journalLayout),
+    journalMobileView: computed(() => state.value.journalMobileView),
+    journalListSortOrder: computed(() => state.value.journalListSortOrder),
+    journalCalendarSortOrder: computed(() => state.value.journalCalendarSortOrder),
+    journalSortOrder: computed(() => state.value.journalMobileView === 'calendar'
+      ? state.value.journalCalendarSortOrder
+      : state.value.journalListSortOrder),
+    journalCurrentMonthSummaryOpen: computed(() => state.value.journalCurrentMonthSummaryOpen),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     weekStartsOn: computed(() => state.value.weekStartsOn),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
     habitsShowHistoryFooter: computed(() => state.value.habitsShowHistoryFooter),
     habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
+    mobileHabitsDivideIntoSections: computed(() => state.value.mobileHabitsDivideIntoSections),
     habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
+    homeHabitsShowStatusFilters: computed(() => state.value.homeHabitsShowStatusFilters),
     storyBirthDate: computed(() => state.value.storyBirthDate),
-    storyExpectedLifespanYears: computed(() => state.value.storyExpectedLifespanYears),
-    storyShowStats: computed(() => state.value.storyShowStats),
     storyTimeZone: computed(() => state.value.storyTimeZone),
+    storyShowStats: computed(() => state.value.storyShowStats !== false),
+    mobileStoryProgressMode: computed(() => state.value.mobileStoryProgressMode ?? schemaDefaults.mobileStoryProgressMode),
+    storyLifeExpectancyYears: computed(() => state.value.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears),
+    storyDescriptionDisplayMode: computed(() => state.value.storyDescriptionDisplayMode ?? schemaDefaults.storyDescriptionDisplayMode),
+    storyCardAccentMode: computed(() => state.value.storyCardAccentMode ?? schemaDefaults.storyCardAccentMode),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
+    journalFont: computed(() => state.value.journalFont),
+    journalFontSizeWeb: computed(() => state.value.journalFontSizeWeb),
+    journalFontSizeMobile: computed(() => state.value.journalFontSizeMobile),
     neutralPalette: computed(() => state.value.neutralPalette),
     tintJournalCards: computed(() => state.value.journalCardStatusColoringMode === 'tint' || state.value.journalCardStatusColoringMode === 'both'),
     journalCardStatusColoringMode: computed(() => state.value.journalCardStatusColoringMode),
+    mobileJournalCardStatusColoringMode: computed(() => state.value.mobileJournalCardStatusColoringMode),
+    setMobileJournalCardStatusColoringMode,
     journalCardTintStatusSeriesId: computed(() => state.value.journalCardTintStatusSeriesId),
     journalStatusSeries: computed(() => state.value.journalStatusSeries),
     journalTags: computed(() => state.value.journalTags),
+    storyCategories: computed(() => state.value.storyCategories),
     journalYear: computed(() => state.value.journalYear),
     journalMonth: computed(() => state.value.journalMonth),
     journalShowMonths: computed(() => state.value.journalShowMonths),
     habitChartModalByHabitId: computed(() => state.value.habitChartModalByHabitId),
+    notificationsEnabled: computed(() => state.value.notificationsEnabled),
+    dailyReminderEnabled: computed(() => state.value.dailyReminderEnabled),
+    dailyReminderTime: computed(() => state.value.dailyReminderTime),
+    examplesDismissed: computed(() => state.value.examplesDismissed),
+    lifeSetupDismissed: computed(() => state.value.lifeSetupDismissed),
+    lifeSetupFirstRunOffered: computed(() => state.value.lifeSetupFirstRunOffered),
+    lifeSetupNextStepShown: computed(() => state.value.lifeSetupNextStepShown),
+    examplesFirstLoadedDate: computed(() => state.value.examplesFirstLoadedDate ?? todayDateKey),
     // neutralColor removed
     hydrated: computed(() => isHydrated.value),
     applying: computed(() => isApplying.value),
     loading: computed(() => isFetching.value),
+    /** Only the account's first server load; background refreshes keep the page as it is. */
+    initialLoading: computed(() => isFetching.value && serverLoadedFor.value !== authUserId.value),
     saving: computed(() => isSaving.value),
+    pendingSync: computed(() => Object.keys(unsyncedPatch.value).length > 0),
     lastSyncedAt: computed(() => manualUpdatedAt.value),
     refresh: loadFromServer,
     persistNow,
+    dismissLifeSetup,
+    markLifeSetupShown,
     setDisplayName,
     setMode,
     setJournalLayout,
+    setJournalMobileView,
+    setJournalSortOrder,
+    setJournalCurrentMonthSummaryOpen,
     setSidebarPinned,
     setMonthFlowWeekSeparator,
     setWeekStartsOn,
     setExpandMonthsWithData,
     setHabitsShowHistoryFooter,
     setHabitsSectionCollapse,
+    setMobileHabitsDivideIntoSections,
     setHabitsShowStreakPill,
     setHabitsUsePartialFill,
+    setHomeHabitsShowStatusFilters,
     setStoryBirthDate,
-    setStoryExpectedLifespanYears,
-    setStoryShowStats,
     setStoryTimeZone,
+    setStoryShowStats,
+    setMobileStoryProgressMode,
+    setStoryLifeExpectancyYears,
+    setStoryDescriptionDisplayMode,
+    setStoryCardAccentMode,
     setTheme,
     setBodyFont,
     setTitleFont,
+    setJournalFont,
+    setJournalFontSizeWeb,
+    setJournalFontSizeMobile,
     setNeutralPalette,
     setTintJournalCards,
     setJournalCardStatusColoringMode,
     setJournalCardTintStatusSeriesId,
     setJournalStatusSeries,
     setJournalTags,
+    setStoryCategories,
     setJournalYear,
     setJournalMonth,
     setJournalShowMonths,
-    setHabitChartModalPreference
+    setHabitChartModalPreference,
+    setNotificationsEnabled,
+    setDailyReminderEnabled,
+    setDailyReminderTime,
+    dismissExample
   };
 }

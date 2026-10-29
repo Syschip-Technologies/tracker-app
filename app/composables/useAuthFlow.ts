@@ -3,6 +3,9 @@
  * Handles URL error parsing, link state, toasts, and navigation
  */
 
+import { useToast } from '@nuxt/ui/composables/useToast';
+import { useRoute } from '#imports';
+
 export type LinkState = 'valid' | 'expired' | 'processing' | 'error' | 'unknown';
 
 export interface AuthFlowError {
@@ -99,12 +102,22 @@ export function useAuthFlow() {
 
   const authServiceUnavailableMessage = 'Authentication service is temporarily unreachable. Check your connection or VPN and try again.';
 
+  const isAbortAuthError = (error: unknown) => {
+    const message = String((error as any)?.message || error || '');
+    const name = String((error as any)?.name || '');
+    return /abort|AbortError/i.test(name) || /signal.*aborted|aborted/i.test(message);
+  };
+
   const isNetworkAuthError = (error: unknown) => {
     const message = String((error as any)?.message || error || '');
     return /fetch failed|network|timed out|etimedout|econn|failed to fetch/i.test(message);
   };
 
   const normalizeAuthError = (error: unknown, fallback: string) => {
+    if (isAbortAuthError(error)) {
+      return fallback;
+    }
+
     if (isNetworkAuthError(error)) {
       serviceUnavailable.value = true;
       return authServiceUnavailableMessage;

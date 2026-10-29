@@ -23,13 +23,16 @@ mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate [T0001] [--mobile-android] [--ui-check] [--headed] [--base-url <url>] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
+  pnpm -s gate [T0001] [--dev|--release] [--serial] [--mobile-android] [--ui-check] [--headed] [--base-url <url>] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
 
 Options:
+  --dev                  Fast dev landing: lint + typecheck; ticket-scoped tests are separate.
+  --release              Strict checks + production-configured build; no bypass flags.
   --allow-lint-fail       Run lint but do not fail the gate if it fails (prints warnings).
   --skip-lint             Alias for --allow-lint-fail.
   --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
   --skip-typecheck        Alias for --allow-typecheck-fail.
+  --serial                Run lint and typecheck sequentially (useful for debugging or constrained environments).
   --mobile-android        Build, lint, install, and smoke-test the bundled Android app on a connected device.
   --ui-check              Run optional Playwright UI smoke after build (default: off).
   --headed                Run UI check headed (only used with --ui-check).
@@ -44,6 +47,9 @@ UI_CHECK=0
 MOBILE_ANDROID=0
 HEADED=0
 BASE_URL_ARG=""
+SERIAL=0
+DEV_GATE=0
+RELEASE_GATE=0
 
 args=("$@")
 idx=0
@@ -57,8 +63,11 @@ fi
 while [[ $idx -lt ${#args[@]} ]]; do
   arg="${args[$idx]}"
   case "$arg" in
+    --dev) DEV_GATE=1 ;;
+    --release) RELEASE_GATE=1 ;;
     --allow-lint-fail|--skip-lint) SKIP_LINT=1 ;;
     --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
+    --serial) SERIAL=1 ;;
     --mobile-android) MOBILE_ANDROID=1 ;;
     --ui-check) UI_CHECK=1 ;;
     --headed) HEADED=1 ;;
@@ -72,6 +81,15 @@ while [[ $idx -lt ${#args[@]} ]]; do
   esac
   idx=$((idx + 1))
 done
+
+if [[ "$RELEASE_GATE" == "1" && ( "$DEV_GATE" == "1" || "$SKIP_LINT" == "1" || "$SKIP_TYPECHECK" == "1" ) ]]; then
+  echo "ERROR: --release cannot be combined with --dev or failure bypasses." >&2
+  exit 2
+fi
+if [[ "$DEV_GATE" == "1" && ( "$UI_CHECK" == "1" || "$MOBILE_ANDROID" == "1" || "$SKIP_LINT" == "1" || "$SKIP_TYPECHECK" == "1" ) ]]; then
+  echo "ERROR: --dev requires passing static checks; use the full gate for build/UI/native checks." >&2
+  exit 2
+fi
 
 if [[ "$UI_CHECK" == "1" && -z "$BASE_URL_ARG" ]]; then
   echo "ERROR: --ui-check requires an explicit --base-url <url> (no implicit fallback)." >&2
@@ -87,32 +105,166 @@ echo "NUXT_WORKSPACE_DIR=${NUXT_WORKSPACE_DIR:-}"
 echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
-echo "== gate: lint =="
-if pnpm -s lint; then
-  echo "OK: lint passed"
-else
-  if [[ "$SKIP_LINT" == "1" ]]; then
-    echo "WARN: lint failed (skipped)." >&2
-  else
-    echo "Lint failed (required). Re-run with --skip-lint to bypass temporarily." >&2
-    exit 1
-  fi
+# Soft budget for the agent default reading surface (warning only).
+DOC_WORD_BUDGET=3500
+doc_words=$(cat AGENTS.override.md docs/STRUCTURE.md docs/DESIGN.md docs/README.md 2>/dev/null | wc -w)
+if (( doc_words > DOC_WORD_BUDGET )); then
+  echo "WARN: agent default docs are ${doc_words} words (budget ${DOC_WORD_BUDGET}). Move feature behavior into owners' Invariants: comments or remove superseded guidance."
 fi
 
-echo "== gate: typecheck =="
-if pnpm -s typecheck; then
-  echo "OK: typecheck passed"
-else
-  if [[ "$SKIP_TYPECHECK" == "1" ]]; then
-    echo "WARN: typecheck failed (skipped)." >&2
+node scripts/check-docs.mjs || true
+
+GATE_STARTED_AT=$(date +%s)
+LOG_DIR=$(mktemp -d "$CACHE_ROOT/gate.XXXXXX")
+mkdir -p "$CACHE_ROOT/eslint"
+
+declare -A CHECK_PIDS=()
+declare -A CHECK_LOGS=()
+declare -A CHECK_STATUS=()
+declare -A CHECK_DURATION=()
+declare -A CHECK_GROUPED=()
+
+cleanup_gate() {
+  local pid
+  for pid in "${CHECK_PIDS[@]:-}"; do
+    if kill -0 "$pid" 2>/dev/null; then
+      if [[ "${CHECK_GROUPED[$pid]:-0}" == "1" ]]; then
+        kill -TERM -- "-$pid" 2>/dev/null || true
+      else
+        kill "$pid" 2>/dev/null || true
+      fi
+    fi
+  done
+  wait 2>/dev/null || true
+  rm -rf "$LOG_DIR"
+}
+trap cleanup_gate EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+start_check() {
+  local label="$1"
+  shift
+  local log_file="$LOG_DIR/$label.log"
+  local duration_file="$LOG_DIR/$label.duration"
+
+  CHECK_LOGS["$label"]="$log_file"
+  echo "START: $label"
+  if command -v setsid >/dev/null 2>&1; then
+    setsid bash -c '
+      duration_file="$1"
+      shift
+      started_at=$(date +%s)
+      "$@"
+      status=$?
+      printf "%s\n" "$(( $(date +%s) - started_at ))" > "$duration_file"
+      exit "$status"
+    ' gate-check "$duration_file" "$@" >"$log_file" 2>&1 &
+    CHECK_GROUPED["$!"]=1
   else
-    echo "Typecheck failed (required). Re-run with --skip-typecheck to bypass temporarily." >&2
-    exit 1
+    (
+      local started_at status
+      started_at=$(date +%s)
+      set +e
+      "$@"
+      status=$?
+      set -e
+      printf '%s\n' "$(( $(date +%s) - started_at ))" > "$duration_file"
+      exit "$status"
+    ) >"$log_file" 2>&1 &
   fi
+  CHECK_PIDS["$label"]=$!
+}
+
+wait_check() {
+  local label="$1"
+  local status
+  if wait "${CHECK_PIDS[$label]}"; then
+    status=0
+  else
+    status=$?
+  fi
+  CHECK_STATUS["$label"]="$status"
+  CHECK_DURATION["$label"]="$(cat "$LOG_DIR/$label.duration" 2>/dev/null || echo '?')"
+}
+
+report_check() {
+  local label="$1"
+  local allow_failure="$2"
+  local bypass_flag="$3"
+
+  echo "== gate: $label (${CHECK_DURATION[$label]}s) =="
+  cat "${CHECK_LOGS[$label]}"
+  if [[ "${CHECK_STATUS[$label]}" == "0" ]]; then
+    echo "OK: $label passed"
+    return 0
+  fi
+  if [[ "$allow_failure" == "1" ]]; then
+    echo "WARN: $label failed (allowed by $bypass_flag)." >&2
+    return 0
+  fi
+  echo "ERROR: $label failed (required). Re-run with $bypass_flag to bypass temporarily." >&2
+  return 1
+}
+
+# Installed packages must match the lockfile (a merge can add dependencies); pnpm keeps a copy of the lock it
+# installed. Fail early with the fix rather than through a confusing typecheck error.
+if ! cmp -s pnpm-lock.yaml node_modules/.pnpm/lock.yaml; then
+  echo "ERROR: node_modules does not match pnpm-lock.yaml. Run: pnpm install --frozen-lockfile" >&2
+  exit 1
 fi
 
-echo "== gate: build =="
-pnpm -s build
+if [[ "$SERIAL" == "1" ]]; then
+  echo "== gate: static checks (serial) =="
+  start_check lint pnpm -s lint -- --cache --cache-strategy content --cache-location "$CACHE_ROOT/eslint/.eslintcache"
+  wait_check lint
+  start_check typecheck pnpm -s typecheck
+  wait_check typecheck
+else
+  echo "== gate: static checks (parallel) =="
+  start_check lint pnpm -s lint -- --cache --cache-strategy content --cache-location "$CACHE_ROOT/eslint/.eslintcache"
+  start_check typecheck pnpm -s typecheck
+  wait_check lint
+  wait_check typecheck
+fi
+
+STATIC_FAILED=0
+report_check lint "$SKIP_LINT" "--skip-lint" || STATIC_FAILED=1
+report_check typecheck "$SKIP_TYPECHECK" "--skip-typecheck" || STATIC_FAILED=1
+if [[ "$STATIC_FAILED" == "1" ]]; then
+  echo "Gate stopped before build after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
+  exit 1
+fi
+
+run_required_stage() {
+  local label="$1"
+  shift
+  local started_at status
+  started_at=$(date +%s)
+  echo "== gate: $label =="
+  if "$@"; then
+    echo "OK: $label passed ($(( $(date +%s) - started_at ))s)"
+    return 0
+  else
+    status=$?
+    echo "ERROR: $label failed after $(( $(date +%s) - started_at ))s." >&2
+    return "$status"
+  fi
+}
+
+if [[ "$DEV_GATE" == "1" ]]; then
+  echo "OK: dev landing static checks passed in $(( $(date +%s) - GATE_STARTED_AT ))s; this is not release qualification."
+  exit 0
+fi
+
+BUILD_COMMAND=(pnpm -s build)
+if [[ "$RELEASE_GATE" == "1" ]]; then
+  BUILD_COMMAND=(node scripts/release.mjs build production)
+fi
+if ! run_required_stage build "${BUILD_COMMAND[@]}"; then
+  echo "Gate failed after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
+  exit 1
+fi
 
 if [[ "$MOBILE_ANDROID" == "1" ]]; then
   GATE_TARGET="root"
@@ -120,12 +272,14 @@ if [[ "$MOBILE_ANDROID" == "1" ]]; then
     GATE_TARGET="$(basename "$ROOT")"
   fi
 
-  echo "== gate: mobile-android =="
-  "$ROOT/scripts/agent" mobile-gate-android "$GATE_TARGET"
+  if ! run_required_stage mobile-android "$ROOT/agent" mobile-gate-android "$GATE_TARGET"; then
+    echo "Gate failed after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
+    exit 1
+  fi
 fi
 
 if [[ "$UI_CHECK" != "1" ]]; then
-  echo "OK: gate passed"
+  echo "OK: gate passed in $(( $(date +%s) - GATE_STARTED_AT ))s"
   exit 0
 fi
 
@@ -174,6 +328,14 @@ echo "BASE_URL=$BASE_URL"
 echo "STATE_FILE=$STATE_FILE"
 echo "OUT_DIR=$OUT_DIR"
 
-node tools/ui-check.mjs --base-url "$BASE_URL" --state-file "$STATE_FILE" --out-dir "$OUT_DIR" $HEADED_ARG
+UI_ARGS=(--base-url "$BASE_URL" --state-file "$STATE_FILE" --out-dir "$OUT_DIR")
+if [[ -n "$HEADED_ARG" ]]; then
+  UI_ARGS+=("$HEADED_ARG")
+fi
 
-echo "OK: gate passed (with ui-check)"
+if ! run_required_stage ui-check node scripts/ui-check.mjs "${UI_ARGS[@]}"; then
+  echo "Gate failed after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
+  exit 1
+fi
+
+echo "OK: gate passed with ui-check in $(( $(date +%s) - GATE_STARTED_AT ))s"

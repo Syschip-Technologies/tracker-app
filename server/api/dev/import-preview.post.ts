@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getDb } from '~~/server/db/client'
 import { days, userPreferences as userPreferencesTable } from '~~/server/db/schema'
+import { assertDevApiRoute } from '~~/server/utils/devApi'
 
 function parseSqlValues(row: string): (string | null)[] {
   // Expect: INSERT INTO "table" VALUES(...);
@@ -46,6 +47,8 @@ function parseSqlValues(row: string): (string | null)[] {
 }
 
 export default defineEventHandler(async (event) => {
+  assertDevApiRoute(event)
+
   const db = getDb()
   const body = await readBody<{ userId?: string, file?: string }>(event)
   const userId = body?.userId

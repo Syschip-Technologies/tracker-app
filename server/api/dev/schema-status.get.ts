@@ -2,6 +2,7 @@ import { expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition
 import { sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
 import { unwrapRows } from '~~/server/db/utils';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 type TableStatus = {
   name: string;
@@ -17,7 +18,9 @@ type SchemaStatus = {
   tables: TableStatus[];
 };
 
-export default defineEventHandler(async (): Promise<SchemaStatus> => {
+export default defineEventHandler(async (event): Promise<SchemaStatus> => {
+  assertDevApiRoute(event);
+
   const db = getDb();
 
   const tableRows = await db.run(

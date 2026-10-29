@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dependency_root="$project_root"
+if [[ ! -x "$dependency_root/node_modules/.bin/esbuild" ]]; then
+  dependency_root="$(cd "$project_root/../.." && pwd)"
+fi
+esbuild="$dependency_root/node_modules/.bin/esbuild"
+if [[ ! -x "$esbuild" ]]; then
+  echo "habit status tests require the workspace esbuild installation" >&2
+  exit 1
+fi
+
+cd "$project_root"
+status_bundle="$(mktemp --suffix=.habit-status.cjs)"
+# Preserve import.meta.url's tests-relative component lookup in the Vue harness.
+motion_bundle="$(mktemp tests/.habit-status-motion-XXXXXX.mjs)"
+trap 'rm -f "$status_bundle" "$motion_bundle"' EXIT
+
+"$esbuild" tests/habit-status.test.ts --bundle --platform=node --format=cjs \
+  --outfile="$status_bundle" --log-level=error
+node --test "$status_bundle"
+"$esbuild" tests/home-habit-motion.test.ts --bundle --platform=node --format=esm \
+  --external:typescript --external:vue --external:vue/compiler-sfc \
+  --outfile="$motion_bundle" --log-level=error
+node --test "$motion_bundle"

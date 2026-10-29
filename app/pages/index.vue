@@ -1,6 +1,20 @@
 <script setup lang="ts">
 definePageMeta({ layout: false, ssr: true })
 
+const nativeUser = useSupabaseUser()
+const nativeSession = useSupabaseSession()
+const { ready: nativeAuthReady } = useAuthBootstrap()
+
+const routeNativeLaunch = () => {
+  if (!isCapacitorNativeRuntime() || !nativeAuthReady.value) {
+    return
+  }
+
+  void navigateTo(nativeUser.value || nativeSession.value ? '/app' : '/native-launch', { replace: true })
+}
+
+watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })
+
 useHead({
   title: 'All My Days — Your private life archive',
   meta: [
@@ -68,7 +82,7 @@ const storyNodes = [
     sideClass: 'spoke-l2',
     label: 'Habit Tracker',
     note: 'Streaks, but not your achievements.',
-    iconName: 'i-lucide-check-circle-2',
+    iconName: 'i-lucide-circle-check-big',
     bend: -92
   },
   {
@@ -382,6 +396,7 @@ const startHeroStarAnimation = () => {
 }
 
 onMounted(async () => {
+  routeNativeLaunch()
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })

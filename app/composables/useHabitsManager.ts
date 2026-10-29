@@ -15,11 +15,11 @@ export function useHabitsManager() {
   const archivedHabits = computed(() => (api.items.value || []).filter(h => !!h.archivedAt))
 
   const addHabit = async (habit: any) => {
-    await api.createFromModal(habit)
+    return await api.createFromModal(habit)
   }
 
   const updateHabit = async (habitId: string, modalHabit: any, opts: { applyScope?: 'future'|'history', original?: any } = {}) => {
-    await api.updateHabitFromModal(habitId, modalHabit, opts)
+    return await api.updateHabitFromModal(habitId, modalHabit, opts)
   }
 
   const reorderHabits = async (fromIndex: number, toIndex: number) => {
@@ -41,13 +41,15 @@ export function useHabitsManager() {
     try {
       const next = [...reorderedActive, ...reorderedArchived]
       await api.reorderItems(next, snapshot)
-    } catch (err) {
+    } catch {
       api.items.value = snapshot
-      console.error('[Habits] reorder persist failed, rolling back', err)
+      console.error('[Habits] reorder_persist_failed_rollback')
     }
   }
 
   const removeHabit = async (id: string) => { await api.deleteHabit(id) }
+  const archiveHabit = async (id: string) => await api.setArchived(id, new Date().toISOString())
+  const restoreHabit = async (id: string) => await api.setArchived(id, null)
 
-  return { isOpen, open, close, toggle, activeHabits, archivedHabits, addHabit, updateHabit, reorderHabits, removeHabit }
+  return { isOpen, open, close, toggle, activeHabits, archivedHabits, addHabit, updateHabit, reorderHabits, removeHabit, archiveHabit, restoreHabit }
 }

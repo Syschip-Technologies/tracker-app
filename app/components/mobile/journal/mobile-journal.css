@@ -1,0 +1,19 @@
+.mobile-journal-editor .is-editor-empty:first-child::before {
+  color: var(--mobile-ledger-placeholder);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  opacity: 1;
+}
+
+.mobile-journal-editor .mobile-editor-toolbar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.mobile-journal-editor .mobile-editor-toolbar-scroll[data-scroll-active="true"] {
+  scrollbar-color: color-mix(in srgb, var(--mobile-ledger-muted) 65%, transparent) transparent;
+}
+.mobile-journal-editor .mobile-editor-toolbar-scroll::-webkit-scrollbar { height: 4px; }
+.mobile-journal-editor .mobile-editor-toolbar-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+.mobile-journal-editor .mobile-editor-toolbar-scroll[data-scroll-active="true"]::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--mobile-ledger-muted) 65%, transparent); }

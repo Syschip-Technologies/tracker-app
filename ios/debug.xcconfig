@@ -1,0 +1,2 @@
+#include "App/release.xcconfig"
+CAPACITOR_DEBUG = true

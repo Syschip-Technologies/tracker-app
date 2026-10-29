@@ -1,14 +1,17 @@
 import { z } from 'zod';
-import { upsertDayEntry } from '~~/server/db/repositories/appData';
+import { isWritableDateKey } from '~~/lib/domain/appData';
+import { upsertDayEntryWithOutcome } from '~~/server/db/repositories/appData';
 import { hasJournalLikeContent } from '~~/lib/domain/analytics';
 import { journalStatusSelectionsSchema, journalTagIdsSchema } from '~~/lib/domain/journal';
 import {
   captureServerAnalyticsEvent,
   countJournalEntries,
-  hasDayEntry,
   syncAnalyticsUserProperties
 } from '~~/server/utils/analytics';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
+import { recordRetentionActivityAfterCommit } from '~~/server/db/repositories/retentionActivity';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
 const PatchSchema = z.object({
@@ -23,23 +26,19 @@ const PatchSchema = z.object({
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   const date = getRouterParam(event, 'date');
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!isWritableDateKey(date)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid date' });
   }
 
-  const body = await readBody(event);
+  const body = await readBoundedJsonBody(event, 64 * 1024, 'Journal entry is too large');
   if (!body || typeof body !== 'object') {
     throw createError({ statusCode: 400, statusMessage: 'Invalid request body' });
   }
 
   const patch = PatchSchema.parse(body);
-  let hadExistingDay = false;
-  try {
-    hadExistingDay = await hasDayEntry(userId, date);
-  } catch (error) {
-    console.warn('[api/day] Failed to check existing day before save', error);
-  }
-  const saved = await upsertDayEntry(userId, date, patch);
+  const outcome = await upsertDayEntryWithOutcome(userId, date, patch);
+  const hadExistingDay = outcome.existed;
+  const saved = outcome.value;
 
   disableCache(event);
 
@@ -50,17 +49,18 @@ export default defineEventHandler(async (event) => {
     analyticsTasks.push(captureServerAnalyticsEvent(userId, 'day_logged', { source: 'journal' }));
   }
 
-  if (saved !== null && hasJournalLikeContent(analyticsEntry)) {
+  if (saved !== null && outcome.meaningfulJournalChanged && hasJournalLikeContent(analyticsEntry)) {
+    analyticsTasks.push(recordRetentionActivityAfterCommit(userId, { actionKind: 'journal' }));
+    analyticsTasks.push(armAcquisitionOffer(event, userId));
     try {
       const journalEntriesCount = await countJournalEntries(userId);
       if (journalEntriesCount === 1) {
         analyticsTasks.push(captureServerAnalyticsEvent(userId, 'first_journal_entry', { source: 'journal' }));
       }
-    } catch (error) {
-      console.warn('[api/day] Failed to count journal entries after save', error);
+    } catch {
+      console.warn('[api/day] analytics_count_failed', { code: 'query_failed' });
     }
   }
-
   await Promise.allSettled(analyticsTasks);
 
   // If deleted, return 204 No Content; otherwise return the saved entry

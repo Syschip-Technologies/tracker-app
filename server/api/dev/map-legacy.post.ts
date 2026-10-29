@@ -1,18 +1,10 @@
 import { getDb } from '~~/server/db/client';
 import { sql } from 'drizzle-orm';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 // readBody is auto-imported
 
-/**
- * One-time mapping endpoint to backfill user_id for legacy rows.
- * Usage: POST /api/dev/map-legacy { userId: 'uuid' }
- * WARNING: Keep this endpoint disabled or remove after use in production.
- */
 export default defineEventHandler(async (event) => {
-  // Optional soft-guard via env flag
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEV_MIGRATIONS !== 'true') {
-    event.node.res.statusCode = 404;
-    return { error: 'Not found' };
-  }
+  assertDevApiRoute(event);
 
   const body = await readBody<{ userId?: string }>(event);
   const userId = body?.userId;

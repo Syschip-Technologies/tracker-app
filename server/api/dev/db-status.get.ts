@@ -1,13 +1,10 @@
 import { getDb } from '~~/server/db/client';
 import { sql } from 'drizzle-orm';
 import { unwrapRows } from '~~/server/db/utils';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 export default defineEventHandler(async (event) => {
-  // Soft guard
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEV_MIGRATIONS !== 'true') {
-    event.node.res.statusCode = 404;
-    return { error: 'Not found' };
-  }
+  assertDevApiRoute(event);
 
   const db = getDb();
   const daysBy = await db.run(sql`SELECT user_id, COUNT(*) as c FROM days GROUP BY user_id`);

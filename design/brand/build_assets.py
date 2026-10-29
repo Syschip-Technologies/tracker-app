@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""T0043: regenerate every brand master and platform asset from the geometry. Never edit outputs by hand.
+
+Run: pnpm brand:assets
+     (uv run --no-project --python 3.11 --with-requirements design/brand/requirements.txt design/brand/build_assets.py)
+Renderer: resvg via resvg-py, pinned in requirements.txt with the rest of the toolchain. Output is byte-stable:
+a second run leaves no diff. Android drawables are written straight from the geometry, not converted from SVG.
+
+Input (design/brand/final/)         Output
+  (gen_kit.py)                      final/*.svg masters
+  web/favicon-16, -32, -48          public/favicon.ico (16 and 32 hand-cut small, 48 regular)
+  web/favicon-32                    public/favicon-32x32.png
+  web/apple-touch-icon              public/apple-touch-icon.png (180, opaque white)
+  web/icon                          public/icon-192.png, icon-512.png (transparent; story-card export uses 192)
+  mark, mark-small, lockup-horizontal, wordmark, tagline
+                                    public/brand/*.svg (copies; the wordmark is used as a CSS mask)
+  web/favicon-32                    public/brand/mark-small-96.png (small cut; the 18px story-card export credit)
+  og-image                          public/brand/og-v1.png (1200x630, opaque)
+  mark                              public/email/mark-v1-2x.png (57x80, 2x of 28.5x40; the email header pairs it with live
+                                    text, so dark-mode clients recolour the name; no "@": the host redirects it)
+  icon-ios(-dark, -tinted)          ios AppIcon.appiconset AppIcon-1024(-dark, -tinted).png (opaque) + Contents.json
+  splash-launch, -ground, -orb      ios Splash, SplashGround, SplashOrb imagesets (launch screen group, ground, orb)
+  (geometry) android-foreground     android drawable/ic_launcher_foreground.xml (108dp vector)
+  (geometry) android-monochrome     android drawable/ic_launcher_monochrome.xml (themed icon layer)
+  (geometry) notification           android drawable/ic_stat_notify.xml (24dp, white)
+  (geometry) splash                 android drawable/splash_icon.xml (288dp splash-screen icon: white tile + mark)
+  mark                              android mipmap-*/ic_launcher.png, ic_launcher_round.png (legacy, API < 26)
+  og-image, play-feature, store-icon, icon-ios, email-header(-dark)
+                                    design/brand/export/ (store and marketing copies, T0044)
+
+Versioned public files (og-v1, logo-v1) are referenced by absolute URL from sent emails and shares:
+when they change, add a new version and keep the old file published.
+"""
+import json
+import shutil
+from io import BytesIO
+from pathlib import Path
+
+import resvg_py
+from PIL import Image
+
+import gen_kit as kit
+from gen_arch import path_d
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+FINAL, EXPORT, PUBLIC = HERE / 'final', HERE / 'export', ROOT / 'public'
+IOS = ROOT / 'ios/App/App/Assets.xcassets'
+RES = ROOT / 'android/app/src/main/res'
+
+
+def render(name, w, h=None):
+    svg = (FINAL / f'{name}.svg').read_text()
+    png = resvg_py.svg_to_bytes(svg_string=svg, width=w, height=h or w, skip_system_fonts=True)
+    return Image.open(BytesIO(bytes(png))).convert('RGBA')
+
+
+def render_svg(svg, w, h=None):
+    png = resvg_py.svg_to_bytes(svg_string=svg, width=w, height=h or w, skip_system_fonts=True)
+    return Image.open(BytesIO(bytes(png))).convert('RGBA')
+
+
+def save(img, path, opaque=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    (img.convert('RGB') if opaque else img).save(path, optimize=True)
+
+
+def svg_doc(size, body):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">{body}</svg>'
+
+
+def vector(path, layers, size, x, y, h, dp=None, backdrop=None):
+    """Android VectorDrawable: geometry in design units under one group transform; backdrop is an optional
+    (fill, pathData) drawn first in canvas units."""
+    s, dx, dy = kit.placement(x, y, h)
+    under = ''
+    if backdrop and backdrop[0] == 'sky':
+        # TILE_SKY top to bottom across the backdrop's own bounds (rounded square centred in the canvas).
+        y0, y1 = backdrop[2]
+        top, bottom = kit.TILE_SKY
+        under = (f'\n    <path android:pathData="{backdrop[1]}">\n        <aapt:attr name="android:fillColor">'
+                 f'\n            <gradient android:type="linear" android:startX="0" android:startY="{y0:g}" android:endX="0" android:endY="{y1:g}"'
+                 f' android:startColor="{top}" android:endColor="{bottom}" />\n        </aapt:attr>\n    </path>')
+    elif backdrop:
+        under = f'\n    <path android:fillColor="{backdrop[0]}" android:pathData="{backdrop[1]}" />'
+    paths = ''.join(f'\n        <path android:fillColor="{c}" android:fillType="evenOdd" android:pathData="{path_d(g)}" />'
+                    for c, g in layers)
+    path.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated by design/brand/build_assets.py (T0043). Do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="{dp or size}dp"
+    android:height="{dp or size}dp"
+    android:viewportWidth="{size}"
+    android:viewportHeight="{size}">{under}
+    <group android:scaleX="{s:.5f}" android:scaleY="{s:.5f}" android:translateX="{dx:.3f}" android:translateY="{dy:.3f}">{paths}
+    </group>
+</vector>
+''')
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + '\n')
+
+
+def web():
+    small = [render('web/favicon-16', 16), render('web/favicon-32', 32), render('web/favicon-48', 48)]
+    small[2].save(PUBLIC / 'favicon.ico', format='ICO', sizes=[(16, 16), (32, 32), (48, 48)], append_images=small[:2])
+    save(small[1], PUBLIC / 'favicon-32x32.png')
+    save(render('web/apple-touch-icon', 180), PUBLIC / 'apple-touch-icon.png', opaque=True)
+    for size in (192, 512):
+        save(render('web/icon', size), PUBLIC / f'icon-{size}.png')
+    (PUBLIC / 'brand').mkdir(exist_ok=True)
+    for name in ('mark', 'mark-small', 'lockup-horizontal', 'wordmark', 'tagline'):
+        shutil.copyfile(FINAL / f'{name}.svg', PUBLIC / f'brand/{name}.svg')
+    save(render('web/favicon-32', 96), PUBLIC / 'brand/mark-small-96.png')
+    save(render('og-image', 1200, 630), PUBLIC / 'brand/og-v1.png', opaque=True)
+    save(render('mark', 57, 80), PUBLIC / 'email/mark-v1-2x.png')
+
+
+def ios():
+    icons = IOS / 'AppIcon.appiconset'
+    images = []
+    for suffix, appearance in (('', None), ('-dark', 'dark'), ('-tinted', 'tinted')):
+        name = f'AppIcon-1024{suffix}.png'
+        save(render(f'icon-ios{suffix}', 1024), icons / name, opaque=True)
+        entry = {'filename': name, 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'}
+        if appearance:
+            entry = {'appearances': [{'appearance': 'luminosity', 'value': appearance}], **entry}
+        images.append(entry)
+    write_json(icons / 'Contents.json', {'images': images, 'info': {'author': 'xcode', 'version': 1}})
+    # Launch screen (LaunchScreen.storyboard): ground stretched to the screen, two orbs pinned to the corners as
+    # AuthSplash places them, and the centred tile + name + tagline group.
+    for asset, master, scales in (('Splash', 'splash-launch', (1, 2, 3)), ('SplashGround', 'splash-ground', (3,)),
+                                  ('SplashOrb', 'splash-orb', (2, 3))):
+        folder = IOS / f'{asset}.imageset'
+        shutil.rmtree(folder, ignore_errors=True)
+        svg = (FINAL / f'{master}.svg').read_text()
+        w, h = (float(v) for v in svg.split('viewBox="', 1)[1].split('"', 1)[0].split()[2:])
+        for scale in scales:
+            save(render(master, round(w * scale), round(h * scale)), folder / f'{asset.lower()}@{scale}x.png',
+                 opaque=master == 'splash-ground')
+        write_json(folder / 'Contents.json', {
+            'images': [{'filename': f'{asset.lower()}@{n}x.png', 'idiom': 'universal', 'scale': f'{n}x'} for n in scales],
+            'info': {'author': 'xcode', 'version': 1}})
+
+
+def android():
+    white = '#FFFFFF'
+    mono = [(white, kit.mono_shape())]
+    vector(RES / 'drawable/ic_launcher_foreground.xml', kit.colour_layers(), 108, *kit.circle_centred(108, kit.ADAPTIVE_MARK))
+    vector(RES / 'drawable/ic_launcher_monochrome.xml', mono, 108, *kit.circle_centred(108, kit.ADAPTIVE_MARK))
+    vector(RES / 'drawable/ic_stat_notify.xml', [(white, kit.mono_shape(kit.SMALL))], 24, *kit.centred(24, 0.84))
+    vector(RES / 'drawable/splash_icon.xml', kit.colour_layers(), 288, *kit.optical_centred(288, kit.SPLASH_MARK * kit.SPLASH_TILE / 288),
+           backdrop=('sky', kit.rounded_square(288, kit.SPLASH_TILE, kit.SPLASH_RADIUS),
+                     ((288 - kit.SPLASH_TILE) / 2, (288 + kit.SPLASH_TILE) / 2)))
+    top, bottom = kit.TILE_SKY
+    (RES / 'drawable/ic_launcher_background.xml').write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated by design/brand/build_assets.py (TILE_SKY). Do not edit. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="270" android:startColor="{top}" android:endColor="{bottom}" />
+</shape>
+''')
+    body = kit.colour_body()
+    defs, sky = kit.sky_fill()
+    for density, px in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
+        square = f'{defs}<rect x="2" y="2" width="44" height="44" rx="8" fill="{sky}"/>' + kit.place(body, *kit.optical_centred(48, 0.70))
+        rnd = f'{defs}<circle cx="24" cy="24" r="22" fill="{sky}"/>' + kit.place(body, *kit.circle_centred(48, 0.70))
+        save(render_svg(svg_doc(48, square), px), RES / f'mipmap-{density}/ic_launcher.png')
+        save(render_svg(svg_doc(48, rnd), px), RES / f'mipmap-{density}/ic_launcher_round.png')
+
+
+def export():
+    save(render('og-image', 1200, 630), EXPORT / 'og-image.png', opaque=True)
+    save(render('play-feature', 1024, 500), EXPORT / 'play-feature.png', opaque=True)
+    save(render('store-icon', 512), EXPORT / 'store-icon-512.png', opaque=True)
+    save(render('icon-ios', 1024), EXPORT / 'app-icon-1024.png', opaque=True)
+    for suffix in ('', '-dark'):
+        save(render(f'email-header{suffix}', 538, 112), EXPORT / f'email-header{suffix}@2x.png')
+
+
+if __name__ == '__main__':
+    kit.main()
+    web()
+    ios()
+    android()
+    export()
+    print('brand assets written')

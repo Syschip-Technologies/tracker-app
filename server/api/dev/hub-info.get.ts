@@ -1,4 +1,8 @@
+import { assertDevApiRoute } from '~~/server/utils/devApi';
+
 export default defineEventHandler(async (event) => {
+  assertDevApiRoute(event);
+
   // Diagnostics only: surface Hub-related envs to validate remote binding.
   // Do not include secrets verbatim.
   const remote = process.env.NUXT_HUB_REMOTE || (getQuery(event).remote as string) || 'unknown';

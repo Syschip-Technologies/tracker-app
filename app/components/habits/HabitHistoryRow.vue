@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { HabitHistoryItem, HabitHistoryVisual } from '~/components/habits/habitCardModels';
+import { habitHistoryWindow } from '~/utils/habitHistoryNavigation';
 
 const props = withDefaults(defineProps<{
   items: HabitHistoryItem[];
@@ -10,6 +11,8 @@ const props = withDefaults(defineProps<{
   variant?: HabitHistoryVisual;
   interactive?: boolean;
   showDivider?: boolean;
+  loading?: boolean;
+  error?: string | null;
 }>(), {
   selectedKey: undefined,
   variant: 'dots',
@@ -26,13 +29,20 @@ const displayLabel = computed(() => {
   return value ? value.toLocaleUpperCase() : value;
 });
 
-const compactHistory = computed(() => props.items.length < 7);
 const MAX_BARS = 7;
+const visibleItems = shallowRef<HabitHistoryItem[]>([]);
+watch(
+  [() => props.items, () => props.selectedKey],
+  ([items, selectedKey]) => {
+    visibleItems.value = habitHistoryWindow(items, selectedKey, MAX_BARS, visibleItems.value.at(-1)?.key);
+  },
+  { immediate: true }
+);
+const compactHistory = computed(() => visibleItems.value.length < MAX_BARS);
 
 const barItems = computed(() => {
   if (props.variant !== 'bars') return [];
-  const items = props.items || [];
-  return items.length > MAX_BARS ? items.slice(items.length - MAX_BARS) : items;
+  return visibleItems.value;
 });
 
 const barSlots = computed<(HabitHistoryItem | null)[]>(() => {
@@ -55,8 +65,8 @@ const maxVisibleActualValue = computed(() => {
 });
 
 const mostRecentHistoryKey = computed(() => {
-  for (let index = barItems.value.length - 1; index >= 0; index -= 1) {
-    const item = barItems.value[index];
+  for (let index = props.items.length - 1; index >= 0; index -= 1) {
+    const item = props.items[index];
     if (!item || item.isInactive) continue;
     return item.key;
   }
@@ -121,10 +131,10 @@ function barHeightFor(item: HabitHistoryItem) {
   }
 
   if (item.isUndecided) return '25%';
-  if (isMostRecentHistoryItem(item)) return '25%';
   if (!item.isCurrent && item.tone === 'neutral') return '25%';
   if (item.tone === 'success') return '25%';
   if (item.tone === 'warning' || item.tone === 'error') return '25%';
+  if (isMostRecentHistoryItem(item)) return '25%';
   return '0%';
 }
 
@@ -154,11 +164,13 @@ function selectItem(key: string) {
 <template>
   <div
     class="pt-2"
+    :aria-busy="loading || undefined"
     :class="showDivider ? 'border-t border-[color:var(--habit-history-divider)]' : ''"
   >
+    <p v-if="error" role="status" class="mb-2 text-xs text-error">Could not load earlier periods. Press left arrow to retry.</p>
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
-        <p class="text-[10px] font-semibold leading-none tracking-[0.08em] text-muted normal-case">
+        <p class="text-micro font-semibold leading-none tracking-[0.08em] text-muted normal-case">
           {{ displayLabel }}
         </p>
       </div>
@@ -193,6 +205,8 @@ function selectItem(key: string) {
               class="flex h-8 w-full min-w-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
               :aria-label="item.label"
+              :aria-pressed="selectedKey === item.key"
+              :disabled="item.isInactive"
               @click.stop="selectItem(item.key)"
             >
               <div class="relative flex h-full w-full items-end overflow-visible">
@@ -223,7 +237,7 @@ function selectItem(key: string) {
         :class="compactHistory ? 'justify-end' : 'justify-between'"
       >
         <UTooltip
-          v-for="item in items"
+          v-for="item in visibleItems"
           :key="item.key"
           :delay-duration="0"
           :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
@@ -245,6 +259,8 @@ function selectItem(key: string) {
             class="transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
             :aria-label="item.label"
+            :aria-pressed="selectedKey === item.key"
+            :disabled="item.isInactive"
             @click.stop="selectItem(item.key)"
           >
             <div

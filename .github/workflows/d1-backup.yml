@@ -1,0 +1,58 @@
+name: D1 backup
+
+# Off-platform logical backup of production D1 plus its KV deletion ledger (T0037). Daily: Time Travel
+# covers in-place recovery for 30 days, so this copy only matters if Cloudflare itself is lost, and
+# Actions minutes stay well inside the free plan. GitHub can delay or drop scheduled runs, so
+# staleness is detected outside GitHub: D1_BACKUP_HEARTBEAT_URL is pinged after each verified
+# upload and its monitor alerts when pings stop. Shares the bucket and age key with the auth backup.
+# Dormant until the repository variable D1_BACKUP is set to "enabled".
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Database to back up (preview for rehearsals)
+        type: choice
+        options: [production, preview]
+        default: production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d1-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: vars.D1_BACKUP == 'enabled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.21'
+      # The pinned backup toolchain (Wrangler, TypeScript) instead of the app's full dependency tree.
+      - name: Install the locked backup toolchain and age
+        run: |
+          npm ci --prefix scripts/backup-tools --ignore-scripts --no-audit --no-fund
+          ln -s scripts/backup-tools/node_modules node_modules
+          sudo apt-get update -qq && sudo apt-get install -y -qq age
+      - name: Export, verify by local restore, encrypt, upload and verify
+        run: scripts/d1-backup.sh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.D1_BACKUP_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION }}
+          D1_BACKUP_ENVIRONMENT: ${{ inputs.environment || 'production' }}
+          # Only scheduled production runs prove freshness to the monitor.
+          D1_BACKUP_HEARTBEAT_URL: ${{ (inputs.environment || 'production') == 'production' && secrets.D1_BACKUP_HEARTBEAT_URL || '' }}

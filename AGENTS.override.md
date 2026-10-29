@@ -1,79 +1,93 @@
-# All My Days
+## Project
 
------
+All My Days is a digital archive for memories, journal and habit-tracking. Its an app for web, Android, and iOS. +
 
-## Overview
+Stack: Nuxt 4 + Nuxt UI + Nuxthub + SQLite/Drizzle (deployed D1 for local work too). One codebase with separate web/mobile layouts or components where their UX genuinely differs. Web uses SSR where appropriate; mobile uses Capacitor.
 
-### Product
+Optimize for production simplicity, reliability, performance, and excellent UX. Prefer the simplest solution that fully satisfies the requirement and its necessary implications.
 
-- All My Days is a beautiful, easy to use daily tracker and habit building app designed to be successful and popular as a web and mobile app.
-- Build a fast, joyful daily : record mood, tick habits, and jot a one‑liner in under 20 seconds.
-- Maximize canvas and focus, without sacrificing learnability or speed.
+## Working rules
 
-### Tech Stack
+* **⚠️ Destructive or production-affecting changes (deletes, migrations, deploys, secrets, provider settings): read the current state first and get the user's explicit approval for each step. Prefer reversible changes; when in doubt, stop and ask.**
+* Read `docs/STRUCTURE.md` once at the start of an unfamiliar session or cross-feature task; it is a short orientation, not policy. Update it only when a runtime boundary or a listed owner changes. Operational docs are indexed in `docs/README.md`; read one only when its trigger applies.
+* Docs: follow the writing rules in `docs/README.md` (only what code cannot hold; same commit as the behavior change; code wins on conflict). Deferred work and latent risks go in the ticket or the Keep in mind table in `tickets/README.md`, never into docs. Keep each active ticket's Status block (≤200 words) current; it is what the human reads.
+* Use the narrowest reliable workflow; do not use multiple tools to rediscover the same fact.
+  1. Start with the request, named files/errors and the nearest analogous code. Use `rg --files`, scoped `rg` matches and bounded file reads; use targeted `git log -S/-G`, `show` or `blame` for regressions. Filter large output at source.
+  2. For unfamiliar or cross-layer flow and impact, follow imports and callers outward from the owner named in `docs/STRUCTURE.md` with scoped `rg`.
+  3. Use `apply_patch` (or the edit tool) for content edits, including whole-symbol changes, and shell commands for whole-file copy, move, rename, or deletion. Before editing, identify the authoritative owner and affected callers in proportion to risk; afterwards inspect only the changed hunks and impacted contracts.
+* For unclear or version-sensitive library behavior, inspect local versions/types first, then use Nuxt/Nuxt UI MCP or Context7; use web search only if those are insufficient. 
+* Read relevant skills selectively, only when they significantly improve a non-trivial judgment or provide expert knowledge.
+* Use Playwright CLI (see Commands) when UI checks, interaction, screenshots or browser errors are needed.
+* Do not start `pnpm dev`, lint, typecheck, broad verification, or browser/Playwright verification unless the user explicitly requests it or the ticket's Settled browser verification mode allows it. Diagnostic commands needed to understand an active problem are fine.
+* Run tests only for important or large changes, keeping them to the minimal critical checks. For smaller, low-risk changes, rely on targeted code inspection rather than routine test runs. Expand testing only when specifically asked.
+* Treat pre-existing or concurrent worktree changes as valid work owned by others. Never revert, overwrite, stash, move, or temporarily edit them merely to isolate your own changes; inspect and preserve overlapping work when needed. Before `./agent commit`, inspect the current slot server log for new relevant errors or warnings. Finish every completed turn with `./agent commit "<concise descriptive summary>"`; committing is enough. Do not push `dev` (it deploys preview) unless the user asks or the task needs preview/production inspection. It is acceptable for this atomic commit to include preserved concurrent changes; separate them only through a supported non-destructive workflow. Do not use `git add` or perform ritual final status/diff checks.
+* Never merge directly to `dev`. When explicitly asked to land work, follow the slot/PR workflow and required landing gates.
+* Dev landing uses `pnpm -s gate --dev` (installed packages vs lockfile, lint, incremental typecheck) plus already-run focused tests. No local web build: Cloudflare builds every push to `dev` and a failed build does not deploy, so report the landing as preview-pending and confirm that commit's Cloudflare build. Native packaging changes still need their native build. A requested production release follows `docs/release-standard.md` and `docs/releasing.md`; “release this” authorizes the verified PR/merge/deploy/observation sequence, never skipping blockers. Routine dev landing is not production qualification.
 
-- Nuxt 4 + Nuxt UI for components + Nuxthub for backend (including SQLite + Drizzle ORM)
-- 1 codebase, 2 views (web + mobile), 3 deployments (web + Android + iOS) - Separate layouts and components as needed, SSR for web and SPA or SSG for mobile with Capacitor for native apps
+## Commands
 
-### CRITICAL METHODS
+Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `HUMAN_GUIDE.md`). Always call it through these project entry points:
 
-## Tools
+| Need | Command |
+| --- | --- |
+| Commit finished work (every completed turn) | `./agent commit "<summary>"` |
+| Second opinion (see Consult Astra) | `./agent astra ask <brief\|->`, `./agent astra reply <id> <msg\|->` |
+| Browser checks (only when requested) | `./agent pw-open <root\|wN> [path]`, then `./agent pw <target> snapshot` |
+| Dev server (only when requested) | `./agent dev <root\|wN>` |
+| Slots and landing | `./agent status`, `./agent sync <wN>`, `./agent pr <wN>` |
+| Files still committed but now gitignored | `./agent untrack-ignored` (review), then `--apply` |
+| D1 query / remote migrations | `node scripts/sql_helper.mjs "<SQL>" --json`, `pnpm db:migrate <preview\|production>` |
+| Cloudflare changes / live provider state | `wrangler` and project scripts; read-only provider MCPs where configured (`supabase-dev`, `cloudflare-builds`, `cloudflare-observability`, `sentry`, `posthog`) |
+| Anything else | `./agent --help` |
 
-You are expected to use these MCP tools liberally and as an when needed to get the relevant information for any changes or information.
+## Advisor note
 
-- Use codebase-memory-mcp first for structural code discovery and impact analysis: `search_graph`, `search_code`, `trace_path`, `get_code_snippet`, `query_graph`, then `get_architecture`.
-- Use Serena after a target file/symbol is known: symbol overview, references, and symbolic edits for shared code or refactors.
-- Use desktop_commander for partial file reads, directory listings, local commands/processes, logs, generated files, and structured local-file analysis.
-- Use `rg`/shell first for string literals, routes by filename, Vue template text, CSS classes, config/env values, error messages, docs, and non-code files; also use it when MCP results are insufficient.
-- nuxt/nuxt_ui mcp for general nuxt and nuxt UI relevant documentation.
-- Context7 mcp or web search to look up relevant documentation. Its a tool that allows you to look up docs, details and info for the project.
+* Any reply may end with a short **Advisor note** (1–2 lines): what a candid, experienced mentor watching this work would want the developer to hear. Step back from the task at hand and think ahead — where the current path is likely to lead, what is being assumed or overlooked, a better route, a consequence that hasn't surfaced yet — or anything else you judge worth saying. Be specific and direct, and disagree when warranted. Write one only when you have something genuinely worth the developer's attention.
 
-- Playwright CLI (UI verification):
-  - ONLY trigger when the user requests UI checks.
-  - Always launch via `./scripts/agent pw-open <root|wN>`.
-  - Prefer keeping one slot-named session open while iterating, and use the short wrappers for control:
-    - `./scripts/agent pw <target> snapshot`
+## Consult Astra
 
-- To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
-  node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
+On "Consult Astra", get a second opinion (`gpt-6-astra`, high effort) before deciding; you own the decision. Astra investigates, runs tests and searches the web, but never changes the project.
 
+* Brief it after your own investigation: goal, context, where to look, your position, 2–5 questions; include inconvenient evidence.
+* Ask with `./agent astra ask`; at most 3 follow-ups with `astra reply` (see Commands). Calls have no time limit, so run them in the background.
+* Verify its claims, then report its view, your disagreements and your decision.
 
-### CRITICAL LAST STEPS
+Also consult unprompted when an independent view would likely change the outcome:
 
-1. After completing edits, create an atomic commit:
-   `./agent-commit.sh "<concise descriptive summary>"`
-   Avoid diff checks and final line refs unless truly necessary.
-2. Never merge directly to `dev`. When the user asks to land a ticket, sync the current worktree, rerun gates until green, and open a PR. Follow any slot-specific override instructions exactly.
+* a consequential or hard-to-reverse choice between viable options (architecture, data model, framework or library, security, money or data-loss paths);
+* a problem that has survived two genuine fix attempts, or a root cause you cannot pin down with evidence;
+* low confidence in a plan whose failure would surface late or expensively.
 
------
+Not for routine work, questions the code, docs or user already settle, or in place of the user's approval. At most once per task unless asked; continue work that doesn't depend on the answer, and say in your summary that you consulted and what changed.
 
-## Principles
+## Backend reliability
 
-- Use relevant skills for important judgment calls, but keep selection focused: pick the 1-3 skills that best match the task rather than loading broad overlapping frameworks.
-- DO NOT repeatedly reread skills if they're already in your context.
-- Skill selection guide:
-  - Landing pages, conversion, onboarding, pricing pages: `cro-methodology`, `storybrand-messaging`, `obviously-awesome`; add `frontend-skill` / `refactoring-ui` for visual execution.
-  - Product discovery, feature priority, retention, habits, activation: `jobs-to-be-done`, `improve-retention`, `hooked-ux`; add `lean-analytics` when metrics are involved.
-  - Messaging and content: `storybrand-messaging` for structure, `made-to-stick` for memorable wording.
-  - UI/UX fundamentals and polish: `ux-heuristics`, `refactoring-ui`, `microinteractions`; add `ios-hig-design` for native iOS decisions.
-  - Business, pricing, and monetization: `monetizing-innovation`, `saas-economics-efficiency-metrics`, `lean-startup`.
-  - Architecture, backend design, and reliability: `clean-architecture`, `system-design`, `release-it`; add `ddia-systems` only for data consistency/storage tradeoffs.
-  - Code quality and refactoring: `clean-code`, `pragmatic-programmer`, `refactoring-patterns`.
-  - Web performance and browser behavior: `high-perf-browser`, plus `web-typography` when font loading or type hierarchy is central.
-- Propose and implement the most suitable approach - the one that optimally balances low code complexity and simplicity with meeting user requirements and goals optimally in production (even unstated ones). If the choice is non-obvious, discuss with the user before making a choice.
-- Build up a thorough and clear understanding of the repo before making any changes. Read files extensively whenever needed.
-- Always write precise, concise, efficient code that effectively fulfills requirements.
-- Use libraries/imports where useful over extensive custom code.
-- Modularize code into manageable parts with separation of responsibilities. One clear purpose for each function.
+Whenever backend behavior is introduced or extended — including APIs, DB state, uploads, auth, caching, synchronization, retries, concurrency, migrations, or failure recovery — trace the affected flow end-to-end before implementing.
 
-## Working Method
+Explicitly consider what is relevant among:
 
-- DO NOT run pnpm dev yourself to run the local server, its already running with hmr. Only instruct me when the dev server needs to be restarted.
-- DO NOT run type or lint check unless the user explicitly asks for it.
-- DO NOT git add files or check git status at the end of the turn, our ./agent-commit.sh handles atomic commits.
-- STRICTLY use the built in File edit tool to make changes.
+* data/state invariants and authoritative ownership;
+* callers, API/schema contracts, validation and authorization;
+* atomicity, concurrency, races and ordering;
+* partial failure, retries, duplicates/idempotency, rollback and cleanup;
+* resource lifecycle and realistic performance/query/memory/IO concerns.
 
-### Nuxt usage
+Fix the underlying system behavior, not merely the observed symptom. Prefer enforcing invariants at the strongest appropriate layer. Before finishing substantial backend work, challenge whether the chosen design itself covers the necessary cases.
+
+## Execution efficiency
+
+* Minimize model turns without reducing correctness. In Code Mode, batch independent read-only searches/inspections whose inputs are already known; keep dependent or adaptive work sequential.
+* Filter potentially large tool output at source: pipe through `head`, `tail` or `grep`, and never `cat` large files. Return relevant matches/errors/counts or targeted slices; save full raw output to a file when useful instead of flooding context.
+* Do not repeatedly poll background processes; use long waits and do other useful independent work where possible.
+* Avoid redundant discovery, repeated skill/doc reads, speculative architecture exploration, elaborate planning for straightforward work, and unrelated refactoring.
+
+## Engineering
+
+* Write concise, cohesive code with clear ownership and responsibilities. Reuse existing patterns/libraries when they fit; do not add abstraction for hypothetical future needs.
+* For non-obvious consequential architecture/product choices, discuss with the user. Make routine implementation decisions independently.
+* Keep changes scoped to the requested behavior while covering its necessary edge cases and production implications.
+
+## Nuxt
 
 - When changing page data, SSR render paths, routing, shared state, or plugins, follow these Nuxt rules. Only consult `LLM/nuxt-best-practices.md` if the right pattern is unclear.
 - Initial route/page data: use `useFetch` / `useAsyncData`. Use `$fetch` for user-triggered actions, mutations, and client-only refreshes.
@@ -83,13 +97,11 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Shared state: use `useState` / composables / stores, not module-scope `ref()` singletons.
 - Plugins and page guards: prefer composables/utilities over app plugins; keep `definePageMeta` static/pure and use route middleware or `validate` for route-level checks.
 
------
+## Frontend design
 
-### Styling
-
-- Design tokens live in `app/assets/css/main.css` `@theme` block only: fonts, colors, radii, spacing values. REUSE existing design tokens from `app/assets/css/main.css` wherever possible. Create new tokens there when a needed value does not already exist.
-- Prefer Tailwind utility classes where they are sufficient and clear.
-- Global component tweaks go in `app.config.ts` under the `ui` key (buttons, cards, tab switch, alerts).
-- For one-off component adjustments, set the `ui` prop directly or extend a slot class rather than adding new CSS.
-- Layouts/components should expose props for state (e.g., save indicator, active tab) and rely on Nuxt UI + tokens for appearance.
-- Keep `main.css` for tokens and shell/layout utilities: sticky header container, grid scaffolding, reusable utility classes. Add CSS there only when Nuxt UI props and inline Tailwind classes are not viable.
+- For frontend work, use `docs/DESIGN.md` (read it if not already in context): find the pattern's owner in its index, read that owner's `Invariants:` comment, and reuse its component, tokens, control family and spacing before creating a variant.
+- Decide fitting and overflow up front with `docs/DESIGN.md`'s responsive fitting order. Do not add arbitrary breakpoints, truncation, or smaller type merely to hide an overflow, and never fix or clamp a variable-text region to force alignment.
+- Treat visual requests such as “make this smaller” as desired outcomes, not permission to break responsive behavior, readability, or accessibility unless the user explicitly changes that contract.
+- Follow the styling-ownership order in `docs/DESIGN.md`; prefer existing ownership over duplicating it in local classes or CSS.
+- Standards live in code: encode a durable, user-confirmed standard in the strongest shared component/token. Update an `Invariants:` comment only when intended behavior changes, and `docs/DESIGN.md` only for a cross-owner contract or a new pattern owner. Never document one-off adjustments or infer acceptance from silence.
+- Web and mobile share semantics but may compose separately where touch, safe areas, keyboards, drawers, density, or platform navigation genuinely differ.

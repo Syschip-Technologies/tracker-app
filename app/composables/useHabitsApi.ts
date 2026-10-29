@@ -65,8 +65,9 @@ export type ModalHabit = {
   }
 }
 
-export function useHabitsApi() {
+export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } = {}) {
   const nuxtApp = useNuxtApp();
+  const appApi = options.appApi ?? useAppApi();
   const items = useState<Habit[]>('habits.api.items', () => []);
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
@@ -85,9 +86,9 @@ export function useHabitsApi() {
     (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = p;
   };
 
-  const { isDemoMode } = useDemoMode();
   const { weekStartsOn } = useUserPreferences();
   const habitEntries = useHabitEntries();
+  const chartCache = useHabitChartCache();
   const user = useSupabaseUser();
   const isClient = import.meta.client;
 
@@ -104,7 +105,7 @@ export function useHabitsApi() {
   });
 
   const readPersisted = (uid: string | null): HabitsSnapshot | null => {
-    if (!isClient || isDemoMode.value) return null;
+    if (!isClient) return null;
     if (!uid) return null;
 
     const snapshot = readJsonFromStorage<HabitsSnapshot>('session', storageKey(uid));
@@ -127,14 +128,14 @@ export function useHabitsApi() {
         items: parsed,
         lastFetchedAt: Number.isFinite(last) ? last : null
       };
-    } catch (err) {
-      console.warn('[useHabitsApi] Failed to read cached habits', err);
+    } catch {
+      console.warn('[useHabitsApi] cache_read_failed');
       return null;
     }
   };
 
   const persist = () => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
     const didPersist = writeJsonToStorage('session', storageKey(uid), {
@@ -164,7 +165,7 @@ export function useHabitsApi() {
     hasLoaded.value = false;
     lastFetchedAt.value = null;
     hydratedForUid.value = null;
-    if (isClient && !isDemoMode.value) {
+    if (isClient) {
       const uid = uidOverride ?? authUserId.value ?? lastAuthUid.value;
       try {
         if (uid) {
@@ -176,8 +177,8 @@ export function useHabitsApi() {
         // Back-compat cleanup (old unscoped keys).
         removeStorageKey('local', 'tracker.habits');
         removeStorageKey('local', 'tracker.habits.last');
-      } catch (err) {
-        console.warn('[useHabitsApi] Failed to clear habits cache', err);
+      } catch {
+        console.warn('[useHabitsApi] cache_clear_failed');
       }
     }
   };
@@ -199,14 +200,14 @@ export function useHabitsApi() {
   };
 
   const markEntryPreloadWarmForNewHabit = (habit: Habit) => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     const requests = buildHabitEntryPreloadRequests([habit], localTodayKey(), weekStartsOn.value);
     if (!requests.length) return;
     habitEntries.setEntries({ [habit.id]: [] }, { requests });
   };
 
   const hydrateFromStorage = (uid: string) => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     if (hydratedForUid.value === uid) return;
     hydratedForUid.value = uid;
     const cached = readPersisted(uid);
@@ -253,13 +254,12 @@ export function useHabitsApi() {
       const startedAt = Date.now();
       try {
         const res = await retryWithBackoff(
-          () => $fetch<Habit[]>('/api/habits'),
+          () => appApi.fetchApi<Habit[]>('/api/habits'),
           {
             maxRetries: 3,
             initialDelay: 300,
-            onRetry: (attempt, err) => {
-              const message = err instanceof Error ? err.message : String(err ?? '');
-              console.warn(`[useHabitsApi] Retry attempt ${attempt}/3 after error:`, message);
+            onRetry: (attempt) => {
+              console.warn('[useHabitsApi] request_retry', { attempt });
             }
           }
         );
@@ -280,10 +280,8 @@ export function useHabitsApi() {
           // Keep existing state instead of blanking the UI.
           return;
         }
-        const dataMessage = (e as { data?: string })?.data;
-        const message = e instanceof Error ? e.message : undefined;
-        error.value = dataMessage ?? message ?? 'Failed to load habits (after retries)';
-        console.error('[useHabitsApi] refresh failed after all retries:', e);
+        error.value = 'Failed to load habits. Please try again.';
+        console.error('[useHabitsApi] refresh_failed_after_retries');
         captureHandledError(e, {
           feature: 'habits',
           operation: 'refresh',
@@ -331,7 +329,6 @@ export function useHabitsApi() {
 
     const m = (habit.tracking.measurement ?? {}) as Record<string, any>
     const goal = (m.goal ?? {}) as Record<string, any>
-    const cadence = (m.cadence ?? { interval: 1, unit: 'day' }) as Record<string, any>
 
     const isCategory = (value: string): value is NonNullable<HabitConfigInput['measured']>['category'] =>
       (['time', 'distance', 'volume', 'weight', 'energy', 'money', 'count'] as const).includes(value as any)
@@ -340,6 +337,14 @@ export function useHabitsApi() {
 
     const catRaw = String(m.category ?? 'count')
     const category = isCategory(catRaw) ? catRaw : 'count'
+
+    // The web quantity editor stores cadence alongside its count labels while
+    // the other editors use a dedicated cadence object. Accept both shapes at
+    // this shared boundary so web and mobile produce the same domain config.
+    const count = (m.count ?? {}) as Record<string, any>
+    const cadence = (category === 'count' && (count.interval != null || count.unit != null)
+      ? count
+      : (m.cadence ?? { interval: 1, unit: 'day' })) as Record<string, any>
 
     const cadenceUnitRaw = String(cadence.unit ?? 'day')
     const cadenceUnit = isCadenceUnit(cadenceUnitRaw) ? cadenceUnitRaw : 'day'
@@ -365,7 +370,6 @@ export function useHabitsApi() {
         if (parts && typeof parts === 'object') out.goalParts = parts as any
       }
     } else if (category === 'count') {
-      const count = (m.count ?? {}) as Record<string, any>
       const labels = (count.labels ?? {}) as Record<string, any>
       if (count.amount != null || count.everyCount != null) {
         const every = Number(count.amount ?? count.everyCount)
@@ -384,22 +388,24 @@ export function useHabitsApi() {
     return base
   }
 
-  const measuredGoalSignature = (cfg?: HabitConfigInput['measured']) => {
+  const measuredConfigSignature = (cfg?: HabitConfigInput['measured']) => {
     if (!cfg) return 'none';
-    const fmt = cfg.timeFormat || '';
-    const unitSig = cfg.goalUnit || cfg.unit || '';
-
-    let valueSig = '';
-    let partsSig = '';
-
-    if (cfg.category === 'count') {
-      valueSig = cfg.everyCount != null ? `${cfg.everyCount}` : '';
-    } else {
-      partsSig = cfg.goalParts ? JSON.stringify(cfg.goalParts) : '';
-      valueSig = cfg.goalValue != null ? `${cfg.goalValue}` : '';
-    }
-
-    return [cfg.category, fmt, valueSig, unitSig, partsSig].join('|');
+    const singular = cfg.countLabelSingular?.trim() || '';
+    const plural = cfg.countLabelPlural?.trim() || '';
+    return JSON.stringify({
+      category: cfg.category,
+      unit: cfg.unit ?? cfg.goalUnit ?? '',
+      timeFormat: cfg.timeFormat ?? '',
+      goalValue: cfg.goalValue ?? null,
+      goalParts: cfg.goalParts ?? null,
+      goalUnit: cfg.goalUnit ?? cfg.unit ?? '',
+      cadenceInterval: cfg.cadenceInterval || 1,
+      cadenceUnit: cfg.cadenceUnit || 'day',
+      everyCount: cfg.everyCount ?? null,
+      countLabelSingular: singular,
+      countLabelPlural: plural,
+      customCountLabel: Boolean(cfg.customCountLabel || singular || plural)
+    });
   };
 
   const updateHabitFromModal = async (
@@ -451,10 +457,10 @@ export function useHabitsApi() {
         goalUnit: currentConfig.measured.goalUnit ?? currentConfig.measured.unit
       } as HabitConfigInput['measured'] : undefined;
       const nextMeasured = nextConfig.measured;
-      const currentSignature = measuredGoalSignature(currentMeasured);
-      const nextSignature = measuredGoalSignature(nextMeasured);
-      const goalChanged = currentSignature !== nextSignature;
-      shouldCreateConfig = goalChanged || directionChanged;
+      const currentSignature = measuredConfigSignature(currentMeasured);
+      const nextSignature = measuredConfigSignature(nextMeasured);
+      const configChanged = currentSignature !== nextSignature;
+      shouldCreateConfig = configChanged || directionChanged;
 	    } else if (modalHabit.tracking.mode === 'boolean') {
 	      const normalizeBoolean = (b: HabitConfigInput['boolean'] | null | undefined) => {
 	        if (!b) return null;
@@ -524,12 +530,11 @@ export function useHabitsApi() {
     try {
       let updatedHabit: Habit | null = null;
       if (Object.keys(patch).length > 0) {
-        updatedHabit = await $fetch<Habit>(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
+        updatedHabit = await appApi.fetchApi<Habit>(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
       }
 
       if (shouldCreateConfig) {
-        const chartCache = useHabitChartCache();
-        const createdConfig = await $fetch<Habit['currentConfig']>(`/api/habits/${habitId}/configs`, {
+        const createdConfig = await appApi.fetchApi<Habit['currentConfig']>(`/api/habits/${habitId}/configs`, {
           method: 'POST',
           body: nextConfig
         });
@@ -570,7 +575,7 @@ export function useHabitsApi() {
         }
       } catch (err) {
         // Roll back optimistic update
-        console.error('[useHabitsApi] updateHabitFromModal failed, rolling back', err);
+        console.error('[useHabitsApi] update_failed_rollback');
         captureHandledError(err, {
           feature: 'habits',
           operation: 'update_habit',
@@ -613,6 +618,7 @@ export function useHabitsApi() {
         createdAt: nowIso,
         updatedAt: nowIso,
         archivedAt: null,
+        archivePeriods: [],
         hasEntries: false,
         currentConfig: {
           id: `temp-config-${tempSuffix}`,
@@ -634,7 +640,7 @@ export function useHabitsApi() {
       persist();
 
       try {
-        const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
+        const created = await appApi.fetchApi<Habit>('/api/habits', { method: 'POST', body: payload });
         items.value = (items.value || []).map((h) => (h.id === habitId ? created : h));
         lastFetchedAt.value = Date.now();
         persist();
@@ -668,9 +674,9 @@ export function useHabitsApi() {
       persist();
 
       try {
-        await $fetch(`/api/habits/${id}`, { method: 'DELETE' });
+        await appApi.fetchApi(`/api/habits/${id}`, { method: 'DELETE' });
       } catch (err) {
-        console.error('[useHabitsApi] deleteHabit failed, rolling back', err);
+        console.error('[useHabitsApi] delete_failed_rollback');
         captureHandledError(err, {
           feature: 'habits',
           operation: 'delete_habit',
@@ -697,11 +703,11 @@ export function useHabitsApi() {
     persist();
 
     try {
-      await $fetch('/api/habits/order', { method: 'PUT', body: { order: ids } });
+      await appApi.fetchApi('/api/habits/order', { method: 'PUT', body: { order: ids } });
       lastFetchedAt.value = Date.now();
       persist();
     } catch (err) {
-      console.error('[useHabitsApi] reorderItems failed, rolling back', err);
+      console.error('[useHabitsApi] reorder_failed_rollback');
       captureHandledError(err, {
         feature: 'habits',
         operation: 'persist_order',
@@ -736,6 +742,34 @@ export function useHabitsApi() {
     return true;
   };
 
+  const setArchived = async (habitId: string, archivedAt: string | null) => {
+    beginMutation();
+    const snapshot = items.value.slice();
+    const existing = snapshot.find(habit => habit.id === habitId);
+    if (!existing) {
+      endMutation();
+      throw new Error('Habit not found');
+    }
+    items.value = snapshot.map(habit => habit.id === habitId ? { ...habit, archivedAt } : habit);
+    persist();
+    try {
+      const updated = await appApi.fetchApi<Habit>(`/api/habits/${habitId}`, {
+        method: 'PUT',
+        body: { archivedAt, lifecycleDate: localTodayKey() }
+      });
+      items.value = items.value.map(habit => habit.id === habitId ? { ...habit, ...updated } : habit);
+      lastFetchedAt.value = Date.now();
+      persist();
+      return updated;
+    } catch (error) {
+      items.value = items.value.map(habit => habit.id === habitId ? existing : habit);
+      persist();
+      throw error;
+    } finally {
+      endMutation();
+    }
+  };
+
   // Auth integration: mirror journal behavior so caches reset per session
   if (isClient) {
     const authListenerKey = '__trackerHabitsAuthListenerAttached';
@@ -745,7 +779,7 @@ export function useHabitsApi() {
     if (!(nuxtApp as any)[authListenerKey]) {
       (nuxtApp as any)[authListenerKey] = true;
 
-      supabase.auth.onAuthStateChange(async (event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
         const evt = String(event || '').toUpperCase();
         const uid =
           (session as any)?.user?.id ??
@@ -772,11 +806,12 @@ export function useHabitsApi() {
           if (nextUid) {
             hydrateFromStorage(nextUid);
           }
-          try {
-            await refresh({ silent: true, force: true });
-          } catch (err) {
-            console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
-          }
+          // Supabase runs auth callbacks while holding its session lock.
+          setTimeout(() => {
+            void refresh({ silent: true, force: true }).catch(() => {
+              console.warn('[useHabitsApi] auth_refresh_failed');
+            });
+          }, 0);
         }
       });
     }
@@ -788,6 +823,7 @@ export function useHabitsApi() {
     hasLoaded,
     error,
     refresh,
+    setArchived,
     setItems,
     setItemsFromSnapshot,
     createFromModal,

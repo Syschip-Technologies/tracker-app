@@ -2,6 +2,7 @@ import { expectedTables } from '~~/lib/database/schemaDefinition';
 import { sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
 import { unwrapRows } from '~~/server/db/utils';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 type ForeignKey = {
   id: number;
@@ -26,11 +27,8 @@ type TableKeys = {
   }>;
 };
 
-export default defineEventHandler(async () => {
-  // Soft guard like other dev endpoints
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEV_MIGRATIONS !== 'true') {
-    return { error: 'Not found' };
-  }
+export default defineEventHandler(async (event) => {
+  assertDevApiRoute(event);
 
   const db = getDb();
 

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { defineShortcuts } from '#imports';
+import { appIcons } from '~/utils/appIcons'
 import { useTodayDateParts } from '~/composables/useTodayState';
 
 const route = useRoute();
@@ -10,8 +10,6 @@ const sidebarWidth = sidebar.width;
 const setPinned = sidebar.setPinned;
 const { theme, setTheme } = useUserPreferences();
 const { signOut, signingOut } = useSignOut();
-const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
-const menuSigningOut = computed(() => (isDemoMode.value ? exitingDemo.value : signingOut.value));
 const today = useTodayDateParts();
 const {
   year,
@@ -118,7 +116,7 @@ const toggleStoryPanel = () => {
 };
 
 const breadcrumbItems = computed(() => {
-  const items: Array<{ label: string; to: string }> = [{ label: 'Tracker', to: '/app' }];
+  const items: Array<{ label: string; to: string }> = [{ label: 'All My Days', to: '/app' }];
   const view = currentView.value;
 
   if (view === 'home') return items;
@@ -195,35 +193,72 @@ const handleNext = () => {
   setYear(year.value + 1);
 };
 
-defineShortcuts(computed(() => ({
-  arrowleft: showJournalControls.value && !prevDisabled.value
-    ? { usingInput: false, handler: handlePrev }
-    : false,
-  arrowright: showJournalControls.value && !nextDisabled.value
-    ? { usingInput: false, handler: handleNext }
-    : false
-})));
+const isUsingTextInput = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) return false;
+  const tagName = target.tagName;
+  return tagName === 'INPUT'
+    || tagName === 'TEXTAREA'
+    || target.isContentEditable;
+};
+
+const onHeaderKeydown = (event: KeyboardEvent) => {
+  if (!showJournalControls.value || isUsingTextInput(event.target)) return;
+  if (event.key === 'ArrowLeft' && !prevDisabled.value) {
+    event.preventDefault();
+    handlePrev();
+  } else if (event.key === 'ArrowRight' && !nextDisabled.value) {
+    event.preventDefault();
+    handleNext();
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', onHeaderKeydown);
+});
+onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener('keydown', onHeaderKeydown);
+  }
+});
 
 const menuOpen = ref(false);
+const { pending: optionsLaunchPending } = useOptionsModalLaunch();
+let resolveSettingsMenuExit: (() => void) | null = null;
+let handingOffToSettings = false;
+const closeMenuForSettings = () => {
+  if (!menuOpen.value) return Promise.resolve();
+  handingOffToSettings = true;
+  return new Promise<void>(resolve => {
+    resolveSettingsMenuExit = resolve;
+    menuOpen.value = false;
+    // The menu's close-autofocus event normally ends the handoff; never let a missed event leave
+    // the Settings launch pending (it would ignore every later click until a reload).
+    setTimeout(finishSettingsMenuExit, 400);
+  });
+};
+const finishSettingsMenuExit = () => {
+  resolveSettingsMenuExit?.();
+  resolveSettingsMenuExit = null;
+};
+const onMenuCloseAutoFocus = (event: Event) => {
+  // Settings owns focus after this handoff; do not restore the header trigger.
+  if (handingOffToSettings) {
+    event.preventDefault();
+    finishSettingsMenuExit();
+  }
+};
+watch(menuOpen, open => { if (open) handingOffToSettings = false; });
+onBeforeUnmount(finishSettingsMenuExit);
 const openOptionsModal = () => {
-  menuOpen.value = false;
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('open-options-modal'));
+    window.dispatchEvent(new CustomEvent('open-options-modal', {
+      detail: { beforeOpen: closeMenuForSettings }
+    }));
   }
 };
 const handleSignOut = async () => {
   menuOpen.value = false;
-  if (isDemoMode.value) {
-    await exitDemo();
-  } else {
-    await signOut();
-  }
-};
-
-const handleExitDemoButton = async () => {
-  if (isDemoMode.value) {
-    await exitDemo();
-  }
+  await signOut();
 };
 
 const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
@@ -248,7 +283,7 @@ const darkThemeButtonClasses = computed(() => [
 
 const menuActionRowClass = 'w-full justify-start gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left text-muted transition-colors duration-150 hover:border-transparent hover:bg-[var(--sidebar-view-hover-bg)] hover:text-[var(--sidebar-view-hover-text)]';
 const menuStaticRowClass = 'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-muted';
-const menuIconClass = 'h-4.5 w-4.5 shrink-0';
+const menuIconClass = 'size-4.5 shrink-0';
 
 const journalControlsStyle = computed(() => ({
   transform: pinned.value ? `translateX(${sidebarWidth.value / 2}px)` : 'translateX(0px)'
@@ -265,6 +300,7 @@ const journalControlsStyle = computed(() => ({
         <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
         <UTooltip v-model:open="tooltipOpen" :text="pinned ? 'Unpin sidebar' : 'Pin sidebar'">
           <UButton
+            :aria-label="pinned ? 'Unpin sidebar' : 'Open sidebar'"
             variant="ghost"
             color="neutral"
             :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'solar:pin-bold' : 'i-lucide-menu')"
@@ -278,15 +314,15 @@ const journalControlsStyle = computed(() => ({
           />
         </UTooltip>
 
-        <Logo class="h-7 w-7 flex-none" />
+        <Logo cut="small" class="mr-1 h-6 flex-none" />
         <UBreadcrumb
           :key="routePath"
           :items="breadcrumbItems"
-          class="min-w-0 font-display text-base leading-tight"
+          class="min-w-0 font-display text-base"
           :ui="{ root: 'min-w-0', list: 'flex min-w-0 items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight min-w-0', linkLabel: 'truncate text-base leading-tight' }"
         >
           <template #separator>
-            <UIcon name="i-lucide-chevron-right" class="mx-1 h-3.5 w-3.5 text-muted" />
+            <UIcon name="i-lucide-chevron-right" class="mx-1 size-3.5 text-muted" />
           </template>
         </UBreadcrumb>
       </div>
@@ -298,10 +334,12 @@ const journalControlsStyle = computed(() => ({
       >
         <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
           <UButton
+            aria-label="Previous"
             icon="i-lucide-chevron-left"
-            variant="subtle"
+            variant="ghost"
             color="neutral"
-            size="xs"
+            size="sm"
+            square
             :disabled="prevDisabled"
             @click="handlePrev"
           />
@@ -334,25 +372,29 @@ const journalControlsStyle = computed(() => ({
             class="w-fit min-w-0 font-medium"
           />
           <UButton
+            aria-label="Next"
             icon="i-lucide-chevron-right"
-            variant="subtle"
+            variant="ghost"
             color="neutral"
-            size="xs"
+            size="sm"
+            square
             :disabled="nextDisabled"
             @click="handleNext"
           />
           <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
             <UButton
+              aria-label="Choose month"
               icon="i-lucide-chevron-down"
-              variant="subtle"
+              variant="ghost"
               color="neutral"
-              size="xs"
+              size="sm"
+              square
               :aria-expanded="showMonthsPopover"
             />
             <template #content>
               <div class="mt-2 w-fit space-y-3 p-3">
                 <div class="flex items-center justify-between gap-3">
-                  <span class="text-sm font-medium">Show Entire Year</span>
+                  <span class="text-sm font-medium">Show entire year</span>
                   <USwitch v-model="showEntireYearModel" />
                 </div>
               </div>
@@ -362,19 +404,6 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div class="col-start-3 flex items-center justify-self-end gap-2">
-        <UButton
-          v-if="isDemoMode"
-          variant="outline"
-          color="neutral"
-          size="sm"
-          icon="i-lucide-flask-conical"
-          class="app-soft-primary-action"
-          :loading="exitingDemo"
-          @click="handleExitDemoButton"
-        >
-          Exit Demo
-        </UButton>
-
         <UButton
           v-if="currentView === 'story'"
           variant="ghost"
@@ -388,10 +417,10 @@ const journalControlsStyle = computed(() => ({
 
         <UPopover
           v-model:open="menuOpen"
-          :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+          :content="{ side: 'bottom', align: 'end', sideOffset: 8, onCloseAutoFocus: onMenuCloseAutoFocus }"
           :ui="{ content: 'w-auto rounded-sm bg-[var(--app-sidebar-bg)] ring ring-default shadow-md' }"
         >
-          <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
+          <UButton aria-label="More options" variant="ghost" color="neutral" :icon="appIcons.more" size="sm" />
           <template #content>
             <div class="inline-grid w-max min-w-0 grid-cols-1 gap-0.5 p-2">
               <div :class="menuStaticRowClass">
@@ -430,12 +459,11 @@ const journalControlsStyle = computed(() => ({
                 size="md"
                 @click="openOptionsModal"
               >
-                <UIcon name="i-lucide-settings-2" :class="menuIconClass" />
+                <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" :class="[menuIconClass, { 'animate-[spin_0.8s_linear_infinite]': optionsLaunchPending }]" />
                 <span class="text-sm font-medium">Settings</span>
               </UButton>
               <UButton
-                v-if="!isDemoMode"
-                :loading="menuSigningOut"
+                :loading="signingOut"
                 color="error"
                 variant="ghost"
                 class="w-full justify-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-error/10"
@@ -443,7 +471,7 @@ const journalControlsStyle = computed(() => ({
                 @click="handleSignOut"
               >
                 <UIcon name="i-lucide-log-out" :class="menuIconClass" />
-                <span class="text-sm font-medium">Sign Out</span>
+                <span class="text-sm font-medium">Sign out</span>
               </UButton>
             </div>
           </template>
@@ -452,3 +480,13 @@ const journalControlsStyle = computed(() => ({
     </div>
   </header>
 </template>
+
+<style scoped>
+.app-header-shell {
+  background: var(--app-header-bg) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  opacity: 1 !important;
+}
+</style>

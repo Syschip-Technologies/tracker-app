@@ -1,0 +1,135 @@
+.mobile-story-editor-body {
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 100%;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  overflow-x: clip;
+  padding: 22px var(--mobile-page-x) 26px;
+}
+
+.mobile-story-editor-form-card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--mobile-ledger-border);
+  border-radius: var(--mobile-surface-radius);
+  background: var(--mobile-ledger-card);
+  box-shadow: var(--mobile-ledger-shadow);
+}
+
+.mobile-story-editor-form-card > *,
+.mobile-story-editor-field-divider,
+.mobile-story-editor-form-card :deep([data-slot="root"]),
+.mobile-story-editor-form-card :deep([data-slot="container"]) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mobile-story-editor-form-card :deep([data-slot="container"]) {
+  margin-top: 0;
+}
+
+.mobile-story-editor-form-card :deep([data-slot="label"]) {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.mobile-story-editor-form-card :deep([data-slot="labelWrapper"]) {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-bottom: 6px;
+}
+
+.mobile-story-editor-form-card :deep([data-slot="label"]),
+.mobile-story-editor-form-card :deep([data-slot="description"]),
+.mobile-story-editor-form-card :deep([data-slot="error"]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Typed fields stay at 16px so iOS never zooms; select triggers keep 14px. */
+.mobile-story-editor-form-card :deep(input[data-slot="base"]) {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.mobile-story-editor-form-card :deep(button[data-slot="base"]) {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.mobile-story-editor-form-card :deep(textarea[data-slot="base"]) {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+  padding-block: 0.5rem;
+}
+
+.mobile-story-editor-ongoing-switch {
+  flex-shrink: 0;
+}
+
+.mobile-story-editor-ongoing-switch :deep([data-slot="label"]) {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mobile-ledger-heading);
+}
+
+.mobile-story-editor-field-divider {
+  padding-top: 14px;
+  border-top: 1px solid var(--mobile-ledger-divider);
+}
+
+.mobile-story-editor-field-divider--ongoing :deep(input[data-slot="base"]) {
+  cursor: not-allowed;
+  opacity: 0.42;
+  background: color-mix(in srgb, var(--mobile-ledger-field) 55%, var(--mobile-ledger-muted));
+  color: var(--mobile-ledger-placeholder);
+}
+
+.mobile-story-editor-field-divider--ongoing :deep(.relative > .absolute) {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.mobile-story-editor-field-divider--ongoing :deep(.relative > .absolute button) {
+  color: var(--mobile-ledger-placeholder);
+}
+
+@container (max-width: 21rem) {
+  .mobile-story-editor-form-card {
+    gap: 16px;
+    padding: 14px;
+  }
+}
+
+@media (min-height: 700px) {
+  .mobile-story-editor-form-card {
+    gap: 14px;
+    padding: 14px 16px;
+  }
+
+  .mobile-story-editor-form-card :deep([data-slot="labelWrapper"]) {
+    padding-bottom: 4px;
+  }
+
+  .mobile-story-editor-field-divider {
+    padding-top: 12px;
+  }
+}

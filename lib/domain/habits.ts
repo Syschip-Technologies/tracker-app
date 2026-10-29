@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateKeySchema } from './appData';
+import { dateKeySchema, writableDateKeySchema } from './appData';
 
 const isoDateTimeSchema = z.string().datetime({ offset: true }).or(z.string().datetime());
 
@@ -180,19 +180,27 @@ export const habitCreateSchema = z.object({
   id: habitIdSchema.optional(),
   title: z.string().min(1),
   description: z.string().optional().nullable(),
-  startDate: dateKeySchema.optional(),
+  startDate: writableDateKeySchema.optional(),
   endDate: dateKeySchema.optional().nullable(),
-  missedEntryMode: habitMissedEntryModeSchema.optional().default('neutral'),
+  missedEntryMode: habitMissedEntryModeSchema.optional(),
   config: habitConfigInputSchema
 });
 
 export const habitUpdateSchema = z.object({
   title: z.string().min(1).optional(),
   description: z.string().optional().nullable(),
-  startDate: dateKeySchema.optional(),
+  startDate: writableDateKeySchema.optional(),
   endDate: dateKeySchema.optional().nullable(),
   missedEntryMode: habitMissedEntryModeSchema.optional(),
-  archivedAt: isoDateTimeSchema.optional().nullable()
+  archivedAt: isoDateTimeSchema.optional().nullable(),
+  lifecycleDate: dateKeySchema.optional()
+});
+
+export const habitArchivePeriodSchema = z.object({
+  startedAt: isoDateTimeSchema,
+  startDate: dateKeySchema,
+  endedAt: isoDateTimeSchema.nullable(),
+  endDate: dateKeySchema.nullable()
 });
 
 export const habitConfigVersionSchema = z.object({
@@ -218,6 +226,7 @@ export const habitSchema = z.object({
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
   archivedAt: isoDateTimeSchema.nullable().optional(),
+  archivePeriods: z.array(habitArchivePeriodSchema).default([]),
   hasEntries: z.boolean().default(false),
   currentConfig: habitConfigVersionSchema.nullable()
 });
@@ -234,6 +243,25 @@ export const habitEntryInputSchema = z.object({
 export const habitEntryUpdateSchema = habitEntryInputSchema.partial().extend({
   entryDate: dateKeySchema.optional()
 });
+
+export function habitEntryMutationIncludesReport(input: {
+  valueNumber?: number | null
+  valueCount?: number | null
+  valueParts?: unknown
+}) {
+  return input.valueNumber != null || input.valueCount != null || input.valueParts != null
+}
+
+export function habitEntryMutationChangesReport(
+  current: Pick<HabitEntry, 'valueNumber' | 'valueCount' | 'valueParts'> | null,
+  input: { valueNumber?: number | null; valueCount?: number | null; valueParts?: unknown }
+) {
+  if (!habitEntryMutationIncludesReport(input)) return false
+  if (input.valueNumber != null && input.valueNumber !== current?.valueNumber) return true
+  if (input.valueCount != null && input.valueCount !== current?.valueCount) return true
+  if (input.valueParts != null && JSON.stringify(input.valueParts) !== JSON.stringify(current?.valueParts)) return true
+  return false
+}
 
 export const habitEntrySchema = z.object({
   id: z.string(),
@@ -257,3 +285,16 @@ export type HabitConfigVersion = z.infer<typeof habitConfigVersionSchema>;
 export type HabitEntryInput = z.infer<typeof habitEntryInputSchema>;
 export type HabitEntry = z.infer<typeof habitEntrySchema>;
 export type Habit = z.infer<typeof habitSchema>;
+
+export function isSingleDayBinaryHabit(habit: Pick<Habit, 'currentConfig'>): boolean {
+  const config = habit.currentConfig;
+  const boolean = config?.trackingMode === 'boolean' ? config.boolean : null;
+
+  return Boolean(
+    boolean
+    && boolean.unit === 'day'
+    && (boolean.interval || 1) === 1
+    && (boolean.count || 1) === 1
+    && boolean.oncePerDay
+  );
+}

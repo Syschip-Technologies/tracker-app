@@ -3,17 +3,22 @@ import { drizzle as drizzleSqliteProxy } from 'drizzle-orm/sqlite-proxy';
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core/db';
 import { useRuntimeConfig } from '#imports';
 import * as schema from './schema';
+import { buildRemoteD1BatchBody, runNativeD1Batch, validateRemoteD1BatchResponse, type D1BatchStatement, type D1BindingLike } from '~~/lib/database/d1Batch';
+export { runNativeD1Batch, validateRemoteD1BatchResponse } from '~~/lib/database/d1Batch';
 
-type D1Binding = {
-  prepare: (...args: unknown[]) => unknown;
-};
+type D1Binding = D1BindingLike;
 
 export type DbClient = BaseSQLiteDatabase<'async', unknown, typeof schema>;
 
 let cachedDb: DbClient | null = null;
+let testBatchExecutor: ((statements: D1BatchStatement[]) => Promise<unknown[]>) | null = null;
 const D1_PROXY_MAX_RETRIES = 2;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function normalizeD1ProxyRows(rows: unknown[], method: string): unknown[] | undefined {
+  return method === 'get' ? rows[0] as unknown[] | undefined : rows;
+}
 
 function describeD1ProxyError(error: unknown): string {
   const err = error as {
@@ -55,6 +60,31 @@ function resolveD1Binding(): D1Binding | null {
   return null;
 }
 
+export async function executeD1Batch(statements: D1BatchStatement[]) {
+  if (!statements.length) return [];
+  if (testBatchExecutor) return await testBatchExecutor(statements);
+  const binding = resolveD1Binding();
+  if (binding) return await runNativeD1Batch(binding, statements);
+
+  const config = useRuntimeConfig();
+  const databaseId = String(config.hubRemoteDev?.previewD1DatabaseId || '').trim();
+  if (!databaseId) throw new Error('[db] Missing runtimeConfig.hubRemoteDev.previewD1DatabaseId');
+  const accountId = requireEnv('NUXT_HUB_CLOUDFLARE_ACCOUNT_ID');
+  const apiToken = requireEnv('NUXT_HUB_CLOUDFLARE_API_TOKEN');
+  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
+  const response = await $fetch(endpoint, {
+    method: 'POST',
+    retry: 0,
+    headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
+    body: buildRemoteD1BatchBody(statements)
+  }).catch((error: unknown) => {
+    // Match single-query failures so local remote-D1 callers can recognize
+    // constraint/quota violations rather than treating them as network failures.
+    throw new Error(describeD1ProxyError(error));
+  });
+  return await validateRemoteD1BatchResponse(response, statements.length);
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -89,11 +119,15 @@ export function getDb() {
     const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/raw`;
     let response: any;
     let lastError: unknown;
+    // A lost mutation response may already have committed. Domain idempotency,
+    // not a transport retry, decides whether it is safe to replay that write.
+    const maxRetries = /^\s*SELECT\b/i.test(sql) ? D1_PROXY_MAX_RETRIES : 0;
 
-    for (let attempt = 0; attempt <= D1_PROXY_MAX_RETRIES; attempt += 1) {
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       try {
         response = await $fetch(endpoint, {
           method: 'POST',
+          retry: 0,
           headers: {
             Authorization: `Bearer ${apiToken}`,
             'Content-Type': 'application/json',
@@ -117,7 +151,7 @@ export function getDb() {
           || message.includes('fetch failed')
           || message.includes('<no response>');
 
-        if (!isTransient || attempt === D1_PROXY_MAX_RETRIES) {
+        if (!isTransient || attempt === maxRetries) {
           break;
         }
 
@@ -140,12 +174,20 @@ export function getDb() {
     }
 
     const rows = queryResult.results?.rows || [];
-    if (method === 'get') {
-      return { rows: rows.length ? rows[0] : [] };
-    }
-
-    return { rows };
+    // Drizzle types every proxy response as an array, while its `.get()` path
+    // expects one row or undefined at runtime.
+    return { rows: normalizeD1ProxyRows(rows, method) as unknown[] };
   }, { schema }) as unknown as DbClient;
 
   return cachedDb;
+}
+
+export function setDbClientForTesting(db: DbClient | null) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Test database injection is disabled outside tests');
+  cachedDb = db;
+}
+
+export function setD1BatchExecutorForTesting(executor: ((statements: D1BatchStatement[]) => Promise<unknown[]>) | null) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Test batch injection is disabled outside tests');
+  testBatchExecutor = executor;
 }
