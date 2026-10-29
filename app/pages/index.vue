@@ -69,9 +69,10 @@ const buildHeroDays = () => {
   let seed = 20261029
   const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
   const taken = new Set<string>()
-  // Keeps lit days off the headline, subhead and CTA (cells within 14 of centre, rows 8–34) at every width.
+  // Keeps lit days off the headline, subhead and CTA (cells within 14 of centre, rows 6–34): the headline can
+  // start at 128px on short phones, and row 5 (110px, plus glow) stays clear of it.
   const free = (k: number, j: number) => {
-    if (Math.abs(k) <= 14 && j >= 8 && j <= 34) return false
+    if (Math.abs(k) <= 14 && j >= 6 && j <= 34) return false
     for (let dk = -1; dk <= 1; dk += 1) for (let dj = -1; dj <= 1; dj += 1) if (taken.has(`${k + dk}:${j + dj}`)) return false
     return true
   }
@@ -88,7 +89,7 @@ const buildHeroDays = () => {
         ? Math.floor(random() * (17 - (kind === 'row' ? length - 1 : 0))) - 8
         : Math.floor(random() * 77) - 38
       const j = nearTop
-        ? 3 + Math.floor(random() * (5 - (kind === 'column' ? length - 1 : 0)))
+        ? 3 + Math.floor(random() * (3 - (kind === 'column' ? length - 1 : 0)))
         : 4 + Math.floor(random() * 40)
       const cells = Array.from({ length }, (_, step): [number, number] => kind === 'column' ? [k, j + step] : [k + step, j])
       if (!cells.every(([ck, cj]) => free(ck, cj))) continue
@@ -116,7 +117,7 @@ const heroDays = buildHeroDays()
 const rollPhotos = ['coast-move', 'sunday-market', 'lisbon', 'sourdough', 'autumn-walk', 'kyoto']
   .map(slot => `/landing/fragments/roll-${slot}.webp`)
 const streakDays = [1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]
-// Chronological. Each phase spans its own memories; `side` alternates them around the spine, as in the app.
+// Chronological, in the DOM too; CSS alternates memories either side of the spine, as in the app.
 const storyPhases = [
   {
     title: 'By the sea',
@@ -138,11 +139,7 @@ const storyPhases = [
       { title: 'First marathon', date: 'Oct 2025', achievement: true, desc: 'Sixteen weeks of early runs, all worth it.' }
     ]
   }
-].map(phase => ({
-  ...phase,
-  left: phase.memories.filter((_, index) => index % 2 === 0),
-  right: phase.memories.filter((_, index) => index % 2 === 1)
-}))
+]
 
 // The three demo moments (docs/landing-strategy.md): start, keep today, rediscover.
 // `preview` labels the frame until the demo-account capture replaces it.
@@ -353,8 +350,14 @@ onBeforeUnmount(() => {
                     <p class="story-date">{{ phase.dates }}</p>
                   </div>
                   <i class="story-spine" aria-hidden="true" />
-                  <ol v-for="side in (['left', 'right'] as const)" :key="side" class="story-column" :class="`story-${side}`">
-                    <li v-for="memory in phase[side]" :key="memory.title" class="memory-card">
+                  <ol class="story-memories">
+                    <li
+                      v-for="(memory, index) in phase.memories"
+                      :key="memory.title"
+                      class="memory-card"
+                      :class="index % 2 ? 'story-right' : 'story-left'"
+                      :style="{ gridRow: `${index + 1} / span ${index === phase.memories.length - 1 ? 1 : 2}` }"
+                    >
                       <img v-if="memory.photo" :src="memory.photo" alt="" width="240" height="96" loading="lazy">
                       <div class="memory-body">
                         <p class="memory-head">
@@ -1042,17 +1045,21 @@ onBeforeUnmount(() => {
   margin-top: 4px;
 }
 
-.story-column {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+/* Each memory spans two rows starting one row after the previous, so the two sides interleave like a zigzag. */
+.story-memories {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  row-gap: 7px;
+  align-items: start;
   margin: 0;
   padding: 0 0 20px;
   list-style: none;
 }
 
-.story-left { grid-column: 1; grid-row: 2; }
-.story-right { grid-column: 3; grid-row: 2; padding-top: 48px; }
+.story-left { grid-column: 1; }
+.story-right { grid-column: 3; }
 
 .memory-card {
   position: relative;
@@ -1073,8 +1080,8 @@ onBeforeUnmount(() => {
   background: var(--lp-bg);
 }
 
-.story-left .memory-card::after { right: -20px; }
-.story-right .memory-card::after { left: -20px; }
+.memory-card.story-left::after { right: -20px; }
+.memory-card.story-right::after { left: -20px; }
 
 .memory-card img {
   display: block;
