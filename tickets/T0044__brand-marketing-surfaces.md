@@ -9,15 +9,9 @@ _As of 2026-10-29._
 - **A1 in progress** on `agent/T0023` (redesigned landing page, synced with `dev`): dark only, hero headline is the tagline. **Conversion strategy settled 2026-10-29** (owner + Astra; `docs/landing-strategy.md`): trial-led CTAs, three demo moments, compressed scattered-tools section, AI disclosed in the onboarding demo, demo account and capture pipeline, consent-free request counts. Next: agent prep pack for **Checkpoint 1** (copy, storyboard, fixture, photos). A2–A5 not started.
 - **Blocked on the owner:** land root `dev` (T0051 trial, launch playbook) to `origin/dev`, then w2 syncs; T0051 rewrites the old landing CTAs that this page replaces.
 - It applies the brand approved in [T0043](archive/T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
-- **Brand inputs:**
-  - mark F4;
-  - Varela Round 400 wordmark (outlined);
-  - tagline "Keep your days. See your story.";
-  - assets in `design/brand/final/` and `design/brand/export/`.
-- **Timing (owner, 2026-10-14):** stage 5 of T0045, after the production beta. Social work moved to T0048 (not in v1). **Screenshots (owner, 2026-10-29):** app coding is complete, so landing and store screenshots come from the current iOS TestFlight build rather than waiting for the beta to end; recapture only screens the beta visibly changes.
-- **Depends on other work:**
-  - Store listings need the store accounts and listing setup (T0046; Play waits on the D-U-N-S number, KIM K21).
-  - Checkout branding needs Cashfree dashboard access (human).
+- **Brand inputs:** mark F4, Varela Round wordmark, tagline; assets in `design/brand/`.
+- **Timing:** stage 5 of T0045. Screenshots come from the current iOS TestFlight build (owner, 2026-10-29); recapture only screens the beta changes.
+- **Depends on:** store accounts (T0046; Play waits on D-U-N-S, K21); Cashfree dashboard access (human).
 - **Decisions needed:** the copy deck at Checkpoint 1 (subhead, section copy, FAQ, description meta); the counter migration and privacy-policy line (measurement); store screenshot set and framing (A3).
 
 ## User Summary

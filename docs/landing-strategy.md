@@ -1,6 +1,8 @@
 # Landing page strategy
 
-Purpose: positioning, narrative, proof and measurement decisions for the public landing page, with their reasons. Owners: `app/pages/index.vue` (page, copy and section order), `app/app.vue` (site description meta), `TRIAL_DURATION_DAYS` in `lib/domain/billing.ts` (trial wording). Read when changing landing copy, section order, CTAs, visuals or demo assets, or store-listing copy that should match it. Open landing work, checkpoints and copy approval live in [T0044](../tickets/T0044__brand-marketing-surfaces.md); launch channels and the demo recording follow the launch playbook (`docs/launch-marketing.md`).
+Purpose: positioning, narrative, proof and measurement decisions for the public landing page, with their reasons. Owners: `app/pages/index.vue` (page, copy and section order), `app/app.vue` (site description meta), `TRIAL_DURATION_DAYS` in `lib/domain/billing.ts` (trial wording). Read when changing landing copy, section order, CTAs, visuals or demo assets, or store-listing copy that should match it. Open landing work, checkpoints and copy approval live in [T0044](../tickets/T0044__brand-marketing-surfaces.md).
+
+Launch channels and the demo recording follow the launch marketing playbook (`launch-marketing.md`).
 
 ## Conversion model
 
