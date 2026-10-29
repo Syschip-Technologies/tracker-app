@@ -25,7 +25,7 @@ The same order on desktop and at 390px; each section has one job and one visual 
 
 1. **Hero:** headline, subhead, "Start your free trial", visible Sign in, a static real timeline capture (a phone capture on phones).
 2. **Timeline proof:** phases, memories, dates and photos; a short muted clip over a poster still.
-3. **Scattered tools → one home:** compressed and placed after the first product proof; visually distinctive, with small visual chips per tool (camera roll, notes or journal app, habit tracker, photo memories, social feed); on phones a short converging chip row, never a stack of cards. No vendor logos, no implied imports.
+3. **One home:** after the first product proof; scattered fragments of a life against the same moments kept on a story spine (see Visual direction). No vendor logos, no implied imports.
 4. **Start in minutes (moment 1):** the Life Setup reveal, a short ramble becoming a first timeline, in a user-started recording with captions and disclosed edited waits.
 5. **Keep today (moment 2):** one capture section (short ordinary entry, one photo, mood/energy) and "Save to My Story" turning that day into a memory (T0050); habits as a supporting line.
 6. **Rediscover (moment 3):** one emotionally specific anniversary card, readable.
@@ -46,7 +46,10 @@ Rules: beside every CTA, "{N} days of Pro free. No card needed." from `TRIAL_DUR
 
 ## Visual direction
 
-- Dark only (owner, 2026-10-29), forced regardless of the visitor's colour mode. Keep the cinematic identity: ink surfaces, one blue action colour, noise grain, the slow star canvas, sparse dividers, generous spacing and readable line lengths. Avoid generic SaaS grids and stacks of cards.
+- Dark only (owner, 2026-10-29), forced regardless of the visitor's colour mode.
+- **Direction (owner brief, 2026-10-29; Apple, Lemmino, Epic History TV):** minimal, sleek and premium; elegance through simplicity; nothing distracts from the product. The page reads like a documentary of one life: numbered chapters (I–V) with a hairline, large single-colour headlines (no accent second lines), short ledes, then the product large. Lists and hairlines instead of cards; no tag pills, icon grids or floating decoration; cards only where the product itself is a card.
+- **System:** Outfit for display, Source Sans 3 for text; the brand name is always `Logo` plus `BrandWordmark` (outlined Varela Round), never live text. One accent (blue) for actions. Sections alternate the two dark tones. The slow hero star canvas stays.
+- **One home section:** bespoke fragments made from the licensed demo photos (camera-roll grid, a note, a streak, an on-this-day notification, a social post) against the same life on a miniature story spine whose phase ribbons span exactly their memories. No generic icons, no connector lines.
 - Motion supports atmosphere and comprehension only. Reveals respect reduced motion; the hero star drift deliberately runs regardless (owner, 2026-10-29). Content must be readable before any client script runs.
 - At 390px: no forced full-height hero, Sign in reachable, no sticky CTA unless observation shows people lose the next action, nothing clipped (follow `docs/DESIGN.md` fitting order).
 - Brand placements follow T0043: `BrandLockup` on light surfaces, `Logo` plus `BrandWordmark` where the ink changes colour.
