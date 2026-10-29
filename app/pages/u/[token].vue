@@ -7,7 +7,8 @@ import {
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_VIDEO_MAX_BYTES,
   mediaContentTypeForFilename,
-  type MediaKind
+  type MediaKind,
+  type MediaOriginalNormalization
 } from '~~/lib/domain/media';
 
 definePageMeta({
@@ -70,6 +71,7 @@ type UploadItem = {
   thumbHeight: number | null;
   durationMs: number | null;
   posterTimeMs: number | null;
+  originalNormalization: MediaOriginalNormalization | null;
   attachedMediaId: string | null;
   attachedDayDate: string | null;
   cleanupSucceeded: boolean;
@@ -434,6 +436,7 @@ function queueBatch(files: File[], targetDayDate: string) {
       thumbHeight: null,
       durationMs: null,
       posterTimeMs: null,
+      originalNormalization: null,
       attachedMediaId: null,
       attachedDayDate: null,
       cleanupSucceeded: true,
@@ -665,6 +668,7 @@ async function prepareOne(item: UploadItem) {
     item.thumbHeight = prepared.previewHeight;
     item.durationMs = prepared.durationMs;
     item.posterTimeMs = prepared.posterTimeMs;
+    item.originalNormalization = prepared.originalNormalization;
     item.status = 'ready';
   } catch (err: any) {
     item.status = 'failed';
@@ -751,6 +755,7 @@ async function uploadMediaDirectOnce(item: UploadItem) {
           thumbHeight: item.thumbHeight,
           durationMs: item.durationMs,
           posterTimeMs: item.posterTimeMs,
+          originalNormalization: item.originalNormalization,
           originalFilename: item.file.name || null
         }
       }

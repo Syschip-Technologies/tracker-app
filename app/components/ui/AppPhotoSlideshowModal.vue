@@ -18,6 +18,7 @@ export type AppPhotoSlideshowItem = {
 type RetainedVideoPlayer = {
   activatePlayback: (shouldPlay?: boolean) => void;
   deactivatePlayback: () => void;
+  rewind: () => void;
 };
 
 const props = withDefaults(defineProps<{
@@ -63,12 +64,19 @@ const activeItemKind = computed<MediaKind>(() => activeItem.value?.kind ?? 'imag
 const activeViewerKey = computed(() => `${activeItem.value?.id ?? 'none'}:${activeIndex.value}`);
 const activeVideoControlsVisible = ref(true);
 const mobileChromeVisible = ref(true);
-const retainedVideoIndices = ref<number[]>([]);
-const renderedRetainedVideoIndices = computed(() =>
-  [...retainedVideoIndices.value].sort((left, right) => left - right),
-);
+// The two most recently shown videos stay mounted, paused and muted while not shown, so returning to one (by swipe,
+// or by reopening the viewer while its host keeps it) reuses its loaded player instead of fetching from scratch.
+// WebKit may still purge a paused player's buffer under memory pressure. Keyed by media id: removed items drop out.
+const retainedVideoIds = ref<string[]>([]);
+const renderedRetainedVideos = computed(() => retainedVideoIds.value
+  .map((id) => ({ id, index: props.items.findIndex((item) => item.id === id && item.kind === 'video') }))
+  .filter((video) => video.index >= 0)
+  .sort((left, right) => left.index - right.index));
+const isShownVideo = (index: number) => modalOpen.value && activeItemKind.value === 'video' && activeIndex.value === index;
+// The viewer stays mounted after its first open (UModal unmount-on-hide off) so retained players survive a close.
+const viewerActivated = ref(props.open);
 const slideshowShell = ref<HTMLElement | null>(null);
-const retainedVideoPlayers = new Map<number, RetainedVideoPlayer>();
+const retainedVideoPlayers = new Map<string, RetainedVideoPlayer>();
 const adjacentPreloads = new Map<string, HTMLImageElement>();
 let statusBarRequest = 0;
 let nativeStatusBarHidden = false;
@@ -137,11 +145,12 @@ const viewerChromeVisibilityClass = computed(() => (
     : 'pointer-events-none opacity-0 -translate-y-1'
 ));
 
-// Top chrome shares the video controls' colour (--viewer-chrome-fg). On mobile the count and the icons meet at one
-// visual size (14px count, 20px icons) on 44px targets; the video's own control row keeps its larger icons.
-const viewerChromeButtonClass = computed(() => props.mobile ? 'h-11 w-11' : 'h-9 w-9');
+// Top chrome shares the video controls' colour (--viewer-chrome-fg). On mobile it also shares their treatment (a
+// gradient scrim instead of glyph shadows, the same white press highlight in either theme) and the count and icons
+// meet at one visual size (14px count, 20px icons) on 44px targets; the video's own control row keeps 24px icons.
+const viewerChromeButtonClass = computed(() => props.mobile ? 'h-11 w-11 active:bg-white/16' : 'h-9 w-9 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]');
 const viewerChromeButtonIconClass = computed(() => props.mobile ? 'size-5 shrink-0' : 'size-4 shrink-0');
-const viewerChromeLabelClass = computed(() => props.mobile ? 'h-11 text-sm' : 'h-10 text-xs');
+const viewerChromeLabelClass = computed(() => props.mobile ? 'h-11 text-sm' : 'h-10 text-xs drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]');
 const viewerChromeIconButtonClass = 'flex items-center justify-center rounded-[4px] bg-transparent text-zinc-400 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)]/60 active:bg-[color:var(--ui-primary)] focus:outline-none';
 
 function closeSlideshow() {
@@ -199,11 +208,9 @@ function handleRetainedVideoControlsChange(index: number, visible: boolean) {
 }
 
 function retainActiveVideo() {
-  if (!modalOpen.value || activeItemKind.value !== 'video') return;
-  retainedVideoIndices.value = [
-    ...retainedVideoIndices.value.filter((index) => index !== activeIndex.value),
-    activeIndex.value
-  ].slice(-2);
+  const id = activeItem.value?.id;
+  if (!modalOpen.value || activeItemKind.value !== 'video' || !id) return;
+  retainedVideoIds.value = [...retainedVideoIds.value.filter((value) => value !== id), id].slice(-2);
 }
 
 function isGestureControlTarget(event: PointerEvent | MouseEvent) {
@@ -359,15 +366,15 @@ function activeVideoPlayer() {
 }
 
 function setRetainedVideoPlayer(
-  index: number,
+  id: string,
   player: RetainedVideoPlayer | null
 ) {
-  if (player) retainedVideoPlayers.set(index, player);
-  else retainedVideoPlayers.delete(index);
+  if (player) retainedVideoPlayers.set(id, player);
+  else retainedVideoPlayers.delete(id);
 }
 
 function pauseActiveVideo() {
-  const retainedPlayer = retainedVideoPlayers.get(activeIndex.value);
+  const retainedPlayer = activeItem.value ? retainedVideoPlayers.get(activeItem.value.id) : undefined;
   if (retainedPlayer) {
     retainedPlayer.deactivatePlayback();
     return;
@@ -426,7 +433,8 @@ function showSwipeIndex(index: number) {
 }
 
 function handlePointerDown(event: PointerEvent) {
-  if (!props.mobile || isGestureControlTarget(event)) return;
+  // A fullscreen video (mobile web) still sits in this viewport; its swipes must not move the viewer underneath.
+  if (!props.mobile || document.fullscreenElement || isGestureControlTarget(event)) return;
   const canZoom = mobileStillImage.value;
   if (!canZoom && activeItemKind.value !== 'video') return;
 
@@ -698,8 +706,10 @@ watch(activeViewerKey, () => {
   activeImageLoaded.value = false;
 }, { flush: 'sync' });
 
+// Keyed by the active item's identity, not only its index: a reordered or rolled-back list can put another video at
+// the same index, and that video must be retained (rendered) too.
 watch(
-  [modalOpen, activeIndex, activeItemKind],
+  [modalOpen, activeViewerKey, activeItemKind],
   () => {
     resetZoom(false);
     downloadBusy.value = false;
@@ -713,10 +723,18 @@ watch(
 );
 
 watch(modalOpen, (open) => {
-  if (open) return;
+  if (open) {
+    viewerActivated.value = true;
+    return;
+  }
   resetZoom(false);
-  retainedVideoIndices.value = [];
+  // Closing already paused and muted them (playback follows modalOpen); reopening a video starts it from the top.
+  for (const player of retainedVideoPlayers.values()) player.rewind();
   adjacentPreloads.clear();
+});
+
+watch(() => props.items, (items) => {
+  retainedVideoIds.value = retainedVideoIds.value.filter((id) => items.some((item) => item.id === id && item.kind === 'video'));
 });
 
 watch(
@@ -743,11 +761,13 @@ onBeforeUnmount(() => {
     :description="description"
     :close="false"
     :transition="false"
+    :unmount-on-hide="false"
     fullscreen
     :ui="{ overlay: 'z-[110] p-0', content: 'fixed inset-0 z-[115] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
   >
     <template #content>
       <div
+        v-if="viewerActivated"
         ref="slideshowShell"
         class="app-photo-slideshow-shell relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [touch-action:pan-y] sm:[--slideshow-safe-x:18px]"
         :data-mobile="props.mobile"
@@ -755,6 +775,11 @@ onBeforeUnmount(() => {
         @keydown.capture="handleViewerKeydown"
       >
         <div class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
+        <div
+          v-if="props.mobile"
+          class="pointer-events-none absolute inset-x-0 top-0 z-[15] h-[calc(var(--slideshow-safe-y)+5rem)] bg-gradient-to-b from-black/70 to-transparent transition-opacity duration-200 ease-out"
+          :class="viewerChromeVisibilityClass"
+        />
 
 
         <div
@@ -763,7 +788,7 @@ onBeforeUnmount(() => {
         >
           <div class="pointer-events-auto flex items-center gap-2">
             <div
-              class="flex items-center justify-center px-3 font-semibold tabular-nums text-[color:var(--viewer-chrome-fg)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]"
+              class="flex items-center justify-center px-3 font-semibold tabular-nums text-[color:var(--viewer-chrome-fg)]"
               :class="viewerChromeLabelClass"
             >
               {{ activeIndex + 1 }} / {{ itemCount }}
@@ -776,7 +801,7 @@ onBeforeUnmount(() => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="justify-center rounded-full text-[color:var(--viewer-chrome-fg)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              class="justify-center rounded-full text-[color:var(--viewer-chrome-fg)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
               :class="viewerChromeButtonClass"
               :loading="downloadBusy"
               :disabled="downloadBusy"
@@ -789,7 +814,7 @@ onBeforeUnmount(() => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="justify-center rounded-full text-[color:var(--viewer-chrome-fg)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              class="justify-center rounded-full text-[color:var(--viewer-chrome-fg)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
               :class="viewerChromeButtonClass"
               :ui="{ base: 'items-center justify-center', leadingIcon: viewerChromeButtonIconClass }"
               aria-label="Close viewer"
@@ -834,26 +859,25 @@ onBeforeUnmount(() => {
           @pointercancel="handlePointerCancel"
         >
           <div
-            v-for="videoIndex in renderedRetainedVideoIndices"
-            :key="items[videoIndex]?.id ?? videoIndex"
-            v-show="activeItemKind === 'video' && activeIndex === videoIndex"
+            v-for="video in renderedRetainedVideos"
+            :key="video.id"
+            v-show="activeItemKind === 'video' && activeIndex === video.index"
             class="absolute inset-0 z-0 h-full w-full"
-            :class="{ 'z-[1]': activeItemKind === 'video' && activeIndex === videoIndex }"
-            :data-active-video="activeItemKind === 'video' && activeIndex === videoIndex ? 'true' : undefined"
+            :class="{ 'z-[1]': activeItemKind === 'video' && activeIndex === video.index }"
+            :data-active-video="activeItemKind === 'video' && activeIndex === video.index ? 'true' : undefined"
           >
             <AppVideoPlayer
-              v-if="items[videoIndex]?.kind === 'video'"
-              :ref="(player) => setRetainedVideoPlayer(videoIndex, player as RetainedVideoPlayer | null)"
-              :src="mediaUrl(items[videoIndex]!.url) ?? ''"
-              :poster="mediaUrl(items[videoIndex]!.posterUrl)"
-              :content-type="items[videoIndex]!.contentType"
-              :title="items[videoIndex]!.alt || 'Video'"
+              :ref="(player) => setRetainedVideoPlayer(video.id, player as RetainedVideoPlayer | null)"
+              :src="mediaUrl(items[video.index]!.url) ?? ''"
+              :poster="mediaUrl(items[video.index]!.posterUrl)"
+              :content-type="items[video.index]!.contentType"
+              :title="items[video.index]!.alt || 'Video'"
               preload="auto"
-              :autoplay="activeItemKind === 'video' && activeIndex === videoIndex"
-              :playback-enabled="activeItemKind === 'video' && activeIndex === videoIndex"
+              :autoplay="isShownVideo(video.index)"
+              :playback-enabled="isShownVideo(video.index)"
               :mobile="props.mobile"
               class="h-full w-full object-contain object-center"
-              @controls-change="handleRetainedVideoControlsChange(videoIndex, $event)"
+              @controls-change="handleRetainedVideoControlsChange(video.index, $event)"
             />
           </div>
           <img

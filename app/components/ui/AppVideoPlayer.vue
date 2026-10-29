@@ -1,11 +1,14 @@
 <!--
   Invariants:
   The media viewer's video surface (AppPhotoSlideshowModal only). Vidstack core: desktop uses the Plyr layout; mobile
-  a two-row bar on Vidstack primitives (full-width scrub row, then 44px play, time and mute; no fullscreen, as the
-  viewer already fills the screen) in the viewer's --viewer-chrome-fg, where a tap on the video toggles the controls
-  and the time slider never scrubs on a swipe, because the viewer owns horizontal swipes for moving between items.
+  uses Vidstack primitives in the viewer's --viewer-chrome-fg: a centred play/pause disc and a bottom bar (full-width
+  scrub row, then time, mute and fullscreen at 44px). A tap on the video toggles the controls, and the time slider
+  never scrubs on a swipe, because the viewer owns horizontal swipes for moving between items.
+  Fullscreen never locks orientation (WebKit rejects the lock): iOS opens its native player, which AppDelegate lets
+  rotate; Capacitor's Android WebView cannot enter fullscreen, so the button is hidden there.
   Loading and rebuffering follow Vidstack's normalised state (data-buffering: not yet playable, or waiting while
-  playing): a delayed spinner that never hides the poster or frame. A media error offers Retry.
+  playing): a delayed spinner in the same centred disc (play/pause gives way) that never hides the poster or frame.
+  A media error offers Retry.
   playback-enabled gates playback (an inactive retained player stays muted and paused); autoplay only decides whether
   enabling it starts playing.
 -->
@@ -34,6 +37,7 @@ const player = ref<HTMLElement & {
   autoplay?: boolean;
   muted?: boolean;
   paused?: boolean;
+  currentTime?: number;
   play?: () => Promise<void>;
   pause?: () => Promise<void> | void;
 } | null>(null);
@@ -50,6 +54,9 @@ let mutedBeforeDisable: boolean | null = null;
 let playbackEnabledOverride: boolean | null = null;
 
 const playbackIsEnabled = () => playbackEnabledOverride ?? props.playbackEnabled !== false;
+// Capacitor's Android WebView ends every fullscreen request as it starts (BridgeWebChromeClient.onShowCustomView), so
+// the button would do nothing there.
+const fullscreenAvailable = getCapacitorNativePlatform() !== 'android';
 
 function syncPlayerSource() {
   if (!runtimeReady.value) return;
@@ -159,9 +166,21 @@ function activatePlayback(shouldPlay = props.autoplay === true) {
   if (shouldPlay) void playIfRequested(true);
 }
 
+// Back to the first frame without touching the source, so a retained player keeps what it has loaded.
+function rewind() {
+  const el = player.value;
+  if (!el) return;
+  try {
+    el.currentTime = 0;
+  } catch {
+    // Not seekable yet: it has not played, so it is already at the start.
+  }
+}
+
 defineExpose({
   activatePlayback,
-  deactivatePlayback
+  deactivatePlayback,
+  rewind
 });
 
 async function initializePlayer() {
@@ -241,6 +260,7 @@ watch(
       :title="title || 'Video'"
       :autoplay="autoplay || undefined"
       playsinline
+      fullscreen-orientation="none"
       :preload="preloadMode"
       @can-play="handleCanPlay"
       @playing="handlePlaying"
@@ -255,34 +275,40 @@ watch(
         <media-poster class="app-video-poster" />
         <media-gesture class="app-video-gesture" event="pointerup" action="toggle:controls" />
         <media-controls class="app-video-controls">
-          <media-controls-group class="app-video-controls-scrub">
-            <media-time-slider class="app-video-slider" no-swipe-gesture>
-              <div class="app-video-slider-track" />
-              <div class="app-video-slider-progress" />
-              <div class="app-video-slider-fill" />
-              <div class="app-video-slider-thumb" />
-            </media-time-slider>
-          </media-controls-group>
-          <media-controls-group class="app-video-controls-row">
-            <media-play-button class="app-video-button" aria-label="Play or pause">
-              <UIcon name="i-lucide-play" class="app-video-icon app-video-icon-play" />
-              <UIcon name="i-lucide-pause" class="app-video-icon app-video-icon-pause" />
-            </media-play-button>
-            <span class="app-video-time">
-              <media-time type="current" /> / <media-time type="duration" />
-            </span>
-            <media-mute-button class="app-video-button ml-auto" aria-label="Mute or unmute">
-              <UIcon name="i-lucide-volume-2" class="app-video-icon app-video-icon-sound" />
-              <UIcon name="i-lucide-volume-x" class="app-video-icon app-video-icon-muted" />
-            </media-mute-button>
-          </media-controls-group>
+          <media-play-button class="app-video-center-button" aria-label="Play or pause">
+            <UIcon name="i-lucide-play" class="app-video-center-icon app-video-icon-play" />
+            <UIcon name="i-lucide-pause" class="app-video-center-icon app-video-icon-pause" />
+          </media-play-button>
+          <div class="app-video-bar">
+            <media-controls-group class="app-video-controls-scrub">
+              <media-time-slider class="app-video-slider" no-swipe-gesture>
+                <div class="app-video-slider-track" />
+                <div class="app-video-slider-progress" />
+                <div class="app-video-slider-fill" />
+                <div class="app-video-slider-thumb" />
+              </media-time-slider>
+            </media-controls-group>
+            <media-controls-group class="app-video-controls-row">
+              <span class="app-video-time">
+                <media-time type="current" /> / <media-time type="duration" />
+              </span>
+              <media-mute-button class="app-video-button ml-auto" aria-label="Mute or unmute">
+                <UIcon name="i-lucide-volume-2" class="app-video-icon app-video-icon-sound" />
+                <UIcon name="i-lucide-volume-x" class="app-video-icon app-video-icon-muted" />
+              </media-mute-button>
+              <media-fullscreen-button v-if="fullscreenAvailable" class="app-video-button" aria-label="Full screen">
+                <UIcon name="i-lucide-maximize" class="app-video-icon app-video-icon-enter" />
+                <UIcon name="i-lucide-minimize" class="app-video-icon app-video-icon-exit" />
+              </media-fullscreen-button>
+            </media-controls-group>
+          </div>
         </media-controls>
       </template>
       <media-plyr-layout v-else click-to-play />
 
       <div v-if="!runtimeError && !mediaError" class="app-video-buffering" aria-hidden="true">
-        <span class="flex size-12 items-center justify-center rounded-full bg-black/45">
-          <UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-white" />
+        <span class="app-video-center-disc">
+          <UIcon name="i-lucide-loader-circle" class="app-video-center-icon animate-spin" />
         </span>
       </div>
       <div v-if="runtimeError || mediaError" class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black p-4 text-center text-sm text-white" role="alert">
@@ -377,20 +403,69 @@ watch(
   display: block;
 }
 
+/* A full-size layer that taps pass through, except on its buttons and bar; the provider's gesture toggles it. */
 .app-video-controls {
   position: absolute;
-  inset: auto 0 0;
+  inset: 0;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  padding: 32px max(12px, var(--native-safe-area-right)) calc(8px + var(--native-safe-area-bottom)) max(12px, var(--native-safe-area-left));
-  background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0));
+  justify-content: flex-end;
+  pointer-events: none;
   transition: opacity 200ms ease;
 }
 
 .app-video-controls:not([data-visible]) {
   opacity: 0;
+}
+
+.app-video-controls[data-visible] :is(.app-video-bar, .app-video-center-button) {
+  pointer-events: auto;
+}
+
+.app-video-bar {
+  display: flex;
+  flex-direction: column;
+  padding: 32px max(12px, var(--native-safe-area-right)) calc(8px + var(--native-safe-area-bottom)) max(12px, var(--native-safe-area-left));
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0));
+}
+
+/* Play/pause and the loading spinner share one centred disc; the button gives way while the spinner shows. */
+.app-video-center-button,
+.app-video-center-disc {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.45);
+  color: var(--viewer-chrome-fg);
+}
+
+.app-video-center-button {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  transition: opacity 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-video-center-button:active {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.app-video-player[data-buffering]:not([data-can-play]) .app-video-center-button,
+.app-video-player[data-buffering]:not([data-paused]) .app-video-center-button {
+  opacity: 0;
   pointer-events: none;
+  transition-delay: 400ms;
+}
+
+.app-video-center-icon {
+  width: 28px;
+  height: 28px;
 }
 
 .app-video-controls-row {
@@ -423,7 +498,10 @@ watch(
 media-play-button[data-paused] .app-video-icon-pause,
 media-play-button:not([data-paused]) .app-video-icon-play,
 media-mute-button[data-muted] .app-video-icon-sound,
-media-mute-button:not([data-muted]) .app-video-icon-muted {
+media-mute-button:not([data-muted]) .app-video-icon-muted,
+media-fullscreen-button[data-active] .app-video-icon-enter,
+media-fullscreen-button:not([data-active]) .app-video-icon-exit,
+media-fullscreen-button:not([data-supported]) {
   display: none;
 }
 
