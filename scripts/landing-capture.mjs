@@ -6,10 +6,10 @@
 //
 //   node scripts/landing-capture.mjs --account archive [--only story,today] [--clip] [--encode]
 //
-// Raw PNG/WebM go to _ops/artifacts/t0044/captures/<date>/ (outside the repo). --encode writes web assets
-// (AVIF + WebP stills, MP4 + WebM clip with poster) to public/landing/ from the desktop captures.
+// Raw PNG/WebM go to _ops/artifacts/t0044/captures/<date>/<account>/ (outside the repo). --encode writes web
+// assets (AVIF + WebP stills, MP4 + WebM clip with poster) to public/landing/ from that account's desktop captures.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
@@ -43,7 +43,7 @@ const accounts = JSON.parse(readFileSync(accountsFile, 'utf8'))
 const account = accounts[args.account]
 if (!account?.email || !account?.password) throw new Error(`No credentials for "${args.account}" in _ops/demo/accounts.json`)
 const day = new Date().toISOString().slice(0, 10)
-const outDir = join(OPS, 'artifacts/t0044/captures', day)
+const outDir = join(OPS, 'artifacts/t0044/captures', day, args.account)
 mkdirSync(outDir, { recursive: true })
 const names = args.only ? args.only.split(',') : Object.keys(SHOTS)
 
@@ -51,12 +51,13 @@ async function signedInContext(browser, preset, extra = {}) {
   const { query, ...options } = preset
   const context = await browser.newContext({ ...options, colorScheme: 'dark', timezoneId: 'Europe/London', ...extra })
   const page = await context.newPage()
+  const openedAt = Date.now() // a recorded video starts with the page
   await page.goto(`${args['base-url']}/login`, { waitUntil: 'networkidle' })
   await page.locator('input[name="email"]').first().fill(account.email)
   await page.locator('input[name="password"]').first().fill(account.password)
   await page.locator('button[type="submit"]').first().click()
   await page.waitForURL(/\/app(\/|$|\?)/, { timeout: 30_000 })
-  return { context, page, query: query ?? '' }
+  return { context, page, openedAt, query: query ?? '' }
 }
 
 async function settle(page, selector) {
@@ -83,12 +84,14 @@ try {
 
   if (args.clip) {
     // Slow scroll through the timeline, recorded at 1440x900 (encoded down to 1280 wide).
-    const { context, page } = await signedInContext(browser, VIEWPORTS.desktop, {
+    const { context, page, openedAt } = await signedInContext(browser, VIEWPORTS.desktop, {
       deviceScaleFactor: 1,
       recordVideo: { dir: outDir, size: { width: 1440, height: 900 } }
     })
     await page.goto(`${args['base-url']}/app/story`, { waitUntil: 'networkidle' })
     await settle(page, 'main')
+    // Seconds of sign-in and loading before the settled timeline; encode trims exactly this much.
+    const startSeconds = (Date.now() - openedAt) / 1000
     for (let step = 0; step < 48; step += 1) {
       await page.mouse.wheel(0, 22)
       await page.waitForTimeout(220)
@@ -98,7 +101,8 @@ try {
     await context.close()
     const recorded = await video.path()
     renameSync(recorded, join(outDir, 'timeline-clip.webm'))
-    console.log('recorded timeline-clip.webm (includes the sign-in; trimmed on encode)')
+    writeFileSync(join(outDir, 'timeline-clip.json'), JSON.stringify({ startSeconds }))
+    console.log(`recorded timeline-clip.webm (timeline settled at ${startSeconds.toFixed(1)} s; trimmed on encode)`)
   }
 } finally {
   await browser.close()
@@ -115,11 +119,12 @@ if (args.encode) {
   }
   const clip = join(outDir, 'timeline-clip.webm')
   if (existsSync(clip)) {
-    // Skip the first seconds (sign-in and route load); no audio; poster from the first kept frame.
-    const trim = ['-ss', '4', '-i', clip, '-an', '-vf', 'scale=1280:-2']
+    // Skip the recorded sign-in and loading; no audio; poster from the first kept frame.
+    const start = String(JSON.parse(readFileSync(join(outDir, 'timeline-clip.json'), 'utf8')).startSeconds)
+    const trim = ['-ss', start, '-i', clip, '-an', '-vf', 'scale=1280:-2']
     ff(...trim, '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(pub, 'timeline-clip.mp4'))
     ff(...trim, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '40', join(pub, 'timeline-clip.webm'))
-    ff('-ss', '4', '-i', clip, '-frames:v', '1', '-vf', 'scale=1280:-2', '-c:v', 'libwebp', '-quality', '78', join(pub, 'timeline-clip-poster.webp'))
+    ff('-ss', start, '-i', clip, '-frames:v', '1', '-vf', 'scale=1280:-2', '-c:v', 'libwebp', '-quality', '78', join(pub, 'timeline-clip-poster.webp'))
   }
-  console.log(`encoded web assets into public/landing/`)
+  console.log(`encoded ${args.account} web assets into public/landing/`)
 }
