@@ -48,21 +48,10 @@ let cleanupStarResize: (() => void) | null = null
 
 const heroPreview = {
   src: '/landing/hero-app-preview.png',
-  alt: 'All My Days app dashboard preview',
-  imageWidth: 1097,
-  imageHeight: 946,
-  frameWidth: '100%',
-  frameHeight: 'auto',
-  frameMobileWidth: '380px',
-  frameAspectRatio: '1097 / 946'
+  alt: 'My Story timeline in All My Days, with a graduation, a university phase and a trip',
+  width: 1097,
+  height: 946
 } as const
-
-const heroPreviewFrameStyle = {
-  '--hero-preview-width': heroPreview.frameWidth,
-  '--hero-preview-height': heroPreview.frameHeight,
-  '--hero-preview-mobile-width': heroPreview.frameMobileWidth,
-  '--hero-preview-aspect-ratio': heroPreview.frameAspectRatio
-}
 
 const navLinks = [
   { label: 'Timeline', to: '#timeline' },
@@ -71,53 +60,54 @@ const navLinks = [
   { label: 'Pricing', to: '/pricing' }
 ]
 
-// The places a life is scattered today; generic kinds only (no vendor names, no implied imports).
-const scatterTools = [
-  { key: 'camera', label: 'Camera roll', note: 'Thousands of photos, no story', iconName: 'i-lucide-camera', toneClass: 'tone-blue' },
-  { key: 'notes', label: 'Notes app', note: 'Written once, never found', iconName: 'i-lucide-notebook-pen', toneClass: 'tone-teal' },
-  { key: 'habits', label: 'Habit tracker', note: 'Streaks without the why', iconName: 'i-lucide-circle-check-big', toneClass: 'tone-amber' },
-  { key: 'memories', label: 'Photo memories', note: 'Moments without context', iconName: 'i-lucide-images', toneClass: 'tone-green' },
-  { key: 'social', label: 'Social feed', note: 'Your life, edited for others', iconName: 'i-lucide-share-2', toneClass: 'tone-rose' }
+// "One home" section: the same life as scattered fragments, then kept in order on a story spine.
+// Photos are licensed demo images (design/landing/photos/manifest.json); text belongs to the fictional demo persona.
+const rollPhotos = ['sunday-market', 'autumn-walk', 'sourdough', 'lisbon', 'kyoto', 'coast-move']
+  .map(slot => `/landing/fragments/roll-${slot}.webp`)
+const streakDays = [1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]
+// Chronological; each phase ribbon spans exactly the rows of its moments (grid rows, 1-based).
+const spineMoments = [
+  { title: 'First solo trip north', date: 'Jul 2014', photo: '/landing/fragments/highlands-trip.webp', toneClass: 'tone-blue' },
+  { title: 'Graduation', date: 'Jul 2016', photo: '/landing/fragments/graduation.webp', toneClass: 'tone-blue' },
+  { title: 'Keys to my first flat', date: 'Oct 2016', photo: '/landing/fragments/first-flat-keys.webp', toneClass: 'tone-amber' },
+  { title: 'Pepper comes home', date: 'Aug 2023', photo: '/landing/fragments/pepper-arrives.webp', toneClass: 'tone-rose' },
+  { title: 'Bonfire night with Sam', date: 'Nov 2025', photo: '/landing/fragments/fireworks.webp', toneClass: 'tone-rose' }
+]
+const spinePhases = [
+  { label: 'University', toneClass: 'tone-blue', row: '1 / span 2' },
+  { label: 'First job', toneClass: 'tone-amber', row: '3 / span 1' },
+  { label: 'Home with Sam', toneClass: 'tone-rose', row: '4 / span 2' }
 ]
 
 // The three demo moments (docs/landing-strategy.md): start, keep today, rediscover.
-// `preview` labels the placeholder until the demo-account capture replaces it.
+// `preview` labels the frame until the demo-account capture replaces it.
 const moments = [
   {
     id: 'start',
-    titleStart: 'Start with a few',
-    titleEm: 'moments.',
+    numeral: 'III',
+    chapter: 'Begin',
+    title: 'Start with a few memories.',
     desc:
-      'Speak or type a few memories, big or small, and watch them take their place on your timeline. Review and edit everything before it is added. Your first chapters, in one sitting.',
-    tag: 'Your first chapters',
-    tagClass: 'tag-p',
-    preview: 'Recording · first timeline (pending capture)',
-    reverse: false,
-    icon: 'dashboard'
+      'Speak or type a few moments, big or small, and watch them take their place on your timeline. Review everything before it is added. Your first chapters, in one sitting.',
+    preview: 'First timeline, from a few spoken memories'
   },
   {
     id: 'today',
-    titleStart: 'Keep',
-    titleEm: 'today.',
+    numeral: 'IV',
+    chapter: 'Keep',
+    title: 'Keep today.',
     desc:
-      'A calm daily journal for the small things: a line, a photo, how the day felt. When a day deserves remembering, save it to your story. Track a few habits alongside, if you like.',
-    tag: 'Journal',
-    tagClass: 'tag-g',
-    preview: 'Journal day (pending capture)',
-    reverse: true,
-    icon: 'journal'
+      'A calm journal for the small things: a line, a photo, how the day felt. When a day deserves remembering, save it to your story.',
+    preview: 'A journal day, saved to the story'
   },
   {
     id: 'rediscover',
-    titleStart: 'Rediscover what',
-    titleEm: 'mattered.',
+    numeral: 'V',
+    chapter: 'Rediscover',
+    title: 'Rediscover what mattered.',
     desc:
-      'On an ordinary day, All My Days brings back a moment from a year ago, six months ago, or the day a chapter began. The longer you keep your days, the more it gives back.',
-    tag: 'From your journey',
-    tagClass: 'tag-r',
-    preview: 'Resurfaced memory (pending capture)',
-    reverse: false,
-    icon: 'journey'
+      'On an ordinary day, a moment comes back: a year ago, six months ago, the day a chapter began. The longer you keep your days, the more they give back.',
+    preview: 'A memory from a year ago, resurfaced'
   }
 ]
 
@@ -146,36 +136,11 @@ const faqs = [
 ]
 
 const privacyGuarantees = [
-  {
-    icon: 'i-lucide-lock-keyhole',
-    title: 'Private by default',
-    desc:
-      'Your journal, memories, habits, and life timeline are visible only to you.'
-  },
-  {
-    icon: 'i-lucide-badge-x',
-    title: 'No ads. No training.',
-    desc:
-      'Personal entries and photos are not sold, used for targeted ads, or used to train models.'
-  },
-  {
-    icon: 'i-lucide-image',
-    title: 'Protected media',
-    desc:
-      'Photos and videos stay private. Shared access links are temporary, not public.'
-  },
-  {
-    icon: 'i-lucide-database-backup',
-    title: 'Your data is yours',
-    desc:
-      'Export your archive, delete your account, and leave without being trapped.'
-  },
-  {
-    icon: 'i-lucide-sparkles',
-    title: 'Optional AI',
-    desc:
-      'AI features are opt-in and only process the data needed for the feature.'
-  }
+  { title: 'Private by default', desc: 'Your journal, memories, habits and timeline are visible only to you.' },
+  { title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads, or used to train models.' },
+  { title: 'Protected media', desc: 'Photos and videos stay private. Access links are temporary, never public.' },
+  { title: 'Yours to take', desc: 'Export your archive or delete your account whenever you choose.' },
+  { title: 'Optional AI', desc: 'AI features are opt-in and only process what the feature needs.' }
 ]
 
 type CanvasHeroStar = {
@@ -362,214 +327,163 @@ onBeforeUnmount(() => {
 <template>
   <div ref="pageEl" class="landing-page" :class="{ 'reveal-ready': revealReady }">
     <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
-      <NuxtLink to="/" class="nav-logo" aria-label="All My Days home">
-        <img class="logo-mark -mx-1" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
-        All My Days
+      <NuxtLink to="/" class="brand" aria-label="All My Days home">
+        <Logo class="brand-mark" />
+        <BrandWordmark class="brand-word" />
       </NuxtLink>
-      <div class="nav-links" aria-label="Page sections">
-        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">
-          {{ link.label }}
-        </NuxtLink>
+      <div class="nav-links">
+        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
       </div>
-      <div class="nav-right">
+      <div class="nav-actions">
         <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
-        <NuxtLink to="/login?tab=signup" class="btn btn-p">
-          <span>Start free trial</span>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
-        </NuxtLink>
+        <NuxtLink to="/login?tab=signup" class="btn-solid btn-small">Start free trial</NuxtLink>
       </div>
     </nav>
 
     <main>
-      <section class="hero">
+      <!-- Poster: promise first, then the product itself. -->
+      <section class="hero tone-a">
         <canvas ref="starsCanvas" class="stars" aria-hidden="true" />
-
-        <div class="hero-inner">
-          <div>
-            <h1 class="hero-h1 reveal">
-              Keep your days.<br>
-              <em>See your story.</em>
-            </h1>
-            <p class="hero-body reveal d1">
-              Journal your days, save the moments that matter, and see them become
-              a private timeline of your life.
-            </p>
-            <div class="platform-block reveal d2">
-              <NuxtLink to="/login?tab=signup" class="cta-primary">
-                <span>Start your free trial</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                  <path d="M5 12h14M12 5l7 7-7 7" />
-                </svg>
-              </NuxtLink>
-              <p class="trial-note">{{ trialNote }}</p>
-              <!-- Native app routing on phones is pending until the store listings are live (T0044). -->
-              <span class="coming-soon-note">iPhone and Android apps coming soon</span>
-            </div>
+        <div class="hero-copy">
+          <h1 class="hero-title reveal">Keep your days.<br>See your story.</h1>
+          <p class="hero-sub reveal d1">
+            Journal your days, save the moments that matter, and see them become a private timeline of your life.
+          </p>
+          <div class="hero-actions reveal d2">
+            <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+            <p class="fine">{{ trialNote }}</p>
           </div>
+        </div>
+        <figure class="hero-visual reveal d2">
+          <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
+        </figure>
+        <!-- Native app routing on phones is pending until the store listings are live (T0044). -->
+        <p class="fine hero-platforms">On the web now · iPhone and Android apps coming soon</p>
+      </section>
 
-          <div class="hero-visual reveal d1">
-            <div class="hero-ph" :style="heroPreviewFrameStyle">
-              <img
-                :src="heroPreview.src"
-                :alt="heroPreview.alt"
-                :width="heroPreview.imageWidth"
-                :height="heroPreview.imageHeight"
-              >
-            </div>
+      <section id="timeline" class="chapter-section tone-b">
+        <div class="wrap">
+          <p class="chapter reveal"><span>I</span>Your story</p>
+          <h2 class="title reveal d1">Your life, in chapters.</h2>
+          <p class="lede reveal d1">
+            Phases, milestones and ordinary days, arranged across the years with the photos that make them yours.
+          </p>
+          <div class="frame frame-wide reveal d2">
+            <span class="frame-note">Timeline · example account · capture pending</span>
           </div>
         </div>
       </section>
 
-      <section id="timeline" class="timeline-section">
-        <div class="tl-inner">
-          <div class="section-split tl-top">
-            <h2 class="section-h reveal">Your life, <em>in chapters.</em></h2>
-            <p class="section-sub reveal d2">
-              Phases, milestones and everyday moments, arranged across the years with the photos
-              that make them yours.
-            </p>
-          </div>
-          <div class="ph-block ph-wide reveal d2">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-              <line x1="12" y1="2" x2="12" y2="22" />
-              <circle cx="12" cy="5" r="2.2" />
-              <circle cx="12" cy="12" r="2.2" />
-              <circle cx="12" cy="19" r="2.2" />
-              <line x1="12" y1="5" x2="19" y2="5" />
-              <line x1="12" y1="12" x2="5" y2="12" />
-              <line x1="12" y1="19" x2="19" y2="19" />
-            </svg>
-            <span class="ph-block-label">Timeline clip · example account (pending capture)</span>
-          </div>
-        </div>
-      </section>
+      <section id="home" class="chapter-section tone-a">
+        <div class="wrap">
+          <p class="chapter reveal"><span>II</span>One home</p>
+          <h2 class="title reveal d1">Your memories are everywhere.<br>Give them one home.</h2>
+          <p class="lede reveal d1">
+            Photos in one app, notes in another, milestones nowhere at all. All My Days keeps them together, in order, and private.
+          </p>
 
-      <section id="story" class="story-section">
-        <div class="story-inner">
-          <div class="section-split section-split-reverse story-section-header">
-            <h2 class="section-h reveal">
-              Your memories are everywhere.<br><em>Now they have a home.</em>
-            </h2>
-            <p class="section-sub reveal d1">
-              Photos in one app, thoughts in another, milestones nowhere at all. All My Days keeps
-              your story together, privately, without turning it into another feed.
-            </p>
-          </div>
-
-          <div class="scatter reveal d2">
-            <ul class="scatter-tools" aria-label="Where memories are scattered today">
-              <li v-for="tool in scatterTools" :key="tool.key" class="scatter-chip" :class="tool.toneClass">
-                <span class="scatter-chip-icon" aria-hidden="true">
-                  <UIcon :name="tool.iconName" />
-                </span>
-                <span class="scatter-chip-text">
-                  <span class="scatter-chip-label">{{ tool.label }}</span>
-                  <span class="scatter-chip-note">{{ tool.note }}</span>
-                </span>
-              </li>
-            </ul>
-            <svg class="scatter-lines" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M100 0 C 100 70, 500 50, 500 120" />
-              <path d="M300 0 C 300 70, 500 55, 500 120" />
-              <path d="M500 0 L 500 120" />
-              <path d="M700 0 C 700 70, 500 55, 500 120" />
-              <path d="M900 0 C 900 70, 500 50, 500 120" />
-            </svg>
-            <div class="story-hub">
-              <img class="story-hub-logo" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
-              <strong>All My Days</strong>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="features" class="features-section">
-        <div class="features-inner">
-          <div class="section-split section-split-reverse features-header">
-            <h2 class="section-h reveal">
-              Begin with a few memories.<br><em>Keep what follows.</em>
-            </h2>
-            <p class="section-sub reveal d2">No blank page, no streak to keep up. Just your story, growing with you.</p>
-          </div>
-
-          <div class="feature-rows">
-            <div
-              v-for="moment in moments"
-              :id="moment.id"
-              :key="moment.id"
-              class="feature-row reveal"
-              :class="{ reverse: moment.reverse }"
-            >
-              <div class="feature-copy">
-                <div class="feature-title-row">
-                  <h3 class="feature-title">
-                    {{ moment.titleStart }} <em>{{ moment.titleEm }}</em>
-                  </h3>
-                  <span class="feature-tag" :class="moment.tagClass">{{ moment.tag }}</span>
+          <div class="gather reveal d2">
+            <div class="gather-side">
+              <p class="gather-label">Scattered across apps</p>
+              <div class="scatter" aria-hidden="true">
+                <div class="frag frag-roll">
+                  <div class="roll-grid">
+                    <img v-for="src in rollPhotos" :key="src" :src="src" alt="" width="96" height="96" loading="lazy">
+                  </div>
+                  <p class="frag-meta">Recents <span>12,408</span></p>
                 </div>
-                <p class="feature-desc">{{ moment.desc }}</p>
-              </div>
-              <div class="feature-ph">
-                <div class="feature-ph-inner">
-                  <svg v-if="moment.icon === 'dashboard'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <line x1="3" y1="9" x2="21" y2="9" />
-                    <line x1="9" y1="21" x2="9" y2="9" />
-                  </svg>
-                  <svg v-else-if="moment.icon === 'journal'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                  </svg>
-                  <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <path d="M4 6.5C6.8 4.1 9.7 4 12 6.1s5.2 2 8-.4" />
-                    <path d="M4 12c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
-                    <path d="M4 17.5c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
-                    <circle cx="12" cy="12" r="2.2" />
-                  </svg>
-                  <span class="feature-ph-label">{{ moment.preview }}</span>
+                <div class="frag frag-note">
+                  <p class="note-title">Lisbon??</p>
+                  <p class="note-body">that café by the tram stop. go back with someone</p>
+                  <p class="frag-meta">Notes · 3 Apr 2021</p>
+                </div>
+                <div class="frag frag-streak">
+                  <p class="streak-title">Run <span>9 day streak</span></p>
+                  <div class="streak-dots">
+                    <i v-for="(done, index) in streakDays" :key="index" :class="{ done }" />
+                  </div>
+                </div>
+                <div class="frag frag-memory">
+                  <img src="/landing/fragments/pepper-beach.webp" alt="" width="44" height="44" loading="lazy">
+                  <div>
+                    <p class="memory-title">On this day</p>
+                    <p class="frag-meta">2 years ago · 14 photos</p>
+                  </div>
+                </div>
+                <div class="frag frag-post">
+                  <img src="/landing/fragments/dinner-friends.webp" alt="" width="240" height="160" loading="lazy">
+                  <p class="frag-meta">♡ 128 · 12 comments</p>
                 </div>
               </div>
             </div>
+
+            <div class="gather-side">
+              <p class="gather-label">Kept as one story</p>
+              <ol class="spine" aria-label="Example: the same life on a story timeline">
+                <li
+                  v-for="(moment, index) in spineMoments"
+                  :key="moment.title"
+                  class="spine-moment"
+                  :class="moment.toneClass"
+                  :style="{ gridRow: index + 1 }"
+                >
+                  <img :src="moment.photo" alt="" width="64" height="64" loading="lazy">
+                  <div>
+                    <p class="spine-title">{{ moment.title }}</p>
+                    <p class="spine-date">{{ moment.date }}</p>
+                  </div>
+                </li>
+                <li
+                  v-for="phase in spinePhases"
+                  :key="phase.label"
+                  class="spine-phase"
+                  :class="phase.toneClass"
+                  :style="{ gridRow: phase.row }"
+                  aria-hidden="true"
+                >
+                  <em>{{ phase.label }}</em>
+                </li>
+              </ol>
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="privacy" class="for-section">
-        <div class="for-inner">
-          <div class="trust-panel reveal d2">
-            <div class="trust-anchor">
-              <div class="trust-seal" aria-hidden="true">
-                <UIcon name="i-lucide-shield-check" class="trust-seal-icon" />
-              </div>
-              <div>
-                <h2 class="section-h trust-anchor-title">
-                  Your life data<br><em>stays yours.</em>
-                </h2>
-                <p class="section-sub trust-anchor-copy">
-                  All My Days is designed around the privacy guarantees a personal life archive deserves from day one.
-                </p>
-              </div>
+      <section class="chapter-section tone-b">
+        <div class="wrap">
+          <article v-for="(moment, index) in moments" :id="moment.id" :key="moment.id" class="scene" :class="{ flip: index % 2 === 1 }">
+            <div class="scene-copy reveal">
+              <p class="chapter"><span>{{ moment.numeral }}</span>{{ moment.chapter }}</p>
+              <h2 class="title title-left">{{ moment.title }}</h2>
+              <p class="lede lede-left">{{ moment.desc }}</p>
             </div>
-            <div class="trust-list">
-              <article v-for="guarantee in privacyGuarantees" :key="guarantee.title" class="trust-item">
-                <div class="trust-title-row">
-                  <UIcon :name="guarantee.icon" class="trust-icon" />
-                  <h3>{{ guarantee.title }}</h3>
-                </div>
-                <p>{{ guarantee.desc }}</p>
-              </article>
+            <div class="frame frame-scene reveal d1">
+              <span class="frame-note">{{ moment.preview }} · capture pending</span>
             </div>
-          </div>
+          </article>
         </div>
       </section>
 
-      <section id="faq" class="faq-section">
-        <div class="faq-inner">
-          <h2 class="section-h reveal">Questions, <em>answered.</em></h2>
+      <section id="privacy" class="chapter-section tone-a">
+        <div class="wrap privacy">
+          <div class="privacy-head reveal">
+            <h2 class="title title-left">Private by design.</h2>
+            <p class="lede lede-left">A record of your life deserves the same care you would give a diary in a drawer.</p>
+          </div>
+          <dl class="guarantees reveal d1">
+            <div v-for="item in privacyGuarantees" :key="item.title">
+              <dt>{{ item.title }}</dt>
+              <dd>{{ item.desc }}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="faq" class="chapter-section tone-b">
+        <div class="wrap faq">
+          <h2 class="title title-left reveal">Questions</h2>
           <div class="faq-list reveal d1">
-            <details v-for="item in faqs" :key="item.q" class="faq-item">
+            <details v-for="item in faqs" :key="item.q">
               <summary>{{ item.q }}</summary>
               <p>{{ item.a }}</p>
             </details>
@@ -577,51 +491,37 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section class="final-cta">
-        <div class="final-cta-inner">
-          <h2 class="reveal"><em>Begin your timeline.</em></h2>
-          <p class="sub reveal d1 pt-6">
-            {{ trialNote }}
-          </p>
-          <div class="final-btns reveal d2">
-            <NuxtLink to="/login?tab=signup" class="cta-primary final-primary">
-              <span>Start your free trial</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </NuxtLink>
-            <NuxtLink to="/pricing" class="compare-link">
-              <span>See pricing</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            </NuxtLink>
-          </div>
+      <section class="closing tone-a">
+        <h2 class="closing-title reveal">Begin your timeline.</h2>
+        <p class="fine reveal d1">{{ trialNote }}</p>
+        <div class="closing-actions reveal d2">
+          <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+          <NuxtLink to="/pricing" class="btn-quiet">See pricing</NuxtLink>
         </div>
       </section>
     </main>
 
-    <footer class="footer">
-      <div class="footer-inner">
-        <div class="footer-logo">
-          <img class="logo-mark" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
-          All My Days
-        </div>
+    <footer class="footer tone-b">
+      <div class="wrap footer-inner">
+        <NuxtLink to="/" class="brand" aria-label="All My Days home">
+          <Logo class="brand-mark" />
+          <BrandWordmark class="brand-word" />
+        </NuxtLink>
         <nav class="footer-nav" aria-label="Footer">
           <NuxtLink to="#start">How it starts</NuxtLink>
           <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
           <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
         </nav>
-        <div class="footer-r">
-          <span>© 2026 All My Days</span>
-          <span>Private by default. Your data stays yours.</span>
-        </div>
+        <p class="fine">© 2026 All My Days · Private by default.</p>
       </div>
     </footer>
   </div>
 </template>
 
 <style scoped>
+/* Invariants: dark only (page colorMode); two faces (Outfit display, Source Sans 3 text); the brand name is
+   always Logo + BrandWordmark (outlined Varela Round), never live text; sections alternate tone-a / tone-b;
+   one accent (blue) for actions; content is readable before any script runs (reveal is progressive). */
 :global(html) {
   scroll-behavior: smooth;
 }
@@ -635,53 +535,32 @@ onBeforeUnmount(() => {
 
 .landing-page {
   --lp-bg: #0a0a0c;
-  --lp-card: #111114;
-  --lp-card2: #17171b;
-  --lp-raise: #1e1e23;
-  --lp-input: #0d0d10;
-  --lp-b: rgba(255, 255, 255, 0.055);
-  --lp-bm: rgba(255, 255, 255, 0.09);
-  --lp-bh: rgba(59, 130, 246, 0.3);
-  --lp-t1: #f0eee9;
-  --lp-t2: #8a8880;
-  --lp-t3: #3e3d3a;
+  --lp-bg-2: #111114;
+  --lp-surface: #17171b;
+  --lp-line: rgba(255, 255, 255, 0.07);
+  --lp-line-2: rgba(255, 255, 255, 0.12);
+  --lp-t1: #f2f0eb;
+  --lp-t2: #9a978f;
+  --lp-t3: #5d5b56;
   --lp-primary: #3b82f6;
   --lp-primary-b: #60a5fa;
-  --lp-primary-d: rgba(59, 130, 246, 0.1);
-  --lp-primary-g: rgba(59, 130, 246, 0.2);
-  --lp-sand: #7a7670;
-  --lp-green: #52c97a;
   --lp-amber: #e6a23c;
   --lp-rose: #e05c7a;
   --lp-teal: #3dbfa8;
-  --lp-gold: #c9a96e;
-  --lp-max: 1160px;
-  --lp-r: 12px;
-  --lp-rl: 20px;
-  --lp-rxl: 28px;
+  --lp-max: 1120px;
   --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --lp-display: 'IBM Plex Sans', var(--font-title, system-ui), sans-serif;
-  --lp-sans: 'Source Sans 3', var(--font-sans, system-ui), sans-serif;
-  --lp-body: 'Outfit', var(--font-display, system-ui), sans-serif;
+  --lp-display: 'Outfit', var(--font-display, system-ui), sans-serif;
+  --lp-text: 'Source Sans 3', var(--font-sans, system-ui), sans-serif;
+  --lp-gutter: clamp(20px, 5vw, 48px);
   position: relative;
   min-height: 100vh;
   overflow-x: hidden;
   background: var(--lp-bg);
   color: var(--lp-t1);
-  font-family: var(--lp-body);
-  font-size: 16px;
+  font-family: var(--lp-text);
+  font-size: 17px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
-}
-
-.landing-page::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 998;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-  opacity: 0.45;
 }
 
 .landing-page a {
@@ -689,1090 +568,612 @@ onBeforeUnmount(() => {
   text-decoration: none;
 }
 
-.landing-page h1,
-.landing-page h2,
-.landing-page h3,
-.landing-page h4 {
-  font-family: var(--lp-display);
-  font-weight: 400;
-  line-height: 1.12;
+.landing-page :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--lp-primary) 70%, white);
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
-.landing-page em {
-  font-style: italic;
-}
+.tone-a { background: var(--lp-bg); }
+.tone-b { background: var(--lp-bg-2); }
+.tone-blue { --tone: var(--lp-primary); }
+.tone-amber { --tone: var(--lp-amber); }
+.tone-rose { --tone: var(--lp-rose); }
 
-.nav {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 400;
-  display: flex;
+.wrap {
   width: 100%;
-  height: 68px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 22px;
-  padding: 0 max(28px, calc((100vw - var(--lp-max)) / 2));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
-  background: rgba(10, 10, 12, 0.46);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
-  transition: background 0.25s, border-color 0.25s, box-shadow 0.25s, backdrop-filter 0.25s;
-  backdrop-filter: blur(14px) saturate(125%);
+  max-width: var(--lp-max);
+  margin: 0 auto;
 }
 
-.nav.scrolled {
-  border-color: var(--lp-bm);
-  background: rgba(10, 10, 12, 0.78);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(22px) saturate(135%);
-}
-
-.nav-logo,
-.footer-logo {
-  display: flex;
+/* Brand */
+.brand {
+  display: inline-flex;
   align-items: center;
   gap: 10px;
   color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
 }
 
-.nav-logo {
-  font-family: var(--lp-body);
-  flex: 0 0 auto;
-  letter-spacing: 0;
+.brand-mark {
+  height: 26px;
 }
 
-.nav-logo .logo-mark {
-  width: 32px;
-  height: 32px;
+.brand-word {
+  height: 15px;
 }
 
-.logo-mark {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  display: block;
-  border-radius: 8px;
-  object-fit: contain;
+/* Navigation */
+.nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 400;
+  display: flex;
+  height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0 var(--lp-gutter);
+  border-bottom: 1px solid transparent;
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.nav.scrolled {
+  border-bottom-color: var(--lp-line);
+  background: rgba(10, 10, 12, 0.78);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 
 .nav-links {
   display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 30px;
-  min-width: 0;
-  color: var(--lp-t2);
-  font-family: var(--lp-sans);
+  font-family: var(--lp-display);
   font-size: 14px;
-}
-
-.nav-links a,
-.nav-signin,
-.footer-nav a {
-  transition: color 0.2s;
+  color: var(--lp-t2);
 }
 
 .nav-links a:hover,
-.nav-links a:focus-visible,
 .nav-signin:hover,
-.nav-signin:focus-visible {
+.footer-nav a:hover {
   color: var(--lp-t1);
 }
 
-.nav-right {
+.nav-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
-  flex: 0 0 auto;
+  gap: 18px;
 }
 
 .nav-signin {
   color: var(--lp-t2);
-  font-family: var(--lp-sans);
-  font-size: 13.5px;
+  font-family: var(--lp-display);
+  font-size: 14px;
 }
 
-.btn {
+/* Actions: one solid accent, one quiet text action. */
+.btn-solid,
+.btn-quiet {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 13px;
-  font-family: var(--lp-sans);
-  font-size: 13.5px;
+  justify-content: center;
+  border-radius: 999px;
+  font-family: var(--lp-display);
+  font-size: 16px;
   font-weight: 500;
-  text-decoration: none;
   white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.2s var(--lp-ease);
+  transition: background 0.2s, color 0.2s;
 }
 
-.btn-p {
+.btn-solid {
+  padding: 13px 28px;
   background: var(--lp-primary);
   color: #fff;
 }
 
-.btn-p:hover,
-.btn-p:focus-visible {
+.btn-solid:hover {
   background: var(--lp-primary-b);
-  box-shadow: 0 0 24px var(--lp-primary-g);
-  transform: translateY(-1px);
 }
 
+.btn-small {
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+.btn-quiet {
+  padding: 13px 18px;
+  color: var(--lp-primary-b);
+}
+
+.btn-quiet:hover {
+  color: var(--lp-t1);
+}
+
+.fine {
+  color: var(--lp-t2);
+  font-size: 14px;
+}
+
+/* Hero */
 .hero {
   position: relative;
   display: flex;
-  min-height: 100vh;
+  flex-direction: column;
   align-items: center;
   overflow: hidden;
-  padding: 100px 36px 72px;
-  background: var(--lp-bg);
+  padding: clamp(128px, 18vh, 176px) var(--lp-gutter) 72px;
+  text-align: center;
 }
 
 .stars {
   position: absolute;
   inset: 0;
-  z-index: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
 
-.hero::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 45%, transparent 0 34%, rgba(10, 10, 12, 0.42) 72%),
-    linear-gradient(90deg, rgba(10, 10, 12, 0.16), transparent 26%, transparent 74%, rgba(10, 10, 12, 0.2));
-}
-
-.hero-inner {
+.hero-copy,
+.hero-visual,
+.hero-platforms {
   position: relative;
-  z-index: 2;
-  display: grid;
-  width: 100%;
-  max-width: var(--lp-max);
-  align-items: center;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  margin: 0 auto;
+  z-index: 1;
 }
 
-.hero-h1 {
-  margin-bottom: 22px;
-  color: var(--lp-t1);
-  font-size: clamp(40px, 4.2vw, 62px);
-  font-weight: 400;
-  letter-spacing: -0.025em;
-  line-height: 1.06;
-}
-
-.hero-h1 em,
-.section-h em,
-.feature-title em,
-.final-cta h2 em {
-  color: var(--lp-primary);
-}
-
-.hero-body {
-  max-width: 500px;
-  margin-bottom: 34px;
-  color: var(--lp-t2);
+.hero-title {
   font-family: var(--lp-display);
-  font-size: clamp(15px, 1.5vw, 19px);
-  font-style: italic;
-  font-weight: 300;
-  line-height: 1.6;
+  font-size: clamp(44px, 7.4vw, 96px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
 }
 
-.platform-block {
+.hero-sub {
+  max-width: 34ch;
+  margin: 28px auto 0;
+  color: var(--lp-t2);
+  font-size: clamp(18px, 1.6vw, 21px);
+  line-height: 1.5;
+}
+
+.hero-actions {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 14px;
-}
-
-.cta-primary {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 26px;
-  border-radius: 12px;
-  background: var(--lp-primary);
-  color: #fff;
-  font-family: var(--lp-sans);
-  font-size: 15px;
-  font-weight: 500;
-  transition: all 0.22s var(--lp-ease);
-}
-
-.btn svg,
-.cta-primary svg {
-  flex-shrink: 0;
-}
-
-.cta-primary:hover,
-.cta-primary:focus-visible {
-  background: var(--lp-primary-b);
-  box-shadow: 0 0 32px var(--lp-primary-g);
-  transform: translateY(-1px);
-}
-
-.final-btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.coming-soon-note,
-.final-coming {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11.5px;
-}
-
-.coming-soon-note::before,
-.final-coming::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--lp-gold);
-  opacity: 0.7;
+  margin-top: 36px;
 }
 
 .hero-visual {
-  position: relative;
-  isolation: isolate;
+  width: min(100%, 1040px);
+  margin: clamp(56px, 8vw, 96px) 0 0;
 }
 
-.hero-visual::before {
-  content: '';
-  position: absolute;
-  inset: -14% -9% -13%;
-  z-index: -1;
-  border-radius: 40%;
-  background:
-    radial-gradient(ellipse at 52% 48%, rgba(59, 130, 246, 0.13), transparent 58%),
-    radial-gradient(circle at 74% 30%, rgba(139, 92, 246, 0.09), transparent 38%);
-  filter: blur(30px);
-  opacity: 0.68;
-  transform: rotate(-4deg);
-}
-
-.hero-ph {
-  position: relative;
-  display: flex;
-  width: min(100%, var(--hero-preview-width));
-  height: var(--hero-preview-height);
-  aspect-ratio: var(--hero-preview-aspect-ratio);
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  overflow: hidden;
-  margin-left: auto;
-  border: 0;
-  border-radius: 34px;
-  background: transparent;
-  box-shadow:
-    0 32px 72px rgba(0, 0, 0, 0.42),
-    0 0 48px rgba(59, 130, 246, 0.08);
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  animation: float 7s ease-in-out infinite;
-}
-
-.hero-ph::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  border-radius: inherit;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.055), transparent 18%, transparent 78%, rgba(59, 130, 246, 0.055)),
-    radial-gradient(ellipse at center, transparent 62%, rgba(10, 10, 12, 0.18) 100%);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.055),
-    inset 0 0 64px rgba(10, 10, 12, 0.2);
-}
-
-.ph-block::before,
-.feature-ph-inner::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0%, transparent 55%);
-}
-
-.ph-block svg,
-.feature-ph-inner svg {
-  position: relative;
-  z-index: 1;
-  opacity: 0.15;
-}
-
-.hero-ph img {
+.hero-visual img {
   display: block;
   width: 100%;
-  height: 100%;
-  transform: scale(1.01);
-  filter:
-    saturate(1.03)
-    contrast(1.03)
-    brightness(1.03);
-  border-radius: inherit;
-  object-fit: cover;
+  height: auto;
+  border: 1px solid var(--lp-line-2);
+  border-radius: 22px;
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6), 0 0 0 8px rgba(255, 255, 255, 0.015);
 }
 
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0.4deg);
-  }
-  50% {
-    transform: translateY(-10px) rotate(0.4deg);
-  }
+.hero-platforms {
+  margin-top: 28px;
+  font-size: 13px;
 }
 
-.section-h {
-  margin-bottom: 0;
-  color: var(--lp-t1);
-  font-size: clamp(30px, 4vw, 52px);
-  font-weight: 400;
-  line-height: 1.1;
+/* Chapters: a documentary rhythm of numeral, title, short lede, then the product. */
+.chapter-section {
+  padding: clamp(96px, 13vw, 168px) var(--lp-gutter);
 }
 
-.section-sub {
-  max-width: 560px;
+.chapter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 22px;
   color: var(--lp-t2);
   font-family: var(--lp-display);
-  font-size: clamp(15px, 1.5vw, 19px);
-  font-style: italic;
-  font-weight: 300;
-  line-height: 1.6;
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 
-.section-split {
-  display: flex;
-  width: 100%;
-  max-width: var(--lp-max);
-  flex-direction: column;
-  align-items: flex-start;
+.chapter span {
+  display: inline-flex;
+  align-items: center;
   gap: 14px;
-  margin-bottom: 52px;
+  color: var(--lp-t1);
+  letter-spacing: 0.12em;
 }
 
-.section-split-reverse {
-  align-items: flex-end;
+.chapter span::after {
+  content: '';
+  width: 36px;
+  height: 1px;
+  background: var(--lp-line-2);
 }
 
-.section-split .section-sub {
-  margin: 0;
+.title {
+  font-family: var(--lp-display);
+  font-size: clamp(32px, 4.6vw, 58px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  text-align: center;
+  text-wrap: balance;
 }
 
-.section-split:not(.section-split-reverse) .section-h,
-.section-split:not(.section-split-reverse) .section-sub {
-  margin-left: 1rem;
+.lede {
+  max-width: 46ch;
+  margin: 22px auto 0;
+  color: var(--lp-t2);
+  font-size: clamp(17px, 1.4vw, 19px);
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.title-left,
+.lede-left {
+  margin-left: 0;
   text-align: left;
 }
 
-.section-split-reverse .section-h,
-.section-split-reverse .section-sub {
-  margin-right: 1rem;
-  text-align: right;
+/* Product frames: placeholders until the demo-account captures land. */
+.frame {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 18px 22px;
+  border: 1px solid var(--lp-line-2);
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(59, 130, 246, 0.06), transparent 60%),
+    var(--lp-surface);
 }
 
-.story-section {
-  position: relative;
-  overflow: hidden;
-  padding: 70px 24px 74px;
-  border-top: 1px solid var(--lp-b);
-  background: var(--lp-card);
+.frame-wide {
+  aspect-ratio: 16 / 9;
+  margin-top: clamp(48px, 7vw, 80px);
 }
 
-.story-inner {
-  position: relative;
-  isolation: isolate;
-  max-width: 1260px;
-  margin: 0 auto;
+.frame-scene {
+  aspect-ratio: 4 / 3;
 }
 
-.story-section-header {
-  position: relative;
-  z-index: 3;
-  max-width: var(--lp-max);
-  margin-right: auto;
-  margin-left: auto;
+.frame-note {
+  color: var(--lp-t3);
+  font-family: var(--lp-display);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.story-section-header .section-h {
-  max-width: 680px;
-  font-size: clamp(26px, 3.1vw, 42px);
+/* II · One home: fragments on the left, the same life kept in order on the right. */
+.gather {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 6vw, 96px);
+  margin-top: clamp(56px, 8vw, 96px);
+}
+
+.gather-label {
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--lp-line);
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .scatter {
   position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  height: 440px;
 }
 
-.scatter-tools {
+.frag {
+  position: absolute;
+  padding: 12px;
+  border: 1px solid var(--lp-line-2);
+  border-radius: 16px;
+  background: #1a1a1f;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.frag-meta {
+  margin-top: 8px;
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: 12px;
+}
+
+.frag-meta span {
+  color: var(--lp-t3);
+}
+
+.frag-roll { top: 0; left: 2%; width: 232px; transform: rotate(-4deg); }
+.frag-note { top: 34px; right: 2%; width: 210px; transform: rotate(3deg); background: #221f17; border-color: rgba(230, 162, 60, 0.18); }
+.frag-streak { top: 214px; left: 30%; width: 236px; transform: rotate(-1.5deg); }
+.frag-memory { bottom: 34px; left: 0; display: flex; align-items: center; gap: 12px; width: 230px; border-radius: 20px; transform: rotate(2.5deg); background: rgba(40, 40, 46, 0.92); }
+.frag-post { right: 4%; bottom: 0; width: 196px; transform: rotate(-3deg); }
+
+.roll-grid {
   display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.roll-grid img,
+.frag-post img {
+  display: block;
   width: 100%;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.frag-post img {
+  aspect-ratio: 3 / 2;
+  border-radius: 8px;
+}
+
+.frag-memory img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.note-title,
+.streak-title,
+.memory-title {
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.note-body {
+  margin-top: 4px;
+  color: #cfc6b3;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.streak-title span {
+  margin-left: 6px;
+  color: var(--lp-t2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.streak-dots {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.streak-dots i {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.streak-dots i.done {
+  background: var(--lp-teal);
+}
+
+.memory-title + .frag-meta {
+  margin-top: 2px;
+}
+
+.spine {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  column-gap: 18px;
+  row-gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* A loose, hand-placed rhythm so the chips read as scattered pieces, not a feature grid. */
-.scatter-chip:nth-child(odd) {
-  transform: translateY(14px);
+.spine-phase {
+  position: relative;
+  grid-column: 1;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 55%, transparent);
 }
 
-.scatter-chip {
+.spine-phase em {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: rgba(255, 255, 255, 0.92);
+  font-family: var(--lp-display);
+  font-size: 11px;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(180deg);
+  writing-mode: vertical-rl;
+}
+
+.spine-moment {
   display: flex;
+  grid-column: 2;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: var(--lp-rl);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015)),
-    #15161b;
-  box-shadow:
-    0 16px 40px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  gap: 14px;
+  padding: 10px;
+  border: 1px solid var(--lp-line-2);
+  border-left: 3px solid var(--tone);
+  border-radius: 14px;
+  background: var(--lp-surface);
 }
 
-.scatter-chip-icon {
-  display: flex;
-  width: 32px;
-  height: 32px;
+.spine-moment img {
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  background: var(--ng);
-  color: var(--nc);
-  font-size: 16px;
+  border-radius: 10px;
+  object-fit: cover;
 }
 
-.scatter-chip-text {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.scatter-chip-label {
+.spine-title {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
-.scatter-chip-note {
-  color: rgba(240, 238, 233, 0.55);
-  font-family: var(--lp-body);
-  font-size: 12.5px;
-  line-height: 1.35;
+.spine-date {
+  color: var(--lp-t2);
+  font-size: 14px;
 }
 
-.tone-blue { --nc: var(--lp-primary); --ng: rgba(59, 130, 246, 0.13); }
-.tone-teal { --nc: var(--lp-teal); --ng: rgba(61, 191, 168, 0.13); }
-.tone-amber { --nc: var(--lp-amber); --ng: rgba(230, 162, 60, 0.13); }
-.tone-green { --nc: var(--lp-green); --ng: rgba(82, 201, 122, 0.13); }
-.tone-rose { --nc: var(--lp-rose); --ng: rgba(224, 92, 122, 0.13); }
-
-.scatter-lines {
-  width: 100%;
-  height: 120px;
-  margin-top: 18px;
-}
-
-.scatter-lines path {
-  fill: none;
-  stroke: rgba(240, 238, 233, 0.18);
-  stroke-dasharray: 6 9;
-  stroke-linecap: round;
-  stroke-width: 1.3px;
-  vector-effect: non-scaling-stroke;
-}
-
-.story-hub {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-  color: var(--lp-t1);
-  font-family: var(--lp-body);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  text-align: center;
-}
-
-.story-hub::before {
-  content: '';
-  position: absolute;
-  inset: -34px;
-  z-index: -1;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, rgba(59, 130, 246, 0.14), transparent 58%),
-    radial-gradient(circle, rgba(255, 255, 255, 0.055), transparent 34%);
-}
-
-.story-hub-logo {
-  width: 72px;
-  height: 72px;
-  padding: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 22px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.025)),
-    #101116;
-  box-shadow:
-    0 18px 46px rgba(0, 0, 0, 0.38),
-    0 0 34px rgba(59, 130, 246, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  object-fit: contain;
-}
-
-.story-hub strong {
-  font: inherit;
-  line-height: 1.2;
-  text-shadow: 0 0 22px rgba(59, 130, 246, 0.18);
-}
-
-.timeline-section,
-.features-section,
-.for-section,
-.faq-section {
-  position: relative;
-  overflow: hidden;
-  border-top: 1px solid var(--lp-b);
-}
-
-.timeline-section {
-  padding: 100px 36px 110px;
-  background: var(--lp-bg);
-}
-
-.tl-inner,
-.features-inner,
-.for-inner,
-.faq-inner,
-.footer-inner {
-  max-width: var(--lp-max);
-  margin: 0 auto;
-}
-
-.tl-top {
-  text-align: left;
-}
-
-.ph-block {
-  position: relative;
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  overflow: hidden;
-  border: 1px solid var(--lp-bm);
-  border-radius: var(--lp-rxl);
-  background: var(--lp-input);
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 12px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.ph-wide {
-  height: 400px;
-}
-
-.ph-block-label,
-.feature-ph-label {
-  position: relative;
-  z-index: 1;
-}
-
-.features-section {
-  padding: 100px 36px;
-  background: var(--lp-card);
-}
-
-.feature-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 48px;
-  margin-bottom: 64px;
-}
-
-.feature-row {
+/* III–V · scenes: copy and product side by side, alternating. */
+.scene {
   display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
-  grid-template-columns: 1fr 1fr;
-  gap: 48px;
-  /* Rows are anchor targets (#start); keep them clear of the fixed nav. */
+  gap: clamp(32px, 6vw, 96px);
   scroll-margin-top: 96px;
 }
 
-.feature-row.reverse {
-  direction: rtl;
+.scene + .scene {
+  margin-top: clamp(96px, 12vw, 160px);
 }
 
-.feature-row.reverse > * {
-  direction: ltr;
+.scene.flip .scene-copy {
+  order: 2;
 }
 
-.feature-title-row {
+.scene .chapter {
+  justify-content: flex-start;
+}
+
+/* Privacy and questions: lists, not cards. */
+.privacy {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 10px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(32px, 6vw, 96px);
 }
 
-.feature-title {
-  min-width: 0;
+.guarantees {
+  margin: 0;
+}
+
+.guarantees div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 24px;
+  padding: 22px 0;
+  border-top: 1px solid var(--lp-line);
+}
+
+.guarantees div:last-child {
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.guarantees dt {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: clamp(20px, 2.2vw, 28px);
+  font-size: 17px;
   font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
 }
 
-.feature-desc {
+.guarantees dd {
+  margin: 0;
   color: var(--lp-t2);
-  font-family: var(--lp-body);
-  font-size: clamp(15.5px, 1.25vw, 17px);
-  line-height: 1.7;
-  text-align: justify;
-  text-align-last: left;
-  text-wrap: pretty;
+  font-size: 16px;
 }
 
-.feature-ph {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--lp-b);
-  border-radius: var(--lp-rl);
-  background: var(--lp-card2);
-}
-
-.feature-ph-inner {
-  position: relative;
-  display: flex;
-  height: 200px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.feature-tag {
-  display: inline-block;
-  align-self: center;
-  justify-self: end;
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-family: var(--lp-sans);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  line-height: 1.2;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.tag-p {
-  background: var(--lp-primary-d);
-  color: var(--lp-primary);
-  font-size: 12px;
-}
-
-.tag-g {
-  background: rgba(82, 201, 122, 0.1);
-  color: var(--lp-green);
-  font-size: 12px;
-}
-
-.tag-a {
-  background: rgba(230, 162, 60, 0.1);
-  color: var(--lp-amber);
-  font-size: 12px;
-}
-
-.tag-r {
-  background: rgba(224, 92, 122, 0.1);
-  color: var(--lp-rose);
-  font-size: 12px;
-}
-
-.for-section {
-  padding: 100px 36px;
-  background: var(--lp-bg);
-}
-
-.faq-section {
-  padding: 100px 36px;
-  background: var(--lp-card);
-}
-
-.faq-inner .section-h {
-  margin-bottom: 32px;
+.faq {
+  max-width: 820px;
 }
 
 .faq-list {
-  border-top: 1px solid var(--lp-b);
+  margin-top: 40px;
+  border-top: 1px solid var(--lp-line);
 }
 
-.faq-item {
-  border-bottom: 1px solid var(--lp-b);
+.faq-list details {
+  border-bottom: 1px solid var(--lp-line);
 }
 
-.faq-item summary {
+.faq-list summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 0;
+  padding: 22px 0;
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: clamp(16px, 1.4vw, 18px);
+  font-size: 18px;
   font-weight: 500;
   cursor: pointer;
   list-style: none;
 }
 
-.faq-item summary::-webkit-details-marker {
+.faq-list summary::-webkit-details-marker {
   display: none;
 }
 
-.faq-item summary::after {
+.faq-list summary::after {
   content: '+';
-  flex-shrink: 0;
-  color: var(--lp-t3);
-  font-size: 20px;
+  color: var(--lp-t2);
+  font-size: 22px;
+  font-weight: 300;
   line-height: 1;
 }
 
-.faq-item[open] summary::after {
+.faq-list details[open] summary::after {
   content: '−';
 }
 
-.faq-item p {
-  max-width: 680px;
-  padding-bottom: 20px;
+.faq-list p {
+  max-width: 62ch;
+  padding-bottom: 22px;
   color: var(--lp-t2);
-  font-family: var(--lp-body);
-  font-size: 15.5px;
-  line-height: 1.7;
 }
 
-.trial-note {
-  color: var(--lp-t2);
-  font-family: var(--lp-sans);
-  font-size: 13px;
-}
-
-.trust-panel {
-  display: grid;
-  grid-template-columns: minmax(300px, 0.82fr) minmax(0, 1.18fr);
-  overflow: hidden;
-  border: 1px solid var(--lp-b);
-  border-radius: var(--lp-rxl);
-  background: var(--lp-card);
-}
-
-.trust-anchor {
+/* Closing */
+.closing {
   display: flex;
-  min-height: 100%;
   flex-direction: column;
-  justify-content: flex-start;
-  gap: 34px;
-  padding: 34px;
-  border-right: 1px solid var(--lp-b);
-  background:
-    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.11), transparent 38%),
-    rgba(255, 255, 255, 0.015);
-}
-
-.trust-seal {
-  display: grid;
-  width: 54px;
-  height: 54px;
-  place-items: center;
-  border: 1px solid rgba(59, 130, 246, 0.24);
-  border-radius: 14px;
-  background: var(--lp-primary-d);
-  color: var(--lp-primary);
-}
-
-.trust-seal-icon {
-  width: 25px;
-  height: 25px;
-}
-
-.trust-anchor-title {
-  margin-bottom: 18px;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: clamp(31px, 3.1vw, 45px);
-  font-weight: 400;
-  letter-spacing: -0.025em;
-  line-height: 1.08;
-}
-
-.trust-anchor-copy {
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: clamp(15px, 1.22vw, 18px);
-  font-style: italic;
-  font-weight: 300;
-  line-height: 1.6;
-}
-
-.trust-list {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(168px, 1fr);
-  background:
-    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.08), transparent 38%),
-    rgba(255, 255, 255, 0.012);
-}
-
-.trust-list::before,
-.trust-list::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
-  background: var(--lp-b);
-}
-
-.trust-list::before {
-  top: 66.666%;
-  right: 0;
-  left: 50%;
-  height: 1px;
-}
-
-.trust-list::after {
-  top: 66.666%;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-}
-
-.trust-item {
-  display: flex;
-  min-height: 168px;
-  flex-direction: column;
-  gap: 12px;
-  padding: 30px;
-  border-left: 1px solid transparent;
-  border-top: 1px solid var(--lp-b);
-}
-
-.trust-item:nth-child(1),
-.trust-item:nth-child(2) {
-  border-top: 0;
-}
-
-.trust-item:nth-child(2n) {
-  border-left-color: var(--lp-b);
-}
-
-.trust-icon {
-  width: 21px;
-  height: 21px;
-  flex: 0 0 auto;
-  color: var(--lp-primary);
-}
-
-.trust-title-row {
-  display: flex;
-  min-width: 0;
-  min-height: 34px;
   align-items: center;
-  gap: 10px;
-}
-
-.trust-item h3 {
-  min-width: 0;
-  margin-bottom: 0;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: clamp(18px, 1.45vw, 22px);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.trust-item p {
-  margin-left: 31px;
-  color: var(--lp-t2);
-  font-family: var(--lp-body);
-  font-size: clamp(14px, 1.08vw, 16px);
-  line-height: 1.62;
-}
-
-.final-cta {
-  position: relative;
-  overflow: hidden;
-  padding: 122px 36px 136px;
-  border-top: 1px solid var(--lp-b);
-  background: var(--lp-card);
+  gap: 18px;
+  padding: clamp(120px, 16vw, 200px) var(--lp-gutter);
   text-align: center;
 }
 
-.final-cta::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 600px;
-  height: 400px;
-  background: radial-gradient(ellipse, rgba(59, 130, 246, 0.07) 0%, transparent 65%);
-  pointer-events: none;
-  transform: translate(-50%, -50%);
+.closing-title {
+  font-family: var(--lp-display);
+  font-size: clamp(40px, 6.4vw, 84px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
 }
 
-.final-cta-inner {
-  position: relative;
-  z-index: 1;
-  max-width: 760px;
-  margin: 0 auto;
-}
-
-.final-cta h2 {
-  margin-bottom: 18px;
-  color: var(--lp-t1);
-  font-family: var(--lp-body);
-  font-size: clamp(40px, 5vw, 68px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.final-cta h2 em {
-  color: #c5deff;
-}
-
-.final-cta .sub {
-  max-width: 480px;
-  margin: 0 auto 36px;
-  color: var(--lp-t2);
-  font-family: var(--lp-sans);
-  font-size: clamp(16px, 1.45vw, 19px);
-  font-style: normal;
-  font-weight: 400;
-  line-height: 1.5;
-}
-
-.final-btns {
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 0;
-}
-
-.final-primary {
-  padding: 0 28px;
-  min-width: 158px;
-  min-height: 54px;
-  border-radius: 20px;
-  font-family: var(--lp-body);
-  font-size: 16px;
-  font-weight: 700;
-  justify-content: center;
-}
-
-.compare-link {
-  display: inline-flex;
-  align-items: center;
+.closing-actions {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  min-width: 158px;
-  min-height: 54px;
-  padding: 0 22px;
-  border: 1px solid var(--lp-bm);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.035);
-  color: var(--lp-t1);
-  font-family: var(--lp-sans);
-  font-size: 16px;
-  font-weight: 600;
-  transition: border-color 0.18s, background 0.18s, color 0.18s;
+  margin-top: 12px;
 }
 
-.compare-link:hover,
-.compare-link:focus-visible {
-  border-color: var(--lp-bh);
-  background: var(--lp-card2);
-  color: var(--lp-t1);
-}
-
-.compare-link svg {
-  flex: 0 0 auto;
-}
-
-.final-coming {
-  justify-content: center;
-}
-
-.final-coming::before {
-  width: 4px;
-  height: 4px;
-}
-
+/* Footer */
 .footer {
-  padding: 36px;
-  border-top: 1px solid var(--lp-b);
-  background: var(--lp-bg);
+  padding: 40px var(--lp-gutter);
+  border-top: 1px solid var(--lp-line);
 }
 
 .footer-inner {
@@ -1780,307 +1181,29 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-}
-
-.footer-logo {
-  color: var(--lp-t2);
-  font-size: 16px;
-}
-
-.footer-logo .logo-mark {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  gap: 20px 32px;
 }
 
 .footer-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 22px;
-}
-
-.footer-nav a {
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 13px;
-}
-
-.footer-nav a:hover,
-.footer-nav a:focus-visible {
   color: var(--lp-t2);
+  font-size: 14px;
 }
 
-.footer-r {
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11.5px;
-  text-align: right;
-}
-
-.footer-r span {
-  display: block;
-  margin-top: 3px;
-  font-size: 11px;
-}
-
+/* Progressive reveal: hidden only after the observer is live, never for reduced motion. */
 .reveal {
-  transition: opacity 0.7s var(--lp-ease), transform 0.7s var(--lp-ease);
+  transition: opacity 0.9s var(--lp-ease), transform 0.9s var(--lp-ease);
 }
+
+.d1 { transition-delay: 0.08s; }
+.d2 { transition-delay: 0.16s; }
 
 @media (prefers-reduced-motion: no-preference) {
   .reveal-ready .reveal:not(.in) {
     opacity: 0;
-    transform: translateY(20px);
-  }
-}
-
-.d1 {
-  transition-delay: 0.09s;
-}
-
-.d2 {
-  transition-delay: 0.18s;
-}
-
-.d3 {
-  transition-delay: 0.27s;
-}
-
-.landing-page :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--lp-primary) 70%, white);
-  outline-offset: 4px;
-}
-
-@media (max-width: 900px) {
-  .hero-inner {
-    grid-template-columns: 1fr;
-    gap: 52px;
-  }
-
-  .hero-body {
-    max-width: 100%;
-  }
-
-  .cta-primary {
-    width: 100%;
-    max-width: 340px;
-    justify-content: center;
-  }
-
-  .hero-ph {
-    width: min(100%, var(--hero-preview-mobile-width));
-    margin-right: auto;
-    margin-left: auto;
-  }
-}
-
-@media (max-width: 860px) {
-  .section-split,
-  .section-split-reverse {
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 36px;
-  }
-
-  .section-split-reverse .section-h,
-  .section-split .section-h,
-  .section-split .section-sub {
-    margin-right: 0;
-    margin-left: 0;
-    text-align: left;
-  }
-
-  .story-section {
-    padding: 80px 24px;
-  }
-
-  .scatter-tools {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-  }
-
-  .scatter-chip,
-  .scatter-chip:nth-child(odd) {
-    padding: 8px 12px 8px 8px;
-    border-radius: 999px;
-    transform: none;
-  }
-
-  .scatter-chip-icon {
-    width: 26px;
-    height: 26px;
-    border-radius: 999px;
-    font-size: 14px;
-  }
-
-  .scatter-chip-label {
-    font-size: 14px;
-  }
-
-  .scatter-chip-note {
-    display: none;
-  }
-
-  .scatter-lines {
-    height: 56px;
-    margin-top: 12px;
-  }
-
-  .feature-row {
-    grid-template-columns: 1fr;
-  }
-
-  .feature-desc {
-    text-align: left;
-  }
-
-  .feature-row.reverse {
-    direction: ltr;
-  }
-}
-
-@media (max-width: 768px) {
-  .nav {
-    padding: 0 20px;
-  }
-
-  .nav-links {
-    display: none;
-  }
-
-  .nav-logo {
-    font-size: 15px;
-  }
-}
-
-@media (max-width: 980px) {
-  .trust-panel {
-    grid-template-columns: 1fr;
-  }
-
-  .trust-anchor {
-    min-height: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--lp-b);
-  }
-
-  .trust-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .trust-item {
-    min-height: 0;
-    margin-top: 0 !important;
-  }
-}
-
-@media (max-width: 760px) {
-  .trust-list {
-    grid-template-columns: 1fr;
-  }
-
-  .trust-list::before,
-  .trust-list::after {
-    display: none;
-  }
-
-  .trust-panel {
-    border-radius: 20px;
-  }
-
-  .trust-item,
-  .trust-item:nth-child(2n) {
-    grid-column: auto;
-    min-height: 0;
-    margin-top: 0;
-    border-left: 0;
-    border-right: 0;
-    border-bottom: 0;
-    border-top: 1px solid var(--lp-b);
-  }
-
-  .trust-item:first-child {
-    border-top: 0;
-  }
-}
-
-@media (max-width: 520px) {
-  .nav {
-    height: 58px;
-    padding: 0 16px;
-  }
-
-  .nav-right {
-    gap: 8px;
-  }
-
-  .nav-signin {
-    font-size: 12.5px;
-  }
-
-  .btn {
-    padding: 7px 12px;
-    font-size: 12.5px;
-  }
-
-  .hero,
-  .timeline-section,
-  .features-section,
-  .for-section,
-  .faq-section,
-  .final-cta,
-  .footer {
-    padding-right: 20px;
-    padding-left: 20px;
-  }
-
-  .hero {
-    padding-top: 94px;
-    padding-bottom: 56px;
-  }
-
-  .hero-h1 {
-    font-size: clamp(38px, 11vw, 52px);
-  }
-
-  .feature-title-row {
-    grid-template-columns: 1fr;
-    align-items: start;
-    gap: 8px;
-  }
-
-  .feature-tag {
-    justify-self: start;
-  }
-
-  .final-btns {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .ph-wide {
-    height: 280px;
-  }
-
-  .trust-anchor,
-  .trust-item {
-    padding: 24px;
-  }
-
-  .final-cta h2 {
-    white-space: normal;
-  }
-
-  .footer-inner {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .footer-r {
-    text-align: left;
+    transform: translateY(16px);
   }
 }
 
@@ -2088,10 +1211,60 @@ onBeforeUnmount(() => {
   .landing-page *,
   .landing-page *::before,
   .landing-page *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+@media (max-width: 900px) {
+  .gather,
+  .scene,
+  .privacy {
+    grid-template-columns: 1fr;
+  }
+
+  .scene.flip .scene-copy {
+    order: 0;
+  }
+
+  .scatter {
+    max-width: 460px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .nav-links {
+    display: none;
+  }
+
+  .guarantees div {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 520px) {
+  .nav {
+    height: 58px;
+  }
+
+  .nav-actions {
+    gap: 12px;
+  }
+
+  .brand-word {
+    display: none;
+  }
+
+  .scatter {
+    height: 400px;
+  }
+
+  .frag-roll { left: 0; width: 176px; }
+  .frag-note { top: 26px; right: 0; width: 156px; }
+  .frag-streak { top: 186px; left: 8%; width: 214px; }
+  .frag-memory { bottom: 40px; z-index: 1; width: 188px; }
+  .frag-post { right: 0; width: 136px; }
 }
 </style>
