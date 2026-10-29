@@ -58,10 +58,16 @@ _As of 2026-10-14._
   - Keep AI (Life Setup) out of the brand promise.
 - Prerequisite: store listing access (T0046, KIM K21; owner: human) for A3/A4. A1 and A2 can proceed meanwhile.
 - Prerequisite: Cashfree dashboard access (owner: human) for A5.
+- Landing positioning, narrative and guardrails: `docs/landing-strategy.md` (consolidated 2026-10-29 from the June T0023 strategy notes, reconciled with the 2026-10-21 decision).
+- Proposed (June T0023 strategy; owner to accept or drop in A1):
+  - Replace the four feature-row placeholders (`preview:` in `app/pages/index.vue`) with real screenshots of the post-beta app.
+  - Add "Pricing" to the landing nav; add a live-price signal and "Compare plans" beside the final CTA.
+  - Add the tribe line under the hero and one Story-hub sentence naming the scattered tools visitors switch from.
+  - Add social proof only once real (user count, consented testimonial in the privacy section).
 
 ### Owners and contracts
 
-- **Landing:** `app/pages/index.vue` (hero copy at about line 80 still says "built for speed… under 20 seconds") and `app/layouts/landing.vue` (live-text brand name next to `Logo`). For brand placements, use `BrandLockup` (light surfaces; served from `public/brand/lockup-horizontal.svg`) or `Logo` plus `BrandWordmark` where the ink must change colour, for example in dark mode. Both come from T0043, and `pnpm brand:assets` regenerates their files.
+- **Landing:** `app/pages/index.vue` (the T0023 redesign on `agent/T0023` renders its own header and footer with `layout: false`; on `dev` the older page still says "built for speed… under 20 seconds") and `app/layouts/landing.vue` (live-text brand name next to `Logo`). For brand placements, use `BrandLockup` (light surfaces; served from `public/brand/lockup-horizontal.svg`) or `Logo` plus `BrandWordmark` where the ink must change colour, for example in dark mode. Both come from T0043, and `pnpm brand:assets` regenerates their files.
 - **Meta:** `app/app.vue` `useSeoMeta` `description`. T0043 owns `og:image`.
 - **Brand assets:** `design/brand/`.
   - New compositions (store screenshots frame) are added to `gen_kit.py` and rendered by `build_assets.py` (`pnpm brand:assets`), not hand-made, so they stay reproducible.
