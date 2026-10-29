@@ -299,13 +299,16 @@ onBeforeUnmount(() => {
         <div class="wrap">
           <p class="chapter reveal"><span>II</span>One home</p>
           <h2 class="title reveal d1">Your memories are everywhere.<br><span class="accent">Give them one home.</span></h2>
-          <p class="lede reveal d1">
-            Photos in one app, notes in another, milestones nowhere at all. All My Days keeps them together, in order, and private.
+          <p class="lede lede-home reveal d1">
+            <span>Photos in one app, notes in another, milestones nowhere at all.</span>
+            <span>All My Days keeps them as one coherent story.</span>
           </p>
 
           <div class="gather reveal d2">
             <div class="gather-side">
-              <p class="gather-label">Scattered across apps</p>
+              <p class="gather-label">
+                <UIcon name="i-solar-widget-4-line-duotone" class="gather-icon" aria-hidden="true" />Scattered across apps
+              </p>
               <div class="scatter" aria-hidden="true">
                 <!-- Photos: the most of everything, the least sorted; behind the rest, a little out of focus. -->
                 <div class="frag frag-roll">
@@ -341,8 +344,14 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <div class="gather-arrow" aria-hidden="true">
+              <UIcon name="i-solar-arrow-right-linear" />
+            </div>
+
             <div class="gather-side">
-              <p class="gather-label">Kept as one story</p>
+              <p class="gather-label">
+                <Logo class="gather-logo" />Kept as one story
+              </p>
               <ol class="story" aria-label="Example: the same moments on a story timeline">
                 <li v-for="phase in storyPhases" :key="phase.title" class="story-phase" :class="phase.toneClass">
                   <div class="phase-card">
@@ -810,6 +819,14 @@ onBeforeUnmount(() => {
   text-wrap: pretty;
 }
 
+.lede-home {
+  max-width: 70ch;
+}
+
+.lede-home span {
+  display: block;
+}
+
 .title-xl,
 .closing-title {
   font-size: clamp(38px, 5.6vw, 72px);
@@ -856,13 +873,16 @@ onBeforeUnmount(() => {
 /* II · One home: fragments on the left, the same life kept in order on the right. */
 .gather {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: start;
-  gap: clamp(32px, 6vw, 96px);
+  gap: clamp(20px, 3vw, 44px);
   margin-top: clamp(56px, 8vw, 96px);
 }
 
 .gather-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 22px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--lp-line);
@@ -875,6 +895,34 @@ onBeforeUnmount(() => {
 
 /* Scattered: every fragment speaks another app's language (its own face, colour, corners, date format) and
    none share an edge, a baseline or an angle. Only the photos and names tie each one to its card opposite. */
+.gather-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--lp-t1);
+}
+
+.gather-logo {
+  width: auto;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* The turn from scattered to kept: one accent mark between the halves, pointing down once they stack. */
+.gather-arrow {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  align-self: center;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--lp-accent-text) 35%, transparent);
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.1);
+  box-shadow: 0 0 40px rgba(59, 130, 246, 0.2);
+  color: var(--lp-accent-text);
+  font-size: 24px;
+}
+
 .scatter {
   position: relative;
   height: 470px;
@@ -1458,6 +1506,11 @@ onBeforeUnmount(() => {
   .gather,
   .scene {
     grid-template-columns: 1fr;
+  }
+
+  .gather-arrow {
+    justify-self: center;
+    transform: rotate(90deg);
   }
 
   .pledges {
