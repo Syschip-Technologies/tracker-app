@@ -23,7 +23,7 @@ watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immedia
 const TRIAL_DAYS = 7
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
 const siteDescription =
-  'Journal your days, save the moments that matter, and see them become a private timeline of your life.'
+  'Your memories, photos, journal and habits, kept together in one private place, with the moments that matter arranged into a timeline of your life.'
 
 useHead({
   title: 'All My Days — Your private life archive',
@@ -86,7 +86,8 @@ const moments = [
     id: 'start',
     numeral: 'III',
     chapter: 'Begin',
-    title: 'Start with a few memories.',
+    title: 'Start with',
+    accent: 'a few memories.',
     desc:
       'Speak or type a few moments, big or small, and watch them take their place on your timeline. Review everything before it is added. Your first chapters, in one sitting.',
     preview: 'First timeline, from a few spoken memories'
@@ -95,7 +96,8 @@ const moments = [
     id: 'today',
     numeral: 'IV',
     chapter: 'Keep',
-    title: 'Keep today.',
+    title: 'Keep',
+    accent: 'today.',
     desc:
       'A calm journal for the small things: a line, a photo, how the day felt. When a day deserves remembering, save it to your story.',
     preview: 'A journal day, saved to the story'
@@ -104,7 +106,8 @@ const moments = [
     id: 'rediscover',
     numeral: 'V',
     chapter: 'Rediscover',
-    title: 'Rediscover what mattered.',
+    title: 'Rediscover',
+    accent: 'what mattered.',
     desc:
       'On an ordinary day, a moment comes back: a year ago, six months ago, the day a chapter began. The longer you keep your days, the more they give back.',
     preview: 'A memory from a year ago, resurfaced'
@@ -345,9 +348,9 @@ onBeforeUnmount(() => {
       <section class="hero tone-a">
         <canvas ref="starsCanvas" class="stars" aria-hidden="true" />
         <div class="hero-copy">
-          <h1 class="hero-title reveal">Keep your days.<br>See your story.</h1>
+          <h1 class="hero-title reveal">Keep your days.<br><span class="accent">See your story.</span></h1>
           <p class="hero-sub reveal d1">
-            Journal your days, save the moments that matter, and see them become a private timeline of your life.
+            {{ siteDescription }}
           </p>
           <div class="hero-actions reveal d2">
             <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
@@ -364,7 +367,7 @@ onBeforeUnmount(() => {
       <section id="timeline" class="chapter-section tone-b">
         <div class="wrap">
           <p class="chapter reveal"><span>I</span>Your story</p>
-          <h2 class="title reveal d1">Your life, in chapters.</h2>
+          <h2 class="title reveal d1">Your life, <span class="accent">in chapters.</span></h2>
           <p class="lede reveal d1">
             Phases, milestones and ordinary days, arranged across the years with the photos that make them yours.
           </p>
@@ -377,7 +380,7 @@ onBeforeUnmount(() => {
       <section id="home" class="chapter-section tone-a">
         <div class="wrap">
           <p class="chapter reveal"><span>II</span>One home</p>
-          <h2 class="title reveal d1">Your memories are everywhere.<br>Give them one home.</h2>
+          <h2 class="title reveal d1">Your memories are everywhere.<br><span class="accent">Give them one home.</span></h2>
           <p class="lede reveal d1">
             Photos in one app, notes in another, milestones nowhere at all. All My Days keeps them together, in order, and private.
           </p>
@@ -454,7 +457,7 @@ onBeforeUnmount(() => {
           <article v-for="(moment, index) in moments" :id="moment.id" :key="moment.id" class="scene" :class="{ flip: index % 2 === 1 }">
             <div class="scene-copy reveal">
               <p class="chapter"><span>{{ moment.numeral }}</span>{{ moment.chapter }}</p>
-              <h2 class="title title-left">{{ moment.title }}</h2>
+              <h2 class="title title-left">{{ moment.title }} <span class="accent">{{ moment.accent }}</span></h2>
               <p class="lede lede-left">{{ moment.desc }}</p>
             </div>
             <div class="frame frame-scene reveal d1">
@@ -467,7 +470,7 @@ onBeforeUnmount(() => {
       <section id="privacy" class="chapter-section tone-a">
         <div class="wrap privacy">
           <div class="privacy-head reveal">
-            <h2 class="title title-left">Private by design.</h2>
+            <h2 class="title title-left">Private <span class="accent">by design.</span></h2>
             <p class="lede lede-left">A record of your life deserves the same care you would give a diary in a drawer.</p>
           </div>
           <dl class="guarantees reveal d1">
@@ -481,7 +484,7 @@ onBeforeUnmount(() => {
 
       <section id="faq" class="chapter-section tone-b">
         <div class="wrap faq">
-          <h2 class="title title-left reveal">Questions</h2>
+          <h2 class="title title-left reveal">Questions, <span class="accent">answered.</span></h2>
           <div class="faq-list reveal d1">
             <details v-for="item in faqs" :key="item.q">
               <summary>{{ item.q }}</summary>
@@ -492,7 +495,7 @@ onBeforeUnmount(() => {
       </section>
 
       <section class="closing tone-a">
-        <h2 class="closing-title reveal">Begin your timeline.</h2>
+        <h2 class="closing-title reveal">Begin your <span class="accent">timeline.</span></h2>
         <p class="fine reveal d1">{{ trialNote }}</p>
         <div class="closing-actions reveal d2">
           <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
@@ -521,7 +524,7 @@ onBeforeUnmount(() => {
 <style scoped>
 /* Invariants: dark only (page colorMode); two faces (Outfit display, Source Sans 3 text); the brand name is
    always Logo + BrandWordmark (outlined Varela Round), never live text; sections alternate tone-a / tone-b;
-   one accent (blue) for actions; content is readable before any script runs (reveal is progressive). */
+   one accent (blue) for actions, and its softer tone for the second phrase of titles; content is readable before any script runs (reveal is progressive). */
 :global(html) {
   scroll-behavior: smooth;
 }
@@ -544,6 +547,7 @@ onBeforeUnmount(() => {
   --lp-t3: #5d5b56;
   --lp-primary: #3b82f6;
   --lp-primary-b: #60a5fa;
+  --lp-accent-text: #7ea6f8;
   --lp-amber: #e6a23c;
   --lp-rose: #e05c7a;
   --lp-teal: #3dbfa8;
@@ -688,6 +692,10 @@ onBeforeUnmount(() => {
   color: var(--lp-t1);
 }
 
+.accent {
+  color: var(--lp-accent-text);
+}
+
 .fine {
   color: var(--lp-t2);
   font-size: 14px;
@@ -728,7 +736,7 @@ onBeforeUnmount(() => {
 }
 
 .hero-sub {
-  max-width: 34ch;
+  max-width: 40ch;
   margin: 28px auto 0;
   color: var(--lp-t2);
   font-size: clamp(18px, 1.6vw, 21px);
