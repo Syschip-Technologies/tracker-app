@@ -7,8 +7,7 @@ Created: 2026-10-14 12:40
 
 _As of 2026-10-29._
 - **A1 in progress** on `agent/T0023` (redesigned landing page, synced with `dev`): dark only, hero headline is the tagline. **Conversion strategy settled 2026-10-29** (owner + Astra; `docs/landing-strategy.md`): trial-led CTAs, three demo moments, compressed scattered-tools section, AI disclosed in the onboarding demo, demo account and capture pipeline, consent-free request counts. Next: agent prep pack for **Checkpoint 1** (copy, storyboard, fixture, photos). A2–A5 not started.
-- **Blocked on the owner:** land root `dev` (T0051 trial, launch playbook) to `origin/dev`, then w2 syncs; T0051 rewrites the old landing CTAs that this page replaces.
-- It applies the brand approved in [T0043](archive/T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
+- **Done 2026-10-29:** page restructured with the final copy and capture placeholders; no overflow at 360/390/768/1440. Seeder and photo sourcing in progress. **Owner:** create the two demo accounts; land root `dev` (T0051, playbook), then w2 syncs (the page uses a local 7-day constant until then).
 - **Brand inputs:** mark F4, Varela Round wordmark, tagline; assets in `design/brand/`.
 - **Timing:** stage 5 of T0045. Screenshots come from the current iOS TestFlight build (owner, 2026-10-29); recapture only screens the beta changes.
 - **Depends on:** store accounts (T0046; Play waits on D-U-N-S, K21); Cashfree dashboard access (human).
@@ -60,13 +59,15 @@ _As of 2026-10-29._
   - **Offer on the page:** the 7-day trial, no card (T0051). CTAs "Start your free trial"; trial line beside each CTA from `TRIAL_DURATION_DAYS`; the archive promise in the commitment section; prices only on `/pricing`.
   - **Structure:** hero → timeline proof → compressed scattered-tools section → start in minutes (Life Setup) → keep today → rediscover → commitment (privacy, trial, FAQ) → final CTA. Same order at 390px.
   - **Scattered-tools section:** compressed, after the first proof, visually distinctive with small visual chips per tool, a converging chip row on phones.
-  - **AI:** the Life Setup demonstration is allowed with plain disclosure that optional AI prepares a draft the user reviews; manual entry always available. This supersedes "AI only as an opt-in privacy guarantee".
+  - **AI (revised later on 2026-10-29):** the Life Setup demonstration is shown as "speak or type, review before adding" without naming AI on the page; the required disclosure is made at the step in the app and in the web policies. Astra advised disclosing it; owner decided against.
+  - **Days into the story:** copy may say "save the moments that matter / save it to your story" on the assumption that T0050 ships before go-live; if it slips, change that copy before launch.
+  - **Phones (pending until the apps are in the stores):** on phone widths the primary CTA becomes the platform's store badge, with web signup as a quieter "or continue on the web" link; minimal change (store URLs in one constant, platform picked after mount). Until then the hero says the apps are coming soon.
   - **Photos:** agents source licensed images (no identifiable people) with a provenance manifest; the owner supplies stock images only for gaps the agent lists.
-  - **Measurement:** consent-free aggregate counts from existing server requests (no browser beacon, no cookies); PostHog stays consent-gated. The migration and privacy-policy reconciliation need owner approval.
+  - **Measurement:** consent-free aggregate counts from existing server requests (no browser beacon, no cookies), chosen over a landing consent banner (reasoning in `docs/landing-strategy.md`); PostHog stays consent-gated. The migration and privacy-policy reconciliation need owner approval.
 - Settled (developer, 2026-10-29): two fictional demo accounts on preview, both on paid Pro through the development override (no trial chrome in captures): an empty one for recording Life Setup, an established archive. The seeder replays a fixture through normal APIs (dry-run by default, preview by default, manifest of created IDs). The internal TestFlight build uses preview, so capture needs no production step; a production App Review account (T0046) is a later, separately approved replay.
 - Dependency: T0050 (save a journal moment to My Story) is not required; the "Save to My Story" moment appears on the page only once it ships.
 - **Checkpoints (human):**
-  1. Copy deck, storyboard, fixture spec, photo shortlist (agent prepares) → owner approves.
+  1. Copy deck: approved by owner delegation on 2026-10-29 and implemented with placeholders (hero, sections, FAQ, description meta). Fixture and photos follow the agreed demo plan.
   2. Numbered native shot list on seeded preview accounts (agent prepares and rehearses) → owner captures in TestFlight.
   3. Finished page with 390/768/1440 evidence and claim checks → owner signs off. Measurement migration and privacy-policy line are approved separately.
 - Known in-app copy issue for a separate ticket: the first-run step "You review before anything is saved" (`app/pages/app/welcome.vue`) is broader than true; capture text is stored through the ingestion API before the commit.

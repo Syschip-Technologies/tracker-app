@@ -19,20 +19,18 @@ const routeNativeLaunch = () => {
 
 watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })
 
+// Matches TRIAL_DURATION_DAYS (T0051, lib/domain/billing.ts); import it once T0051 reaches this branch.
+const TRIAL_DAYS = 7
+const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
+const siteDescription =
+  'Journal your days, save the moments that matter, and see them become a private timeline of your life.'
+
 useHead({
   title: 'All My Days — Your private life archive',
   meta: [
-    {
-      name: 'description',
-      content:
-        'Log your mood, tick a habit, write one line, and let All My Days turn daily moments into a private visual archive.'
-    },
-    { property: 'og:title', content: 'All My Days — Your private life archive' },
-    {
-      property: 'og:description',
-      content:
-        'For people who believe their days are worth remembering.'
-    },
+    { name: 'description', content: siteDescription },
+    { property: 'og:title', content: 'All My Days — Keep your days. See your story.' },
+    { property: 'og:description', content: siteDescription },
     { property: 'og:type', content: 'website' }
   ]
 })
@@ -44,7 +42,6 @@ const pageEl = ref<HTMLElement | null>(null)
 const starsCanvas = ref<HTMLCanvasElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
-let connectorFrameId: number | null = null
 let starFrameId: number | null = null
 let lastStarFrameTime = 0
 let cleanupStarResize: (() => void) | null = null
@@ -68,103 +65,82 @@ const heroPreviewFrameStyle = {
 }
 
 const navLinks = [
-  { label: "Why it's different", to: '#story' },
   { label: 'Timeline', to: '#timeline' },
-  { label: 'Features', to: '#features' },
-  { label: 'Privacy', to: '#for' }
+  { label: 'How it starts', to: '#start' },
+  { label: 'Privacy', to: '#privacy' },
+  { label: 'Pricing', to: '/pricing' }
 ]
 
-const storyNodes = [
-  {
-    key: 'l1',
-    sideClass: 'spoke-l1',
-    label: 'Camera Roll',
-    note: "A zillion photos that'll take years to sort.",
-    iconName: 'i-lucide-camera',
-    bend: -150
-  },
-  {
-    key: 'l2',
-    sideClass: 'spoke-l2',
-    label: 'Habit Tracker',
-    note: 'Streaks, but not your achievements.',
-    iconName: 'i-lucide-circle-check-big',
-    bend: -92
-  },
-  {
-    key: 'l3',
-    sideClass: 'spoke-l3',
-    label: 'Journal App',
-    note: 'Entries written once and then forgotten.',
-    iconName: 'i-lucide-notebook-pen',
-    bend: -38
-  },
-  {
-    key: 'r1',
-    sideClass: 'spoke-r1',
-    label: 'Google Photos',
-    note: 'Highlights from your past, without the context.',
-    iconName: 'i-lucide-images',
-    bend: 42
-  },
-  {
-    key: 'r2',
-    sideClass: 'spoke-r2',
-    label: 'Social Media',
-    note: 'A performative version of your life for others. Not for you.',
-    iconName: 'i-lucide-share-2',
-    bend: 96
-  }
+// The places a life is scattered today; generic kinds only (no vendor names, no implied imports).
+const scatterTools = [
+  { key: 'camera', label: 'Camera roll', note: 'Thousands of photos, no story', iconName: 'i-lucide-camera', toneClass: 'tone-blue' },
+  { key: 'notes', label: 'Notes app', note: 'Written once, never found', iconName: 'i-lucide-notebook-pen', toneClass: 'tone-teal' },
+  { key: 'habits', label: 'Habit tracker', note: 'Streaks without the why', iconName: 'i-lucide-circle-check-big', toneClass: 'tone-amber' },
+  { key: 'memories', label: 'Photo memories', note: 'Moments without context', iconName: 'i-lucide-images', toneClass: 'tone-green' },
+  { key: 'social', label: 'Social feed', note: 'Your life, edited for others', iconName: 'i-lucide-share-2', toneClass: 'tone-rose' }
 ]
 
-const features = [
+// The three demo moments (docs/landing-strategy.md): start, keep today, rediscover.
+// `preview` labels the placeholder until the demo-account capture replaces it.
+const moments = [
   {
-    number: '04',
-    titleStart: 'Rediscover what',
-    titleEm: 'mattered.',
+    id: 'start',
+    titleStart: 'Start with a few',
+    titleEm: 'moments.',
     desc:
-      "Resurfaces journal entries, habit milestones, and memories exactly when they're worth seeing again. The longer your archive grows, the more this surprises you.",
-    tag: 'From Your Journey',
-    tagClass: 'tag-r',
-    preview: 'Resurfacing Card Preview',
-    reverse: true,
-    icon: 'journey'
-  },
-  {
-    number: '01',
-    titleStart: 'Capture today',
-    titleEm: 'quickly.',
-    desc:
-      'A command center for your life. Log anything in seconds — journal entry, habit completion, or a moment worth keeping. One calm screen, every morning.',
-    tag: 'Daily Dashboard',
+      'Speak or type a few memories, big or small, and watch them take their place on your timeline. Review and edit everything before it is added. Your first chapters, in one sitting.',
+    tag: 'Your first chapters',
     tagClass: 'tag-p',
-    preview: 'Dashboard Preview',
+    preview: 'Recording · first timeline (pending capture)',
     reverse: false,
     icon: 'dashboard'
   },
   {
-    number: '02',
-    titleStart: 'Write. Reflect.',
-    titleEm: 'Revisit.',
+    id: 'today',
+    titleStart: 'Keep',
+    titleEm: 'today.',
     desc:
-      "A journal that captures the shape of your days - moods, tags, photos, videos and, of course, a focused space to just write.",
+      'A calm daily journal for the small things: a line, a photo, how the day felt. When a day deserves remembering, save it to your story. Track a few habits alongside, if you like.',
     tag: 'Journal',
     tagClass: 'tag-g',
-    preview: 'Journal View Preview',
+    preview: 'Journal day (pending capture)',
     reverse: true,
     icon: 'journal'
   },
   {
-    number: '03',
-    titleStart: 'Build a better',
-    titleEm: 'you.',
+    id: 'rediscover',
+    titleStart: 'Rediscover what',
+    titleEm: 'mattered.',
     desc:
-      'Track what matters with context. Streaks and history — with the story behind the data. Habits become part of your narrative, not just numbers.',
-    tag: 'Habits & Patterns',
-    tagClass: 'tag-a',
-    preview: 'Habits View Preview',
+      'On an ordinary day, All My Days brings back a moment from a year ago, six months ago, or the day a chapter began. The longer you keep your days, the more it gives back.',
+    tag: 'From your journey',
+    tagClass: 'tag-r',
+    preview: 'Resurfaced memory (pending capture)',
     reverse: false,
-    icon: 'pulse'
+    icon: 'journey'
+  }
+]
+
+const faqs = [
+  {
+    q: `What happens after the ${TRIAL_DAYS}-day trial?`,
+    a: 'Choose Pro to keep adding to your story. If you don\'t, nothing is deleted: your archive stays yours to view, search and export.'
+  },
+  {
+    q: 'Do I need a card to start?',
+    a: `No. The trial is ${TRIAL_DAYS} days of Pro with no card and no automatic charge.`
+  },
+  {
+    q: 'Who can see my entries?',
+    a: 'Only you. Your journal, photos and timeline are private to your account. We don\'t sell your data, show ads or train models on it.'
+  },
+  {
+    q: 'Can I take my data with me?',
+    a: 'Yes. Export your whole archive, photos and videos included, whenever you like, or delete your account.'
+  },
+  {
+    q: 'Where can I use it?',
+    a: 'On the web, iPhone and Android, with one archive that stays in sync across them.'
   }
 ]
 
@@ -242,45 +218,6 @@ const setupRevealObserver = () => {
   )
 
   pageEl.value.querySelectorAll('.reveal').forEach((el) => revealObserver?.observe(el))
-}
-
-const scheduleConnectorUpdate = () => {
-  if (connectorFrameId !== null) cancelAnimationFrame(connectorFrameId)
-  connectorFrameId = requestAnimationFrame(() => {
-    connectorFrameId = null
-    updateConnectorLines()
-  })
-}
-
-const updateConnectorLines = () => {
-  if (!pageEl.value || window.innerWidth <= 860) return
-
-  const container = pageEl.value.querySelector<HTMLElement>('.story-inner')
-  const hub = pageEl.value.querySelector<HTMLElement>('#hub-element')
-  if (!container || !hub) return
-
-  const cRect = container.getBoundingClientRect()
-  const hRect = hub.getBoundingClientRect()
-  const hubX = hRect.left - cRect.left + hRect.width / 2
-  const hubY = hRect.top - cRect.top - 3
-
-  storyNodes.forEach(({ key, bend }) => {
-    const tile = pageEl.value?.querySelector<HTMLElement>(`#tile-${key}`)
-    const path = pageEl.value?.querySelector<SVGPathElement>(`#line-${key}`)
-    if (!tile || !path) return
-
-    const tRect = tile.getBoundingClientRect()
-    const sourceX = tRect.left - cRect.left + tRect.width / 2
-    const sourceY = tRect.bottom - cRect.top + 4
-    const distanceY = Math.max(110, hubY - sourceY)
-    const curveBend = bend ?? 0
-    const c1x = sourceX + curveBend * 0.22
-    const c1y = sourceY + distanceY * 0.32
-    const c2x = hubX + curveBend
-    const c2y = hubY - distanceY * 0.42
-
-    path.setAttribute('d', `M ${sourceX} ${sourceY} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${hubX} ${hubY}`)
-  })
 }
 
 const stopHeroStarAnimation = () => {
@@ -404,25 +341,20 @@ onMounted(async () => {
   routeNativeLaunch()
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
-  window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })
   cleanupStarResize = () => window.removeEventListener('resize', startHeroStarAnimation)
   window.addEventListener('resize', startHeroStarAnimation, { passive: true })
 
   setupRevealObserver()
 
   await nextTick()
-  scheduleConnectorUpdate()
   startHeroStarAnimation()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
-  window.removeEventListener('resize', scheduleConnectorUpdate)
   revealObserver?.disconnect()
   cleanupStarResize?.()
   stopHeroStarAnimation()
-
-  if (connectorFrameId !== null) cancelAnimationFrame(connectorFrameId)
 })
 </script>
 
@@ -441,7 +373,7 @@ onBeforeUnmount(() => {
       <div class="nav-right">
         <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
         <NuxtLink to="/login?tab=signup" class="btn btn-p">
-          <span>Start Free</span>
+          <span>Start free trial</span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>
@@ -460,32 +392,19 @@ onBeforeUnmount(() => {
               <em>See your story.</em>
             </h1>
             <p class="hero-body reveal d1">
-              All My Days captures moments of your life — your memories, photos, habits,
-              achievements — and weaves them into a beautiful visual timeline.
+              Journal your days, save the moments that matter, and see them become
+              a private timeline of your life.
             </p>
             <div class="platform-block reveal d2">
               <NuxtLink to="/login?tab=signup" class="cta-primary">
-                <span>Start Free</span>
+                <span>Start your free trial</span>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                   <path d="M5 12h14M12 5l7 7-7 7" />
                 </svg>
               </NuxtLink>
-              <div class="platform-or">or download the app</div>
-              <div class="app-btns">
-                <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
-                  <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-                  </svg>
-                  iOS
-                </a>
-                <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
-                  <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M3.18 23.76c.33.18.7.2 1.06.04l12.26-6.89-2.54-2.54-10.78 9.39zM.32 1.5C.12 1.85 0 2.28 0 2.78v18.44c0 .5.12.92.33 1.27L12.18 11 .32 1.5zM20.49 10.28l-2.76-1.55-2.84 2.83 2.84 2.83 2.78-1.56c.79-.45.79-1.55-.02-2.55zM4.24.21L16.5 7.1l-2.54 2.54L4.24.21z" />
-                  </svg>
-                  Android
-                </a>
-              </div>
-              <span class="coming-soon-note">macOS & Windows apps coming soon</span>
+              <p class="trial-note">{{ trialNote }}</p>
+              <!-- Native app routing on phones is pending until the store listings are live (T0044). -->
+              <span class="coming-soon-note">iPhone and Android apps coming soon</span>
             </div>
           </div>
 
@@ -502,52 +421,13 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section id="story" class="story-section">
-        <div class="story-inner">
-          <div class="section-split section-split-reverse story-section-header">
-            <h2 class="section-h reveal">
-              You're living a remarkable story,<br><em>it just needs a home.</em>
-            </h2>
-            <p class="section-sub reveal d1">
-              All My Days brings the scattered pieces together without turning your life into another feed.
-            </p>
-          </div>
-          <svg class="spoke-connectors" aria-hidden="true">
-            <path v-for="node in storyNodes" :id="`line-${node.key}`" :key="node.key" />
-          </svg>
-
-          <div class="hub-spoke-container">
-            <div
-              v-for="node in storyNodes"
-              :id="`tile-${node.key}`"
-              :key="node.key"
-              class="capture-node"
-              :class="node.sideClass"
-            >
-              <div class="node-icon-wrap" aria-hidden="true">
-                <UIcon :name="node.iconName" class="node-icon" />
-              </div>
-              <div class="node-content">
-                <div class="capture-label">{{ node.label }}</div>
-                <div class="capture-note">{{ node.note }}</div>
-              </div>
-            </div>
-
-            <div id="hub-element" class="story-hub">
-              <img class="story-hub-logo" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
-              <strong>All My Days</strong>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <section id="timeline" class="timeline-section">
         <div class="tl-inner">
           <div class="section-split tl-top">
-            <h2 class="section-h reveal">Your <em> Life Timeline.</em></h2>
+            <h2 class="section-h reveal">Your life, <em>in chapters.</em></h2>
             <p class="section-sub reveal d2">
-              Zoom out from the daily noise. Your memories, phases, milestones and turning points
-              — arranged across years.
+              Phases, milestones and everyday moments, arranged across the years with the photos
+              that make them yours.
             </p>
           </div>
           <div class="ph-block ph-wide reveal d2">
@@ -560,7 +440,46 @@ onBeforeUnmount(() => {
               <line x1="12" y1="12" x2="5" y2="12" />
               <line x1="12" y1="19" x2="19" y2="19" />
             </svg>
-            <span class="ph-block-label">Timeline · "My Story" View</span>
+            <span class="ph-block-label">Timeline clip · example account (pending capture)</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="story" class="story-section">
+        <div class="story-inner">
+          <div class="section-split section-split-reverse story-section-header">
+            <h2 class="section-h reveal">
+              Your memories are everywhere.<br><em>Now they have a home.</em>
+            </h2>
+            <p class="section-sub reveal d1">
+              Photos in one app, thoughts in another, milestones nowhere at all. All My Days keeps
+              your story together, privately, without turning it into another feed.
+            </p>
+          </div>
+
+          <div class="scatter reveal d2">
+            <ul class="scatter-tools" aria-label="Where memories are scattered today">
+              <li v-for="tool in scatterTools" :key="tool.key" class="scatter-chip" :class="tool.toneClass">
+                <span class="scatter-chip-icon" aria-hidden="true">
+                  <UIcon :name="tool.iconName" />
+                </span>
+                <span class="scatter-chip-text">
+                  <span class="scatter-chip-label">{{ tool.label }}</span>
+                  <span class="scatter-chip-note">{{ tool.note }}</span>
+                </span>
+              </li>
+            </ul>
+            <svg class="scatter-lines" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M100 0 C 100 70, 500 50, 500 120" />
+              <path d="M300 0 C 300 70, 500 55, 500 120" />
+              <path d="M500 0 L 500 120" />
+              <path d="M700 0 C 700 70, 500 55, 500 120" />
+              <path d="M900 0 C 900 70, 500 50, 500 120" />
+            </svg>
+            <div class="story-hub">
+              <img class="story-hub-logo" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
+              <strong>All My Days</strong>
+            </div>
           </div>
         </div>
       </section>
@@ -569,48 +488,46 @@ onBeforeUnmount(() => {
         <div class="features-inner">
           <div class="section-split section-split-reverse features-header">
             <h2 class="section-h reveal">
-              Everything you need.<br><em>Nothing you don't.</em>
+              Begin with a few memories.<br><em>Keep what follows.</em>
             </h2>
-            <p class="section-sub reveal d2">A calm, intentional tool - not another productivity system.</p>
+            <p class="section-sub reveal d2">No blank page, no streak to keep up. Just your story, growing with you.</p>
           </div>
 
           <div class="feature-rows">
             <div
-              v-for="feature in features"
-              :key="feature.number"
+              v-for="moment in moments"
+              :id="moment.id"
+              :key="moment.id"
               class="feature-row reveal"
-              :class="{ reverse: feature.reverse }"
+              :class="{ reverse: moment.reverse }"
             >
               <div class="feature-copy">
                 <div class="feature-title-row">
-                  <div class="feature-title">
-                    {{ feature.titleStart }} <em>{{ feature.titleEm }}</em>
-                  </div>
-                  <span class="feature-tag" :class="feature.tagClass">{{ feature.tag }}</span>
+                  <h3 class="feature-title">
+                    {{ moment.titleStart }} <em>{{ moment.titleEm }}</em>
+                  </h3>
+                  <span class="feature-tag" :class="moment.tagClass">{{ moment.tag }}</span>
                 </div>
-                <div class="feature-desc">{{ feature.desc }}</div>
+                <p class="feature-desc">{{ moment.desc }}</p>
               </div>
               <div class="feature-ph">
                 <div class="feature-ph-inner">
-                  <svg v-if="feature.icon === 'dashboard'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                  <svg v-if="moment.icon === 'dashboard'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
                     <rect x="3" y="3" width="18" height="18" rx="3" />
                     <line x1="3" y1="9" x2="21" y2="9" />
                     <line x1="9" y1="21" x2="9" y2="9" />
                   </svg>
-                  <svg v-else-if="feature.icon === 'journal'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                  <svg v-else-if="moment.icon === 'journal'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                     <path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                   </svg>
-                  <svg v-else-if="feature.icon === 'journey'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                  <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
                     <path d="M4 6.5C6.8 4.1 9.7 4 12 6.1s5.2 2 8-.4" />
                     <path d="M4 12c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
                     <path d="M4 17.5c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
                     <circle cx="12" cy="12" r="2.2" />
                   </svg>
-                  <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-                  </svg>
-                  <span class="feature-ph-label">{{ feature.preview }}</span>
+                  <span class="feature-ph-label">{{ moment.preview }}</span>
                 </div>
               </div>
             </div>
@@ -618,7 +535,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section id="for" class="for-section">
+      <section id="privacy" class="for-section">
         <div class="for-inner">
           <div class="trust-panel reveal d2">
             <div class="trust-anchor">
@@ -647,21 +564,33 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
+      <section id="faq" class="faq-section">
+        <div class="faq-inner">
+          <h2 class="section-h reveal">Questions, <em>answered.</em></h2>
+          <div class="faq-list reveal d1">
+            <details v-for="item in faqs" :key="item.q" class="faq-item">
+              <summary>{{ item.q }}</summary>
+              <p>{{ item.a }}</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <section class="final-cta">
         <div class="final-cta-inner">
           <h2 class="reveal"><em>Begin your timeline.</em></h2>
           <p class="sub reveal d1 pt-6">
-            Free to start. Upgrade to Pro anytime.
+            {{ trialNote }}
           </p>
           <div class="final-btns reveal d2">
             <NuxtLink to="/login?tab=signup" class="cta-primary final-primary">
-              <span>Start Free</span>
+              <span>Start your free trial</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                 <path d="M5 12h14M12 5l7 7-7 7" />
               </svg>
             </NuxtLink>
             <NuxtLink to="/pricing" class="compare-link">
-              <span>Compare plans</span>
+              <span>See pricing</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                 <path d="M9 18l6-6-6-6" />
               </svg>
@@ -678,7 +607,7 @@ onBeforeUnmount(() => {
           All My Days
         </div>
         <nav class="footer-nav" aria-label="Footer">
-          <NuxtLink to="#features">Features</NuxtLink>
+          <NuxtLink to="#start">How it starts</NuxtLink>
           <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
           <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
         </nav>
@@ -998,62 +927,10 @@ onBeforeUnmount(() => {
   transform: translateY(-1px);
 }
 
-.platform-or {
-  display: flex;
-  max-width: 300px;
-  align-items: center;
-  gap: 12px;
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.platform-or::before,
-.platform-or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--lp-b);
-}
-
-.app-btns,
 .final-btns {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.store-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 15px;
-  border: 1px solid var(--lp-bm);
-  border-radius: 10px;
-  background: var(--lp-card);
-  color: var(--lp-t1);
-  font-family: var(--lp-sans);
-  font-size: 13px;
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.store-btn:hover,
-.store-btn:focus-visible {
-  border-color: var(--lp-bh);
-  background: var(--lp-card2);
-}
-
-.store-btn[aria-disabled='true'] {
-  cursor: default;
-}
-
-.store-icon {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  opacity: 0.65;
 }
 
 .coming-soon-note,
@@ -1251,34 +1128,115 @@ onBeforeUnmount(() => {
   font-size: clamp(26px, 3.1vw, 42px);
 }
 
-.hub-spoke-container {
+.scatter {
   position: relative;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scatter-tools {
+  display: grid;
   width: 100%;
-  height: 520px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A loose, hand-placed rhythm so the chips read as scattered pieces, not a feature grid. */
+.scatter-chip:nth-child(odd) {
+  transform: translateY(14px);
+}
+
+.scatter-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--lp-rl);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015)),
+    #15161b;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+.scatter-chip-icon {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--ng);
+  color: var(--nc);
+  font-size: 16px;
+}
+
+.scatter-chip-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scatter-chip-label {
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.scatter-chip-note {
+  color: rgba(240, 238, 233, 0.55);
+  font-family: var(--lp-body);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.tone-blue { --nc: var(--lp-primary); --ng: rgba(59, 130, 246, 0.13); }
+.tone-teal { --nc: var(--lp-teal); --ng: rgba(61, 191, 168, 0.13); }
+.tone-amber { --nc: var(--lp-amber); --ng: rgba(230, 162, 60, 0.13); }
+.tone-green { --nc: var(--lp-green); --ng: rgba(82, 201, 122, 0.13); }
+.tone-rose { --nc: var(--lp-rose); --ng: rgba(224, 92, 122, 0.13); }
+
+.scatter-lines {
+  width: 100%;
+  height: 120px;
+  margin-top: 18px;
+}
+
+.scatter-lines path {
+  fill: none;
+  stroke: rgba(240, 238, 233, 0.18);
+  stroke-dasharray: 6 9;
+  stroke-linecap: round;
+  stroke-width: 1.3px;
+  vector-effect: non-scaling-stroke;
 }
 
 .story-hub {
-  position: absolute;
-  top: auto;
-  bottom: 0;
-  left: 50%;
-  z-index: 4;
+  position: relative;
   display: flex;
-  width: min(260px, 82vw);
-  min-height: 132px;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 12px 18px;
+  gap: 12px;
+  margin-top: 6px;
   color: var(--lp-t1);
   font-family: var(--lp-body);
   font-size: 18px;
   font-weight: 700;
-  gap: 12px;
   letter-spacing: -0.015em;
   text-align: center;
-  transform: translateX(-50%);
 }
 
 .story-hub::before {
@@ -1314,145 +1272,10 @@ onBeforeUnmount(() => {
   text-shadow: 0 0 22px rgba(59, 130, 246, 0.18);
 }
 
-.capture-node {
-  position: absolute;
-  z-index: 4;
-  display: grid;
-  width: 222px;
-  aspect-ratio: 1;
-  min-height: 0;
-  grid-template-columns: 32px minmax(0, 1fr);
-  align-content: center;
-  align-items: start;
-  column-gap: 10px;
-  overflow: hidden;
-  padding: 36px 26px;
-  border: 1px solid rgba(255, 255, 255, 0.095);
-  border-radius: 999px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018)),
-    #15161b;
-  box-shadow:
-    0 20px 48px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  cursor: default;
-  opacity: 1;
-}
-
-.spoke-l1 {
-  top: 27%;
-  left: 2%;
-  width: 222px;
-  --mobile-order: 1;
-  --nc: var(--lp-primary);
-  --ng: rgba(59, 130, 246, 0.13);
-}
-
-.spoke-l2 {
-  top: 0;
-  left: 19%;
-  width: 248px;
-  --mobile-order: 2;
-  --nc: var(--lp-amber);
-  --ng: rgba(230, 162, 60, 0.13);
-}
-
-.spoke-l3 {
-  top: 34%;
-  left: 38%;
-  width: 214px;
-  --mobile-order: 3;
-  --nc: var(--lp-teal);
-  --ng: rgba(61, 191, 168, 0.13);
-}
-
-.spoke-r1 {
-  top: 7%;
-  left: 56%;
-  width: 232px;
-  --mobile-order: 5;
-  --nc: var(--lp-green);
-  --ng: rgba(82, 201, 122, 0.13);
-}
-
-.spoke-r2 {
-  top: 28%;
-  right: 1%;
-  width: 264px;
-  --mobile-order: 6;
-  --nc: var(--lp-rose);
-  --ng: rgba(224, 92, 122, 0.13);
-}
-
-.node-icon-wrap {
-  display: flex;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
-}
-
-.node-icon {
-  width: 16px;
-  height: 16px;
-  color: rgba(240, 238, 233, 0.62);
-}
-
-.node-content {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.capture-label {
-  min-width: 0;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 32px;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.capture-note {
-  color: rgba(240, 238, 233, 0.55);
-  font-family: var(--lp-body);
-  font-size: 13.5px;
-  font-weight: 400;
-  line-height: 1.4;
-  text-align: left;
-  white-space: normal;
-}
-
-.spoke-connectors {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.spoke-connectors path {
-  fill: none;
-  stroke: rgba(240, 238, 233, 0.18);
-  stroke-dasharray: 6 9;
-  stroke-linecap: round;
-  stroke-width: 1.3px;
-}
-
 .timeline-section,
 .features-section,
-.for-section {
+.for-section,
+.faq-section {
   position: relative;
   overflow: hidden;
   border-top: 1px solid var(--lp-b);
@@ -1466,6 +1289,7 @@ onBeforeUnmount(() => {
 .tl-inner,
 .features-inner,
 .for-inner,
+.faq-inner,
 .footer-inner {
   max-width: var(--lp-max);
   margin: 0 auto;
@@ -1624,6 +1448,68 @@ onBeforeUnmount(() => {
 .for-section {
   padding: 100px 36px;
   background: var(--lp-bg);
+}
+
+.faq-section {
+  padding: 100px 36px;
+  background: var(--lp-card);
+}
+
+.faq-inner .section-h {
+  margin-bottom: 32px;
+}
+
+.faq-list {
+  border-top: 1px solid var(--lp-b);
+}
+
+.faq-item {
+  border-bottom: 1px solid var(--lp-b);
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: clamp(16px, 1.4vw, 18px);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: '+';
+  flex-shrink: 0;
+  color: var(--lp-t3);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.faq-item[open] summary::after {
+  content: '−';
+}
+
+.faq-item p {
+  max-width: 680px;
+  padding-bottom: 20px;
+  color: var(--lp-t2);
+  font-family: var(--lp-body);
+  font-size: 15.5px;
+  line-height: 1.7;
+}
+
+.trial-note {
+  color: var(--lp-t2);
+  font-family: var(--lp-sans);
+  font-size: 13px;
 }
 
 .trust-panel {
@@ -2006,56 +1892,38 @@ onBeforeUnmount(() => {
     padding: 80px 24px;
   }
 
-  .story-inner {
-    min-height: unset;
-  }
-
-  .hub-spoke-container {
+  .scatter-tools {
     display: flex;
-    height: auto;
-    flex-direction: column;
-    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
   }
 
-  .story-hub {
-    position: static;
-    order: 7;
-    width: 100%;
-    max-width: 360px;
-    min-height: 96px;
-    margin: 0 auto;
-    padding: 18px 22px;
+  .scatter-chip,
+  .scatter-chip:nth-child(odd) {
+    padding: 8px 12px 8px 8px;
+    border-radius: 999px;
     transform: none;
   }
 
-  .capture-node {
-    position: static;
-    display: flex;
-    width: 100%;
-    max-width: 360px;
-    aspect-ratio: auto;
-    margin: 0 auto;
-    padding: 18px;
-    border-radius: var(--lp-rl);
-    order: var(--mobile-order);
-    transform: none !important;
+  .scatter-chip-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    font-size: 14px;
   }
 
-  .node-content {
-    gap: 4px;
+  .scatter-chip-label {
+    font-size: 14px;
   }
 
-  .capture-label {
-    font-size: 15px;
-  }
-
-  .capture-note {
-    font-size: 12.5px;
-    white-space: normal;
-  }
-
-  .spoke-connectors {
+  .scatter-chip-note {
     display: none;
+  }
+
+  .scatter-lines {
+    height: 56px;
+    margin-top: 12px;
   }
 
   .feature-row {
@@ -2147,7 +2015,7 @@ onBeforeUnmount(() => {
   }
 
   .nav-signin {
-    display: none;
+    font-size: 12.5px;
   }
 
   .btn {
@@ -2159,6 +2027,7 @@ onBeforeUnmount(() => {
   .timeline-section,
   .features-section,
   .for-section,
+  .faq-section,
   .final-cta,
   .footer {
     padding-right: 20px;
@@ -2166,7 +2035,6 @@ onBeforeUnmount(() => {
   }
 
   .hero {
-    min-height: 100svh;
     padding-top: 94px;
     padding-bottom: 56px;
   }
@@ -2185,18 +2053,9 @@ onBeforeUnmount(() => {
     justify-self: start;
   }
 
-  .app-btns,
   .final-btns {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .store-btn {
-    justify-content: center;
-  }
-
-  .platform-or {
-    max-width: 340px;
   }
 
   .ph-wide {
