@@ -95,7 +95,7 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 
 ## Nuxt
 
-- When changing page data, SSR render paths, routing, shared state, or plugins, follow these Nuxt rules. Only consult `LLM/nuxt-best-practices.md` if the right pattern is unclear.
+- When changing page data, SSR render paths, routing, shared state, or plugins, follow these Nuxt rules. Only if the right pattern is unclear, check the Nuxt 4 docs via the Nuxt MCP (best practices: hydration, performance, plugins; getting started: data fetching, state management).
 - Initial route/page data: use `useFetch` / `useAsyncData`. Use `$fetch` for user-triggered actions, mutations, and client-only refreshes.
 - Internal navigation: use `NuxtLink` or Nuxt UI `to="..."` props. Use `navigateTo()` only for imperative navigation, redirects, or middleware.
 - Hydration safety: do not put `window`, `document`, `localStorage`, `navigator`, random values, current-time values, or layout measurement directly in SSR render paths.
