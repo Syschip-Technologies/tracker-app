@@ -12,6 +12,7 @@ _As of 2026-10-21._
 - **Production Supabase (`offline-review-4`, us-east-2, Postgres 17), 2026-10-17:** auth settings, Google and Apple, security notices, keep-alive and `auth_backup` role done. No CAPTCHA or leaked-password check (K26).
 - **Bring-up step 4 (2026-10-21):** production D1, R2 and KV (enam); non-billing switches on; D1 export/deletion gates stay 0 until after the release deploy; 13 secrets, Sentry, callbacks and build commands done.
 - **Remaining:** billing (T0034: RevenueCat/Cashfree production, their secrets and switches); release; then D1 gates, email hook on, rate limit, backups and the auth backup data check, the move (`--auth` first).
+- **Move faststart (owner, 2026-10-28):** the move writes tail-index videos faststart, proven by ffmpeg (needs ffmpeg/ffprobe; `--keep-video-layout` skips). Apply 0060 to preview and production first.
 - **Decided (owner, 2026-10-22):** only the owner's preview account moves, and preview stays as its backup; the move drops retired custom reminders (`--drop-custom-reminders`). Billing tests use a separate account. The owner buys production Pro with a real payment after the move, as the live payment test (T0034).
 
 ## Decisions (owner)

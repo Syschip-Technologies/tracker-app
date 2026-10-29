@@ -29,7 +29,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | Doc | Read when |
 | --- | --- |
 | [account-data-ownership.md](account-data-ownership.md) | Adding a user-scoped table or storage producer (update the test-enforced `account-data-ownership.json` beside it) |
-| [account-export-v8.md](account-export-v8.md) (with its base [v5](account-export-v5.md), [v6](account-export-v6.md), [v7](account-export-v7.md)) | Changing the user export archive format |
+| [account-export-v9.md](account-export-v9.md) (with its base [v5](account-export-v5.md), [v6](account-export-v6.md), [v7](account-export-v7.md), [v8](account-export-v8.md)) | Changing the user export archive format |
 | [lean-analytics.md](lean-analytics.md) | Adding or changing analytics events, or building reports |
 | [billing-storage-policy.md](billing-storage-policy.md) | Changing plan storage or quota limits |
 | [cloudflare-resource-strategy.md](cloudflare-resource-strategy.md) | Changing crons, CPU limits, bindings, batch sizes or media limits |

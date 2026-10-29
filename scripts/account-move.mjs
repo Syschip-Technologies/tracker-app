@@ -10,6 +10,10 @@
 //     (TARGET_SUPABASE_SERVICE_ROLE_KEY in the environment; the project is wrangler.jsonc's SUPABASE_URL)
 // Without --apply it only plans. --drop-custom-reminders is required when the account has retired custom
 // reminders, which 0049 refuses to insert.
+// Video originals whose index (moov) follows the media are written faststart (T0046, owner 2026-10-28): the copy is
+// proven by ffmpeg/ffprobe to carry the same packets, streams and metadata, its row gets
+// original_normalization='mp4-faststart', and the manifest lists it. Unsupported layouts (e.g. C2PA-signed files)
+// copy unchanged. Needs ffmpeg and ffprobe; --keep-video-layout copies every video unchanged instead.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readConfig } from './lib/release.mjs';
+import { faststartBuffer, ffmpegAvailable, verifyFaststart } from './lib/mp4Faststart.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const [userId, ...flags] = process.argv.slice(2);
@@ -154,6 +159,14 @@ const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile
 if (manifest?.completedAt && !flag('--verify')) fail(`this move completed at ${manifest.completedAt}; it never runs again over newer target edits (use --verify to recheck)`);
 if (manifest && manifest.sourceDigest !== sourceDigest) fail('the source account changed since this move started; quiesce owner writes and investigate before resuming');
 
+const normalizeVideos = !flag('--keep-video-layout');
+const faststartCandidate = media => normalizeVideos && media.media_kind === 'video' && media.original_normalization == null
+  && ['video/mp4', 'video/quicktime'].includes(media.original_content_type);
+if (rows.media.some(faststartCandidate)) {
+  if (!ffmpegAvailable()) fail('video faststart needs ffmpeg and ffprobe; install them or pass --keep-video-layout');
+  if (!schema.media.columns.includes('original_normalization')) fail('apply 0060_media_original_normalization to preview and the target first');
+}
+
 const targetCount = table => sql(target, `SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ${u}`)[0].n;
 const contentStarted = ['habits', 'days', 'media', 'story_phases', 'story_events'].some(table => targetCount(table) > 0);
 if (contentStarted && !manifest) fail('the target account already has content that this move did not write');
@@ -172,6 +185,10 @@ const insertMissing = (table, row, overrides = {}) => {
   queue(`INSERT INTO ${table} (${schema[table].columns.join(', ')}) SELECT ${schema[table].columns.map(column => literal(values[column] ?? null)).join(', ')}
     WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE ${keyMatch(table, row)});`);
 };
+
+// A video written faststart differs from its source row only in original_normalization (listed in the manifest).
+const normalizedMedia = () => new Set(existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')).normalizedMedia ?? [] : []);
+const expectedOverrides = (table, row) => (table === 'media' && normalizedMedia().has(row.id) ? { original_normalization: 'mp4-faststart' } : {});
 
 if (apply && !flag('--verify')) {
   mkdirSync(workDir, { recursive: true });
@@ -207,29 +224,36 @@ if (apply && !flag('--verify')) {
   // Objects before the rows that expose them; an existing object must already match.
   const contentType = (media, role) => ({ original: media.original_content_type, preview: media.thumb_content_type, display: media.display_content_type })[role];
   const scratch = mkdtempSync(join(tmpdir(), 'amd-account-move-'));
+  const normalized = new Set(manifest?.normalizedMedia ?? []);
   try {
     for (const object of rows.media_storage_objects) {
-      const bytes = wrangler(['r2', 'object', 'get', `${source.bucket}/${object.pathname}`, '--remote', '--pipe', '--config', source.configFile]);
+      const media = rows.media.find(row => row.id === object.media_id);
+      const sourceBytes = wrangler(['r2', 'object', 'get', `${source.bucket}/${object.pathname}`, '--remote', '--pipe', '--config', source.configFile]);
+      if (object.byte_size !== null && sourceBytes.length !== object.byte_size) fail(`source object for ${object.id} has ${sourceBytes.length} bytes, ledger says ${object.byte_size}`);
+      // Deterministic, so a resumed move expects the same faststart bytes it wrote before.
+      const faststart = object.role === 'original' && faststartCandidate(media) ? await faststartBuffer(sourceBytes) : null;
+      const bytes = faststart && verifyFaststart(sourceBytes, faststart) ? faststart : sourceBytes;
+      if (bytes === faststart) normalized.add(media.id);
       const hash = createHash('sha256').update(bytes).digest('hex');
-      if (object.byte_size !== null && bytes.length !== object.byte_size) fail(`source object for ${object.id} has ${bytes.length} bytes, ledger says ${object.byte_size}`);
       const readTarget = () => { try { return wrangler(['r2', 'object', 'get', `${target.bucket}/${object.pathname}`, ...where(target), '--pipe', '--config', target.configFile]); } catch { return null; } };
       let existing = readTarget();
       if (!existing) {
         const file = join(scratch, 'object');
         writeFileSync(file, bytes);
-        const media = rows.media.find(row => row.id === object.media_id);
         wrangler(['r2', 'object', 'put', `${target.bucket}/${object.pathname}`, ...where(target), '--file', file, '--content-type', contentType(media, object.role), '--config', target.configFile]);
         existing = readTarget();
       }
       if (!existing || createHash('sha256').update(existing).digest('hex') !== hash) fail(`target object for storage row ${object.id} does not match the source`);
     }
   } finally { rmSync(scratch, { recursive: true, force: true }); }
-  console.log(`Copied and verified ${rows.media_storage_objects.length} objects.`);
+  const record = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  writeFileSync(manifestFile, `${JSON.stringify({ ...record, normalizedMedia: [...normalized].sort() }, null, 2)}\n`);
+  console.log(`Copied and verified ${rows.media_storage_objects.length} objects (${normalized.size} videos written faststart).`);
 
   // Media before its ledger rows, so no stored row is ever unattached and eligible for cleanup.
   for (const table of ['media', 'media_storage_objects', 'day_media', 'story_event_media', 'story_phase_media',
     'home_resurfacing_suppressions', 'home_resurfacing_history', 'home_resurfacing_seen']) {
-    for (const row of rows[table]) insertMissing(table, row);
+    for (const row of rows[table]) insertMissing(table, row, expectedOverrides(table, row));
     flush();
   }
 }
@@ -239,7 +263,8 @@ const mismatches = [];
 for (const table of contentTables) {
   const expected = new Map(rows[table].map(row => [JSON.stringify(schema[table].key.map(column => row[column])), row]));
   const actual = sql(target, `SELECT * FROM ${table} WHERE user_id = ${u}`);
-  for (const [key, row] of expected) {
+  for (const [key, sourceRow] of expected) {
+    const row = { ...sourceRow, ...expectedOverrides(table, sourceRow) };
     const found = actual.find(candidate => JSON.stringify(schema[table].key.map(column => candidate[column])) === key);
     if (!found) mismatches.push(`${table}: missing row`);
     else if (schema[table].columns.some(column => found[column] !== row[column])) mismatches.push(`${table}: row differs (${schema[table].columns.filter(column => found[column] !== row[column]).join(', ')})`);
@@ -253,4 +278,4 @@ if (apply && !flag('--verify')) {
   const record = JSON.parse(readFileSync(manifestFile, 'utf8'));
   writeFileSync(manifestFile, `${JSON.stringify({ ...record, completedAt: new Date().toISOString() }, null, 2)}\n`);
 }
-console.log('Verified: every copied row matches the source and every object hash matches. Hand over only after a sign-in and a read of journal, habits, story and photos.');
+console.log('Verified: every copied row matches the source (faststart videos carry original_normalization) and every object hash matches. Hand over only after a sign-in and a read of journal, habits, story and photos.');

@@ -9,8 +9,8 @@ _As of 2026-10-28._
 - **Scope:** stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds pass the packaged checklist and the stores are ready for the external beta (includes T0036/T0043 A12 device checks).
 - **Needs first:** D-U-N-S (K20/K21: Apple organisation membership, Play account), T0034 sandbox policy and products, T0035 production release. Signed builds must include Capacitor ≥8.4.3.
 - **TestFlight on preview:** Apple sign-in, saves, photo upload and sign-out revocation work; Capacitor 8.4.3, image swipe and the Apple credential save pass (2026-10-28). Deletion → Apple revocation still needs a disposable Apple account.
-- **BLOCKED: iOS push on TestFlight (Human, Firebase console).** FCM rejects every iPhone send (`THIRD_PARTY_AUTH_ERROR`). Debug (sandbox) builds received pushes from 2026-10-16; TestFlight uses production APNs. Firebase holds separate Development and Production APNs key slots: put the Sandbox & Production key in the Production slot of Apple app `co.allmydays.app`, then resend. Rejections log `[reminders] device_send_failed`.
-- **Media pass (2026-10-28, Astra consulted):** swipes move between videos, larger mobile video controls, Vidstack buffering state, thumb-first images, PNG viewing copies; needs an iPhone check. Preview's Supabase still signs with the legacy HS256 secret (~2 s per authenticated call); migrating to ES256 needs owner approval.
+- **iOS push fixed (2026-10-28):** Firebase's Production APNs key slot was empty; after the owner filled it, a test send to the TestFlight iPhone was accepted. Rejections log `[reminders] device_send_failed`.
+- **Media (2026-10-28, advisors consulted):** viewer reworked (swipes, centred play/pause, iOS fullscreen rotation, recent videos kept loaded); needs an iPhone check. Faststart (Astra-reviewed): uploads rearrange tail-index MP4/MOV losslessly (export v9 `container-normalized`, migration 0060); the account move does the same for 5 of preview's 7 tail-index videos (2 refused: C2PA, unknown box).
 - **Remaining:** everything below. Store submission only on explicit instruction (T0045).
 
 ## Acceptance criteria
