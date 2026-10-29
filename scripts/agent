@@ -33,10 +33,10 @@ GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 # These are NOT exported; they only affect this script.
 # Example model values: "gpt-5.3-codex", "gpt-5.2"
 # Example reasoning effort values: "low", "medium", "high"
-AGENT_PLANNER_MODEL_DEFAULT="gpt-5.5"
+AGENT_PLANNER_MODEL_DEFAULT="gpt-5.6-sol"
 AGENT_WORKER_MODEL_DEFAULT="gpt-5.6-sol"
-AGENT_PLANNER_REASONING_EFFORT_DEFAULT="medium"
-AGENT_WORKER_REASONING_EFFORT_DEFAULT="high"
+AGENT_PLANNER_REASONING_EFFORT_DEFAULT="high"
+AGENT_WORKER_REASONING_EFFORT_DEFAULT="xhigh"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
@@ -208,6 +208,28 @@ slot_port() {
   esac
 }
 
+dev_server_running() {
+  local port="$1"
+  local base_url="$2"
+  if command -v ss >/dev/null 2>&1; then
+    ss -ltnH "sport = :$port" 2>/dev/null | grep -q . && return 0
+  fi
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 && return 0
+  fi
+  if command -v timeout >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+    timeout 2s curl -fsS --connect-timeout 0.5 --max-time 1 -o /dev/null "$base_url" >/dev/null 2>&1 && return 0
+  elif command -v curl >/dev/null 2>&1; then
+    curl -fsS --connect-timeout 0.5 --max-time 1 -o /dev/null "$base_url" >/dev/null 2>&1 && return 0
+  fi
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 1s bash -c ":</dev/tcp/127.0.0.1/$port" >/dev/null 2>&1 && return 0
+  else
+    (echo >"/dev/tcp/127.0.0.1/$port") >/dev/null 2>&1 && return 0
+  fi
+  return 1
+}
+
 playwright_cli_profile_dir() {
   local target="${1:-}"
   if [[ "$target" == "root" ]]; then
@@ -303,7 +325,7 @@ You only write or update ticket files under `tickets/`.
 Hard rules:
 - Do not implement code.
 - Do not edit app source files.
-- First read `STRUCTURE.md` once (project map), and use `AGENTS.md` for philosophy/style.
+- First read `STRUCTURE.md` once (project map), and use `AGENTS.override.md` for philosophy/style.
 - Ask up to 3 clarifying questions if needed.
 EOF
 }
@@ -333,7 +355,7 @@ You are a Worker agent running inside worktree slot: $slot
 
 ## First reads (do once per slot session)
 - Read \`STRUCTURE.md\` once for the project map.
-- Follow \`AGENTS.md\` for philosophy, rules, and last-step checks.
+- Follow \`AGENTS.override.md\` for philosophy, rules, and last-step checks.
 
 ## Your ticket
 - Ticket file (MUST read first): $ticket_file
@@ -397,8 +419,13 @@ Usage:
   ./scripts/agent plan <ui|api|ui+api> "Title..."
   ./scripts/agent start-worker <T0001> [w1..w5]
   ./scripts/agent start <w1..w5> <T0001>
-  ./scripts/agent dev <root|w1..w5>
-  ./scripts/agent resume <w1..w5>
+  ./scripts/agent dev <root|w1..w5> [--force]
+  ./scripts/agent mobile <w1..w5> [android-live|android-connect|android-bundled|status] [api-origin]
+  ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]
+  ./scripts/agent new-session <planner|w1..w5>
+  ./scripts/agent new <planner|w1..w5>
+  ./scripts/agent resume <planner|w1..w5>
+  ./scripts/agent r <planner|w1..w5>
   ./scripts/agent resume-planner
   ./scripts/agent sync-config
   ./scripts/agent sync <w1..w5>
@@ -418,6 +445,9 @@ Env:
   SLOT_BASE=$SLOT_BASE
   OPS_DIR=$OPS_DIR
   BASE_BRANCH=$(base_branch)
+  ANDROID_ADB_EXE=/path/to/adb.exe
+  ANDROID_DEV_HOME=$HOME/.local/android-dev
+  MOBILE_GATE_API_ORIGIN=https://preview.allmydays.co
 EOF
 }
 
@@ -472,13 +502,14 @@ open_in_new_terminal() {
 
   try_spawn() {
     local log_file="/tmp/agent-terminal-launch.$$.$RANDOM.log"
-    "$@" >"$log_file" 2>&1 &
+    "$@" </dev/null >"$log_file" 2>&1 &
     local pid=$!
     sleep 0.25 || true
     if kill -0 "$pid" >/dev/null 2>&1; then
       # Give the launcher a moment to fail fast (common for display/pty/font issues).
       sleep 0.75 || true
       if kill -0 "$pid" >/dev/null 2>&1; then
+        disown "$pid" 2>/dev/null || true
         return 0
       fi
 
@@ -520,8 +551,15 @@ printf '\033]0;%s\007' "\$TITLE"
 $cmd
 EOF
     chmod +x "$tmp" || true
-    # Use an interactive login shell so user env (e.g. nvm/node/codex) is available.
-    try_spawn wt.exe new-tab --title "$title" wsl.exe -e bash -lic "$tmp" && return 0
+    # Preserve the current command PATH but skip interactive startup files; a
+    # blocking .bashrc makes the tab sit idle until Ctrl+C.
+    try_spawn wt.exe new-tab --title "$title" wsl.exe -e env \
+      "PATH=$PATH" \
+      "HOME=$HOME" \
+      "USER=${USER:-}" \
+      "LOGNAME=${LOGNAME:-${USER:-}}" \
+      "SHELL=${SHELL:-/bin/bash}" \
+      bash --noprofile --norc "$tmp" && return 0
   fi
 
   if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
@@ -731,7 +769,7 @@ cmd_plan() {
   prompt=$(
     cat <<EOF
 You are the Planner.
-First, open and read \`STRUCTURE.md\` (project map) and \`AGENTS.md\` (philosophy/rules). Do not edit either file.
+First, open and read \`STRUCTURE.md\` (project map) and \`AGENTS.override.md\` (philosophy/rules). Do not edit either file.
 
 You are a senior engineer and product-minded mentor. Clarify intent, propose better approaches when appropriate, then turn the finalized plan into an executable ticket.
 
@@ -821,8 +859,8 @@ cmd_start() {
 
   # Worktree slots do not include untracked/ignored files from the integration checkout.
   # Ensure agent instruction files exist in the slot checkout.
-  if [[ -f "$REPO_ROOT/AGENTS.md" && ! -f "$wt_path/AGENTS.md" ]]; then
-    cp "$REPO_ROOT/AGENTS.md" "$wt_path/AGENTS.md" 2>/dev/null || true
+  if [[ -f "$REPO_ROOT/AGENTS.override.md" && ! -f "$wt_path/AGENTS.override.md" ]]; then
+    cp "$REPO_ROOT/AGENTS.override.md" "$wt_path/AGENTS.override.md" 2>/dev/null || true
   fi
   if [[ -f "$REPO_ROOT/STRUCTURE.md" && ! -f "$wt_path/STRUCTURE.md" ]]; then
     cp "$REPO_ROOT/STRUCTURE.md" "$wt_path/STRUCTURE.md" 2>/dev/null || true
@@ -872,7 +910,7 @@ cmd_start() {
     cat <<EOF
 You are the Worker for ticket $tid.
 
-First, open and read \`STRUCTURE.md\` once and follow \`AGENTS.md\`.
+First, open and read \`STRUCTURE.md\` once and follow \`AGENTS.override.md\`.
 Then open and follow the ticket file:
 
 $ticket_file
@@ -905,8 +943,19 @@ EOF
 
 cmd_dev() {
   need pnpm
-  local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w5>"
+  local target=""
+  local force=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --force|-f) force=1 ;;
+      *)
+        [[ -z "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w5> [--force]"
+        target="$1"
+        ;;
+    esac
+    shift
+  done
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w5> [--force]"
 
   local wt_path port base_url dev_log_file title
   if [[ "$target" == "root" ]]; then
@@ -928,6 +977,12 @@ cmd_dev() {
   fi
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
 
+  if [[ "$force" -ne 1 ]] && dev_server_running "$port" "$base_url"; then
+    echo "Dev server already running for $target at $base_url."
+    echo "Use './scripts/agent dev $target --force' to launch another anyway."
+    return 0
+  fi
+
   # Prefer `ts` (timestamps) if installed; otherwise run without it.
   local pipe_ts=""
   if command -v ts >/dev/null 2>&1; then
@@ -945,7 +1000,7 @@ if [[ -z \"\${NUXT_HUB_CLOUDFLARE_ACCOUNT_ID:-}\" || -z \"\${NUXT_HUB_CLOUDFLARE
   exit 1; \
 fi; \
 echo \"== dev ($target) ==\"; echo \"URL: $base_url\"; echo \"LOG: $dev_log_file\"; echo; \
-pnpm dev --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
+pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
 
   echo "Launching dev server in new terminal: $target ($base_url)"
   if ! open_in_new_terminal "$title" "$cmd"; then
@@ -957,17 +1012,783 @@ pnpm dev --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
   fi
 }
 
+android_adb_has_authorized_device() {
+  local adb="$1"
+  local devices
+
+  if command -v timeout >/dev/null 2>&1; then
+    devices="$(timeout "${ANDROID_ADB_TIMEOUT:-8s}" "$adb" devices 2>/dev/null)" || return 1
+  else
+    devices="$("$adb" devices 2>/dev/null)" || return 1
+  fi
+
+  printf '%s\n' "$devices" | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit !found }'
+}
+
+android_adb_path() {
+  if [[ -n "${ANDROID_ADB_EXE:-}" ]]; then
+    [[ -x "$ANDROID_ADB_EXE" ]] || die "ANDROID_ADB_EXE is not executable: $ANDROID_ADB_EXE"
+    echo "$ANDROID_ADB_EXE"
+    return 0
+  fi
+
+  local candidate native_adb
+  native_adb="$(command -v adb 2>/dev/null || true)"
+  if [[ -n "$native_adb" ]] && android_adb_has_authorized_device "$native_adb"; then
+    echo "$native_adb"
+    return 0
+  fi
+
+  for candidate in \
+    /mnt/c/Users/*/Downloads/platform-tools-latest-windows/platform-tools/adb.exe \
+    /mnt/c/Users/*/AppData/Local/Android/Sdk/platform-tools/adb.exe
+  do
+    if [[ -x "$candidate" ]]; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+
+  if command -v adb.exe >/dev/null 2>&1; then
+    command -v adb.exe
+    return 0
+  fi
+  if [[ -n "$native_adb" ]]; then
+    echo "$native_adb"
+    return 0
+  fi
+
+  die "Could not find adb. Set ANDROID_ADB_EXE=/path/to/adb.exe or install Android platform-tools."
+}
+
+android_device_serial() {
+  local adb="$1"
+  local serial="${ANDROID_SERIAL:-}"
+  local devices
+
+  local waited=0
+  while true; do
+    mapfile -t devices < <("$adb" devices | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "device" { print $1 }')
+    if [[ "${#devices[@]}" -gt 0 || "$waited" -ge 30 ]]; then
+      break
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+
+  if [[ -n "$serial" ]]; then
+    local device
+    for device in "${devices[@]}"; do
+      [[ "$device" == "$serial" ]] && {
+        echo "$serial"
+        return 0
+      }
+    done
+    die "ANDROID_SERIAL=$serial is not connected. Current devices: ${devices[*]:-(none)}"
+  fi
+
+  case "${#devices[@]}" in
+    0)
+      "$adb" devices -l || true
+      die "No authorized Android device found. Connect the phone with USB debugging enabled and accept the RSA prompt."
+      ;;
+    1)
+      echo "${devices[0]}"
+      ;;
+    *)
+      "$adb" devices -l || true
+      die "Multiple Android devices found. Set ANDROID_SERIAL=<serial> and rerun."
+      ;;
+  esac
+}
+
+android_adb_quick() {
+  local adb="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "${ANDROID_ADB_TIMEOUT:-8s}" "$adb" "$@"
+    return $?
+  fi
+  "$adb" "$@"
+}
+
+android_launch_package() {
+  local adb="$1"
+  local serial="$2"
+  local package_name="$3"
+
+  echo "Waking Android device and dismissing the keyguard if possible..."
+  android_adb_quick "$adb" -s "$serial" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  android_adb_quick "$adb" -s "$serial" shell wm dismiss-keyguard >/dev/null 2>&1 || true
+
+  local component
+  component="$(
+    android_adb_quick "$adb" -s "$serial" shell cmd package resolve-activity \
+      --brief \
+      -a android.intent.action.MAIN \
+      -c android.intent.category.LAUNCHER \
+      -p "$package_name" 2>/dev/null \
+      | tr -d '\r' \
+      | tail -n 1
+  )"
+  [[ "$component" == "$package_name/"* ]] || die "Could not resolve the launcher activity for $package_name after installation."
+
+  local launch_output
+  if command -v timeout >/dev/null 2>&1; then
+    launch_output="$(timeout "${ANDROID_LAUNCH_TIMEOUT:-30s}" "$adb" -s "$serial" shell am start -W -n "$component" 2>&1 | tr -d '\r')" || {
+      printf '%s\n' "$launch_output" >&2
+      die "Android failed to start $component within ${ANDROID_LAUNCH_TIMEOUT:-30s}."
+    }
+  elif ! launch_output="$("$adb" -s "$serial" shell am start -W -n "$component" 2>&1 | tr -d '\r')"; then
+    printf '%s\n' "$launch_output" >&2
+    die "Android failed to start $component."
+  fi
+  printf '%s\n' "$launch_output"
+  printf '%s\n' "$launch_output" | grep -Eq '^Status: (ok|timeout)$' || die "Android rejected the launch request for $component."
+
+  local attempt foreground
+  for attempt in 1 2 3 4 5; do
+    foreground="$(
+      android_adb_quick "$adb" -s "$serial" shell dumpsys activity activities 2>/dev/null \
+        | tr -d '\r' \
+        | sed -n '/ResumedActivity:/p' \
+        | head -n 1 \
+        || true
+    )"
+    if [[ "$foreground" == *"$component"* ]]; then
+      echo "Confirmed foreground activity: $component"
+      return 0
+    fi
+    sleep 1
+  done
+
+  local window_policy
+  window_policy="$(android_adb_quick "$adb" -s "$serial" shell dumpsys window policy 2>/dev/null | tr -d '\r' || true)"
+  if printf '%s\n' "$window_policy" | grep -q 'showing=true'; then
+    die "The app started behind a secure lock screen. Unlock the Android device, then rerun this command."
+  fi
+
+  [[ -n "$foreground" ]] && echo "Current foreground state: $foreground" >&2
+  die "Android reported launch success, but $component did not reach the foreground."
+}
+
+android_device_serial_quick() {
+  local adb="$1"
+  local serial="${ANDROID_SERIAL:-}"
+  local devices
+
+  mapfile -t devices < <(android_adb_quick "$adb" devices 2>/dev/null | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "device" { print $1 }')
+
+  if [[ -n "$serial" ]]; then
+    local device
+    for device in "${devices[@]}"; do
+      [[ "$device" == "$serial" ]] && {
+        echo "$serial"
+        return 0
+      }
+    done
+    return 1
+  fi
+
+  [[ "${#devices[@]}" -eq 1 ]] || return 1
+  echo "${devices[0]}"
+}
+
+mobile_note_dev_server_status() {
+  local port="$1"
+  local base_url="$2"
+  local dev_log_file="$3"
+
+  if dev_server_running "$port" "$base_url"; then
+    echo "Nuxt dev server is reachable at $base_url."
+    return 0
+  fi
+
+  echo "Nuxt dev server launched but is not reachable yet at $base_url."
+  echo "Continuing with Android setup while Nuxt warms up."
+  echo "Dev log: $dev_log_file"
+  return 0
+}
+
+mobile_android_status() {
+  local slot="$1"
+  local wt_path="$2"
+  local port="$3"
+  local base_url="$4"
+  local phone_base_url="$5"
+  local dev_log_file="$6"
+  local package_name="co.allmydays.app"
+
+  local adb
+  adb="$(android_adb_path)"
+
+  echo "Mobile status"
+  echo "  Slot: $slot"
+  echo "  Package: $package_name"
+  echo "  ADB: $adb"
+
+  local serial
+  if ! serial="$(android_device_serial_quick "$adb")"; then
+    echo "  State: off/inactive"
+    echo "  Reason: no single authorized Android device was reachable quickly."
+    echo "  Hint: connect one USB-debugging device, then run: $adb devices -l"
+    return 0
+  fi
+
+  local model android_release
+  model="$(android_adb_quick "$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
+  android_release="$(android_adb_quick "$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+  echo "  Device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
+
+  local package_path
+  package_path="$(android_adb_quick "$adb" -s "$serial" shell pm path "$package_name" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n 1 || true)"
+  if [[ -z "$package_path" ]]; then
+    echo "  State: off/inactive"
+    echo "  Reason: app is not installed on the connected device."
+    echo "  Hint: install with ./scripts/agent mobile $slot android-live or ./scripts/agent mobile $slot android-bundled"
+    return 0
+  fi
+
+  local pid running_state
+  pid="$(android_adb_quick "$adb" -s "$serial" shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  if [[ -n "$pid" ]]; then
+    running_state="running (pid $pid)"
+  else
+    running_state="not running"
+  fi
+
+  local tmp_apk config_json server_url mode
+  tmp_apk="$(mktemp -t allmydays-status.XXXXXX.apk)"
+  config_json=""
+  if android_adb_quick "$adb" -s "$serial" pull "$package_path" "$tmp_apk" >/dev/null 2>&1; then
+    config_json="$(unzip -p "$tmp_apk" assets/capacitor.config.json 2>/dev/null || true)"
+  fi
+  rm -f "$tmp_apk" >/dev/null 2>&1 || true
+
+  server_url="$(printf '%s' "$config_json" | sed -nE 's/.*"url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)"
+  if [[ -z "$config_json" ]]; then
+    mode="unknown"
+  elif [[ -n "$server_url" ]]; then
+    mode="live"
+  else
+    mode="bundled"
+  fi
+
+  local reverse_list reverse_state
+  reverse_list="$(android_adb_quick "$adb" -s "$serial" reverse --list 2>/dev/null | tr -d '\r' || true)"
+  if printf '%s\n' "$reverse_list" | grep -q "tcp:$port[[:space:]]\+tcp:$port"; then
+    reverse_state="active for tcp:$port"
+  else
+    reverse_state="not active for tcp:$port"
+  fi
+
+  local dev_state="not reachable"
+  if dev_server_running "$port" "$base_url"; then
+    dev_state="reachable"
+  fi
+
+  if [[ "$mode" == "live" && "$server_url" == "$phone_base_url"* ]]; then
+    echo "  Mode: live"
+  elif [[ "$mode" == "live" ]]; then
+    echo "  Mode: live/custom-server"
+  elif [[ "$mode" == "bundled" ]]; then
+    echo "  Mode: bundled"
+  else
+    echo "  Mode: unknown"
+  fi
+
+  echo "  App: $running_state"
+  echo "  APK config: ${server_url:-bundled assets (no server.url)}"
+  echo "  ADB reverse: $reverse_state"
+  echo "  Dev server: $dev_state at $base_url"
+  echo "  Dev log: $dev_log_file"
+
+  if [[ "$mode" == "live" && "$reverse_state" != "active for tcp:$port" ]]; then
+    echo "  Warning: live APK is installed but adb reverse is missing; the app may not reach $phone_base_url."
+  fi
+  if [[ "$mode" == "live" && "$dev_state" != "reachable" ]]; then
+    echo "  Warning: live APK is installed but the slot dev server is not reachable."
+  fi
+  if [[ "$mode" == "bundled" && "$reverse_state" == "active for tcp:$port" ]]; then
+    echo "  Note: bundled APK is installed, but adb reverse is still active from an earlier live session."
+  fi
+}
+
+mobile_android_connect() {
+  local slot="$1"
+  local port="$2"
+  local base_url="$3"
+  local phone_base_url="$4"
+  local package_name="co.allmydays.app"
+
+  if ! dev_server_running "$port" "$base_url"; then
+    die "Nuxt is not reachable at $base_url. Run './scripts/agent mobile $slot android-live' to start the server and install the live app."
+  fi
+
+  need unzip
+
+  local adb serial model android_release
+  adb="$(android_adb_path)"
+  serial="$(android_device_serial "$adb")"
+  model="$("$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
+  android_release="$("$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+
+  local package_path
+  package_path="$(android_adb_quick "$adb" -s "$serial" shell pm path "$package_name" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n 1 || true)"
+  [[ -n "$package_path" ]] || die "The live app is not installed on ${model:-the connected device}. Run './scripts/agent mobile $slot android-live' once."
+
+  local tmp_apk config_json server_url
+  tmp_apk="$(mktemp -t allmydays-connect.XXXXXX.apk)"
+  if ! android_adb_quick "$adb" -s "$serial" pull "$package_path" "$tmp_apk" >/dev/null 2>&1; then
+    rm -f "$tmp_apk" >/dev/null 2>&1 || true
+    die "Could not inspect the installed app. Run './scripts/agent mobile $slot android-live' to refresh it."
+  fi
+  config_json="$(unzip -p "$tmp_apk" assets/capacitor.config.json 2>/dev/null || true)"
+  rm -f "$tmp_apk" >/dev/null 2>&1 || true
+  server_url="$(printf '%s' "$config_json" | sed -nE 's/.*"url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)"
+
+  if [[ "$server_url" != "$phone_base_url"* ]]; then
+    die "Installed app is not the $slot live build (configured URL: ${server_url:-bundled assets}). Run './scripts/agent mobile $slot android-live' once."
+  fi
+
+  echo "Using Android device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
+  echo "Restoring adb reverse: device tcp:$port -> host tcp:$port"
+  "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
+
+  echo "Launching $package_name..."
+  "$adb" -s "$serial" shell monkey -p "$package_name" 1 >/dev/null
+
+  echo ""
+  echo "Mobile live connection is ready."
+  echo "  Slot: $slot"
+  echo "  Nuxt: $base_url"
+  echo "  Phone URL via adb reverse: $phone_base_url"
+}
+
+mobile_start_or_reuse_dev_server() {
+  local slot="$1"
+  local wt_path="$2"
+  local port="$3"
+  local base_url="$4"
+  local phone_base_url="$5"
+  local dev_log_file="$6"
+  local adb="$7"
+
+  if dev_server_running "$port" "$base_url"; then
+    echo "Dev server already running for $slot at $base_url."
+    echo "Reusing it. If native API calls fail, restart through this command so mobile env is injected."
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
+
+  local pipe_ts=""
+  if command -v ts >/dev/null 2>&1; then
+    pipe_ts="| ts"
+  fi
+
+  local cmd
+  cmd="cd \"$wt_path\"; \
+if [[ -f \"$REPO_ROOT/.env\" ]]; then set -a; source \"$REPO_ROOT/.env\"; set +a; fi; \
+if [[ -f \"$REPO_ROOT/.env.local\" ]]; then set -a; source \"$REPO_ROOT/.env.local\"; set +a; fi; \
+export NUXT_PUBLIC_MOBILE_API_ORIGIN=\"$phone_base_url\"; \
+if [[ -z \"\${NUXT_HUB_CLOUDFLARE_ACCOUNT_ID:-}\" || -z \"\${NUXT_HUB_CLOUDFLARE_API_TOKEN:-}\" || -z \"\${NUXT_HUB_R2_ACCESS_KEY_ID:-}\" || -z \"\${NUXT_HUB_R2_SECRET_ACCESS_KEY:-}\" ]]; then \
+  echo \"ERROR: Missing Cloudflare dev credentials in env.\"; \
+  echo \"Expected: NUXT_HUB_CLOUDFLARE_ACCOUNT_ID, NUXT_HUB_CLOUDFLARE_API_TOKEN, NUXT_HUB_R2_ACCESS_KEY_ID, NUXT_HUB_R2_SECRET_ACCESS_KEY\"; \
+  echo \"Fix: copy .env.example -> .env at repo root and fill values.\"; \
+  exit 1; \
+fi; \
+echo \"== mobile dev ($slot) ==\"; echo \"Browser URL: $base_url\"; echo \"Phone URL: $phone_base_url\"; echo \"LOG: $dev_log_file\"; echo; \
+pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
+
+  if [[ "$adb" != *.exe ]]; then
+    echo "Launching mobile dev server in WSL background: $slot ($base_url)"
+    if command -v setsid >/dev/null 2>&1; then
+      nohup setsid bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
+    else
+      nohup bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
+    fi
+    local dev_pid=$!
+    disown "$dev_pid" 2>/dev/null || true
+
+    local waited=0
+    while ! dev_server_running "$port" "$base_url"; do
+      if ! kill -0 "$dev_pid" >/dev/null 2>&1; then
+        echo "Mobile dev server exited before becoming reachable." >&2
+        echo "Dev log: $dev_log_file" >&2
+        tail -n 40 "$dev_log_file" >&2 2>/dev/null || true
+        return 1
+      fi
+      if [[ "$waited" -ge 30 ]]; then
+        break
+      fi
+      sleep 2
+      waited=$((waited + 2))
+    done
+
+    mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
+    return 0
+  fi
+
+  echo "Launching mobile dev server in new terminal: $slot ($base_url)"
+  if ! open_in_new_terminal "${slot}-mobile-dev" "$cmd"; then
+    echo ""
+    echo "Could not auto-open a terminal window."
+    echo "Run this in another terminal:"
+    echo "  $cmd"
+    return 1
+  fi
+
+  mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
+}
+
+cmd_mobile() {
+  local slot="${1:-}"
+  local mode="${2:-android-live}"
+  local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w5> [android-live|android-connect|android-bundled|status] [api-origin]"
+  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, status)"
+  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
+
+  local wt_path="$SLOT_BASE/$slot"
+  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  if [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]]; then
+    need pnpm
+    ensure_slot_env_files "$wt_path"
+  fi
+
+  local port base_url phone_base_url dev_log_file
+  port="$(slot_port "$slot")"
+  [[ -n "$port" ]] || die "Invalid slot: $slot"
+  base_url="http://127.0.0.1:$port"
+  phone_base_url="http://localhost:$port"
+  dev_log_file="$OPS_DIR/dev_logs/$slot.log"
+
+  if [[ "$mode" == "status" ]]; then
+    mobile_android_status "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
+    return 0
+  fi
+
+  if [[ "$mode" == "android-connect" ]]; then
+    mobile_android_connect "$slot" "$port" "$base_url" "$phone_base_url"
+    return 0
+  fi
+
+  local adb serial model android_release
+  adb="$(android_adb_path)"
+
+  if [[ "$mode" == "android-live" ]]; then
+    mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file" "$adb"
+  fi
+
+  echo "Using adb: $adb"
+  serial="$(android_device_serial "$adb")"
+  model="$("$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
+  android_release="$("$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+  echo "Using Android device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
+
+  local android_dev_home java_home android_home
+  android_dev_home="${ANDROID_DEV_HOME:-"$HOME/.local/android-dev"}"
+  java_home="${JAVA_HOME:-"$android_dev_home/jdk-21"}"
+  android_home="${ANDROID_HOME:-"$android_dev_home/android-sdk"}"
+
+  [[ -x "$java_home/bin/java" ]] || die "Missing JDK at $java_home. Set JAVA_HOME or install JDK 21 there."
+  [[ -d "$android_home" ]] || die "Missing Android SDK at $android_home. Set ANDROID_HOME or install the SDK there."
+  [[ -f "$android_home/platforms/android-36/android.jar" ]] || die "Missing Android platform android-36 in $android_home."
+
+  printf 'sdk.dir=%s\n' "$android_home" > "$wt_path/android/local.properties"
+
+  case "$mode" in
+    android-live)
+      echo "Setting adb reverse: device tcp:$port -> host tcp:$port"
+      "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
+
+      echo "Syncing Capacitor Android config for live reload..."
+      (
+        cd "$wt_path"
+        export JAVA_HOME="$java_home"
+        export ANDROID_HOME="$android_home"
+        export ANDROID_SDK_ROOT="$android_home"
+        export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+        export CAPACITOR_DEV_SERVER_URL="$phone_base_url"
+        export NUXT_PUBLIC_MOBILE_API_ORIGIN="$phone_base_url"
+        pnpm exec cap sync android
+        node scripts/normalize-capacitor-android.mjs android
+      )
+      ;;
+    android-bundled)
+      bundled_api_origin="${bundled_api_origin%/}"
+      [[ -n "$bundled_api_origin" ]] || die "Missing bundled API origin. Pass it as the third arg or set NUXT_PUBLIC_MOBILE_API_ORIGIN."
+      local bundled_app_env="${NUXT_PUBLIC_APP_ENV:-production}"
+
+      echo "Removing adb reverse for tcp:$port if present..."
+      "$adb" -s "$serial" reverse --remove "tcp:$port" >/dev/null 2>&1 || true
+
+      echo "Generating and syncing bundled Capacitor Android app..."
+      echo "  API origin: $bundled_api_origin"
+      echo "  App env: $bundled_app_env"
+      (
+        cd "$wt_path"
+        export JAVA_HOME="$java_home"
+        export ANDROID_HOME="$android_home"
+        export ANDROID_SDK_ROOT="$android_home"
+        export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+        unset CAPACITOR_DEV_SERVER_URL
+        export NUXT_PUBLIC_APP_ENV="$bundled_app_env"
+        export NUXT_PUBLIC_MOBILE_API_ORIGIN="$bundled_api_origin"
+        pnpm mobile:generate
+        pnpm exec cap sync android
+        node scripts/normalize-capacitor-android.mjs android
+      )
+      ;;
+  esac
+
+  if [[ -d "$wt_path/android/app/src/main/assets/public" ]]; then
+    find "$wt_path/android/app/src/main/assets/public" -type f \( -name '*.gz' -o -name '*.br' \) -delete
+  fi
+
+  echo "Building and installing Android debug app..."
+  (
+    cd "$wt_path/android"
+    export JAVA_HOME="$java_home"
+    export ANDROID_HOME="$android_home"
+    export ANDROID_SDK_ROOT="$android_home"
+    export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+    ./gradlew installDebug
+  )
+
+  echo "Launching co.allmydays.app on device..."
+  android_launch_package "$adb" "$serial" "co.allmydays.app"
+
+  echo ""
+  if [[ "$mode" == "android-live" ]]; then
+    echo "Mobile live reload is running."
+  else
+    echo "Mobile bundled app is installed and running."
+  fi
+  echo "  Slot: $slot"
+  echo "  Mode: $mode"
+  if [[ "$mode" == "android-live" ]]; then
+    echo "  Nuxt: $base_url"
+    echo "  Phone URL via adb reverse: $phone_base_url"
+    echo "  Dev log: $dev_log_file"
+  else
+    echo "  API origin: $bundled_api_origin"
+  fi
+}
+
+cmd_mobile_gate_android() {
+  need git
+  need node
+  need pnpm
+  need sha256sum
+
+  local target="${1:-}"
+  local api_origin="${2:-${MOBILE_GATE_API_ORIGIN:-https://preview.allmydays.co}}"
+  local package_name="co.allmydays.app"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]"
+  [[ "$target" == "root" || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: root or ${SLOTS[*]}"
+
+  api_origin="${api_origin%/}"
+  [[ "$api_origin" =~ ^https://[^[:space:]]+$ ]] || die "Mobile gate API origin must be an HTTPS URL: $api_origin"
+
+  local wt_path
+  if [[ "$target" == "root" ]]; then
+    wt_path="$REPO_ROOT"
+  else
+    wt_path="$SLOT_BASE/$target"
+    [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+    ensure_slot_env_files "$wt_path"
+  fi
+
+  local adb serial model android_release
+  adb="$(android_adb_path)"
+  serial="$(android_device_serial "$adb")"
+  model="$("$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
+  android_release="$("$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+
+  local android_dev_home java_home android_home
+  android_dev_home="${ANDROID_DEV_HOME:-"$HOME/.local/android-dev"}"
+  java_home="${JAVA_HOME:-"$android_dev_home/jdk-21"}"
+  android_home="${ANDROID_HOME:-"$android_dev_home/android-sdk"}"
+
+  [[ -x "$java_home/bin/java" ]] || die "Missing JDK at $java_home. Set JAVA_HOME or install JDK 21 there."
+  [[ -d "$android_home" ]] || die "Missing Android SDK at $android_home. Set ANDROID_HOME or install the SDK there."
+  [[ -f "$android_home/platforms/android-36/android.jar" ]] || die "Missing Android platform android-36 in $android_home."
+
+  printf 'sdk.dir=%s\n' "$android_home" > "$wt_path/android/local.properties"
+
+  local native_state_before native_state_after
+  native_state_before="$({
+    git -C "$wt_path" diff HEAD --binary -- android
+    git -C "$wt_path" ls-files --others --exclude-standard -- android | sort
+  } | sha256sum | awk '{ print $1 }')"
+
+  echo "Android bundled gate"
+  echo "  Target: $target"
+  echo "  API origin: $api_origin"
+  echo "  Device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
+  echo "  ADB: $adb"
+
+  echo "Generating and syncing production-like Capacitor assets..."
+  (
+    cd "$wt_path"
+    export JAVA_HOME="$java_home"
+    export ANDROID_HOME="$android_home"
+    export ANDROID_SDK_ROOT="$android_home"
+    export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+    unset CAPACITOR_DEV_SERVER_URL
+    export NUXT_PUBLIC_APP_ENV="preview"
+    export NUXT_PUBLIC_MOBILE_API_ORIGIN="$api_origin"
+    pnpm mobile:generate
+    pnpm exec cap sync android
+    node scripts/normalize-capacitor-android.mjs android
+  )
+
+  local web_assets="$wt_path/.output/public"
+  local capacitor_config="$wt_path/android/app/src/main/assets/capacitor.config.json"
+  [[ -f "$web_assets/index.html" ]] || die "Mobile generation did not produce $web_assets/index.html."
+  [[ -f "$capacitor_config" ]] || die "Capacitor sync did not produce $capacitor_config."
+
+  node - "$capacitor_config" <<'NODE'
+const { readFileSync } = require('node:fs')
+
+const configPath = process.argv[2]
+const config = JSON.parse(readFileSync(configPath, 'utf8'))
+if (config.server?.url) {
+  throw new Error(`Bundled Android config contains a live-reload server URL: ${config.server.url}`)
+}
+if (config.server?.cleartext === true) {
+  throw new Error('Bundled Android config enables cleartext server traffic.')
+}
+NODE
+
+  local secret_matches
+  secret_matches="$(grep -RIlE \
+    -e '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' \
+    -e '"private_key"[[:space:]]*:' \
+    "$web_assets" 2>/dev/null | head -n 10 || true)"
+  if [[ -n "$secret_matches" ]]; then
+    printf '%s\n' "$secret_matches" >&2
+    die "Generated mobile web assets contain private-key material."
+  fi
+
+  native_state_after="$({
+    git -C "$wt_path" diff HEAD --binary -- android
+    git -C "$wt_path" ls-files --others --exclude-standard -- android | sort
+  } | sha256sum | awk '{ print $1 }')"
+  if [[ "$native_state_before" != "$native_state_after" ]]; then
+    git -C "$wt_path" status --short -- android >&2
+    die "Capacitor sync changed tracked Android files. Review and commit the generated native changes, then rerun the gate."
+  fi
+
+  if [[ ! -s "$wt_path/android/app/google-services.json" ]]; then
+    echo "WARN: android/app/google-services.json is absent; Firebase-specific Android configuration was not validated." >&2
+  fi
+
+  if [[ -d "$wt_path/android/app/src/main/assets/public" ]]; then
+    find "$wt_path/android/app/src/main/assets/public" -type f \( -name '*.gz' -o -name '*.br' \) -delete
+  fi
+
+  echo "Running Android Lint, building, and installing the debug shell..."
+  (
+    cd "$wt_path/android"
+    export JAVA_HOME="$java_home"
+    export ANDROID_HOME="$android_home"
+    export ANDROID_SDK_ROOT="$android_home"
+    export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+    ./gradlew :app:lintDebug :app:installDebug
+  )
+
+  local artifact_dir="$OPS_DIR/artifacts/$target/mobile-gate"
+  local logcat_file="$artifact_dir/android-startup-logcat.txt"
+  mkdir -p "$artifact_dir"
+
+  android_adb_quick "$adb" -s "$serial" logcat -c >/dev/null 2>&1 || true
+  android_adb_quick "$adb" -s "$serial" shell am force-stop "$package_name" >/dev/null
+  echo "Launching bundled app for startup smoke test..."
+  android_launch_package "$adb" "$serial" "$package_name"
+  sleep "${MOBILE_GATE_STARTUP_WAIT_SECONDS:-8}"
+
+  local pid
+  pid="$(android_adb_quick "$adb" -s "$serial" shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  android_adb_quick "$adb" -s "$serial" logcat -d -v threadtime > "$logcat_file" 2>/dev/null || true
+  if [[ -z "$pid" ]]; then
+    tail -n 120 "$logcat_file" >&2 || true
+    die "The Android app process exited during the startup smoke test. Log: $logcat_file"
+  fi
+
+  if grep -Eq \
+    'FATAL EXCEPTION|Unable to start activity|Process: co\.allmydays\.app, PID:|java\.lang\.(ClassNotFoundException|NoSuchMethodError)' \
+    "$logcat_file"; then
+    grep -nE \
+      'FATAL EXCEPTION|Unable to start activity|Process: co\.allmydays\.app, PID:|java\.lang\.(ClassNotFoundException|NoSuchMethodError)' \
+      "$logcat_file" >&2 || true
+    die "Android reported a fatal startup error. Log: $logcat_file"
+  fi
+
+  echo "OK: bundled Android app installed and remained healthy (pid $pid)."
+  echo "Startup log: $logcat_file"
+}
+
+cmd_new_session() {
+  need codex
+  local target="${1:-}"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent new-session <planner|w1..w5>"
+
+  if [[ "$target" == "planner" ]]; then
+    write_planner_override
+    bootstrap_codex_home "$PLANNER_CODEX_HOME"
+    local model effort
+    model="${CODEX_PLANNER_MODEL:-${AGENT_PLANNER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
+    [[ -n "$model" ]] || model="gpt-5.2"
+    effort="${CODEX_PLANNER_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
+    if is_valid_reasoning_effort "$effort"; then
+      CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$REPO_ROOT"
+    else
+      CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" --cd "$REPO_ROOT"
+    fi
+    return
+  fi
+
+  [[ " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: planner or ${SLOTS[*]}"
+  local wt_path="$SLOT_BASE/$target"
+  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  ensure_slot_env_files "$wt_path"
+  bootstrap_codex_home "$CODEX_HOME_ROOT/$target"
+  strip_playwright_mcp_config "$CODEX_HOME_ROOT/$target/config.toml"
+
+  local model effort cache_xdg
+  model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
+  [[ -n "$model" ]] || model="gpt-5.2"
+  effort="${CODEX_START_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
+  cache_xdg="$wt_path/.cache/xdg"
+  mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
+
+  if is_valid_reasoning_effort "$effort"; then
+    CODEX_HOME="$CODEX_HOME_ROOT/$target" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+      codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path"
+  else
+    CODEX_HOME="$CODEX_HOME_ROOT/$target" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+      codex -m "$model" --cd "$wt_path"
+  fi
+}
+
 cmd_resume() {
   need codex
   local slot="${1:-}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <w1..w5>"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <planner|w1..w5>"
+  if [[ "$slot" == "planner" ]]; then
+    cmd_resume_planner
+    return
+  fi
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
   local model effort
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
-  effort="${CODEX_WORKER_REASONING_EFFORT:-${AGENT_WORKER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
+  effort="${CODEX_RESUME_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
   local port base_url artifacts_dir dev_log_file
   port="$(slot_port "$slot")"
   base_url="http://127.0.0.1:$port"
@@ -1111,7 +1932,7 @@ cmd_pw_reset() {
 }
 
 cmd_pw_open() {
-  bash "$REPO_ROOT/scripts/pw-open" "$@"
+  REPO_ROOT="$REPO_ROOT" bash "$SCRIPT_ROOT/scripts/pw-open" "$@"
 }
 
 cmd_pw() {
@@ -1158,7 +1979,11 @@ case "$cmd" in
   start-worker) cmd_start_worker "$@" ;;
   start) cmd_start "$@" ;;
   dev) cmd_dev "$@" ;;
+  mobile) cmd_mobile "$@" ;;
+  mobile-gate-android) cmd_mobile_gate_android "$@" ;;
+  new-session|new) cmd_new_session "$@" ;;
   resume) cmd_resume "$@" ;;
+  r) cmd_resume "$@" ;;
   resume-planner) cmd_resume_planner "$@" ;;
   sync-config) cmd_sync_config "$@" ;;
   sync) cmd_sync "$@" ;;

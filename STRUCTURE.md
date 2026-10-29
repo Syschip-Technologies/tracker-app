@@ -4,7 +4,7 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 
 ## Agent workflow (where to look first)
 
-- Rules + working method: `AGENTS.md`
+- Rules + working method: `AGENTS.override.md`
 - Ticket requirements: `tickets/T####__*.md`
 - Slot-specific runtime + end-process checklist (auto-generated when a slot is assigned a ticket): `_ops/codex-home/<wN>/AGENTS.override.md` (refresh via `./scripts/agent init` or `./scripts/agent start <wN> <T####>`)
 - Dev logs:
