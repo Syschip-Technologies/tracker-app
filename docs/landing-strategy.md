@@ -1,52 +1,54 @@
 # Landing page strategy
 
-Purpose: positioning, narrative and conversion decisions for the public landing page, with their reasons. Owners: `app/pages/index.vue` (page, copy and section order), `app/app.vue` (site description meta). Read when changing landing copy, section order, CTAs or visuals, or store-listing copy that should match it. Open landing work and copy approval live in [T0044](../tickets/T0044__brand-marketing-surfaces.md).
+Purpose: positioning, narrative, proof and measurement decisions for the public landing page, with their reasons. Owners: `app/pages/index.vue` (page, copy and section order), `app/app.vue` (site description meta), `TRIAL_DURATION_DAYS` in `lib/domain/billing.ts` (trial wording). Read when changing landing copy, section order, CTAs, visuals or demo assets, or store-listing copy that should match it. Open landing work, checkpoints and copy approval live in [T0044](../tickets/T0044__brand-marketing-surfaces.md); launch channels and the demo recording follow the launch playbook (`docs/launch-marketing.md`).
 
 ## Conversion model
 
-- The page has one job: a **qualified free signup**, someone likely to keep using the app. Paid conversion happens in-app after activation, when the user has personal history and can feel the archive compounding. Do not optimise the page for paid.
-- The moat is **synthesis over time**. Visitors already have a camera roll, a notes app and a habit tracker; those capture. All My Days is where captured moments become a story. Every section reinforces that one idea.
+- The page has one job: **start a free trial** (7 days of Pro, no card, T0051) with someone likely to keep using the app. Purchase happens in-app, closest at the Life Setup reveal and before the trial ends. There is no permanent free plan; after an unpaid trial the account becomes a read-only archive, nothing is deleted.
+- The bet is not a unique feature (competitors such as Lifely, LifeCharted and Day One market timelines, spoken onboarding and resurfacing) but an appealing **combination of life chapters, everyday journaling and rediscovery, with an approachable first session**. Never claim "only we" or a timeline-size comparison.
 
-## Positioning
+## Positioning (owner + Astra, 2026-10-29)
 
-- **Category:** private life archive. Not a journal app, habit tracker or productivity tool; the category framing does the differentiating.
-- **For whom:** people who feel their days pass without leaving a record. The driver is continuity (a life worth remembering), not productivity. Social job: treating one's inner life seriously without broadcasting it.
-- **Against what:** scattered tools (notes, camera roll, habit app, social feeds) or doing nothing. Name them on the page; it answers "why not use what I have?" before it forms.
-- **Story-led** (owner, 2026-10-21): present a living personal archive and demonstrate a real timeline, then adding today's memory, then rediscovering an older one. Journal is the ongoing value; Habits stays available but in the background. This supersedes the earlier speed-led message ("under 20 seconds") and the resurfacing-first feature order.
-- **Promise guardrails** (T0044): do not claim entries automatically become the timeline (they don't); keep AI (Life Setup) out of the brand promise; it may appear only as an opt-in privacy guarantee.
-- **Brand line:** the tagline "Keep your days. See your story." is the hero headline (owner, 2026-10-29; replaces "Turn your days into a life story." and the working line "Remember the life you're living"). The owner approves the remaining hero and description copy (T0044 A1/A2).
-- **Internal one-liner** for pressure-testing copy: "All My Days turns daily moments into a private visual archive that gets better over time, unlike scattered tools that capture but never synthesise."
-- **Tribe line** (self-selects the right visitors): "For people who believe their days are worth remembering."
+- **Best-fit first segment (hypothesis to validate):** people entering a new chapter (move, graduation, new job, relationship, milestone birthday), roughly 28–40, who keep photos and occasional notes but no coherent record. Their alternatives: Photos plus Notes, an occasional journal, albums, or doing nothing. Established Day One users are a harder first audience.
+- **Value themes, in order:** see your life as chapters and moments on one private timeline; keep today in a light journal; rediscover memories over time. Story draws people in, Journal is why they stay, Habits stays in the background.
+- **Headline:** the tagline "Keep your days. See your story." (owner, 2026-10-29).
+- **Subhead (draft, owner approves):** "Build a private timeline of the moments and chapters that shaped you. Keep a journal of today, and rediscover memories along the way."
+- "A private home for your memories" is supporting language. "One place on the internet that's yours" is too ambiguous for the subhead (reads as a website or social profile).
+- **AI:** the Story-led promise stays; the onboarding demonstration may show Life Setup when it states plainly that optional AI prepares a draft the user reviews, and that manual entry is always available (owner, 2026-10-29). Never hide AI behind "speak or type", never lead with "AI builds your timeline", never name the provider or claim "anonymous" AI.
+- **Never claim** that entries join the timeline automatically. Saving a journal moment to My Story is a deliberate action (T0050); show it only once it ships.
 
 ## Narrative
 
-The page follows one arc; each section has exactly one job and one visual idea. The visitor is the hero ("you are already living a remarkable story"); the app is the guide with a three-step plan: start free, capture one meaningful thing today, watch the archive grow more valuable.
+The same order on desktop and at 390px; each section has one job and one visual idea. The three demo moments match the launch playbook.
 
-1. **Hero:** the promise must be legible in five seconds; concrete beats poetic. Primary CTA `Start Free`. Show real product visuals, never a labelled placeholder.
-2. **Story hub:** fragmented inputs converging into one record; one sentence naming what visitors switch from.
-3. **Proof sequence:** timeline (the durable object users build), then capture (dashboard, journal), then resurfacing (the archive gets better with time; the strongest paid-value proof). Habits supports, never leads.
-4. **Privacy and ownership:** prominent, before the final CTA. In this category privacy is conversion copy, not legal copy: private by default, export or delete anytime, no ads, no selling, no training on user data, protected temporary media links, opt-in AI. Claims must match [legal-launch.md](legal-launch.md): privacy is server-side, so never imply end-to-end encryption or that operators can never access data.
-5. **Final CTA:** "Begin your timeline", with honest urgency (another day passes uncaptured) and a visible path to `/pricing`. Quote prices only from the live plans, never hard-coded copy.
+1. **Hero:** headline, subhead, "Start your free trial", visible Sign in, a static real timeline capture (a phone capture on phones).
+2. **Timeline proof:** phases, memories, dates and photos; a short muted clip over a poster still.
+3. **Scattered tools → one home:** compressed and placed after the first product proof; visually distinctive, with small visual chips per tool (camera roll, notes or journal app, habit tracker, photo memories, social feed); on phones a short converging chip row, never a stack of cards. No vendor logos, no implied imports.
+4. **Start in minutes (moment 1):** the Life Setup reveal, a short ramble becoming a first timeline, in a user-started recording with captions and disclosed edited waits.
+5. **Keep today (moment 2):** one capture section (short ordinary entry, one photo, mood/energy), with "Save to My Story" only once T0050 ships; habits as a supporting line.
+6. **Rediscover (moment 3):** one emotionally specific anniversary card, readable.
+7. **Commitment:** privacy guarantees, export and delete, the trial and the archive promise, a compact FAQ (privacy, trial and price and what happens after, platforms, leaving, AI optional).
+8. **Final CTA:** "Start your free trial" plus a path to `/pricing`.
 
-## Objections
+Rules: beside every CTA, "{N} days of Pro free. No card needed." from `TRIAL_DURATION_DAYS`; prices only on `/pricing` (annual first). Privacy claims must match [legal-launch.md](legal-launch.md): privacy is server-side, so never imply end-to-end encryption or that operators can never access data. Store buttons show accurate availability text until real store links exist.
 
-| Objection | Counter |
-| --- | --- |
-| Effort: "Can I keep this up?" | Fast capture and one meaningful first action |
-| Trust: "Is my private data safe?" | Privacy guarantees beside feature value, not in the footer |
-| Value: "Why pay?" | Compounding archive: timeline, resurfacing, media, exports |
-| Fit: "Is this another productivity app?" | Life-archive positioning and emotional continuity |
+## Proof
+
+- **Social proof:** only real, verifiable proof (consented testimonials, actual counts); leave the slot out until it exists. An optional signed founder note shows accountability, not customer validation.
+- **Product proof:** real UI of a fictional demo account, captioned "Example account with fictional entries". Phone captures come from the current iOS TestFlight build (owner, 2026-10-29); desktop captures are real web captures of the same account, never composited from phone UI. Browser `?mobileShell=1` captures are rehearsals only.
+- **Assets:** a small reusable set: hero still, 10–15 s timeline clip, 20–30 s Life Setup clip, journal still, resurfacing still, optional habit still. Stills AVIF/WebP at 250 KB or less; clips MP4 H.264 (WebM if smaller), no audio, poster, 2–4 MB, deferred below the fold, pause control. Initial mobile transfer about 1 MB excluding deferred video. The same capture session feeds the playbook's demo recording and the store screenshot kit.
+- **Demo data:** one fictional person in two accounts, both on paid Pro so trial chrome never shows: an empty account for recording Life Setup from a prepared ramble, and an established archive (about 24–36 Story items over several years, three habits with realistic misses and one milestone, 8–12 weeks of journal, entries dated exactly one year and six months before the capture day). Ordinary concrete moments over glamour; consistent chronology. Seed everything before Today is first opened on the capture day, because the daily resurfacing card freezes once chosen.
+- **Photos:** licensed (Pexels first, then Unsplash) through provider-approved downloads; ordinary, coherent scenes; no identifiable people, prominent brands or artwork, or sensitive captions (implied endorsement is prohibited). A manifest records asset ID, creator, source URL, download date, licence evidence and edits.
 
 ## Visual direction
 
-- The landing page is dark only (owner, 2026-10-29); it does not follow the visitor's colour mode. Keep the dark cinematic identity: ink surfaces, one blue action colour, noise grain, the slow star canvas, the hub-and-spoke section, sparse dividers, generous spacing and readable line lengths. Avoid generic SaaS grids and stacks of cards.
-- Motion supports atmosphere and comprehension only (slow stars, subtle reveals, connector lines implying synthesis). Reveals respect reduced motion; the hero star drift deliberately runs regardless (owner, 2026-10-29). Content must be readable before any client script runs.
-- Brand placements follow T0043/T0044: `BrandLockup` on light surfaces, `Logo` plus `BrandWordmark` where the ink changes colour.
+- Dark only (owner, 2026-10-29), forced regardless of the visitor's colour mode. Keep the cinematic identity: ink surfaces, one blue action colour, noise grain, the slow star canvas, sparse dividers, generous spacing and readable line lengths. Avoid generic SaaS grids and stacks of cards.
+- Motion supports atmosphere and comprehension only. Reveals respect reduced motion; the hero star drift deliberately runs regardless (owner, 2026-10-29). Content must be readable before any client script runs.
+- At 390px: no forced full-height hero, Sign in reachable, no sticky CTA unless observation shows people lose the next action, nothing clipped (follow `docs/DESIGN.md` fitting order).
+- Brand placements follow T0043: `BrandLockup` on light surfaces, `Logo` plus `BrandWordmark` where the ink changes colour.
 
-## Social proof
+## Measurement and learning
 
-Use only real, verifiable proof: actual user counts and testimonials from real users with their consent. Never placeholder or invented numbers or quotes; leave the slot out until real proof exists.
-
-## Experiments and metrics
-
-Prefer bold tests over cosmetic ones: hero promise (story-led line vs. job-led "Turn your days into a private life archive"), privacy before vs. after features, CTA `Start Free` vs. `Begin your timeline`. Judge by signup conversion, first-entry completion, day-7 return, resurfacing engagement and later free-to-paid conversion; events and report definitions are in [lean-analytics.md](lean-analytics.md).
+- **Consent-free counts from requests the server already receives** (no browser beacon; Astra 2026-10-29): daily aggregate counters of landing and pricing document requests by page version and source class (the initial request's referrer host, plus the allowlisted acquisition codes from [lean-analytics.md](lean-analytics.md)), and completed signups by CTA placement and version, carried in the URL (`/login?from=…&v=…`) through email confirmation and the OAuth return. No cookies, device storage, IP, user agent or per-visitor IDs; counting never blocks navigation or signup. Pending owner approval of the migration and of the privacy-policy reconciliation (the policy says analytics are off until Accept).
+- These counts compare exposure-level conversion between versions; they never join to people. Signup to activation and purchase stay in the consented in-app pipeline. Never divide counts by consented cohorts.
+- Learn first from two small rounds of moderated sessions with recruited target users. Then, once traffic allows, one test at a time: a satisfying beginning versus a mature archive; chapter-building versus rediscovery as the supporting promise.
