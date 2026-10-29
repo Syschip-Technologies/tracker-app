@@ -2153,7 +2153,8 @@ html:has(.marketing) {
   --lp-gutter: clamp(20px, 5vw, 48px);
   position: relative;
   min-height: 100vh;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden would make this the scroll container and break sticky children (legal contents). */
+  overflow-x: clip;
   background: var(--lp-bg);
   color: var(--lp-t1);
   font-family: var(--lp-text);
