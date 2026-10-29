@@ -5,18 +5,18 @@ Created: 2026-10-14 12:40
 
 ## Status
 
-_As of 2026-10-14._
-- **Not started.** It applies the brand approved in [T0043](archive/T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
+_As of 2026-10-29._
+- **A1 in progress** on `agent/T0023` (redesigned landing page, synced with `dev`): dark only, hero headline is the tagline. Still open in A1: lockup in header and footer, real screenshots in the feature rows, owner approval of the remaining copy. A2–A5 not started. It applies the brand approved in [T0043](archive/T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
 - **Brand inputs:**
   - mark F4;
   - Varela Round 400 wordmark (outlined);
   - tagline "Keep your days. See your story.";
   - assets in `design/brand/final/` and `design/brand/export/`.
-- **Timing (owner, 2026-10-14):** stage 5 of T0045, after the production beta; the landing page will use real screenshots of the post-beta app. Social work moved to T0048 (not in v1).
+- **Timing (owner, 2026-10-14):** stage 5 of T0045, after the production beta. Social work moved to T0048 (not in v1). **Screenshots (owner, 2026-10-29):** app coding is complete, so landing and store screenshots come from the current iOS TestFlight build rather than waiting for the beta to end; recapture only screens the beta visibly changes.
 - **Depends on other work:**
   - Store listings need the store accounts and listing setup (T0046; Play waits on the D-U-N-S number, KIM K21).
   - Checkout branding needs Cashfree dashboard access (human).
-- **Decisions needed:** final landing hero and description copy (draft in A1, owner approves). Store screenshot set and framing (A3).
+- **Decisions needed:** remaining landing copy (hero body, description meta; owner approves). The June proposals under Decisions. Store screenshot set and framing (A3).
 
 ## User Summary
 
@@ -50,6 +50,7 @@ _As of 2026-10-14._
     - App Store icon `export/app-icon-1024.png`.
 - Settled (owner, 2026-10-14): scope is the landing refresh, store listings and checkout branding. The social kit moved to T0048 (not in v1).
 - Settled (developer, 2026-10-14): browser verification is **visual**.
+- Settled (owner, 2026-10-29): the ticket stays whole (not split). The landing page is **dark only**. The hero headline is the tagline "Keep your days. See your story.", superseding the working hero line below.
 - Settled (owner, 2026-10-21; MRR review, Astra consulted): acquisition copy (landing and store listings) is **Story-led**. It presents a living personal archive ("Remember the life you're living" as the working hero line) and demonstrates a real timeline, then adding today's memory, then rediscovering an older one. Journal is the ongoing value; Habits stays available but in the background. First-run Life Setup ([T0049](T0049__first-run-life-setup.md)) is the in-app counterpart. The owner still approves the final hero copy in A1. This supersedes "daily keeping plus My Story" below where they differ.
 - Proposed (Astra, 2026-10-14; owner to confirm in A1/A2):
   - App Store subtitle "Journal & life timeline". The tagline is 31 characters, over Apple's 30-character limit.
@@ -79,7 +80,7 @@ _As of 2026-10-14._
 - [ ] A1: **Landing page.**
   - Header and footer use the lockup; the hero carries the tagline.
   - Copy is Story-led (living personal archive; Habits in the background) per the 2026-10-21 decision, instead of speed.
-  - Light and dark both hold.
+  - Dark only (owner, 2026-10-29); the page holds whatever the visitor's colour mode.
   - Copy drafts are approved by the owner before landing.
 - [ ] A2: The site description meta matches the new positioning and is owner-approved.
 - [ ] A3: **App Store listing.**
@@ -95,7 +96,7 @@ _As of 2026-10-14._
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1, A2 | Visual mode: Playwright screenshots of the landing page at 390 and 1440 wide, light and dark → `_ops/artifacts/t0044/`. Meta-tag check | Pending |
+| A1, A2 | Visual mode: Playwright screenshots of the landing page at 390 and 1440 wide (dark only) → `_ops/artifacts/t0044/`. Meta-tag check | Pending |
 | A3, A4 | Store console previews (human), screenshots of each listing page | Pending |
 | A5 | A sandbox checkout screenshot showing the branding | Pending |
 

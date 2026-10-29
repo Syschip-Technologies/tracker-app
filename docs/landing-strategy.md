@@ -14,7 +14,7 @@ Purpose: positioning, narrative and conversion decisions for the public landing 
 - **Against what:** scattered tools (notes, camera roll, habit app, social feeds) or doing nothing. Name them on the page; it answers "why not use what I have?" before it forms.
 - **Story-led** (owner, 2026-10-21): present a living personal archive and demonstrate a real timeline, then adding today's memory, then rediscovering an older one. Journal is the ongoing value; Habits stays available but in the background. This supersedes the earlier speed-led message ("under 20 seconds") and the resurfacing-first feature order.
 - **Promise guardrails** (T0044): do not claim entries automatically become the timeline (they don't); keep AI (Life Setup) out of the brand promise; it may appear only as an opt-in privacy guarantee.
-- **Brand line:** tagline "Keep your days. See your story." Hero line candidates: "Remember the life you're living" (working line), "Turn your days into a life story." (current page). The owner approves the final hero and description copy (T0044 A1/A2).
+- **Brand line:** the tagline "Keep your days. See your story." is the hero headline (owner, 2026-10-29; replaces "Turn your days into a life story." and the working line "Remember the life you're living"). The owner approves the remaining hero and description copy (T0044 A1/A2).
 - **Internal one-liner** for pressure-testing copy: "All My Days turns daily moments into a private visual archive that gets better over time, unlike scattered tools that capture but never synthesise."
 - **Tribe line** (self-selects the right visitors): "For people who believe their days are worth remembering."
 
@@ -39,7 +39,7 @@ The page follows one arc; each section has exactly one job and one visual idea. 
 
 ## Visual direction
 
-- Keep the dark cinematic identity: ink surfaces, one blue action colour, noise grain, the slow star canvas, the hub-and-spoke section, sparse dividers, generous spacing and readable line lengths. Avoid generic SaaS grids and stacks of cards.
+- The landing page is dark only (owner, 2026-10-29); it does not follow the visitor's colour mode. Keep the dark cinematic identity: ink surfaces, one blue action colour, noise grain, the slow star canvas, the hub-and-spoke section, sparse dividers, generous spacing and readable line lengths. Avoid generic SaaS grids and stacks of cards.
 - Motion supports atmosphere and comprehension only (slow stars, subtle reveals, connector lines implying synthesis). Reveals respect reduced motion; the hero star drift deliberately runs regardless (owner, 2026-10-29). Content must be readable before any client script runs.
 - Brand placements follow T0043/T0044: `BrandLockup` on light surfaces, `Logo` plus `BrandWordmark` where the ink changes colour.
 
