@@ -2,7 +2,7 @@
 
 ## Read first (once per slot session)
 - `STRUCTURE.md` (project map)
-- `AGENTS.md` (rules + end process)
+- `AGENTS.override.md` (rules + end process)
 - Tickets: `tickets/T####__*.md` (template: `tickets/TEMPLATE.md`)
 
 ## Typical flow (human)
