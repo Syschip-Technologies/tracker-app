@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { LEGAL_COMPANY } from '~/utils/legal'
+
 definePageMeta({ layout: false, ssr: true })
 
 const nativeUser = useSupabaseUser()
@@ -34,6 +36,8 @@ useHead({
 })
 
 const isScrolled = ref(false)
+// SSR content stays visible; reveal effects hide off-screen sections only once the observer is live.
+const revealReady = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
 const starsCanvas = ref<HTMLCanvasElement | null>(null)
 
@@ -42,6 +46,7 @@ let connectorFrameId: number | null = null
 let starFrameId: number | null = null
 let lastStarFrameTime = 0
 let cleanupStarResize: (() => void) | null = null
+let reducedMotionQuery: MediaQueryList | null = null
 
 const heroPreview = {
   src: '/landing/hero-app-preview.png',
@@ -221,11 +226,9 @@ const handleScroll = () => {
 }
 
 const setupRevealObserver = () => {
-  if (!pageEl.value || !('IntersectionObserver' in window)) {
-    pageEl.value?.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'))
-    return
-  }
+  if (!pageEl.value || !('IntersectionObserver' in window)) return
 
+  revealReady.value = true
   revealObserver = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
@@ -392,6 +395,11 @@ const startHeroStarAnimation = () => {
   stopHeroStarAnimation()
   if (!resizeHeroStarCanvas()) return
 
+  if (reducedMotionQuery?.matches) {
+    paintHeroStarCanvas(performance.now(), false)
+    return
+  }
+
   starFrameId = requestAnimationFrame(stepHeroStars)
 }
 
@@ -400,7 +408,12 @@ onMounted(async () => {
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })
-  cleanupStarResize = () => window.removeEventListener('resize', startHeroStarAnimation)
+  reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  reducedMotionQuery.addEventListener('change', startHeroStarAnimation)
+  cleanupStarResize = () => {
+    window.removeEventListener('resize', startHeroStarAnimation)
+    reducedMotionQuery?.removeEventListener('change', startHeroStarAnimation)
+  }
   window.addEventListener('resize', startHeroStarAnimation, { passive: true })
 
   setupRevealObserver()
@@ -422,7 +435,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="pageEl" class="landing-page">
+  <div ref="pageEl" class="landing-page" :class="{ 'reveal-ready': revealReady }">
     <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
       <NuxtLink to="/" class="nav-logo" aria-label="All My Days home">
         <img class="logo-mark -mx-1" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
@@ -676,7 +689,7 @@ onBeforeUnmount(() => {
           <NuxtLink to="#features">Features</NuxtLink>
           <NuxtLink to="/privacy">Privacy</NuxtLink>
           <NuxtLink to="/terms">Terms</NuxtLink>
-          <NuxtLink to="/login?tab=signup">Contact</NuxtLink>
+          <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
         </nav>
         <div class="footer-r">
           <span>© 2026 All My Days</span>
@@ -1931,14 +1944,14 @@ onBeforeUnmount(() => {
 }
 
 .reveal {
-  opacity: 0;
-  transform: translateY(20px);
   transition: opacity 0.7s var(--lp-ease), transform 0.7s var(--lp-ease);
 }
 
-.reveal.in {
-  opacity: 1;
-  transform: none;
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-ready .reveal:not(.in) {
+    opacity: 0;
+    transform: translateY(20px);
+  }
 }
 
 .d1 {
@@ -2223,11 +2236,6 @@ onBeforeUnmount(() => {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.001ms !important;
-  }
-
-  .reveal {
-    opacity: 1;
-    transform: none;
   }
 
   .stars {
