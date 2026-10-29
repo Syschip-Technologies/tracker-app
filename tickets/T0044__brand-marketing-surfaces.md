@@ -6,7 +6,9 @@ Created: 2026-10-14 12:40
 ## Status
 
 _As of 2026-10-29._
-- **A1 in progress** on `agent/T0023` (redesigned landing page, synced with `dev`): dark only, hero headline is the tagline. Still open in A1: lockup in header and footer, real screenshots in the feature rows, owner approval of the remaining copy. A2–A5 not started. It applies the brand approved in [T0043](archive/T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
+- **A1 in progress** on `agent/T0023` (redesigned landing page, synced with `dev`): dark only, hero headline is the tagline. **Conversion strategy settled 2026-10-29** (owner + Astra; `docs/landing-strategy.md`): trial-led CTAs, three demo moments, compressed scattered-tools section, AI disclosed in the onboarding demo, demo account and capture pipeline, consent-free request counts. Next: agent prep pack for **Checkpoint 1** (copy, storyboard, fixture, photos). A2–A5 not started.
+- **Blocked on the owner:** land root `dev` (T0051 trial, launch playbook) to `origin/dev`, then w2 syncs; T0051 rewrites the old landing CTAs that this page replaces.
+- It applies the brand approved in [T0043](archive/T0043__logo-redesign-and-brand-integration.md) to surfaces outside the app.
 - **Brand inputs:**
   - mark F4;
   - Varela Round 400 wordmark (outlined);
@@ -16,7 +18,7 @@ _As of 2026-10-29._
 - **Depends on other work:**
   - Store listings need the store accounts and listing setup (T0046; Play waits on the D-U-N-S number, KIM K21).
   - Checkout branding needs Cashfree dashboard access (human).
-- **Decisions needed:** remaining landing copy (hero body, description meta; owner approves). The June proposals under Decisions. Store screenshot set and framing (A3).
+- **Decisions needed:** the copy deck at Checkpoint 1 (subhead, section copy, FAQ, description meta); the counter migration and privacy-policy line (measurement); store screenshot set and framing (A3).
 
 ## User Summary
 
@@ -59,12 +61,21 @@ _As of 2026-10-29._
   - Keep AI (Life Setup) out of the brand promise.
 - Prerequisite: store listing access (T0046, KIM K21; owner: human) for A3/A4. A1 and A2 can proceed meanwhile.
 - Prerequisite: Cashfree dashboard access (owner: human) for A5.
-- Landing positioning, narrative and guardrails: `docs/landing-strategy.md` (consolidated 2026-10-29 from the June T0023 strategy notes, reconciled with the 2026-10-21 decision).
-- Proposed (June T0023 strategy; owner to accept or drop in A1):
-  - Replace the four feature-row placeholders (`preview:` in `app/pages/index.vue`) with real screenshots of the post-beta app.
-  - Add "Pricing" to the landing nav; add a live-price signal and "Compare plans" beside the final CTA.
-  - Add the tribe line under the hero and one Story-hub sentence naming the scattered tools visitors switch from.
-  - Add social proof only once real (user count, consented testimonial in the privacy section).
+- Landing positioning, narrative, proof, demo and measurement: `docs/landing-strategy.md` (rewritten 2026-10-29; it supersedes the June T0023 proposals).
+- Settled (owner, 2026-10-29; Astra consulted twice; conversion strategy session):
+  - **Offer on the page:** the 7-day trial, no card (T0051). CTAs "Start your free trial"; trial line beside each CTA from `TRIAL_DURATION_DAYS`; the archive promise in the commitment section; prices only on `/pricing`.
+  - **Structure:** hero → timeline proof → compressed scattered-tools section → start in minutes (Life Setup) → keep today → rediscover → commitment (privacy, trial, FAQ) → final CTA. Same order at 390px.
+  - **Scattered-tools section:** compressed, after the first proof, visually distinctive with small visual chips per tool, a converging chip row on phones.
+  - **AI:** the Life Setup demonstration is allowed with plain disclosure that optional AI prepares a draft the user reviews; manual entry always available. This supersedes "AI only as an opt-in privacy guarantee".
+  - **Photos:** agents source licensed images (no identifiable people) with a provenance manifest; the owner supplies stock images only for gaps the agent lists.
+  - **Measurement:** consent-free aggregate counts from existing server requests (no browser beacon, no cookies); PostHog stays consent-gated. The migration and privacy-policy reconciliation need owner approval.
+- Settled (developer, 2026-10-29): two fictional demo accounts on preview, both on paid Pro through the development override (no trial chrome in captures): an empty one for recording Life Setup, an established archive. The seeder replays a fixture through normal APIs (dry-run by default, preview by default, manifest of created IDs). The internal TestFlight build uses preview, so capture needs no production step; a production App Review account (T0046) is a later, separately approved replay.
+- Dependency: T0050 (save a journal moment to My Story) is not required; the "Save to My Story" moment appears on the page only once it ships.
+- **Checkpoints (human):**
+  1. Copy deck, storyboard, fixture spec, photo shortlist (agent prepares) → owner approves.
+  2. Numbered native shot list on seeded preview accounts (agent prepares and rehearses) → owner captures in TestFlight.
+  3. Finished page with 390/768/1440 evidence and claim checks → owner signs off. Measurement migration and privacy-policy line are approved separately.
+- Known in-app copy issue for a separate ticket: the first-run step "You review before anything is saved" (`app/pages/app/welcome.vue`) is broader than true; capture text is stored through the ingestion API before the commit.
 
 ### Owners and contracts
 
@@ -79,7 +90,8 @@ _As of 2026-10-29._
 
 - [ ] A1: **Landing page.**
   - Header and footer use the lockup; the hero carries the tagline.
-  - Copy is Story-led (living personal archive; Habits in the background) per the 2026-10-21 decision, instead of speed.
+  - Copy is Story-led (living personal archive; Habits in the background) per the 2026-10-21 decision, instead of speed, following the 2026-10-29 structure; trial wording, no Free plan anywhere.
+  - Every placeholder is replaced by real captures of the demo account; 390px reads fully (Sign in reachable, nothing clipped); initial mobile transfer about 1 MB excluding deferred video.
   - Dark only (owner, 2026-10-29); the page holds whatever the visitor's colour mode.
   - Copy drafts are approved by the owner before landing.
 - [ ] A2: The site description meta matches the new positioning and is owner-approved.
@@ -96,12 +108,12 @@ _As of 2026-10-29._
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1, A2 | Visual mode: Playwright screenshots of the landing page at 390 and 1440 wide (dark only) → `_ops/artifacts/t0044/`. Meta-tag check | Pending |
+| A1, A2 | Visual mode: Playwright screenshots of the landing page at 390, 768 and 1440 wide (dark only) → `_ops/artifacts/t0044/`; transfer size; claim checks against code and the playbook's never-claim list. Meta-tag check | Pending |
 | A3, A4 | Store console previews (human), screenshots of each listing page | Pending |
 | A5 | A sandbox checkout screenshot showing the branding | Pending |
 
 ### Development plan
 
-1. A1–A2: landing copy draft → owner approval → implementation → visual check.
+1. A1–A2: after root `dev` lands and w2 syncs: prep pack → Checkpoint 1 → seeder (`scripts/demo-seed.mjs`, fixture in `design/landing/`), dev Pro route, capture script → seed preview + rehearse → Checkpoint 2 (TestFlight capture) → page implementation and consent-free counters → visual check → Checkpoint 3. Timing follows the playbook calendar (demo recording Nov 3–9, final screenshots Nov 24–30).
 2. A3–A4: once store listing access exists (T0046).
 3. A5: with the owner in the Cashfree dashboard.
