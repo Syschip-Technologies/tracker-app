@@ -53,7 +53,7 @@ const SAFE_ROUTE_SEGMENTS = new Set([
 ])
 
 const SAFE_PAGE_ROUTES = new Set([
-  '/', '/pricing', '/privacy', '/privacy/choices', '/subprocessors', '/terms', '/login', '/confirm', '/forgot-password', '/update-password',
+  '/', '/pricing', '/privacy', '/terms', '/login', '/confirm', '/forgot-password', '/update-password',
   '/native-launch', '/app', '/app/journal', '/app/habits', '/app/story', '/app/settings'
 ])
 

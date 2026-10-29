@@ -36,7 +36,11 @@ Rules: beside every CTA, "{N} days of Pro free. No card needed." from `TRIAL_DUR
 
 **Phones and the native apps (pending until the apps are in the stores; owner, 2026-10-29):** on phone widths the primary CTA becomes the store badges for the visitor's platform (App Store or Google Play), and web signup stays available as a quieter "or continue on the web" link. Reason: on a phone the native app is where the habit forms (notifications, the home screen, capture on the go), so it should be the default path. Change as little as possible: store URLs in one constant, platform chosen after mount (hydration-safe; both badges render server-side), nothing else in the page structure changes.
 
-## Proof
+## Pricing page (owner, 2026-10-30)
+
+- **One plan, Pro, entered through the trial.** No decoy tiers and no trial-versus-Pro columns: a single plan card (price and CTA beside features grouped as the landing's value themes: your story, keep today, rediscover, yours and private), then the trial as a three-step line (today: all of Pro, no card, 2 GB; a reminder email a day before it ends; after 7 days: Pro, or the archive with nothing charged or deleted), a short FAQ and the closing CTA.
+- Annual first, with the monthly equivalent and the computed saving; monthly one tap away. Prices come from `WEB_PRICES` in the currency web checkout will charge (INR in India, USD elsewhere, from Cloudflare's country header).
+- The primary CTA is "Start your free trial"; "Upgrade" in the app is secondary, for people already trying it. Never claim "unlimited": Pro's item counts are safety caps; state the 20 GB of media instead.
 
 - **Social proof:** only real, verifiable proof (consented testimonials, actual counts); leave the slot out until it exists. An optional signed founder note shows accountability, not customer validation.
 - **Product proof:** real UI of a fictional demo account, captioned "Example account with fictional entries". Phone captures come from the current iOS TestFlight build (owner, 2026-10-29); desktop captures are real web captures of the same account, never composited from phone UI. Browser `?mobileShell=1` captures are rehearsals only.
