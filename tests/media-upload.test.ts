@@ -248,6 +248,7 @@ test('faststart keeps files it cannot rewrite safely', async () => {
     ['external data reference', chunks => moovWith(chunkOffsets(chunks), [], fullBox('url ', 0, new TextEncoder().encode('http://x\0')))],
     ['offset outside media data', chunks => moovWith(chunkOffsets([chunks[0]!, 4]))],
     ['item locations (meta/iloc)', chunks => moovWith(chunkOffsets(chunks), [fullBox('meta', 0, box('hdlr', new Uint8Array(24)), fullBox('iloc', 0, new Uint8Array(8)))])],
+    ['item locations under meco (meco/meta/iloc)', chunks => moovWith(chunkOffsets(chunks), [box('meco', fullBox('meta', 0, box('hdlr', new Uint8Array(24)), fullBox('iloc', 0, u32(chunks[0]!))))])],
     ['non-XMP uuid (e.g. C2PA)', chunks => moovWith(chunkOffsets(chunks), [box('uuid', new Uint8Array(16).fill(7), new Uint8Array(8))])],
     ['32-bit offset overflow', () => moovWith(chunkOffsets([0xFFFFFFF0]))]
   ];

@@ -33,7 +33,8 @@ const PADDING = new Set(['free', 'skip', 'wide']);
 // Containers inside moov that can hold chunk offsets, data references or metadata.
 const CONTAINERS = new Set(['trak', 'mdia', 'minf', 'stbl', 'dinf', 'edts', 'udta']);
 // Structures with file positions this rewrite does not relocate, or that mark a layout it does not support.
-const REFUSED = new Set(['mvex', 'moof', 'mfra', 'sidx', 'ssix', 'saio', 'iloc', 'cmov']);
+// meco can carry meta/iloc with absolute offsets, so it is refused rather than walked.
+const REFUSED = new Set(['mvex', 'moof', 'mfra', 'sidx', 'ssix', 'saio', 'iloc', 'cmov', 'meco']);
 
 const fourcc = (bytes: Uint8Array, at: number) => String.fromCharCode(bytes[at]!, bytes[at + 1]!, bytes[at + 2]!, bytes[at + 3]!);
 const hex = (bytes: Uint8Array, at: number, length: number) => Array.from(bytes.subarray(at, at + length), byte => byte.toString(16).padStart(2, '0')).join('');
