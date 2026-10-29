@@ -140,7 +140,8 @@ const faqs = [
   },
   {
     q: 'Where can I use it?',
-    a: 'On the web, iPhone and Android, with one archive that stays in sync across them.'
+    // Update with the native store routing once the apps are live (T0044).
+    a: 'On the web now. iPhone and Android apps are coming soon, with one archive that stays in sync across all of them.'
   }
 ]
 
@@ -1345,6 +1346,8 @@ onBeforeUnmount(() => {
   align-items: center;
   grid-template-columns: 1fr 1fr;
   gap: 48px;
+  /* Rows are anchor targets (#start); keep them clear of the fixed nav. */
+  scroll-margin-top: 96px;
 }
 
 .feature-row.reverse {
