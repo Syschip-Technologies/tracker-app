@@ -2,7 +2,8 @@
 import { LEGAL_COMPANY } from '~/utils/legal'
 import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 
-definePageMeta({ layout: false, ssr: true })
+// Dark only (owner, 2026-10-29): forcing the mode keeps html class, scrollbars and Nuxt UI parts dark too.
+definePageMeta({ layout: false, ssr: true, colorMode: 'dark' })
 
 const nativeUser = useSupabaseUser()
 const nativeSession = useSupabaseSession()
@@ -455,8 +456,8 @@ onBeforeUnmount(() => {
         <div class="hero-inner">
           <div>
             <h1 class="hero-h1 reveal">
-              Turn your days into<br>
-              <em>a life story.</em>
+              Keep your days.<br>
+              <em>See your story.</em>
             </h1>
             <p class="hero-body reveal d1">
               All My Days captures moments of your life — your memories, photos, habits,
