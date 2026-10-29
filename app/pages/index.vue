@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { LEGAL_COMPANY } from '~/utils/legal'
+import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 
 definePageMeta({ layout: false, ssr: true })
 
@@ -649,7 +650,7 @@ onBeforeUnmount(() => {
         <div class="final-cta-inner">
           <h2 class="reveal"><em>Begin your timeline.</em></h2>
           <p class="sub reveal d1 pt-6">
-            Free to start. Plus from $5/month. Lifetime from $140.
+            Free to start. Upgrade to Pro anytime.
           </p>
           <div class="final-btns reveal d2">
             <NuxtLink to="/login?tab=signup" class="cta-primary final-primary">
@@ -677,8 +678,7 @@ onBeforeUnmount(() => {
         </div>
         <nav class="footer-nav" aria-label="Footer">
           <NuxtLink to="#features">Features</NuxtLink>
-          <NuxtLink to="/privacy">Privacy</NuxtLink>
-          <NuxtLink to="/terms">Terms</NuxtLink>
+          <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
           <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
         </nav>
         <div class="footer-r">
@@ -1906,7 +1906,8 @@ onBeforeUnmount(() => {
 
 .footer-nav {
   display: flex;
-  gap: 22px;
+  flex-wrap: wrap;
+  gap: 8px 22px;
 }
 
 .footer-nav a {
@@ -2031,8 +2032,10 @@ onBeforeUnmount(() => {
     display: flex;
     width: 100%;
     max-width: 360px;
+    aspect-ratio: auto;
     margin: 0 auto;
     padding: 18px;
+    border-radius: var(--lp-rl);
     order: var(--mobile-order);
     transform: none !important;
   }
