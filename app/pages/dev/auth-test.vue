@@ -8,7 +8,7 @@
             :loading="isRefreshing"
             variant="outline"
             size="sm"
-            icon="i-heroicons-arrow-path"
+            icon="i-lucide-refresh-cw"
             @click="refreshUserData"
           >
             Refresh

@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dependency_root="$project_root"
+if [[ ! -x "$dependency_root/node_modules/.bin/esbuild" ]]; then
+  slot_parent="$(cd "$project_root/../.." && pwd)"
+  if [[ -x "$slot_parent/node_modules/.bin/esbuild" ]]; then
+    dependency_root="$slot_parent"
+  else
+    echo "security/privacy tests require the workspace esbuild installation" >&2
+    exit 1
+  fi
+fi
+
+core_bundle="$(mktemp --suffix=.security-privacy-core.cjs)"
+account_bundle="$(mktemp --suffix=.security-privacy-account.cjs)"
+billing_bundle="$(mktemp --suffix=.security-privacy-billing.cjs)"
+life_setup_bundle="$(mktemp --suffix=.security-privacy-life-setup.cjs)"
+notification_bundle="$(mktemp --suffix=.security-privacy-notification.cjs)"
+consent_bundle="$(mktemp --suffix=.security-privacy-consent.cjs)"
+trap 'rm -f "$core_bundle" "$account_bundle" "$billing_bundle" "$life_setup_bundle" "$notification_bundle" "$consent_bundle"' EXIT
+
+cd "$project_root"
+esbuild="$dependency_root/node_modules/.bin/esbuild"
+node_path="$project_root/node_modules:$dependency_root/node_modules"
+common=(
+  --bundle
+  --platform=node
+  --format=cjs
+  --external:@libsql/client
+  --external:@capgo/capacitor-audio-recorder
+  --external:@revenuecat/purchases-capacitor
+  --alias:#imports=./tests/support/nuxt-imports.ts
+  --alias:#supabase/server=./tests/support/supabase-server.ts
+  --alias:hub:blob=./tests/support/hub-blob.ts
+  --log-level=error
+)
+
+"$esbuild" tests/security-privacy.test.ts "${common[@]}" --outfile="$core_bundle"
+NODE_ENV=test NODE_PATH="$node_path" node --test "$core_bundle"
+
+"$esbuild" tests/analytics-consent-client.test.ts "${common[@]}" --external:typescript --external:vue --outfile="$consent_bundle"
+NODE_ENV=test NODE_PATH="$node_path" node --test "$consent_bundle"
+
+"$esbuild" tests/account-data.test.ts "${common[@]}" --outfile="$account_bundle"
+NODE_ENV=test NODE_PATH="$node_path" node --test "$account_bundle"
+
+"$esbuild" tests/billing.test.ts "${common[@]}" --outfile="$billing_bundle"
+NODE_ENV=test NODE_PATH="$node_path" node --test "$billing_bundle"
+
+"$esbuild" tests/story-life-setup.test.ts "${common[@]}" --outfile="$life_setup_bundle"
+NODE_ENV=test NODE_PATH="$node_path" node --test "$life_setup_bundle"
+ALL_MY_DAYS_ESBUILD_BINARY="$esbuild" node scripts/eval-life-setup-models.mjs --help >/dev/null
+
+"$esbuild" tests/notification-retention.test.ts "${common[@]}" \
+  --external:vue/compiler-sfc --external:vue --external:typescript \
+  --outfile="$notification_bundle"
+NODE_ENV=test NODE_PATH="$node_path" node --test "$notification_bundle"

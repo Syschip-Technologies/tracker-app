@@ -1,0 +1,130 @@
+.mobile-today-header {
+  container-type: inline-size;
+  color: var(--mobile-ledger-header-text);
+  background: var(--mobile-ledger-header);
+  box-shadow: var(--mobile-ledger-header-shadow);
+}
+
+.mobile-today-header-inner {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-today-header[data-has-phases="false"] .mobile-today-header-inner {
+  grid-template-columns: 1fr;
+}
+
+.mobile-today-date-block {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding-bottom: 2px;
+  font-family: var(--font-display);
+  line-height: 1.2;
+  color: var(--mobile-ledger-header-text);
+}
+
+.mobile-today-date-block > span {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-today-date-block time {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--mobile-ledger-header-muted);
+  white-space: nowrap;
+}
+
+.mobile-today-date-block[data-layout="inline"] {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0;
+}
+
+/* With room for one line, the weekday takes the shared root-title scale
+   (.mobile-root-title); the stacked two-line layout stays compact. */
+.mobile-today-date-block[data-layout="inline"] > span {
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+
+.mobile-today-date-block[data-layout="inline"] > span::after {
+  content: ",\00a0";
+}
+
+.mobile-today-phases {
+  min-width: 0;
+  display: grid;
+  justify-content: end;
+  gap: 5px;
+}
+
+.mobile-today-phases[data-layout="single"],
+.mobile-today-phases[data-layout="stacked"] {
+  grid-template-columns: minmax(0, max-content);
+}
+
+.mobile-today-phases[data-layout="paired"],
+.mobile-today-phases[data-layout="balanced"] {
+  grid-template-columns: repeat(2, minmax(0, max-content));
+}
+
+.mobile-today-phases[data-layout="balanced"] .mobile-today-phase[data-long="true"] {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.mobile-today-phases[data-layout="balanced"] .mobile-today-phase:last-child:nth-child(odd):not([data-long="true"]) {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.mobile-today-phase {
+  --mobile-phase-color: var(--color-slate-400);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 27px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--mobile-phase-color) 42%, var(--mobile-ledger-header));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mobile-phase-color) 15%, var(--mobile-ledger-header));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--mobile-ledger-header-text);
+}
+
+.mobile-today-phase-marker {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--mobile-phase-color);
+}
+
+.mobile-today-phase > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (max-width: 22rem) {
+  .mobile-today-header-inner { grid-template-columns: minmax(76px, auto) minmax(0, 1fr); gap: 8px; }
+  .mobile-today-phase { gap: 5px; padding-inline: 7px; }
+  .mobile-today-date-block > span { font-size: 15px; }
+  .mobile-today-date-block time { font-size: 13px; }
+}

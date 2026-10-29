@@ -122,7 +122,7 @@ const handleDelete = () => {
 <template>
   <UModal
     v-model:open="open"
-    :title="mode === 'edit' ? 'Edit Plan' : 'New Plan'"
+    :title="mode === 'edit' ? 'Edit plan' : 'New plan'"
     :description="mode === 'edit' ? 'Update the target date, status, category, and notes for this plan.' : 'Create a new plan with an optional target date, status, category, and notes.'"
     :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-xl' }"
   >
@@ -130,20 +130,20 @@ const handleDelete = () => {
       <UCard class="w-full max-w-xl" :ui="{ root: 'app-modal-card' }">
         <template #header>
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Plan' : 'New Plan' }}</h3>
-            <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
+            <h3 class="text-base font-semibold text-highlighted">{{ mode === 'edit' ? 'Edit plan' : 'New plan' }}</h3>
+            <UButton icon="i-lucide-x" variant="ghost" color="error" class="web-close-x" aria-label="Close plan editor" @click="open = false" />
           </div>
         </template>
 
         <div class="space-y-4">
           <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Title</div>
-            <UInput v-model="title" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
+            <label for="plan-title-input" class="block text-sm font-medium text-highlighted">Title</label>
+            <UInput id="plan-title-input" v-model="title" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
           </div>
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="space-y-2">
-              <div class="text-sm font-medium text-default">Target date</div>
+              <div class="text-sm font-medium text-highlighted">Target date</div>
               <DatePopoverPicker
                 v-model="targetDate"
                 :week-starts-on="weekStartsOn"
@@ -155,19 +155,19 @@ const handleDelete = () => {
               <div class="text-xs text-muted">Optional — anchors the plan on the canvas.</div>
             </div>
             <div class="space-y-2">
-              <div class="text-sm font-medium text-default">Status</div>
-              <USelect v-model="status" :items="statusOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
+              <label for="plan-status-select" class="block text-sm font-medium text-highlighted">Status</label>
+              <USelect id="plan-status-select" v-model="status" :items="statusOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
             </div>
           </div>
 
           <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Category</div>
-            <USelect v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
+            <label for="plan-category-select" class="block text-sm font-medium text-highlighted">Category</label>
+            <USelect id="plan-category-select" v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
           </div>
 
           <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Description</div>
-            <UTextarea v-model="description" :rows="4" placeholder="Optional" />
+            <label for="plan-description-input" class="block text-sm font-medium text-highlighted">Description</label>
+            <UTextarea id="plan-description-input" v-model="description" :rows="4" placeholder="Optional" />
           </div>
 
           <UAlert v-if="error" color="error" variant="soft" :title="error" />
@@ -185,10 +185,10 @@ const handleDelete = () => {
             </UButton>
             <div v-else />
             <div class="flex items-center gap-2">
-              <UButton variant="outline" color="neutral" class="app-soft-secondary-action" @click="open = false">Cancel</UButton>
-              <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
+              <AppButton tone="secondary" @click="open = false">Cancel</AppButton>
+              <AppButton @click="handleSave">
                 {{ mode === 'edit' ? 'Save' : 'Create' }}
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </template>

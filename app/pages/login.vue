@@ -1,44 +1,104 @@
 <script setup lang="ts">
+import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { clearDemoClientCaches, resetDemoStores } from '#imports';
+import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonClass } from '~/utils/authUi';
+import { isAppleSignInCancel, markAppleOAuthStarted } from '~/utils/appleSignIn';
+import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
 definePageMeta({
-  layout: false
+  layout: false,
+  middleware: 'guest'
 });
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 const session = useSupabaseSession();
-const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap();
+const {
+  ready: authBootstrapReady,
+  resolving: authResolving,
+  ssrPending,
+  serviceUnavailable
+} = useAuthBootstrap();
 const route = useRoute();
-const toast = useToast();
+const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
+// Apple's TN3194 fallback: users can always remove the app from their Apple ID themselves.
+const accountDeletionText = 'You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background. If you used Sign in with Apple, you can also remove All My Days under Sign in with Apple in your Apple ID settings (or at account.apple.com).';
+// Support looks up completion by this operation ID (no session or email needed after deletion).
+const accountDeletionReference = computed(() => {
+  const ref = route.query.ref;
+  return typeof ref === 'string' && /^[0-9a-f-]{36}$/i.test(ref) ? ref : null;
+});
+const accountDeletionDescription = computed(() => accountDeletionReference.value
+  ? `${accountDeletionText} Quote reference ${accountDeletionReference.value} if you contact support about it.`
+  : accountDeletionText);
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
+const { email: authDraftEmail, rememberEmail } = useAuthDraft();
+const analyticsConsent = useAnalyticsConsent();
+const appleSignIn = useAppleSignIn();
+const legalLink = useLegalLink();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
+const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
+const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
 
-watch([user, session], () => {
-  if (!authBootstrapReady.value) {
+const nativeOAuthCompleting = ref(false);
+const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
+const runtimeConfig = useRuntimeConfig();
+const { signingOut } = useSignOut();
+// Sign-in and sign-out show the clicked button's spinner, not a full-screen splash (owner, 2026-10-14).
+// The splash only covers a launch whose existing session is still being resolved or redirected, and the app's
+// return from the OAuth browser (owner, 2026-10-16), which then continues straight into the app.
+const shouldHoldLoginScreen = computed(() => {
+  if (isNativeRuntime.value && nativeOAuthCompleting.value) {
+    return true;
+  }
+
+  if (loading.value || signingOut.value) {
+    return false;
+  }
+
+  if (authResolving.value || ssrPending.value) {
+    return true;
+  }
+
+  if (isNativeRuntime.value && !authBootstrapReady.value) {
+    return true;
+  }
+
+  return isNativeRuntime.value && (!!user.value || !!session.value);
+});
+
+watch([authBootstrapReady, user, session], ([ready]) => {
+  if (!import.meta.client) {
     return;
   }
 
-  if (user.value || session.value) {
-    navigateTo('/app', { replace: true });
+  if (isCapacitorNativeRuntime() && nativeOAuthCompleting.value) {
+    return;
   }
-}, { immediate: true });
 
-watch(authBootstrapReady, (ready) => {
+  // Sign-out leaves the app before clearing the session (useSignOut); don't send it back.
+  if (signingOut.value) {
+    return;
+  }
+
   if (ready && (user.value || session.value)) {
-    navigateTo('/app', { replace: true });
+    void navigateTo(authRedirectTarget.value, { replace: true });
   }
 }, { immediate: true });
 
 const activeTab = ref(0);
-const tabButtonClass = (index: number) => [
-  'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
-  activeTab.value === index ? 'login-auth-tab-selected' : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
-];
+const runtimePlatform = ref<'ios' | 'android' | 'web' | 'unknown'>('unknown');
+
+const trackSignupCandidate = async (userId: string | null | undefined) => {
+  // Session synchronization owns identity and the measurement handshake.
+  if (!userId || analyticsConsent.ownerId.value !== userId) return;
+  await analyticsConsent.adoptAnonymousChoiceForSignup();
+};
 
 watchEffect(() => {
   if (route.query.tab === 'signup') {
@@ -49,29 +109,191 @@ watchEffect(() => {
 });
 
 const loading = ref(false);
-const demoLoading = ref(false);
+// Which control the shared loading state belongs to, so only that button spins.
+const loadingProvider = ref<'google' | 'apple' | null>(null);
+const oauthLoading = computed(() => loading.value && loadingProvider.value !== null);
 const error = ref('');
-const success = ref('');
 
 const currentEmail = ref('');
-const forgotPasswordError = ref('');
-const signInForm = useTemplateRef<{ formRef?: { clear?: () => void }; state?: Record<string, unknown> }>('signInForm');
+const signUpPassword = ref('');
+const passwordRequirementsRequested = ref(false);
+const signInForm = useTemplateRef<{ state?: Record<string, unknown> }>('signInForm');
+
+watchEffect(() => {
+  const value = signInForm.value?.state?.email;
+  if (typeof value === 'string') rememberEmail(value);
+});
+
+const rememberCurrentSignInEmail = () => {
+  const stateValue = signInForm.value?.state?.email;
+  const inputValue = document.querySelector<HTMLInputElement>('input[name="email"]')?.value;
+  rememberEmail(inputValue || (typeof stateValue === 'string' ? stateValue : ''));
+};
 let oauthPopupMonitor: number | null = null;
+let nativeAuthUrlListener: PluginListenerHandle | null = null;
+let nativeBrowserListener: PluginListenerHandle | null = null;
+let nativeAuthCallbackInFlight: string | null = null;
+const forwardedNativeAuthCallback = useState<string | null>('native-auth-callback-url', () => null);
+const NATIVE_AUTH_PENDING_KEY = 'tracker.auth.native.pending';
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const markNativeCallbackHandled = (key: string) => {
+  if (!import.meta.client) {
+    return;
+  }
+
+  try {
+    sessionStorage.setItem(NATIVE_AUTH_CALLBACK_SEEN_KEY, key);
+  } catch {
+    // ignore unavailable storage
+  }
+};
+
+const setNativeAuthPending = () => {
+  if (!import.meta.client) {
+    return;
+  }
+
+  try {
+    sessionStorage.setItem(NATIVE_AUTH_PENDING_KEY, JSON.stringify({
+      startedAt: Date.now(),
+      signupCandidate: activeTab.value === 1
+    }));
+  } catch {
+    // ignore unavailable storage
+  }
+};
+
+const nativeAuthWasSignupCandidate = () => {
+  if (!import.meta.client) return false;
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(NATIVE_AUTH_PENDING_KEY) || 'null');
+    return pending?.signupCandidate === true;
+  } catch {
+    return false;
+  }
+};
+
+const clearNativeAuthPending = () => {
+  if (!import.meta.client) {
+    return;
+  }
+
+  try {
+    sessionStorage.removeItem(NATIVE_AUTH_PENDING_KEY);
+  } catch {
+    // ignore unavailable storage
+  }
+};
+
+const hasNativeAuthPending = () => {
+  if (!import.meta.client) {
+    return false;
+  }
+
+  try {
+    return !!sessionStorage.getItem(NATIVE_AUTH_PENDING_KEY);
+  } catch {
+    return false;
+  }
+};
+
+const isPkceVerifierMissingError = (value: unknown) => {
+  const message = String((value as any)?.message ?? value ?? '');
+  return /pkce code verifier.*not found|code verifier.*not found/i.test(message);
+};
+
+const closeNativeBrowser = async () => {
+  try {
+    await Browser.close();
+  } catch {
+    // Browser may already be closed by the platform after the deep link opens.
+  }
+};
+
+const finishNativeAuthSuccess = async () => {
+  await closeNativeBrowser();
+  // Give the native browser dismissal and WebView paint a short transition beat.
+  await wait(180);
+  await navigateTo(authRedirectTarget.value, { replace: true });
+};
+
+const handleNativeAuthCallback = async (url: string) => {
+  if (!isNativeAuthCallbackUrl(url)) {
+    return;
+  }
+
+  const callbackKey = getNativeCallbackKey(url);
+  if (wasNativeCallbackHandled(callbackKey) || nativeAuthCallbackInFlight === callbackKey) {
+    return;
+  }
+
+  loading.value = true;
+  // The callback does not say which provider; keep the one this page started, if any.
+  loadingProvider.value ??= 'google';
+  nativeOAuthCompleting.value = true;
+  nativeAuthCallbackInFlight = callbackKey;
+  error.value = '';
+
+  try {
+    const signupCandidate = nativeAuthWasSignupCandidate();
+    const params = getNativeAuthParams(url);
+    const errorCode = params.get('error_code') || params.get('error');
+    if (errorCode) {
+      throw new Error(params.get('error_description') || errorCode);
+    }
+
+    const code = params.get('code');
+    if (code) {
+      const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+      if (exchangeError) throw exchangeError;
+      // Saved in the background: sign-in never waits for it (the next Apple sign-in retries a failure).
+      void appleSignIn.captureOAuthCredential(data.session);
+      if (signupCandidate) await trackSignupCandidate(data.session?.user?.id);
+      markNativeCallbackHandled(callbackKey);
+      clearNativeAuthPending();
+      await finishNativeAuthSuccess();
+      return;
+    }
+
+    // PKCE only: a callback carrying raw tokens is never ours, and adopting it would sign this device into
+    // whichever account crafted the link.
+    throw new Error('Sign-in did not return a usable session. Please try again.');
+  } catch (err) {
+    if (isPkceVerifierMissingError(err) && !hasNativeAuthPending()) {
+      markNativeCallbackHandled(callbackKey);
+      await closeNativeBrowser();
+      return;
+    }
+
+    error.value = normalizeAuthError(err, 'Failed to finish sign-in');
+    clearNativeAuthPending();
+    await closeNativeBrowser();
+  } finally {
+    nativeAuthCallbackInFlight = null;
+    nativeOAuthCompleting.value = false;
+    loading.value = false;
+  }
+};
 
 const handleOAuthResult = (payload?: { type?: string; status?: string; message?: string } | null) => {
   if (payload?.type !== 'supabase:auth:oauth') {
     return;
   }
 
-  loading.value = false;
   if (oauthPopupMonitor) {
     clearInterval(oauthPopupMonitor);
     oauthPopupMonitor = null;
   }
 
   if (payload.status === 'success') {
-    navigateTo('/app', { replace: true });
-  } else if (payload.status === 'error' && payload.message) {
+    // The provider button keeps spinning until the app replaces this page.
+    void navigateTo(authRedirectTarget.value, { replace: true });
+    return;
+  }
+  loading.value = false;
+  if (payload.status === 'error' && payload.message) {
     error.value = payload.message;
   } else {
     error.value = 'Sign-in was cancelled. Please try again.';
@@ -105,9 +327,41 @@ const handleAuthStorage = (event: StorageEvent) => {
 };
 
 onMounted(() => {
+  runtimePlatform.value = isCapacitorNativeRuntime()
+    ? getCapacitorNativePlatform()
+    : 'web';
+
   if (import.meta.client) {
     window.addEventListener('message', handleAuthMessage);
     window.addEventListener('storage', handleAuthStorage);
+  }
+
+  if (isCapacitorNativeRuntime()) {
+    void App.addListener('appUrlOpen', (event) => {
+      void handleNativeAuthCallback(event.url);
+    }).then((listener) => {
+      nativeAuthUrlListener = listener;
+    });
+
+    void Browser.addListener('browserFinished', () => {
+      if (!nativeOAuthCompleting.value) {
+        clearNativeAuthPending();
+        loading.value = false;
+      }
+    }).then((listener) => {
+      nativeBrowserListener = listener;
+    });
+
+    void App.getLaunchUrl().then((launchUrl) => {
+      if (launchUrl?.url) {
+        void handleNativeAuthCallback(launchUrl.url);
+      }
+    });
+
+    // A callback that arrived while native-launch.vue was showing.
+    const forwarded = forwardedNativeAuthCallback.value;
+    forwardedNativeAuthCallback.value = null;
+    if (forwarded) void handleNativeAuthCallback(forwarded);
   }
 });
 
@@ -116,17 +370,59 @@ onBeforeUnmount(() => {
     window.removeEventListener('message', handleAuthMessage);
     window.removeEventListener('storage', handleAuthStorage);
   }
+
+  void nativeAuthUrlListener?.remove();
+  nativeAuthUrlListener = null;
+  void nativeBrowserListener?.remove();
+  nativeBrowserListener = null;
 });
 
-// Handler to update email and clear forgot password error
 const handleEmailUpdate = (val: unknown) => {
   const updated = typeof val === 'object' && val !== null ? (val as Record<string, unknown>) : {};
   if (typeof updated.email === 'string') {
     currentEmail.value = updated.email.trim();
-    // Clear the forgot password error when user types in email field
-    if (forgotPasswordError.value) {
-      forgotPasswordError.value = '';
-    }
+    rememberEmail(updated.email);
+  }
+};
+
+const handleSignUpUpdate = (val: unknown) => {
+  const updated = typeof val === 'object' && val !== null ? (val as Record<string, unknown>) : {};
+  if (typeof updated.email === 'string') rememberEmail(updated.email);
+  signUpPassword.value = typeof updated.password === 'string' ? updated.password : '';
+};
+
+const handleFormInput = (event: Event, mode: 'signin' | 'signup') => {
+  const target = event.target as HTMLInputElement | null;
+  if (!target?.name) return;
+  if (target.name === 'email') {
+    currentEmail.value = target.value.trim();
+    rememberEmail(target.value);
+  }
+  if (mode === 'signup' && target.name === 'password') {
+    signUpPassword.value = target.value;
+  }
+};
+
+const passwordStrength = computed(() => {
+  const value = signUpPassword.value;
+  return [value.length >= 8, /[A-Z]/.test(value), /[a-z]/.test(value), /[0-9]/.test(value)]
+    .filter(Boolean).length;
+});
+
+const showPasswordRequirements = computed(() => (
+  passwordRequirementsRequested.value && passwordStrength.value < 4
+));
+
+const passwordStrengthLabel = computed(() => {
+  if (showPasswordRequirements.value) return 'Use 8+ characters with upper, lower and a number';
+  if (passwordStrength.value < 2) return 'Password is too weak';
+  if (passwordStrength.value < 4) return 'Almost there';
+  return 'Strong password';
+});
+
+const handleSignUpValidationError = (event: { errors?: Array<{ name?: string }> }) => {
+  if (event.errors?.some(issue => issue.name === 'password')) {
+    passwordRequirementsRequested.value = true;
   }
 };
 
@@ -168,9 +464,8 @@ const signUpSchema = z.object({
 const handleSignIn = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
-  forgotPasswordError.value = '';
-  success.value = '';
   loading.value = true;
+  loadingProvider.value = null;
 
   try {
     const parsed = signInSchema.safeParse(event?.data ?? {});
@@ -189,7 +484,7 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
 
     if (signInError) throw signInError;
 
-    await navigateTo('/app', { replace: true });
+    await navigateTo(authRedirectTarget.value, { replace: true });
   } catch (err) {
     error.value = normalizeAuthError(err, 'Failed to sign in');
   } finally {
@@ -200,9 +495,9 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
 const handleSignUp = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
-  forgotPasswordError.value = '';
-  success.value = '';
+  passwordRequirementsRequested.value = false;
   loading.value = true;
+  loadingProvider.value = null;
 
   try {
     const parsed = signUpSchema.safeParse(event?.data ?? {});
@@ -213,36 +508,55 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
 
     const { email, password } = parsed.data;
 
+    const confirmationUrl = new URL('/confirm', authEmailOrigin(String(runtimeConfig.public.webOrigin || '')));
+    confirmationUrl.searchParams.set('source', 'signup');
+    if (authRedirectTarget.value !== '/app') {
+      confirmationUrl.searchParams.set('redirect', authRedirectTarget.value);
+    }
+    const confirmationQuery = {
+      source: 'signup',
+      ...(authRedirectTarget.value !== '/app'
+        ? { redirect: authRedirectTarget.value }
+        : {})
+    };
+
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
         // Include a source flag so our confirmation page can render the signup variant
-        emailRedirectTo: `${window.location.origin}/confirm?source=signup`,
+        emailRedirectTo: confirmationUrl.toString(),
       },
     });
 
     if (signUpError) throw signUpError;
 
+    // An address that already has a confirmed account comes back as a signup with no identities, and Supabase sends
+    // nothing. The screen stays the same (it never reveals the account); the server emails the owner how to sign in.
+    if (signUpData?.user && signUpData.user.identities?.length === 0) {
+      void useAppApi().fetchApi('/api/auth/signup-existing', { method: 'POST', body: { email } }).catch(() => undefined);
+    }
+
     // If confirmation is required, move user into our verification page flow
     if (signUpData?.user && !signUpData.user.email_confirmed_at) {
       try {
         sessionStorage.setItem('pendingVerificationEmail', email)
-      } catch (storageError) {
-        console.warn('Failed to store pending verification email', storageError)
+      } catch {
+        console.warn('[login] pending_verification_storage_failed')
       }
-      await navigateTo({ path: '/confirm', query: { source: 'signup' } })
+      await navigateTo({ path: '/confirm', query: confirmationQuery })
       return
     }
 
     // Auto-confirmed (rare). Route straight to the app.
     if (signUpData?.user?.email_confirmed_at) {
-      await navigateTo('/app', { replace: true })
+      await trackSignupCandidate(signUpData.user.id)
+      await navigateTo(signupLandingTarget(authRedirectTarget.value), { replace: true })
       return
     }
 
     // Fallback: navigate to verification page
-    await navigateTo({ path: '/confirm', query: { source: 'signup' } })
+    await navigateTo({ path: '/confirm', query: confirmationQuery })
   } catch (err) {
     error.value = normalizeAuthError(err, 'Failed to sign up');
   } finally {
@@ -250,94 +564,83 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
   }
 };
 
-const handleForgotPassword = async () => {
-  // Clear all previous error and success states
+type OAuthProvider = 'google' | 'apple';
+const providerLabel = (provider: OAuthProvider) => provider === 'apple' ? 'Apple' : 'Google';
+// Google's account chooser only; Apple takes no prompt parameter.
+const providerQueryParams = (provider: OAuthProvider) => provider === 'google' ? { prompt: 'select_account' } : undefined;
+
+const handleNativeAppleSignIn = async () => {
   error.value = '';
-  forgotPasswordError.value = '';
-  success.value = '';
-
-  // Try to clear form validation errors via formRef
-  // UAuthForm only exposes formRef and state, not the full UForm API
-  const form = signInForm.value?.formRef;
-  form?.clear?.();
-
-  // Get the current email from the form state
-  let email = currentEmail.value?.trim() || '';
-
-  // If currentEmail is empty, try to get from form instance
-  if (!email && signInForm.value?.state) {
-    const formState = signInForm.value.state as Record<string, unknown>;
-    const rawEmail = formState.email;
-    if (typeof rawEmail === 'string') {
-      email = rawEmail.trim();
-    }
-  }
-
-  // Validate email presence
-  if (!email) {
-    forgotPasswordError.value = 'Please enter your email in the email field above';
-    return;
-  }
-
-  // Validate email format
-  const emailSchema = z.string().email('Please enter a valid email address');
-  const result = emailSchema.safeParse(email);
-  if (!result.success) {
-    forgotPasswordError.value = result.error.issues[0]?.message || 'Please enter a valid email address';
-    return;
-  }
-
   loading.value = true;
-
+  loadingProvider.value = 'apple';
   try {
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/update-password`,
-    });
-
-    if (resetError) throw resetError;
-
-    // Show toast notification
-    toast.add({
-      title: 'Password reset email sent',
-      description: 'Check your email for the reset link',
-      color: 'success',
-      icon: 'i-lucide-check-circle',
-    });
+    const signupCandidate = activeTab.value === 1;
+    const data = await appleSignIn.signInNative();
+    if (signupCandidate) await trackSignupCandidate(data.user?.id);
+    await navigateTo(authRedirectTarget.value, { replace: true });
   } catch (err) {
-    error.value = normalizeAuthError(err, 'Failed to send reset email');
+    if (!isAppleSignInCancel(err)) error.value = normalizeAuthError(err, 'Failed to sign in with Apple');
   } finally {
     loading.value = false;
   }
 };
 
-const handleGoogleSignIn = async () => {
+const handleOAuthSignIn = async (provider: OAuthProvider) => {
+  if (provider === 'apple' && runtimePlatform.value === 'ios') {
+    await handleNativeAppleSignIn();
+    return;
+  }
   // Clear all previous error and success states
   error.value = '';
-  forgotPasswordError.value = '';
-  success.value = '';
   loading.value = true;
+  loadingProvider.value = provider;
+  if (provider === 'apple') markAppleOAuthStarted();
 
   try {
+    if (isCapacitorNativeRuntime()) {
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: NATIVE_AUTH_CALLBACK_URL,
+          skipBrowserRedirect: true,
+          queryParams: providerQueryParams(provider)
+        }
+      });
+
+      if (oauthError) throw oauthError;
+      if (!data?.url) {
+        throw new Error(`Unable to start ${providerLabel(provider)} sign-in. Please try again.`);
+      }
+
+      setNativeAuthPending();
+      await Browser.open({ url: data.url });
+      return;
+    }
+
     // In popup-based OAuth, mark the callback as a popup flow so the
     // confirmation page can immediately postMessage + close the window
     // without navigating to /app inside the popup.
-    const redirectTo = `${window.location.origin}/confirm?flow=oauth&popup=1`;
+    const callbackUrl = new URL('/confirm', window.location.origin);
+    callbackUrl.searchParams.set('flow', 'oauth');
+    callbackUrl.searchParams.set('popup', '1');
+    if (activeTab.value === 1) callbackUrl.searchParams.set('source', 'signup');
+    if (authRedirectTarget.value !== '/app') {
+      callbackUrl.searchParams.set('redirect', authRedirectTarget.value);
+    }
+    const redirectTo = callbackUrl.toString();
     const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
+      provider,
       options: {
         redirectTo,
         skipBrowserRedirect: true,
-        // Force Google to show the account chooser even if a session exists
-        queryParams: {
-          prompt: 'select_account'
-        }
+        queryParams: providerQueryParams(provider)
       }
     });
 
     if (oauthError) throw oauthError;
 
     if (!data?.url) {
-      throw new Error('Unable to start Google sign-in. Please try again.');
+      throw new Error(`Unable to start ${providerLabel(provider)} sign-in. Please try again.`);
     }
 
     const width = 480;
@@ -352,7 +655,7 @@ const handleGoogleSignIn = async () => {
     );
 
     if (!popup) {
-      throw new Error('Please allow pop-ups to continue with Google sign-in.');
+      throw new Error(`Please allow pop-ups to continue with ${providerLabel(provider)} sign-in.`);
     }
 
     popup.focus();
@@ -369,7 +672,8 @@ const handleGoogleSignIn = async () => {
       }
     }, 600);
   } catch (err) {
-    error.value = normalizeAuthError(err, 'Failed to sign in with Google');
+    error.value = normalizeAuthError(err, `Failed to sign in with ${providerLabel(provider)}`);
+    clearNativeAuthPending();
     if (oauthPopupMonitor) {
       clearInterval(oauthPopupMonitor);
       oauthPopupMonitor = null;
@@ -379,9 +683,16 @@ const handleGoogleSignIn = async () => {
 };
 
 const tabs = [
-  { label: 'Log in' },
-  { label: 'Sign up' }
+  { label: 'Log in', value: 0 },
+  { label: 'Sign up', value: 1 }
 ];
+const authFormValidateOn: Array<'input' | 'blur' | 'change' | 'focus'> = [];
+const authFormSeparator = {
+  label: 'or',
+  ui: {
+    border: 'border-[color:var(--login-auth-divider)]'
+  }
+};
 
 const signInFields = computed(() => [
   {
@@ -389,7 +700,7 @@ const signInFields = computed(() => [
     type: 'text' as const,
     label: 'Email',
     placeholder: 'Enter your email',
-    error: forgotPasswordError.value || undefined,
+    defaultValue: authDraftEmail.value || undefined,
   },
   {
     name: 'password',
@@ -410,7 +721,7 @@ const signUpFields = [
     name: 'password',
     type: 'password' as const,
     label: 'Password',
-    placeholder: 'Min 8 chars, uppercase, lowercase, number',
+    placeholder: 'Create a password',
   },
   {
     name: 'confirmPassword',
@@ -420,163 +731,179 @@ const signUpFields = [
   },
 ];
 
-const providers = [
-  {
-    label: 'Google',
-    icon: 'i-simple-icons-google',
-    color: 'neutral' as const,
-    variant: 'subtle' as const,
-    size: 'lg' as const,
-    class: 'py-3',
-    onClick: handleGoogleSignIn,
-  },
-];
+// Apple's allowed button titles include "Sign up with Apple" and "Continue with Apple"; Google matches.
+const providerButton = (provider: OAuthProvider) => ({
+  label: `${activeTab.value === 1 ? 'Sign up' : 'Continue'} with ${providerLabel(provider)}`,
+  icon: provider === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google',
+  color: 'primary' as const,
+  variant: 'solid' as const,
+  size: 'lg' as const,
+  // Apple's guidelines require its logo to match the button title colour.
+  class: provider === 'apple' ? `${authPrimaryButtonClass} py-3` : authProviderPrimaryButtonClass,
+  loading: loading.value && loadingProvider.value === provider,
+  loadingIcon: 'i-lucide-circle-dashed',
+  onClick: () => handleOAuthSignIn(provider),
+});
+
+// App Store guideline 4.8: iOS offers Google only alongside Sign in with Apple, which comes first there.
+const providers = computed(() => {
+  if (!appleSignIn.enabled.value) return runtimePlatform.value === 'ios' ? [] : [providerButton('google')];
+  return runtimePlatform.value === 'ios'
+    ? [providerButton('apple'), providerButton('google')]
+    : [providerButton('google'), providerButton('apple')];
+});
 
 watch(activeTab, () => {
   error.value = '';
-  success.value = '';
-  forgotPasswordError.value = '';
   currentEmail.value = '';
+  signUpPassword.value = '';
+  passwordRequirementsRequested.value = false;
 });
-
-async function tryDemo() {
-  if (demoLoading.value) return;
-  error.value = '';
-  demoLoading.value = true;
-  resetDemoStores();
-  clearDemoClientCaches();
-  try {
-    const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start`, {
-      method: 'POST',
-      credentials: 'include'
-    });
-    const target = response.redirectTo || '/app/journal?demo=1';
-    await navigateTo(target, { replace: true });
-  } catch (err) {
-    // Always show a generic message; hide server internals
-    error.value = 'Could not start the demo. Please try again.';
-    if (import.meta.dev) console.warn('[demo] start failed', err);
-  } finally {
-    demoLoading.value = false;
-  }
-}
 </script>
 
 <template>
-  <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
-    <div class="w-full max-w-sm">
-      <div class="text-center mb-8">
-        <h1 class="text-3xl font-bold text-default mb-2">Welcome</h1>
-        <p class="text-sm text-muted">Sign in to your account or create a new one</p>
-      </div>
+  <AuthSplash v-if="shouldHoldLoginScreen" loading />
 
-      <UCard class="w-full">
-        <template #header>
-          <div class="flex gap-1 p-1 rounded-lg bg-muted/30">
-            <button
-              v-for="(tab, index) in tabs"
-              :key="index"
-              :class="tabButtonClass(index)"
-              @click="activeTab = index"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
-        </template>
+  <AuthShell
+    v-else
+    :title="activeTab === 0 ? 'Welcome back' : 'Create your account'"
+  >
+    <AuthCard body-class="space-y-4">
+      <UTabs
+        v-model="activeTab"
+        :items="tabs"
+        :content="false"
+        color="neutral"
+        variant="pill"
+        class="auth-login-tabs w-full"
+        :ui="{
+          root: 'flex w-full flex-col',
+          list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
+          indicator: 'hidden',
+          trigger: 'min-h-10 flex-1 !rounded-[10px] border border-transparent px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:border-[var(--auth-primary)] data-[state=active]:bg-[var(--auth-primary-soft)] data-[state=active]:text-[var(--auth-primary)] data-[state=active]:shadow-none sm:text-sm'
+        }"
+      />
 
-        <UAlert
-          v-if="serviceUnavailable"
-          color="warning"
-          variant="subtle"
-          title="Auth service unreachable"
-          :description="authServiceUnavailableMessage"
-          class="mb-4"
-        />
+      <UAlert
+        v-if="serviceUnavailable"
+        color="warning"
+        variant="subtle"
+        title="Authentication is temporarily unavailable"
+        :description="authServiceUnavailableMessage"
+      />
+      <UAlert
+        v-if="accountDeletionConfirmed"
+        color="success"
+        variant="subtle"
+        icon="i-lucide-circle-check"
+        title="Account deletion started"
+        :description="accountDeletionDescription"
+      />
+      <UAlert
+        v-if="error"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        :title="error"
+        :class="authErrorAlertClass"
+      />
 
-        <UAlert
-          v-if="error"
-          color="error"
-          variant="subtle"
-          :title="error"
-          class="mb-4"
-        />
-
-        <UAlert
-          v-if="success"
-          color="success"
-          variant="subtle"
-          :title="success"
-          class="mb-4"
-        />
-
-        <Transition
-          mode="out-in"
-          enter-active-class="transition-all duration-200 ease-out"
-          enter-from-class="opacity-0 translate-y-1"
-          enter-to-class="opacity-100 translate-y-0"
-          leave-active-class="transition-all duration-150 ease-in"
-          leave-from-class="opacity-100 translate-y-0"
-          leave-to-class="opacity-0 -translate-y-1"
-        >
-          <div v-if="activeTab === 0" key="signin" class="space-y-4">
-            <UAuthForm
-              ref="signInForm"
-              :fields="signInFields"
-              :providers="providers"
-              :schema="signInSchema"
-              :submit="{ label: 'Sign in', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
-              @submit="handleSignIn"
-              @update:model-value="handleEmailUpdate"
-            />
-
-            <div class="flex justify-end -mt-2">
+      <Transition
+        mode="out-in"
+        enter-active-class="transition-all duration-200 ease-out"
+        enter-from-class="opacity-0 translate-y-1"
+        enter-to-class="opacity-100 translate-y-0"
+        leave-active-class="transition-all duration-150 ease-in"
+        leave-from-class="opacity-100 translate-y-0"
+        leave-to-class="opacity-0 -translate-y-1"
+      >
+        <div v-if="activeTab === 0" key="signin" class="space-y-2">
+          <UAuthForm
+            ref="signInForm"
+            :fields="signInFields"
+            :providers="providers"
+            :separator="providers.length ? authFormSeparator : undefined"
+            :schema="signInSchema"
+            :validate-on="authFormValidateOn"
+            @submit="handleSignIn"
+            @input="handleFormInput($event, 'signin')"
+            @update:model-value="handleEmailUpdate"
+          >
+            <template #submit>
               <UButton
-                variant="link"
+                type="submit"
+                block
                 color="primary"
-                size="sm"
-                :disabled="loading"
-                @click="handleForgotPassword"
+                variant="solid"
+                size="xl"
+                :loading="loading && !oauthLoading"
+                :class="authPrimaryButtonClass"
+                loading-icon="i-lucide-circle-dashed"
               >
-                Forgot password?
+                Sign in
               </UButton>
-            </div>
-          </div>
+            </template>
+          </UAuthForm>
 
-          <div v-else key="signup">
-            <UAuthForm
-              :fields="signUpFields"
-              :providers="providers"
-              :schema="signUpSchema"
-              :submit="{ label: 'Create account', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
-              @submit="handleSignUp"
-            />
-          </div>
-        </Transition>
-
-      </UCard>
-
-      <!-- Independent Demo Card (simple, no slot dividers) -->
-      <UCard class="w-full mt-4">
-        <div class="flex items-start gap-3">
-          <UIcon name="i-lucide-flask-conical" class="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-          <div class="flex-1">
-            <h3 class="font-semibold mb-1">Try Demo</h3>
-            <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
+          <div class="flex justify-end" @pointerdown.capture="rememberCurrentSignInEmail">
             <UButton
-              color="neutral"
-              variant="outline"
-              class="app-soft-primary-action"
-              trailing-icon="i-lucide-arrow-right"
+              variant="link"
+              color="primary"
               size="sm"
-              :loading="demoLoading"
-              :disabled="loading || demoLoading"
-              @click="tryDemo"
+              :disabled="loading"
+              class="min-h-11 px-1"
+              to="/forgot-password"
             >
-              Load Demo
+              Forgot password?
             </UButton>
           </div>
         </div>
-      </UCard>
-    </div>
-  </div>
+
+        <div v-else key="signup" class="space-y-3">
+          <UAuthForm
+            :fields="signUpFields"
+            :providers="providers"
+            :separator="providers.length ? authFormSeparator : undefined"
+            :schema="signUpSchema"
+            :validate-on="authFormValidateOn"
+            @submit="handleSignUp"
+            @error="handleSignUpValidationError"
+            @input="handleFormInput($event, 'signup')"
+            @update:model-value="handleSignUpUpdate"
+          >
+            <template #submit>
+              <div class="space-y-3" aria-live="polite">
+                <div v-if="signUpPassword || showPasswordRequirements">
+                  <div class="-mt-1.5 grid grid-cols-4 gap-1" aria-hidden="true">
+                    <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-slate-200 transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
+                  </div>
+                  <p class="mt-1.5 text-xs text-[var(--auth-text-faint)]">{{ passwordStrengthLabel }}</p>
+                </div>
+                <UButton
+                  type="submit"
+                  block
+                  color="primary"
+                  variant="solid"
+                  size="xl"
+                  :loading="loading && !oauthLoading"
+                  :class="authPrimaryButtonClass"
+                  loading-icon="i-lucide-circle-dashed"
+                >
+                  Create account
+                </UButton>
+              </div>
+            </template>
+          </UAuthForm>
+
+          <p class="px-1 text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
+            By creating an account, you agree to the
+            <NuxtLink v-bind="legalLink('/terms')" class="font-semibold text-[color:var(--auth-primary)]">Terms of Service</NuxtLink>
+            and acknowledge the
+            <NuxtLink v-bind="legalLink('/privacy')" class="font-semibold text-[color:var(--auth-primary)]">Privacy Policy</NuxtLink>.
+          </p>
+        </div>
+      </Transition>
+    </AuthCard>
+
+  </AuthShell>
 </template>

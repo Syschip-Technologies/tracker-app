@@ -1,7 +1,14 @@
+<!--
+  Invariants:
+  The live today-dated first-use example is built client-side in pages/app/journal.vue outside day data, so it is never persisted or counted in month totals; this card only renders it.
+  Example hover is dedicated to its guide (16rem; callers pass 'end' alignment for right-edge columns, otherwise 'center') and must not hide the preview content.
+  Status accents come from journalUi / lib/domain/journal resolvers; never flatten them to a palette color.
+-->
 <script setup lang="ts">
 import type { DayEntry } from '~~/lib/domain/appData';
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal';
 import { journalSwatchColorValue } from '~~/app/utils/journalUi';
+import { appIcons } from '~/utils/appIcons';
 
 const props = defineProps<{
   dateKey: string;
@@ -18,10 +25,14 @@ const props = defineProps<{
   maxWidth?: number;
   maxLines?: number;
   calculatedWidth?: number;
+  example?: boolean;
+  exampleGuideAlign?: 'start' | 'center' | 'end';
 }>();
 
 const emit = defineEmits<{
   click: [];
+  addTodayEntry: [];
+  clearExample: [];
 }>();
 
 // Parse date components
@@ -93,7 +104,7 @@ const measureHeaderText = (() => {
   return (value: string) => {
     const ctx = ensureContext();
     if (!ctx) {
-      return value.length * 7; // fallback approximation for SSR
+      return value.length * 7; // fallback estimate for SSR
     }
     ctx.font = '12px Outfit, sans-serif';
     return ctx.measureText(value).width;
@@ -152,7 +163,7 @@ const defaultFontSize = 14; // px (matches useTextWidth fontSize)
 const defaultLineHeight = 1.5;
 const contentLinesDefault = 2;
 const contentHeightDefault = contentLinesDefault * defaultFontSize * defaultLineHeight; // px
-const headerArea = 28; // approximate header height (day number + weekday)
+const headerArea = 28; // estimated header height (day number + weekday)
 const verticalPadding = 24; // padding inside card
 
 const fillMinHeight = Math.round(contentHeightDefault + headerArea + verticalPadding);
@@ -239,7 +250,9 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card group relative overflow-hidden rounded-md p-3 box-border shadow-none',
+      'journal-card group relative p-3 box-border shadow-none',
+      props.example ? 'journal-card--example rounded-card' : 'rounded-card',
+      props.example ? 'overflow-visible' : 'overflow-hidden',
       cardSurfaceClass,
       cardInteractionClass,
       cardMotionClass,
@@ -248,30 +261,37 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
-    <div v-if="hasMediaPreview" class="pointer-events-none absolute -inset-px overflow-hidden bg-neutral-100 dark:bg-neutral-900">
+    <div
+      v-if="hasMediaPreview"
+      class="pointer-events-none absolute -inset-px overflow-hidden rounded-card bg-muted"
+    >
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
+        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out dark:opacity-[0.4]"
+        :class="props.example ? '' : 'group-hover:opacity-100'"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
-      <div class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out group-hover:opacity-0 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
+      <div
+        class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out dark:from-black/46 dark:via-black/38 dark:to-black/56"
+        :class="props.example ? '' : 'group-hover:opacity-0'"
+      />
     </div>
 
     <div
       :class="[
         'relative z-[1] transition-opacity duration-200 ease-out',
-        hasMediaPreview ? 'group-hover:opacity-0' : ''
+        hasMediaPreview && !props.example ? 'group-hover:opacity-0' : ''
       ]"
     >
     <!-- Card header -->
       <div class="flex items-center justify-between gap-2 pb-2">
-        <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{{ headerLabel }}</span>
+        <span class="text-eyebrow uppercase text-muted">{{ headerLabel }}</span>
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots v-if="visibleMetadataItems.length > 0" :items="visibleMetadataItems" />
           <span v-if="hasJournalEntry" class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">
-            <UIcon name="hugeicons:content-writing" class="flex h-full" />
+            <UIcon :name="appIcons.journalEntry" class="flex h-full" />
           </span>
         </div>
       </div>
@@ -285,6 +305,23 @@ const handleClick = () => {
       <div v-if="isToday && !text" class="text-sm text-muted italic">
         Today's entry
       </div>
+    </div>
+
+    <div
+      v-if="props.example"
+      class="pointer-events-none absolute top-full z-40 mt-2 box-border w-[min(16rem,calc(100vw-2rem))] opacity-0 transition-opacity duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      :class="props.exampleGuideAlign === 'end' ? 'right-0' : props.exampleGuideAlign === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'"
+      @click.stop
+    >
+      <ExampleGuide
+        label="Example journal entry"
+        description="Explore media and long-form writing."
+        action-label="Write today"
+        placement="standalone"
+        dismissible
+        @create="emit('addTodayEntry')"
+        @dismiss="emit('clearExample')"
+      />
     </div>
   </div>
 </template>

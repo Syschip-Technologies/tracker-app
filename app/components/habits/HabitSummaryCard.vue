@@ -1,8 +1,18 @@
+<!--
+  Invariants:
+  Left/right arrows on a focused card browse active periods; the handler ignores modifier keys and events from inputs/selects/contenteditable/menus/listboxes/dialogs, adds no primary outline, and is off for examples.
+  Compact History label beside dots/bars; no separate date/navigation header.
+  Seven-period window anchored by period key, shifted only enough to reveal a selection crossing an edge (utils/habitHistoryNavigation.ts, HabitHistoryRow.vue). After an older batch loads, the adjacent older period is selected; an inactive selection is cleared. Earlier history loads on demand with retry feedback and never beyond the habit's lifetime.
+-->
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
+import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
+import { HABIT_RESOLUTION_FILL_MS, type HabitResolutionMotion } from '~/types/habitMotion';
+import { adjacentHabitHistoryKey } from '~/utils/habitHistoryNavigation';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -10,6 +20,11 @@ const props = defineProps<{
   showStreakPill?: boolean;
   usePartialFill?: boolean;
   deleting?: boolean;
+  archiving?: boolean;
+  example?: boolean;
+  resolutionMotion?: HabitResolutionMotion;
+  historyLoading?: boolean;
+  historyError?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -17,6 +32,10 @@ const emit = defineEmits<{
   chart: [habitId: string];
   edit: [habitId: string];
   delete: [habitId: string];
+  archive: [habitId: string];
+  clearExample: [];
+  resolutionFinished: [token: number];
+  loadOlder: [habitId: string];
 }>();
 
 const cardClass = computed(() => {
@@ -29,17 +48,31 @@ const cardStyle = computed<Record<string, string>>(() => ({
   '--home-card-accent-bottom-strength': '0%'
 }));
 
-const menuItems = computed<DropdownMenuItem[][]>(() => [[
-  { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) },
-  {
-    label: 'Delete',
-    icon: 'i-lucide-trash-2',
-    color: 'error',
-    disabled: !!props.deleting,
-    onSelect: () => emit('delete', props.summary.habit.id)
+const menuItems = computed<DropdownMenuItem[][]>(() => {
+  if (props.example) {
+    return [[
+      { label: 'Chart', icon: 'i-lucide-bar-chart-3', disabled: true },
+      { label: 'Edit', icon: appIcons.edit, disabled: true },
+      { label: 'Hide Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
+    ]];
   }
-]]);
+  return [
+    [
+      { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
+      { label: 'Edit', icon: appIcons.edit, onSelect: () => emit('edit', props.summary.habit.id) }
+    ],
+    [
+      { label: 'Archive', icon: 'i-lucide-archive', disabled: !!props.archiving, onSelect: () => emit('archive', props.summary.habit.id) },
+      {
+        label: 'Delete',
+        icon: 'i-lucide-trash-2',
+        color: 'error',
+        disabled: !!props.deleting,
+        onSelect: () => emit('delete', props.summary.habit.id)
+      }
+    ]
+  ];
+});
 
 const menuContent = {
   side: 'bottom',
@@ -47,16 +80,15 @@ const menuContent = {
   sideOffset: 8,
   style: {
     width: 'max-content',
-    minWidth: '0',
-    maxWidth: 'min(16rem, calc(100vw - 2rem))'
+    maxWidth: 'calc(100vw - 2rem)'
   }
 } as const;
 
 const menuUi = {
-  content: 'w-max min-w-0',
+  content: 'w-max min-w-0 px-1.5',
   viewport: 'w-max min-w-0',
-  item: 'min-w-0 whitespace-nowrap',
-  itemWrapper: 'min-w-0 flex-none',
+  item: 'w-full whitespace-nowrap',
+  itemWrapper: 'min-w-0 flex-1',
   itemLabel: 'whitespace-nowrap'
 } as const;
 
@@ -68,6 +100,7 @@ const menuButtonUi = {
 const hasMounted = ref(false);
 const showStreak = computed(() => hasMounted.value && props.showStreakPill !== false && props.summary.streak > 0);
 const selectedHistoryKey = ref<string | null>(null);
+const pendingOlderKey = ref<string | null>(null);
 const headerEl = ref<HTMLElement | null>(null);
 const headerTitleSlotEl = ref<HTMLElement | null>(null);
 const headerTitleMeasureEl = ref<HTMLElement | null>(null);
@@ -133,14 +166,29 @@ function updateHeaderLayout() {
 }
 
 watch(
-  () => `${props.summary.habit.id}:${props.summary.historyItems.map((item) => item.key).join('|')}`,
-  () => {
-    selectedHistoryKey.value = null;
+  [() => props.summary.habit.id, () => props.summary.historyItems, () => props.historyLoading],
+  ([habitId, items, loading], [previousHabitId]) => {
+    if (habitId !== previousHabitId) {
+      selectedHistoryKey.value = null;
+      pendingOlderKey.value = null;
+      return;
+    }
+    if (selectedHistoryKey.value && !items.some(item => item.key === selectedHistoryKey.value && !item.isInactive)) {
+      selectedHistoryKey.value = null;
+    }
+    if (!loading && pendingOlderKey.value && pendingOlderKey.value === resolvedHistoryKey.value) {
+      const olderKey = adjacentHabitHistoryKey(items, resolvedHistoryKey.value, -1);
+      if (olderKey) {
+        selectedHistoryKey.value = olderKey;
+        pendingOlderKey.value = null;
+      }
+    }
+    if (!loading) pendingOlderKey.value = null;
   }
 );
 
 watch(
-  [() => props.summary.title, showStreak, titleTextClass],
+  [() => props.summary.title, () => props.summary.sectionKey, showStreak, titleTextClass],
   () => queueHeaderLayoutMeasure(),
   { flush: 'post' }
 );
@@ -163,6 +211,7 @@ const activeHistoryItem = computed(() => (
 ));
 
 const activeProgress = computed(() => activeHistoryItem.value?.progress ?? props.summary.progress);
+const activeConfig = computed(() => activeHistoryItem.value?.config ?? props.summary.habit.currentConfig);
 
 const normalizeDirection = (direction: unknown): 'at-least' | 'at-most' => {
   const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
@@ -194,6 +243,9 @@ const currentMarkers = computed<HabitPeriodMarker[]>(() => {
     label: weekday,
     dateLabel: activeProgress.value.rangeLabel,
     tooltip: activeProgress.value.summaryLabel,
+    actualLabel: activeHistoryItem.value?.actualLabel ?? activeProgress.value.ring.centerText ?? '—',
+    goalLabel: activeHistoryItem.value?.goalLabel ?? null,
+    hasReport: activeHistoryItem.value?.hasReports ?? props.summary.hasCurrentPeriodEntries,
     tone: activeProgress.value.ring.tone,
     fill: 1,
     overFill: 0,
@@ -245,21 +297,11 @@ const currentRangeShort = computed(() => {
   const endKey = markers[markers.length - 1]?.key;
   if (!startKey || !endKey) return '';
 
-  const start = parseDateKey(startKey);
-  const end = parseDateKey(endKey);
-  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
-  const endMonth = formatUpperMonthShort(end);
-  const startDay = start.getDate();
-  const endDay = end.getDate();
-
-  if (sameMonth) return `${startDay}-${endDay} ${endMonth}`;
-
-  const startMonth = formatUpperMonthShort(start);
-  return `${startDay} ${startMonth} -\n${endDay} ${endMonth}`;
+  return formatHabitPeriodLabel(startKey, endKey, { uppercaseMonth: true, multiline: true });
 });
 
 const centerDisplay = computed(() => {
-  const config = props.summary.habit.currentConfig;
+  const config = activeConfig.value;
   const direction = normalizeDirection(config?.direction);
   const singleCheck = Boolean(
     config?.trackingMode === 'boolean'
@@ -270,12 +312,12 @@ const centerDisplay = computed(() => {
   if (singleCheck) {
     if (direction === 'at-most') {
       if (activeProgress.value.ring.isOverLimit || activeProgress.value.ring.tone === 'error') {
-        return { primary: 'Violated', secondary: null, compact: true };
+        return { primary: 'Not avoided', secondary: null, compact: true };
       }
       if (activeProgress.value.ring.tone === 'success') {
         return { primary: 'Clear', secondary: null, compact: true };
       }
-      return { primary: 'Open', secondary: null, compact: true };
+      return { primary: '-', secondary: null, compact: true };
     }
 
     if (activeProgress.value.ring.tone === 'success') {
@@ -284,7 +326,7 @@ const centerDisplay = computed(() => {
     if (activeHistoryItem.value && activeProgress.value.ring.tone === 'error') {
       return { primary: 'Missed', secondary: null, compact: true };
     }
-    return { primary: 'Pending', secondary: null, compact: true };
+    return { primary: '-', secondary: null, compact: true };
   }
 
   return {
@@ -352,12 +394,20 @@ const centerIsLabelOnly = computed(() => !!centerDisplay.value.compact);
 const CARD_FILL_ARC_PATH = 'M0 10 Q50 3.2 100 10';
 const CARD_FILL_SHAPE_PATH = `${CARD_FILL_ARC_PATH} L100 100 L0 100 Z`;
 const CARD_FILL_FULL_PATH = 'M0 0 H100 V100 H0 Z';
-const fillDirection = computed(() => normalizeDirection(props.summary.habit.currentConfig?.direction));
+const fillDirection = computed(() => normalizeDirection(activeConfig.value?.direction));
 
 const cardFillRatio = computed(() => {
   const ring = activeProgress.value.ring;
   const ratio = Math.max(ring.ratio || 0, ring.overRatio || 0, 0);
   return Math.max(0, Math.min(1, ratio));
+});
+
+const activeResolutionMotion = computed(() => {
+  const motion = props.resolutionMotion;
+  if (!motion) return null;
+  const history = activeHistoryItem.value;
+  if (history && (motion.dateKey < history.startDate || motion.dateKey > history.endDate)) return null;
+  return motion;
 });
 
 const cardFillIsFull = computed(() => {
@@ -370,17 +420,32 @@ const cardFillIsFull = computed(() => {
 
 const cardFillStyle = computed(() => {
   const heightPercent = Math.round(cardFillRatio.value * 100);
+  const motion = activeResolutionMotion.value;
+  const animationStyle = motion
+    ? {
+        '--habit-resolution-fill-from': `${Math.max(0, Math.min(100, motion.fromProgress))}%`,
+        '--habit-resolution-fill-to': `${heightPercent}%`,
+        '--habit-resolution-fill-duration': `${HABIT_RESOLUTION_FILL_MS}ms`
+      }
+    : {};
 
   if (heightPercent <= 0) {
-    return { height: '0%' } as const;
+    return { ...animationStyle, height: '0%' } as const;
   }
   const isFullFill = cardFillIsFull.value;
   return {
+    ...animationStyle,
     height: isFullFill ? '100%' : `${heightPercent}%`,
     borderTopLeftRadius: isFullFill ? '0' : '0.5rem',
     borderTopRightRadius: isFullFill ? '0' : '0.5rem'
   } as const;
 });
+
+function finishResolution(event: AnimationEvent) {
+  const motion = activeResolutionMotion.value;
+  if (!motion || !event.animationName.startsWith('habitCardResolutionFill') || motion.outcome !== 'progress') return;
+  emit('resolutionFinished', motion.token);
+}
 
 const cardFillSvgFill = computed(() => {
   const tone = activeProgress.value.ring.tone;
@@ -402,7 +467,7 @@ const habitIconShellClass = computed(() => (
 ));
 
 const titleTooltip = computed(() => {
-  const config = props.summary.habit.currentConfig;
+  const config = activeConfig.value;
   const { goal } = formatHabitGoalTooltip(config);
   const description = (props.summary.description || '').trim() || null;
   if (!goal && !description) return null;
@@ -471,11 +536,52 @@ const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
 };
 
 function selectHistory(key: string) {
+  if (!props.summary.historyItems.some(item => item.key === key && !item.isInactive)) return;
+  pendingOlderKey.value = null;
   selectedHistoryKey.value = selectedHistoryKey.value === key ? null : key;
 }
 
+function moveHistory(direction: -1 | 1) {
+  if (props.example) return;
+  if (direction === 1) pendingOlderKey.value = null;
+  const nextKey = adjacentHabitHistoryKey(props.summary.historyItems, resolvedHistoryKey.value, direction);
+  if (nextKey) {
+    pendingOlderKey.value = null;
+    selectedHistoryKey.value = nextKey;
+  } else if (direction === -1 && props.summary.historyHasMore && !props.historyLoading) {
+    pendingOlderKey.value = resolvedHistoryKey.value;
+    emit('loadOlder', props.summary.habit.id);
+  }
+}
+
+function onHistoryKeydown(event: KeyboardEvent) {
+  if (props.example || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const target = event.target as HTMLElement;
+  if (target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"]')) return;
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+  moveHistory(event.key === 'ArrowLeft' ? -1 : 1);
+}
+
 function openActiveDate() {
+  if (props.example) return;
   emit('open', props.summary.habit.id, activeReferenceDateKey.value);
+}
+
+function restoreExampleCenterAfterPointer(event: PointerEvent) {
+  if (!props.example) return;
+  const activeElement = document.activeElement;
+  const center = event.currentTarget as HTMLElement;
+  if (activeElement instanceof HTMLElement && center.contains(activeElement)) activeElement.blur();
+}
+
+function handleHistoryMarkerClick(key: string) {
+  if (props.example) {
+    selectHistory(key);
+    return;
+  }
+  emit('open', props.summary.habit.id, key);
 }
 
 function clamp01(value: number) {
@@ -487,6 +593,20 @@ const isPassiveSuccessTile = (marker: HabitPeriodMarker) => (
   marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0
 );
 
+const visibleCycleTileFill = (marker: HabitPeriodMarker) => {
+  if (marker.isInactive || marker.isFuture) return 0;
+  return marker.tone === 'success'
+    ? Math.max(marker.fill, marker.overFill, 0.22)
+    // Never synthesize fill for unmet (warning/error) when progress is 0.
+    : Math.max(marker.fill, marker.overFill, 0);
+};
+
+const hasPartialCycleTileFill = (marker: HabitPeriodMarker) => {
+  if (isPassiveSuccessTile(marker)) return false;
+  const visibleFill = clamp01(visibleCycleTileFill(marker));
+  return visibleFill > 0 && visibleFill < 1;
+};
+
 const cycleTileFillClass = (marker: HabitPeriodMarker) => {
   if (marker.tone === 'success') return 'bg-[color:var(--habit-history-fill-success)]';
   if (marker.tone === 'warning') return 'bg-[color:var(--habit-history-fill-warning)]';
@@ -495,12 +615,7 @@ const cycleTileFillClass = (marker: HabitPeriodMarker) => {
 };
 
 const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
-  if (marker.isInactive || marker.isFuture) return { height: '0%' };
-  const visibleFill = marker.tone === 'success'
-    ? Math.max(marker.fill, marker.overFill, 0.22)
-    // Never synthesize fill for unmet (warning/error) when progress is 0.
-    : Math.max(marker.fill, marker.overFill, 0);
-  const pct = Math.round(clamp01(visibleFill) * 100);
+  const pct = Math.round(clamp01(visibleCycleTileFill(marker)) * 100);
   return pct <= 0 ? { height: '0%' } : { height: `${pct}%` };
 };
 
@@ -528,14 +643,22 @@ const activeSingleDayChipClass = computed(() => {
   <UCard
     :style="cardStyle"
     :ui="{
-      root: `relative overflow-hidden rounded-md border border-transparent ${cardClass} ring-0 shadow-none`,
-      body: 'p-0 -m-1',
+      root: `relative overflow-hidden rounded-card border border-transparent ${cardClass} ring-0 shadow-none`,
+      body: 'p-0 -m-1 rounded-[inherit]',
     }"
   >
+    <HabitResolutionOutline
+      v-if="activeResolutionMotion && activeResolutionMotion.outcome !== 'progress'"
+      :motion="activeResolutionMotion"
+      @finished="emit('resolutionFinished', $event)"
+    />
     <div
+      :key="activeResolutionMotion?.token ?? 'steady'"
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 bottom-0 z-0 overflow-hidden opacity-100"
+      :class="{ 'habit-card-fill--feedback': activeResolutionMotion }"
       :style="cardFillStyle"
+      @animationend="finishResolution"
     >
       <svg
         class="block h-full w-full"
@@ -549,7 +672,12 @@ const activeSingleDayChipClass = computed(() => {
       </svg>
     </div>
 
-	    <article class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col">
+	    <article
+        class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col outline-none"
+        :tabindex="example ? undefined : 0"
+        :aria-label="`${summary.title}. Use left and right arrow keys to browse periods.`"
+        @keydown="onHistoryKeydown"
+      >
 		      <header ref="headerEl" :class="headerClass">
 		        <div class="habit-card-header__icon flex size-8 shrink-0 items-center justify-center">
 		            <UTooltip
@@ -559,18 +687,18 @@ const activeSingleDayChipClass = computed(() => {
                   :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
                 >
                   <span class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
-                    <UIcon :name="summary.iconName" class="size-[1.05rem]" />
+                    <UIcon :name="summary.iconName" class="size-4.5" />
                   </span>
                 </UTooltip>
                 <span v-else class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
-                  <UIcon :name="summary.iconName" class="size-[1.15rem]" />
+                  <UIcon :name="summary.iconName" class="size-4.5" />
                 </span>
 		          </div>
 
           <div ref="headerTitleSlotEl" class="habit-card-header__title min-w-0">
             <UTooltip
               v-if="titleTooltip"
-              class="inline-flex min-w-0 max-w-full"
+              class="inline-flex min-w-0 max-w-full py-1"
               :delay-duration="0"
               :content="titleTooltipContent"
               :ui="titleTooltipUi"
@@ -586,18 +714,24 @@ const activeSingleDayChipClass = computed(() => {
                 </div>
               </template>
 
-              <h2 class="habit-title block max-w-full truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
-                {{ summary.title }}
-              </h2>
+              <div class="inline-flex min-w-0 max-w-full items-center">
+                <h2 class="habit-title min-w-0 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
+                  {{ summary.title }}
+                </h2>
+              </div>
             </UTooltip>
 
-            <h2
+            <div
               v-else
-              class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
-              :class="titleTextClass"
+              class="inline-flex min-w-0 max-w-full flex-1 items-center"
             >
-              {{ summary.title }}
-            </h2>
+              <h2
+                class="habit-title min-w-0 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
+                :class="titleTextClass"
+              >
+                {{ summary.title }}
+              </h2>
+            </div>
 	          </div>
 	
 		        <div class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" :class="headerActionsClass" @click.stop>
@@ -607,8 +741,8 @@ const activeSingleDayChipClass = computed(() => {
 	            aria-label="Streak"
 	          >
             <span class="flex items-center justify-center gap-0.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="i-solar-flame-bold-duotone" class="size-[1.05rem] text-orange-400 dark:text-orange-400" />
-              <span class="text-sm font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
+              <UIcon name="i-solar-flame-bold-duotone" class="size-4.5 text-warning" />
+              <span class="font-display text-sm font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
 
@@ -618,7 +752,7 @@ const activeSingleDayChipClass = computed(() => {
             :ui="menuUi"
           >
             <UButton
-              icon="i-lucide-ellipsis-vertical"
+              :icon="appIcons.more"
               color="neutral"
               variant="ghost"
               size="xs"
@@ -626,8 +760,8 @@ const activeSingleDayChipClass = computed(() => {
               aria-label="Habit actions"
               class="size-7"
               :ui="menuButtonUi"
-              :loading="deleting"
-              :disabled="deleting"
+              :loading="deleting || archiving"
+              :disabled="deleting || archiving"
             />
           </UDropdownMenu>
         </div>
@@ -643,7 +777,7 @@ const activeSingleDayChipClass = computed(() => {
 
       <div class="flex flex-1 flex-col px-[0.35rem] pb-[0.35rem]">
 	        <div class="relative flex flex-1 items-center justify-center" :class="centerWellClass">
-	          <div class="group/status relative inline-flex items-center justify-center px-6 py-5">
+	          <div class="group/status relative inline-flex items-center justify-center px-6 py-5" @pointerleave="restoreExampleCenterAfterPointer">
 	            <div class="center-label text-center transition duration-350 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-7 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-7">
 	              <div class="inline-flex items-end justify-center gap-1">
 	                <span
@@ -667,20 +801,18 @@ const activeSingleDayChipClass = computed(() => {
 	            </div>
 	
 	            <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition duration-350 ease-out group-hover/status:opacity-100 group-hover/status:translate-y-0 group-focus-within/status:opacity-100">
-	              <UButton
-	                color="neutral"
-	                variant="outline"
+	              <AppButton
 	                size="sm"
-	                class="app-soft-primary-action pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full p-1 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
+	                class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full p-1 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
 	                @click="openActiveDate"
 	              >
 	                <span class="block text-[0.95rem] leading-none">
 	                  Log
 	                </span>
-	                <span class="block text-[11px] font-semibold leading-none opacity-95 tabular-nums">
+	                <span class="block text-caption font-semibold leading-none opacity-95 tabular-nums">
 	                  {{ actionDateLabel }}
 	                </span>
-	              </UButton>
+	              </AppButton>
 	            </div>
 	          </div>
 	        </div>
@@ -688,7 +820,7 @@ const activeSingleDayChipClass = computed(() => {
         <div v-if="activeProgress.layout === 'single-day'" class="flex justify-center py-2">
           <button
             type="button"
-            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border-2 px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.35rem] border-2 px-3 text-caption font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="activeSingleDayChipClass"
             style="border-color: var(--habit-current-marker-border);"
             @click="openActiveDate"
@@ -700,7 +832,7 @@ const activeSingleDayChipClass = computed(() => {
         <div v-else class="py-2">
           <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
             <div class="shrink-0 text-center">
-              <p class="whitespace-pre-line text-[11px] font-semibold leading-[1.15] text-muted tabular-nums">
+              <p class="whitespace-pre-line text-caption font-semibold leading-[1.15] text-muted tabular-nums">
                 {{ currentRangeShort }}
               </p>
             </div>
@@ -732,9 +864,9 @@ const activeSingleDayChipClass = computed(() => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-eyebrow uppercase transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="cycleTileClass(marker)"
-                    @click="emit('open', summary.habit.id, marker.key)"
+                    @click="handleHistoryMarkerClick(marker.key)"
                   >
                     <div
                       aria-hidden="true"
@@ -749,6 +881,11 @@ const activeSingleDayChipClass = computed(() => {
                       :style="cycleTileFillStyle(marker)"
                     />
                     <div
+                      v-if="hasPartialCycleTileFill(marker)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.35rem] border border-[color:var(--habit-tile-muted-bg)]"
+                    />
+                    <div
                       v-if="marker.isToday"
                       aria-hidden="true"
                       class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-2 border-[color:var(--habit-current-marker-border)]"
@@ -758,7 +895,7 @@ const activeSingleDayChipClass = computed(() => {
 
 	                  <div
 	                    v-else
-	                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
+	                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-eyebrow uppercase opacity-80"
 	                    :class="cycleTileClass(marker)"
 	                  >
                     <div
@@ -772,6 +909,11 @@ const activeSingleDayChipClass = computed(() => {
                       class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.35rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
+                    />
+                    <div
+                      v-if="hasPartialCycleTileFill(marker)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.35rem] border border-[color:var(--habit-tile-muted-bg)]"
                     />
                     <div
                       v-if="marker.isToday"
@@ -811,7 +953,7 @@ const activeSingleDayChipClass = computed(() => {
 	                    type="button"
 	                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
 	                    :class="cycleTileClass(marker)"
-	                    @click="emit('open', summary.habit.id, marker.key)"
+		                    @click="handleHistoryMarkerClick(marker.key)"
 	                  >
                     <div
                       aria-hidden="true"
@@ -824,6 +966,11 @@ const activeSingleDayChipClass = computed(() => {
                       class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.25rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
+                    />
+                    <div
+                      v-if="hasPartialCycleTileFill(marker)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.25rem] border border-[color:var(--habit-tile-muted-bg)]"
                     />
                     <div
                       v-if="marker.isToday"
@@ -850,6 +997,11 @@ const activeSingleDayChipClass = computed(() => {
                       :style="cycleTileFillStyle(marker)"
                     />
                     <div
+                      v-if="hasPartialCycleTileFill(marker)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.25rem] border border-[color:var(--habit-tile-muted-bg)]"
+                    />
+                    <div
                       v-if="marker.isToday"
                       aria-hidden="true"
                       class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-2 border-[color:var(--habit-current-marker-border)]"
@@ -872,6 +1024,8 @@ const activeSingleDayChipClass = computed(() => {
           :variant="summary.historyVisual"
           interactive
           :show-divider="false"
+          :loading="historyLoading"
+          :error="historyError"
           @select="selectHistory"
         />
       </div>
@@ -882,6 +1036,15 @@ const activeSingleDayChipClass = computed(() => {
 <style scoped>
 .habit-card {
   container-type: inline-size;
+}
+
+.habit-card-fill--feedback {
+  animation: habitCardResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.45,0,.55,1) both;
+}
+
+@keyframes habitCardResolutionFill {
+  from { height: var(--habit-resolution-fill-from); }
+  to { height: var(--habit-resolution-fill-to); }
 }
 
 .habit-card-header {

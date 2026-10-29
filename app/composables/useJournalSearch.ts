@@ -9,9 +9,12 @@ export type JournalSearchResult = {
   date: string;
   snippet: string;
   fallback: string;
+  matchKind: 'summary' | 'journal' | 'tag';
   tagIds?: string[];
   tags?: Array<{ id: string; label: string }>;
   matchedTagIds?: string[];
+  hasJournalEntry?: boolean;
+  mediaCount?: number;
 };
 
 type SearchResponse = {
@@ -20,6 +23,7 @@ type SearchResponse = {
 };
 
 export function useJournalSearch() {
+  const appApi = useAppApi();
   const results = ref<JournalSearchResult[]>([]);
   const loading = ref(false);
   const error = ref<string | null>(null);
@@ -46,7 +50,7 @@ export function useJournalSearch() {
       if (!p?.q) {
         return { query: '', results: [] };
       }
-      return await $fetch<SearchResponse>('/api/search/journal', {
+      return await appApi.fetchApi<SearchResponse>('/api/search/journal', {
         query: { q: p.q, limit: p.limit },
         signal: signal as AbortSignal | undefined
       });
@@ -119,7 +123,7 @@ export function useJournalSearch() {
 
       // Log the real error for debugging, but only show a generic message in the UI.
        
-      console.error('[useJournalSearch] search failed for query:', trimmed, err);
+      console.error('[useJournalSearch] search_failed');
       captureHandledError(err, {
         feature: 'journal_search',
         operation: 'search',

@@ -1,10 +1,10 @@
 import { createError } from 'h3';
-import { blob } from 'hub:blob';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
+import { handleReservedMultipartUpload, removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = await requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token, event);
 
   const { pathname } = event.context.params ?? {};
   if (!pathname || typeof pathname !== 'string') {
@@ -20,8 +20,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'Forbidden' });
   }
 
-  return blob.handleMultipartUpload(event, {
-    access: 'private',
-    customMetadata: { userId: session.userId, source: 'phone' }
-  });
+  if (event.context.params?.action === 'remove') {
+    return await removeOwnedMediaBlob(session.userId, pathname);
+  }
+  return await handleReservedMultipartUpload(event, session.userId, 'phone');
 });

@@ -1,0 +1,168 @@
+import { runtimeEnv } from './runtimeEnv';
+
+export type PurchaseChannel = 'web' | 'apple' | 'google';
+export type WebCurrency = 'USD' | 'INR';
+
+export interface BillingConfig {
+  enabled: boolean;
+  operationsSecret: string;
+  acquisitionRolloutAt: string | null;
+  quotaEnforcementEnabled: boolean;
+  environment: 'development' | 'staging' | 'production' | 'test';
+  channels: Record<PurchaseChannel, boolean>;
+  revenueCat: {
+    publicKeys: {
+      apple: string;
+      google: string;
+    };
+    secretKey: string;
+    projectId: string;
+    webhookAuthSecret: string;
+    webhookSignatureSecret: string;
+    /** External Source app that receives Cashfree subscriptions (External Purchases API). */
+    external: {
+      secretKey: string;
+      appId: string;
+    };
+  };
+  cashfree: {
+    clientId: string;
+    clientSecret: string;
+    /** Signs subscription webhooks. Docs disagree; defaults to the client secret. */
+    webhookSecret: string;
+    mode: 'sandbox' | 'production';
+    /** Cashfree requires customer_phone; collect it for USD unless support allows a default. */
+    requirePhoneInternational: boolean;
+  };
+  reminders: {
+    enabled: boolean;
+  };
+  catalog: {
+    entitlementId: string;
+    products: Record<PurchaseChannel, {
+      monthly: string;
+      annual: string;
+    }>;
+    basePricesUsd: {
+      free: number;
+      proMonthly: number;
+      proAnnual: number;
+    };
+  };
+}
+
+const DEFAULT_PRODUCTS = {
+  web: { monthly: 'pro_monthly', annual: 'pro_annual' },
+  apple: { monthly: 'co.allmydays.pro.monthly', annual: 'co.allmydays.pro.annual' },
+  google: { monthly: 'pro_subscription:monthly', annual: 'pro_subscription:annual' }
+} as const;
+
+const DEFAULT_BASE_PRICES = {
+  free: 0,
+  proMonthly: 7.99,
+  proAnnual: 49.99
+};
+
+export function getBillingConfig(): BillingConfig {
+  let runtimeConfig: Record<string, any> = {};
+  try {
+    // In Nuxt runtime
+    runtimeConfig = useRuntimeConfig?.() ?? {};
+  } catch {
+    // In test or non-Nuxt execution
+  }
+
+  const billingRuntime = runtimeConfig.billing || {};
+  const envValue = runtimeEnv;
+  const envBoolean = (name: string, fallback = false) => {
+    const value = envValue(name);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return fallback;
+  };
+  const configuredEnvironment = envValue('NUXT_BILLING_ENVIRONMENT') || billingRuntime.environment;
+  const env = process.env.NODE_ENV === 'test'
+    ? 'test'
+    : (configuredEnvironment || 'development') as BillingConfig['environment'];
+
+  if (!['development', 'staging', 'production', 'test'].includes(env)) {
+    throw new Error('[billing] Invalid NUXT_BILLING_ENVIRONMENT');
+  }
+
+  const publicBilling = runtimeConfig.public?.billing || {};
+
+  const product = (channel: keyof typeof DEFAULT_PRODUCTS, cadence: 'monthly' | 'annual') =>
+    envValue(`BILLING_PRODUCT_${channel.toUpperCase()}_PRO_${cadence.toUpperCase()}`)
+    || DEFAULT_PRODUCTS[channel][cadence];
+
+  return {
+    enabled: envBoolean('NUXT_BILLING_ENABLED', billingRuntime.enabled ?? false),
+    operationsSecret: billingRuntime.operationsSecret || envValue('BILLING_OPERATIONS_SECRET'),
+    acquisitionRolloutAt: billingRuntime.acquisitionRolloutAt || envValue('BILLING_ACQUISITION_ROLLOUT_AT') || null,
+    quotaEnforcementEnabled: envBoolean('NUXT_BILLING_QUOTA_ENFORCEMENT', billingRuntime.quotaEnforcementEnabled ?? false),
+    environment: env,
+    channels: {
+      web: envBoolean('NUXT_BILLING_WEB_ENABLED', billingRuntime.webEnabled ?? false),
+      apple: envBoolean('NUXT_BILLING_APPLE_ENABLED', billingRuntime.appleEnabled ?? false),
+      google: envBoolean('NUXT_BILLING_GOOGLE_ENABLED', billingRuntime.googleEnabled ?? false)
+    },
+    revenueCat: {
+      publicKeys: {
+        apple: publicBilling.revenueCatIosKey || envValue('NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY'),
+        google: publicBilling.revenueCatAndroidKey || envValue('NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY')
+      },
+      secretKey: billingRuntime.revenueCatSecretKey || envValue('REVENUECAT_SECRET_KEY'),
+      projectId: billingRuntime.revenueCatProjectId || envValue('REVENUECAT_PROJECT_ID'),
+      webhookAuthSecret: billingRuntime.revenueCatWebhookAuthSecret || envValue('REVENUECAT_WEBHOOK_AUTH_SECRET'),
+      webhookSignatureSecret: billingRuntime.revenueCatWebhookSecret || envValue('REVENUECAT_WEBHOOK_SECRET'),
+      external: {
+        secretKey: envValue('REVENUECAT_EXTERNAL_SECRET_API_KEY'),
+        appId: envValue('REVENUECAT_EXTERNAL_APP_ID')
+      }
+    },
+    cashfree: {
+      clientId: envValue('CASHFREE_CLIENT_ID'),
+      clientSecret: envValue('CASHFREE_CLIENT_SECRET'),
+      webhookSecret: envValue('CASHFREE_WEBHOOK_SECRET') || envValue('CASHFREE_CLIENT_SECRET'),
+      mode: env === 'production' ? 'production' : 'sandbox',
+      requirePhoneInternational: envBoolean('CASHFREE_INTERNATIONAL_PHONE_REQUIRED', true)
+    },
+    reminders: {
+      enabled: envBoolean('NUXT_REMINDERS_ENABLED', runtimeConfig.reminders?.enabled ?? false)
+    },
+    catalog: {
+      entitlementId: 'pro',
+      products: {
+        web: { monthly: product('web', 'monthly'), annual: product('web', 'annual') },
+        apple: { monthly: product('apple', 'monthly'), annual: product('apple', 'annual') },
+        google: { monthly: product('google', 'monthly'), annual: product('google', 'annual') }
+      },
+      basePricesUsd: DEFAULT_BASE_PRICES
+    }
+  };
+}
+
+export function isWebBillingConfigured(config: BillingConfig) {
+  return Boolean(config.cashfree.clientId && config.cashfree.clientSecret
+    && config.revenueCat.external.secretKey && config.revenueCat.secretKey && config.revenueCat.projectId);
+}
+
+export function getPurchaseChannelStatus(config = getBillingConfig()) {
+  const serverConfigured = Boolean(
+    config.enabled
+    && config.revenueCat.secretKey
+    && config.revenueCat.projectId
+  );
+  const statusFor = (channel: PurchaseChannel) => {
+    if (!config.enabled) return { enabled: false, reason: 'billing_disabled' } as const;
+    if (!config.channels[channel]) return { enabled: false, reason: 'channel_disabled' } as const;
+    const channelConfigured = channel === 'web' ? isWebBillingConfigured(config) : Boolean(config.revenueCat.publicKeys[channel]);
+    if (!serverConfigured || !channelConfigured) return { enabled: false, reason: 'channel_misconfigured' } as const;
+    return { enabled: true, reason: null } as const;
+  };
+  return {
+    web: statusFor('web'),
+    apple: statusFor('apple'),
+    google: statusFor('google')
+  };
+}

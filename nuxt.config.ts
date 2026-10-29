@@ -1,6 +1,10 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { STORY_EXTRACTION_DEFAULT_MODEL } from './lib/domain/storyIngestionConfig'
+import { appIcons } from './app/utils/appIcons'
+import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -9,37 +13,44 @@ const isLocalDev =
 
 const disableHmr = process.env.NUXT_DEV_DISABLE_HMR === '1'
 const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
+const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
+const isCapacitorTarget = appTarget === 'capacitor'
+const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
+const webOrigin = (process.env.NUXT_PUBLIC_WEB_ORIGIN || (isLocalDev ? 'http://localhost:3000' : '')).replace(/\/+$/, '')
+const phoneUploadBaseUrl = (process.env.NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL || '').replace(/\/+$/, '')
+const capacitorHubBlobStub = fileURLToPath(new URL('./stubs/capacitorHubBlobStub.ts', import.meta.url))
+const apiErrorHandler = fileURLToPath(new URL('./server/error.ts', import.meta.url))
+const vidstackProdPlayer = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player.js', import.meta.url))
+const vidstackProdPlayerUi = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player-ui.js', import.meta.url))
+const vidstackProdPlyrLayout = fileURLToPath(new URL('./node_modules/vidstack/prod/define/plyr-layout.js', import.meta.url))
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
+const billingEnvironment = process.env.NUXT_BILLING_ENVIRONMENT
+  || (appEnv === 'production' ? 'production' : appEnv === 'preview' ? 'staging' : 'development')
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
 const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
 const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
-const posthogModule = posthogPublicKey
-  ? ([
-      '@posthog/nuxt',
-      {
-        publicKey: posthogPublicKey,
-        host: posthogHost,
-        debug: isLocalDev && analyticsEnabled,
-        clientConfig: {
-          autocapture: false,
-          capture_pageview: false,
-          capture_pageleave: false,
-          disable_session_recording: true,
-          opt_out_capturing_by_default: !analyticsEnabled,
-          disable_persistence: !analyticsEnabled
-        },
-        serverConfig: {
-          enableExceptionAutocapture: false
-        }
-      }
-    ] as [string, Record<string, unknown>])
-  : null
+// Browser network allowlist (CSP connect-src). Sentry reports through the
+// same-origin /api/bridge tunnel. A payment provider added later must extend this.
+const originOf = (value: string | undefined) => {
+  try { return value ? new URL(value).origin : null } catch { return null }
+}
+const supabaseOrigin = originOf(process.env.SUPABASE_URL) ?? 'https://*.supabase.co'
+const posthogOrigin = originOf(posthogHost)
+const cashfreeOrigins = ['https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://api.cashfree.com']
+// Bundled mobile builds run at capacitor://localhost (iOS) or https://localhost (Android), so their backend
+// (API, media, Sentry tunnel) is cross-origin and must be listed explicitly; on the web it is 'self'.
+const mobileApiSources = isCapacitorTarget && originOf(mobileApiOrigin) ? [originOf(mobileApiOrigin)!] : []
+const cspConnectSources = [
+  "'self'",
+  ...mobileApiSources,
+  supabaseOrigin,
+  ...(analyticsEnabled && posthogOrigin ? [posthogOrigin, posthogOrigin.replace('.i.posthog.com', '-assets.i.posthog.com')] : []),
+  // Cashfree hosted subscription checkout (cashfree.js) for web billing.
+  ...cashfreeOrigins,
+  ...(isLocalDev ? ['ws:', 'wss:', 'http://localhost:*'] : [])
+]
 const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
-const sentryTracesSampleRate = Number.parseFloat(
-  process.env.NUXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE
-    || (isProductionApp ? '0.1' : appEnv === 'preview' ? '0.02' : '0')
-)
 const sentryEnabled = sentryDsn.length > 0
 const sentryRelease =
   process.env.SENTRY_RELEASE
@@ -91,6 +102,31 @@ const previewD1DatabaseId = extractWranglerBindingValue(previewWranglerJsonc, 'D
 const previewKvNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'KV', 'id')
 const previewCacheNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'CACHE', 'id')
 const previewR2BucketName = extractWranglerBindingValue(previewWranglerJsonc, 'BLOB', 'bucket_name')
+
+const VITE_OPTIMIZE_DEPS_INCLUDE = [
+  '@capacitor/app',
+  '@capacitor/browser',
+  '@capacitor/core',
+  '@internationalized/date',
+  '@sentry/browser',
+  '@sentry/nuxt',
+  '@nuxt/ui > prosemirror-state',
+  '@nuxt/ui > prosemirror-transform',
+  '@nuxt/ui > prosemirror-model',
+  '@nuxt/ui > prosemirror-view',
+  '@nuxt/ui > prosemirror-gapcursor',
+  '@supabase/supabase-js',
+  '@vueuse/core',
+  'html-to-image',
+  'uqr',
+  'zod',
+]
+
+if (isCapacitorTarget && !mobileApiOrigin) {
+  throw new Error(
+    'Missing NUXT_PUBLIC_MOBILE_API_ORIGIN for Capacitor builds. Set it to the deployed backend origin, for example https://allmydays.co.'
+  )
+}
 
 if (isLocalDev && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
   throw new Error(
@@ -158,6 +194,7 @@ export default defineNuxtConfig({
   ...(NUXT_WORKSPACE_DIR
     ? { workspaceDir: NUXT_WORKSPACE_DIR, buildDir: `${NUXT_WORKSPACE_DIR}/.nuxt` }
     : {}),
+  ssr: !isCapacitorTarget,
   compatibilityDate: '2025-04-25',
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
@@ -174,16 +211,16 @@ export default defineNuxtConfig({
   // Nuxt Modules
   // https://nuxt.com/modules
   alias: {
+    ...(isCapacitorTarget ? { 'hub:blob': capacitorHubBlobStub } : {}),
     'node:path': 'pathe',
     path: 'pathe',
   },
   modules: [
-    '@nuxthub/core',
+    ...(isCapacitorTarget ? [] : ['@nuxthub/core']),
     '@nuxt/fonts',
     '@nuxt/ui',
     '@nuxtjs/supabase',
     '@nuxtjs/color-mode',
-    ...(posthogModule ? [posthogModule] : []),
     '@sentry/nuxt/module',
     'nuxt-security',
     '@nuxtjs/robots'
@@ -208,9 +245,18 @@ export default defineNuxtConfig({
     fonts: false
   },
   icon: {
+    // Every collection the app uses is installed and served by /api/_nuxt_icon. The public Iconify API is
+    // outside CSP connect-src, so a slow local response must not race into a blocked request.
+    fallbackToApi: false,
     clientBundle: {
-      scan: false,
+      // Web fetches other icons from its server on demand. Bundled mobile builds have no server, so they bundle
+      // every icon the source names, plus Nuxt UI's built-in defaults (close, chevrons, loaders).
+      scan: isCapacitorTarget
+        ? { globInclude: ['{app,lib}/**/*.{vue,ts}', 'node_modules/@nuxt/ui/dist/shared/*.mjs'], globExclude: ['app/pages/dev/**'] }
+        : false,
       icons: [
+        ...new Set(Object.values(appIcons).map(icon => icon.replace(/^i-([^-]+)-/, '$1:'))),
+        'ion:footsteps',
         'lucide:arrow-right',
         'lucide:calendar',
         'lucide:calendar-fold',
@@ -219,9 +265,13 @@ export default defineNuxtConfig({
         'lucide:chevron-left',
         'lucide:chevron-right',
         'lucide:flask-conical',
+        'lucide:gauge',
         'lucide:house',
         'lucide:layout-panel-top',
+        'lucide:link',
         'lucide:log-out',
+        'lucide:list-chevrons-down-up',
+        'lucide:list-chevrons-up-down',
         'lucide:menu',
         'lucide:moon-star',
         'lucide:more-vertical',
@@ -229,6 +279,7 @@ export default defineNuxtConfig({
         'lucide:palette',
         'lucide:panel-right-close',
         'lucide:panel-right-open',
+        'ph:intersection-duotone',
         'lucide:pin',
         'lucide:pencil-line',
         'lucide:plus-circle',
@@ -240,28 +291,31 @@ export default defineNuxtConfig({
     }
   },
   colorMode: {
-    preference: 'system',
-    fallback: 'light',
+    // First load is dark for everyone (owner, 2026-10-16); a saved choice, including System, wins after that.
+    preference: 'dark',
+    fallback: 'dark',
     classSuffix: '',
     storage: 'cookie',
     storageKey: 'nuxt-color-mode'
   },
   app: {
     head: {
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }
+      ],
       link: [
-        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
-        { rel: 'shortcut icon', href: '/favicon.ico' },
-        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
-        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
-        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png' },
-        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/icon-512.png' }
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=3' },
+        { rel: 'shortcut icon', href: '/favicon.ico?v=3' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png?v=3' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png?v=3' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png?v=3' },
+        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/icon-512.png?v=3' }
       ],
       script: []
     }
   },
   sentry: {
     enabled: sentryEnabled,
-    autoInjectServerSentry: 'top-level-import',
     org: sentryOrg || undefined,
     project: sentryProject || undefined,
     authToken: sentryAuthToken || undefined,
@@ -285,19 +339,27 @@ export default defineNuxtConfig({
       {
         name: 'IBM Plex Sans',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
         name: 'Figtree',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
         name: 'Source Sans 3',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
         preload: true,
+        global: true
+      },
+      {
+        name: 'Carlito',
+        fallbacks: ['Calibri', 'Segoe UI', 'Arial', 'system-ui'],
+        weights: [400, 700],
+        styles: ['normal', 'italic'],
+        preload: false,
         global: true
       },
       {
@@ -309,7 +371,7 @@ export default defineNuxtConfig({
       {
         name: 'Inter',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
@@ -337,6 +399,41 @@ export default defineNuxtConfig({
     cache: isLocalDev ? false : true,
   },
   runtimeConfig: {
+    storyLifeSetup: {
+      enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true',
+      providerPolicyAttested: process.env.NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED === 'true',
+      requireProviderPolicyAttestation: appEnv === 'production' || appEnv === 'preview',
+      geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
+      model: STORY_EXTRACTION_DEFAULT_MODEL,
+      // Every processing attempt counts, including provider failures and cancels, so 3 a day could end a first run.
+      // 10 per user leaves room to retry; the global cap bounds worst-case spend (~$0.03 per 10-minute recording).
+      userDailyAttempts: 10,
+      globalDailyAttempts: 1000
+    },
+    fcm: {
+      projectId: process.env.FCM_PROJECT_ID || '',
+      clientEmail: process.env.FCM_CLIENT_EMAIL || '',
+      privateKey: process.env.FCM_PRIVATE_KEY || ''
+    },
+    reminders: {
+      enabled: process.env.NUXT_REMINDERS_ENABLED === 'true',
+      richMediaEnabled: process.env.NUXT_REMINDERS_RICH_MEDIA_ENABLED === 'true',
+      mediaSigningSecret: process.env.REMINDER_MEDIA_SIGNING_SECRET || ''
+    },
+    appleSignIn: {
+      teamId: process.env.APPLE_TEAM_ID || '',
+      keyId: process.env.APPLE_SIGN_IN_KEY_ID || '',
+      privateKey: process.env.APPLE_SIGN_IN_PRIVATE_KEY || '',
+      bundleId: process.env.APPLE_BUNDLE_ID || 'co.allmydays.app',
+      servicesId: process.env.APPLE_SERVICES_ID || 'co.allmydays.app.auth',
+      encryptionKey: process.env.APPLE_CREDENTIAL_ENCRYPTION_KEY || ''
+    },
+    accountData: {
+      ...ACCOUNT_DATA_RUNTIME_DEFAULTS,
+      operationsSecret: process.env.ACCOUNT_DATA_OPERATIONS_SECRET || '',
+      deletionHmacSecret: process.env.ACCOUNT_DELETION_HMAC_SECRET || '',
+      supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+    },
     hubRemoteDev: {
       previewD1DatabaseId: previewD1DatabaseId ?? '',
       previewKvNamespaceId: previewKvNamespaceId ?? '',
@@ -344,15 +441,55 @@ export default defineNuxtConfig({
     },
     sentry: {
       dsn: sentryDsn,
-      tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
       release: sentryRelease,
       dist: sentryDist
     },
+    billing: {
+      enabled: process.env.NUXT_BILLING_ENABLED === 'true',
+      quotaEnforcementEnabled: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT === 'true',
+      environment: billingEnvironment,
+      webEnabled: process.env.NUXT_BILLING_WEB_ENABLED === 'true',
+      appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
+      googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
+      operationsSecret: process.env.BILLING_OPERATIONS_SECRET || '',
+      acquisitionRolloutAt: process.env.BILLING_ACQUISITION_ROLLOUT_AT || '',
+      revenueCatSecretKey: process.env.REVENUECAT_SECRET_KEY || '',
+      revenueCatWebhookSecret: process.env.REVENUECAT_WEBHOOK_SECRET || '',
+      revenueCatWebhookAuthSecret: process.env.REVENUECAT_WEBHOOK_AUTH_SECRET || '',
+      revenueCatProjectId: process.env.REVENUECAT_PROJECT_ID || ''
+    },
     public: {
       appEnv,
-      analytics: {
-        enabled: analyticsEnabled
+      // Restore local/preview exports; production remains an explicit rollout.
+      // Keep the presentation kill switch independent of backend admission gates.
+      accountExportUiEnabled: process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === undefined
+        ? !isProductionApp
+        : process.env.NUXT_PUBLIC_ACCOUNT_EXPORT_UI_ENABLED === 'true',
+      auth: {
+        // Shown only once Apple, Supabase and the server revocation key are configured (T0039).
+        appleEnabled: process.env.NUXT_PUBLIC_AUTH_APPLE_ENABLED === 'true'
       },
+      billing: {
+        enabled: process.env.NUXT_BILLING_ENABLED === 'true',
+        webEnabled: process.env.NUXT_BILLING_WEB_ENABLED === 'true',
+        appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
+        googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
+        revenueCatIosKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY || '',
+        revenueCatAndroidKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY || ''
+      },
+      analytics: {
+        enabled: analyticsEnabled,
+        sources: process.env.NUXT_PUBLIC_ANALYTICS_SOURCES || '',
+        media: process.env.NUXT_PUBLIC_ANALYTICS_MEDIA || '',
+        campaigns: process.env.NUXT_PUBLIC_ANALYTICS_CAMPAIGNS || '',
+        referrerMap: process.env.NUXT_PUBLIC_ANALYTICS_REFERRER_MAP || '',
+        productIds: process.env.NUXT_PUBLIC_ANALYTICS_PRODUCT_IDS || '',
+        offeringIds: process.env.NUXT_PUBLIC_ANALYTICS_OFFERING_IDS || ''
+      },
+      appTarget,
+      mobileApiOrigin,
+      webOrigin,
+      phoneUploadBaseUrl,
       posthog: {
         publicKey: posthogPublicKey,
         host: posthogHost,
@@ -360,10 +497,34 @@ export default defineNuxtConfig({
       },
       sentry: {
         dsn: sentryDsn,
-        tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
         release: sentryRelease,
         dist: sentryDist
       }
+    }
+  },
+  hooks: {
+    // Developer diagnostics never ship: drop /dev/* pages from non-dev builds.
+    'pages:extend'(pages) {
+      if (isLocalDev) return
+      for (let index = pages.length - 1; index >= 0; index -= 1) {
+        if (pages[index]!.path === '/dev' || pages[index]!.path.startsWith('/dev/')) pages.splice(index, 1)
+      }
+    },
+    'prerender:routes'({ routes }) {
+      if (isCapacitorTarget) {
+        routes.clear()
+      }
+    },
+    'vite:extendConfig'(config, { isClient }) {
+      if (!isLocalDev || isClient) {
+        return
+      }
+
+      // Vite 7's server environment creates a WebSocket even though Nuxt
+      // disables its HMR. Client HMR already uses Nuxt's HTTP server.
+      Object.assign(config, {
+        server: { ...config.server, ws: false }
+      })
     }
   },
   security: {
@@ -374,24 +535,31 @@ export default defineNuxtConfig({
       maxUploadFileRequestInBytes: 25_000_000,
       throwError: true
     },
-    rateLimiter: {
-      tokensPerInterval: 1_000,
-      interval: 60_000,
-      headers: true,
-      throwError: true
-    },
+    // Its limiter is per-isolate memory on Workers and cannot enforce anything.
+    // Abuse limits use the shared Cloudflare bindings (server/utils/burstRateLimit.ts).
+    rateLimiter: false,
     allowedMethodsRestricter: {
-      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       throwError: true
     },
     hidePoweredBy: true,
     headers: {
+      permissionsPolicy: {
+        microphone: ['self']
+      },
       contentSecurityPolicy: {
+        'default-src': ["'self'"],
+        'connect-src': [...new Set(cspConnectSources)],
+        'media-src': ["'self'", ...mobileApiSources, 'blob:', 'data:'],
+        'worker-src': ["'self'", 'blob:'],
+        'manifest-src': ["'self'"],
+        // Hosted checkout/OAuth frames are provider-owned; keep them HTTPS-only.
+        'frame-src': ["'self'", 'https:'],
         'base-uri': ["'none'"],
         'font-src': ["'self'", 'https:', 'data:'],
-        'form-action': ["'self'"],
+        'form-action': ["'self'", ...cashfreeOrigins],
         'frame-ancestors': ["'self'"],
-        'img-src': ["'self'", 'data:', 'blob:'],
+        'img-src': ["'self'", ...mobileApiSources, 'data:', 'blob:'],
         'object-src': ["'none'"],
         'script-src-attr': ["'none'"],
         'style-src': ["'self'", 'https:', "'unsafe-inline'"],
@@ -402,6 +570,7 @@ export default defineNuxtConfig({
   },
   robots: {
     credits: false,
+    botDetection: false,
     blockNonSeoBots: true,
     disallowNonIndexableRoutes: false,
     groups: isProductionApp
@@ -419,6 +588,8 @@ export default defineNuxtConfig({
         ]
   },
   routeRules: {
+    // Sign-up lives on the login page's second tab; /signup is the shareable address for it.
+    '/signup': { redirect: '/login?tab=signup' },
     '/sentry-example-page': {
       ssr: false,
       robots: { indexable: false }
@@ -431,12 +602,6 @@ export default defineNuxtConfig({
     },
     '/api/auth/**': {
       security: {
-        rateLimiter: {
-          tokensPerInterval: 12,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['POST'],
           throwError: true
@@ -450,14 +615,26 @@ export default defineNuxtConfig({
           maxUploadFileRequestInBytes: 30_000_000,
           throwError: true
         },
-        rateLimiter: {
-          tokensPerInterval: 40,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST', 'PUT', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/story/ingestions/**': {
+      robots: { indexable: false },
+      security: {
+        allowedMethodsRestricter: {
+          methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/story/ingestions/**/process': {
+      security: {
+        requestSizeLimiter: {
+          maxRequestSizeInBytes: 15 * 1024 * 1024,
+          maxUploadFileRequestInBytes: 15 * 1024 * 1024,
           throwError: true
         }
       }
@@ -469,12 +646,6 @@ export default defineNuxtConfig({
           maxUploadFileRequestInBytes: 30_000_000,
           throwError: true
         },
-        rateLimiter: {
-          tokensPerInterval: 80,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['POST', 'PUT', 'DELETE'],
           throwError: true
@@ -484,14 +655,8 @@ export default defineNuxtConfig({
     '/api/dev/**': {
       robots: { indexable: false },
       security: {
-        rateLimiter: {
-          tokensPerInterval: 15,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
-          methods: ['GET', 'POST'],
+          methods: ['GET', 'POST', 'PUT'],
           throwError: true
         }
       }
@@ -502,12 +667,6 @@ export default defineNuxtConfig({
         // Sentry envelopes can contain stack/message payload that looks like HTML/XSS to generic body filters.
         // Validate DSN and project inside the tunnel handler instead.
         xssValidator: false,
-        rateLimiter: {
-          tokensPerInterval: 60,
-          interval: 60_000,
-          headers: true,
-          throwError: true
-        },
         allowedMethodsRestricter: {
           methods: ['POST'],
           throwError: true
@@ -550,7 +709,10 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    compressPublicAssets: true,
+    errorHandler: apiErrorHandler,
+    // Precompressed copies serve the web; in a native bundle they only add size, and Android's
+    // asset merger rejects `x.js.gz` beside `x.js` as a duplicate resource.
+    compressPublicAssets: !isCapacitorTarget,
     experimental: {
       openAPI: false,
     },
@@ -593,6 +755,7 @@ export default defineNuxtConfig({
     // Use `cloudflare-module` only for build/deploy.
     preset: isLocalDev ? 'node-server' : 'cloudflare-module',
     alias: {
+      ...(isCapacitorTarget ? { 'hub:blob': capacitorHubBlobStub } : {}),
       'node:path': 'pathe',
       path: 'pathe',
     },
@@ -601,32 +764,37 @@ export default defineNuxtConfig({
     }
   },
   vite: {
-    cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : 'node_modules/.cache/vite',
-    server: disableHmr ? { hmr: false } : undefined,
+    cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : '.cache/vite',
+    resolve: {
+      alias: [
+        { find: /^vidstack\/player$/, replacement: vidstackProdPlayer },
+        { find: /^vidstack\/player\/ui$/, replacement: vidstackProdPlayerUi },
+        { find: /^vidstack\/player\/layouts\/plyr$/, replacement: vidstackProdPlyrLayout },
+      ],
+    },
+    server: {
+      // The iPhone dev build reaches a slot dev server through `tailscale serve` (`./agent mobile <slot> ios-live`).
+      allowedHosts: ['.ts.net'],
+      ...(disableHmr ? { hmr: false, ws: false } : {})
+    },
     optimizeDeps: {
-      include: [
-        '@internationalized/date',
-        '@sentry/browser',
-        '@sentry/nuxt',
-        '@nuxt/ui > prosemirror-state',
-        '@nuxt/ui > prosemirror-transform',
-        '@nuxt/ui > prosemirror-model',
-        '@nuxt/ui > prosemirror-view',
-        '@nuxt/ui > prosemirror-gapcursor',
-        '@supabase/supabase-js',
-        '@vueuse/core',
-        'cookie',
-        'html-to-image',
-        'prosemirror-state',
-        'prosemirror-transform',
-        'prosemirror-model',
-        'prosemirror-view',
-        'prosemirror-gapcursor',
-        'uqr',
-        'zod',
-      ]
+      include: VITE_OPTIMIZE_DEPS_INCLUDE,
     },
     plugins: [
+      {
+        name: 'tracker:optimize-client-dependencies',
+        configEnvironment: {
+          order: 'post',
+          handler(name, config) {
+            if (name !== 'client') return
+            config.optimizeDeps ||= {}
+            config.optimizeDeps.include = Array.from(new Set([
+              ...(config.optimizeDeps.include ?? []),
+              ...VITE_OPTIMIZE_DEPS_INCLUDE,
+            ]))
+          },
+        },
+      },
       {
         name: 'fix-cookie-cjs-in-browser',
         enforce: 'pre',

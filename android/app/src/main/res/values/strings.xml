@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">All My Days</string>
+    <string name="title_activity_main">All My Days</string>
+    <string name="package_name">co.allmydays.app</string>
+    <string name="custom_url_scheme">allmydays</string>
+    <string name="default_notification_channel_id">reminders</string>
+</resources>

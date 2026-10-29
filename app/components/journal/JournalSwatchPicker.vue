@@ -26,11 +26,11 @@ const PRESET_SWATCH_GRID: Array<{ value: JournalSwatch; label: string }> = [
   { value: '#F97316', label: 'Orange' },
   { value: 'orange', label: 'Tangerine' },
   { value: 'amber', label: 'Amber' },
-  { value: '#EAB308', label: 'Yellow' },
+  { value: 'yellow', label: 'Yellow' },
   { value: '#84CC16', label: 'Lime' },
   { value: 'lime', label: 'Leaf' },
   { value: 'emerald', label: 'Emerald' },
-  { value: '#22C55E', label: 'Green' },
+  { value: 'green', label: 'Green' },
   { value: '#14B8A6', label: 'Teal' },
   { value: 'cyan', label: 'Cyan' },
   { value: '#06B6D4', label: 'Aqua' },
@@ -142,7 +142,7 @@ const armTooltips = () => {
     </button>
 
     <template #content>
-      <div class="w-[20rem] space-y-3 p-3">
+      <div class="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-3">
         <div class="grid grid-cols-6 gap-2" @pointermove="armTooltips" @keydown="armTooltips">
           <UTooltip
             v-for="option in PRESET_SWATCH_GRID"
@@ -164,7 +164,7 @@ const armTooltips = () => {
                 v-if="isSelected(option.value)"
                 class="absolute -right-0.5 -top-0.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-default text-primary aspect-square"
               >
-                <UIcon name="i-lucide-check" class="h-2.5 w-2.5" />
+                <UIcon name="i-lucide-check" class="size-[70%]" />
               </span>
             </button>
           </UTooltip>
@@ -191,14 +191,14 @@ const armTooltips = () => {
     v-model:open="customModalOpen"
     title="Custom color"
     description="Pick a color for this item."
-    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg' }"
+    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm' }"
   >
     <template #content>
-      <UCard :ui="{ root: 'w-full', header: 'p-3', body: 'space-y-3 p-3', footer: 'p-3' }">
+      <UCard :ui="{ root: 'w-full', body: 'space-y-3' }">
         <template #header>
           <div class="relative flex items-center justify-center">
-            <h3 class="text-base font-semibold">Custom color</h3>
-            <UButton color="neutral" variant="ghost" icon="i-lucide-x" size="xs" class="absolute right-0 top-1/2 -translate-y-1/2" @click="closeCustomPicker" />
+            <h3 class="text-base font-semibold text-highlighted">Custom color</h3>
+            <UButton color="error" variant="ghost" icon="i-lucide-x" class="web-close-x absolute right-0 top-1/2 -translate-y-1/2" aria-label="Close color picker" @click="closeCustomPicker" />
           </div>
         </template>
 
@@ -217,16 +217,16 @@ const armTooltips = () => {
 
         <template #footer>
           <div class="flex items-center justify-between gap-2">
-            <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="resetCustomColorDraft">
+            <AppButton tone="secondary" @click="resetCustomColorDraft">
               Reset
-            </UButton>
+            </AppButton>
             <div class="flex items-center gap-2">
-              <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="closeCustomPicker">
+              <AppButton tone="secondary" @click="closeCustomPicker">
                 Cancel
-              </UButton>
-              <UButton color="primary" variant="solid" class="app-soft-primary-action" @click="saveCustomColor">
+              </AppButton>
+              <AppButton @click="saveCustomColor">
                 Save
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </template>

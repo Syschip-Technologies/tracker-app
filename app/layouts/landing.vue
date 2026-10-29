@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 // Use global color mode so theme toggles behave consistently
 const colorMode = useColorMode()
 const isDark = computed(() => colorMode.value === 'dark')
 const currentYear = useState<number>('landing.current-year', () => new Date().getFullYear())
+const isNativeRuntime = computed(() => isCapacitorNativeRuntime())
 const toggleTheme = () => {
   colorMode.preference = isDark.value ? 'light' : 'dark'
 }
@@ -11,23 +13,20 @@ const footerLinks = {
     { label: 'App', to: '/app' },
     { label: 'Pricing', to: '/pricing' }
   ],
-  legal: [
-    { label: 'Privacy', to: '/privacy' },
-    { label: 'Terms', to: '/terms' }
-  ]
+  legal: LEGAL_DOCUMENTS
 }
 </script>
 
 <template>
   <div class="landing-layout min-h-screen bg-default text-default flex flex-col">
     <!-- Top Nav -->
-    <header class="border-b border-default/60 bg-default/80 backdrop-blur sticky top-0 z-10">
+    <header v-if="!isNativeRuntime" class="border-b border-default/60 bg-default/80 backdrop-blur sticky top-0 z-10">
       <div class="mx-auto w-full max-w-screen-xl py-3 px-4 sm:px-6 lg:px-8">
         <div class="grid grid-cols-3 items-center font-display w-full">
           <!-- Left: Logo -->
-          <div class="flex items-center gap-2">
-            <Logo class="h-7 w-7" />
-            <span class="font-medium text-xl sm:text-2xl" style="font-family: var(--font-display)">Tracker</span>
+          <div class="flex items-center gap-3">
+            <Logo cut="small" class="h-7" />
+            <span class="font-medium text-xl sm:text-2xl" style="font-family: var(--font-display)">All My Days</span>
           </div>
           <!-- Center: (removed App/Pricing nav) -->
           <div/>
@@ -56,14 +55,14 @@ const footerLinks = {
     </main>
 
     <!-- Footer -->
-    <footer class="mt-8 border-t border-default/60 bg-default/60">
+    <footer v-if="!isNativeRuntime" class="mt-8 border-t border-default/60 bg-default/60">
       <div class="mx-auto w-full max-w-screen-xl py-8 px-4 sm:px-6 lg:px-8 grid gap-6 sm:grid-cols-2">
         <div>
-          <div class="flex items-center gap-2">
-            <Logo class="h-5 w-5" />
-            <span class="font-display font-semibold" style="font-family: var(--font-display)">Tracker</span>
+          <div class="flex items-center gap-2.5">
+            <Logo cut="small" class="h-5" />
+            <span class="font-display font-semibold" style="font-family: var(--font-display)">All My Days</span>
           </div>
-          <p class="text-sm text-muted mt-2">A fast, joyful daily tracker for moods, habits and notes.</p>
+          <p class="text-sm text-muted mt-2">A fast, joyful home for moods, habits, memories, and notes.</p>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
@@ -75,12 +74,12 @@ const footerLinks = {
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Legal</p>
             <div class="flex flex-col gap-1">
-              <NuxtLink v-for="l in footerLinks.legal" :key="l.to" :to="l.to" class="text-sm hover:underline">{{ l.label }}</NuxtLink>
+              <NuxtLink v-for="l in footerLinks.legal" :key="l.id" :to="l.to" class="text-sm hover:underline">{{ l.label }}</NuxtLink>
             </div>
           </div>
         </div>
       </div>
-      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} Tracker</div>
+      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} All My Days. All rights reserved.</div>
     </footer>
   </div>
   

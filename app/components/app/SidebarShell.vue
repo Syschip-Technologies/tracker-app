@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { resolveThemeMode } from '~~/lib/utils/themePreferences';
+import type { JournalSearchResult } from '~/composables/useJournalSearch';
 
 withDefaults(defineProps<{
   // start expanded as per spec
@@ -10,6 +12,10 @@ withDefaults(defineProps<{
 });
 
 const route = useRoute();
+const routePath = computed(() => {
+  const path = (route as { path?: unknown } | null | undefined)?.path;
+  return typeof path === 'string' && path.length > 0 ? path : '/app';
+});
 const editDayInput = useState<string>('journal.editDayInput', () => '');
 const todayIso = useTodayKeyState().value;
 
@@ -27,9 +33,14 @@ const openSearchModal = () => {
   searchModalOpen.value = true;
 };
 
-const handleSearchSelect = (dateKey: string) => {
-  if (!dateKey) return;
-  window.dispatchEvent(new CustomEvent('journal:go-to-day', { detail: dateKey }));
+const handleSearchSelect = (result: JournalSearchResult) => {
+  if (!result.date) return;
+  window.dispatchEvent(new CustomEvent('journal:go-to-day', {
+    detail: {
+      date: result.date,
+      panel: result.matchKind === 'journal' ? 'journal' : 'overview'
+    }
+  }));
 };
 
 // Sidebar behavior (derive from persisted preference)
@@ -166,7 +177,7 @@ watch(anyPopoverOpen, (isOpen) => {
 
 // View navigation and active state
 const current = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
-  const p = route.path || '';
+  const p = routePath.value;
   if (p === '/app' || p === '/app/') return 'home';
   if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits')) return 'habits';
@@ -289,7 +300,7 @@ const openAddHabitFromSidebar = () => {
 
 // Sign out functionality
 const { signOut, signingOut } = useSignOut();
-const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
+const { pending: optionsLaunchPending } = useOptionsModalLaunch();
 
 // Open options modal
 const openOptionsModal = () => {
@@ -300,11 +311,7 @@ const openOptionsModal = () => {
 
 // Handle sign out
 const handleSignOut = async () => {
-  if (isDemoMode.value) {
-    await exitDemo();
-  } else {
-    await signOut();
-  }
+  await signOut();
 };
 
 // share width with layout so it can push content
@@ -317,7 +324,7 @@ watch(sidebarWidth, () => {
 
 <template>
   <!-- Edge trigger when autoCollapse is true and sidebar closed -->
-  <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-40">
+  <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-[45]">
     <!-- subtle visible handle -->
     <div
       class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-sm"
@@ -334,7 +341,7 @@ watch(sidebarWidth, () => {
 
   <!-- Sidebar container -->
   <div
-    class="fixed left-0 z-40"
+    class="fixed left-0 z-[45]"
     :class="[autoCollapse ? 'pointer-events-auto' : 'top-0 bottom-0']"
     @mouseenter="onEnterSidebar"
     @mouseleave="onLeaveSidebar"
@@ -375,7 +382,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'journal' ? 'true' : 'false'"
             @click="pendingView='journal'"
           >
-            <UIcon name="i-lucide-notebook-pen" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="appIcons.journal" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Journal</span>
           </UButton>
           <UButton
@@ -388,7 +395,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'habits' ? 'true' : 'false'"
             @click="pendingView='habits'"
           >
-            <UIcon name="i-lucide-check-circle-2" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="appIcons.habits" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Habits</span>
           </UButton>
           <UButton
@@ -401,7 +408,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'story' ? 'true' : 'false'"
             @click="pendingView='story'"
           >
-            <UIcon name="ri:signpost-line" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="appIcons.story" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">My Story</span>
           </UButton>
         </div>
@@ -432,11 +439,10 @@ watch(sidebarWidth, () => {
 	                    :max="todayIso"
 	                    aria-label="Select day to edit"
 	                  />
-                  <UButton
+                  <AppButton
+                    aria-label="Go to date"
                     icon="i-lucide-arrow-right"
-                    class="app-soft-primary-action w-full justify-center rounded-full border"
-                    color="neutral"
-                    variant="outline"
+                    class="w-full justify-center rounded-full"
                     size="xs"
                     :disabled="!editDayInput"
                     @click="submitEditDay"
@@ -568,8 +574,8 @@ watch(sidebarWidth, () => {
               size="md"
               @click="openHabitsManager()"
             >
-              <UIcon name="i-lucide-pencil-line" class="h-4.5 w-4.5 shrink-0" />
-              <span class="text-sm font-medium">Edit Habits</span>
+              <UIcon :name="appIcons.edit" class="h-4.5 w-4.5 shrink-0" />
+              <span class="text-sm font-medium">Edit habits</span>
             </UButton>
             <UButton
               color="neutral"
@@ -579,7 +585,7 @@ watch(sidebarWidth, () => {
               @click="openAddHabitFromSidebar"
             >
               <UIcon name="i-lucide-plus-circle" class="h-4.5 w-4.5 shrink-0" />
-              <span class="text-sm font-medium">Add Habit</span>
+              <span class="text-sm font-medium">Add habit</span>
             </UButton>
           </div>
         </template>
@@ -632,19 +638,19 @@ watch(sidebarWidth, () => {
             size="md"
             @click="openOptionsModal"
           >
-            <UIcon name="i-lucide-settings-2" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="optionsLaunchPending ? 'i-lucide-circle-dashed' : appIcons.settings" class="h-4.5 w-4.5 shrink-0" :class="{ 'animate-[spin_0.8s_linear_infinite]': optionsLaunchPending }" />
             <span class="text-sm font-medium">Settings</span>
           </UButton>
           <UButton
-            :loading="isDemoMode ? exitingDemo : signingOut"
-            :color="isDemoMode ? 'primary' : 'error'"
-            :variant="isDemoMode ? 'solid' : 'ghost'"
+            :loading="signingOut"
+            color="error"
+            variant="ghost"
             class="w-full justify-start gap-3 rounded-lg px-3 py-2.5 transition-colors"
             size="md"
             @click="handleSignOut"
           >
             <UIcon name="i-lucide-log-out" class="h-4.5 w-4.5 shrink-0" />
-            <span class="text-sm font-medium">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</span>
+            <span class="text-sm font-medium">Sign out</span>
           </UButton>
         </div>
 
@@ -655,5 +661,20 @@ watch(sidebarWidth, () => {
     </Transition>
   </div>
 
-  <JournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
+  <LazyJournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
 </template>
+
+<style src="./sidebar-shell.css"></style>
+
+<style scoped>
+/* Sidebar shell slide / fade transition */
+.sidebar-fade-enter-active,
+.sidebar-fade-leave-active {
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.sidebar-fade-enter-from,
+.sidebar-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+</style>

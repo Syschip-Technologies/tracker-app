@@ -14,11 +14,14 @@ const props = defineProps<{
   week: WeekMeta;
   getDay: (dateKey: string) => DayEntry | undefined;
   today: string;
+  exampleDateKey?: string | null;
 }>();
 const { weekStartsOn } = useUserPreferences();
 
 const emit = defineEmits<{
   'open-day': [dateKey: string];
+  'add-today-entry': [];
+  'clear-example': [];
 }>();
 
 const MIN_LINES = 2;
@@ -549,7 +552,7 @@ const scheduleMeasurement = (reset: boolean) => {
 };
 
 const contentSignature = () =>
-  props.week.days.map((dateKey) => {
+  `${props.exampleDateKey ?? ''}::${props.week.days.map((dateKey) => {
     const entry = props.getDay(dateKey);
     if (!entry) return dateKey;
     return [
@@ -559,7 +562,7 @@ const contentSignature = () =>
       entry.color ?? 'neutral',
       entry.completedHabits?.join(',') ?? ''
     ].join('|');
-  }).join('||');
+  }).join('||')}`;
 
 watch(
   () => props.week.days.slice(),
@@ -659,13 +662,13 @@ const handleClick = (dateKey: string) => {
 <template>
   <div ref="containerRef" class="grid grid-cols-[3.5rem_auto] -ml-4">
     <div class="flex w-8 flex-shrink-0 items-center justify-center">
-      <span class="text-[11px] uppercase tracking-wide text-muted">{{ props.week.weekLabel }}</span>
+      <span class="text-eyebrow uppercase text-muted">{{ props.week.weekLabel }}</span>
     </div>
     <div
       ref="rowRef"
       class="flex w-full min-w-0 flex-nowrap items-stretch space-x-2"
     >
-      <template v-for="key in slotKeys" :key="key">
+      <template v-for="(key, index) in slotKeys" :key="key">
         <JournalCard
           v-if="!String(key).startsWith('__ghost_')"
           class="flex-shrink-0"
@@ -678,7 +681,11 @@ const handleClick = (dateKey: string) => {
           :max-width="maxWidth"
           :calculated-width="calculatedWidths[key]"
           :max-lines="lineCount"
+          :example="key === props.exampleDateKey"
+          :example-guide-align="index >= 5 ? 'end' : 'center'"
           @click="handleClick(key)"
+          @add-today-entry="emit('add-today-entry')"
+          @clear-example="emit('clear-example')"
         />
         <div
           v-else-if="showGhosts"

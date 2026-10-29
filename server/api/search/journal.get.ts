@@ -1,4 +1,5 @@
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 import { getDb } from '~~/server/db/client';
 import { unwrapRows } from '~~/server/db/utils';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -6,7 +7,8 @@ import { sql } from 'drizzle-orm';
 import {
   JOURNAL_SEARCH_MIN_CHARS,
   JOURNAL_SEARCH_DEFAULT_LIMIT,
-  JOURNAL_SEARCH_MAX_LIMIT
+  JOURNAL_SEARCH_MAX_LIMIT,
+  JOURNAL_SEARCH_SNIPPET_START
 } from '~~/lib/constants/search';
 
 const sanitizeToken = (token: string) => token
@@ -21,12 +23,18 @@ const normalizeLabel = (value: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+// Every token is a prefix match over the shared FTS index, so short tokens and long
+// token lists are bounded to keep one query from scanning most of the corpus.
+const FTS_MIN_TOKEN_CHARS = 2;
+const FTS_MAX_TOKENS = 8;
+
 function buildFtsQuery(raw: string): string | null {
   const tokens = raw
     .trim()
     .split(/\s+/)
     .map(sanitizeToken)
-    .filter(Boolean);
+    .filter((token) => token.length >= FTS_MIN_TOKEN_CHARS)
+    .slice(0, FTS_MAX_TOKENS);
 
   if (!tokens.length) return null;
   return tokens.map((token) => `${token}*`).join(' AND ');
@@ -41,11 +49,13 @@ const toQueryTokens = (raw: string) =>
 
 type SearchRow = {
   date: string;
-  snippet: string | null;
+  summarySnippet: string | null;
+  journalSnippet: string | null;
   score: number;
   summary: string;
   journalEntry: string | null;
   tagIdsJson: string | null;
+  mediaCount: number;
 };
 
 type SearchResultTag = {
@@ -80,11 +90,13 @@ const normalizeSearchRow = (row: unknown): SearchRow | null => {
     if (!date) return null;
     return {
       date,
-      snippet: toNullableString(row[1]),
-      score: toNumberValue(row[2]),
-      summary: toStringValue(row[3]),
-      journalEntry: toNullableString(row[4]),
-      tagIdsJson: toNullableString(row[5])
+      summarySnippet: toNullableString(row[1]),
+      journalSnippet: toNullableString(row[2]),
+      score: toNumberValue(row[3]),
+      summary: toStringValue(row[4]),
+      journalEntry: toNullableString(row[5]),
+      tagIdsJson: toNullableString(row[6]),
+      mediaCount: toNumberValue(row[7])
     };
   }
 
@@ -94,11 +106,13 @@ const normalizeSearchRow = (row: unknown): SearchRow | null => {
   if (!date) return null;
   return {
     date,
-    snippet: toNullableString(readField(source, ['snippet', 1])),
-    score: toNumberValue(readField(source, ['score', 2])),
-    summary: toStringValue(readField(source, ['summary', 3])),
-    journalEntry: toNullableString(readField(source, ['journal_entry', 'journalEntry', 4])),
-    tagIdsJson: toNullableString(readField(source, ['tag_ids_json', 'tagIdsJson', 5]))
+    summarySnippet: toNullableString(readField(source, ['summary_snippet', 'summarySnippet', 1])),
+    journalSnippet: toNullableString(readField(source, ['journal_snippet', 'journalSnippet', 2])),
+    score: toNumberValue(readField(source, ['score', 3])),
+    summary: toStringValue(readField(source, ['summary', 4])),
+    journalEntry: toNullableString(readField(source, ['journal_entry', 'journalEntry', 5])),
+    tagIdsJson: toNullableString(readField(source, ['tag_ids_json', 'tagIdsJson', 6])),
+    mediaCount: toNumberValue(readField(source, ['media_count', 'mediaCount', 7]))
   };
 };
 
@@ -113,6 +127,10 @@ const parseTagIds = (raw: string | null): string[] => {
   }
 };
 
+const hasLongJournalEntry = (value: string | null): boolean => (
+  Boolean(value?.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim())
+);
+
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   disableCache(event);
@@ -125,6 +143,7 @@ export default defineEventHandler(async (event) => {
   if (trimmed.length < JOURNAL_SEARCH_MIN_CHARS) {
     return { query: trimmed, results: [] };
   }
+  await enforceBurstRateLimit(event, 'search', userId);
 
   const ftsQuery = buildFtsQuery(trimmed);
   const queryTokens = toQueryTokens(trimmed);
@@ -132,7 +151,7 @@ export default defineEventHandler(async (event) => {
   const limitParam = Array.isArray(queryParams.limit) ? queryParams.limit[0] : queryParams.limit;
   const parsedLimit = Number(limitParam ?? JOURNAL_SEARCH_DEFAULT_LIMIT);
   const limit = Number.isFinite(parsedLimit)
-    ? Math.min(Math.max(1, parsedLimit), JOURNAL_SEARCH_MAX_LIMIT)
+    ? Math.min(Math.max(1, Math.trunc(parsedLimit)), JOURNAL_SEARCH_MAX_LIMIT)
     : JOURNAL_SEARCH_DEFAULT_LIMIT;
 
   const { prefs } = await fetchUserPreferences(userId);
@@ -166,14 +185,19 @@ export default defineEventHandler(async (event) => {
         ? db.run(sql`
             SELECT
               d.date AS date,
-              COALESCE(
-                snippet(days_fts, -1, '[[__H__]]', '[[/__H__]]', '…', 24),
-                substr(d.summary, 1, 160)
-              ) AS snippet,
+              snippet(days_fts, 0, '[[__H__]]', '[[/__H__]]', '…', 24) AS summary_snippet,
+              snippet(days_fts, 1, '[[__H__]]', '[[/__H__]]', '…', 24) AS journal_snippet,
               bm25(days_fts) AS score,
               d.summary AS summary,
-              d.journal_entry AS journal_entry,
-              d.tag_ids_json AS tag_ids_json
+              -- A bounded prefix serves the 160-char fallback and the has-entry check.
+              substr(d.journal_entry, 1, 2000) AS journal_entry,
+              d.tag_ids_json AS tag_ids_json,
+              (
+                SELECT COUNT(*)
+                FROM day_media dm
+                WHERE dm.user_id = d.user_id
+                  AND dm.day_date = d.date
+              ) AS media_count
             FROM days_fts
             JOIN days d ON d.rowid = days_fts.rowid
             WHERE d.user_id = ${userId}
@@ -186,11 +210,19 @@ export default defineEventHandler(async (event) => {
         ? db.run(sql`
             SELECT
               d.date AS date,
-              NULL AS snippet,
+              NULL AS summary_snippet,
+              NULL AS journal_snippet,
               0 AS score,
               d.summary AS summary,
-              d.journal_entry AS journal_entry,
-              d.tag_ids_json AS tag_ids_json
+              -- A bounded prefix serves the 160-char fallback and the has-entry check.
+              substr(d.journal_entry, 1, 2000) AS journal_entry,
+              d.tag_ids_json AS tag_ids_json,
+              (
+                SELECT COUNT(*)
+                FROM day_media dm
+                WHERE dm.user_id = d.user_id
+                  AND dm.day_date = d.date
+              ) AS media_count
             FROM days d
             WHERE d.user_id = ${userId}
               AND EXISTS (
@@ -203,14 +235,8 @@ export default defineEventHandler(async (event) => {
           `)
         : Promise.resolve([])
     ]);
-  } catch (err: any) {
-    console.error('[search/journal] query failed', {
-      userId,
-      query: trimmed,
-      ftsQuery,
-      limit,
-      error: err?.message || err
-    });
+  } catch {
+    console.error('[search/journal] query_failed', { code: 'query_failed' });
     throw createError({ statusCode: 500, statusMessage: 'Search temporarily unavailable. Please try again.' });
   }
 
@@ -232,9 +258,12 @@ export default defineEventHandler(async (event) => {
 
     mergedByDate.set(normalized.date, {
       ...existing,
+      summarySnippet: existing.summarySnippet ?? normalized.summarySnippet,
+      journalSnippet: existing.journalSnippet ?? normalized.journalSnippet,
       summary: existing.summary || normalized.summary,
       journalEntry: existing.journalEntry ?? normalized.journalEntry,
-      tagIdsJson: existing.tagIdsJson ?? normalized.tagIdsJson
+      tagIdsJson: existing.tagIdsJson ?? normalized.tagIdsJson,
+      mediaCount: Math.max(existing.mediaCount, normalized.mediaCount)
     });
   }
 
@@ -252,13 +281,27 @@ export default defineEventHandler(async (event) => {
       label: tagsById.get(id) ?? id
     }));
     const matchedIds = tagIds.filter((id) => matchedTagIdSet.has(id));
+    const summaryMatched = row.summarySnippet?.includes(JOURNAL_SEARCH_SNIPPET_START) === true;
+    const journalMatched = row.journalSnippet?.includes(JOURNAL_SEARCH_SNIPPET_START) === true;
+    const matchKind = summaryMatched ? 'summary' : journalMatched ? 'journal' : 'tag';
+    const fallback = row.summary.trim()
+      ? row.summary.slice(0, 160)
+      : row.journalEntry?.slice(0, 160) ?? '';
+    const snippet = summaryMatched
+      ? row.summarySnippet
+      : journalMatched
+        ? row.journalSnippet
+        : row.summarySnippet ?? row.journalSnippet ?? fallback;
     return {
       date: row.date,
-      snippet: row.snippet ?? row.summary ?? '',
-      fallback: row.summary?.slice(0, 160) ?? row.journalEntry?.slice(0, 160) ?? '',
+      snippet: snippet ?? '',
+      fallback,
+      matchKind,
       tagIds,
       tags,
-      matchedTagIds: matchedIds
+      matchedTagIds: matchedIds,
+      hasJournalEntry: hasLongJournalEntry(row.journalEntry),
+      mediaCount: row.mediaCount
     };
   });
 

@@ -1,25 +1,39 @@
 <script setup lang="ts">
-import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
-import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import { getResurfacingExclusionIdentity, type ResurfacingCardPayload, type ResurfacingMedia } from '~~/lib/domain/home';
+import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
+import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
+import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay';
+import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
+import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme';
+import { downloadImageBlob, renderElementToPngBlob } from '~/utils/exportElementImage';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
+  example?: boolean;
+  exampleDate?: string;
+  suppressing?: boolean;
 }>();
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload];
   seen: [card: ResurfacingCardPayload];
+  hideExample: [];
+  suppress: [card: ResurfacingCardPayload, action: 'dismiss' | 'never'];
 }>();
 
 const cardShell = ref<HTMLElement | null>(null);
 const cardBody = ref<HTMLElement | null>(null);
 const mediaFrame = ref<HTMLElement | null>(null);
+const { markSeen: markResurfacingSeen } = useMeaningfulVisibility(
+  cardShell,
+  () => props.example ? null : props.card.resurfacingKey,
+  () => emit('seen', props.card)
+);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
-const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
-let exportFontEmbedCss: string | null = null;
-const supabaseUser = useSupabaseUser();
+const neverResurfaceConfirmOpen = ref(false);
 const toast = useToast();
 
 const mediaItems = computed(() => props.card.media ?? []);
@@ -27,24 +41,33 @@ const hasMedia = computed(() => mediaItems.value.length > 0);
 const isTextFeature = computed(() => props.card.layout === 'text-feature');
 const isStoryFeature = computed(() => props.card.layout === 'story-feature');
 const isHabitMetric = computed(() => props.card.layout === 'habit-metric');
-
-const resurfacingVisibilityStorageKey = computed(() => {
-  const user = supabaseUser.value as { id?: string | null; sub?: string | null } | null;
-  const userId = String(user?.id || user?.sub || '').trim() || 'anon';
-  return `tracker.home.resurfacing.visibility.${userId}`;
-});
-
-const contentBlurClass = computed(() => (
-  resurfacingContentHidden.value
-    ? 'pointer-events-none select-none blur-md'
-    : 'blur-0'
+const isStorySource = computed(() => (
+  props.card.sourceKind === 'story-event'
+  || props.card.sourceKind === 'phase-start'
 ));
-
-type PhotoLayoutMode = 'single' | 'duo-columns' | 'duo-stack' | 'duo-feature-left' | 'duo-feature-right';
-type PhotoPresentation = {
-  mode: PhotoLayoutMode;
-  items: ResurfacingMedia[];
-};
+const canPermanentlyExclude = computed(() => Boolean(
+  getResurfacingExclusionIdentity(props.card.sourceKind, props.card.sourceId)
+));
+const suppressionMenuItems = computed(() => [[
+  {
+    label: 'Dismiss for today',
+    icon: 'i-lucide-eye-off',
+    disabled: props.suppressing,
+    onSelect: () => emit('suppress', props.card, 'dismiss')
+  },
+  ...(canPermanentlyExclude.value ? [{
+    label: 'Never resurface this memory',
+    icon: 'i-lucide-ban',
+    color: 'error' as const,
+    disabled: props.suppressing,
+    onSelect: () => { neverResurfaceConfirmOpen.value = true; }
+  }] : [])
+]]);
+const storyDateRangeLabel = computed(() => {
+  const details = props.card.storyDetails;
+  if (details?.kind !== 'phase') return '';
+  return formatStoryResurfacingRangeLabel(details.startDate, details.endDate, details);
+});
 
 const bodyText = computed(() => {
   const text = props.card.snippet || props.card.longText || '';
@@ -52,6 +75,12 @@ const bodyText = computed(() => {
   if (!normalised || normalised === props.card.headline.trim().toLowerCase()) return '';
   return text;
 });
+
+const journalExcerpt = computed(() => (
+  isTextFeature.value
+    ? truncateTextAtWordBoundary(bodyText.value, 270, ' ...')
+    : ''
+));
 
 const supportingText = computed(() => {
   const value = props.card.supportingText || '';
@@ -63,7 +92,8 @@ const supportingText = computed(() => {
 });
 
 const shortDateLabel = computed(() => {
-  const [year, month, day] = props.card.sourceDate.split('-').map((value) => Number.parseInt(value, 10));
+  const displayDate = props.example && props.exampleDate ? props.exampleDate : props.card.sourceDate;
+  const [year, month, day] = displayDate.split('-').map((value) => Number.parseInt(value, 10));
   const date = new Date(year || 1970, (month || 1) - 1, day || 1);
   return new Intl.DateTimeFormat('en-GB', {
     month: 'short',
@@ -72,84 +102,18 @@ const shortDateLabel = computed(() => {
   }).format(date);
 });
 
-type ResurfacingTheme = {
-  label: string;
-  detailLabel: string;
-  icon: string;
-  accent: string;
-  supportingLabel: string;
-};
-
-const sourceTheme = computed<ResurfacingTheme>(() => {
-  switch (props.card.sourceKind) {
-    case 'journal-day':
-      return {
-        label: 'Journal Entry',
-        detailLabel: 'From your journal',
-        icon: 'i-lucide-notebook-pen',
-        accent: 'var(--ui-primary)',
-        supportingLabel: 'Journal memory'
-      };
-    case 'media-day':
-      return {
-        label: 'Media Memory',
-        detailLabel: 'Captured that day',
-        icon: 'i-lucide-image',
-        accent: 'var(--ui-primary)',
-        supportingLabel: 'Saved memory'
-      };
-    case 'story-event':
-      return {
-        label: 'Story Event',
-        detailLabel: 'Saved in My Story',
-        icon: 'i-lucide-flag',
-        accent: 'var(--journal-amber-bg)',
-        supportingLabel: 'Story event'
-      };
-    case 'phase-start':
-      return {
-        label: 'Phase Start',
-        detailLabel: 'A new phase began',
-        icon: 'i-lucide-milestone',
-        accent: 'var(--journal-amber-bg)',
-        supportingLabel: 'Story marker'
-      };
-    case 'phase-end':
-      return {
-        label: 'Phase End',
-        detailLabel: 'A phase came to a close',
-        icon: 'i-lucide-milestone',
-        accent: 'var(--journal-amber-bg)',
-        supportingLabel: 'Story marker'
-      };
-    case 'habit-milestone':
-      return {
-        label: 'Habit Achievement',
-        detailLabel: 'A consistency milestone',
-        icon: 'i-lucide-sparkles',
-        accent: 'var(--journal-green-bg)',
-        supportingLabel: 'Achievement'
-      };
-    default:
-      return {
-        label: 'Memory',
-        detailLabel: 'From your history',
-        icon: 'i-lucide-history',
-        accent: 'var(--ui-primary)',
-        supportingLabel: 'Saved memory'
-      };
-  }
+const sourceTheme = computed(() => resolveHomeResurfacingTheme(props.card.sourceKind));
+const sourceActionLabel = computed(() => {
+  if (props.card.sourceKind === 'journal-day' || props.card.sourceKind === 'media-day') return 'Open journal entry';
+  if (props.card.sourceKind === 'story-event') return 'Open story event';
+  if (props.card.sourceKind === 'phase-start') return 'Open phase';
+  if (props.card.sourceKind === 'habit-milestone') return 'Open habits';
+  return 'Open source';
 });
 
-const cardToneStyle = computed<Record<string, string>>(() => ({
-  '--resurface-accent': sourceTheme.value.accent,
-  '--home-card-accent': props.card.sourceKind === 'habit-milestone'
-    ? 'var(--resurface-habit-accent)'
-    : sourceTheme.value.accent,
-  '--resurface-photo-surface': 'color-mix(in srgb, var(--resurface-accent) 11%, var(--home-panel-elevated-bg))',
-  '--home-card-accent-top-strength': '16%',
-  '--home-card-accent-bottom-strength': '9%'
-}));
+const resurfacingToneClass = computed(() => (
+  `home-resurfacing-card--${resolveHomeResurfacingAccent(props.card.sourceKind)}`
+));
 
 const captionHeadline = computed(() => {
   const headline = props.card.headline.trim();
@@ -164,74 +128,53 @@ const captionHeadline = computed(() => {
   return headline;
 });
 
-const photoCaptionKicker = computed(() => {
-  if (!hasMedia.value || !captionHeadline.value || captionHeadline.value === bodyText.value) return '';
-  return captionHeadline.value;
-});
-
 const photoCaptionText = computed(() => {
   if (!hasMedia.value) return '';
   return bodyText.value || captionHeadline.value;
 });
 
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
-const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
+const bodySectionLabelClass = 'whitespace-nowrap text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
-const bodySectionLabelOrnamentClass = 'inline-flex items-center text-[color:color-mix(in_srgb,var(--resurface-accent)_42%,var(--ui-text-muted))]';
+const bodySectionLabelOrnamentClass = 'home-resurfacing-section-ornament inline-flex items-center';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
 const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
 const photoResurfacingTextSectionClass = 'space-y-2.5 text-center';
-const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed text-toned';
+const resurfacingBodyTextClass = 'line-clamp-4 text-base leading-relaxed text-default';
 const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
+const storyDescriptionClass = 'line-clamp-3 text-sm leading-relaxed text-default';
 const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 const photoFrameClass = computed(() => [
   'home-resurfacing-media-frame relative overflow-hidden rounded-t-sm border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
+  `home-resurfacing-media-frame--${activePhotoPresentation.value.mode}`,
   hasPhotoText.value ? 'rounded-b-none border-b-0' : 'rounded-b-sm'
 ].join(' '));
-const photoCellDividerClass = (index: number) => {
-  if (!isRenderedPhotoDuo.value || index !== 0) return '';
-  return activePhotoPresentation.value.mode === 'duo-stack'
-    ? 'border-b-8 border-[color:var(--resurface-photo-surface)]'
-    : 'border-r-8 border-[color:var(--resurface-photo-surface)]';
-};
 
 const bestSinglePhoto = computed(() => {
   const items = mediaItems.value;
   return items[0] ?? null;
 });
 
-const bestDuoLayout = computed(() => {
-  const items = mediaItems.value.slice(0, 2);
-  if (items.length < 2) {
-    return 'duo-columns' as PhotoLayoutMode;
-  }
-  return 'duo-columns' as PhotoLayoutMode;
-});
-
-const computedPhotoPresentation = computed<PhotoPresentation>(() => {
-  if (!hasMedia.value) return { mode: 'single', items: [] };
-  const items = mediaItems.value;
-  const primary = items[0] ?? null;
-  if (!primary) return { mode: 'single', items: [] };
-
-  const prefersDuo = props.card.layout === 'photo-duo' && mediaItems.value.length >= 2;
-  if (!prefersDuo) {
-    return { mode: 'single', items: [primary] };
-  }
-
-  return {
-    mode: bestDuoLayout.value,
-    items: items.slice(0, 2)
-  };
-});
-
-const activePhotoPresentation = computed<PhotoPresentation>(() => computedPhotoPresentation.value);
-const isRenderedPhotoDuo = computed(() => activePhotoPresentation.value.mode !== 'single' && activePhotoPresentation.value.items.length >= 2);
+const activePhotoPresentation = computed(() => chooseHomeResurfacingPhotoPresentation(props.card));
+const isRenderedPhotoGrid = computed(() => activePhotoPresentation.value.mode !== 'single' && activePhotoPresentation.value.items.length >= 2);
 const primaryMediaItem = computed(() => activePhotoPresentation.value.items[0] ?? bestSinglePhoto.value ?? mediaItems.value[0] ?? null);
 const renderedMediaItems = computed(() => {
-  if (isRenderedPhotoDuo.value) return activePhotoPresentation.value.items.slice(0, 2);
+  if (isRenderedPhotoGrid.value) return activePhotoPresentation.value.items;
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
+const videoPreloader = useVideoPreloadPool(4);
+const isVideoMediaItem = (item: ResurfacingMedia) => item.mediaKind === 'video';
+const renderedVideoUrls = computed(() => renderedMediaItems.value
+  .filter(isVideoMediaItem)
+  .map((item) => item.originalUrl));
+
+function scheduleVideoWarmup() {
+  videoPreloader.schedule(renderedVideoUrls.value, renderedVideoUrls.value[0]);
+}
+
+function warmVideo(item: ResurfacingMedia) {
+  if (isVideoMediaItem(item)) videoPreloader.preloadAuto(item.originalUrl);
+}
 
 const slideshowItems = computed(() => renderedMediaItems.value.map((item) => ({
   id: item.mediaId,
@@ -267,34 +210,44 @@ const habitAchievementDisplayLabel = computed(() => {
   return sentenceCaseLabel(label);
 });
 const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
-const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
+const habitName = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
+const habitMetricValueClass = computed(() => {
+  const length = props.card.headline.replace(/\s+/g, '').length;
+  if (length <= 5) return 'text-[3.25rem] sm:text-[3.75rem]';
+  if (length <= 8) return 'text-[2.75rem] sm:text-[3.25rem]';
+  return 'text-[2.25rem] sm:text-[2.75rem]';
+});
 const exportFileName = computed(() => {
   const datePart = props.card.sourceDate || 'on-this-day';
   const sourcePart = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   return `from-your-journey-${sourcePart}-${datePart}.png`;
 });
-const duoGridClass = computed(() => {
-  if (activePhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
-  return 'grid-cols-[var(--resurface-duo-col-a)_var(--resurface-duo-col-b)]';
-});
+const photoGridClass = computed(() => `home-resurfacing-photo-grid home-resurfacing-photo-grid--${activePhotoPresentation.value.mode}`);
+const photoCellClass = (index: number) => [
+  'home-resurfacing-photo-cell flex min-h-0 items-center justify-center overflow-hidden rounded-none',
+  index === 0 ? 'home-resurfacing-photo-cell--primary' : '',
+  index >= 2 ? 'home-resurfacing-photo-cell--optional' : '',
+  index >= 3 ? 'home-resurfacing-photo-cell--large-only' : ''
+].filter(Boolean).join(' ');
 
 const photoLayoutStyle = computed<Record<string, string>>(() => getHomeResurfacingLayoutStyle(props.card));
-
-function isVideoMediaItem(item: ResurfacingMedia | null | undefined) {
-  return item?.mediaKind === 'video';
-}
 
 function displayMediaSrc(item: ResurfacingMedia) {
   return item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl;
 }
 
-const cardStyle = computed<Record<string, string>>(() => ({
-  ...cardToneStyle.value,
-  ...photoLayoutStyle.value
-}));
+function mediaLoading(index: number) {
+  return index < 2 ? 'eager' : 'lazy';
+}
+
+function mediaFetchPriority(index: number) {
+  if (index === 0) return 'high';
+  if (index === 1) return 'auto';
+  return 'low';
+}
 
 useHead(() => ({
-  link: renderedMediaItems.value.map((item, index) => ({
+  link: renderedMediaItems.value.slice(0, 2).map((item, index) => ({
     key: `resurfacing-media-${props.card.candidateKey}-${item.mediaId}`,
     rel: 'preload',
     as: 'image',
@@ -308,7 +261,7 @@ const openSlideshow = (index: number) => {
   const maxIndex = renderedMediaItems.value.length - 1;
   slideshowIndex.value = Math.min(maxIndex, Math.max(0, index));
   slideshowOpen.value = true;
-  emit('seen', props.card);
+  markResurfacingSeen();
 };
 
 watch(renderedMediaItems, (items) => {
@@ -323,61 +276,16 @@ watch(renderedMediaItems, (items) => {
   }
 });
 
-type ResurfacingVisibilityPreference = {
-  candidateKey: string;
-  hidden: boolean;
-};
+watch(() => props.card.candidateKey, () => {
+  videoPreloader.dispose();
+  nextTick(scheduleVideoWarmup);
+});
 
-function readResurfacingVisibilityPreference(): ResurfacingVisibilityPreference | null {
-  if (!import.meta.client) return null;
-  try {
-    const raw = localStorage.getItem(resurfacingVisibilityStorageKey.value);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ResurfacingVisibilityPreference>;
-    if (typeof parsed.candidateKey !== 'string' || typeof parsed.hidden !== 'boolean') return null;
-    return {
-      candidateKey: parsed.candidateKey,
-      hidden: parsed.hidden
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeResurfacingVisibilityPreference(hidden: boolean) {
-  if (!import.meta.client) return;
-  try {
-    localStorage.setItem(
-      resurfacingVisibilityStorageKey.value,
-      JSON.stringify({
-        candidateKey: props.card.candidateKey,
-        hidden
-      } satisfies ResurfacingVisibilityPreference)
-    );
-  } catch {
-    // ignore local storage failures
-  }
-}
-
-function syncResurfacingVisibilityPreference() {
-  const persisted = readResurfacingVisibilityPreference();
-  if (persisted?.candidateKey === props.card.candidateKey) {
-    resurfacingContentHidden.value = persisted.hidden;
-    return;
-  }
-  resurfacingContentHidden.value = false;
-  writeResurfacingVisibilityPreference(false);
-}
-
-function toggleResurfacingContentVisibility() {
-  resurfacingContentHidden.value = !resurfacingContentHidden.value;
-  writeResurfacingVisibilityPreference(resurfacingContentHidden.value);
-  emit('seen', props.card);
-}
+onMounted(scheduleVideoWarmup);
 
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
-  emit('seen', props.card);
+  markResurfacingSeen();
 
   const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null;
   if (!exportRoot) return;
@@ -385,37 +293,11 @@ async function downloadCardImage() {
   exportingCard.value = true;
 
   try {
-    await document.fonts?.ready;
-    const { getFontEmbedCSS, toBlob } = await import('html-to-image');
-    const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
-    const rect = exportRoot.getBoundingClientRect();
-    if (!exportFontEmbedCss) {
-      exportFontEmbedCss = await getFontEmbedCSS(exportRoot);
-    }
-    const blob = await toBlob(exportRoot, {
-      cacheBust: true,
-      pixelRatio,
-      width: Math.ceil(rect.width),
-      height: Math.ceil(rect.height),
-      canvasWidth: Math.ceil(rect.width * pixelRatio),
-      canvasHeight: Math.ceil(rect.height * pixelRatio),
-      skipFonts: false,
-      preferredFontFormat: 'woff2',
-      fontEmbedCSS: exportFontEmbedCss,
-      fetchRequestInit: { credentials: 'include' },
-      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
-    });
-
+    exportRoot.dataset.exportSnapshot = 'true';
+    await nextTick();
+    const blob = await renderElementToPngBlob(exportRoot);
     if (!blob) throw new Error('Failed to render card image');
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = exportFileName.value;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadImageBlob(blob, exportFileName.value);
   } catch (error) {
     toast.add({
       title: 'Download failed',
@@ -423,89 +305,109 @@ async function downloadCardImage() {
       color: 'error'
     });
   } finally {
+    delete exportRoot.dataset.exportSnapshot;
     exportingCard.value = false;
   }
 }
 
-watch(
-  [() => props.card.candidateKey, () => resurfacingVisibilityStorageKey.value],
-  () => {
-    syncResurfacingVisibilityPreference();
-  },
-  { immediate: true }
-);
 </script>
 
 <template>
   <div
     ref="cardShell"
-    class="home-resurfacing-card-shell w-full"
-    :style="cardStyle"
+    :class="['home-resurfacing-card-shell w-full', resurfacingToneClass]"
+    :style="photoLayoutStyle"
   >
+    <ExampleGuide
+      v-if="example"
+      label="Example from your journey card"
+      description="As you add journal, My Story, and habit entries, this space brings back meaningful memories and achievements."
+      placement="attached-header"
+      prominent
+      dismissible
+      data-export-ignore="true"
+      @dismiss="emit('hideExample')"
+    />
+
     <UCard
       :ui="{
-        root: 'home-dashboard-card group overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
-        header: 'relative px-5 py-4 sm:px-6',
+        root: `home-dashboard-card group overflow-hidden ${example ? 'rounded-t-none rounded-b-card' : 'rounded-card'} border border-transparent ring-0 shadow-none`,
+        header: 'relative px-5 py-3.5 sm:px-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
       data-resurface-export-root="true"
     >
       <template #header>
         <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5">
-          <button
-            type="button"
-            class="relative z-0 col-start-1 row-start-1 -m-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-            aria-label="Open resurfacing source"
-            @click="emit('openSource', card)"
-          >
-            <span class="sr-only">Open resurfacing source</span>
-          </button>
           <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
-            <UIcon name="game-icons:journey" class="pointer-events-none size-5 shrink-0 text-default" />
-            <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
-              From Your Journey
+            <UIcon name="i-ion-footsteps" class="pointer-events-none size-4 shrink-0 text-default" />
+            <h2 class="min-w-0 text-xs font-semibold uppercase tracking-eyebrow text-default">
+              From your journey
             </h2>
-            <div class="flex shrink-0 items-center gap-0.5">
-              <UButton
-                :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full"
-                :aria-label="resurfacingContentHidden ? 'Show From Your Journey content' : 'Hide From Your Journey content'"
-                @click="toggleResurfacingContentVisibility"
-              />
-              <UButton
-                :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full"
-                :class="exportingCard ? 'animate-spin' : ''"
-                :disabled="exportingCard"
-                aria-label="Download From Your Journey card"
-                data-export-ignore="true"
-                @click="downloadCardImage"
-              />
+            <div class="flex shrink-0 items-center gap-1">
+              <UTooltip text="Download card" :content="{ side: 'bottom' }">
+                <UButton
+                  v-if="!example"
+                  :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full !p-0.5"
+                  :class="exportingCard ? 'animate-spin' : ''"
+                  :disabled="exportingCard"
+                  aria-label="Download from your journey card"
+                  data-export-ignore="true"
+                  @click="downloadCardImage"
+                />
+              </UTooltip>
+              <UDropdownMenu
+                v-if="!example"
+                :items="suppressionMenuItems"
+                :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
+              >
+                <UButton
+                  icon="i-lucide-x"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full !p-0.5"
+                  :loading="suppressing"
+                  aria-label="Resurfacing options"
+                  title="Resurfacing options"
+                  data-export-ignore="true"
+                />
+              </UDropdownMenu>
             </div>
           </div>
-          <div class="col-start-2 row-start-1 grid grid-rows-2 items-center justify-items-end gap-0 text-right">
-            <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
-            <span class="self-center text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
+          <div class="col-start-2 row-start-1 flex items-center justify-end gap-2">
+            <div class="grid grid-rows-2 items-center justify-items-end gap-0 text-right">
+              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-muted">{{ example ? `From ${card.badge}` : card.badge }}</span>
+              <span class="self-center font-display text-base font-semibold leading-[1.08] text-highlighted">{{ shortDateLabel }}</span>
+            </div>
+            <UTooltip :text="sourceActionLabel" :content="{ side: 'bottom' }">
+              <UButton
+                v-if="!example"
+                icon="i-lucide-arrow-up-right"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="rounded-full"
+                :aria-label="sourceActionLabel"
+                data-export-ignore="true"
+                @click="emit('openSource', card)"
+              />
+            </UTooltip>
           </div>
         </div>
       </template>
 
-      <article ref="cardBody" class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
+      <article ref="cardBody" class="space-y-4">
         <div v-if="hasMedia" class="space-y-1.5 text-center">
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
             <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
           </div>
-          <p v-if="photoCaptionKicker" class="text-[0.74rem] font-semibold uppercase tracking-[0.18em] text-muted">
-            {{ photoCaptionKicker }}
-          </p>
         </div>
 
         <div
@@ -517,31 +419,32 @@ watch(
           <div class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-t from-black/28 via-black/6 to-transparent" />
 
           <div
-            v-if="isRenderedPhotoDuo"
-            class="grid h-full w-full min-h-0 gap-0"
-            :class="duoGridClass"
+            v-if="isRenderedPhotoGrid"
+            :class="photoGridClass"
           >
             <div
               v-for="(item, index) in renderedMediaItems"
               :key="item.mediaId"
-              class="flex min-h-0 items-center justify-center overflow-hidden rounded-none"
-              :class="photoCellDividerClass(index)"
+              :class="photoCellClass(index)"
             >
               <button
                 type="button"
                 class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
                 :class="isVideoMediaItem(item) ? 'cursor-pointer' : 'cursor-zoom-in'"
-                :aria-label="`Open media ${renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId) + 1}`"
-                @click="openSlideshow(renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId))"
+                :aria-label="`Open media ${index + 1}`"
+                @pointerenter="warmVideo(item)"
+                @pointerdown="warmVideo(item)"
+                @focus="warmVideo(item)"
+                @click="openSlideshow(index)"
               >
                 <img
                   :src="displayMediaSrc(item)"
                   :data-resurfacing-media-id="item.mediaId"
                   alt=""
                   class="app-image-cover-bleed"
-                  loading="eager"
+                  :loading="mediaLoading(index)"
                   decoding="async"
-                  fetchpriority="high"
+                  :fetchpriority="mediaFetchPriority(index)"
                 >
                 <div
                   v-if="isVideoMediaItem(item)"
@@ -561,6 +464,9 @@ watch(
             class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
             :class="isVideoMediaItem(primaryMediaItem) ? 'cursor-pointer' : 'cursor-zoom-in'"
             aria-label="Open media viewer"
+            @pointerenter="warmVideo(primaryMediaItem)"
+            @pointerdown="warmVideo(primaryMediaItem)"
+            @focus="warmVideo(primaryMediaItem)"
             @click="openSlideshow(0)"
           >
             <img
@@ -585,13 +491,12 @@ watch(
 
         <div
           v-if="isHabitMetric"
-          class="relative pt-1"
+          class="home-resurfacing-habit pt-1"
         >
-          <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:var(--resurface-accent-glow)] blur-3xl" />
-          <div class="relative mx-auto max-w-full space-y-3 text-center">
+          <div class="mx-auto max-w-full space-y-4 text-center">
             <div class="space-y-2 text-center">
               <div class="flex justify-center">
-                <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-yellow-500"/>
+                <UIcon name="i-noto:glowing-star" class="size-6" />
               </div>
               <div :class="bodySectionLabelRowClass">
                 <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
@@ -601,33 +506,33 @@ watch(
             </div>
 
             <div class="space-y-3 pt-1">
-              <div class="flex justify-center">
-                <div class="inline-grid aspect-square max-w-full place-items-center rounded-full bg-[color:var(--resurface-habit-surface)] p-7 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="grid max-w-[10rem] place-items-center overflow-hidden text-center">
-                    <div class="max-w-full break-words font-display text-[clamp(1.65rem,3.3vw,2.25rem)] leading-none tracking-[-0.045em] text-highlighted">
-                      {{ card.headline }}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <h3
+                v-if="habitName"
+                class="mx-auto max-w-[30rem] break-words font-display text-xl font-semibold leading-tight text-highlighted sm:text-2xl"
+              >
+                {{ habitName }}
+              </h3>
 
-              <div class="mx-auto max-w-[24rem] space-y-1 text-center">
-                <p v-if="habitAchievementDisplayLabel" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-highlighted [text-wrap:balance]">
+              <div class="home-resurfacing-habit-metric isolate mx-auto grid max-w-full justify-items-center px-4 py-1">
+                <strong
+                  class="home-resurfacing-habit-metric-value max-w-full whitespace-nowrap font-display font-semibold leading-none text-highlighted"
+                  :class="habitMetricValueClass"
+                  :data-echo="card.headline"
+                >
+                  {{ card.headline }}
+                </strong>
+                <p
+                  v-if="habitAchievementDisplayLabel"
+                  class="mt-2 text-xs font-semibold uppercase leading-snug tracking-[0.08em] text-[color:var(--resurface-habit-metric-label)]"
+                >
                   {{ habitAchievementDisplayLabel }}
-                </p>
-                <p v-if="habitAchievementContext" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-toned [text-wrap:balance]">
-                  in your
-                  <span class="font-semibold text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
-                    {{ habitAchievementContext }}
-                  </span>
-                  habit!
                 </p>
               </div>
             </div>
 
-            <div v-if="habitAchievementMessage" class="-mx-5 w-auto pb-2 pt-3 sm:-mx-6">
-              <div class="w-full bg-[radial-gradient(136%_124%_at_50%_14%,var(--resurface-habit-surface)_0%,var(--resurface-habit-surface)_44%,var(--resurface-habit-surface-soft)_100%)] px-5 py-3 sm:px-6">
-                <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
+            <div v-if="habitAchievementMessage" class="-mx-5 w-auto pt-2 sm:-mx-6">
+              <div class="home-resurfacing-habit-message w-full px-5 py-3.5 sm:px-6">
+                <p class="text-center text-base italic leading-relaxed text-default [text-wrap:pretty]">
                   {{ habitAchievementMessage }}
                 </p>
               </div>
@@ -641,12 +546,23 @@ watch(
         >
           <div
             v-if="hasPhotoText"
-            class="mx-auto w-full rounded-b-sm rounded-t-none bg-[radial-gradient(138%_126%_at_50%_14%,var(--resurface-photo-surface)_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
+            class="home-resurfacing-photo-caption mx-auto w-full rounded-b-sm rounded-t-none px-5 py-4"
           >
-            <div :class="photoResurfacingTextSectionClass">
-              <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">
-                {{ photoCaptionText }}
+            <div v-if="isStorySource" class="space-y-2 text-center">
+              <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">
+                {{ captionHeadline }}
+              </h3>
+              <p
+                v-if="storyDateRangeLabel"
+                class="inline-flex items-center justify-center gap-1.5 text-sm font-medium italic leading-snug text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]"
+              >
+                <UIcon name="i-lucide-calendar-range" class="size-3.5" />
+                <span>{{ storyDateRangeLabel }}</span>
               </p>
+              <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
+            </div>
+            <div v-else :class="photoResurfacingTextSectionClass">
+              <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">{{ photoCaptionText }}</p>
               <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
             </div>
           </div>
@@ -663,8 +579,15 @@ watch(
           </div>
           <div :class="resurfacingTextSectionClass">
             <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
+            <p
+              v-if="storyDateRangeLabel"
+              class="inline-flex items-center justify-center gap-1.5 text-sm font-medium italic leading-snug text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]"
+            >
+              <UIcon name="i-lucide-calendar-range" class="size-3.5" />
+              <span>{{ storyDateRangeLabel }}</span>
+            </p>
             <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
-            <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
+            <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
           </div>
         </div>
 
@@ -682,11 +605,11 @@ watch(
                 <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">“</span>
               </div>
               <div
-                v-if="bodyText"
-                class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
+                v-if="journalExcerpt"
+                class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-normal text-highlighted"
               >
-                <p class="line-clamp-6 hyphens-auto text-justify  [text-justify:inter-word] [text-wrap:pretty]">
-                  {{ bodyText }}
+                <p class="hyphens-none break-normal [overflow-wrap:normal] [text-align:justify] [text-align-last:auto] [text-justify:inter-word]">
+                  {{ journalExcerpt }}
                 </p>
               </div>
               <h3
@@ -713,9 +636,13 @@ watch(
           <div :class="resurfacingTextSectionClass">
             <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ captionHeadline }}</h3>
             <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
-            <p class="text-sm text-toned">{{ metaLine }}</p>
+            <p class="text-sm text-muted">{{ metaLine }}</p>
             <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
           </div>
+        </div>
+
+        <div class="home-resurfacing-export-brand" aria-hidden="true">
+          <AppExportBrand class="w-full" />
         </div>
       </article>
     </UCard>
@@ -725,16 +652,144 @@ watch(
       v-model:index="slideshowIndex"
       :items="slideshowItems"
       title="Resurfacing media"
-      description="Browse the media shown on this From Your Journey card."
+      description="Browse the media shown on this resurfacing card."
     />
+
+    <UModal
+      v-model:open="neverResurfaceConfirmOpen"
+      title="Never show this memory again?"
+      description="This journal day or My Story item will remain in your archive, but it will no longer appear in From your journey."
+      :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-md' }"
+    >
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <AppButton tone="secondary" size="sm" :disabled="suppressing" @click="neverResurfaceConfirmOpen = false">
+            Cancel
+          </AppButton>
+          <UButton
+            color="error"
+            variant="solid"
+            size="sm"
+            icon="i-lucide-ban"
+            :loading="suppressing"
+            @click="emit('suppress', card, 'never'); neverResurfaceConfirmOpen = false"
+          >
+            Never resurface
+          </UButton>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>
 
 <style scoped>
 .home-resurfacing-card-shell {
+  --resurface-accent: var(--home-resurfacing-accent-journal);
+  --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-panel-bg);
+  --home-panel-elevated-bg: var(--home-resurfacing-panel-elevated-bg);
+  --home-panel-shadow: var(--home-resurfacing-panel-shadow);
+  --home-panel-highlight: var(--home-resurfacing-panel-highlight);
+  --home-panel-glass-top: var(--home-resurfacing-panel-glass-top);
+  --home-panel-glass-mid: var(--home-resurfacing-panel-glass-mid);
+  --home-panel-glass-bottom: var(--home-resurfacing-panel-glass-bottom);
+  --resurface-photo-surface: color-mix(in srgb, var(--home-card-accent) 12%, var(--home-panel-elevated-bg));
+  --home-card-accent-top-strength: var(--home-resurfacing-card-accent-top-strength);
+  --home-card-accent-bottom-strength: var(--home-resurfacing-card-accent-bottom-strength);
+  container-type: inline-size;
   max-width: var(--resurface-card-max-width, 100%);
-  min-width: var(--resurface-card-min-width, 0);
+  min-width: min(100%, var(--resurface-card-min-width, 24rem));
   margin-inline: auto;
+}
+
+.home-resurfacing-export-brand {
+  display: none;
+}
+
+[data-export-snapshot='true'] .home-resurfacing-export-brand {
+  --story-export-muted: var(--ui-text-muted);
+  --story-export-heading: var(--ui-text-highlighted);
+  display: block;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--resurface-accent) 18%, transparent);
+}
+
+.home-resurfacing-card--journal,
+.home-resurfacing-card--media,
+.home-resurfacing-card--default {
+  --resurface-accent: var(--home-resurfacing-accent-journal);
+  --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-journal-surface);
+  --home-panel-elevated-bg: var(--home-resurfacing-journal-elevated-surface);
+}
+
+.home-resurfacing-card--story {
+  --resurface-accent: var(--home-resurfacing-accent-story);
+  --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-story-surface);
+  --home-panel-elevated-bg: var(--home-resurfacing-story-elevated-surface);
+}
+
+.home-resurfacing-card--phase {
+  --resurface-accent: var(--home-resurfacing-accent-phase);
+  --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-phase-surface);
+  --home-panel-elevated-bg: var(--home-resurfacing-phase-elevated-surface);
+}
+
+.home-resurfacing-card--habit {
+  --resurface-accent: var(--home-resurfacing-accent-habit);
+  --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-habit-surface);
+  --home-panel-elevated-bg: var(--home-resurfacing-habit-elevated-surface);
+}
+
+.home-resurfacing-section-ornament {
+  color: color-mix(in srgb, var(--resurface-accent) 42%, var(--ui-text-muted));
+}
+
+.home-resurfacing-habit-context {
+  text-decoration-color: color-mix(in srgb, var(--resurface-accent) 46%, transparent);
+}
+
+.home-resurfacing-habit-message {
+  background: radial-gradient(
+    136% 124% at 50% 14%,
+    var(--resurface-habit-surface) 0%,
+    var(--resurface-habit-surface) 44%,
+    var(--resurface-habit-surface-soft) 100%
+  );
+}
+
+.home-resurfacing-photo-caption {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--resurface-photo-surface) 96%, var(--home-panel-elevated-bg) 4%) 0%,
+    var(--resurface-photo-surface) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
+}
+
+.home-resurfacing-habit {
+  --resurface-habit-metric-label: color-mix(in srgb, var(--resurface-accent) 72%, var(--ui-text));
+}
+
+.home-resurfacing-habit-metric-value {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+}
+
+.home-resurfacing-habit-metric-value::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  color: color-mix(in srgb, var(--resurface-accent) 54%, transparent);
+  content: attr(data-echo);
+  transform: translate(calc(-50% + 4px), 4px);
+  white-space: nowrap;
 }
 
 .home-resurfacing-media-frame {
@@ -743,6 +798,33 @@ watch(
   max-height: max(14rem, var(--resurface-media-max-height, 34rem));
   max-width: 100%;
   width: 100%;
+}
+
+.home-resurfacing-photo-grid {
+  background: var(--resurface-photo-surface);
+  display: grid;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+}
+
+.home-resurfacing-photo-grid--duo-columns {
+  grid-template-columns: minmax(0, var(--resurface-duo-col-a)) minmax(0, var(--resurface-duo-col-b));
+}
+
+.home-resurfacing-photo-grid--mosaic-three {
+  grid-template-columns: minmax(0, var(--resurface-feature-col, 2fr)) minmax(0, var(--resurface-side-col, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell--primary {
+  grid-row: span 2;
+}
+
+.home-resurfacing-photo-grid--quad-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
 }
 
 .home-resurfacing-photo-button {
@@ -774,6 +856,70 @@ watch(
   .home-resurfacing-card-shell {
     margin-inline: auto 0;
     width: 100%;
+  }
+}
+
+@container (max-width: 37.99rem) {
+  .home-resurfacing-media-frame--mosaic-three,
+  .home-resurfacing-media-frame--quad-grid {
+    aspect-ratio: var(--resurface-single-frame-ratio, var(--resurface-frame-ratio, 1.333));
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three,
+  .home-resurfacing-photo-grid--quad-grid {
+    display: block;
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell,
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell {
+    height: 100%;
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell:nth-child(n+2),
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell:nth-child(n+2) {
+    display: none;
+  }
+}
+
+@container (min-width: 38rem) and (max-width: 51.99rem) {
+  .home-resurfacing-media-frame--mosaic-three,
+  .home-resurfacing-media-frame--quad-grid {
+    aspect-ratio: var(--resurface-compact-frame-ratio, var(--resurface-frame-ratio, 1.333));
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three,
+  .home-resurfacing-photo-grid--quad-grid {
+    grid-template-columns: minmax(0, var(--resurface-duo-col-a)) minmax(0, var(--resurface-duo-col-b));
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell--primary,
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell--primary {
+    grid-row: auto;
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell:nth-child(n+3),
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell:nth-child(n+3) {
+    display: none;
+  }
+}
+
+@container (min-width: 52rem) and (max-width: 61.99rem) {
+  .home-resurfacing-media-frame--quad-grid {
+    aspect-ratio: var(--resurface-medium-frame-ratio, var(--resurface-frame-ratio, 1.333));
+  }
+
+  .home-resurfacing-photo-grid--quad-grid {
+    grid-template-columns: minmax(0, var(--resurface-feature-col, 2fr)) minmax(0, var(--resurface-side-col, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell--primary {
+    grid-row: span 2;
+  }
+
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell:nth-child(n+4) {
+    display: none;
   }
 }
 </style>

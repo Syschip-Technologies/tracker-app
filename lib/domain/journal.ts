@@ -1,24 +1,94 @@
 import { z } from 'zod';
 
+export function semanticJournalPlainText(value: string | null | undefined) {
+  return String(value ?? '')
+    .replace(/<\s*br\s*\/?>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(?:nbsp|#160);/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
 
 export const JOURNAL_PRESET_SWATCH_VALUES = [
   'emerald',
+  'green',
   'amber',
+  'yellow',
   'rose',
   'blue',
   'violet',
   'cyan',
   'lime',
   'orange',
-  'pink'
+  'pink',
+  'red',
+  'teal',
+  'indigo',
+  'purple'
 ] as const;
 
 export const JOURNAL_STATUS_MAX_OPTIONS = 10;
+export const JOURNAL_STATUS_MAX_SERIES = 5;
 
 export const journalPresetSwatchSchema = z.enum(JOURNAL_PRESET_SWATCH_VALUES);
 const journalCustomSwatchSchema = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/);
 export const journalSwatchSchema = z.union([journalPresetSwatchSchema, journalCustomSwatchSchema]);
+
+const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const PRESET_HEX_SWATCH_ALIASES: Record<string, JournalPresetSwatch> = {
+  '#10b981': 'emerald',
+  '#22c55e': 'green',
+  '#f59e0b': 'amber',
+  '#eab308': 'yellow',
+  '#f43f5e': 'rose',
+  '#3b82f6': 'blue',
+  '#8b5cf6': 'violet',
+  '#06b6d4': 'cyan',
+  '#84cc16': 'lime',
+  '#f97316': 'orange',
+  '#ec4899': 'pink',
+  '#ef4444': 'red',
+  '#14b8a6': 'teal',
+  '#6366f1': 'indigo',
+  '#a855f7': 'purple'
+};
+const LEGACY_SWATCH_ALIASES: Record<string, JournalPresetSwatch> = {
+  aqua: 'cyan',
+  cobalt: 'blue',
+  fuchsia: 'pink',
+  green: 'green',
+  indigo: 'violet',
+  lavender: 'violet',
+  leaf: 'lime',
+  purple: 'violet',
+  red: 'rose',
+  sky: 'blue',
+  tangerine: 'orange',
+  teal: 'cyan',
+  yellow: 'amber'
+};
+
+export const coerceJournalSwatch = (
+  value: unknown,
+  fallback: JournalSwatch = 'blue'
+): JournalSwatch => {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+  if (HEX_COLOR_PATTERN.test(trimmed)) {
+    const normalizedHex = trimmed.slice(0, 7).toLocaleLowerCase();
+    return PRESET_HEX_SWATCH_ALIASES[normalizedHex] ?? `#${trimmed.slice(1).toUpperCase()}`;
+  }
+
+  const normalized = trimmed.toLocaleLowerCase();
+  if (JOURNAL_PRESET_SWATCH_VALUES.includes(normalized as JournalPresetSwatch)) {
+    return normalized as JournalPresetSwatch;
+  }
+
+  return LEGACY_SWATCH_ALIASES[normalized] ?? fallback;
+};
 
 export const journalStatusSeriesSourceSchema = z.enum(['preset', 'custom']);
 
@@ -52,14 +122,20 @@ export const JOURNAL_MOOD_SERIES_ID = 'mood';
 
 export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: string }> = [
   { value: 'emerald', label: 'Emerald' },
+  { value: 'green', label: 'Green' },
   { value: 'amber', label: 'Amber' },
+  { value: 'yellow', label: 'Yellow' },
   { value: 'rose', label: 'Rose' },
   { value: 'blue', label: 'Blue' },
   { value: 'violet', label: 'Violet' },
   { value: 'cyan', label: 'Cyan' },
   { value: 'lime', label: 'Lime' },
   { value: 'orange', label: 'Orange' },
-  { value: 'pink', label: 'Pink' }
+  { value: 'pink', label: 'Pink' },
+  { value: 'red', label: 'Red' },
+  { value: 'teal', label: 'Teal' },
+  { value: 'indigo', label: 'Indigo' },
+  { value: 'purple', label: 'Purple' }
 ];
 
 const cloneStatusOption = (option: JournalStatusOption): JournalStatusOption => ({
@@ -89,8 +165,8 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
     source: 'preset',
     enabled: true,
     options: [
-      { id: 'great', label: 'Great', swatch: 'emerald', sortOrder: 0 },
-      { id: 'okay', label: 'Okay', swatch: 'amber', sortOrder: 1 },
+      { id: 'great', label: 'Great', swatch: 'green', sortOrder: 0 },
+      { id: 'okay', label: 'Okay', swatch: 'yellow', sortOrder: 1 },
       { id: 'challenging', label: 'Challenging', swatch: 'rose', sortOrder: 2 }
     ]
   },
@@ -144,7 +220,23 @@ export const createDefaultJournalTags = () => cloneJournalTags(defaultTags());
 export const isJournalPresetSwatch = (swatch: JournalSwatch): swatch is JournalPresetSwatch =>
   JOURNAL_PRESET_SWATCH_VALUES.includes(swatch as JournalPresetSwatch);
 
-export const AUTO_TAG_SWATCH_ORDER = ['blue', 'emerald', 'rose', 'violet', 'cyan', 'amber', 'orange', 'lime', 'pink'] as const;
+export const AUTO_TAG_SWATCH_ORDER = [
+  'blue',
+  'emerald',
+  'green',
+  'rose',
+  'violet',
+  'cyan',
+  'amber',
+  'orange',
+  'lime',
+  'pink',
+  'red',
+  'yellow',
+  'teal',
+  'indigo',
+  'purple'
+] as const;
 
 const titleCaseJournalTagLabel = (value: string) => value
   .split(' ')
@@ -376,11 +468,8 @@ export const resolveJournalStatusTint = (value: {
     ? enabledSeries.find((series) => series.id === value.preferredSeriesId)
     : null;
 
-  return (
-    (preferredSeries ? resolveFromSeries(preferredSeries) : null)
-    ?? enabledSeries.map(resolveFromSeries).find((entry) => entry !== null)
-    ?? null
-  );
+  const sourceSeries = preferredSeries ?? enabledSeries[0];
+  return sourceSeries ? resolveFromSeries(sourceSeries) : null;
 };
 
 export type JournalMetadataItem = {

@@ -1,11 +1,15 @@
 import { and, eq, gte, sql } from 'drizzle-orm'
+import { useRuntimeConfig } from '#imports'
 import {
-  compactAnalyticsProperties,
-  compactAnalyticsUserProperties,
+  sanitizeAnalyticsProperties,
+  isAnalyticsEventName,
+  isOpaqueAnalyticsId,
   type AnalyticsEventName,
   type AnalyticsProperties,
   type AnalyticsUserProperties
 } from '~~/lib/domain/analytics'
+import { analyticsPolicyFromRuntime } from '~~/lib/domain/analyticsTransport'
+import { isAnalyticsAllowed } from '~~/server/db/repositories/analyticsConsent'
 import { getDb } from '~~/server/db/client'
 import { days, habits, storyEvents } from '~~/server/db/schema'
 
@@ -41,10 +45,49 @@ async function postServerAnalytics(
       timeout: 1_500
     })
     return true
-  } catch (error) {
-    console.warn('[analytics] Failed to deliver analytics payload', error)
+  } catch {
+    console.warn('[analytics] delivery_failed', { code: 'transport_failed' })
     return false
   }
+}
+
+async function opaqueDeliveryId(value: string) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))
+  digest[6] = (digest[6]! & 0x0f) | 0x40
+  digest[8] = (digest[8]! & 0x3f) | 0x80
+  const hex = Array.from(digest.slice(0, 16), byte => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+export async function deliverBillingAnalyticsEvent(
+  userId: string,
+  eventName: AnalyticsEventName,
+  dedupeId: string,
+  properties?: AnalyticsProperties | null,
+  occurredAt = new Date().toISOString()
+) {
+  if (!isAnalyticsEventName(eventName)) return { delivered: false as const, disabled: true as const, consentDenied: false as const, invalidIdentity: false as const }
+  if (!isOpaqueAnalyticsId(userId)) return { delivered: false as const, disabled: false as const, consentDenied: false as const, invalidIdentity: true as const }
+  const { enabled, token } = getServerAnalyticsConfig()
+  // Analytics being disabled is a deliberate terminal state, not a retryable outage.
+  if (!enabled) return { delivered: false as const, disabled: true as const, consentDenied: false as const, invalidIdentity: false as const }
+  if (!await isAnalyticsAllowed(userId)) return { delivered: false as const, disabled: false as const, consentDenied: true as const, invalidIdentity: false as const }
+  const policy = analyticsPolicyFromRuntime(useRuntimeConfig())
+  const deliveryId = await opaqueDeliveryId(dedupeId)
+  const delivered = await postServerAnalytics({
+    event: eventName,
+    uuid: deliveryId,
+    properties: {
+      token,
+      distinct_id: userId,
+      $insert_id: deliveryId,
+      $lib: 'tracker-app-server',
+      $geoip_disable: true,
+      ...sanitizeAnalyticsProperties(eventName, properties, policy)
+    },
+    timestamp: occurredAt
+  })
+  return { delivered, disabled: false as const, consentDenied: false as const, invalidIdentity: false as const }
 }
 
 export async function captureServerAnalyticsEvent(
@@ -52,8 +95,12 @@ export async function captureServerAnalyticsEvent(
   eventName: AnalyticsEventName,
   properties?: AnalyticsProperties | null
 ) {
+  if (!isAnalyticsEventName(eventName)) return false
+  if (!isOpaqueAnalyticsId(userId)) return false
   const { enabled, token } = getServerAnalyticsConfig()
   if (!enabled) return false
+  if (!await isAnalyticsAllowed(userId)) return false
+  const policy = analyticsPolicyFromRuntime(useRuntimeConfig())
 
   return postServerAnalytics({
     event: eventName,
@@ -61,7 +108,8 @@ export async function captureServerAnalyticsEvent(
       token,
       distinct_id: userId,
       $lib: 'tracker-app-server',
-      ...compactAnalyticsProperties(properties)
+      $geoip_disable: true,
+      ...sanitizeAnalyticsProperties(eventName, properties, policy)
     },
     timestamp: new Date().toISOString()
   })
@@ -71,34 +119,9 @@ export async function setServerAnalyticsUserProperties(
   userId: string,
   properties?: AnalyticsUserProperties | null
 ) {
-  const { enabled, token } = getServerAnalyticsConfig()
-  if (!enabled) return false
-
-  const compactedProperties = compactAnalyticsUserProperties(properties)
-  if (Object.keys(compactedProperties).length === 0) return false
-
-  return postServerAnalytics({
-    event: '$set',
-    properties: {
-      token,
-      distinct_id: userId,
-      $lib: 'tracker-app-server'
-    },
-    $set: compactedProperties,
-    timestamp: new Date().toISOString()
-  })
-}
-
-export async function hasDayEntry(userId: string, dateKey: string) {
-  const db = getDb()
-  const existingDay = await db
-    .select({ date: days.date })
-    .from(days)
-    .where(and(eq(days.userId, userId), eq(days.date, dateKey)))
-    .limit(1)
-    .get()
-
-  return Boolean(existingDay?.date)
+  void userId
+  void properties
+  return false
 }
 
 export async function countJournalEntries(userId: string) {
@@ -175,7 +198,8 @@ export async function getAnalyticsUserProperties(userId: string): Promise<Analyt
   }
 }
 
+// The server person-property sink is not wired yet (setServerAnalyticsUserProperties
+// always declines), so the property counts are not queried on every mutation until it is.
 export async function syncAnalyticsUserProperties(userId: string) {
-  const properties = await getAnalyticsUserProperties(userId)
-  return setServerAnalyticsUserProperties(userId, properties)
+  return setServerAnalyticsUserProperties(userId, null)
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 
 import { formatTimePartsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 
@@ -6,8 +7,34 @@ const emit = defineEmits<{
   'add-habit': []
 }>();
 
-const { isOpen, close, open, activeHabits, archivedHabits, reorderHabits, removeHabit } = useHabitsManager();
+const { isOpen, close, open, activeHabits, archivedHabits, reorderHabits, removeHabit, restoreHabit } = useHabitsManager();
 const { openEdit: openEditHabitModal } = useAddHabit();
+const toast = useToast();
+const billingPaywall = useBillingPaywall();
+const billing = useBilling();
+const archiving = useHabitArchiving();
+const restoringId = ref<string | null>(null);
+
+const handleRestoreHabit = async (habit: any) => {
+  if (!habit?.id || restoringId.value) return;
+  if (!await billingPaywall.admit({ resource: 'active_habits', action: 'restore_habit' })) return;
+  restoringId.value = habit.id;
+  try {
+    await restoreHabit(habit.id);
+    void billing.fetchStatus(true).catch(() => undefined);
+  } catch (error) {
+    const problem = billingPaywall.handleMutationError(error, {
+      action: 'restore_habit', onUnlocked: () => handleRestoreHabit(habit)
+    });
+    if (problem?.code !== 'quota_exceeded') toast.add({
+      title: 'Habit not restored',
+      description: problem?.message ?? 'Try again when your connection is stable.',
+      color: 'error'
+    });
+  } finally {
+    restoringId.value = null;
+  }
+};
 
 const draggedIndex = ref<number | null>(null);
 const dropIndex = ref<number | null>(null);
@@ -198,8 +225,8 @@ const confirmDeleteHabit = async (habit: any) => {
     await removeHabit(habit.id);
     deleteConfirmOpen.value = false;
     deleteConfirmHabit.value = null;
-  } catch (e: any) {
-    console.error('[Habits] delete failed', e);
+  } catch {
+    console.error('[Habits] delete_failed');
   } finally {
     deletingId.value = null;
   }
@@ -283,11 +310,16 @@ function displayMeasurement(habit: any) {
     :loading="confirmDeleting"
     @confirm="confirmDeleteHabit"
   />
+  <ArchiveHabitConfirmModal
+    :open="archiving.open.value" :habit="archiving.candidate.value"
+    :loading="archiving.pending.value" :error="archiving.error.value"
+    @close="archiving.dismiss" @confirm="archiving.confirm"
+  />
 
 <UModal
   v-model:open="modalOpen"
   size="xl"
-  title="Habit Manager"
+  title="Manage habits"
   description="Review, reorder, archive, and manage your habit list."
   :ui="{
     overlay: 'z-[60]',
@@ -298,37 +330,36 @@ function displayMeasurement(habit: any) {
 	      <UCard
 	        :ui="{
 	          root: 'flex flex-col flex-1 min-h-0 overflow-hidden border-0 ring-0 shadow-none',
-	          header: 'shrink-0',
+	          header: 'shrink-0 p-0 sm:p-0',
 	          body: 'flex flex-col flex-1 min-h-0 overflow-hidden'
 	        }"
 	      >
 		        <template #header>
-		          <div class="flex items-center justify-between gap-3">
-		            <h2 class="text-lg font-semibold tracking-tight text-default">Habit Manager</h2>
-		            <div class="flex items-center gap-2">
-		              <UButton color="neutral" variant="outline" icon="i-lucide-plus" class="app-soft-primary-action shrink-0" @click="handleAddHabit">
-		                Add Habit
-		              </UButton>
+		          <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
+		            <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">Manage habits</h2>
+		            <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
 		              <UButton
-		                color="neutral"
+		                color="error"
 		                variant="ghost"
-                    size="sm"
 		                icon="i-lucide-x"
 		                aria-label="Close"
-		                class="shrink-0"
+		                class="web-close-x shrink-0"
 		                @click="modalOpen = false"
 		              />
 		            </div>
-		          </div>
+		          </header>
 		        </template>
 
 	        <div class="flex flex-col gap-6 flex-1 min-h-0 overflow-hidden">
 	          <section class="flex flex-col gap-4" :class="activeHabits.length ? 'flex-1 min-h-0' : ''">
-	            <header class="flex items-center justify-between">
-	              <h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Active Habits</h3>
+	            <header class="flex items-center justify-between gap-3">
+	              <h3 class="text-eyebrow uppercase text-muted">Active habits</h3>
+	              <AppButton icon="i-lucide-plus" class="shrink-0" @click="handleAddHabit">
+	                Add habit
+	              </AppButton>
 	            </header>
-	            <div v-if="activeHabits.length === 0" class="rounded-lg border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
-	              No Active Habits created
+	            <div v-if="activeHabits.length === 0" class="rounded-card border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
+	              No active habits yet
 	            </div>
 	            <div
 	              v-else
@@ -337,7 +368,7 @@ function displayMeasurement(habit: any) {
 	              @dragover="handleActiveScrollDragOver"
 	              @drop="handleDrop(activeHabits.length)"
 	            >
-	              <ul :key="activeHabitListKey" class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
+	              <ul :key="activeHabitListKey" class="rounded-card border border-default/60 bg-default/40 divide-y divide-default/60">
 	                <li
 	                  v-for="row in activeHabitRows"
 	                  :key="row.key"
@@ -355,8 +386,8 @@ function displayMeasurement(habit: any) {
 	                  />
 	                  <template v-else>
 	                    <div class="flex items-center gap-3 min-w-0 flex-1">
-	                      <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
-	                      <div class="text-default font-medium truncate flex-1">{{ row.habit.title }}</div>
+	                      <UIcon name="i-lucide-grip-vertical" class="size-4 text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
+	                      <div class="text-default font-medium break-words min-w-0 flex-1">{{ row.habit.title }}</div>
 	                      <div class="flex items-center gap-2 text-xs text-muted shrink-0">
 	                        <template v-if="isBooleanHabit(row.habit)">
 	                          <span v-if="formatBooleanPrimary(row.habit)">{{ formatBooleanPrimary(row.habit) }}</span>
@@ -379,12 +410,13 @@ function displayMeasurement(habit: any) {
 	                    <div class="flex items-center gap-2 shrink-0">
 		                      <UDropdownMenu
 		                        :items="[[
-		                          { label: 'Edit', icon: 'i-lucide-pencil', disabled: deletingId === row.habit.id, onSelect: () => handleEditHabit(row.habit) },
+		                          { label: 'Edit', icon: appIcons.edit, disabled: deletingId === row.habit.id, onSelect: () => handleEditHabit(row.habit) },
+		                          { label: 'Archive', icon: 'i-lucide-archive', disabled: deletingId === row.habit.id || archiving.pending.value, onSelect: () => archiving.request(row.habit) },
 		                          { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === row.habit.id, onSelect: () => handleDeleteHabit(row.habit) }
 		                        ]]"
 		                        :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
 		                      >
-		                        <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" :loading="deletingId === row.habit.id" :disabled="deletingId === row.habit.id" />
+		                        <UButton aria-label="Habit actions" :icon="appIcons.more" color="neutral" variant="ghost" size="sm" :loading="deletingId === row.habit.id" :disabled="deletingId === row.habit.id" />
 		                      </UDropdownMenu>
 	                    </div>
 	                  </template>
@@ -402,18 +434,22 @@ function displayMeasurement(habit: any) {
                   class="justify-start px-0 hover:bg-transparent"
                   :trailing-icon="archivedOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
                 >
-                  <h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Archived Habits</h3>
+                  <h3 class="text-eyebrow uppercase text-muted">Archived habits</h3>
                 </UButton>
               </template>
 
               <template #content>
-                <div v-if="archivedHabits.length === 0" class="rounded-lg border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
-                  No Archived Habits
+                <div v-if="archivedHabits.length === 0" class="rounded-card border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
+                  No archived habits
                 </div>
                 <div v-else class="max-h-72 overflow-y-auto">
-                  <ul class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
+                  <ul class="rounded-card border border-default/60 bg-default/40 divide-y divide-default/60">
                     <li v-for="habit in archivedHabits" :key="habit.id" class="px-4 py-3 flex items-center justify-between gap-2">
-                      <div class="text-default">{{ habit.title }}</div>
+                      <div class="min-w-0 break-words text-default">{{ habit.title }}</div>
+                      <div class="ml-auto flex shrink-0 items-center gap-1">
+                        <UButton color="primary" variant="outline" size="xs" label="Restore" :loading="restoringId === habit.id" :disabled="!!restoringId" @click="handleRestoreHabit(habit)" />
+                        <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-trash-2" :aria-label="`Delete ${habit.title}`" :disabled="!!restoringId" @click="handleDeleteHabit(habit)" />
+                      </div>
                     </li>
                   </ul>
                 </div>

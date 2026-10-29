@@ -1,0 +1,55 @@
+---
+description: Frontend workflow
+alwaysApply: true
+---
+
+---
+
+description: Cursor frontend rules for All My Days
+alwaysApply: true
+-----------------
+
+Prioritize visual consistency, excellent UX, and simple production-quality implementation.
+
+## Design rules
+
+For frontend work:
+
+* Read `docs/DESIGN.md`, find the pattern's owner in its index, and read that owner's `Invariants:` comment.
+* Treat `docs/DESIGN.md`, `Invariants:` comments and the canonical components as the design source of truth.
+* Before inventing styling or components, find the nearest analogous existing UI and reuse its component family, tokens, spacing, typography, and interaction patterns.
+* Prefer shared tokens/components over arbitrary local values or duplicated CSS.
+
+Pay particular attention to alignment, spacing, hierarchy, typography, sizing, responsive behavior, and consistency with adjacent UI.
+
+Do not redesign unrelated UI while fixing a local issue.
+
+If feedback establishes a reusable design rule, encode it in the strongest appropriate shared component/token. Do not generalize one-off adjustments.
+
+## Visual correction workflow
+
+Prefer Cursor Browser / Design Mode for visual corrections.
+
+When an element or region is selected:
+
+* treat the selection and instruction as the primary scope;
+* inspect the relevant component and nearby canonical pattern;
+* make the smallest coherent fix;
+* preserve unrelated layout and behavior;
+* avoid arbitrary offsets when an existing design pattern can solve the issue.
+
+Batch related corrections where practical.
+After editing, verify the affected area in the live UI. Do not run broad autonomous visual audits unless requested.
+
+## Platform differences
+
+* Web and mobile should share design semantics but may differ where UX requires it.
+* Web: hover/focus, desktop density, responsive layouts, modal sizing.
+* Mobile: touch targets, safe areas, keyboard behavior, sheets/drawers, compact controls, native navigation.
+* Do not force identical composition across platforms.
+
+## Scope
+
+* Reuse Nuxt UI and existing project components where appropriate.
+* Do not make architectural, backend, database, or unrelated refactoring changes during frontend polish unless explicitly requested.
+* Assume existing application behavior and architecture are intentional unless the task requires changing them.

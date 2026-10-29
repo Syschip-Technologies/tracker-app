@@ -36,3 +36,17 @@ export function unwrapFirstRow<T>(result: unknown): T | null {
 
   return null;
 }
+
+/** D1 rejects statements with more than 100 bound parameters; leave room for the
+ * query's own predicates. */
+export const D1_IN_LIST_CHUNK = 80;
+
+/** Runs an `IN (...)` read per chunk of a list that grows with user data and
+ * concatenates the rows. Callers that need a global order or limit re-apply it. */
+export async function selectInChunks<V, T>(values: readonly V[], run: (chunk: V[]) => Promise<T[]>): Promise<T[]> {
+  if (!values.length) return [];
+  if (values.length <= D1_IN_LIST_CHUNK) return run([...values]);
+  const chunks: V[][] = [];
+  for (let index = 0; index < values.length; index += D1_IN_LIST_CHUNK) chunks.push(values.slice(index, index + D1_IN_LIST_CHUNK));
+  return (await Promise.all(chunks.map(run))).flat();
+}

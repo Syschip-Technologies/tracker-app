@@ -1,4 +1,3 @@
-import { readBody } from 'h3';
 import { createHabit } from '~~/server/db/repositories/habits';
 import {
   captureServerAnalyticsEvent,
@@ -7,11 +6,12 @@ import {
 } from '~~/server/utils/analytics';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { habitCreateSchema } from '~~/lib/domain/habits';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   disableCache(event);
-  const body = await readBody(event);
+  const body = await readBoundedJsonBody(event, 32 * 1024, 'Request is too large');
   const payload = habitCreateSchema.parse(body ?? {});
   const habit = await createHabit(userId, payload);
 

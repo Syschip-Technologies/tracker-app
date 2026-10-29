@@ -1,10 +1,11 @@
-import { getDb } from '../client';
-import { dayHabits, dayMedia, days, habits, media } from '../schema';
+import { executeD1Batch, getDb } from '../client';
+import { accountLifecycle, dayHabits, dayMedia, days, habits, media } from '../schema';
 import { unwrapRows } from '../utils';
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
+import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import type { MediaKind } from '~~/lib/domain/media';
 import {
   dayColorSchema,
@@ -12,10 +13,11 @@ import {
   mergeJournalDayMetadata,
   normalizeJournalDayMetadata,
   normalizeJournalStatusSelections,
-  normalizeJournalTagIds
+  normalizeJournalTagIds,
+  semanticJournalPlainText
 } from '~~/lib/domain/journal';
-import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
+import { latestTodayKey } from '~~/server/utils/accountToday';
 
 const nowIso = () => new Date().toISOString();
 const isDateKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -30,7 +32,18 @@ export function invalidateAppDataCache(userId: string) {
 }
 
 export function invalidateJournalMetaCache(userId: string) {
-  invalidateInternalCachePrefix(`journal-meta:v1:${userId}`);
+  invalidateInternalCachePrefix(`journal-meta:v1:${userId}:`);
+}
+
+/** The cache is per Worker isolate, so local invalidation cannot reach other
+ * isolates. Keys include the account content revision, which D1 triggers bump on
+ * every content write, so no isolate can serve data older than the latest write.
+ * Invalidation above only frees memory early. */
+async function contentRevision(userId: string, known?: number): Promise<number> {
+  if (known !== undefined) return known;
+  const row = await getDb().select({ revision: accountLifecycle.contentRevision }).from(accountLifecycle)
+    .where(eq(accountLifecycle.userId, userId)).get() as { revision: number } | undefined;
+  return row?.revision ?? -1;
 }
 
 function parseAppData(payload: unknown) {
@@ -67,10 +80,9 @@ const normalizeStoredDayColor = (value: unknown) => {
 };
 
 function defaultRange(): AppDataRange {
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const from = `${year}-01-01`;
-  const to = now.toISOString().slice(0, 10);
+  // Through the latest date that is today somewhere, so an entry dated on the client's today is included.
+  const to = latestTodayKey();
+  const from = `${to.slice(0, 4)}-01-01`;
   return { from, to };
 }
 
@@ -82,38 +94,22 @@ function normalizeRange(range?: Partial<AppDataRange> | null): AppDataRange {
   return from <= to ? { from, to } : { from: to, to: from };
 }
 
-function cacheKeyForRange(userId: string, range: AppDataRange) {
-  return `${appDataUserCachePrefix(userId)}${range.from}:${range.to}`;
+function cacheKeyForRange(userId: string, revision: number, range: AppDataRange) {
+  return `${appDataUserCachePrefix(userId)}${revision}:${range.from}:${range.to}`;
 }
 
 const APP_DATA_CACHE_TTL_MS = 20_000;
-const APP_DATA_THUMB_PREVIEW_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
-function appDataThumbPreviewCacheKey(pathname: string, contentType: string, byteSize: number | null) {
-  return `app-data-thumb-preview:v1:${pathname}:${contentType}:${byteSize ?? 'unknown'}`;
-}
-
-async function buildInlineThumbPreview(
-  pathname: string,
-  contentType: string,
-  byteSize: number | null
-): Promise<string | null> {
-  const cacheKey = appDataThumbPreviewCacheKey(pathname, contentType, byteSize);
-  const cached = getInternalCache<string>(cacheKey);
-  if (cached) {
-    return cached;
-  }
-
-  const file = await readMediaBlob(pathname, contentType);
-  if (!file) {
-    return null;
-  }
-
-  const resolvedType = contentType || file.contentType || 'image/jpeg';
-  const buffer = Buffer.from(file.body);
-  const dataUrl = `data:${resolvedType};base64,${buffer.toString('base64')}`;
-  setInternalCache(cacheKey, dataUrl, APP_DATA_THUMB_PREVIEW_CACHE_TTL_MS);
-  return dataUrl;
+function previewDimensions(row: {
+  thumbWidth: number | null;
+  thumbHeight: number | null;
+  originalWidth: number | null;
+  originalHeight: number | null;
+}) {
+  const valid = (value: number | null): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0;
+  if (valid(row.thumbWidth) && valid(row.thumbHeight)) return { width: row.thumbWidth, height: row.thumbHeight };
+  if (valid(row.originalWidth) && valid(row.originalHeight)) return { width: row.originalWidth, height: row.originalHeight };
+  return { width: null, height: null };
 }
 
 async function resolveDayMediaSummary(
@@ -122,8 +118,9 @@ async function resolveDayMediaSummary(
 ): Promise<{
   mediaCount: number;
   mediaThumbUrl: string | null;
-  mediaThumbPreviewUrl: string | null;
   mediaThumbKind: MediaKind | null;
+  mediaThumbWidth: number | null;
+  mediaThumbHeight: number | null;
   mediaThumbDurationMs: number | null;
 }> {
   const db = getDb();
@@ -140,9 +137,10 @@ async function resolveDayMediaSummary(
       .select({
         mediaId: dayMedia.mediaId,
         mediaKind: media.mediaKind,
-        thumbPathname: media.thumbPathname,
-        thumbContentType: media.thumbContentType,
-        thumbBytes: media.thumbBytes,
+        thumbWidth: media.thumbWidth,
+        thumbHeight: media.thumbHeight,
+        originalWidth: media.originalWidth,
+        originalHeight: media.originalHeight,
         durationMs: media.durationMs
       })
       .from(dayMedia)
@@ -158,36 +156,35 @@ async function resolveDayMediaSummary(
     return {
       mediaCount,
       mediaThumbUrl: null,
-      mediaThumbPreviewUrl: null,
       mediaThumbKind: null,
+      mediaThumbWidth: null,
+      mediaThumbHeight: null,
       mediaThumbDurationMs: null
     };
   }
 
   const mediaThumbUrl = `/api/media/${firstMediaRow.mediaId}/thumb`;
-  const mediaThumbPreviewUrl = await buildInlineThumbPreview(
-    firstMediaRow.thumbPathname,
-    firstMediaRow.thumbContentType,
-    typeof firstMediaRow.thumbBytes === 'number' ? firstMediaRow.thumbBytes : null
-  ).catch((error) => {
-    console.warn('[appData] Failed to build inline media preview', dayDate, error);
-    return null;
-  });
+  const dimensions = previewDimensions(firstMediaRow);
 
   return {
     mediaCount,
     mediaThumbUrl,
-    mediaThumbPreviewUrl,
     mediaThumbKind: (firstMediaRow.mediaKind as MediaKind | null) ?? null,
+    mediaThumbWidth: dimensions.width,
+    mediaThumbHeight: dimensions.height,
     mediaThumbDurationMs: typeof firstMediaRow.durationMs === 'number' && Number.isFinite(firstMediaRow.durationMs)
       ? Math.max(0, Math.round(firstMediaRow.durationMs))
       : null
   };
 }
 
-export async function fetchAppData(userId: string, range?: Partial<AppDataRange> | null): Promise<AppData> {
+export async function fetchAppData(
+  userId: string,
+  range?: Partial<AppDataRange> | null,
+  knownRevision?: number
+): Promise<AppData> {
   const resolvedRange = normalizeRange(range);
-  const cacheKey = cacheKeyForRange(userId, resolvedRange);
+  const cacheKey = cacheKeyForRange(userId, await contentRevision(userId, knownRevision), resolvedRange);
   const cached = getInternalCache<AppData>(cacheKey);
   if (cached) {
     return cached;
@@ -218,9 +215,10 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
           dayDate: dayMedia.dayDate,
           mediaId: dayMedia.mediaId,
           mediaKind: media.mediaKind,
-          thumbPathname: media.thumbPathname,
-          thumbContentType: media.thumbContentType,
-          thumbBytes: media.thumbBytes,
+          thumbWidth: media.thumbWidth,
+          thumbHeight: media.thumbHeight,
+          originalWidth: media.originalWidth,
+          originalHeight: media.originalHeight,
           durationMs: media.durationMs
         })
         .from(dayMedia)
@@ -236,9 +234,10 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         dayDate: string;
         mediaId: string;
         mediaKind: MediaKind;
-        thumbPathname: string;
-        thumbContentType: string;
-        thumbBytes: number | null;
+        thumbWidth: number | null;
+        thumbHeight: number | null;
+        originalWidth: number | null;
+        originalHeight: number | null;
         durationMs: number | null;
       }>
     ];
@@ -257,53 +256,26 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       mediaCountByDate.set(row.dayDate, Math.max(0, Math.trunc(count)));
     }
 
-    const firstMediaByDate = new Map<string, {
+    const mediaPreviewByDate = new Map<string, {
       thumbUrl: string;
       mediaKind: MediaKind;
-      thumbPathname: string;
-      thumbContentType: string;
-      thumbBytes: number | null;
+      width: number | null;
+      height: number | null;
       durationMs: number | null;
     }>();
     for (const row of dayMediaPreviewRows ?? []) {
-      if (firstMediaByDate.has(row.dayDate)) continue;
-      firstMediaByDate.set(row.dayDate, {
+      if (mediaPreviewByDate.has(row.dayDate)) continue;
+      const dimensions = previewDimensions(row);
+      mediaPreviewByDate.set(row.dayDate, {
         thumbUrl: `/api/media/${row.mediaId}/thumb`,
         mediaKind: row.mediaKind,
-        thumbPathname: row.thumbPathname,
-        thumbContentType: row.thumbContentType,
-        thumbBytes: typeof row.thumbBytes === 'number' ? row.thumbBytes : null,
+        width: dimensions.width,
+        height: dimensions.height,
         durationMs: typeof row.durationMs === 'number' && Number.isFinite(row.durationMs)
           ? Math.max(0, Math.round(row.durationMs))
           : null
       });
     }
-
-    const mediaPreviewByDate = new Map<string, {
-      thumbUrl: string;
-      thumbPreviewUrl: string | null;
-      mediaKind: MediaKind;
-      durationMs: number | null;
-    }>();
-    await Promise.all(
-      Array.from(firstMediaByDate.entries()).map(async ([dayDate, row]) => {
-        const thumbPreviewUrl = await buildInlineThumbPreview(
-          row.thumbPathname,
-          row.thumbContentType,
-          row.thumbBytes
-        ).catch((error) => {
-          console.warn('[appData] Failed to build inline media preview', dayDate, error);
-          return null;
-        });
-
-        mediaPreviewByDate.set(dayDate, {
-          thumbUrl: row.thumbUrl,
-          thumbPreviewUrl,
-          mediaKind: row.mediaKind,
-          durationMs: row.durationMs
-        });
-      })
-    );
 
     const dayEntries: AppData['days'] = [];
     for (const row of dayRows) {
@@ -323,8 +295,9 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         completedHabits: completedMap.get(row.date) ?? [],
         mediaCount: mediaCountByDate.get(row.date) ?? 0,
         mediaThumbUrl: mediaPreview?.thumbUrl ?? null,
-        mediaThumbPreviewUrl: mediaPreview?.thumbPreviewUrl ?? null,
         mediaThumbKind: mediaPreview?.mediaKind ?? null,
+        mediaThumbWidth: mediaPreview?.width ?? null,
+        mediaThumbHeight: mediaPreview?.height ?? null,
         mediaThumbDurationMs: mediaPreview?.durationMs ?? null,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt
@@ -332,7 +305,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       if (result.success) {
         dayEntries.push(result.data);
       } else {
-        console.warn('[appData] Skipping invalid day row', row.date, result.error.message);
+        console.warn('[appData] invalid_day_row', { code: 'schema_invalid' });
       }
     }
 
@@ -350,7 +323,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       if (result.success) {
         habitEntries.push(result.data);
       } else {
-        console.warn('[appData] Skipping invalid habit row', row.id, result.error.message);
+        console.warn('[appData] invalid_habit_row', { code: 'schema_invalid' });
       }
     }
 
@@ -359,7 +332,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
     return payload;
   }
   catch (error) {
-    console.error('[appData] fetchAppData failed', error);
+    console.error('[appData] fetch_failed', { code: 'query_failed' });
     throw error;
   }
 }
@@ -371,8 +344,8 @@ export type JournalMeta = {
 
 const JOURNAL_META_CACHE_TTL_MS = 60_000;
 
-export async function fetchJournalMeta(userId: string): Promise<JournalMeta> {
-  const cacheKey = `journal-meta:v1:${userId}`;
+export async function fetchJournalMeta(userId: string, knownRevision?: number): Promise<JournalMeta> {
+  const cacheKey = `journal-meta:v1:${userId}:${await contentRevision(userId, knownRevision)}`;
   const cached = getInternalCache<JournalMeta>(cacheKey);
   if (cached) return cached;
 
@@ -413,60 +386,32 @@ export async function saveAppData(userId: string, payload: unknown) {
   const validHabitIds = new Set(parsed.habits.map((habit) => habit.id));
   const now = nowIso();
   const db = getDb();
+  const existingHabits = parsed.habits.length
+    ? await db.select({ id: habits.id }).from(habits).where(eq(habits.userId, userId)).all()
+    : [];
+  const existingIds = new Set(existingHabits.map((habit) => habit.id));
+  const requestedDelta = parsed.habits.filter((habit) => !existingIds.has(habit.id)).length;
+  await assertQuotaAvailable(userId, 'active_habits', requestedDelta);
 
-  if (parsed.days.length === 0) {
-    // No journal entries to persist; still upsert habits to keep titles in sync
-    for (const habit of parsed.habits) {
-      await db.insert(habits)
-        .values({
-          id: habit.id,
-          title: habit.title,
-          startDate: habit.startDate,
-          completedAt: habit.completedAt ?? null,
-          description: habit.description ?? null,
-          createdAt: habit.createdAt ?? now,
-          updatedAt: habit.updatedAt ?? now,
-          userId
-        })
-        .onConflictDoUpdate({
-          target: [habits.userId, habits.id],
-          set: {
-            title: habit.title,
-            startDate: habit.startDate,
-            completedAt: habit.completedAt ?? null,
-            description: habit.description ?? null,
-            updatedAt: habit.updatedAt ?? now
-          }
-        })
-        .run();
-    }
-    invalidateAppDataCache(userId);
-    return;
-  }
-
+  const statements: Array<{ sql: string; params?: unknown[] }> = [];
   for (const habit of parsed.habits) {
-    await db.insert(habits)
-      .values({
-        id: habit.id,
-        title: habit.title,
-        startDate: habit.startDate,
-        completedAt: habit.completedAt ?? null,
-        description: habit.description ?? null,
-        createdAt: habit.createdAt ?? now,
-        updatedAt: habit.updatedAt ?? now,
+    statements.push({
+      sql: `INSERT INTO habits
+        (id, title, start_date, completed_at, description, created_at, updated_at, user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, id) DO UPDATE SET title=excluded.title, start_date=excluded.start_date,
+          completed_at=excluded.completed_at, description=excluded.description, updated_at=excluded.updated_at`,
+      params: [
+        habit.id,
+        habit.title,
+        habit.startDate,
+        habit.completedAt ?? null,
+        habit.description ?? null,
+        habit.createdAt ?? now,
+        habit.updatedAt ?? now,
         userId
-      })
-      .onConflictDoUpdate({
-        target: [habits.userId, habits.id],
-        set: {
-          title: habit.title,
-          startDate: habit.startDate,
-          completedAt: habit.completedAt ?? null,
-          description: habit.description ?? null,
-          updatedAt: habit.updatedAt ?? now
-        }
-      })
-      .run();
+      ]
+    });
   }
 
   for (const day of parsed.days) {
@@ -475,69 +420,63 @@ export async function saveAppData(userId: string, payload: unknown) {
       statusSelections: day.statusSelections,
       tagIds: day.tagIds
     });
-    await db.insert(days)
-      .values({
-        date: day.date,
-        text: day.text ?? '',
-        journalEntry: day.journalEntry ?? null,
-        color: metadata.color,
-        statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
-        tagIdsJson: serializeTagIds(metadata.tagIds),
-        createdAt: day.createdAt ?? now,
-        updatedAt: day.updatedAt ?? now,
-        userId
-      })
-      .onConflictDoUpdate({
-        target: [days.userId, days.date],
-        set: {
-          text: day.text ?? '',
-          journalEntry: day.journalEntry ?? null,
-          color: metadata.color,
-          statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
-          tagIdsJson: serializeTagIds(metadata.tagIds),
-          updatedAt: day.updatedAt ?? now
-        }
-      })
-      .run();
-
-    await db.delete(dayHabits)
-      .where(and(eq(dayHabits.dayDate, day.date), eq(dayHabits.userId, userId)))
-      .run();
+    statements.push({
+      sql: `INSERT INTO days
+        (date, summary, journal_entry, color, status_selections_json, tag_ids_json, created_at, updated_at, user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, date) DO UPDATE SET summary=excluded.summary, journal_entry=excluded.journal_entry,
+          color=excluded.color, status_selections_json=excluded.status_selections_json,
+          tag_ids_json=excluded.tag_ids_json, updated_at=excluded.updated_at`,
+      params: [day.date, day.text ?? '', day.journalEntry ?? null, metadata.color,
+        serializeStatusSelections(metadata.statusSelections), serializeTagIds(metadata.tagIds),
+        day.createdAt ?? now, day.updatedAt ?? now, userId]
+    });
+    statements.push({ sql: 'DELETE FROM day_habits WHERE day_date=? AND user_id=?', params: [day.date, userId] });
 
     const uniqueHabitIds = Array.from(new Set(day.completedHabits ?? []))
       .filter((habitId) => validHabitIds.has(habitId));
-
-    if (uniqueHabitIds.length > 0) {
-      const links = uniqueHabitIds.map((habitId) => ({ dayDate: day.date, habitId, userId }));
-      await db.insert(dayHabits)
-        .values(links)
-        .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
-        .run();
+    for (const habitId of uniqueHabitIds) {
+      statements.push({
+        sql: 'INSERT OR IGNORE INTO day_habits (day_date, habit_id, user_id) VALUES (?, ?, ?)',
+        params: [day.date, habitId, userId]
+      });
     }
   }
 
+  try {
+    await executeD1Batch(statements);
+  } catch (error) {
+    await mapQuotaError(error, userId, 'active_habits', requestedDelta);
+  }
+
   invalidateAppDataCache(userId);
-  invalidateJournalMetaCache(userId);
+  if (parsed.days.length) invalidateJournalMetaCache(userId);
 }
 
 export async function upsertDayEntry(userId: string, dateKey: string, patch: Partial<any>) {
+  return (await upsertDayEntryWithOutcome(userId, dateKey, patch)).value;
+}
+
+export async function upsertDayEntryWithOutcome(userId: string, dateKey: string, patch: Partial<any>) {
   const now = nowIso();
   const db = getDb();
 
-  const existingDayResult = await db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all();
+  const [existingDayResult, habitLinkResult, existingMediaLink] = await Promise.all([
+    db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all(),
+    db
+      .select({ habitId: dayHabits.habitId })
+      .from(dayHabits)
+      .where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId)))
+      .all(),
+    db
+      .select({ mediaId: dayMedia.mediaId })
+      .from(dayMedia)
+      .where(and(eq(dayMedia.dayDate, dateKey), eq(dayMedia.userId, userId)))
+      .limit(1)
+      .get()
+  ]);
   const existingDay = unwrapRows<DayRow>(existingDayResult)[0];
-  const habitLinkResult = await db
-    .select({ habitId: dayHabits.habitId })
-    .from(dayHabits)
-    .where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId)))
-    .all();
   const existingHabitLinks = unwrapRows<{ habitId: string }>(habitLinkResult);
-  const existingMediaLink = await db
-    .select({ mediaId: dayMedia.mediaId })
-    .from(dayMedia)
-    .where(and(eq(dayMedia.dayDate, dateKey), eq(dayMedia.userId, userId)))
-    .limit(1)
-    .get();
   const typedExistingMediaLink = existingMediaLink as { mediaId: string } | undefined;
   const hasExistingMedia = !!typedExistingMediaLink?.mediaId;
 
@@ -558,6 +497,15 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   const journalValue = patch.journalEntry !== undefined
     ? normalizedPatchJournal ?? ''
     : (existingDay?.journalEntry ?? '').trim();
+  const meaningfulJournalChanged = (
+    patch.text !== undefined
+    && semanticJournalPlainText(textValue) !== ''
+    && textValue !== (existingDay?.text ?? '').trim()
+  ) || (
+    patch.journalEntry !== undefined
+    && semanticJournalPlainText(journalValue) !== ''
+    && journalValue !== (existingDay?.journalEntry ?? '').trim()
+  );
   const metadata = mergeJournalDayMetadata(baseMetadata, {
     color: patch.color,
     statusSelections: patch.statusSelections,
@@ -585,55 +533,66 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     hasExistingMedia;
 
   if (!hasContent) {
-    await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();
-    await db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).run();
+    await executeD1Batch([
+      db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
+      db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).toSQL()
+    ]);
     invalidateAppDataCache(userId);
     invalidateJournalMetaCache(userId);
-    return null;
+    return { value: null, meaningfulJournalChanged: false, existed: !!existingDay };
   }
 
   const createdAtValue = existingDay?.createdAt ?? now;
   const updatedAtValue = patch.updatedAt ?? now;
 
-  await db.insert(days)
-    .values({
-      date: dateKey,
-      text: textValue,
-      journalEntry: journalValue || null,
-      color: metadata.color,
-      statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
-      tagIdsJson: serializeTagIds(metadata.tagIds),
-      createdAt: createdAtValue,
-      updatedAt: updatedAtValue,
-      userId
-    })
-    .onConflictDoUpdate({
-      target: [days.userId, days.date],
-      set: {
+  // One batch: the day row and its habit links commit together, and one INSERT per
+  // link keeps every statement under D1's bound-parameter limit.
+  await executeD1Batch([
+    db.insert(days)
+      .values({
+        date: dateKey,
         text: textValue,
         journalEntry: journalValue || null,
         color: metadata.color,
         statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
         tagIdsJson: serializeTagIds(metadata.tagIds),
-        updatedAt: updatedAtValue
-      }
-    })
-    .run();
-
-  await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();
-
-  if (completedHabitsFinal.length > 0) {
-    const links = completedHabitsFinal.map((habitId) => ({ dayDate: dateKey, habitId, userId }));
-    await db.insert(dayHabits)
-      .values(links)
-      .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
-      .run();
-  }
+        createdAt: createdAtValue,
+        updatedAt: updatedAtValue,
+        userId
+      })
+      // Only fields present in the patch are overwritten, so concurrent edits of
+      // different fields from two devices do not undo each other.
+      .onConflictDoUpdate({
+        target: [days.userId, days.date],
+        set: {
+          ...(patch.text !== undefined ? { text: textValue } : {}),
+          ...(patch.journalEntry !== undefined ? { journalEntry: journalValue || null } : {}),
+          ...(patch.color !== undefined ? { color: metadata.color } : {}),
+          ...(patch.statusSelections !== undefined
+            ? { statusSelectionsJson: serializeStatusSelections(metadata.statusSelections) }
+            : {}),
+          ...(patch.tagIds !== undefined ? { tagIdsJson: serializeTagIds(metadata.tagIds) } : {}),
+          updatedAt: updatedAtValue
+        }
+      })
+      .toSQL(),
+    // Habit links are rewritten only when the patch carries them; re-inserting the
+    // links read above would resurrect one another device just removed.
+    ...(Array.isArray(patch.completedHabits)
+      ? [
+          db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
+          ...completedHabitsFinal.map((habitId) => db.insert(dayHabits)
+            .values({ dayDate: dateKey, habitId, userId })
+            .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
+            .toSQL())
+        ]
+      : [])
+  ]);
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
   const mediaSummary = await resolveDayMediaSummary(userId, dateKey);
-  return dayEntrySchema.parse({
+  return { value: dayEntrySchema.parse({
     date: dateKey,
     text: textValue,
     journalEntry: journalValue || null,
@@ -643,12 +602,13 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     completedHabits: completedHabitsFinal,
     mediaCount: mediaSummary.mediaCount,
     mediaThumbUrl: mediaSummary.mediaThumbUrl,
-    mediaThumbPreviewUrl: mediaSummary.mediaThumbPreviewUrl,
     mediaThumbKind: mediaSummary.mediaThumbKind,
+    mediaThumbWidth: mediaSummary.mediaThumbWidth,
+    mediaThumbHeight: mediaSummary.mediaThumbHeight,
     mediaThumbDurationMs: mediaSummary.mediaThumbDurationMs,
     createdAt: createdAtValue,
     updatedAt: updatedAtValue
-  });
+  }), meaningfulJournalChanged, existed: !!existingDay };
 }
 
 export async function removeJournalMetadataReferences(

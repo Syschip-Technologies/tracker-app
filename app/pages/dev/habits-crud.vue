@@ -19,12 +19,16 @@ const clearLogs = () => {
   errorMessage.value = null;
 };
 
+// Diagnostics page: route-typed $fetch inference over every API route exceeds
+// TypeScript's depth limit (and dominated typecheck time), so calls stay untyped.
+const devFetch = $fetch as unknown as (url: string, options?: Record<string, unknown>) => Promise<any>;
+
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
 const ensureSchemaStatus = async () => {
   try {
     schemaLoading.value = true;
-    schemaStatus.value = await $fetch('/api/dev/schema-status');
+    schemaStatus.value = await devFetch('/api/dev/schema-status');
   } catch (error) {
     console.error('[dev habits] schema status failed', error);
     schemaStatus.value = null;
@@ -36,7 +40,7 @@ const ensureSchemaStatus = async () => {
 const resetSchema = async () => {
   try {
     schemaResetting.value = true;
-    await $fetch('/api/dev/schema-reset', { method: 'POST' });
+    await devFetch('/api/dev/schema-reset', { method: 'POST' });
     await ensureSchemaStatus();
   } catch (error: any) {
     errorMessage.value = error?.data ?? error?.message ?? 'Schema reset failed';
@@ -89,15 +93,15 @@ const createHabit = async () => {
       applyScope: 'future'
     }
   } as const;
-  const habit = await runStep('Create Habit', () => $fetch('/api/habits', { method: 'POST', body: payload }));
+  const habit = await runStep('Create Habit', () => devFetch('/api/habits', { method: 'POST', body: payload }));
   createdHabitId.value = (habit as any)?.id ?? null;
 };
 
 const readHabit = async () => {
   clearLogs();
-  await runStep('List Habits', () => $fetch('/api/habits'));
+  await runStep('List Habits', () => devFetch('/api/habits'));
   if (createdHabitId.value) {
-    await runStep('Get Habit', () => $fetch(`/api/habits/${createdHabitId.value}`));
+    await runStep('Get Habit', () => devFetch(`/api/habits/${createdHabitId.value}`));
   }
 };
 
@@ -107,11 +111,11 @@ const updateHabit = async () => {
     return;
   }
   clearLogs();
-  await runStep('Update Habit Title', () => $fetch(`/api/habits/${createdHabitId.value}`, {
+  await runStep('Update Habit Title', () => devFetch(`/api/habits/${createdHabitId.value}`, {
     method: 'PUT',
     body: { title: `Updated at ${new Date().toLocaleTimeString()}` }
   }));
-  await runStep('Add Config Version', () => $fetch(`/api/habits/${createdHabitId.value}/configs`, {
+  await runStep('Add Config Version', () => devFetch(`/api/habits/${createdHabitId.value}/configs`, {
     method: 'POST',
     body: {
       trackingMode: 'measured',
@@ -135,7 +139,7 @@ const deleteHabit = async () => {
     return;
   }
   clearLogs();
-  await runStep('Delete Habit', () => $fetch(`/api/habits/${createdHabitId.value}`, { method: 'DELETE' }));
+  await runStep('Delete Habit', () => devFetch(`/api/habits/${createdHabitId.value}`, { method: 'DELETE' }));
   createdHabitId.value = null;
 };
 

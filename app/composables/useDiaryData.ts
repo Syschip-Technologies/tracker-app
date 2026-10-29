@@ -15,11 +15,14 @@ import {
 } from '~~/lib/utils/browserStorage';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
-const STORAGE_KEY_PREFIX = 'tracker.journal.session.v1';
+const STORAGE_KEY_PREFIX = 'tracker.journal.cache.v2';
+const SESSION_STORAGE_KEY_PREFIX = 'tracker.journal.session.v1';
 const LEGACY_STORAGE_KEY_PREFIX = 'tracker.journal.v3';
 const LEGACY_STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v3';
 const LEGACY_STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v3';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const MAX_CACHED_RANGE_DAYS = 730;
+const MAX_PERSISTED_CACHE_BYTES = 3 * 1024 * 1024;
 
 type JournalMeta = {
   earliestDate: string | null;
@@ -27,10 +30,13 @@ type JournalMeta = {
 };
 
 type DateRange = { from: string; to: string };
+type CachedRange = DateRange & { fetchedAt: number; touchedAt: number };
 type JournalSnapshot = {
   data: AppData;
-  lastFetchedAt: number | null;
-  loadedRange: DateRange | null;
+  ranges?: CachedRange[];
+  // Kept solely to migrate the previous single-range snapshot format.
+  lastFetchedAt?: number | null;
+  loadedRange?: DateRange | null;
 };
 
 const isDateKey = (value: unknown): value is string =>
@@ -38,10 +44,9 @@ const isDateKey = (value: unknown): value is string =>
 
 export function useJournalData() {
   const nuxtApp = useNuxtApp();
-  const requestFetch = useRequestFetch();
+  const appApi = useAppApi();
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
-  const { isDemoMode } = useDemoMode();
   const { journalTags, setJournalTags } = useUserPreferences();
 
   const authUserId = computed<string | null>(() => {
@@ -58,8 +63,8 @@ export function useJournalData() {
   const loading = useState<boolean>('journal:loading', () => false);
   const initialLoaded = useState<boolean>('journal:ready', () => false);
   const error = useState<string | null>('journal:error', () => null);
-  const lastFetchedAt = useState<number | null>('journal:lastFetched', () => null);
-  const loadedRange = useState<DateRange | null>('journal:range', () => null);
+  const cachedRanges = useState<CachedRange[]>('journal:cachedRanges', () => []);
+  const dataOwnerUid = useState<string | null>('journal:dataOwnerUid', () => null);
   const lastUnauthorizedAt = useState<number | null>('journal:lastUnauthorizedAt', () => null);
   const hydratedForUid = useState<string | null>('journal:hydratedForUid', () => null);
   const lastAuthUid = useState<string | null>('journal:lastAuthUid', () => null);
@@ -67,15 +72,18 @@ export function useJournalData() {
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
   type InFlightJournalLoad = {
     promise: Promise<void>;
+    uid: string | null;
     range: DateRange | null;
     force: boolean;
   };
-  const inflightKey = '__trackerJournalInFlight';
-  const getInFlight = (): InFlightJournalLoad | null => (
-    ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as InFlightJournalLoad | null) ?? null
-  );
-  const setInFlight = (value: InFlightJournalLoad | null) => {
-    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = value;
+  const inflightKey = '__trackerJournalInFlightByRange';
+  const getInflightLoads = (): Map<string, InFlightJournalLoad> => {
+    const app = nuxtApp as unknown as Record<string, unknown>;
+    const existing = app[inflightKey];
+    if (existing instanceof Map) return existing as Map<string, InFlightJournalLoad>;
+    const loads = new Map<string, InFlightJournalLoad>();
+    app[inflightKey] = loads;
+    return loads;
   };
 
   const isClient = import.meta.client;
@@ -110,30 +118,110 @@ export function useJournalData() {
   };
 
   const storageKey = (uid: string) => `${STORAGE_KEY_PREFIX}.${uid}`;
+  const sessionStorageKey = (uid: string) => `${SESSION_STORAGE_KEY_PREFIX}.${uid}`;
   const legacyStorageKeys = (uid: string) => ({
     data: `${LEGACY_STORAGE_KEY_PREFIX}.${uid}`,
     last: `${LEGACY_STORAGE_LAST_KEY_PREFIX}.${uid}`,
     range: `${LEGACY_STORAGE_RANGE_KEY_PREFIX}.${uid}`
   });
 
+  const normalizeRange = (range: Partial<DateRange> | null | undefined): DateRange | null => {
+    if (!range || !isDateKey(range.from) || !isDateKey(range.to)) return null;
+    return range.from <= range.to ? { from: range.from, to: range.to } : { from: range.to, to: range.from };
+  };
+
+  const rangeDayCount = (range: DateRange) => {
+    const from = Date.parse(`${range.from}T00:00:00Z`);
+    const to = Date.parse(`${range.to}T00:00:00Z`);
+    if (!Number.isFinite(from) || !Number.isFinite(to)) return Number.POSITIVE_INFINITY;
+    return Math.floor((to - from) / 86_400_000) + 1;
+  };
+
+  const rangeContains = (outer: DateRange, inner: DateRange) => (
+    outer.from <= inner.from && outer.to >= inner.to
+  );
+
+  const normalizeCachedRanges = (ranges: unknown, legacyRange?: DateRange | null, legacyFetchedAt?: number | null) => {
+    const now = Date.now();
+    const values = Array.isArray(ranges) ? ranges : [];
+    const normalized = values.flatMap((value) => {
+      if (!value || typeof value !== 'object') return [];
+      const range = normalizeRange(value as Partial<DateRange>);
+      const fetchedAt = Number((value as Partial<CachedRange>).fetchedAt);
+      const touchedAt = Number((value as Partial<CachedRange>).touchedAt);
+      if (!range || !Number.isFinite(fetchedAt)) return [];
+      const safeFetchedAt = Math.min(fetchedAt, now);
+      return [{ ...range, fetchedAt: safeFetchedAt, touchedAt: Number.isFinite(touchedAt) ? Math.min(touchedAt, now) : safeFetchedAt }];
+    });
+
+    if (normalized.length === 0 && legacyRange && Number.isFinite(legacyFetchedAt)) {
+      normalized.push({ ...legacyRange, fetchedAt: legacyFetchedAt!, touchedAt: legacyFetchedAt! });
+    }
+
+    return normalized
+      .sort((a, b) => b.touchedAt - a.touchedAt || b.fetchedAt - a.fetchedAt)
+      .filter((range, index, list) => !list.slice(0, index).some((other) => (
+        other.from === range.from && other.to === range.to
+      )))
+      .slice(0, 24)
+      .map((range) => ({ ...range, touchedAt: Math.min(range.touchedAt, now) }));
+  };
+
+  const isRangeFresh = (range: DateRange | null, now = Date.now()) => {
+    if (!range) return false;
+    return cachedRanges.value.some((cached) => (
+      rangeContains(cached, range) && now - cached.fetchedAt <= CACHE_TTL_MS
+    ));
+  };
+
+  const hasRangeCoverage = (range: Partial<DateRange> | null | undefined) => {
+    const normalized = normalizeRange(range);
+    return normalized
+      ? cachedRanges.value.some((cached) => rangeContains(cached, normalized))
+      : false;
+  };
+
+  const compactCache = (nextRanges = cachedRanges.value, nextDays = data.value.days) => {
+    const retained: CachedRange[] = [];
+    let usedRangeDays = 0;
+    for (const range of [...nextRanges].sort((a, b) => b.touchedAt - a.touchedAt || b.fetchedAt - a.fetchedAt)) {
+      const span = rangeDayCount(range);
+      if (!Number.isFinite(span) || usedRangeDays + span > MAX_CACHED_RANGE_DAYS) continue;
+      retained.push(range);
+      usedRangeDays += span;
+    }
+    const retainedDays = nextDays.filter((day) => retained.some((range) => (
+      day.date >= range.from && day.date <= range.to
+    )));
+    return { ranges: retained, days: retainedDays };
+  };
+
   const readPersisted = (uid: string | null): JournalSnapshot | null => {
-    if (!isClient || isDemoMode.value) return null;
+    if (!isClient) return null;
     if (!uid) return null;
 
-    const snapshot = readJsonFromStorage<JournalSnapshot>('session', storageKey(uid));
-    if (
-      snapshot
-      && snapshot.data
-      && Array.isArray(snapshot.data.days)
-      && Array.isArray(snapshot.data.habits)
-    ) {
-      const range = snapshot.loadedRange;
+    const isValidSnapshot = (value: JournalSnapshot | null): value is JournalSnapshot => Boolean(
+      value
+      && value.data
+      && Array.isArray(value.data.days)
+      && Array.isArray(value.data.habits)
+    );
+    const persistedSnapshot = readJsonFromStorage<JournalSnapshot>('local', storageKey(uid));
+    const sessionSnapshot = readJsonFromStorage<JournalSnapshot>('session', sessionStorageKey(uid));
+    const snapshot = isValidSnapshot(persistedSnapshot)
+      ? persistedSnapshot
+      : isValidSnapshot(sessionSnapshot)
+        ? sessionSnapshot
+        : null;
+    if (snapshot) {
+      const range = normalizeRange(snapshot.loadedRange);
       return {
         data: snapshot.data,
-        lastFetchedAt: Number.isFinite(snapshot.lastFetchedAt) ? snapshot.lastFetchedAt : null,
-        loadedRange: range && isDateKey(range.from) && isDateKey(range.to)
-          ? (range.from <= range.to ? range : { from: range.to, to: range.from })
-          : null
+        ranges: normalizeCachedRanges(
+          snapshot.ranges,
+          range,
+          Number.isFinite(snapshot.lastFetchedAt) ? snapshot.lastFetchedAt : null
+        )
       };
     }
 
@@ -152,26 +240,54 @@ export function useJournalData() {
 
       return {
         data: parsed,
-        lastFetchedAt: Number.isFinite(last) ? last : null,
-        loadedRange: range && isDateKey(range.from) && isDateKey(range.to)
-          ? (range.from <= range.to ? { from: range.from, to: range.to } : { from: range.to, to: range.from })
-          : null
+        ranges: normalizeCachedRanges(
+          [],
+          normalizeRange(range),
+          Number.isFinite(last) ? last : null
+        )
       };
-    } catch (err) {
-      console.warn('[useJournalData] Failed to read cached journal data', err);
+    } catch {
+      console.warn('[useJournalData] cache_read_failed');
       return null;
     }
   };
 
   const persist = () => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
-    const didPersist = writeJsonToStorage('session', storageKey(uid), {
-      data: data.value,
-      lastFetchedAt: lastFetchedAt.value,
-      loadedRange: loadedRange.value
-    } satisfies JournalSnapshot);
+    if (dataOwnerUid.value && dataOwnerUid.value !== uid) return;
+    const compacted = compactCache();
+    if (
+      compacted.ranges.length !== cachedRanges.value.length
+      || compacted.days.length !== data.value.days.length
+    ) {
+      cachedRanges.value = compacted.ranges;
+      data.value = { ...data.value, days: compacted.days };
+    }
+    const snapshot: JournalSnapshot = {
+      data: {
+        ...data.value,
+        // Inline previews can be several megabytes; fetchable thumb URLs still render from cache.
+        days: data.value.days.map((day) => ({ ...day, mediaThumbPreviewUrl: null }))
+      },
+      ranges: cachedRanges.value
+    };
+    const serialized = JSON.stringify(snapshot);
+    let didPersist = false;
+    if (serialized.length <= MAX_PERSISTED_CACHE_BYTES) {
+      didPersist = writeJsonToStorage('local', storageKey(uid), snapshot);
+      if (didPersist) {
+        removeStorageKey('session', sessionStorageKey(uid));
+      } else {
+        // Never let an older persistent snapshot mask the fresh session fallback.
+        removeStorageKey('local', storageKey(uid));
+        didPersist = writeJsonToStorage('session', sessionStorageKey(uid), snapshot);
+      }
+    } else {
+      removeStorageKey('local', storageKey(uid));
+      removeStorageKey('session', sessionStorageKey(uid));
+    }
     if (!didPersist) {
       console.warn('[useJournalData] Failed to persist journal cache');
     }
@@ -181,15 +297,16 @@ export function useJournalData() {
     data.value = createEmptyState();
     meta.value = createEmptyMeta();
     initialLoaded.value = false;
-    lastFetchedAt.value = null;
-    loadedRange.value = null;
+    cachedRanges.value = [];
+    dataOwnerUid.value = null;
     lastUnauthorizedAt.value = null;
     hydratedForUid.value = null;
-    if (isClient && !isDemoMode.value) {
+    if (isClient) {
       const uid = uidOverride ?? authUserId.value ?? lastAuthUid.value;
       try {
         if (uid) {
-          removeStorageKey('session', storageKey(uid));
+          removeStorageKey('local', storageKey(uid));
+          removeStorageKey('session', sessionStorageKey(uid));
           const legacyKeys = legacyStorageKeys(uid);
           removeStorageKey('local', legacyKeys.data);
           removeStorageKey('local', legacyKeys.last);
@@ -202,37 +319,25 @@ export function useJournalData() {
         removeStorageKey('local', 'tracker.journal.v2');
         removeStorageKey('local', 'tracker.journal.last.v2');
         removeStorageKey('local', 'tracker.journal.range.v2');
-      } catch (err) {
-        console.warn('[useJournalData] Failed to clear journal cache', err);
+      } catch {
+        console.warn('[useJournalData] cache_clear_failed');
       }
     }
   };
 
-  const isStale = (now = Date.now()) => {
-    const ts = lastFetchedAt.value ?? 0;
-    return now - ts > CACHE_TTL_MS;
-  };
-
   const hydrateFromStorage = (uid: string) => {
-    if (!isClient || isDemoMode.value) return;
+    if (!isClient) return;
     if (hydratedForUid.value === uid) return;
 
     hydratedForUid.value = uid;
     const cached = readPersisted(uid);
     if (cached) {
-      if (
-        initialLoaded.value
-        && lastFetchedAt.value != null
-        && cached.lastFetchedAt != null
-        && lastFetchedAt.value >= cached.lastFetchedAt
-      ) {
-        return;
-      }
-      data.value = cached.data;
-      ensureKnownJournalTags(cached.data.days);
+      const compacted = compactCache(cached.ranges ?? [], cached.data.days);
+      data.value = { ...cached.data, days: compacted.days };
+      cachedRanges.value = compacted.ranges;
+      dataOwnerUid.value = uid;
+      ensureKnownJournalTags(compacted.days);
       initialLoaded.value = true;
-      lastFetchedAt.value = cached.lastFetchedAt;
-      loadedRange.value = cached.loadedRange;
     }
   };
 
@@ -241,6 +346,20 @@ export function useJournalData() {
       () => authUserId.value,
       (uid) => {
         if (!uid) return;
+        const previousUid = lastAuthUid.value;
+        const ownerUid = dataOwnerUid.value;
+        if ((previousUid && previousUid !== uid) || (ownerUid && ownerUid !== uid)) {
+          // Never leave one user's in-memory journal visible while another
+          // user's client auth state is settling.
+          resetLocal(previousUid ?? ownerUid);
+        }
+        lastAuthUid.value = uid;
+        // SSR may already have rendered this user's data. Only let browser
+        // storage hydrate an empty client state.
+        if (initialLoaded.value) {
+          dataOwnerUid.value = uid;
+          return;
+        }
         hydrateFromStorage(uid);
       },
       { immediate: true }
@@ -279,24 +398,12 @@ export function useJournalData() {
   }
 
   const loadMeta = async (opts: { force?: boolean } = {}) => {
-    if (isDemoMode.value) {
-      // Demo-mode writes are overlayed client-side; we derive year options from loaded data.
-      const years = new Set<number>();
-      for (const day of data.value.days) {
-        const [yStr = '0'] = day.date.split('-');
-        const y = Number.parseInt(yStr, 10);
-        if (!Number.isNaN(y)) years.add(y);
-      }
-      meta.value = { earliestDate: null, yearsWithEntries: Array.from(years).sort((a, b) => a - b) };
-      return;
-    }
-
     if (!opts.force && meta.value.yearsWithEntries.length > 0) {
       return;
     }
 
     try {
-      const payload = await requestFetch<JournalMeta>('/api/journal/meta');
+      const payload = await appApi.fetchApi<JournalMeta>('/api/journal/meta');
       if (payload && Array.isArray(payload.yearsWithEntries)) {
         meta.value = {
           earliestDate: typeof payload.earliestDate === 'string' ? payload.earliestDate : null,
@@ -309,47 +416,149 @@ export function useJournalData() {
         // Ignore unauthenticated fetch errors; auth middleware will redirect.
         return;
       }
-      console.warn('[useJournalData] Failed to load journal meta', err);
+      console.warn('[useJournalData] metadata_load_failed');
     }
   };
 
-  const applyFetchedData = (
+  type DayRevision = { revision: number };
+  const dayRevisionsKey = '__trackerJournalDayRevisions';
+  const getDayRevisions = () => {
+    const app = nuxtApp as unknown as Record<string, unknown>;
+    const existing = app[dayRevisionsKey];
+    if (existing instanceof Map) return existing as Map<string, DayRevision>;
+    const revisions = new Map<string, DayRevision>();
+    app[dayRevisionsKey] = revisions;
+    return revisions;
+  };
+  const revisionSequenceKey = '__trackerJournalRevisionSequence';
+  const getRevisionSequence = () => Number(
+    (nuxtApp as unknown as Record<string, unknown>)[revisionSequenceKey] ?? 0
+  ) || 0;
+  const markDayChanged = (date: string) => {
+    const revision = getRevisionSequence() + 1;
+    (nuxtApp as unknown as Record<string, unknown>)[revisionSequenceKey] = revision;
+    getDayRevisions().set(date, { revision });
+    return revision;
+  };
+  const dayChangedAfter = (date: string, revision: number) => (
+    (getDayRevisions().get(date)?.revision ?? 0) > revision
+  );
+  const pendingDayWritesKey = '__trackerJournalPendingDayWrites';
+  const getPendingDayWrites = () => {
+    const app = nuxtApp as unknown as Record<string, unknown>;
+    const existing = app[pendingDayWritesKey];
+    if (existing instanceof Map) return existing as Map<string, number>;
+    const writes = new Map<string, number>();
+    app[pendingDayWritesKey] = writes;
+    return writes;
+  };
+  const beginDayWrite = (date: string) => {
+    const writes = getPendingDayWrites();
+    writes.set(date, (writes.get(date) ?? 0) + 1);
+  };
+  const endDayWrite = (date: string) => {
+    const writes = getPendingDayWrites();
+    const count = writes.get(date) ?? 0;
+    if (count <= 1) writes.delete(date);
+    else writes.set(date, count - 1);
+  };
+  const hasPendingDayWrite = (date: string) => (getPendingDayWrites().get(date) ?? 0) > 0;
+
+  const markRangeFetched = (range: DateRange, fetchedAt: number, compactData = true) => {
+    const next: CachedRange[] = [
+      { ...range, fetchedAt, touchedAt: fetchedAt },
+      ...cachedRanges.value.filter((cached) => !rangeContains(range, cached))
+    ];
+    if (!compactData) {
+      cachedRanges.value = next;
+      return;
+    }
+    const compacted = compactCache(next);
+    cachedRanges.value = compacted.ranges;
+    data.value = { ...data.value, days: compacted.days };
+  };
+
+  const markDayFetched = (date: string, fetchedAt = Date.now()) => {
+    markRangeFetched({ from: date, to: date }, fetchedAt, false);
+  };
+
+  const mergeFetchedRange = (
     incoming: AppData,
-    options: { range?: DateRange | null; fetchedAt?: number; persistCache?: boolean } = {}
+    range: DateRange,
+    requestRevision: number,
+    fetchedAt: number,
+    clearError = true
   ) => {
-    const range = options.range ?? null;
-    const existingDays = Array.isArray(data.value.days) ? data.value.days : [];
-    const keepOutsideRange =
-      range?.from && range?.to
-        ? existingDays.filter((day) => day.date < range.from || day.date > range.to)
-        : [];
-    const mergedDays = [...keepOutsideRange, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
-    const MAX_CACHED_DAYS = 1800;
-    const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
+    const incomingByDate = new Map(
+      (incoming.days ?? [])
+        .filter((day) => day.date >= range.from && day.date <= range.to)
+        .map((day) => [day.date, day] as const)
+    );
+    const mergedDays: DayEntry[] = [];
+    const seen = new Set<string>();
+
+    for (const existing of data.value.days) {
+      const inFetchedRange = existing.date >= range.from && existing.date <= range.to;
+      if (!inFetchedRange || dayChangedAfter(existing.date, requestRevision) || hasPendingDayWrite(existing.date)) {
+        mergedDays.push(existing);
+        seen.add(existing.date);
+        continue;
+      }
+      const fetched = incomingByDate.get(existing.date);
+      if (fetched) {
+        mergedDays.push(fetched);
+        seen.add(existing.date);
+      }
+    }
+    for (const [date, fetched] of incomingByDate) {
+      // A day can have been created, updated, or deleted after this request
+      // began. Do not resurrect or overwrite that local state with its older
+      // response, even when the day no longer exists in the current array.
+      if (!seen.has(date) && !dayChangedAfter(date, requestRevision) && !hasPendingDayWrite(date)) {
+        mergedDays.push(fetched);
+      }
+    }
 
     data.value = {
       version: incoming.version ?? data.value.version ?? 1,
       habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
-      days: prunedDays
+      days: mergedDays.sort((a, b) => a.date.localeCompare(b.date))
     };
-    ensureKnownJournalTags(prunedDays);
+    ensureKnownJournalTags(data.value.days);
     initialLoaded.value = true;
-    error.value = null;
-    lastFetchedAt.value = options.fetchedAt ?? Date.now();
-    if (range) {
-      loadedRange.value = range;
-    }
+    if (clearError) error.value = null;
+    markRangeFetched(range, fetchedAt);
+  };
+
+  const applyFetchedData = (
+    incoming: AppData,
+    options: {
+      range?: DateRange | null;
+      fetchedAt?: number;
+      persistCache?: boolean;
+      requestRevision?: number;
+      clearError?: boolean;
+    } = {}
+  ) => {
+    const range = options.range ? normalizeRange(options.range) : null;
+    if (!range) return;
+    mergeFetchedRange(
+      incoming,
+      range,
+      options.requestRevision ?? getRevisionSequence(),
+      options.fetchedAt ?? Date.now(),
+      options.clearError !== false
+    );
     if (options.persistCache !== false) {
       persist();
     }
   };
 
-  const loadData = async (opts: { silent?: boolean; force?: boolean; range?: Partial<DateRange> | null } = {}) => {
+  const loadData = async (opts: { silent?: boolean; force?: boolean; range?: Partial<DateRange> | null; background?: boolean } = {}) => {
     // Do not hard-block on client auth hydration. Server cookies may already be
     // valid even when `useSupabaseUser()` is momentarily null after refresh.
     if (
-      !isDemoMode.value
-      && !opts.force
+      !opts.force
       && !user.value
       && !lastAuthUid.value
       && lastUnauthorizedAt.value
@@ -364,48 +573,40 @@ export function useJournalData() {
       return Promise.resolve();
     }
 
-    const nextRange: DateRange | null = (() => {
-      const from = isDateKey(opts.range?.from) ? opts.range?.from : loadedRange.value?.from;
-      const to = isDateKey(opts.range?.to) ? opts.range?.to : loadedRange.value?.to;
-      if (isDateKey(from) && isDateKey(to)) {
-        return from <= to ? { from, to } : { from: to, to: from };
-      }
-      return null;
+    const nextRange: DateRange = normalizeRange(opts.range) ?? (() => {
+      const now = new Date();
+      const year = now.getUTCFullYear();
+      return { from: `${year}-01-01`, to: now.toISOString().slice(0, 10) };
     })();
 
-    const rangeChanged =
-      !!nextRange &&
-      (!!loadedRange.value === false ||
-        loadedRange.value?.from !== nextRange.from ||
-        loadedRange.value?.to !== nextRange.to);
-
-    const mustFetch = !!opts.force || !initialLoaded.value || isStale() || rangeChanged;
+    const mustFetch = !!opts.force || !initialLoaded.value || !isRangeFresh(nextRange);
     if (!mustFetch) {
+      cachedRanges.value = cachedRanges.value.map((cached) => (
+        rangeContains(cached, nextRange) ? { ...cached, touchedAt: Date.now() } : cached
+      ));
       return Promise.resolve();
     }
 
-    const existing = getInFlight();
+    const requestUid = authUserId.value ?? lastAuthUid.value;
+    const requestKey = `${requestUid ?? 'anonymous'}:${nextRange.from}:${nextRange.to}`;
+    const inFlightLoads = getInflightLoads();
+    const existing = inFlightLoads.get(requestKey);
     if (existing) {
-      const sameRange =
-        (!existing.range && !nextRange)
-        || (existing.range?.from === nextRange?.from && existing.range?.to === nextRange?.to);
-      if (sameRange && (!!existing.force || !opts.force)) {
-        return existing.promise;
-      }
-
-      await existing.promise;
-      return loadData(opts);
+      return existing.promise;
     }
 
     const silent = initialLoaded.value || !!opts.silent;
     if (!silent) loading.value = true;
-    error.value = null;
+    if (!opts.background) error.value = null;
+    const requestRevision = getRevisionSequence();
 
     const p = (async () => {
       try {
-        await loadMeta();
+        if (!opts.background) {
+          await loadMeta();
+        }
         const response = await retryWithBackoff(
-          () => requestFetch('/api/app-data', {
+          () => appApi.fetchApi('/api/app-data', {
             query: {
               from: nextRange?.from,
               to: nextRange?.to
@@ -414,35 +615,22 @@ export function useJournalData() {
           {
             maxRetries: 3,
             initialDelay: 300,
-            onRetry: (attempt, err) => {
-              const message = err instanceof Error ? err.message : String(err ?? '');
-              console.warn(`[useJournalData] Retry attempt ${attempt}/3 after error:`, message);
-            }
+            onRetry: opts.background
+              ? () => {}
+              : (attempt) => {
+                  console.warn('[useJournalData] request_retry', { attempt });
+                }
           }
         );
-        const incoming = response as AppData;
-        const from = nextRange?.from;
-        const to = nextRange?.to;
-        const existingDays = Array.isArray(data.value.days) ? data.value.days : [];
-        const keepOutsideRange =
-          from && to
-            ? existingDays.filter((d) => d.date < from || d.date > to)
-            : [];
-        const mergedDays = [...keepOutsideRange, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
-        // Soft cap to avoid unbounded growth if user scrolls years endlessly.
-        const MAX_CACHED_DAYS = 1800;
-        const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
-
-        data.value = {
-          version: incoming.version ?? data.value.version ?? 1,
-          habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
-          days: prunedDays
-        };
-        ensureKnownJournalTags(prunedDays);
-        initialLoaded.value = true;
-        lastFetchedAt.value = Date.now();
-        loadedRange.value = nextRange;
-        persist();
+        const activeUid = authUserId.value ?? lastAuthUid.value;
+        if (activeUid !== requestUid) return;
+        if (requestUid) dataOwnerUid.value = requestUid;
+        applyFetchedData(response as AppData, {
+          range: nextRange,
+          fetchedAt: Date.now(),
+          requestRevision,
+          clearError: !opts.background
+        });
       } catch (e) {
         const err = e as { response?: { status?: number }; statusCode?: number; message?: string } | null | undefined;
         const status = err?.response?.status ?? err?.statusCode;
@@ -453,27 +641,37 @@ export function useJournalData() {
           return;
         }
 
-        const message = err?.message ? String(err.message) : 'Failed to load data';
-        error.value = `${message} (after retries)`;
-        console.error('[useJournalData] Load failed after all retries:', e);
-        captureHandledError(e, {
-          feature: 'journal',
-          operation: 'load_data',
-          level: 'error',
-          statusCode: extractStatusCode(e)
-        })
+        if (opts.background) {
+          console.warn('[useJournalData] background_prefetch_failed');
+        } else {
+          error.value = 'Failed to load journal data. Please try again.';
+          console.error('[useJournalData] load_failed_after_retries');
+          captureHandledError(e, {
+            feature: 'journal',
+            operation: 'load_data',
+            level: 'error',
+            statusCode: extractStatusCode(e)
+          });
+        }
       } finally {
         if (!silent) loading.value = false;
-        setInFlight(null);
+        inFlightLoads.delete(requestKey);
       }
     })();
-    setInFlight({
+    inFlightLoads.set(requestKey, {
       promise: p,
+      uid: requestUid,
       range: nextRange,
       force: !!opts.force
     });
     await p;
   };
+
+  const prefetchRange = (range: DateRange) => loadData({
+    silent: true,
+    background: true,
+    range
+  });
 
   if (isClient) {
     const authListenerKey = '__trackerJournalAuthListenerAttached';
@@ -481,7 +679,7 @@ export function useJournalData() {
     if (!(nuxtApp as any)[authListenerKey]) {
       (nuxtApp as any)[authListenerKey] = true;
 
-      supabase.auth.onAuthStateChange(async (event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
         const evt = String(event || '').toUpperCase();
         const uid =
           (session as any)?.user?.id ??
@@ -501,22 +699,25 @@ export function useJournalData() {
         if (evt === 'SIGNED_IN') {
           const nextUid = typeof uid === 'string' && uid.length > 0 ? uid : null;
           const prevUid = lastAuthUid.value;
+          const ownerUid = dataOwnerUid.value;
           lastAuthUid.value = nextUid;
 
-          // Only treat SIGNED_IN as a cache boundary when the user actually changed.
-          if (prevUid && nextUid && prevUid !== nextUid) {
-            resetLocal(prevUid);
+          // Do not reveal a previous account's in-memory data while the new
+          // session is becoming available.
+          if (nextUid && ((prevUid && prevUid !== nextUid) || (ownerUid && ownerUid !== nextUid))) {
+            resetLocal(prevUid ?? ownerUid);
           }
 
-          if (nextUid) {
+          if (nextUid && !initialLoaded.value) {
             hydrateFromStorage(nextUid);
           }
-          try {
+          // Supabase runs auth callbacks while holding its session lock.
+          setTimeout(() => {
             // On sign-in, always ensure we have a fresh snapshot for this user.
-            await loadData({ silent: true, force: true });
-          } catch (err) {
-            console.warn('[useJournalData] Auth-triggered refresh failed', err);
-          }
+            void loadData({ silent: true, force: true }).catch(() => {
+              console.warn('[useJournalData] auth_refresh_failed');
+            });
+          }, 0);
         }
       });
     }
@@ -583,10 +784,11 @@ export function useJournalData() {
 
     const applyDay = (entry: DayEntry | null, targetDate: string) => {
       const localDays = data.value.days;
+      const revision = markDayChanged(targetDate);
       if (entry === null) {
         const nextDays = localDays.filter(day => day.date !== targetDate);
         data.value = { ...data.value, days: nextDays };
-        return;
+        return revision;
       }
 
       const idx = localDays.findIndex(day => day.date === entry.date);
@@ -597,61 +799,77 @@ export function useJournalData() {
         nextDays.splice(idx, 1, entry);
         data.value = { ...data.value, days: nextDays };
       }
+      return revision;
     };
 
     // Optimistically reflect the day update in-memory for immediate UI feedback
     // across Home and Journal. Do not persist this optimistic state to storage
     // until the server confirms.
+    beginDayWrite(dateKey);
+    const optimisticRevision = hasContent
+      ? applyDay(optimisticEntry, dateKey)
+      : applyDay(null, dateKey);
     if (hasContent) {
-      applyDay(optimisticEntry, dateKey);
       ensureKnownJournalTags([optimisticEntry]);
-    } else {
-      applyDay(null, dateKey);
     }
 
     try {
       const res = await retryWithBackoff(
-        () => $fetch.raw(`/api/day/${dateKey}`, {
+        () => appApi.fetchApiRaw(`/api/day/${dateKey}`, {
           method: 'PUT',
           body: patch,
         }),
         {
           maxRetries: 2,
           initialDelay: 200,
-          onRetry: (attempt, err) => {
-            const message = err instanceof Error ? err.message : String(err ?? '');
-            console.warn(`[useJournalData] Save retry ${attempt}/2 for ${dateKey}:`, message);
+          onRetry: (attempt) => {
+            console.warn('[useJournalData] save_retry', { attempt });
           }
         }
       );
 
-      if (res && res.status === 204) {
-        applyDay(null, dateKey);
-      } else {
-        const responsePayload = res as { data?: unknown; _data?: unknown } | null | undefined;
-        const saved = responsePayload?.data ?? responsePayload?._data ?? null;
-        if (saved && typeof saved === 'object') {
-          const savedEntry = saved as DayEntry;
-          const mergedSavedEntry: DayEntry = {
-            ...optimisticEntry,
-            ...savedEntry,
-            mediaCount: savedEntry.mediaCount ?? optimisticEntry.mediaCount ?? 0,
-            mediaThumbUrl: savedEntry.mediaThumbUrl ?? optimisticEntry.mediaThumbUrl ?? null,
-            mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null
-          };
-          applyDay(mergedSavedEntry, mergedSavedEntry.date);
-          ensureKnownJournalTags([mergedSavedEntry]);
-        } else if (hasContent) {
-          applyDay(optimisticEntry, dateKey);
-        } else {
+      if (!dayChangedAfter(dateKey, optimisticRevision)) {
+        if (res && res.status === 204) {
           applyDay(null, dateKey);
+        } else {
+          const responsePayload = res as { data?: unknown; _data?: unknown } | null | undefined;
+          const saved = responsePayload?.data ?? responsePayload?._data ?? null;
+          if (saved && typeof saved === 'object') {
+            const savedEntry = saved as DayEntry;
+            const mergedSavedEntry: DayEntry = {
+              ...optimisticEntry,
+              ...savedEntry,
+              mediaCount: savedEntry.mediaCount ?? optimisticEntry.mediaCount ?? 0,
+              mediaThumbUrl: savedEntry.mediaThumbUrl ?? optimisticEntry.mediaThumbUrl ?? null,
+              mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null,
+              mediaThumbWidth: savedEntry.mediaThumbWidth ?? optimisticEntry.mediaThumbWidth ?? null,
+              mediaThumbHeight: savedEntry.mediaThumbHeight ?? optimisticEntry.mediaThumbHeight ?? null
+            };
+            applyDay(mergedSavedEntry, mergedSavedEntry.date);
+            ensureKnownJournalTags([mergedSavedEntry]);
+          } else if (hasContent) {
+            applyDay(optimisticEntry, dateKey);
+          } else {
+            applyDay(null, dateKey);
+          }
         }
+        markDayFetched(dateKey);
+        persist();
       }
-      persist();
     } catch (e) {
-      data.value = snapshot;
+      if (!dayChangedAfter(dateKey, optimisticRevision)) {
+        const snapshotDay = snapshot.days.find((day) => day.date === dateKey);
+        const currentWithoutTarget = data.value.days.filter((day) => day.date !== dateKey);
+        data.value = {
+          ...data.value,
+          days: snapshotDay
+            ? [...currentWithoutTarget, snapshotDay].sort((a, b) => a.date.localeCompare(b.date))
+            : currentWithoutTarget
+        };
+        markDayChanged(dateKey);
+      }
       error.value = 'Failed to save data';
-      console.error('[useJournalData] Save failed after retries:', e);
+      console.error('[useJournalData] save_failed_after_retries');
       captureHandledError(e, {
         feature: 'journal',
         operation: 'save_day',
@@ -660,17 +878,27 @@ export function useJournalData() {
         tags: { has_content: hasContent }
       })
       throw e;
+    } finally {
+      endDayWrite(dateKey);
     }
   };
 
   const dataReady = computed(() => initialLoaded.value);
 
-  // Internal escape hatch for rare cases where the caller needs to replace the
-  // cached app-data payload (e.g. client-side prefetch merge). Prefer `upsertDay`
-  // for normal writes.
+  // Internal escape hatch for rare client-side state reconciliations (such as
+  // media attachment updates). Prefer `upsertDay` for normal writes.
   const setData = (next: AppData) => {
+    const currentByDate = new Map(data.value.days.map((day) => [day.date, day] as const));
+    const nextByDate = new Map(next.days.map((day) => [day.date, day] as const));
+    const changedDates = new Set([...currentByDate.keys(), ...nextByDate.keys()]);
     data.value = next;
     ensureKnownJournalTags(next.days);
+    for (const date of changedDates) {
+      if (JSON.stringify(currentByDate.get(date)) === JSON.stringify(nextByDate.get(date))) continue;
+      markDayChanged(date);
+      markDayFetched(date);
+    }
+    persist();
   };
 
   const removeMetadataReferences = (payload: {
@@ -718,7 +946,14 @@ export function useJournalData() {
     });
 
     if (!changed) return;
+    const previousDays = data.value.days;
     data.value = { ...data.value, days: nextDays };
+    for (const day of nextDays) {
+      if (previousDays.find((current) => current.date === day.date) !== day) {
+        markDayChanged(day.date);
+        markDayFetched(day.date);
+      }
+    }
     persist();
   };
 
@@ -728,7 +963,9 @@ export function useJournalData() {
     loading: computed(() => loading.value),
     error: computed(() => error.value),
     dataReady,
+    hasRangeCoverage,
     loadData,
+    prefetchRange,
     loadMeta,
     applyFetchedData,
     getDay,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { journalSwatchColorValue } from '~~/app/utils/journalUi';
 
@@ -24,9 +25,9 @@ type MonthTagSummary = {
 };
 
 type MonthOverview = {
-  capturedDays: number;
-  journalDays: number;
-  memoryDays: number;
+  entries: number;
+  journaled: number;
+  captures: number;
   topTags: MonthTagSummary[];
   statusSeries: MonthStatusSeriesSummary[];
 };
@@ -48,17 +49,24 @@ const detailsOpen = ref(false);
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const metrics = computed(() => ([
-  { label: 'Entries', value: props.overview.capturedDays, icon: 'i-lucide-calendar-heart' },
-  { label: 'Journal Logs', value: props.overview.journalDays, icon: 'i-lucide-notebook-pen' },
-  { label: 'Memories', value: props.overview.memoryDays, icon: 'i-lucide-image' }
+  { label: 'Entries', value: props.overview.entries, icon: 'i-lucide-calendar-heart' },
+  { label: 'Journaled', value: props.overview.journaled, icon: appIcons.journalEntry },
+  { label: 'Captures', value: props.overview.captures, icon: appIcons.media }
 ]));
 
 const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((series) => series.total > 0));
 const canShowDetails = computed(() => !props.isEmpty && props.expanded);
 
-const statusCountStyle = (swatch: JournalSwatch) => ({
-  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 88%, var(--home-panel-elevated-bg))`,
-  color: 'white'
+const summaryStatusTextColor = (swatch: JournalSwatch) =>
+  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 68%, var(--ui-text))`;
+
+const summaryStatusLineColor = (swatch: JournalSwatch) =>
+  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-summary-status-accent-strength), var(--home-panel-elevated-bg))`;
+
+const segmentStyle = (count: number, total: number, swatch: JournalSwatch) => ({
+  flexGrow: Math.max(count, 0),
+  flexBasis: total > 0 ? `${(count / total) * 100}%` : '0%',
+  backgroundColor: summaryStatusLineColor(swatch)
 });
 
 const handleClick = () => {
@@ -114,7 +122,7 @@ watch(() => props.expanded, (expanded) => {
         class="group/title relative inline-flex w-full items-center justify-center gap-2 pt-3 pb-4 text-center"
       >
         <span
-          class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85"
+          class="truncate whitespace-nowrap font-display text-lg font-semibold uppercase tracking-eyebrow text-primary/85"
           :class="[
             props.isEmpty ? 'text-muted' : ''
           ]"
@@ -124,7 +132,7 @@ watch(() => props.expanded, (expanded) => {
         <button
           v-if="!props.disabled"
           type="button"
-          class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-transparent text-muted transition-colors duration-200 hover:bg-muted/20 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           :aria-expanded="expanded"
           :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
           @click.stop="handleClick"
@@ -146,13 +154,13 @@ watch(() => props.expanded, (expanded) => {
             class="absolute inset-x-0 top-0 z-20 flex flex-col"
           >
             <div class="relative flex items-center justify-center gap-2 rounded-t-md bg-[color:var(--state-neutral-surface)] py-3 text-center">
-              <span class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85">
+              <span class="truncate whitespace-nowrap font-display text-lg font-semibold uppercase tracking-eyebrow text-primary/85">
                 {{ label }}
               </span>
               <button
                 v-if="!props.disabled"
                 type="button"
-                class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-transparent text-muted transition-colors duration-200 hover:bg-muted/20 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 :aria-expanded="expanded"
                 :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
                 @click.stop="handleClick"
@@ -170,55 +178,67 @@ watch(() => props.expanded, (expanded) => {
                 <div
                   v-for="metric in metrics"
                   :key="metric.label"
-                  class="flex flex-col w-1/3 items-center justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] px-2.5 py-3 gap-1 text-center"
+                  class="flex flex-col w-1/3 items-center justify-center rounded-card bg-[color:var(--app-soft-primary-bg)] px-2.5 py-3 gap-1 text-center"
                 >
                   <div
-                    class="flex items-center justify-center gap-1 whitespace-nowrap text-[11px] font-semibold uppercase tracking-widest"
+                    class="flex items-center justify-center gap-1 whitespace-nowrap text-eyebrow uppercase"
                     style="color: color-mix(in srgb, var(--app-soft-primary-text) 78%, transparent)"
                   >
                     <span>{{ metric.label }}</span>
                   </div>
-                  <div class="mt-1 text-lg font-semibold tracking-tight text-[color:var(--app-soft-primary-text)]">{{ metric.value }}</div>
+                  <div class="mt-1 font-display text-lg font-semibold tracking-tight text-[color:var(--app-soft-primary-text)]">{{ metric.value }}</div>
                 </div>
               </div>
 
-              <div v-if="visibleStatusSeries.length > 0" class="mt-4 space-y-3 border-t border-[color:var(--home-panel-divider)] pt-6">
+              <div v-if="visibleStatusSeries.length > 0" class="mt-4 space-y-3 border-t border-[color:var(--home-panel-divider)] pt-4">
                 <div
                   v-for="series in visibleStatusSeries"
                   :key="series.id"
-                  class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3"
+                  class="min-w-0"
                 >
-                  <span class="inline-flex self-start px-1 uppercase text-[15px] tracking-wider font-medium text-muted">{{ series.label }}</span>
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <span
-                        v-for="option in series.options.filter((option) => option.count > 0)"
+                  <div class="flex min-w-0 items-baseline gap-2">
+                    <span class="shrink-0 text-xs font-semibold text-default">{{ series.label }}</span>
+                    <span class="min-w-0 truncate text-caption text-muted">
+                      <template
+                        v-for="(option, index) in series.options.filter((item) => item.count > 0)"
                         :key="option.id"
-                        class="inline-flex max-w-full flex-wrap items-center gap-1.5 text-[12px] font-medium uppercase tracking-wide text-muted"
                       >
-                        <span class="max-w-full text-default/90">{{ option.label }}</span>
-                        <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(option.swatch)">{{ option.count }}</span>
-                      </span>
-                    </div>
+                        <span v-if="index" aria-hidden="true" class="px-1.5">·</span>
+                        <span :style="{ color: summaryStatusTextColor(option.swatch) }">
+                          {{ option.label }} {{ option.count }}
+                        </span>
+                      </template>
+                    </span>
+                  </div>
+                  <div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-[color:var(--home-panel-elevated-bg)]">
+                    <span
+                      v-for="option in series.options.filter((item) => item.count > 0)"
+                      :key="option.id"
+                      class="min-w-[3px] first:rounded-l-full last:rounded-r-full"
+                      :style="segmentStyle(option.count, series.total, option.swatch)"
+                    />
                   </div>
                 </div>
               </div>
 
-              <div v-if="props.overview.topTags.length > 0" class="pt-6">
-                <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
-                  <span class="inline-flex self-start px-1 uppercase text-[15px] tracking-wider font-medium text-muted">Tags</span>
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <span
-                        v-for="tag in props.overview.topTags"
-                        :key="tag.id"
-                        class="inline-flex max-w-full flex-wrap items-center gap-1.5 text-[12px] font-medium uppercase tracking-wide text-muted"
-                      >
-                        <span class="max-w-full text-default/90">{{ tag.label }}</span>
-                        <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(tag.swatch)">{{ tag.count }}</span>
-                      </span>
-                    </div>
-                  </div>
+              <div
+                v-if="props.overview.topTags.length > 0"
+                class="mt-4 border-t border-[color:var(--home-panel-divider)] pt-4"
+              >
+                <p class="mb-2 text-eyebrow uppercase text-muted">Tags</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span
+                    v-for="tag in props.overview.topTags"
+                    :key="tag.id"
+                    class="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-[color:var(--home-panel-divider)] bg-[color:var(--home-panel-elevated-bg)] px-2.5 text-caption font-medium text-default"
+                  >
+                    <span
+                      class="size-1.5 shrink-0 rounded-full"
+                      :style="{ backgroundColor: summaryStatusLineColor(tag.swatch) }"
+                    />
+                    <span class="truncate">{{ tag.label }}</span>
+                    <span class="font-medium text-muted">{{ tag.count }}</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -226,13 +246,13 @@ watch(() => props.expanded, (expanded) => {
         </Transition>
     </div>
     <div v-else class="inline-flex min-w-0 items-center justify-center gap-2">
-      <span class="block truncate text-center text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85" :class="[props.isEmpty ? 'text-muted' : '']">
+      <span class="block truncate text-center font-display text-lg font-semibold uppercase tracking-eyebrow text-primary/85" :class="[props.isEmpty ? 'text-muted' : '']">
         {{ label }}
       </span>
       <button
         v-if="!props.disabled"
         type="button"
-        class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-transparent text-muted transition-colors duration-200 hover:bg-muted/20 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         :aria-expanded="expanded"
         :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
         @click.stop="handleClick"
