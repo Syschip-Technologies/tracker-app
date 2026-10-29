@@ -78,13 +78,26 @@ const HERO_DAYS = [
   { k: -7, j: 24, tone: 'rose' },
   { k: 8, j: 29, tone: 'amber' },
   { k: 33, j: 41, tone: 'blue' },
-  { k: -31, j: 44, tone: 'rose' }
+  { k: -31, j: 44, tone: 'rose' },
+  { k: -24, j: 12, tone: 'blue' },
+  { k: 25, j: 16, tone: 'amber' },
+  { k: -16, j: 27, tone: 'blue' },
+  { k: 20, j: 31, tone: 'rose' },
+  { k: -3, j: 6, tone: 'teal' },
+  { k: 4, j: 33, tone: 'teal' },
+  { k: -36, j: 22, tone: 'amber' },
+  { k: 38, j: 32, tone: 'blue' }
 ]
-const heroDays = HERO_DAYS.flatMap(({ k, j, run = 1, tone }) =>
+// Motion: each chapter run lights day by day, in turn; single days glow at staggered offsets.
+const heroDays = HERO_DAYS.flatMap(({ k, j, run = 1, tone }, index) =>
   Array.from({ length: run }, (_, step) => ({
     key: `${k + step}:${j}`,
-    toneClass: `tone-${tone}`,
-    style: { left: `calc(50% + ${(k + step) * 20}px)`, top: `${10 + j * 20}px` }
+    toneClass: [`tone-${tone}`, run > 1 ? 'day-run' : 'day-single'],
+    style: {
+      left: `calc(50% + ${(k + step) * 20}px)`,
+      top: `${10 + j * 20}px`,
+      animationDelay: `${(run > 1 ? index * 2.6 + step * 0.16 : index * 0.9).toFixed(2)}s`
+    }
   }))
 )
 
@@ -164,12 +177,13 @@ const faqs = [
 ]
 
 // Claims must match docs/legal-launch.md: privacy is server-side, so never imply end-to-end encryption.
+// Icons: Solar line duotone (DESIGN.md keeps Lucide for actions; these are marketing marks).
 const privacyPledges = [
-  { title: 'Only you can see it.', desc: 'Your journal, memories, habits and timeline are private to your account.' },
-  { title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads or used to train models.' },
-  { title: 'No public links.', desc: 'Photos and videos open through temporary links, never public ones.' },
-  { title: 'Yours to take.', desc: 'Export everything, or delete your account, whenever you choose.' },
-  { title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
+  { icon: 'i-solar-lock-keyhole-minimalistic-line-duotone', title: 'Only you can see it.', desc: 'Your journal, memories, habits and timeline are private to your account.' },
+  { icon: 'i-solar-forbidden-circle-line-duotone', title: 'No ads. No training.', desc: 'Your entries and photos are never sold, used for ads or used to train models.' },
+  { icon: 'i-solar-link-broken-line-duotone', title: 'No public links.', desc: 'Photos and videos open through temporary links, never public ones.' },
+  { icon: 'i-solar-export-line-duotone', title: 'Yours to take.', desc: 'Export everything, or delete your account, whenever you choose.' },
+  { icon: 'i-solar-hand-stars-line-duotone', title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
 ]
 
 const handleScroll = () => {
@@ -232,18 +246,18 @@ onBeforeUnmount(() => {
         <div class="hero-copy">
           <h1 class="hero-title reveal">Keep your days.<br><span class="accent">See your story.</span></h1>
           <p class="hero-sub reveal d1">
-            <span v-for="line in heroSubLines" :key="line">{{ line }} </span>
+            <span v-for="line in heroSubLines" :key="line">{{ `${line} ` }}</span>
           </p>
           <div class="hero-actions reveal d2">
             <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
             <p class="fine">{{ trialNote }}</p>
+            <!-- Native app routing on phones is pending until the store listings are live (T0044). -->
+            <p class="fine hero-platforms">On the web now · iPhone and Android apps coming soon</p>
           </div>
         </div>
         <figure class="hero-visual reveal d2">
           <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
         </figure>
-        <!-- Native app routing on phones is pending until the store listings are live (T0044). -->
-        <p class="fine hero-platforms">On the web now · iPhone and Android apps coming soon</p>
       </section>
 
       <section id="timeline" class="chapter-section tone-b">
@@ -355,7 +369,7 @@ onBeforeUnmount(() => {
           <p class="lede reveal d1">A record of your life deserves the care you would give a diary in a drawer.</p>
           <ul class="pledges reveal d2">
             <li v-for="item in privacyPledges" :key="item.title">
-              <i aria-hidden="true" />
+              <UIcon :name="item.icon" class="pledge-icon" aria-hidden="true" />
               <p class="pledge-title">{{ item.title }}</p>
               <p class="pledge-desc">{{ item.desc }}</p>
             </li>
@@ -498,7 +512,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 0 var(--lp-gutter);
+  padding: 0 calc(var(--lp-gutter) / 2);
   border-bottom: 1px solid transparent;
   transition: background 0.3s, border-color 0.3s;
 }
@@ -615,11 +629,30 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 12px color-mix(in srgb, var(--tone) 55%, transparent);
   opacity: 0.8;
   transform: translate(-50%, -50%);
+  animation: day-run 10s ease-in-out infinite both;
+}
+
+.days i.day-single {
+  animation-name: day-single;
+  animation-duration: 6s;
+}
+
+/* Hero backdrop motion runs regardless of reduced motion (owner, 2026-10-29); reveals still honour it.
+   Opacity and transform only, so it stays on the compositor. */
+@keyframes day-run {
+  0%, 100% { opacity: 0.04; transform: translate(-50%, -50%) scale(0.6); }
+  8% { opacity: 1; transform: translate(-50%, -50%) scale(1.5); }
+  18%, 58% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes day-single {
+  0%, 100% { opacity: 0.08; transform: translate(-50%, -50%) scale(0.6); }
+  45% { opacity: 1; transform: translate(-50%, -50%) scale(1.6); }
+  60% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.2); }
 }
 
 .hero-copy,
-.hero-visual,
-.hero-platforms {
+.hero-visual {
   position: relative;
   z-index: 1;
 }
@@ -679,7 +712,7 @@ onBeforeUnmount(() => {
 }
 
 .hero-platforms {
-  margin-top: 28px;
+  margin-top: -8px;
   font-size: 13px;
 }
 
@@ -992,7 +1025,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-/* Privacy: one large statement over a strip of five pledges, each marked with a lit day from the hero. */
+/* Privacy: one large statement over a strip of five pledges, each with its mark. */
 .pledges {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1016,22 +1049,21 @@ onBeforeUnmount(() => {
   padding-right: 0;
 }
 
-.pledges i {
+.pledge-icon {
   display: block;
-  width: 6px;
-  height: 6px;
-  margin-bottom: 22px;
-  border-radius: 50%;
-  background: var(--lp-accent-text);
-  box-shadow: 0 0 14px rgba(126, 166, 248, 0.55);
+  width: 30px;
+  height: 30px;
+  margin-bottom: 20px;
+  color: var(--lp-accent-text);
 }
 
 .pledge-title {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 500;
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 .pledge-desc {
@@ -1173,15 +1205,15 @@ onBeforeUnmount(() => {
   .pledges li,
   .pledges li:first-child {
     display: grid;
-    grid-template-columns: 6px minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: 30px minmax(0, 2fr) minmax(0, 3fr);
     gap: 22px;
     padding: 24px 0;
     border-bottom: 1px solid var(--lp-line);
     border-left: 0;
   }
 
-  .pledges i {
-    margin: 9px 0 0;
+  .pledge-icon {
+    margin: 0;
   }
 
   .pledge-desc {
@@ -1213,7 +1245,7 @@ onBeforeUnmount(() => {
 
   .pledges li,
   .pledges li:first-child {
-    grid-template-columns: 6px minmax(0, 1fr);
+    grid-template-columns: 30px minmax(0, 1fr);
     row-gap: 6px;
   }
 
