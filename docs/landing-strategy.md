@@ -40,7 +40,7 @@ The page follows one arc; each section has exactly one job and one visual idea. 
 ## Visual direction
 
 - Keep the dark cinematic identity: ink surfaces, one blue action colour, noise grain, the slow star canvas, the hub-and-spoke section, sparse dividers, generous spacing and readable line lengths. Avoid generic SaaS grids and stacks of cards.
-- Motion supports atmosphere and comprehension only (slow stars, subtle reveals, connector lines implying synthesis) and must respect reduced motion. Content must be readable before any client script runs.
+- Motion supports atmosphere and comprehension only (slow stars, subtle reveals, connector lines implying synthesis). Reveals respect reduced motion; the hero star drift deliberately runs regardless (owner, 2026-10-29). Content must be readable before any client script runs.
 - Brand placements follow T0043/T0044: `BrandLockup` on light surfaces, `Logo` plus `BrandWordmark` where the ink changes colour.
 
 ## Social proof

@@ -46,7 +46,6 @@ let connectorFrameId: number | null = null
 let starFrameId: number | null = null
 let lastStarFrameTime = 0
 let cleanupStarResize: (() => void) | null = null
-let reducedMotionQuery: MediaQueryList | null = null
 
 const heroPreview = {
   src: '/landing/hero-app-preview.png',
@@ -395,11 +394,7 @@ const startHeroStarAnimation = () => {
   stopHeroStarAnimation()
   if (!resizeHeroStarCanvas()) return
 
-  if (reducedMotionQuery?.matches) {
-    paintHeroStarCanvas(performance.now(), false)
-    return
-  }
-
+  // The slow star drift runs even with prefers-reduced-motion (owner, 2026-10-29); reveal transitions still honour it.
   starFrameId = requestAnimationFrame(stepHeroStars)
 }
 
@@ -408,12 +403,7 @@ onMounted(async () => {
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })
-  reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  reducedMotionQuery.addEventListener('change', startHeroStarAnimation)
-  cleanupStarResize = () => {
-    window.removeEventListener('resize', startHeroStarAnimation)
-    reducedMotionQuery?.removeEventListener('change', startHeroStarAnimation)
-  }
+  cleanupStarResize = () => window.removeEventListener('resize', startHeroStarAnimation)
   window.addEventListener('resize', startHeroStarAnimation, { passive: true })
 
   setupRevealObserver()
@@ -2236,10 +2226,6 @@ onBeforeUnmount(() => {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.001ms !important;
-  }
-
-  .stars {
-    transition: none;
   }
 }
 </style>
