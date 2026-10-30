@@ -2,11 +2,13 @@ import { z } from 'zod'
 import { requireUserId, disableCache } from '~~/server/utils/auth'
 import { listHabitEntriesBulk } from '~~/server/db/repositories/habits'
 import { dateKeySchema } from '~~/lib/domain/appData'
-import { PLAN_LIMITS } from '~~/lib/domain/billing'
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody'
 
+// A request-size bound, not a plan limit (Pro habits are unlimited); far beyond any real set of active habits.
+const MAX_HABITS_PER_REQUEST = 1_000
+
 const requestSchema = z.object({
-  habitIds: z.array(z.string().trim().min(1)).min(1).max(PLAN_LIMITS.pro.maxActiveHabits),
+  habitIds: z.array(z.string().trim().min(1)).min(1).max(MAX_HABITS_PER_REQUEST),
   from: dateKeySchema.optional(),
   to: dateKeySchema.optional()
 }).superRefine((value, context) => {

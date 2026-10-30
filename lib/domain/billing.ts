@@ -52,6 +52,11 @@ export const billingUnavailableErrorSchema = z.object({
 });
 export type BillingUnavailableErrorData = z.infer<typeof billingUnavailableErrorSchema>;
 
+/** Pro's counts are unlimited (owner, 2026-10-30). The enforcement path (server checks and D1 triggers, fed from
+ * billing_plan_limits) stays in place with a ceiling no real archive can reach; show it as "Unlimited". */
+export const UNLIMITED_COUNT = 1_000_000_000;
+export const isUnlimitedCount = (limit: number) => limit >= UNLIMITED_COUNT;
+
 export const PLAN_LIMITS = {
   free: {
     maxActiveHabits: 3,
@@ -59,8 +64,8 @@ export const PLAN_LIMITS = {
     maxStorageBytes: 250_000_000 // 250 MB
   },
   pro: {
-    maxActiveHabits: 200, // safety cap
-    maxStoryItems: 5_000, // safety cap
+    maxActiveHabits: UNLIMITED_COUNT,
+    maxStoryItems: UNLIMITED_COUNT,
     maxStorageBytes: 20_000_000_000 // 20 GB (decimal, including originals and previews)
   }
 } as const;
