@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Seeds the visitor's pricing currency during server render, so /pricing is right after client navigation too.
+useVisitorCurrency()
 // Use global color mode so theme toggles behave consistently
 const colorMode = useColorMode()
 const isDark = computed(() => colorMode.value === 'dark')
