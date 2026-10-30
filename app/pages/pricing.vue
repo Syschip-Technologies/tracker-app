@@ -162,14 +162,9 @@ const faqs = [
               <th scope="col" class="pro-col">Pro</th>
             </tr>
           </thead>
-          <tbody v-for="(section, index) in featureSections" :key="section.title" :class="section.toneClass">
-            <tr v-if="index > 0" class="features-gap" aria-hidden="true">
-              <td />
-              <td class="pro-col" />
-            </tr>
+          <tbody v-for="section in featureSections" :key="section.title" :class="section.toneClass">
             <tr class="features-section">
-              <th scope="colgroup">{{ section.title }}</th>
-              <td class="pro-col" />
+              <th scope="colgroup" colspan="2">{{ section.title }}</th>
             </tr>
             <tr v-for="row in section.rows" :key="row.label">
               <th scope="row">{{ row.label }}</th>
@@ -239,7 +234,7 @@ const faqs = [
 .cadence {
   display: inline-flex;
   margin-top: 54px;
-  padding: 5px;
+  padding: 4px;
   border: 1px solid var(--lp-line-2);
   border-radius: 999px;
   background: var(--lp-surface);
@@ -247,13 +242,9 @@ const faqs = [
 
 .cadence button {
   display: inline-flex;
-  min-width: 128px;
-  min-height: 68px;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 8px 22px;
+  gap: 8px;
+  padding: 9px 20px;
   border-radius: 999px;
   color: var(--lp-t2);
   font-family: var(--lp-display);
@@ -308,12 +299,14 @@ const faqs = [
   white-space: nowrap;
 }
 
-/* One row: the regular price struck diagonally on the left, the launch price on the right, both on one baseline
-   with the arrow centred in the space between; the note sits below in its own line. */
+
+/* One row stretched across the card: the regular price struck diagonally at the left end, the launch price at the
+   right end, the arrow in the middle of the space between, all on one baseline; the note sits below, right-aligned. */
 .plan-price {
-  display: grid;
-  grid-template-columns: auto minmax(28px, 1fr) auto;
+  display: flex;
   align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
   margin-top: 22px;
   font-family: var(--lp-display);
   font-size: clamp(28px, 7.5vw, 40px);
@@ -346,7 +339,6 @@ const faqs = [
   width: 20px;
   height: 20px;
   align-self: center;
-  justify-self: center;
   color: var(--lp-t3);
 }
 
@@ -462,35 +454,27 @@ const faqs = [
   border-radius: 0 0 20px 20px;
 }
 
-.features tbody:last-child tr:last-child > * {
-  border-bottom: 0;
-}
-
-/* Section bands: the theme's tone tints the whole row (Pro cell included) and colours its title; a plain gap
-   row above each band keeps the Pro column whole while separating the themes. */
-.features .features-section > * {
-  padding-top: 14px;
-  padding-bottom: 14px;
-  border-bottom: 0;
-  background: color-mix(in srgb, var(--tone) 13%, var(--lp-bg-2));
-}
-
+/* Section rows: a centred uppercase title across the whole table, ruled above and below in the theme's tone and
+   left untinted, so each theme reads as its own band; a section's last row has no rule of its own. */
 .features .features-section th {
-  border-radius: 12px 0 0 12px;
-  color: color-mix(in srgb, var(--tone) 75%, white);
+  padding-top: 14px;
+  padding-bottom: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  color: color-mix(in srgb, var(--tone) 80%, white);
   font-family: var(--lp-display);
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.18em;
+  text-align: center;
+  text-transform: uppercase;
 }
 
-.features .features-section .pro-col {
-  border-radius: 0 12px 12px 0;
+.features tbody + tbody .features-section th {
+  padding-top: 18px;
 }
 
-.features .features-gap > * {
-  height: 28px;
-  padding: 0;
+.features tbody tr:last-child > * {
   border-bottom: 0;
 }
 
@@ -583,7 +567,6 @@ const faqs = [
 
 @media (max-width: 420px) {
   .plan-price {
-    grid-template-columns: auto minmax(36px, 1fr) auto;
     font-size: 26px;
   }
 
@@ -612,7 +595,7 @@ const faqs = [
   }
 
   .features .features-section th {
-    font-size: 16px;
+    letter-spacing: 0.12em;
   }
 
   /* Stacked, the trial line runs down the left like the story spine. */
