@@ -68,7 +68,7 @@ const sections = Object.values(s)
     </LegalSection>
 
     <LegalSection v-bind="s.changes">
-      <p>We keep improving All My Days, and we may change, add or remove features at any time. Where a change materially affects what you pay for, we try to tell you in advance.</p>
+      <p>We keep improving All My Days, and we may change, add or remove features at any time. Where a change materially affects what you pay for, we try to tell you in advance. Where the law where you live gives you more protection (for example as a consumer in the European Union or the United Kingdom), we make such changes only for a valid reason, tell you in advance, and let you end your subscription with any refund that law provides.</p>
       <p>We may also stop offering All My Days, in whole or in part, at any time, and we reserve the right to do so. If we close the service, we give you reasonable notice and time to export your content.</p>
       <p>We may update these terms. For a material change we let you know, for example by email or in the app, before it takes effect. If you do not agree, you can cancel Pro so it does not renew, and you can keep exporting your content.</p>
       <p>This version of the terms took effect on {{ LEGAL_EFFECTIVE.terms }}.</p>
