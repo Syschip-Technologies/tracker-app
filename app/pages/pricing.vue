@@ -46,41 +46,50 @@ const highlights = [
   `${proMedia} for photos and video`,
   'Web, iPhone and Android, in sync'
 ]
-// Everything in Pro, as a feature table: what people weigh when choosing where to keep their life (the story
-// itself, daily capture, and whether it is safe, private and theirs to take). Basics are left out on purpose.
+// Everything in Pro, as a feature table: rows are what people weigh when choosing where to keep their life,
+// strongest first; basics are left out on purpose. `value` replaces the check where a quantity matters.
 // Claims stay true to the app: no automatic timelines; "unlimited" is fair use (Terms #plans), media is fixed.
-const featureGroups = [
+const featureSections = [
   {
-    icon: 'i-solar-history-line-duotone',
     title: 'Your life story',
-    items: [
-      'A visual timeline of your life\'s chapters',
-      'Start from a few spoken or typed memories',
-      'Photos and video on every memory',
-      'Memories resurface on their anniversaries',
-      'Shareable cards for a single memory'
+    toneClass: 'tone-blue',
+    rows: [
+      { label: 'A visual timeline of your life\'s chapters' },
+      { label: 'Start from a few spoken or typed memories' },
+      { label: 'Memories resurface on their anniversaries' },
+      { label: 'Photos and video on every memory' },
+      { label: 'Shareable cards for a single memory' }
     ]
   },
   {
-    icon: 'i-solar-notebook-line-duotone',
+    title: 'Private and yours',
+    toneClass: 'tone-teal',
+    rows: [
+      { label: 'No ads, never sold, not used to train AI' },
+      { label: 'Export everything, originals included' },
+      { label: 'Encrypted backups' },
+      { label: 'Email support from the team that builds it' }
+    ]
+  },
+  {
+    title: 'Everywhere, without limits',
+    toneClass: 'tone-amber',
+    rows: [
+      { label: 'Apps that stay in sync', value: 'Web · iPhone · Android' },
+      { label: 'Memories, journal entries and habits', value: 'Unlimited' },
+      { label: 'Photo and video storage', value: proMedia }
+    ]
+  },
+  {
     title: 'Your days',
-    items: [
-      'A daily journal with photos',
-      'Mood and energy, seen over time',
-      'Save the days that matter to your story',
-      'Habits with streaks and history',
-      'Reminders on your phone'
-    ]
-  },
-  {
-    icon: 'i-solar-shield-keyhole-line-duotone',
-    title: 'Safe, private and yours',
-    items: [
-      'Search across your whole archive',
-      'Export everything, originals included',
-      'Encrypted backups',
-      'No ads, never sold, not used to train AI',
-      'Email support from the team that builds it'
+    toneClass: 'tone-rose',
+    rows: [
+      { label: 'A daily journal with photos' },
+      { label: 'Save the days that matter to your story' },
+      { label: 'Mood and energy, seen over time' },
+      { label: 'Habits with streaks and history' },
+      { label: 'Reminders on your phone' },
+      { label: 'Search across your whole archive' }
     ]
   }
 ]
@@ -137,16 +146,28 @@ const faqs = [
       <div class="wrap">
         <p class="chapter"><span>Pro</span>Everything included</p>
         <h2 class="title">Everything you need <span class="accent">to keep a life.</span></h2>
-        <div class="catalogue">
-          <section v-for="group in featureGroups" :key="group.title" class="catalogue-group">
-            <h3><UIcon :name="group.icon" class="catalogue-icon" aria-hidden="true" />{{ group.title }}</h3>
-            <ul>
-              <li v-for="item in group.items" :key="item">
-                <UIcon name="i-solar-check-circle-line-duotone" class="catalogue-check" aria-hidden="true" />{{ item }}
-              </li>
-            </ul>
-          </section>
-        </div>
+        <table class="features">
+          <caption class="sr-only">Everything included in Pro</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span class="sr-only">Feature</span></th>
+              <th scope="col" class="pro-col">Pro</th>
+            </tr>
+          </thead>
+          <tbody v-for="section in featureSections" :key="section.title" :class="section.toneClass">
+            <tr class="features-section">
+              <th scope="colgroup"><i aria-hidden="true" />{{ section.title }}</th>
+              <td class="pro-col" />
+            </tr>
+            <tr v-for="row in section.rows" :key="row.label">
+              <th scope="row">{{ row.label }}</th>
+              <td class="pro-col">
+                <span v-if="row.value" class="features-value">{{ row.value }}</span>
+                <UIcon v-else name="i-solar-check-circle-bold" class="features-check" aria-label="Included" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
@@ -331,57 +352,98 @@ const faqs = [
   color: var(--lp-accent-text);
 }
 
-/* Everything in Pro: a feature table without plan columns. Three themed columns of short, ruled rows, each
-   with the same check, so the whole offer reads in one glance. */
-.catalogue {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px clamp(28px, 4vw, 48px);
-  margin-top: clamp(48px, 7vw, 80px);
+/* Everything in Pro: a feature table. One full-height Pro column, tinted like the plan card; each theme opens
+   with a divider row in its own story tone, so the eye can jump between sections and run down the checks. */
+.features {
+  width: 100%;
+  max-width: 880px;
+  margin: clamp(48px, 7vw, 80px) auto 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
 }
 
-.catalogue-group h3 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--lp-line-2);
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 19px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
-.catalogue-icon {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  color: var(--lp-accent-text);
-}
-
-.catalogue-group ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.catalogue-group li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 0;
+.features th,
+.features td {
+  padding: 15px 20px;
   border-bottom: 1px solid var(--lp-line);
+  vertical-align: middle;
+}
+
+.features tbody th {
   color: var(--lp-t1);
   font-size: 16px;
+  font-weight: 400;
   line-height: 1.4;
 }
 
-.catalogue-check {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+.features .pro-col {
+  width: 200px;
+  background: rgba(59, 130, 246, 0.07);
+  text-align: center;
+}
+
+.features thead th {
+  padding-top: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--lp-line-2);
+}
+
+.features thead .pro-col {
+  border-radius: 20px 20px 0 0;
   color: var(--lp-accent-text);
+  font-family: var(--lp-display);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.features tbody:last-child tr:last-child .pro-col {
+  border-radius: 0 0 20px 20px;
+}
+
+.features tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+
+.features .features-section th {
+  padding-top: 32px;
+  color: var(--tone);
+  font-family: var(--lp-display);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.features-section th i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: var(--tone);
+  vertical-align: 1px;
+}
+
+.features-section > * {
+  border-bottom-color: color-mix(in srgb, var(--tone) 35%, transparent);
+}
+
+.features-check {
+  width: 22px;
+  height: 22px;
+  color: var(--lp-accent-text);
+  vertical-align: middle;
+}
+
+.features-value {
+  display: inline-block;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 15px;
+  font-weight: 500;
 }
 
 /* The trial as a short timeline: three days on one line, like a phase on the spine. */
@@ -438,15 +500,27 @@ const faqs = [
   font-size: 16px;
 }
 
-@media (max-width: 1000px) {
-  .catalogue {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 720px) {
-  .catalogue {
-    grid-template-columns: minmax(0, 1fr);
+  .features th,
+  .features td {
+    padding: 13px 12px;
+  }
+
+  .features tbody th {
+    font-size: 15px;
+  }
+
+  .features .pro-col {
+    width: 112px;
+  }
+
+  .features-value {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .features .features-section th {
+    letter-spacing: 0.12em;
   }
 
   /* Stacked, the trial line runs down the left like the story spine. */
