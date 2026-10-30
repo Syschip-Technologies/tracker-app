@@ -22,7 +22,7 @@ const sections = Object.values(s)
 </script>
 
 <template>
-  <LegalDocument title="Terms of" accent="Service." :effective="LEGAL_EFFECTIVE.terms" :sections="sections">
+  <LegalDocument title="Terms of" accent="Service." kicker="Your agreement" :sections="sections">
     <template #lede>
       The agreement for using All My Days on the web, Android and iOS.
     </template>
@@ -71,6 +71,7 @@ const sections = Object.values(s)
     <LegalSection v-bind="s.changes">
       <p>We keep improving All My Days. We change or remove features only for good reasons, such as security, legal requirements, provider changes or keeping the service working well. If a change materially reduces what you pay for during a paid period, we tell you in advance; you can then cancel and get a refund of the unused part of that period. If we close the service, we give you reasonable notice and time to export your content.</p>
       <p>We may update these terms for similar reasons. For a material change we tell you by email or in the app before it takes effect. If you do not agree, you can cancel Pro before the change applies and receive a refund of the unused part of your paid period, and you can keep exporting your content.</p>
+      <p>This version of the terms took effect on {{ LEGAL_EFFECTIVE.terms }}.</p>
     </LegalSection>
 
     <LegalSection v-bind="s.ending">

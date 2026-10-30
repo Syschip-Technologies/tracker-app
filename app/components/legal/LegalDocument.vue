@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// A public legal document in the site's language: two-tone title, effective date, an "On this page" list
+// A public legal document in the site's language: two-tone title, an "On this page" list
 // (sticky beside the text on wide screens, collapsible above it when narrow) and readable long-form type.
 defineProps<{
   title: string
   accent: string
-  effective: string
+  kicker: string
   sections: readonly { id: string, title: string }[]
 }>()
 </script>
@@ -13,7 +13,7 @@ defineProps<{
   <article class="legal">
     <header class="legal-head tone-a">
       <div class="wrap">
-        <p class="chapter legal-chapter"><span>Legal</span>Effective {{ effective }}</p>
+        <p class="chapter legal-chapter"><span>Legal</span>{{ kicker }}</p>
         <h1 class="title title-left">{{ title }} <span class="accent">{{ accent }}</span></h1>
         <div class="lede lede-left legal-lede">
           <slot name="lede" />

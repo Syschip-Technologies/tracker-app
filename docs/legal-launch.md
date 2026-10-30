@@ -17,16 +17,16 @@ Reviewed: 2026-10-07. Repository findings below do not verify live vendor settin
 
 Accepted 2026-10-16 (T0040 D1).
 
-Keep two public pages and this internal inventory (owner, 2026-10-30: privacy choices and service providers became sections of the Privacy Policy; their old paths redirect there). No legal SaaS subscription, separate per-platform policies, or general consent-management platform is needed for the current design.
+Keep two public pages and this internal inventory (owner, 2026-10-30: privacy choices and service providers became sections of the Privacy Policy; their old pages were removed before any store listing used them). No legal SaaS subscription, separate per-platform policies, or general consent-management platform is needed for the current design.
 
 | Page | Purpose |
 | --- | --- |
-| `/privacy` | One global Privacy Policy covering web, Android and iOS, with regional rights sections where needed. Explain data/purposes, recipients, processing grounds, international transfers, retention, security limits, rights and contacts. Its **Your choices** section (`#your-choices`, with `#export`, `#delete-account`, `#notifications`, `#other-requests`) gives public, actionable paths for export, deletion and other requests, usable without installing the app, with a monitored email fallback for users who cannot sign in. Its **Service providers** section (`#service-providers`) lists each actual vendor, purpose, data categories, processing location and privacy link; payment and store providers may act as independent controllers, so do not label every recipient a subprocessor. `/privacy/choices` and `/subprocessors` redirect here (301, keeping any `#anchor`). |
+| `/privacy` | One global Privacy Policy covering web, Android and iOS, with regional rights sections where needed. Explain data/purposes, recipients, processing grounds, international transfers, retention, security limits, rights and contacts. Its **Your choices** section (`#your-choices`, with `#export`, `#delete-account`, `#notifications`, `#other-requests`) gives public, actionable paths for export, deletion and other requests, usable without installing the app, with a monitored email fallback for users who cannot sign in. Its **Service providers** section (`#service-providers`) lists each actual vendor, purpose, data categories, processing location and privacy link; payment and store providers may act as independent controllers, so do not label every recipient a subprocessor. `/delete-account` redirects to `#delete-account` (302). |
 | `/terms` | One consumer agreement: eligibility, service, content ownership, subscriptions/refunds, acceptable use, termination, liability and mandatory consumer protections. Include cancellation/refund rules here unless the payment provider specifically requires a separate URL. |
 
 Use version-controlled content and the existing Nuxt page/layout system. Do not add a CMS or Markdown rendering dependency solely for these pages. Keep one authoritative body per document, an effective date/version, and change history in Git. Archive material old versions as needed for accepted contractual terms. Do not maintain competing Markdown and Vue copies of the same published text.
 
-Link policies from the public footer, signup and both settings layouts. Public policy/request URLs must load without login, an installed app, geofencing or a PDF reader. Preserve existing `/privacy#analytics` and other linked anchors. Keep the old `/privacy/choices` and `/subprocessors` redirects: store listings and earlier links point at them.
+Link policies from the public footer, signup and both settings layouts. Public policy/request URLs must load without login, an installed app, geofencing or a PDF reader. Preserve existing `/privacy#analytics` and other linked anchors. Keep `/delete-account` working: it is Play's account-deletion URL.
 
 ## Preliminary engineering inventory
 
@@ -72,7 +72,7 @@ Enter these in the consoles; they match `ios/App/App/PrivacyInfo.xcprivacy` and 
 | Crash and error data | Diagnostics: crash data | App info and performance: crash logs, diagnostics | App functionality | No |
 | Product events | Usage Data: product interaction | App activity: app interactions | Analytics | Yes (consent) |
 
-Play: data is not "shared" (all recipients are service providers acting for us); users can request deletion in the app and at `https://allmydays.co/privacy#delete-account` (Play's deletion URL; the older `/privacy/choices#delete-account` redirects there). Apple: Sign in with Apple and account deletion are in the app; privacy policy URL `https://allmydays.co/privacy`.
+Play: data is not "shared" (all recipients are service providers acting for us); users can request deletion in the app and at `https://allmydays.co/delete-account` (Play's deletion URL; it redirects to `/privacy#delete-account`). Apple: Sign in with Apple and account deletion are in the app; privacy policy URL `https://allmydays.co/privacy`.
 
 ## Drafting rules
 
