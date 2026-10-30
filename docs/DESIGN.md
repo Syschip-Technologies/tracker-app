@@ -79,6 +79,8 @@ Mobile (`app/components/mobile/...`; preview any route with `?mobileShell=1`):
 - States: `MobileEmptyState.vue`, `MobileErrorState.vue`, `MobileConfirmDialog.vue`
 - Settings: `settings/MobileSettingsControlRow.vue`, `MobileSettingsField.vue`; toasts centered in the mobile shell
 
+Public site (dark only, `.marketing` tokens in `main.css`): shell `layouts/landing.vue`; legal `legal/LegalDocument.vue`, `LegalSection.vue`; landing composition stays scoped in `pages/index.vue`, pricing in `pages/pricing.vue`.
+
 Shared: auth `auth/AuthShell.vue`; dates `ui/DatePopoverPicker.vue`, `DateCalendarPanel.vue`; media `media/MediaUploadProgress.vue`, `mobile/MobileMediaGridHeader.vue`; examples `example/ExampleGuide.vue`, `mobile/MobileExampleGuide.vue`; account data `account/AccountDataModal.vue`; plan limits `useBillingPaywall.ts`; consent `analytics/AnalyticsConsentPrompt.vue`; exports `useStoryCardExport.ts` (credit `ui/AppExportBrand.vue`); brand: masters and every generated asset `design/brand/` (`pnpm brand:assets`; never hand-edit outputs), mark `app/Logo.vue` (full colour, never on brand blue: use a white tile), lockup `app/BrandLockup.vue` (light surfaces), recolourable wordmark `app/BrandWordmark.vue`, Today glyph `AppHomeMark.vue`, email header in `server/utils/email/templates.ts`; habit motion `app/types/habitMotion.ts`; habit statuses `lib/domain/homeHabits.ts`.
 
 ## Changing the standard
