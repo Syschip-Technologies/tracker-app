@@ -11,5 +11,5 @@ Breaking one? Change that page in the same commit and bump `LEGAL_EFFECTIVE`.
 - Requests answered within a month; complaints acknowledged within 48 hours.
 - Pro: unlimited items, fixed 20 GB, one subscription on all devices.
 - 14-day first-purchase refund, then final unless law requires.
-- Struck-through prices must be real.
+- Struck-through prices are the real post-launch prices.
 - Closing the service needs notice and time to export.
