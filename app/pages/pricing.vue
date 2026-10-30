@@ -123,7 +123,8 @@ const faqs = [
         <div class="cadence" role="group" aria-label="Billing period">
           <button type="button" :aria-pressed="cadence === 'monthly'" @click="cadence = 'monthly'">Monthly</button>
           <button type="button" :aria-pressed="cadence === 'annual'" @click="cadence = 'annual'">
-            Yearly <span class="cadence-save">Save {{ annualSaving }}%</span>
+            <span>Yearly</span>
+            <span class="cadence-save">Save {{ annualSaving }}%</span>
           </button>
         </div>
 
@@ -135,11 +136,9 @@ const faqs = [
           <div class="plan-price">
             <s class="plan-was" :aria-label="`Was ${price.was}`">{{ price.was }}</s>
             <UIcon name="i-solar-arrow-right-linear" class="plan-arrow" aria-hidden="true" />
-            <div class="plan-now">
-              <p class="plan-amount">{{ price.amount }} <span>{{ price.per }}</span></p>
-              <p class="plan-note">{{ price.note }}</p>
-            </div>
+            <p class="plan-amount">{{ price.amount }} <span>{{ price.per }}</span></p>
           </div>
+          <p class="plan-note">{{ price.note }}</p>
           <NuxtLink to="/login?tab=signup" class="btn-solid plan-cta">Start your free trial</NuxtLink>
           <p class="fine">{{ trialNote }}</p>
           <ul class="plan-highlights">
@@ -240,7 +239,7 @@ const faqs = [
 .cadence {
   display: inline-flex;
   margin-top: 54px;
-  padding: 4px;
+  padding: 5px;
   border: 1px solid var(--lp-line-2);
   border-radius: 999px;
   background: var(--lp-surface);
@@ -248,9 +247,13 @@ const faqs = [
 
 .cadence button {
   display: inline-flex;
+  min-width: 128px;
+  min-height: 68px;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 9px 20px;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 22px;
   border-radius: 999px;
   color: var(--lp-t2);
   font-family: var(--lp-display);
@@ -305,62 +308,68 @@ const faqs = [
   white-space: nowrap;
 }
 
-/* Regular price on the left, struck diagonally; a quiet arrow; the launch price and its note on the right. */
+/* One row: the regular price struck diagonally on the left, the launch price on the right, both on one baseline
+   with the arrow centred in the space between; the note sits below in its own line. */
 .plan-price {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
+  grid-template-columns: auto minmax(28px, 1fr) auto;
+  align-items: baseline;
   margin-top: 22px;
   font-family: var(--lp-display);
-  font-size: clamp(30px, 8vw, 40px);
+  font-size: clamp(28px, 7.5vw, 40px);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.035em;
   line-height: 1.05;
 }
 
 .plan-was {
-  padding: 0 2px;
-  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--lp-t2) calc(50% - 1px), var(--lp-t2) calc(50% + 1px), transparent calc(50% + 1px));
+  position: relative;
   color: var(--lp-t3);
   font-weight: 400;
   text-decoration: none;
 }
 
+/* A solid diagonal strike in the text's own colour. */
+.plan-was::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(-12deg);
+}
+
 .plan-arrow {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  align-self: center;
+  justify-self: center;
   color: var(--lp-t3);
 }
 
-.plan-now {
-  text-align: right;
-}
-
 .plan-amount {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 0 6px;
   color: var(--lp-t1);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .plan-amount span {
+  margin-left: 4px;
   color: var(--lp-t2);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 400;
   letter-spacing: 0;
 }
 
 .plan-note {
-  margin-top: 8px;
+  margin-top: 10px;
   color: var(--lp-t2);
-  font-family: var(--lp-text);
   font-size: 14px;
-  letter-spacing: 0;
   line-height: 1.4;
+  text-align: right;
 }
 
 .plan-cta {
@@ -570,6 +579,17 @@ const faqs = [
   margin-top: 8px;
   color: var(--lp-t2);
   font-size: 16px;
+}
+
+@media (max-width: 420px) {
+  .plan-price {
+    grid-template-columns: auto minmax(36px, 1fr) auto;
+    font-size: 26px;
+  }
+
+  .plan-amount span {
+    font-size: 14px;
+  }
 }
 
 @media (max-width: 720px) {
