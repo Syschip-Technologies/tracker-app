@@ -42,55 +42,45 @@ const annualSaving = computed(() => saving(WEB_PRICES[currency.value].annual, WE
 
 const proMedia = `${Math.round(PLAN_LIMITS.pro.maxStorageBytes / 1e9)} GB`
 const highlights = [
-  'Every feature, nothing held back',
-  'Web, iPhone and Android, always in sync',
-  `Practically unlimited, with ${proMedia} for photos and video`
+  'Unlimited memories, entries and habits',
+  `${proMedia} for photos and video`,
+  'Web, iPhone and Android, in sync'
 ]
-// Everything in Pro, in the landing page's order of value. Claims stay true to the app: never "automatic"
-// timelines; item counts are safety caps raised on request, so "practically unlimited" is accurate.
+// Everything in Pro, as a feature table: what people weigh when choosing where to keep their life (the story
+// itself, daily capture, and whether it is safe, private and theirs to take). Basics are left out on purpose.
+// Claims stay true to the app: no automatic timelines; "unlimited" is fair use (Terms #plans), media is fixed.
 const featureGroups = [
   {
-    numeral: 'I',
-    title: 'Your story',
+    icon: 'i-solar-history-line-duotone',
+    title: 'Your life story',
     items: [
-      { icon: 'i-solar-history-line-duotone', title: 'A timeline of your life', desc: 'Phases and memories across the years, in one view' },
-      { icon: 'i-solar-microphone-3-line-duotone', title: 'Start in minutes', desc: 'Speak or type a few memories, then review your first chapters' },
-      { icon: 'i-solar-gallery-wide-line-duotone', title: 'Photos and video', desc: 'On every memory and phase, in full quality' },
-      { icon: 'i-solar-palette-line-duotone', title: 'Colour-coded chapters', desc: 'Categories for home, work, travel and people' },
-      { icon: 'i-solar-bookmark-line-duotone', title: 'Save a day to your story', desc: 'Keep the days worth remembering on your timeline' },
-      { icon: 'i-solar-share-line-duotone', title: 'Share a moment', desc: 'Turn a memory into a card to send' }
+      'A visual timeline of your life\'s chapters',
+      'Start from a few spoken or typed memories',
+      'Photos and video on every memory',
+      'Memories resurface on their anniversaries',
+      'Shareable cards for a single memory'
     ]
   },
   {
-    numeral: 'II',
-    title: 'Keep today',
+    icon: 'i-solar-notebook-line-duotone',
+    title: 'Your days',
     items: [
-      { icon: 'i-solar-notebook-line-duotone', title: 'Daily journal', desc: 'A line or a page, with photos' },
-      { icon: 'i-solar-smile-circle-line-duotone', title: 'Mood and energy', desc: 'See how your weeks really felt' },
-      { icon: 'i-solar-tag-line-duotone', title: 'Tags and statuses', desc: 'Organise your days your own way' },
-      { icon: 'i-solar-fire-line-duotone', title: 'Habits and streaks', desc: 'History charts and milestones' },
-      { icon: 'i-solar-bell-line-duotone', title: 'Reminders', desc: 'For habits and journaling, when you want them' }
+      'A daily journal with photos',
+      'Mood and energy, seen over time',
+      'Save the days that matter to your story',
+      'Habits with streaks and history',
+      'Reminders on your phone'
     ]
   },
   {
-    numeral: 'III',
-    title: 'Rediscover',
+    icon: 'i-solar-shield-keyhole-line-duotone',
+    title: 'Safe, private and yours',
     items: [
-      { icon: 'i-solar-calendar-line-duotone', title: 'On this day', desc: 'Memories from a year ago return on ordinary days' },
-      { icon: 'i-solar-magnifer-line-duotone', title: 'Search everything', desc: 'Every entry, memory and phase, in seconds' },
-      { icon: 'i-solar-medal-ribbon-line-duotone', title: 'Milestones', desc: 'Streaks and achievements, celebrated' }
-    ]
-  },
-  {
-    numeral: 'IV',
-    title: 'Everywhere, and yours',
-    items: [
-      { icon: 'i-solar-devices-line-duotone', title: 'Every device, in sync', desc: 'Web, iPhone and Android, one archive' },
-      { icon: 'i-solar-infinity-line-duotone', title: 'Practically unlimited', desc: 'Memories, entries and habits, without counting' },
-      { icon: 'i-solar-cloud-storage-line-duotone', title: `${proMedia} of media`, desc: 'For photos and video, more whenever you need it' },
-      { icon: 'i-solar-lock-keyhole-minimalistic-line-duotone', title: 'Private by default', desc: 'No ads, nothing sold, never used to train AI' },
-      { icon: 'i-solar-export-line-duotone', title: 'Export everything', desc: 'Your whole archive, originals included' },
-      { icon: 'i-solar-trash-bin-minimalistic-line-duotone', title: 'Leave any time', desc: 'Delete your account from the app' }
+      'Search across your whole archive',
+      'Export everything, originals included',
+      'Encrypted backups',
+      'No ads, never sold, not used to train AI',
+      'Email support from the team that builds it'
     ]
   }
 ]
@@ -109,7 +99,7 @@ const faqs = [
   { q: 'Can I cancel anytime?', a: 'Yes. Stop renewal in Settings → Plan. Pro stays active until the end of the period you paid for.' },
   { q: 'Which payment methods are supported?', a: 'On the web: cards, and UPI in India (prices in INR include GST). In the iOS and Android apps, subscriptions go through the App Store or Google Play.' },
   { q: 'Is Pro shared across devices?', a: 'Yes. One Pro subscription unlocks your account on the web, iPhone and Android, and your archive stays in sync across them.' },
-  { q: 'Are there any limits?', a: `Practically none. Memories, entries and habits have generous safety caps you are unlikely to reach, and media starts at ${proMedia}. If you need more, ask and we raise it.` }
+  { q: 'Are there any limits?', a: `Memories, entries and habits are unlimited for normal personal use. Photos and video share ${proMedia} of storage.` }
 ]
 </script>
 
@@ -149,12 +139,10 @@ const faqs = [
         <h2 class="title">Everything you need <span class="accent">to keep a life.</span></h2>
         <div class="catalogue">
           <section v-for="group in featureGroups" :key="group.title" class="catalogue-group">
-            <h3 class="chapter catalogue-label"><span>{{ group.numeral }}</span>{{ group.title }}</h3>
+            <h3><UIcon :name="group.icon" class="catalogue-icon" aria-hidden="true" />{{ group.title }}</h3>
             <ul>
-              <li v-for="item in group.items" :key="item.title">
-                <UIcon :name="item.icon" class="catalogue-icon" aria-hidden="true" />
-                <p class="catalogue-title">{{ item.title }}</p>
-                <p class="catalogue-desc">{{ item.desc }}</p>
+              <li v-for="item in group.items" :key="item">
+                <UIcon name="i-solar-check-circle-line-duotone" class="catalogue-check" aria-hidden="true" />{{ item }}
               </li>
             </ul>
           </section>
@@ -343,21 +331,33 @@ const faqs = [
   color: var(--lp-accent-text);
 }
 
-/* Everything in Pro: a spec sheet. Each theme is a labelled list; every row aligns icon, name and detail in
-   the same three columns, so the eye can run down the names alone. */
+/* Everything in Pro: a feature table without plan columns. Three themed columns of short, ruled rows, each
+   with the same check, so the whole offer reads in one glance. */
 .catalogue {
   display: grid;
-  gap: clamp(48px, 6vw, 64px);
-  max-width: 880px;
-  margin: clamp(48px, 7vw, 80px) auto 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px clamp(28px, 4vw, 48px);
+  margin-top: clamp(48px, 7vw, 80px);
 }
 
-.catalogue-label {
-  justify-content: flex-start;
-  margin-bottom: 0;
-  padding-bottom: 14px;
+.catalogue-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--lp-line-2);
-  font-weight: 400;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.catalogue-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--lp-accent-text);
 }
 
 .catalogue-group ul {
@@ -367,32 +367,21 @@ const faqs = [
 }
 
 .catalogue-group li {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 15rem) minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 20px;
-  padding: 15px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
   border-bottom: 1px solid var(--lp-line);
-}
-
-.catalogue-icon {
-  width: 22px;
-  height: 22px;
-  color: var(--lp-accent-text);
-}
-
-.catalogue-title {
   color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 1.3;
+  font-size: 16px;
+  line-height: 1.4;
 }
 
-.catalogue-desc {
-  color: var(--lp-t2);
-  font-size: 15px;
-  line-height: 1.45;
+.catalogue-check {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--lp-accent-text);
 }
 
 /* The trial as a short timeline: three days on one line, like a phase on the spine. */
@@ -449,19 +438,15 @@ const faqs = [
   font-size: 16px;
 }
 
+@media (max-width: 1000px) {
+  .catalogue {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 720px) {
-  /* Narrow: the detail drops under the name, still beside the icon. */
-  .catalogue-group li {
-    grid-template-columns: 24px minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .catalogue-icon {
-    margin-top: 1px;
-  }
-
-  .catalogue-desc {
-    grid-column: 2;
+  .catalogue {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Stacked, the trial line runs down the left like the story spine. */

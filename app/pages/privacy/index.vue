@@ -116,7 +116,7 @@ const providers = [
 <template>
   <LegalDocument title="Privacy" accent="Policy." kicker="Your data" :sections="sections">
     <template #lede>
-      Your journal, habits, Story and media are yours. We store them to show them back to you, keep them safe and let you export or delete them. We do not sell personal data, show ads, or use your content for advertising or to train AI models. Optional analytics stays off unless you accept it.
+      Your journal, habits, Story and media are yours. We store them to show them back to you, keep them safe and let you export or delete them. We don't sell your personal data or use your content for advertising or to train AI models. Optional analytics stays off unless you accept it.
     </template>
 
     <p>This policy covers All My Days on the web, Android and iOS, operated by {{ LEGAL_COMPANY.name }} ("we", "us"), Bengaluru, India, which is the controller of your personal data. For questions or requests, email {{ LEGAL_COMPANY.email }}.</p>
@@ -126,7 +126,7 @@ const providers = [
         <li><strong>Your content:</strong> journal entries, moods, habits and check-ins, My Story memories and phases, reminders and settings, and the photos and videos you add. Files keep the information your device put in them, which can include when and where a photo was taken.</li>
         <li><strong>Life Setup:</strong> if you use it, the text or recording you provide, your birth date and your Story category names (see below).</li>
         <li><strong>Notifications:</strong> a push token for each device, your time zone and your reminder settings.</li>
-        <li><strong>Purchases:</strong> your plan, subscription status and purchase identifiers. Payment credentials such as card numbers and UPI details go to the payment provider and are never seen or stored by us. For web purchases we also record your billing country, your State when you pay in rupees (for GST), the country inferred from your IP address, and a mobile number where the payment provider needs one for renewal notices.</li>
+        <li><strong>Purchases:</strong> your plan, subscription status and purchase identifiers. Payment credentials such as card numbers and UPI details are handled by the payment provider; we don't store them. For web purchases we also record your billing country, your State when you pay in rupees (for GST), the country inferred from your IP address, and a mobile number where the payment provider needs one for renewal notices.</li>
         <li><strong>Technical data:</strong> sanitized error reports, security logs, and the IP address and device information that any internet service receives.</li>
       </ul>
       <p>Your content may contain sensitive information, including health information and information about other people. We process it to provide the features you use, including storage, display, reminders and exports, and AI suggestions when you request them. An email address and password (or a Google or Apple sign-in) are needed to create an account; everything else is up to you.</p>
@@ -138,23 +138,23 @@ const providers = [
         <li>To keep the billing and tax records the law requires (legal obligation).</li>
         <li>To keep the service secure and working: preventing abuse and fixing errors. These are our legitimate interests, kept narrow.</li>
         <li>With your consent: optional analytics, Life Setup and push notifications. You can withdraw consent at any time, without affecting what was done before.</li>
-        <li>To send account, security, billing, support and important service or legal notices. We do not send marketing emails.</li>
+        <li>To send account, security, billing, support and important service or legal notices, and occasional news about All My Days. You can unsubscribe from news emails at any time; where the law requires your consent first, we ask for it.</li>
       </ul>
     </LegalSection>
 
     <LegalSection v-bind="s.lifeSetup">
-      <p>When you choose Create draft, the text or recording you provide, your birth date and your enabled Story category names are sent securely to Google's paid Gemini API to suggest memories and phases. Your birth date helps interpret age-based memories; the AI is instructed not to suggest a birth event unless you mention it. Under Google's paid-service terms, Google does not use this material to improve its products; it keeps it for up to 55 days to detect abuse and meet legal obligations.</p>
+      <p>When you choose Create draft, the text or recording you provide, your birth date and your enabled Story category names are sent securely to Google's paid Gemini API to suggest memories and phases. Your birth date helps interpret age-based memories; the AI is instructed not to suggest a birth event unless you mention it. Under Google's current paid-service terms, Google does not use this material to improve its products and keeps it only for a limited period (currently up to 55 days) to detect abuse and meet legal obligations.</p>
       <p>All My Days does not save your recording on our servers. Typed source is kept only while needed to resume or process the draft, then removed after successful extraction, discard, expiry or commit. Suggested draft content can be resumed for seven days. Nothing becomes part of My Story until you select it and confirm. You can always add memories yourself instead.</p>
     </LegalSection>
 
     <LegalSection v-bind="s.analytics">
-      <p>Optional usage analytics is off until you choose Accept. If enabled, All My Days sends deliberate, content-free product events to PostHog to understand signup, activation, retention and paid conversion. These events can include a random account or browser identifier, platform, how you found us, your plan and subscription events, notification interactions, broad outcomes and bounded counts or durations. They never include journal text, Story titles or dates, habit names, media, uploaded-file names, search terms, private URLs, email addresses, prompts, transcripts or precise location.</p>
+      <p>Optional usage analytics is off until you choose Accept. If enabled, All My Days sends deliberate, content-free product events to PostHog to understand signup, activation, retention and paid conversion. These events can include a random account or browser identifier, platform, how you found us, your plan and subscription events, notification interactions, broad outcomes and bounded counts or durations. They are designed to exclude journal text, Story titles or dates, habit names, media, uploaded-file names, search terms, private URLs, email addresses, prompts, transcripts or precise location.</p>
       <p>You can change this at any time in Settings → Privacy. Choosing Deny, Not now or turning it off does not affect features or your subscription. Turning it off stops new collection on that device straight away and, once saved, for your account; it cannot recall events already sent. Session recording, autocapture, automatic page views and heatmaps are disabled.</p>
     </LegalSection>
 
     <LegalSection v-bind="s.essentialServices">
       <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), encrypted backups (Backblaze), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail) and payments (Apple, Google, Cashfree and RevenueCat). <a href="#service-providers">Service providers</a>, below, lists each one with what it receives and where. Apple, Google and Cashfree also act on their own account for payments, under their own privacy policies.</p>
-      <p>Sentry receives narrowly sanitized error reports. Reports use stable error types, safe route templates and source locations, and may use a random account identifier; request bodies, headers, cookies, query values, journal or Story content, uploaded-file names, raw URLs, console output, replays, tracing and profiling are removed or disabled before anything is sent to Sentry.</p>
+      <p>Sentry receives narrowly sanitized error reports. Reports use stable error types, safe route templates and source locations, and may use a random account identifier; request bodies, headers, cookies, query values, journal or Story content, uploaded-file names, raw URLs, console output, replays, tracing and profiling are designed to be removed or disabled before anything is sent to Sentry.</p>
       <p>We may also disclose information when the law requires it, to protect people from harm, or as part of a sale or reorganisation of our business, in which case this policy continues to apply to your data.</p>
     </LegalSection>
 
@@ -204,7 +204,7 @@ const providers = [
       <p>If you subscribe through the App Store or Google Play, cancel the subscription in the store first; deleting your account does not cancel it. A web subscription stops renewing when you delete your account.</p>
       <p><strong>Cannot sign in?</strong> Email {{ LEGAL_COMPANY.email }}, ideally from your account's email address, and tell us what you need. We confirm the request comes from the account owner before deleting anything, and can verify you another way if you no longer have that inbox. We respond without undue delay and normally within one month.</p>
       <h3 id="notifications">Notifications and email</h3>
-      <p>Turn reminders off in Settings → Notifications, or turn off notifications for All My Days in your phone's settings. We send only account, security, billing, support and important service or legal emails, never marketing.</p>
+      <p>Turn reminders off in Settings → Notifications, or turn off notifications for All My Days in your phone's settings. Every news email has an unsubscribe link; account, security, billing and legal emails still reach you because the service depends on them.</p>
       <h3 id="other-requests">Corrections and other requests</h3>
       <p>You can edit your content and name in the app. For anything else, such as access to the personal data we hold about you, an objection, or a complaint, email {{ LEGAL_COMPANY.email }}. We acknowledge complaints within 48 hours and redress them within one month of receipt. Grievance officer: {{ LEGAL_COMPANY.grievanceOfficer }}.</p>
     </LegalSection>
@@ -214,7 +214,7 @@ const providers = [
     </LegalSection>
 
     <LegalSection v-bind="s.security">
-      <p>Data is encrypted in transit and stored with providers that encrypt it at rest. Access is limited to what is needed to run and support the service. All My Days is not end-to-end encrypted, so our systems can technically read your content; we access it only to keep the service running, to help you when you ask, or where the law requires. No system is perfectly secure; if a breach affects you, we will tell you as the law requires.</p>
+      <p>Data is encrypted in transit and stored with providers that encrypt it at rest. Access is limited to what is needed to run and support the service: we access your content only to keep the service running, to help you when you ask, or where the law requires. No system is perfectly secure; if a breach affects you, we will tell you as the law requires.</p>
     </LegalSection>
 
     <LegalSection v-bind="s.children">
@@ -222,7 +222,7 @@ const providers = [
     </LegalSection>
 
     <LegalSection v-bind="s.changes">
-      <p>We will update the effective date when this policy changes, and tell you by email or in the app before a material change takes effect.</p>
+      <p>We will update the effective date when this policy changes, and let you know of material changes, for example by email or in the app.</p>
       <p>This version took effect on {{ LEGAL_EFFECTIVE.privacy }}.</p>
     </LegalSection>
 
