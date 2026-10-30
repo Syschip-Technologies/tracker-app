@@ -604,10 +604,9 @@ export default defineNuxtConfig({
   routeRules: {
     // Sign-up lives on the login page's second tab; /signup is the shareable address for it.
     '/signup': { redirect: '/login?tab=signup' },
-    // Folded into the Privacy Policy. No fragment in the target, so browsers keep the incoming one
-    // (Play's deletion URL is /privacy/choices#delete-account).
-    '/privacy/choices': { redirect: { to: '/privacy', statusCode: 301 } },
-    '/subprocessors': { redirect: { to: '/privacy', statusCode: 301 } },
+    // Public account-deletion address (Google Play's deletion URL): the steps live in the Privacy Policy.
+    // 302 so it can become its own page later without browsers having cached the hop.
+    '/delete-account': { redirect: { to: '/privacy#delete-account', statusCode: 302 } },
     '/sentry-example-page': {
       ssr: false,
       robots: { indexable: false }

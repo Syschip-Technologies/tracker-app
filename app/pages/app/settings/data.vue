@@ -6,7 +6,7 @@ const route = useRoute()
 const launched = ref(false)
 
 onMounted(() => {
-  // ?view=delete opens the deletion view (the Privacy Policy's #delete-account links here).
+  // ?view=delete opens the deletion view (the Privacy Policy's #delete-account and /delete-account link here).
   accountData.launch('deep-link', route.query.view === 'delete' ? 'delete' : 'export')
   launched.value = true
 })

@@ -2,8 +2,8 @@
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
 useSeoMeta({ title: 'Privacy Policy · All My Days' })
 
-// Sections in reading order; ids are published anchors (the app, the stores and old /privacy/choices and
-// /subprocessors links, which redirect here, land on them).
+// Sections in reading order; ids are published anchors (the app and the stores link to them; /delete-account
+// redirects to #delete-account).
 const s = {
   whatWeCollect: { id: 'what-we-collect', title: 'What we collect' },
   howWeUse: { id: 'how-we-use', title: 'How we use it, and why we may' },
@@ -114,7 +114,7 @@ const providers = [
 </script>
 
 <template>
-  <LegalDocument title="Privacy" accent="Policy." :effective="LEGAL_EFFECTIVE.privacy" :sections="sections">
+  <LegalDocument title="Privacy" accent="Policy." kicker="Your data" :sections="sections">
     <template #lede>
       Your journal, habits, Story and media are yours. We store them to show them back to you, keep them safe and let you export or delete them. We do not sell personal data, show ads, or use your content for advertising or to train AI models. Optional analytics stays off unless you accept it.
     </template>
@@ -223,6 +223,7 @@ const providers = [
 
     <LegalSection v-bind="s.changes">
       <p>We will update the effective date when this policy changes, and tell you by email or in the app before a material change takes effect.</p>
+      <p>This version took effect on {{ LEGAL_EFFECTIVE.privacy }}.</p>
     </LegalSection>
 
     <LegalSection v-bind="s.contact">
