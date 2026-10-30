@@ -1,19 +1,24 @@
-import * as Sentry from '@sentry/nuxt';
 import { sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { mediaStorageObjects } from '../db/schema';
+import { enqueueEmail } from '../db/repositories/emailOutbox';
+import { getBillingConfig } from './billingConfig';
+import { runtimeEnv } from './runtimeEnv';
 import { PLAN_LIMITS, QUOTA_WARNING_RATIO } from '~~/lib/domain/billing';
 
 /**
  * Operator signal for the storage-tier decision (owner, 2026-10-30; Astra: defer a larger plan until real
- * accounts approach 20 GB). Daily, accounts whose stored media (excluding in-flight upload reservations) is at
- * or above 80% of the Pro allowance raise one Sentry warning each: the fingerprint is per account, so an
- * account becomes one issue and Sentry's new-issue alert notifies once; later days only add events to it.
- * Content-free: the account's random ID and byte counts only (Privacy Policy, Sentry section).
+ * accounts approach 20 GB). Daily, each account whose stored media (excluding in-flight upload reservations) is
+ * at or above 80% of the Pro allowance queues one email to the operator mailbox through the email outbox. The
+ * idempotency key (environment, account, allowance) sends it once; the outbox forgets terminal rows after 30
+ * days, so an account still above the line is reported again at most monthly. Content-free: account ID and
+ * byte counts only. Sent through the outbox rather than Sentry, which scheduled runs do not initialise.
  */
 export async function reportAccountsNearStorageLimit(limit = 100) {
   const allowance = PLAN_LIMITS.pro.maxStorageBytes;
   const threshold = Math.floor(allowance * QUOTA_WARNING_RATIO);
+  const to = runtimeEnv('OPERATOR_ALERT_EMAIL') || runtimeEnv('EMAIL_REPLY_TO') || 'support@allmydays.co';
+  const environment = getBillingConfig().environment;
   const rows = await getDb().select({
     userId: mediaStorageObjects.userId,
     stored: sql<number>`sum(${mediaStorageObjects.byteSize})`
@@ -24,20 +29,14 @@ export async function reportAccountsNearStorageLimit(limit = 100) {
     .limit(Math.max(1, Math.min(100, limit)))
     .all();
 
-  for (const row of rows) {
-    Sentry.withScope((scope) => {
-      scope.setLevel('warning');
-      scope.setUser({ id: row.userId });
-      scope.setTag('signal', 'storage_near_limit');
-      scope.setContext('storage', {
-        storedBytes: row.stored,
-        allowanceBytes: allowance,
-        percent: Math.round((row.stored / allowance) * 100)
-      });
-      scope.setFingerprint(['storage-near-limit', row.userId]);
-      Sentry.captureMessage('Account storage at or above 80% of the Pro allowance');
-    });
-  }
-  if (rows.length) await Sentry.getClient()?.flush(2_000);
-  return { reported: rows.length };
+  const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
+  await Promise.all(rows.map(row => enqueueEmail({
+    userId: row.userId,
+    category: 'billing',
+    template: 'operator.storage_near_limit',
+    idempotencyKey: `storage-near-limit:${environment}:${row.userId}:${allowance}`,
+    to,
+    data: { userId: row.userId, storedGb: gb(row.stored), allowanceGb: gb(allowance), percent: Math.floor((row.stored / allowance) * 100) }
+  })));
+  return { queued: rows.length };
 }
