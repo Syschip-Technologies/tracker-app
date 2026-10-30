@@ -18,9 +18,9 @@ type Cadence = 'monthly' | 'annual'
 // Monthly is the first tab, yearly the default (owner, 2026-10-30).
 const cadence = ref<Cadence>('annual')
 const currency = useVisitorCurrency()
-// Regular monthly price, shown struck through beside the launch price (owner, 2026-10-30). It must be the
-// price that really applies after launch; change it here if that changes.
-const REGULAR_MONTHLY = { USD: 999, INR: 39900 } as const
+// Regular prices, struck through beside the launch prices (owner, 2026-10-30). They must be the prices that really
+// apply after launch; change them here if that changes.
+const REGULAR_PRICES = { USD: { monthly: 999, annual: 6999 }, INR: { monthly: 39900, annual: 279900 } } as const
 
 // Fixed locales keep server and client output identical.
 const format = (minor: number) => new Intl.NumberFormat(currency.value === 'INR' ? 'en-IN' : 'en-US', {
@@ -33,10 +33,10 @@ const saving = (paid: number, instead: number) => Math.round((1 - paid / instead
 
 const price = computed(() => {
   const { annual, monthly } = WEB_PRICES[currency.value]
+  const regular = REGULAR_PRICES[currency.value]
   return cadence.value === 'monthly'
-    ? { amount: format(monthly), per: '/ month', was: format(REGULAR_MONTHLY[currency.value]), save: `Launch price, save ${saving(monthly, REGULAR_MONTHLY[currency.value])}%`, note: 'Billed monthly. Cancel anytime.' }
-    // The yearly comparison is twelve months at today's monthly price.
-    : { amount: format(annual), per: '/ year', was: format(monthly * 12), save: `Save ${saving(annual, monthly * 12)}% on monthly`, note: `About ${format(Math.round(annual / 12))} a month, billed yearly.` }
+    ? { amount: format(monthly), per: '/ month', was: format(regular.monthly), save: `Launch price, save ${saving(monthly, regular.monthly)}%`, note: 'Billed monthly. Cancel anytime.' }
+    : { amount: format(annual), per: '/ year', was: format(regular.annual), save: `Save ${saving(annual, monthly * 12)}% on monthly`, note: `${format(Math.round(annual / 12))} a month, billed yearly.` }
 })
 const annualSaving = computed(() => saving(WEB_PRICES[currency.value].annual, WEB_PRICES[currency.value].monthly * 12))
 
@@ -128,10 +128,18 @@ const faqs = [
         </div>
 
         <div class="plan">
-          <p class="plan-name">Pro</p>
-          <p class="plan-price">{{ price.amount }} <span>{{ price.per }}</span></p>
-          <p class="plan-deal"><s :aria-label="`Was ${price.was}`">{{ price.was }}</s> <span>{{ price.save }}</span></p>
-          <p class="plan-note">{{ price.note }}</p>
+          <div class="plan-head">
+            <p class="plan-name">Pro</p>
+            <p class="plan-save">{{ price.save }}</p>
+          </div>
+          <div class="plan-price">
+            <s class="plan-was" :aria-label="`Was ${price.was}`">{{ price.was }}</s>
+            <UIcon name="i-solar-arrow-right-linear" class="plan-arrow" aria-hidden="true" />
+            <div class="plan-now">
+              <p class="plan-amount">{{ price.amount }} <span>{{ price.per }}</span></p>
+              <p class="plan-note">{{ price.note }}</p>
+            </div>
+          </div>
           <NuxtLink to="/login?tab=signup" class="btn-solid plan-cta">Start your free trial</NuxtLink>
           <p class="fine">{{ trialNote }}</p>
           <ul class="plan-highlights">
@@ -218,7 +226,7 @@ const faqs = [
 
 <style scoped>
 /* Invariants: one plan only (no decoy tiers); prices come from WEB_PRICES in the visitor's checkout currency, and
-   a struck-through price is always a real one (the regular monthly price, or twelve months at today's monthly);
+   a struck-through price is always a real one (REGULAR_PRICES, the prices after launch);
    the trial and what follows it are always stated beside the price. */
 .pricing-head {
   padding: clamp(132px, 16vw, 176px) var(--lp-gutter) clamp(72px, 9vw, 112px);
@@ -255,11 +263,6 @@ const faqs = [
   color: var(--lp-t1);
 }
 
-.cadence-save {
-  color: var(--lp-accent-text);
-  font-size: 13px;
-}
-
 /* The plan: one card, left-aligned throughout, in the page's own palette (one blue accent, no pills). */
 .plan {
   max-width: 460px;
@@ -273,6 +276,14 @@ const faqs = [
   text-align: left;
 }
 
+.plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
 .plan-name {
   color: var(--lp-accent-text);
   font-family: var(--lp-display);
@@ -281,44 +292,75 @@ const faqs = [
   text-transform: uppercase;
 }
 
-.plan-price {
-  margin-top: 18px;
-  color: var(--lp-t1);
+.plan-save,
+.cadence-save {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--lp-primary);
+  color: #fff;
   font-family: var(--lp-display);
-  font-size: clamp(52px, 6vw, 64px);
+  font-size: 13px;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.035em;
-  line-height: 1;
+  line-height: 1.35;
+  white-space: nowrap;
 }
 
-.plan-price span {
+/* Regular price on the left, struck diagonally; a quiet arrow; the launch price and its note on the right. */
+.plan-price {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  font-family: var(--lp-display);
+  font-size: clamp(30px, 8vw, 40px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.plan-was {
+  padding: 0 2px;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--lp-t2) calc(50% - 1px), var(--lp-t2) calc(50% + 1px), transparent calc(50% + 1px));
+  color: var(--lp-t3);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.plan-arrow {
+  width: 22px;
+  height: 22px;
+  color: var(--lp-t3);
+}
+
+.plan-now {
+  text-align: right;
+}
+
+.plan-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 6px;
+  color: var(--lp-t1);
+  font-weight: 500;
+}
+
+.plan-amount span {
   color: var(--lp-t2);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 400;
   letter-spacing: 0;
 }
 
-.plan-deal {
-  margin-top: 14px;
-  font-family: var(--lp-display);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-
-.plan-deal s {
-  margin-right: 8px;
-  color: var(--lp-t3);
-}
-
-.plan-deal span {
-  color: var(--lp-accent-text);
-}
-
 .plan-note {
-  margin-top: 4px;
+  margin-top: 8px;
   color: var(--lp-t2);
-  font-size: 15px;
+  font-family: var(--lp-text);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 1.4;
 }
 
 .plan-cta {
