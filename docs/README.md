@@ -2,12 +2,20 @@
 
 Read a doc only when its trigger applies. Code, tests and `Invariants:` comments in owning files are the authority for behavior; docs hold only what they cannot.
 
+## For humans (`H_` docs, 120 words or fewer)
+
+| Doc | Read when |
+| --- | --- |
+| [H_guarantees.md](H_guarantees.md) | Before changing data handling, providers, analytics, export or deletion, billing, limits, emails, or the legal and pricing pages |
+| [H_release.md](H_release.md) | A production release is planned |
+| [H_legal.md](H_legal.md) | Owner legal duties, counsel review, store privacy forms |
+| [H_operations.md](H_operations.md) | Running the live app: support mailbox, alerts, secrets, backups |
+
 ## Orientation and design
 
 | Doc | Read when |
 | --- | --- |
 | [STRUCTURE.md](STRUCTURE.md) | Starting an unfamiliar session or cross-feature task |
-| [guarantees.md](guarantees.md) | **Human guarantees:** before changing data handling, providers, analytics, export or deletion, billing, plan limits, emails, or the legal and pricing pages |
 | [DESIGN.md](DESIGN.md) | Any frontend work (pattern owners, fitting, styling ownership) |
 
 ## Product and marketing
@@ -57,5 +65,6 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 - **Never write** history, dated run reports, findings already fixed, inventories that restate code, or pending work. Evidence belongs in the ticket. Deferred work goes in its ticket or the Keep in mind table in `tickets/README.md`.
 - **Each doc starts with** one line giving its purpose, owners (the code files that are authoritative) and when to read it. Add it here in the right group with a trigger.
 - **Update the doc in the same commit** as the behavior change. When a doc and the code disagree, the code wins: fix the doc.
+- **Human docs** (`H_*.md`) hold only what a person must do or keep true, in 120 words or fewer (the check warns above). Detail stays in the agent docs they link to.
 - **Size:** a runbook should stay readable in one pass (aim ≤ 1,500 words; the check warns above 2,000). Split or trim instead of appending. `scripts/check-docs.mjs` (run by the gate) warns about unindexed docs, broken local links, missing owner paths and oversize docs.
 - **Agent tooling** (`./agent`) is the shared kit in `~/projects/agent-kit`; this repo's settings and hooks are in `scripts/agent.d/`.
