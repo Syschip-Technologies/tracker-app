@@ -454,13 +454,13 @@ const faqs = [
   border-radius: 0 0 20px 20px;
 }
 
-/* Section rows: a centred uppercase title across the whole table, ruled above and below in the theme's tone and
-   left untinted, so each theme reads as its own band; a section's last row has no rule of its own. */
+/* Section rows: a centred uppercase title in the theme's tone across the whole table, ruled above and below with
+   the stronger line token (row rules use the quieter one) and left untinted; a section's last row has no rule. */
 .features .features-section th {
   padding-top: 14px;
   padding-bottom: 12px;
-  border-top: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  border-top: 1px solid var(--lp-line-2);
+  border-bottom: 1px solid var(--lp-line-2);
   color: color-mix(in srgb, var(--tone) 80%, white);
   font-family: var(--lp-display);
   font-size: 13px;
