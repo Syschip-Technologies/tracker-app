@@ -4,15 +4,29 @@ definePageMeta({ layout: 'landing', ssr: true });
 type Billing = 'Monthly' | 'Yearly'
 const billing = ref<Billing>('Monthly')
 
-const price = computed(() => ({
-  plus: billing.value === 'Monthly' ? '$5' : '$50',
-  cadence: billing.value === 'Monthly' ? 'per month' : 'per year'
-}))
+// Web list prices in minor units; INR includes GST for Indian consumers.
+const PRICES = { USD: { monthly: 799, annual: 4999 }, INR: { monthly: 29900, annual: 199900 } }
+const currency = useVisitorCurrency()
+const format = (minor: number) => new Intl.NumberFormat(currency.value === 'INR' ? 'en-IN' : 'en-US', {
+  style: 'currency',
+  currency: currency.value,
+  maximumFractionDigits: minor % 100 === 0 ? 0 : 2
+}).format(minor / 100)
+
+const price = computed(() => {
+  const { monthly, annual } = PRICES[currency.value]
+  return {
+    free: format(0),
+    pro: format(billing.value === 'Monthly' ? monthly : annual),
+    cadence: billing.value === 'Monthly' ? 'per month' : 'per year',
+    yearlySaving: Math.round((1 - annual / (monthly * 12)) * 100)
+  }
+})
 
 const faqs = [
   { q: 'Can I cancel anytime?', a: 'Yes. You can cancel in one click from your account. Your plan remains active until the end of the billing period.' },
-  { q: 'Do you offer refunds?', a: 'We offer a 7‑day refund window on first‑time Plus purchases. Lifetime plan is non‑refundable.' },
-  { q: 'What happens to my data if I cancel?', a: 'Your data remains available locally. You can export anytime from the app. Plus features are disabled after the billing period.' },
+  { q: 'Do you offer refunds?', a: 'Your first Pro purchase on the web or Google Play can be refunded in full within 14 days. App Store refunds are handled by Apple.' },
+  { q: 'What happens to my data if I cancel?', a: 'Your content stays in your account, and you can export it anytime from the app. Pro features end after the billing period.' },
   { q: 'Do you have student/educator discounts?', a: 'Yes — contact support with proof and we will arrange a discount code.' }
 ]
 </script>
@@ -28,60 +42,43 @@ const faqs = [
         </div>
       </div>
 
-      <div class="grid gap-4 mt-8 md:grid-cols-3">
+      <div class="grid gap-4 mt-8 md:grid-cols-2 max-w-3xl mx-auto">
         <!-- Free -->
         <UCard>
           <template #header>
             <h3 class="font-semibold">Free</h3>
           </template>
-          <div class="text-3xl font-semibold">$0</div>
-          <p class="text-sm text-muted">Diary edits for current year. Up to 3 habits.</p>
+          <div class="text-3xl font-semibold">{{ price.free }}</div>
+          <p class="text-sm text-muted">Get started and keep your first memories.</p>
           <ul class="mt-4 space-y-2 text-sm">
-            <li>• Current year diary editing</li>
-            <li>• Up to 3 habits</li>
-            <li>• Local export</li>
+            <li>• Up to 3 active habits</li>
+            <li>• Up to 8 Story items</li>
+            <li>• 250 MB of media</li>
           </ul>
           <div class="mt-6">
             <UButton color="neutral" to="/app">Start Free</UButton>
           </div>
         </UCard>
 
-        <!-- Plus -->
+        <!-- Pro -->
         <UCard class="border-primary/50">
           <template #header>
             <div class="flex items-center justify-between">
-              <h3 class="font-semibold">Plus</h3>
+              <h3 class="font-semibold">Pro</h3>
               <UBadge v-if="billing==='Yearly'" color="primary" variant="soft">Most popular</UBadge>
             </div>
           </template>
-          <div class="text-3xl font-semibold">{{ price.plus }} <span class="text-base font-normal text-muted">{{ price.cadence }}</span></div>
-          <p class="text-sm text-muted">Unlimited diary, unlimited habits.</p>
+          <div class="text-3xl font-semibold">{{ price.pro }} <span class="text-base font-normal text-muted">{{ price.cadence }}</span></div>
+          <p class="text-sm text-muted">Room for your whole story.</p>
           <ul class="mt-4 space-y-2 text-sm">
-            <li>• Unlimited diary editing</li>
-            <li>• Unlimited habits</li>
-            <li>• Priority support</li>
+            <li>• Up to 200 active habits</li>
+            <li>• Up to 5,000 Story items</li>
+            <li>• 20 GB of media</li>
           </ul>
           <div class="mt-6">
-            <UButton color="primary" to="/app">Go Plus</UButton>
+            <UButton color="primary" to="/app">Go Pro</UButton>
           </div>
-          <p v-if="billing==='Yearly'" class="text-xs text-muted mt-2">Save 2 months with yearly.</p>
-        </UCard>
-
-        <!-- Lifetime -->
-        <UCard>
-          <template #header>
-            <h3 class="font-semibold">Lifetime</h3>
-          </template>
-          <div class="text-3xl font-semibold">$140 <span class="text-base font-normal text-muted">one‑time</span></div>
-          <p class="text-sm text-muted">Pay once, get Plus forever.</p>
-          <ul class="mt-4 space-y-2 text-sm">
-            <li>• Everything in Plus</li>
-            <li>• One‑time purchase</li>
-            <li>• Future updates included</li>
-          </ul>
-          <div class="mt-6">
-            <UButton color="neutral" to="/app">Get Lifetime</UButton>
-          </div>
+          <p v-if="billing==='Yearly'" class="text-xs text-muted mt-2">Save {{ price.yearlySaving }}% with yearly.</p>
         </UCard>
       </div>
 
