@@ -2,9 +2,9 @@ import type { Ref } from 'vue';
 import { z } from 'zod';
 import { habitEntrySchema, habitSchema } from '~~/lib/domain/habits';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
+import { fetchHabitEntriesInBatches } from '~/utils/habitEntriesFetch';
 
 const habitsListSchema = z.array(habitSchema);
-const habitEntriesResponseSchema = z.record(z.string(), z.array(habitEntrySchema));
 type HabitEntryPreloadRequest = { ids: string[]; from: string; to: string };
 type HabitEntryPreloadResponse = {
   request: HabitEntryPreloadRequest;
@@ -37,16 +37,11 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
       if (!entriesWarm) {
         const responses = await Promise.all(
           requests.map(async (request) => {
-            const payload = habitEntriesResponseSchema.parse(
-              await appApi.fetchApi('/api/habits/entries', {
-                method: 'POST',
-                body: {
-                  habitIds: request.ids,
-                  from: request.from,
-                  to: request.to
-                },
-                signal
-              })
+            const payload = await fetchHabitEntriesInBatches(
+              appApi.fetchApi,
+              request.ids,
+              { from: request.from, to: request.to },
+              signal
             );
             return { request, payload };
           })

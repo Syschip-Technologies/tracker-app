@@ -4,6 +4,9 @@ import { dateKeySchema, writableDateKeySchema } from './appData';
 const isoDateTimeSchema = z.string().datetime({ offset: true }).or(z.string().datetime());
 
 export const habitIdSchema = z.string().min(1);
+/** Habit ids per /api/habits/entries request: keeps the body well inside the route's 16 KB bound (a UUID is about
+ * 39 bytes as JSON). Pro habits are unlimited, so callers batch with `fetchHabitEntriesInBatches`. */
+export const HABIT_ENTRIES_REQUEST_MAX_IDS = 200;
 export const habitTrackingModeSchema = z.enum(['boolean', 'measured']);
 export const habitGoalDirectionSchema = z.enum(['at-least', 'at-most']);
 export const habitMissedEntryModeSchema = z.enum(['neutral', 'not-done']);
