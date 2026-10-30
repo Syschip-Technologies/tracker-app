@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { PLAN_LIMITS } from '~~/lib/domain/billing';
+import { PLAN_LIMITS, isUnlimitedCount } from '~~/lib/domain/billing';
 import { useBilling } from '~~/app/composables/useBilling';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
@@ -160,7 +160,8 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
           <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Active Habits</span>
-              <span class="text-muted">
+              <span v-if="isUnlimitedCount(usage.activeHabits.limit)" class="text-muted">{{ usage.activeHabits.used }} · Unlimited</span>
+              <span v-else class="text-muted">
                 <span :class="usage.activeHabits.used > usage.activeHabits.limit ? 'text-warning' : undefined">
                   {{ usage?.activeHabits?.used ?? 0 }}
                 </span>
@@ -168,6 +169,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
               </span>
             </div>
             <UProgress
+              v-if="!isUnlimitedCount(usage.activeHabits.limit)"
               :model-value="usage?.activeHabits ? Math.min(100, Math.round((usage.activeHabits.used / usage.activeHabits.limit) * 100)) : 0"
               size="xs"
               :color="(usage?.activeHabits?.used ?? 0) >= (usage?.activeHabits?.limit ?? 3) ? 'warning' : 'primary'"
@@ -178,7 +180,8 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
           <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-highlighted">Story Items</span>
-              <span class="text-muted">
+              <span v-if="isUnlimitedCount(usage.storyItems.limit)" class="text-muted">{{ usage.storyItems.used }} · Unlimited</span>
+              <span v-else class="text-muted">
                 <span :class="usage.storyItems.used > usage.storyItems.limit ? 'text-warning' : undefined">
                   {{ usage?.storyItems?.used ?? 0 }}
                 </span>
@@ -186,6 +189,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
               </span>
             </div>
             <UProgress
+              v-if="!isUnlimitedCount(usage.storyItems.limit)"
               :model-value="usage?.storyItems ? Math.min(100, Math.round((usage.storyItems.used / usage.storyItems.limit) * 100)) : 0"
               size="xs"
               :color="(usage?.storyItems?.used ?? 0) >= (usage?.storyItems?.limit ?? 8) ? 'warning' : 'primary'"

@@ -47,9 +47,10 @@ const highlights = [
   'Web, iPhone and Android, in sync'
 ]
 // Everything in Pro, as a feature table: rows are what people weigh when choosing where to keep their life,
-// strongest first; basics are left out on purpose. `value` replaces the check where a quantity matters.
-// Claims stay true to the app: no automatic timelines; "unlimited" is fair use (Terms #plans), media is fixed.
-const featureSections = [
+// strongest first; basics are left out on purpose. `value` or `platforms` replaces the check where it says more.
+// Claims stay true to the app: no automatic timelines; counts are unlimited (UNLIMITED_COUNT), media is fixed.
+type FeatureRow = { label: string, value?: string, platforms?: string[] }
+const featureSections: { title: string, toneClass: string, rows: FeatureRow[] }[] = [
   {
     title: 'Your life story',
     toneClass: 'tone-blue',
@@ -75,7 +76,7 @@ const featureSections = [
     title: 'Everywhere, without limits',
     toneClass: 'tone-amber',
     rows: [
-      { label: 'Apps that stay in sync', value: 'Web · iPhone · Android' },
+      { label: 'Apps that stay in sync', platforms: ['Web', 'iPhone', 'Android'] },
       { label: 'Memories, journal entries and habits', value: 'Unlimited' },
       { label: 'Photo and video storage', value: proMedia }
     ]
@@ -108,7 +109,7 @@ const faqs = [
   { q: 'Can I cancel anytime?', a: 'Yes. Stop renewal in Settings → Plan. Pro stays active until the end of the period you paid for.' },
   { q: 'Which payment methods are supported?', a: 'On the web: cards, and UPI in India (prices in INR include GST). In the iOS and Android apps, subscriptions go through the App Store or Google Play.' },
   { q: 'Is Pro shared across devices?', a: 'Yes. One Pro subscription unlocks your account on the web, iPhone and Android, and your archive stays in sync across them.' },
-  { q: 'Are there any limits?', a: `Memories, entries and habits are unlimited for normal personal use. Photos and video share ${proMedia} of storage.` }
+  { q: 'Are there any limits?', a: `Memories, journal entries and habits are unlimited. Photos and video share ${proMedia} of storage.` }
 ]
 </script>
 
@@ -154,15 +155,22 @@ const faqs = [
               <th scope="col" class="pro-col">Pro</th>
             </tr>
           </thead>
-          <tbody v-for="section in featureSections" :key="section.title" :class="section.toneClass">
+          <tbody v-for="(section, index) in featureSections" :key="section.title" :class="section.toneClass">
+            <tr v-if="index > 0" class="features-gap" aria-hidden="true">
+              <td />
+              <td class="pro-col" />
+            </tr>
             <tr class="features-section">
-              <th scope="colgroup"><i aria-hidden="true" />{{ section.title }}</th>
+              <th scope="colgroup">{{ section.title }}</th>
               <td class="pro-col" />
             </tr>
             <tr v-for="row in section.rows" :key="row.label">
               <th scope="row">{{ row.label }}</th>
               <td class="pro-col">
-                <span v-if="row.value" class="features-value">{{ row.value }}</span>
+                <span v-if="row.platforms" class="features-platforms">
+                  <span v-for="platform in row.platforms" :key="platform">{{ platform }}</span>
+                </span>
+                <span v-else-if="row.value" class="features-value">{{ row.value }}</span>
                 <UIcon v-else name="i-solar-check-circle-bold" class="features-check" aria-label="Included" />
               </td>
             </tr>
@@ -378,7 +386,7 @@ const faqs = [
 }
 
 .features .pro-col {
-  width: 200px;
+  width: 248px;
   background: rgba(59, 130, 246, 0.07);
   text-align: center;
 }
@@ -407,28 +415,32 @@ const faqs = [
   border-bottom: 0;
 }
 
+/* Section bands: the theme's tone tints the whole row (Pro cell included) and colours its title; a plain gap
+   row above each band keeps the Pro column whole while separating the themes. */
+.features .features-section > * {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  border-bottom: 0;
+  background: color-mix(in srgb, var(--tone) 13%, var(--lp-bg-2));
+}
+
 .features .features-section th {
-  padding-top: 32px;
-  color: var(--tone);
+  border-radius: 12px 0 0 12px;
+  color: color-mix(in srgb, var(--tone) 75%, white);
   font-family: var(--lp-display);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-.features-section th i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 12px;
-  border-radius: 50%;
-  background: var(--tone);
-  vertical-align: 1px;
+.features .features-section .pro-col {
+  border-radius: 0 12px 12px 0;
 }
 
-.features-section > * {
-  border-bottom-color: color-mix(in srgb, var(--tone) 35%, transparent);
+.features .features-gap > * {
+  height: 28px;
+  padding: 0;
+  border-bottom: 0;
 }
 
 .features-check {
@@ -436,6 +448,24 @@ const faqs = [
   height: 22px;
   color: var(--lp-accent-text);
   vertical-align: middle;
+}
+
+.features-platforms {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.features-platforms span {
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--lp-accent-text) 35%, transparent);
+  border-radius: 999px;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .features-value {
@@ -520,7 +550,7 @@ const faqs = [
   }
 
   .features .features-section th {
-    letter-spacing: 0.12em;
+    font-size: 16px;
   }
 
   /* Stacked, the trial line runs down the left like the story spine. */
