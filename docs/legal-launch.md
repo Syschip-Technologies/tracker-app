@@ -76,11 +76,9 @@ Play: data is not "shared" (all recipients are service providers acting for us);
 
 ## Drafting rules
 
-The resulting user promises developers must keep are summarised in [guarantees.md](guarantees.md).
-
 
 - Clearly state that private content is not sold or used for advertising. Explain necessary hosting/processing access; this is server-side privacy, never imply end-to-end encryption or that operators can never access data, and do not volunteer a statement either way (owner, 2026-10-30).
-- Commercial posture (owner, 2026-10-30): purchases are final after the 14-day first-purchase refund, except where local law requires otherwise (the EU/UK withdrawal right is met through that window); no pro-rata refunds; the service may be changed or closed at any time with reasonable notice and time to export; no "reasonable care and skill" undertaking; liability capped at what the user paid in the previous 12 months, as far as the law allows (owner, 2026-10-30; counsel to confirm under KIM K22); occasional news emails are allowed with an unsubscribe link and consent where the law requires it; describe privacy safeguards as designed behaviour rather than absolute guarantees.
+- Commercial posture (owner, 2026-10-30): purchases final after the 14-day first-purchase refund unless law requires otherwise; no pro-rata refunds; service may change or close with notice and time to export; liability capped at 12 months' payments (counsel to confirm, KIM K22); news emails only with unsubscribe and consent where required; describe safeguards as designed behaviour, not absolutes. Resulting promises: [guarantees.md](guarantees.md).
 - Limit the content licence to providing, securing, backing up and operating the service. Users retain ownership. Avoid perpetual promotional/model-training licences.
 - Explain that journals may contain sensitive information and information about other people. Counsel must assess sensitive-data processing grounds, including GDPR Article 9 where applicable; a contract alone is not a universal answer. Avoid imposing a blanket requirement to obtain permission from everyone mentioned in a private journal.
 - State accurately that paid Gemini terms exclude using prompts/responses to improve Google's products, while allowing limited safety/security retention. Verify project billing, optional data-sharing settings and current terms. Do not promise zero retention or universally on-device audio processing.
