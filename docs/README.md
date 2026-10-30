@@ -7,6 +7,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | Doc | Read when |
 | --- | --- |
 | [STRUCTURE.md](STRUCTURE.md) | Starting an unfamiliar session or cross-feature task |
+| [guarantees.md](guarantees.md) | **Human guarantees:** before changing data handling, providers, analytics, export or deletion, billing, plan limits, emails, or the legal and pricing pages |
 | [DESIGN.md](DESIGN.md) | Any frontend work (pattern owners, fitting, styling ownership) |
 
 ## Product and marketing
@@ -37,7 +38,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | --- | --- |
 | [account-data-ownership.md](account-data-ownership.md) | Adding a user-scoped table or storage producer (update the test-enforced `account-data-ownership.json` beside it) |
 | [account-export-v9.md](account-export-v9.md) (with its base [v5](account-export-v5.md), [v6](account-export-v6.md), [v7](account-export-v7.md), [v8](account-export-v8.md)) | Changing the user export archive format |
-| [billing-storage-policy.md](billing-storage-policy.md) | Changing plan storage or quota limits |
+| [billing-storage-policy.md](billing-storage-policy.md) | Changing plan storage or quota limits, or acting on a storage-watch email |
 | [cloudflare-resource-strategy.md](cloudflare-resource-strategy.md) | Changing crons, CPU limits, bindings, batch sizes or media limits |
 | [legal-launch.md](legal-launch.md) | Legal pages, consent wording, data inventory or store privacy forms |
 | [release-standard.md](release-standard.md) | Changing the release qualification policy itself |
