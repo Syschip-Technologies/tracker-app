@@ -368,7 +368,8 @@ const persistDraft = async () => {
     .catch((cause) => { failed = true; saveState.value = 'failed'; saveError.value = cause instanceof Error ? cause.message : 'Your changes could not be saved.'; throw cause })
     .finally(() => { savePromise = null })
   try { await savePromise } finally {
-    if (savedRevision < draftRevision && !failed) void persistDraft()
+    // The follow-up's failure shows as the failed state; it must not escape as an unhandled rejection.
+    if (savedRevision < draftRevision && !failed) void persistDraft().catch(() => undefined)
   }
 }
 const scheduleSave = () => {
@@ -439,7 +440,10 @@ watch(
 const prepareForDateChange = async () => {
   if (uploading.value) return false
   if (autosaveTimer) clearTimeout(autosaveTimer)
-  await persistDraft().catch(() => undefined)
+  // Drain until the latest draft revision is acknowledged: a running save can be followed by another one.
+  while (!readOnly.value && saveState.value !== 'failed' && (savePromise || savedRevision < draftRevision)) {
+    await (savePromise ?? persistDraft()).catch(() => undefined)
+  }
   return saveState.value !== 'failed'
 }
 defineExpose({ prepareForDateChange })

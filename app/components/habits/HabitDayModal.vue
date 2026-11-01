@@ -9,6 +9,7 @@
 			import { useToast } from '@nuxt/ui/composables/useToast';
 			import { useTodayKeyState } from '~/composables/useTodayState';
 		import { computed, ref, watch } from 'vue';
+		import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { formatSingleDayBinaryProgressLabel, getHabitDayTileState, getHabitPeriodStackState, type HabitPeriodStackState } from '~~/lib/domain/habitProgress';
@@ -715,14 +716,15 @@ async function resetDayToDefaults() {
     await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
     if (saveTokens.get(key) !== token) return;
     emit('saved', mutation);
-  } catch {
+  } catch (error) {
     if (saveTokens.get(key) !== token) return;
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
     initDefaults();
     emit('optimistic', mutation);
     emit('failed', mutation);
     console.error('[HabitDayModal] reset_entry_failed');
-    toast?.add?.({ title: 'Reset failed', description: 'Could not reset this day. Your previous entry was restored.', color: 'error' });
+    // The trial-ended refusal is answered by the app-wide archive offer; no second error toast.
+    if (billingMutationProblem(error)?.code !== 'access_archived') toast?.add?.({ title: 'Reset failed', description: 'Could not reset this day. Your previous entry was restored.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);
     updateSaving(-1);
@@ -886,7 +888,7 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
       await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
       if (saveTokens.get(key) !== token) return;
       emit('saved', mutation);
-    } catch {
+    } catch (error) {
       if (saveTokens.get(key) !== token) return;
       if (existing) {
         upsertLocal(existing);
@@ -894,7 +896,8 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
       }
       emit('failed', mutation);
       console.error('[HabitDayModal] clear_empty_entry_failed');
-      toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
+      // The trial-ended refusal is answered by the app-wide archive offer; no second error toast.
+      if (billingMutationProblem(error)?.code !== 'access_archived') toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
     } finally {
       if (saveTokens.get(key) === token) saveTokens.delete(key);
       updateSaving(-1);
@@ -939,7 +942,7 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
     }
 
     emit('saved', mutation);
-  } catch {
+  } catch (error) {
     if (saveTokens.get(key) !== token) return;
 
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
@@ -947,7 +950,8 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
     emit('optimistic', mutation);
     emit('failed', mutation);
     console.error('[HabitDayModal] save_entry_failed');
-    toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
+    // The trial-ended refusal is answered by the app-wide archive offer; no second error toast.
+    if (billingMutationProblem(error)?.code !== 'access_archived') toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);
     updateSaving(-1);
