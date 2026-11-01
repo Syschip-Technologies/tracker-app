@@ -41,11 +41,13 @@ const pageEl = ref<HTMLElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
 
+// Phones get a crop of the same capture (the first memory and the spine), so its text stays readable at their width.
 const heroPreview = {
-  src: '/landing/hero-app-preview.png',
-  alt: 'My Story timeline in All My Days, with a graduation, a university phase and a trip',
+  src: '/landing/hero-app-preview.webp',
+  alt: 'My Story timeline in All My Days, opening on a graduation memory',
   width: 1097,
-  height: 946
+  height: 946,
+  phone: { src: '/landing/hero-app-preview-phone.webp', width: 540, height: 600, media: '(max-width: 520px)' }
 } as const
 
 // Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page). Lit days are
@@ -229,7 +231,7 @@ onBeforeUnmount(() => revealObserver?.disconnect())
         <div class="hero-copy">
           <h1 class="hero-title reveal"><span>4,000 weeks in a life.</span> <span class="accent">Keep your best moments.</span></h1>
           <p class="hero-sub reveal d1">
-            <span v-for="line in heroDescription" :key="line">{{ line }} </span>
+            <span v-for="line in heroDescription" :key="line">{{ `${line} ` }}</span>
           </p>
           <div class="hero-actions reveal d2">
             <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
@@ -244,7 +246,10 @@ onBeforeUnmount(() => revealObserver?.disconnect())
           </div>
         </div>
         <figure class="hero-visual reveal d2">
-          <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
+          <picture>
+            <source :media="heroPreview.phone.media" :srcset="heroPreview.phone.src" :width="heroPreview.phone.width" :height="heroPreview.phone.height">
+            <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
+          </picture>
         </figure>
       </section>
 
@@ -527,6 +532,10 @@ onBeforeUnmount(() => revealObserver?.disconnect())
     radial-gradient(40% 55% at 72% 62%, rgba(230, 162, 60, 0.12), transparent);
   filter: blur(48px);
   pointer-events: none;
+}
+
+.hero-visual picture {
+  display: block;
 }
 
 .hero-visual img {
@@ -1154,6 +1163,15 @@ onBeforeUnmount(() => revealObserver?.disconnect())
 }
 
 @media (max-width: 520px) {
+  /* The subtext's two set lines would each wrap here, so it flows as one balanced paragraph instead. */
+  .hero-sub {
+    text-wrap: balance;
+  }
+
+  .hero-sub span {
+    display: inline;
+  }
+
   .scatter {
     height: 540px;
   }
