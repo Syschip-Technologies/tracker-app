@@ -339,6 +339,7 @@ const faqs = [
   width: 20px;
   height: 20px;
   align-self: center;
+  flex-shrink: 0;
   color: var(--lp-t3);
 }
 
@@ -572,6 +573,19 @@ const faqs = [
 
   .plan-amount span {
     font-size: 14px;
+  }
+}
+
+/* The narrowest phones: tighter card padding and row gaps first, then a smaller price, so both prices and the arrow
+   stay on one row inside the card (yearly INR is the widest case). */
+@media (max-width: 370px) {
+  .plan {
+    padding-inline: 20px;
+  }
+
+  .plan-price {
+    gap: 8px;
+    font-size: 24px;
   }
 }
 
