@@ -713,6 +713,15 @@ mobile_ios_live() {
   IOS_PHONE_BASE_URL="$phone_base_url"
 }
 
+# Stops publishing the dev server to the iPhone dev build; the dev server keeps running for web and Android.
+# The dev build stays installed until TestFlight replaces it (same bundle id, data kept); ios-live re-enables it.
+mobile_ios_off() {
+  local ts
+  ts="$(tailscale_cli)" || die "Tailscale CLI not found."
+  timeout 60 "$ts" serve reset >/dev/null || die "tailscale serve reset failed."
+  echo "iPhone live mode off. To get the TestFlight build back: TestFlight app -> All My Days -> Install."
+}
+
 # Mac build host (T0039): builds on the Mac over SSH and installs on the paired iPhone (scripts/mac-ios-build.sh).
 # live = dev shell loading this slot's dev server through Tailscale; bundled = the preview app as TestFlight ships it.
 MAC_BUILD_HOST="${MAC_BUILD_HOST:-sanju@sanjits-macbook-air}"
@@ -739,8 +748,8 @@ agent_cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-watch|android-bundled|ios-live|ios-device|ios-bundled|status] [api-origin]"
-  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-watch" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "ios-device" || "$mode" == "ios-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-watch, android-bundled, ios-live, ios-device, ios-bundled, status)"
+  [[ -n "$slot" ]] || die "Usage: ./agent mobile <root|${SLOT_RANGE}> [android-live|android-connect|android-watch|android-bundled|ios-live|ios-off|ios-device|ios-bundled|status] [api-origin]"
+  [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-watch" || "$mode" == "android-bundled" || "$mode" == "ios-live" || "$mode" == "ios-off" || "$mode" == "ios-device" || "$mode" == "ios-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-watch, android-bundled, ios-live, ios-off, ios-device, ios-bundled, status)"
   [[ "$slot" == "root" || " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile target. Use: root or ${SLOTS[*]}"
 
   # root uses the repo checkout on port 3000 (same as ./agent dev root); slots use their clone and port.
@@ -783,6 +792,11 @@ agent_cmd_mobile() {
   if [[ "$mode" == "ios-live" ]]; then
     mobile_ios_live "$slot" "$wt_path" "$port" "$base_url" "$dev_log_file"
     echo "Only when (re)installing the live app: ./agent mobile $slot ios-device"
+    return 0
+  fi
+
+  if [[ "$mode" == "ios-off" ]]; then
+    mobile_ios_off
     return 0
   fi
 

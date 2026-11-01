@@ -177,6 +177,7 @@ For the final human check: buy/restore on each released platform, confirm Pro on
 - [ ] Web deletion stops Cashfree renewal (no refund) with real sandbox evidence; store subscribers see the per-store warning and manager link; RevenueCat's restore behavior for a deleted store subscriber is recorded.
 - [ ] Deletion credentials, both admission gates, scheduled processors and operator recovery are documented and qualified in the target environment; T0030's ownership/runbook and completion evidence are updated.
 - [ ] T0029's remaining native reminder qualification has evidence or an explicit approved scope disposition.
+- [ ] Carried from T0049 (2026-10-28): a Free user buying Pro from the Life Setup over-limit offer (web redirect and native) returns to the same review with the selection intact and saves all; a cancelled purchase changes nothing; a quota-rejected save shows the offer again. With purchasable offers, the Pro screen shows the annual total, monthly equivalent and saving (about 48% USD, 44% INR).
 - [ ] T0029 and Part 2 link to dated evidence; unqualified channels and remaining external blockers are stated accurately. T0029 remains open until its full agreed scope is satisfied.
 
 Deliver focused code/configuration corrections, any necessary durable-state migration, updated billing/account-data operational documentation and the qualification table. T0034 remains open until the added deletion/cancellation/recovery scope is satisfied as well as the billing criteria. Do not reopen completed architecture or unrelated product work.

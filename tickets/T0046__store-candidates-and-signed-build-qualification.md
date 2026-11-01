@@ -5,12 +5,12 @@ Created: 2026-10-14 18:45 · Split from [T0039](archive/T0039__ios-setup-and-mob
 
 ## Status
 
-_As of 2026-10-21._
-- **Outcome so far:** split from T0039. Stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds on iOS and Android pass the packaged checklist, and the stores are ready for the external beta.
-- **Needs first:** T0039 (done 2026-10-16: internal TestFlight, Mac build host), KIM K20/K21 (D-U-N-S: Apple organisation membership, Play account), T0035 A1–A4 (production environment and the production FCM secret), T0034's sandbox policy, T0040 (privacy URL, deletion URL).
-- **Scope notes:** includes T0036 and T0043 A12 device checks on signed builds; T0033 is not in v1. Store screenshots and text are T0044.
-- **Since:** production is brought up (T0035: Supabase, Google/Apple callbacks, FCM secret, Sentry); production native builds read `wrangler.jsonc`, so they are qualifiable once production serves the new release. Signed builds must include Capacitor ≥8.4.3 (critical advisory, T0047).
-- **TestFlight on preview (2026-10-21):** Apple sign-in, preference saves and photo upload work; no Sentry sessions after #71. Sign-out revokes the push token and media access (both 200, post-#73 build, 2026-10-22). Full-screen swipe between media did not advance; fixed, re-check on the next build.
+_As of 2026-10-28._
+- **Scope:** stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds pass the packaged checklist and the stores are ready for the external beta (includes T0036/T0043 A12 device checks).
+- **Needs first:** D-U-N-S (K20/K21: Apple organisation membership, Play account), T0034 sandbox policy and products, T0035 production release. Signed builds must include Capacitor ≥8.4.3.
+- **TestFlight on preview:** Apple sign-in, saves, photo upload and sign-out revocation work; Capacitor 8.4.3, image swipe and the Apple credential save pass (2026-10-28). Deletion → Apple revocation still needs a disposable Apple account.
+- **iOS push fixed (2026-10-28):** Firebase's Production APNs key slot was empty; after the owner filled it, a test send to the TestFlight iPhone was accepted. Rejections log `[reminders] device_send_failed`.
+- **Media (2026-10-28, advisors consulted):** viewer reworked (swipes, centred play/pause, iOS fullscreen rotation, recent videos kept loaded); needs an iPhone check. Faststart (Astra-reviewed): uploads rearrange tail-index MP4/MOV losslessly (export v9 `container-normalized`, migration 0060); the account move does the same for 5 of preview's 7 tail-index videos (2 refused: C2PA, unknown box).
 - **Remaining:** everything below. Store submission only on explicit instruction (T0045).
 
 ## Acceptance criteria

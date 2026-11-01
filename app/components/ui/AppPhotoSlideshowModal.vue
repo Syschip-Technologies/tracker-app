@@ -18,6 +18,7 @@ export type AppPhotoSlideshowItem = {
 type RetainedVideoPlayer = {
   activatePlayback: (shouldPlay?: boolean) => void;
   deactivatePlayback: () => void;
+  rewind: () => void;
 };
 
 const props = withDefaults(defineProps<{
@@ -63,18 +64,26 @@ const activeItemKind = computed<MediaKind>(() => activeItem.value?.kind ?? 'imag
 const activeViewerKey = computed(() => `${activeItem.value?.id ?? 'none'}:${activeIndex.value}`);
 const activeVideoControlsVisible = ref(true);
 const mobileChromeVisible = ref(true);
-const retainedVideoIndices = ref<number[]>([]);
-const videoPendingById = reactive(new Map<string, boolean>());
-const renderedRetainedVideoIndices = computed(() =>
-  [...retainedVideoIndices.value].sort((left, right) => left - right),
-);
+// The two most recently shown videos stay mounted, paused and muted while not shown, so returning to one (by swipe,
+// or by reopening the viewer while its host keeps it) reuses its loaded player instead of fetching from scratch.
+// WebKit may still purge a paused player's buffer under memory pressure. Keyed by media id: removed items drop out.
+const retainedVideoIds = ref<string[]>([]);
+const renderedRetainedVideos = computed(() => retainedVideoIds.value
+  .map((id) => ({ id, index: props.items.findIndex((item) => item.id === id && item.kind === 'video') }))
+  .filter((video) => video.index >= 0)
+  .sort((left, right) => left.index - right.index));
+const isShownVideo = (index: number) => modalOpen.value && activeItemKind.value === 'video' && activeIndex.value === index;
+// The viewer stays mounted after its first open (UModal unmount-on-hide off) so retained players survive a close.
+const viewerActivated = ref(props.open);
 const slideshowShell = ref<HTMLElement | null>(null);
-const retainedVideoPlayers = new Map<number, RetainedVideoPlayer>();
+const retainedVideoPlayers = new Map<string, RetainedVideoPlayer>();
 const adjacentPreloads = new Map<string, HTMLImageElement>();
 let statusBarRequest = 0;
 let nativeStatusBarHidden = false;
 const mediaViewport = ref<HTMLElement | null>(null);
 const activeImage = ref<HTMLImageElement | null>(null);
+// The grid's thumb is already cached: it stands in until the full image has loaded.
+const activeImageLoaded = ref(false);
 const zoomScale = ref(1);
 const zoomPanX = ref(0);
 const zoomPanY = ref(0);
@@ -101,14 +110,14 @@ type PointerStart = {
   panX: number;
   panY: number;
   scale: number;
-  playbackPaused: boolean;
+  // The active video was playing when the swipe paused it: resume it if the swipe does not move to another item.
+  resumeVideo: boolean;
 };
 let pointerStart: PointerStart | null = null;
 let gestureMode: 'tap' | 'swipe' | 'pan' | 'pinch' | 'move' | null = null;
 let pinchDistance = 0;
 let chromeTapTimer: ReturnType<typeof setTimeout> | null = null;
 let lastStillTap: { x: number; y: number; time: number } | null = null;
-let suppressMediaClickUntil = 0;
 let viewportResizeFrame: number | null = null;
 let zoomTransitionTimer: ReturnType<typeof setTimeout> | null = null;
 const pinchMaximumScale = 4;
@@ -123,19 +132,25 @@ type SlideshowMediaPlayer = HTMLElement & {
   pause?: () => Promise<void> | void;
 };
 
-const activeVideoPending = computed(() => (
+// Mobile keeps close and download on screen during a video (its own controls fade); desktop follows the player's
+// controls. Still images toggle the chrome with a tap.
+const viewerChromeVisible = computed(() => (
   activeItemKind.value === 'video'
-    ? videoPendingById.get(activeItem.value?.id ?? '') ?? true
-    : false
+    ? props.mobile || activeVideoControlsVisible.value
+    : mobileChromeVisible.value
 ));
 const viewerChromeVisibilityClass = computed(() => (
-  activeVideoPending.value
-  || (mobileChromeVisible.value && (activeItemKind.value !== 'video' || activeVideoControlsVisible.value))
+  viewerChromeVisible.value
     ? 'opacity-100 translate-y-0'
     : 'pointer-events-none opacity-0 -translate-y-1'
 ));
 
-const viewerChromeLabelClass = 'flex items-center justify-center text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]';
+// Top chrome shares the video controls' colour (--viewer-chrome-fg). On mobile it also shares their treatment (a
+// gradient scrim instead of glyph shadows, the same white press highlight in either theme) and the count and icons
+// meet at one visual size (14px count, 20px icons) on 44px targets; the video's own control row keeps 24px icons.
+const viewerChromeButtonClass = computed(() => props.mobile ? 'h-11 w-11 active:bg-white/16' : 'h-9 w-9 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]');
+const viewerChromeButtonIconClass = computed(() => props.mobile ? 'size-5 shrink-0' : 'size-4 shrink-0');
+const viewerChromeLabelClass = computed(() => props.mobile ? 'h-11 text-sm' : 'h-10 text-xs drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]');
 const viewerChromeIconButtonClass = 'flex items-center justify-center rounded-[4px] bg-transparent text-zinc-400 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)]/60 active:bg-[color:var(--ui-primary)] focus:outline-none';
 
 function closeSlideshow() {
@@ -192,22 +207,15 @@ function handleRetainedVideoControlsChange(index: number, visible: boolean) {
   if (index === activeIndex.value) handleVideoControlsChange(visible);
 }
 
-function handleRetainedVideoPendingChange(index: number, pending: boolean) {
-  const itemId = props.items[index]?.id;
-  if (itemId) videoPendingById.set(itemId, pending);
-}
-
 function retainActiveVideo() {
-  if (!modalOpen.value || activeItemKind.value !== 'video') return;
-  retainedVideoIndices.value = [
-    ...retainedVideoIndices.value.filter((index) => index !== activeIndex.value),
-    activeIndex.value
-  ].slice(-2);
+  const id = activeItem.value?.id;
+  if (!modalOpen.value || activeItemKind.value !== 'video' || !id) return;
+  retainedVideoIds.value = [...retainedVideoIds.value.filter((value) => value !== id), id].slice(-2);
 }
 
 function isGestureControlTarget(event: PointerEvent | MouseEvent) {
   return event.composedPath().some((node) => node instanceof HTMLElement && node.matches(
-    'button, a, [role="button"], input, select, textarea, media-control-bar, media-control-button, media-time-range, media-volume-range, media-play-button, media-mute-button, media-fullscreen-button, media-plyr-control, media-plyr-play-button, media-plyr-progress, media-plyr-volume, media-plyr-settings, media-plyr-captions, media-plyr-menu, [data-media-control]'
+    'button, a, [role="button"], [role="slider"], input, select, textarea, media-controls, media-time-slider, media-control-bar, media-control-button, media-time-range, media-volume-range, media-play-button, media-mute-button, media-fullscreen-button, media-plyr-control, media-plyr-play-button, media-plyr-progress, media-plyr-volume, media-plyr-settings, media-plyr-captions, media-plyr-menu, [data-media-control]'
   ));
 }
 
@@ -291,6 +299,7 @@ function clampZoomForViewport() {
 }
 
 function handleImageLoad() {
+  activeImageLoaded.value = true;
   clampZoomForViewport();
 }
 
@@ -315,7 +324,6 @@ function handleStillTap(clientX: number, clientY: number) {
 
   if (isDoubleTap) {
     cancelChromeTap();
-    suppressMediaClickUntil = now + 500;
     toggleStillZoom(clientX, clientY);
     return;
   }
@@ -329,22 +337,19 @@ function handleStillTap(clientX: number, clientY: number) {
   }, doubleTapInterval);
 }
 
-function handleMediaTap(event: MouseEvent) {
-  if (!props.mobile || Date.now() < suppressMediaClickUntil || isGestureControlTarget(event)) return;
-  if (mobileStillImage.value) return;
-  mobileChromeVisible.value = !mobileChromeVisible.value;
-}
-
+// Neighbouring images load after the active item, never alongside a starting video, and only a few stay referenced.
 function preloadAdjacentItems() {
-  if (!import.meta.client || !props.mobile || itemCount.value < 2) return;
-  for (const index of [activeIndex.value - 1, activeIndex.value + 1]) {
+  if (!import.meta.client || !props.mobile || !modalOpen.value || itemCount.value < 2 || activeItemKind.value === 'video') return;
+  for (const index of [activeIndex.value + 1, activeIndex.value - 1]) {
     const item = props.items[Math.min(Math.max(index, 0), itemCount.value - 1)];
     if (!item || item.kind === 'video' || adjacentPreloads.has(item.url)) continue;
     const src = mediaUrl(item.url);
     if (!src) continue;
     const image = new Image();
+    image.decoding = 'async';
     image.src = src;
     adjacentPreloads.set(item.url, image);
+    while (adjacentPreloads.size > 6) adjacentPreloads.delete(adjacentPreloads.keys().next().value!);
   }
 }
 
@@ -361,15 +366,15 @@ function activeVideoPlayer() {
 }
 
 function setRetainedVideoPlayer(
-  index: number,
+  id: string,
   player: RetainedVideoPlayer | null
 ) {
-  if (player) retainedVideoPlayers.set(index, player);
-  else retainedVideoPlayers.delete(index);
+  if (player) retainedVideoPlayers.set(id, player);
+  else retainedVideoPlayers.delete(id);
 }
 
 function pauseActiveVideo() {
-  const retainedPlayer = retainedVideoPlayers.get(activeIndex.value);
+  const retainedPlayer = activeItem.value ? retainedVideoPlayers.get(activeItem.value.id) : undefined;
   if (retainedPlayer) {
     retainedPlayer.deactivatePlayback();
     return;
@@ -384,9 +389,20 @@ function pauseActiveVideo() {
   if (pauseResult instanceof Promise) void pauseResult.catch(() => undefined);
 }
 
-function resumeActiveVideo() {
+// A swipe only pauses the active video; if it does not move to another item, playback continues as it was.
+function pauseVideoForSwipe() {
+  const player = activeItemKind.value === 'video' ? activeVideoPlayer() : null;
+  const wasPlaying = Boolean(player && !player.paused);
+  if (wasPlaying) {
+    const pauseResult = player?.pause?.();
+    if (pauseResult instanceof Promise) void pauseResult.catch(() => undefined);
+  }
+  return wasPlaying;
+}
+
+function resumeVideoAfterSwipe() {
   if (activeItemKind.value !== 'video') return;
-  retainedVideoPlayers.get(activeIndex.value)?.activatePlayback(true);
+  void activeVideoPlayer()?.play?.()?.catch(() => undefined);
 }
 
 function showIndex(index: number) {
@@ -407,25 +423,30 @@ function showNext() {
 }
 
 function showSwipeIndex(index: number) {
-  if (itemCount.value <= 0) return;
+  if (itemCount.value <= 0) return false;
   const nextIndex = Math.min(Math.max(index, 0), itemCount.value - 1);
-  if (nextIndex === activeIndex.value) return;
+  if (nextIndex === activeIndex.value) return false;
   resetZoom(false);
   pauseActiveVideo();
   emit('update:index', nextIndex);
+  return true;
 }
 
 function handlePointerDown(event: PointerEvent) {
-  if (!props.mobile || isGestureControlTarget(event)) return;
+  // A fullscreen video (mobile web) still sits in this viewport; its swipes must not move the viewer underneath.
+  if (!props.mobile || document.fullscreenElement || isGestureControlTarget(event)) return;
   const canZoom = mobileStillImage.value;
   if (!canZoom && activeItemKind.value !== 'video') return;
 
-  if (canZoom) event.preventDefault();
   zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  try {
-    mediaViewport.value?.setPointerCapture(event.pointerId);
-  } catch {
-    // Pointer capture is unavailable for some embedded media controls.
+  // Only still images capture the pointer: a video's taps must still reach the player's own gesture layer.
+  if (canZoom) {
+    event.preventDefault();
+    try {
+      mediaViewport.value?.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture can be unavailable while the browser is already handling the pointer.
+    }
   }
 
   if (canZoom && zoomPointers.size >= 2) {
@@ -436,7 +457,6 @@ function handlePointerDown(event: PointerEvent) {
     cancelChromeTap();
     gestureMode = 'pinch';
     pinchDistance = Math.hypot(second.x - first.x, second.y - first.y);
-    suppressMediaClickUntil = Date.now() + 500;
     return;
   }
 
@@ -447,7 +467,7 @@ function handlePointerDown(event: PointerEvent) {
     panX: zoomPanX.value,
     panY: zoomPanY.value,
     scale: zoomScale.value,
-    playbackPaused: false
+    resumeVideo: false
   };
   gestureMode = 'tap';
   setZoomTransition(false);
@@ -471,7 +491,6 @@ function handlePointerMove(event: PointerEvent) {
     const distance = Math.hypot(second.x - first.x, second.y - first.y);
     updateZoomAround(zoomScale.value * distance / pinchDistance, midpointX, midpointY);
     pinchDistance = distance;
-    suppressMediaClickUntil = Date.now() + 500;
     return;
   }
 
@@ -484,7 +503,6 @@ function handlePointerMove(event: PointerEvent) {
     event.preventDefault();
     if (moved) {
       gestureMode = 'pan';
-      suppressMediaClickUntil = Date.now() + 500;
     }
     clampZoomPan(pointerStart.panX + deltaX, pointerStart.panY + deltaY, pointerStart.scale);
     return;
@@ -494,16 +512,14 @@ function handlePointerMove(event: PointerEvent) {
   // travels far enough to be a swipe; locking it at the 8px tap slop broke ordinary-speed swipes.
   if (moved && gestureMode === 'tap' && Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) {
     gestureMode = 'move';
-    suppressMediaClickUntil = Date.now() + 500;
     return;
   }
   if (gestureMode === 'move' || itemCount.value <= 1) return;
   if (Math.abs(deltaX) < 16 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) return;
 
+  if (gestureMode === 'swipe') return;
   gestureMode = 'swipe';
-  suppressMediaClickUntil = Date.now() + 500;
-  pointerStart.playbackPaused = true;
-  pauseActiveVideo();
+  pointerStart.resumeVideo = pauseVideoForSwipe();
 }
 
 function handlePointerUp(event: PointerEvent) {
@@ -518,7 +534,6 @@ function handlePointerUp(event: PointerEvent) {
 
   if (!props.mobile || !position) return;
   if (wasPinching) {
-    suppressMediaClickUntil = Date.now() + 500;
     const remainingPointer = [...zoomPointers.entries()][0];
     if (remainingPointer) {
       const [id, remaining] = remainingPointer;
@@ -529,7 +544,7 @@ function handlePointerUp(event: PointerEvent) {
         panX: zoomPanX.value,
         panY: zoomPanY.value,
         scale: zoomScale.value,
-        playbackPaused: false
+        resumeVideo: false
       };
       gestureMode = 'pan';
     } else {
@@ -547,24 +562,19 @@ function handlePointerUp(event: PointerEvent) {
   const deltaY = event.clientY - start.y;
 
   if (mode === 'swipe') {
-    if (Math.abs(deltaX) >= Math.max(44, window.innerWidth * 0.12) && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
-      showSwipeIndex(activeIndex.value + (deltaX < 0 ? 1 : -1));
-    } else if (start.playbackPaused) {
-      resumeActiveVideo();
-    }
+    const navigated = Math.abs(deltaX) >= Math.max(44, window.innerWidth * 0.12) && Math.abs(deltaX) > Math.abs(deltaY) * 1.15
+      && showSwipeIndex(activeIndex.value + (deltaX < 0 ? 1 : -1));
+    if (!navigated && start.resumeVideo) resumeVideoAfterSwipe();
     return;
   }
-  if (Math.hypot(deltaX, deltaY) > 8) suppressMediaClickUntil = Date.now() + 500;
   if (mode === 'pan' || mode === 'move') return;
   if (mobileStillImage.value && Math.hypot(deltaX, deltaY) <= 8) handleStillTap(event.clientX, event.clientY);
 }
 
 function handlePointerCancel() {
-  const playbackPaused = pointerStart?.playbackPaused;
-  const hadGesture = gestureMode && gestureMode !== 'tap';
+  const resumeVideo = gestureMode === 'swipe' && pointerStart?.resumeVideo;
   clearGesturePointers();
-  if (hadGesture) suppressMediaClickUntil = Date.now() + 500;
-  if (playbackPaused) resumeActiveVideo();
+  if (resumeVideo) resumeVideoAfterSwipe();
 }
 
 async function syncNativeStatusBar(hidden: boolean) {
@@ -692,8 +702,14 @@ onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener('resize', handleViewportResize);
 });
 
+watch(activeViewerKey, () => {
+  activeImageLoaded.value = false;
+}, { flush: 'sync' });
+
+// Keyed by the active item's identity, not only its index: a reordered or rolled-back list can put another video at
+// the same index, and that video must be retained (rendered) too.
 watch(
-  [modalOpen, activeIndex, activeItemKind],
+  [modalOpen, activeViewerKey, activeItemKind],
   () => {
     resetZoom(false);
     downloadBusy.value = false;
@@ -707,16 +723,19 @@ watch(
 );
 
 watch(modalOpen, (open) => {
-  if (open) return;
+  if (open) {
+    viewerActivated.value = true;
+    return;
+  }
   resetZoom(false);
-  retainedVideoIndices.value = [];
-  videoPendingById.clear();
+  // Closing already paused and muted them (playback follows modalOpen); reopening a video starts it from the top.
+  for (const player of retainedVideoPlayers.values()) player.rewind();
+  adjacentPreloads.clear();
 });
 
-watch(
-  () => props.items.map((item) => `${item.id}\u0000${item.url}`).join('\u0001'),
-  () => videoPendingById.clear()
-);
+watch(() => props.items, (items) => {
+  retainedVideoIds.value = retainedVideoIds.value.filter((id) => items.some((item) => item.id === id && item.kind === 'video'));
+});
 
 watch(
   [modalOpen, () => props.mobile],
@@ -742,11 +761,13 @@ onBeforeUnmount(() => {
     :description="description"
     :close="false"
     :transition="false"
+    :unmount-on-hide="false"
     fullscreen
     :ui="{ overlay: 'z-[110] p-0', content: 'fixed inset-0 z-[115] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
   >
     <template #content>
       <div
+        v-if="viewerActivated"
         ref="slideshowShell"
         class="app-photo-slideshow-shell relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [touch-action:pan-y] sm:[--slideshow-safe-x:18px]"
         :data-mobile="props.mobile"
@@ -754,6 +775,11 @@ onBeforeUnmount(() => {
         @keydown.capture="handleViewerKeydown"
       >
         <div class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
+        <div
+          v-if="props.mobile"
+          class="pointer-events-none absolute inset-x-0 top-0 z-[15] h-[calc(var(--slideshow-safe-y)+5rem)] bg-gradient-to-b from-black/70 to-transparent transition-opacity duration-200 ease-out"
+          :class="viewerChromeVisibilityClass"
+        />
 
 
         <div
@@ -762,7 +788,7 @@ onBeforeUnmount(() => {
         >
           <div class="pointer-events-auto flex items-center gap-2">
             <div
-              class="h-10 px-3 text-xs font-semibold"
+              class="flex items-center justify-center px-3 font-semibold tabular-nums text-[color:var(--viewer-chrome-fg)]"
               :class="viewerChromeLabelClass"
             >
               {{ activeIndex + 1 }} / {{ itemCount }}
@@ -775,10 +801,11 @@ onBeforeUnmount(() => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="h-9 w-9 justify-center rounded-full text-zinc-300 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              class="justify-center rounded-full text-[color:var(--viewer-chrome-fg)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              :class="viewerChromeButtonClass"
               :loading="downloadBusy"
               :disabled="downloadBusy"
-              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-4 shrink-0' }"
+              :ui="{ base: 'items-center justify-center', leadingIcon: viewerChromeButtonIconClass }"
               aria-label="Download media"
               @click="downloadActiveMedia"
             />
@@ -787,8 +814,9 @@ onBeforeUnmount(() => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="h-9 w-9 justify-center rounded-full text-zinc-300 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
-              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-4 shrink-0' }"
+              class="justify-center rounded-full text-[color:var(--viewer-chrome-fg)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              :class="viewerChromeButtonClass"
+              :ui="{ base: 'items-center justify-center', leadingIcon: viewerChromeButtonIconClass }"
               aria-label="Close viewer"
               @click="closeSlideshow"
             />
@@ -825,35 +853,42 @@ onBeforeUnmount(() => {
           ref="mediaViewport"
           class="relative h-full w-full overflow-hidden"
           :class="{ 'touch-none': mobileStillImage }"
-          @click="handleMediaTap"
           @pointerdown="handlePointerDown"
           @pointermove="handlePointerMove"
           @pointerup="handlePointerUp"
           @pointercancel="handlePointerCancel"
         >
           <div
-            v-for="videoIndex in renderedRetainedVideoIndices"
-            :key="items[videoIndex]?.id ?? videoIndex"
-            v-show="activeItemKind === 'video' && activeIndex === videoIndex"
+            v-for="video in renderedRetainedVideos"
+            :key="video.id"
+            v-show="activeItemKind === 'video' && activeIndex === video.index"
             class="absolute inset-0 z-0 h-full w-full"
-            :class="{ 'z-[1]': activeItemKind === 'video' && activeIndex === videoIndex }"
-            :data-active-video="activeItemKind === 'video' && activeIndex === videoIndex ? 'true' : undefined"
+            :class="{ 'z-[1]': activeItemKind === 'video' && activeIndex === video.index }"
+            :data-active-video="activeItemKind === 'video' && activeIndex === video.index ? 'true' : undefined"
           >
             <AppVideoPlayer
-              v-if="items[videoIndex]?.kind === 'video'"
-              :ref="(player) => setRetainedVideoPlayer(videoIndex, player as RetainedVideoPlayer | null)"
-              :src="mediaUrl(items[videoIndex]!.url) ?? ''"
-              :poster="mediaUrl(items[videoIndex]!.posterUrl)"
-              :content-type="items[videoIndex]!.contentType"
-              :title="items[videoIndex]!.alt || 'Video'"
+              :ref="(player) => setRetainedVideoPlayer(video.id, player as RetainedVideoPlayer | null)"
+              :src="mediaUrl(items[video.index]!.url) ?? ''"
+              :poster="mediaUrl(items[video.index]!.posterUrl)"
+              :content-type="items[video.index]!.contentType"
+              :title="items[video.index]!.alt || 'Video'"
               preload="auto"
-              :autoplay="activeItemKind === 'video' && activeIndex === videoIndex"
-              :playback-enabled="activeItemKind === 'video' && activeIndex === videoIndex"
+              :autoplay="isShownVideo(video.index)"
+              :playback-enabled="isShownVideo(video.index)"
+              :mobile="props.mobile"
               class="h-full w-full object-contain object-center"
-              @controls-change="handleRetainedVideoControlsChange(videoIndex, $event)"
-              @pending-change="handleRetainedVideoPendingChange(videoIndex, $event)"
+              @controls-change="handleRetainedVideoControlsChange(video.index, $event)"
             />
           </div>
+          <img
+            v-if="activeItem && activeItemKind !== 'video' && activeItem.posterUrl && !activeImageLoaded"
+            :key="`${activeViewerKey}:placeholder`"
+            :src="mediaUrl(activeItem.posterUrl)"
+            alt=""
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 z-0 h-full w-full object-contain object-center"
+            decoding="async"
+          >
           <img
             v-if="activeItem && activeItemKind !== 'video'"
             :key="activeViewerKey"
@@ -889,6 +924,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .app-photo-slideshow-shell {
   --slideshow-safe-y: max(12px, calc(var(--native-safe-area-top) + 8px));
+  /* One foreground for the count, the top buttons and the video controls. */
+  --viewer-chrome-fg: rgb(255 255 255 / 0.85);
 }
 
 @media (min-width: 40rem) {

@@ -11,7 +11,7 @@ import { appIcons } from '~/utils/appIcons'
 import type { EditorToolbarItem } from '@nuxt/ui'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples'
-import type { MediaKind } from '~~/lib/domain/media'
+import type { MediaKind, MediaOriginalNormalization } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, MediaSizeLimitError, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
@@ -65,6 +65,7 @@ type PreparedMediaUpload = {
   previewHeight: number | null
   durationMs: number | null
   posterTimeMs: number | null
+  originalNormalization: MediaOriginalNormalization | null
   prefix: string
 }
 
@@ -485,6 +486,7 @@ const prepareMediaUpload = async (file: File, index: number): Promise<PreparedMe
     previewHeight: normalized.previewHeight,
     durationMs: normalized.durationMs,
     posterTimeMs: normalized.posterTimeMs,
+    originalNormalization: normalized.originalNormalization,
     prefix: `users/${authUserId.value}/media/${mediaId}`
   }
 }
@@ -609,7 +611,8 @@ const uploadFiles = async (files: File[]) => {
           thumbWidth: item.previewWidth,
           thumbHeight: item.previewHeight,
           durationMs: item.durationMs,
-          posterTimeMs: item.posterTimeMs
+          posterTimeMs: item.posterTimeMs,
+          originalNormalization: item.originalNormalization
         }
       })
       canonicalItems = attached.items ?? null

@@ -2,7 +2,7 @@
 
 Type: ui+api+native
 Created: 2026-10-06
-Status: Preview migrations/deployment complete; Android photo delivery verified 2026-10-06. iOS photo delivery verified on device 2026-10-16 (iPhone 12, signed Debug build): fixed missing Content-Length on private media (Workers drop it for plain streams; the extension requires it); iOS builds now declare capability 1 by default. Rich media On for preview only (`wrangler.staging.jsonc`); production Off. Remaining: cold-start/signed-out taps, opt-out/account switch, Android binary default.
+Status: Preview migrations/deployment complete; Android photo delivery verified 2026-10-06. iOS photo delivery verified on device 2026-10-16 (iPhone 12, signed Debug build): fixed missing Content-Length on private media (Workers drop it for plain streams; the extension requires it); iOS builds now declare capability 1 by default. Rich media On for preview only (`wrangler.staging.jsonc`); production Off. Remaining: cold-start/signed-out taps, opt-out/account switch, Android binary default. Update 2026-10-28 (owner): Android rich notification and tap routing verified on preview; other Android packaged checks deferred until the D-U-N-S/Play account. iOS TestFlight push is blocked on the production APNs credential in Firebase (T0046).
 
 ## User Summary
 

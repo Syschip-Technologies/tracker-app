@@ -9,7 +9,7 @@ import type {
   StoryPhaseUpdateInput
 } from '~~/lib/domain/story';
 import { storyPayloadSchema } from '~~/lib/domain/story';
-import type { MediaKind } from '~~/lib/domain/media';
+import type { MediaKind, MediaOriginalNormalization } from '~~/lib/domain/media';
 
 type LoadOptions = { force?: boolean; silent?: boolean; throwOnError?: boolean };
 
@@ -25,6 +25,7 @@ type StoryEventMediaAttachInput = {
   durationMs?: number | null;
   posterTimeMs?: number | null;
   originalFilename?: string | null;
+  originalNormalization?: MediaOriginalNormalization | null;
   source?: 'desktop' | 'phone';
 };
 

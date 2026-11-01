@@ -1,3 +1,4 @@
+import type { MediaOriginalNormalization } from '~~/lib/domain/media'
 import type { StoryEventMediaItem } from '~~/lib/domain/story'
 import { extForType, normalizeMediaFile } from '~/utils/mediaClient'
 import type { MediaUploadProgress } from '~/types/mediaUpload'
@@ -17,6 +18,7 @@ type StoryMediaAttachment = {
   durationMs: number | null
   posterTimeMs: number | null
   originalFilename: string | null
+  originalNormalization: MediaOriginalNormalization | null
   source: 'desktop' | 'phone'
 }
 
@@ -117,6 +119,7 @@ export function useStoryMediaUpload(args: {
         durationMs: normalized.durationMs,
         posterTimeMs: normalized.posterTimeMs,
         originalFilename: input.file.name || null,
+        originalNormalization: normalized.originalNormalization,
         source: useMobileShell.value ? 'phone' : 'desktop'
       }
       attachmentStarted = true
