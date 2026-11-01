@@ -21,7 +21,7 @@ const TRIAL_DAYS = 7
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
 const heroDescription = [
   'Memories, photos, journal and habits, together and private,',
-  "with your life's best moments on one beautiful timeline."
+  'on one beautiful timeline of your life.'
 ]
 const siteDescription = heroDescription.join(' ')
 
