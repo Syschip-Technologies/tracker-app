@@ -6,6 +6,7 @@ import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } 
 import type { JournalStatusSelections } from '~~/lib/domain/journal';
 import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
+import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
@@ -538,9 +539,11 @@ const handleStatusSelect = (seriesId: string, optionId: string | null) => {
   journalDraftTouched.value = true;
 };
 
+// Resolves false when the write was refused because the trial ended: the app-wide archive offer already answers
+// it and the draft stays, so it is not rethrown as an unhandled error.
 const persistQuickJournal = async (next: { text: string; statusSelections: JournalStatusSelections }) => {
   const current = journalDayEntry.value ?? homePayload.value?.journal;
-  if (!current || quickJournalPending.value) return;
+  if (!current || quickJournalPending.value) return true;
 
   quickJournalPending.value = true;
   quickJournalAutosaveQueued.value = false;
@@ -561,6 +564,10 @@ const persistQuickJournal = async (next: { text: string; statusSelections: Journ
       statusSelections: metadata.statusSelections,
       tagIds: current.tagIds
     });
+    return true;
+  } catch (error) {
+    if (billingMutationProblem(error)?.code === 'access_archived') return false;
+    throw error;
   } finally {
     quickJournalPending.value = false;
     if (quickJournalAutosaveQueued.value) {
@@ -584,14 +591,14 @@ const handleJournalReset = async () => {
   const previousSelections = { ...statusSelectionsDraft.value };
   summaryDraft.value = '';
   statusSelectionsDraft.value = {};
-  try {
-    await persistQuickJournal({
-      text: '',
-      statusSelections: {}
-    });
-  } catch (error) {
+  const restore = () => {
     summaryDraft.value = previousSummary;
     statusSelectionsDraft.value = previousSelections;
+  };
+  try {
+    if (!await persistQuickJournal({ text: '', statusSelections: {} })) restore();
+  } catch (error) {
+    restore();
     throw error;
   }
 };
