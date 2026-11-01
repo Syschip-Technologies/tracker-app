@@ -118,7 +118,7 @@ const faqs = [
     <section class="pricing-head tone-a">
       <div class="wrap">
         <h1 class="title title-xl">One plan. <span class="accent">Your whole story.</span></h1>
-        <p class="lede">Start with {{ TRIAL_DAYS }} days of Pro, free.<br>No card needed, and nothing is charged automatically.</p>
+        <p class="lede">Start with {{ TRIAL_DAYS }} days of Pro, free. No card needed.</p>
 
         <div class="cadence" role="group" aria-label="Billing period">
           <button type="button" :aria-pressed="cadence === 'monthly'" @click="cadence = 'monthly'">Monthly</button>

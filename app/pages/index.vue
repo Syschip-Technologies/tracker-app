@@ -29,7 +29,7 @@ useHead({
   title: 'All My Days — Your private life archive',
   meta: [
     { name: 'description', content: siteDescription },
-    { property: 'og:title', content: 'All My Days — Keep your days. See your story.' },
+    { property: 'og:title', content: 'All My Days — 4,000 weeks in a life. Keep your best moments.' },
     { property: 'og:description', content: siteDescription },
     { property: 'og:type', content: 'website' }
   ]
@@ -227,7 +227,7 @@ onBeforeUnmount(() => revealObserver?.disconnect())
           <i v-for="day in heroDays" :key="day.key" :class="day.toneClass" :style="day.style" />
         </div>
         <div class="hero-copy">
-          <h1 class="hero-title reveal">Keep your days.<br><span class="accent">See your story.</span></h1>
+          <h1 class="hero-title reveal"><span>4,000 weeks in a life.</span> <span class="accent">Keep your best moments.</span></h1>
           <p class="hero-sub reveal d1">
             <span v-for="line in heroDescription" :key="line">{{ line }} </span>
           </p>
@@ -473,15 +473,23 @@ onBeforeUnmount(() => revealObserver?.disconnect())
 }
 
 .hero-copy {
-  width: min(100%, 680px);
+  width: min(100%, 860px);
+  container-type: inline-size;
 }
 
+/* Each sentence holds one line (owner, 2026-11-01): the type scales with the copy column so the longer sentence
+   (about 10.45em) fits, up to the 79px desktop size. */
 .hero-title {
   font-family: var(--lp-display);
-  font-size: clamp(40px, 6.4vw, 79px);
+  font-size: min(79px, 100cqi / 10.7);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.02;
+}
+
+.hero-title span {
+  display: block;
+  white-space: nowrap;
 }
 
 .hero-sub {
