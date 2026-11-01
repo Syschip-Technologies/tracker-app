@@ -3,7 +3,7 @@ import { HABIT_REMINDER_MODES } from './reminders';
 import { journalFontSchema, journalFontSizeSchema, mobileJournalCardStatusColoringModeSchema, storyCardAccentModeSchema, mobileStoryProgressModeSchema } from './userPreferences';
 
 export const ACCOUNT_EXPORT_FORMAT = 'all-my-days-export' as const;
-export const ACCOUNT_EXPORT_SCHEMA_VERSION = 8 as const;
+export const ACCOUNT_EXPORT_SCHEMA_VERSION = 9 as const;
 export const ACCOUNT_EXPORT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const nullableString = z.string().nullable();
@@ -32,7 +32,7 @@ export const exportMediaSchema = z.object({
   height: z.number().int().positive().nullable(),
   durationMs: z.number().int().nonnegative().nullable(),
   createdAt: timestamp,
-  originalFidelity: z.enum(['source-preserved', 'legacy-stored']),
+  originalFidelity: z.enum(['source-preserved', 'legacy-stored', 'container-normalized']),
   links: z.array(exportMediaLinkSchema)
 }).strict();
 

@@ -3,7 +3,8 @@ import type { H3Event } from 'h3';
 import { z } from 'zod';
 import {
   MEDIA_KIND_VALUES,
-  MEDIA_MAX_DIMENSION_PX
+  MEDIA_MAX_DIMENSION_PX,
+  MEDIA_ORIGINAL_NORMALIZATIONS
 } from '~~/lib/domain/media';
 import { removeOrphanedMediaAllocation } from '~~/server/utils/reservedMultipartUpload';
 import { inspectOwnedMediaObjects } from '~~/server/utils/mediaFormatValidation';
@@ -25,6 +26,7 @@ const BodySchema = z.object({
   durationMs: z.number().int().positive().nullable().optional(),
   posterTimeMs: z.number().int().nonnegative().nullable().optional(),
   originalFilename: z.string().max(512).nullable().optional(),
+  originalNormalization: z.enum(MEDIA_ORIGINAL_NORMALIZATIONS).nullable().optional(),
   source: z.enum(['desktop', 'phone']).optional()
 }).strict();
 
@@ -83,6 +85,7 @@ export async function parseStoryMediaAttachment(event: H3Event, userId: string) 
     thumbHeight: parsed.thumbHeight ?? null,
     durationMs: parsed.mediaKind === 'video' ? parsed.durationMs ?? null : null,
     posterTimeMs: parsed.mediaKind === 'video' ? parsed.posterTimeMs ?? null : null,
+    originalNormalization: parsed.mediaKind === 'video' ? parsed.originalNormalization ?? null : null,
     source: parsed.source ?? 'desktop',
     originalFilename: parsed.originalFilename ?? null
   };

@@ -9,6 +9,13 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | [STRUCTURE.md](STRUCTURE.md) | Starting an unfamiliar session or cross-feature task |
 | [DESIGN.md](DESIGN.md) | Any frontend work (pattern owners, fitting, styling ownership) |
 
+## Product and marketing
+
+| Doc | Read when |
+| --- | --- |
+| [landing-strategy.md](landing-strategy.md) | Changing landing copy, section order, CTAs or visuals, or store-listing copy that should match it |
+| [lean-analytics.md](lean-analytics.md) | Adding or changing analytics events, or building reports |
+
 ## Operations (runbooks)
 
 | Doc | Read when |
@@ -29,8 +36,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | Doc | Read when |
 | --- | --- |
 | [account-data-ownership.md](account-data-ownership.md) | Adding a user-scoped table or storage producer (update the test-enforced `account-data-ownership.json` beside it) |
-| [account-export-v8.md](account-export-v8.md) (with its base [v5](account-export-v5.md), [v6](account-export-v6.md), [v7](account-export-v7.md)) | Changing the user export archive format |
-| [lean-analytics.md](lean-analytics.md) | Adding or changing analytics events, or building reports |
+| [account-export-v9.md](account-export-v9.md) (with its base [v5](account-export-v5.md), [v6](account-export-v6.md), [v7](account-export-v7.md), [v8](account-export-v8.md)) | Changing the user export archive format |
 | [billing-storage-policy.md](billing-storage-policy.md) | Changing plan storage or quota limits |
 | [cloudflare-resource-strategy.md](cloudflare-resource-strategy.md) | Changing crons, CPU limits, bindings, batch sizes or media limits |
 | [legal-launch.md](legal-launch.md) | Legal pages, consent wording, data inventory or store privacy forms |
@@ -43,6 +49,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | Doc | Read when |
 | --- | --- |
 | [v1](archive/account-export-v1.md), [v2](archive/account-export-v2.md), [v3](archive/account-export-v3.md), [v4](archive/account-export-v4.md) (`archive/account-export-*.md`) | Reading or importing exports made before v5 |
+| [payment-provider-research.md](payment-provider-research.md) | Revisiting the payment-provider choice (Merchant of Record vs. Cashfree plus RevenueCat); dated evaluation, current operation is in web-billing-operations.md |
 | [archive/production-security-review.md](archive/production-security-review.md) | Revisiting the September 2026 security review's scope or open findings (dated evidence, not current state) |
 
 ## Writing rules

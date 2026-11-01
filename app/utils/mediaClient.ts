@@ -6,8 +6,10 @@ import {
   MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_PREVIEW_MAX_BYTES,
   MediaSizeLimitError,
-  type MediaKind
+  type MediaKind,
+  type MediaOriginalNormalization
 } from '~~/lib/domain/media';
+import { planMp4Faststart } from '~~/lib/media/mp4Faststart';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
@@ -21,6 +23,9 @@ const JPEG_DISPLAY_MAX_DIM = 2048;
 const JPEG_DISPLAY_QUALITY = 0.82;
 const JPEG_DISPLAY_MIN_SOURCE_BYTES = 600 * 1024;
 const JPEG_DISPLAY_MAX_SIZE_RATIO = 0.8;
+// Phone screenshots keep their full resolution (text stays sharp); only the bytes shrink.
+const PNG_DISPLAY_MAX_DIM = 2560;
+const PNG_DISPLAY_QUALITY = 0.85;
 const VIDEO_DECODE_TIMEOUT_MS = 12000;
 
 let imageDecoderGate: Promise<void> = Promise.resolve();
@@ -63,6 +68,8 @@ export type NormalizedMediaFile = {
   previewHeight: number;
   durationMs: number | null;
   posterTimeMs: number | null;
+  /** Set when originalFile is not the picked bytes: see MEDIA_ORIGINAL_NORMALIZATIONS. */
+  originalNormalization: MediaOriginalNormalization | null;
 };
 
 export function isAllowedImageType(type: string): type is AllowedImageType {
@@ -416,7 +423,15 @@ type JpegThumbnailDetails = {
   previewDimensions: ImageDimensions;
 };
 
-async function makeJpegThumbnailDetails(file: Blob, opts: { maxDim?: number; quality?: number; maxBytes?: number } = {}): Promise<JpegThumbnailDetails> {
+function canvasHasTransparency(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  for (let index = 3; index < pixels.length; index += 4) {
+    if (pixels[index]! < 255) return true;
+  }
+  return false;
+}
+
+async function makeJpegThumbnailDetails(file: Blob, opts: { maxDim?: number; quality?: number; maxBytes?: number; opaqueOnly?: boolean } = {}): Promise<JpegThumbnailDetails> {
   const { maxDim = 512, quality = 0.82 } = opts;
   let bitmap: ImageBitmap | null = null;
   let objectUrl: string | null = null;
@@ -453,6 +468,8 @@ async function makeJpegThumbnailDetails(file: Blob, opts: { maxDim?: number; qua
     if (bitmap) ctx.drawImage(bitmap, 0, 0, width, height);
     else if (imageEl) ctx.drawImage(imageEl, 0, 0, width, height);
     else throw new Error('Image decode failed');
+    // A JPEG copy would flatten transparency, so such an image keeps its original as the viewing copy.
+    if (opts.opaqueOnly && canvasHasTransparency(ctx, width, height)) throw new Error('Image has transparency');
 
     let thumbBlob = await blobFromCanvas(thumbnailCanvas, quality);
     for (let attempt = 0; opts.maxBytes && thumbBlob.size > opts.maxBytes && attempt < 4; attempt += 1) {
@@ -505,6 +522,13 @@ async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile>
     }).catch(() => null);
     if (candidate && candidate.file.size < originalFile.size * JPEG_DISPLAY_MAX_SIZE_RATIO) display = candidate;
   }
+  if (!display && originalFile.type === 'image/png' && originalFile.size > JPEG_DISPLAY_MIN_SOURCE_BYTES) {
+    // Optional, as for JPEG: a large opaque PNG (usually a screenshot) gets a much smaller JPEG viewing copy.
+    const candidate = await makeJpegThumbnailDetails(originalFile, {
+      maxDim: PNG_DISPLAY_MAX_DIM, quality: PNG_DISPLAY_QUALITY, maxBytes: MEDIA_DISPLAY_MAX_BYTES, opaqueOnly: true
+    }).catch(() => null);
+    if (candidate && candidate.file.size < originalFile.size * JPEG_DISPLAY_MAX_SIZE_RATIO) display = candidate;
+  }
   const displayFile = display?.file ?? null;
   if (originalFile.size > maxOriginalBytesForMediaKind('image')) {
     throw new MediaSizeLimitError('image');
@@ -533,8 +557,30 @@ async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile>
     previewWidth: thumbnail.previewDimensions.width,
     previewHeight: thumbnail.previewDimensions.height,
     durationMs: null,
-    posterTimeMs: null
+    posterTimeMs: null,
+    originalNormalization: null
   };
+}
+
+// Faststart (T0046): a camera MP4/MOV usually keeps its index (moov) after the media, so playback must fetch the end
+// of the file before it can start. The rearranged file has the same samples and metadata and the same size; any
+// unsupported layout or failure keeps the picked file.
+async function faststartVideoFile(file: File): Promise<File | null> {
+  if (file.type !== 'video/mp4' && file.type !== 'video/quicktime') return null;
+  try {
+    const parts = await planMp4Faststart({
+      size: file.size,
+      read: async (start, end) => new Uint8Array(await file.slice(start, end).arrayBuffer())
+    });
+    if (!parts) return null;
+    const output = new File(parts.map(part => (part instanceof Uint8Array ? part : file.slice(part.start, part.end))), file.name, {
+      type: file.type,
+      lastModified: file.lastModified
+    });
+    return output.size === file.size ? output : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFile> {
@@ -571,14 +617,24 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
     throw new MediaSizeLimitError('video');
   }
 
-  const poster = await makeVideoPoster(normalizedVideo);
+  const faststart = await faststartVideoFile(normalizedVideo);
+  let originalFile = faststart ?? normalizedVideo;
+  let poster: Awaited<ReturnType<typeof makeVideoPoster>>;
+  try {
+    poster = await makeVideoPoster(originalFile);
+  } catch (error) {
+    // A rearranged file the browser cannot read must never fail an upload the picked file would pass.
+    if (!faststart) throw error;
+    originalFile = normalizedVideo;
+    poster = await makeVideoPoster(originalFile);
+  }
   if (poster.file.size > MEDIA_PREVIEW_MAX_BYTES) {
     throw new MediaSizeLimitError('video', 'preview');
   }
 
   return {
     mediaKind: 'video',
-    originalFile: normalizedVideo,
+    originalFile,
     displayFile: null,
     previewFile: poster.file,
     originalWidth: poster.originalWidth,
@@ -588,7 +644,8 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
     previewWidth: poster.width,
     previewHeight: poster.height,
     durationMs: poster.durationMs,
-    posterTimeMs: poster.posterTimeMs
+    posterTimeMs: poster.posterTimeMs,
+    originalNormalization: originalFile === faststart ? 'mp4-faststart' : null
   };
 }
 

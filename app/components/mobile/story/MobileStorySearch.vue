@@ -86,11 +86,21 @@ function selectResult(result: SearchResult) {
   pendingSelection.value = null
 }
 
+// iOS can scroll the page behind this overlay while its keyboard is up; My Story must come back exactly as it was.
+let pageScrollY = 0
+const restorePageScroll = () => {
+  if (window.scrollY !== pageScrollY) window.scrollTo(0, pageScrollY)
+}
+
 watch(open, isOpen => {
   if (isOpen) {
-    nextTick(() => searchInput.value?.focus())
+    pageScrollY = window.scrollY
+    nextTick(() => searchInput.value?.focus({ preventScroll: true }))
   } else {
     query.value = ''
+    restorePageScroll()
+    // The keyboard closes after the overlay; check again once it has gone.
+    setTimeout(restorePageScroll, 400)
   }
 })
 </script>

@@ -29,6 +29,12 @@ export const VIDEO_MEDIA_EXTENSION_TYPES = {
   '.mov': 'video/quicktime'
 } as const;
 
+/** How a stored original differs from the uploaded bytes (`media.original_normalization`; null = as uploaded).
+ * `mp4-faststart`: the MP4/QuickTime container was losslessly rearranged so playback can start from the first bytes
+ * (lib/media/mp4Faststart.ts); samples and metadata are unchanged. */
+export const MEDIA_ORIGINAL_NORMALIZATIONS = ['mp4-faststart'] as const;
+export type MediaOriginalNormalization = typeof MEDIA_ORIGINAL_NORMALIZATIONS[number];
+
 export const MEDIA_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 export const MEDIA_VIDEO_MAX_BYTES = 500 * 1024 * 1024;
 export const MEDIA_DISPLAY_MAX_BYTES = 8 * 1024 * 1024;

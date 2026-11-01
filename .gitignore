@@ -100,3 +100,5 @@ hpmp.txt
 
 # Capacitor recreates these per machine on `cap sync` (absolute paths into that machine's node_modules).
 ios/App/CapApp-SPM/symlinks/
+
+_ops/hotfix-main-pricing/.data

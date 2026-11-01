@@ -11,7 +11,7 @@ import type { EditorToolbarItem } from '@nuxt/ui';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
-import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind } from '~~/lib/domain/media';
+import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind, type MediaOriginalNormalization } from '~~/lib/domain/media';
 import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit';
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
@@ -164,6 +164,7 @@ type UploadItem = {
   thumbHeight: number | null;
   durationMs: number | null;
   posterTimeMs: number | null;
+  originalNormalization: MediaOriginalNormalization | null;
   attemptCount: number;
   maxAttempts: number;
 };
@@ -1487,6 +1488,7 @@ function enqueueDesktopFiles(files: File[]) {
       thumbHeight: null,
       durationMs: null,
       posterTimeMs: null,
+      originalNormalization: null,
       attemptCount: 0,
       maxAttempts: MAX_UPLOAD_ATTEMPTS
     });
@@ -1581,6 +1583,7 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
     item.thumbHeight = prepared.previewHeight;
     item.durationMs = prepared.durationMs;
     item.posterTimeMs = prepared.posterTimeMs;
+    item.originalNormalization = prepared.originalNormalization;
     item.status = 'ready';
     return true;
   } catch (err: any) {
@@ -1667,7 +1670,8 @@ async function uploadPreparedOnce(item: UploadItem) {
         thumbWidth: item.thumbWidth,
         thumbHeight: item.thumbHeight,
         durationMs: item.durationMs,
-        posterTimeMs: item.posterTimeMs
+        posterTimeMs: item.posterTimeMs,
+        originalNormalization: item.originalNormalization
       }
     });
 

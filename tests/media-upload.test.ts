@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { File } from 'node:buffer';
 import test from 'node:test';
 import { normalizeMediaFile } from '../app/utils/mediaClient';
+import { planMp4Faststart } from '../lib/media/mp4Faststart';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError, isValidMediaDisplayRole } from '../lib/domain/media';
@@ -179,4 +180,85 @@ test('multipart configuration cannot exceed the server part ceiling', () => {
   const h = multipartHarness();
   assert.throws(() => h.createUploader('/api/media/blob', { prefix: h.prefix, partSize: MEDIA_UPLOAD_PART_MAX_BYTES + 1 }),
     /Invalid multipart/);
+});
+
+// --- MP4 faststart (lib/media/mp4Faststart.ts) on synthetic box structures ---
+const u32 = (value: number) => { const bytes = new Uint8Array(4); new DataView(bytes.buffer).setUint32(0, value); return bytes; };
+const u64 = (value: number) => { const bytes = new Uint8Array(8); new DataView(bytes.buffer).setBigUint64(0, BigInt(value)); return bytes; };
+const concat = (...parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0)); let at = 0; for (const part of parts) { out.set(part, at); at += part.length; } return out; };
+const box = (type: string, ...body: Uint8Array[]) => { const payload = concat(...body); return concat(u32(payload.length + 8), new TextEncoder().encode(type), payload); };
+const fullBox = (type: string, flags: number, ...body: Uint8Array[]) => box(type, u32(flags), ...body);
+const chunkOffsets = (offsets: number[], wide = false) => fullBox(wide ? 'co64' : 'stco', 0, u32(offsets.length), ...offsets.map(offset => (wide ? u64(offset) : u32(offset))));
+const moovWith = (stbl: Uint8Array, extra: Uint8Array[] = [], dref = fullBox('url ', 1)) => box('moov',
+  box('mvhd', new Uint8Array(100)),
+  box('trak', box('mdia', box('minf', box('dinf', fullBox('dref', 0, u32(1), dref)), box('stbl', stbl)))),
+  ...extra);
+const reader = (bytes: Uint8Array) => ({ size: bytes.length, read: async (start: number, end: number) => bytes.slice(start, end) });
+const assemble = (bytes: Uint8Array, parts: Awaited<ReturnType<typeof planMp4Faststart>>) =>
+  concat(...(parts ?? []).map(part => (part instanceof Uint8Array ? part : bytes.slice(part.start, part.end))));
+// ftyp, free, mdat (two marked chunks), then a moov built by `makeMoov` for the chunk offsets.
+function tailMoovFile(makeMoov: (offsets: number[]) => Uint8Array) {
+  const ftyp = box('ftyp', new TextEncoder().encode('isom'), u32(0), new TextEncoder().encode('isommp41'));
+  const free = box('free', new Uint8Array(16));
+  const payload = concat(new TextEncoder().encode('CHUNK-A.'), new Uint8Array(40), new TextEncoder().encode('CHUNK-B.'));
+  const mdatStart = ftyp.length + free.length;
+  const offsets = [mdatStart + 8, mdatStart + 8 + 48];
+  return { bytes: concat(ftyp, free, box('mdat', payload), makeMoov(offsets)), offsets };
+}
+const chunkAt = (bytes: Uint8Array, offset: number) => new TextDecoder().decode(bytes.slice(offset, offset + 8));
+
+const topLevel = (bytes: Uint8Array) => {
+  const boxes: Array<{ type: string; at: number; size: number }> = [];
+  for (let at = 0; at < bytes.length;) {
+    const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(at);
+    boxes.push({ type: new TextDecoder().decode(bytes.slice(at + 4, at + 8)), at, size });
+    at += size;
+  }
+  return boxes;
+};
+// The entries of the first stco/co64 table inside a moov (test fixtures hold exactly one).
+function tableOffsets(bytes: Uint8Array, moov: { at: number; size: number }, wide: boolean) {
+  const moovBytes = bytes.slice(moov.at, moov.at + moov.size);
+  const at = new TextDecoder('latin1').decode(moovBytes).indexOf(wide ? 'co64' : 'stco') + 8;
+  const view = new DataView(moovBytes.buffer);
+  return Array.from({ length: view.getUint32(at) }, (_, index) => (wide ? Number(view.getBigUint64(at + 4 + index * 8)) : view.getUint32(at + 4 + index * 4)));
+}
+
+test('faststart moves moov before mdat and shifts stco/co64 offsets onto the same media bytes', async () => {
+  for (const wide of [false, true]) {
+    const { bytes, offsets } = tailMoovFile(chunks => moovWith(chunkOffsets(chunks, wide)));
+    const parts = await planMp4Faststart(reader(bytes));
+    assert.ok(parts, 'tail-moov layout is rewritten');
+    const output = assemble(bytes, parts);
+    assert.equal(output.length, bytes.length, 'size unchanged');
+    const layout = topLevel(output);
+    assert.deepEqual(layout.map(entry => entry.type), ['ftyp', 'free', 'moov', 'mdat']);
+    const moov = layout.find(entry => entry.type === 'moov')!;
+    const rewritten = tableOffsets(output, moov, wide);
+    assert.deepEqual(rewritten, offsets.map(offset => offset + moov.size), 'every chunk offset shifts by the moov size');
+    assert.deepEqual(rewritten.map(offset => chunkAt(output, offset)), ['CHUNK-A.', 'CHUNK-B.'], 'and still addresses its chunk');
+    assert.equal(await planMp4Faststart(reader(output)), null, 'already faststart: unchanged');
+  }
+});
+
+test('faststart keeps files it cannot rewrite safely', async () => {
+  const refused: Array<[string, (offsets: number[]) => Uint8Array]> = [
+    ['fragmented (mvex)', chunks => moovWith(chunkOffsets(chunks), [box('mvex', box('trex', new Uint8Array(24)))])],
+    ['auxiliary offsets (saio)', chunks => moovWith(concat(chunkOffsets(chunks), fullBox('saio', 0, u32(1), u32(chunks[0]!))))],
+    ['external data reference', chunks => moovWith(chunkOffsets(chunks), [], fullBox('url ', 0, new TextEncoder().encode('http://x\0')))],
+    ['offset outside media data', chunks => moovWith(chunkOffsets([chunks[0]!, 4]))],
+    ['item locations (meta/iloc)', chunks => moovWith(chunkOffsets(chunks), [fullBox('meta', 0, box('hdlr', new Uint8Array(24)), fullBox('iloc', 0, new Uint8Array(8)))])],
+    ['item locations under meco (meco/meta/iloc)', chunks => moovWith(chunkOffsets(chunks), [box('meco', fullBox('meta', 0, box('hdlr', new Uint8Array(24)), fullBox('iloc', 0, u32(chunks[0]!))))])],
+    ['non-XMP uuid (e.g. C2PA)', chunks => moovWith(chunkOffsets(chunks), [box('uuid', new Uint8Array(16).fill(7), new Uint8Array(8))])],
+    ['32-bit offset overflow', () => moovWith(chunkOffsets([0xFFFFFFF0]))]
+  ];
+  for (const [name, makeMoov] of refused) {
+    const { bytes } = tailMoovFile(makeMoov);
+    assert.equal(await planMp4Faststart(reader(bytes)), null, name);
+  }
+  // A size-0 moov ("to end of file") and a top-level box with its own offsets are refused too.
+  const { bytes } = tailMoovFile(chunks => moovWith(chunkOffsets(chunks)));
+  const zeroSized = bytes.slice(); new DataView(zeroSized.buffer).setUint32(bytes.length - moovWith(chunkOffsets([0, 0])).length, 0);
+  assert.equal(await planMp4Faststart(reader(zeroSized)), null, 'size-0 moov');
+  assert.equal(await planMp4Faststart(reader(concat(bytes, box('sidx', new Uint8Array(24))))), null, 'segment index');
 });
