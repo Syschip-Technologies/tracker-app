@@ -2,13 +2,13 @@
   Invariants:
   Web read-only notice above a view-only surface: an example preview, or (T0051) an entry kept read-only after the
   free trial. Left context (icon, title, message); right action column with the same divider and buttons as the
-  example guide. Text and icon default to the example wording.
+  example guide. Text and icon default to the example wording; `icon: null` drops the icon (the trial-ended notice).
 -->
 <script setup lang="ts">
 const props = defineProps<{
   title?: string;
   message?: string;
-  icon?: string;
+  icon?: string | null;
   actionLabel?: string;
   dismissible?: boolean;
   dismissLabel?: string;
@@ -26,7 +26,7 @@ const emit = defineEmits<{
     role="note"
   >
     <div class="flex min-w-0 items-center gap-2.5 px-4 py-2.5 sm:px-5">
-      <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+      <span v-if="props.icon !== null" class="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
         <UIcon :name="props.icon ?? 'i-lucide-eye'" class="size-4" />
       </span>
       <div class="min-w-0">

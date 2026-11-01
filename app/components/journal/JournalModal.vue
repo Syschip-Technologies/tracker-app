@@ -2484,7 +2484,7 @@ onBeforeUnmount(() => {
               />
               <ExampleReadonlyNotice
                 v-else-if="accessArchived"
-                icon="i-lucide-archive"
+                :icon="null"
                 title="Your free trial has ended"
                 message="This entry is read-only."
                 action-label="Get Pro"
