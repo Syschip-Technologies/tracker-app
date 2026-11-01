@@ -18,7 +18,9 @@ definePageMeta({ appView: 'home', middleware: ['first-run'] });
 
 const todayKeyState = useTodayKeyState();
 const exampleTodayKey = useExampleTodayKey();
-const todayKey = todayKeyState.value;
+// Read live, never snapshotted: native resume after midnight moves todayKeyState to the new day, and every write,
+// open and refresh on this page must follow it (a snapshot kept saving to yesterday).
+const todayKey = computed(() => todayKeyState.value);
 const { isPreview, useMobileShell } = useMobileShellRuntime();
 const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
 const nativeLifecycle = useNativeLifecycle();
@@ -52,7 +54,7 @@ const {
   examplesDismissed,
   dismissExample
 } = useUserPreferences();
-const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
+const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey.value);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
 
 const initialHomeJournalDraft = (() => {
@@ -157,11 +159,11 @@ function stableMessageIndex(seed: string): number {
 }
 
 const greetingPhrase = computed(() => {
-  const seed = `${todayKey}:${homePayload.value?.greetingName ?? greetingName.value}`;
+  const seed = `${todayKey.value}:${homePayload.value?.greetingName ?? greetingName.value}`;
   return greetingMessages[stableMessageIndex(seed)] ?? greetingMessages[0];
 });
 
-const headerDate = computed(() => new Date(`${todayKey}T00:00:00`));
+const headerDate = computed(() => new Date(`${todayKey.value}T00:00:00`));
 
 const headerWeekdayLabel = computed(() => {
   return new Intl.DateTimeFormat(undefined, {
@@ -184,7 +186,7 @@ const headerDateLabel = computed(() => {
 });
 
 const mobileHeaderDateLabel = computed(() => {
-  const date = new Date(`${todayKey}T00:00:00`);
+  const date = new Date(`${todayKey.value}T00:00:00`);
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -192,7 +194,10 @@ const mobileHeaderDateLabel = computed(() => {
   }).format(date);
 });
 
-const journalDayEntry = computed(() => getDay(todayKey));
+// The day the journal card shows and saves to: the Home payload's day. After a resume past midnight todayKey moves
+// first; the card (and its draft) only moves when the new payload arrives, so a draft never changes days.
+const journalDateKey = computed(() => homePayload.value?.forDate ?? todayKey.value);
+const journalDayEntry = computed(() => getDay(journalDateKey.value));
 const useLiveJournalDisplay = computed(() => {
   const snapshot = homePayload.value?.journalDisplay;
   if (!snapshot) return true;
@@ -269,6 +274,12 @@ watch(
     const prevForDate = previous?.[0] ?? null;
 
     if (prevForDate && prevForDate !== forDate) {
+      // A pending autosave belongs to the previous day: save it there before the draft resets.
+      if (quickJournalAutosaveTimer) {
+        resetQuickJournalAutosave();
+        void persistQuickJournal({ text: summaryDraft.value, statusSelections: statusSelectionsDraft.value, dateKey: prevForDate })
+          .catch(() => undefined);
+      }
       journalDraftInitialized.value = false;
     }
 
@@ -415,11 +426,11 @@ const buildOptimisticHomeHabitsSummary = (habitId: string, currentSummary: HomeH
   if (!habit) return currentSummary;
 
   const entries = habitEntriesMap.value[habitId] || [];
-  const status = getHomeHabitStatusSummary(habit, entries, todayKey);
+  const status = getHomeHabitStatusSummary(habit, entries, todayKey.value);
   const nextItem = toHomeHabitSummaryItem(
     habit,
     entries,
-    todayKey,
+    todayKey.value,
     formatCadenceLabel(habit),
     status
   );
@@ -479,15 +490,15 @@ const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: H
 
   const habit = habits.value.find(item => item.id === habitId);
   const period = habit
-    ? getHabitPeriodBounds(habit, todayKey, { weekStartsOn: weekStartsOn.value })
-    : { start: todayKey, end: todayKey };
+    ? getHabitPeriodBounds(habit, todayKey.value, { weekStartsOn: weekStartsOn.value })
+    : { start: todayKey.value, end: todayKey.value };
 
   const previousMotion = homeHabitResolutionMotions.value[habitId];
   homeHabitResolutionMotions.value = {
     ...homeHabitResolutionMotions.value,
     [habitId]: createHabitResolutionMotion(previousMotion, {
       habitId,
-      dateKey: todayKey,
+      dateKey: todayKey.value,
       periodStart: period.start,
       periodEnd: period.end,
       fromProgress: previousItem.progressFill * 100,
@@ -541,8 +552,9 @@ const handleStatusSelect = (seriesId: string, optionId: string | null) => {
 
 // Resolves false when the write was refused because the trial ended: the app-wide archive offer already answers
 // it and the draft stays, so it is not rethrown as an unhandled error.
-const persistQuickJournal = async (next: { text: string; statusSelections: JournalStatusSelections }) => {
-  const current = journalDayEntry.value ?? homePayload.value?.journal;
+const persistQuickJournal = async (next: { text: string; statusSelections: JournalStatusSelections; dateKey?: string }) => {
+  const dateKey = next.dateKey ?? journalDateKey.value;
+  const current = getDay(dateKey) ?? (homePayload.value?.forDate === dateKey ? homePayload.value.journal : undefined);
   if (!current || quickJournalPending.value) return true;
 
   quickJournalPending.value = true;
@@ -551,13 +563,13 @@ const persistQuickJournal = async (next: { text: string; statusSelections: Journ
     statusSelections: next.statusSelections
   });
   try {
-    await upsertDay(todayKey, {
+    await upsertDay(dateKey, {
       text: next.text,
       journalEntry: current.journalEntry,
       statusSelections: metadata.statusSelections
     });
     void contextualReminderOffer.checkAfterMeaningfulAction('journal');
-    patchHomeJournal({
+    if (homePayload.value?.forDate === dateKey) patchHomeJournal({
       summary: next.text,
       journalEntry: current.journalEntry,
       color: metadata.color,
@@ -608,7 +620,7 @@ const openJournalDetails = async () => {
     statusSelections: statusSelectionsDraft.value
   });
   setJournalDetailsDraft({
-    dateKey: todayKey,
+    dateKey: journalDateKey.value,
     text: summaryDraft.value,
     color: draftMetadata.color,
     statusSelections: draftMetadata.statusSelections,
@@ -619,8 +631,8 @@ const openJournalDetails = async () => {
   await navigateTo({
     path: '/app/journal',
     query: useMobileShell.value
-      ? { ...mobilePreviewQuery(), entry: 'drawer', date: todayKey }
-      : { compose: 'home', modal: 'journal', date: todayKey }
+      ? { ...mobilePreviewQuery(), entry: 'drawer', date: journalDateKey.value }
+      : { compose: 'home', modal: 'journal', date: journalDateKey.value }
   });
 };
 
@@ -637,7 +649,7 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
     captureAnalytics('on_this_day_viewed', toOnThisDayAnalyticsProperties(card));
   }
 
-  const seenForDate = homePayload.value?.forDate ?? todayKey;
+  const seenForDate = homePayload.value?.forDate ?? todayKey.value;
   const request = (async () => {
     for (const [attempt, retryDelay] of HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.entries()) {
       if (retryDelay > 0) {
@@ -693,7 +705,7 @@ async function handleResurfacingSuppression(
         resurfacingKey: card.resurfacingKey,
         sourceKind: card.sourceKind,
         sourceId: card.sourceId,
-        forDate: homePayload.value?.forDate ?? todayKey
+        forDate: homePayload.value?.forDate ?? todayKey.value
       }
     });
 
@@ -888,13 +900,13 @@ const openHabitDayForToday = async (habitId: string) => {
     }
     if (!habit) return;
 
-    const period = getHabitPeriodBounds(habit, todayKey, { weekStartsOn: weekStartsOn.value });
+    const period = getHabitPeriodBounds(habit, todayKey.value, { weekStartsOn: weekStartsOn.value });
     await withHabitDayOpenTimeout(
       fetchHabitEntries([habitId], { from: period.start, to: period.end }, { force: true })
     );
     habitDayModalHabit.value = habit;
-    habitDayModalDate.value = todayKey;
-    homeHabitResolutionGate.begin({ habitId, dateKey: todayKey });
+    habitDayModalDate.value = todayKey.value;
+    homeHabitResolutionGate.begin({ habitId, dateKey: todayKey.value });
     habitDayModalOpen.value = true;
   } catch {
     console.error('[home] habit_entry_refresh_failed');
@@ -938,7 +950,8 @@ const handleHabitDayDateUpdate = async (date: string | null) => {
 
 const reconcileHomeHabitFromEntries = (habitId: string, animate = false) => {
   const summary = homePayload.value?.habits;
-  if (!summary || !habitId) return;
+  // The summary is built for todayKey; a payload for another day (mid day-change) waits for its refresh instead.
+  if (!summary || !habitId || homePayload.value?.forDate !== todayKey.value) return;
   const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
   if (animate) triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
   patchHomeHabits(nextSummary);
@@ -946,7 +959,7 @@ const reconcileHomeHabitFromEntries = (habitId: string, animate = false) => {
 
 const refreshAndReconcileHomeHabit = async (habitId: string) => {
   try {
-    await refreshHome({ force: true, silent: true, forDate: todayKey });
+    await refreshHome({ force: true, silent: true, forDate: todayKey.value });
   } catch {
     console.error('[home] post_save_refresh_failed');
   } finally {

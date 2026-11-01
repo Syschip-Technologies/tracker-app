@@ -1,3 +1,4 @@
+import type { EffectScope } from 'vue';
 import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 import { detectBrowserTimeZone } from '~/utils/timeZone';
@@ -838,13 +839,21 @@ const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFo
     scheduledPersistTimer = setTimeout(runScheduledPersist, 600);
   };
 
-  const sideEffectsKey = '__trackerUserPreferencesSideEffectsAttached';
-  const shouldAttachSideEffects = import.meta.client && !(nuxtApp as any)[sideEffectsKey];
-  if (shouldAttachSideEffects) {
-    (nuxtApp as any)[sideEffectsKey] = true;
+  // One detached scope per Nuxt app owns the background watchers. Detached from the calling component: the first
+  // caller is usually a layout (layouts/default.vue on web), and leaving it (for example to /terms) must not stop
+  // saving preferences. HMR stops it and clears ownership so the replacement module attaches again.
+  const sideEffectsKey = '__trackerUserPreferencesSideEffectsScope';
+  const ownedScope = (nuxtApp as any)[sideEffectsKey] as EffectScope | undefined;
+  const sideEffectsScope = import.meta.client && !ownedScope?.active ? effectScope(true) : null;
+  if (sideEffectsScope) {
+    (nuxtApp as any)[sideEffectsKey] = sideEffectsScope;
+    import.meta.hot?.dispose(() => {
+      sideEffectsScope.stop();
+      if ((nuxtApp as any)[sideEffectsKey] === sideEffectsScope) (nuxtApp as any)[sideEffectsKey] = undefined;
+    });
   }
 
-  if (shouldAttachSideEffects) {
+  sideEffectsScope?.run(() => {
     watch(
       () => authUserId.value,
       async (uid, prevUid) => {
@@ -951,9 +960,9 @@ const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFo
       else removeResume = remove;
     }).catch(() => undefined);
     import.meta.hot?.dispose(() => { disposed = true; removeResume?.(); });
-  }
+  });
 
-  if (shouldAttachSideEffects) {
+  sideEffectsScope?.run(() => {
     watch(
       () => JSON.stringify(state.value),
       (nextJson, previousJson) => {
@@ -973,9 +982,9 @@ const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFo
       },
       { flush: 'sync' }
     );
-  }
+  });
 
-  if (shouldAttachSideEffects && typeof colorMode === 'object' && 'preference' in colorMode) {
+  if (typeof colorMode === 'object' && 'preference' in colorMode) sideEffectsScope?.run(() => {
     watch(
       () => (colorMode as any).value,
       (mode) => {
@@ -993,7 +1002,7 @@ const serverLoadedFor = useState<string | null>('user.preferences.serverLoadedFo
       },
       { immediate: true }
     );
-  }
+  });
 
   const setMode = (value: ViewMode) => {
     if (state.value.mode === value) return;

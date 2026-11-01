@@ -50,6 +50,13 @@ export function useAppApi() {
   const user = useSupabaseUser()
   const { resetAnalyticsUser } = useAnalytics()
   const nuxtState = useNuxtApp().payload.state as Record<string, unknown>
+  // Client clock of the last successful write through this layer. Derived views (the Home payload) treat anything
+  // fetched before it as stale, so a change made on one page is never hidden by another page's cache.
+  const lastWriteAt = useState<number>('api.lastWriteAt', () => 0)
+  const noteWrite = (options: AppApiOptions) => {
+    const method = String(options.method ?? 'GET').toUpperCase()
+    if (import.meta.client && method !== 'GET' && method !== 'HEAD') lastWriteAt.value = Date.now()
+  }
 
   const requestAccount = (): RequestAccount => {
     const currentSession = session.value as { access_token?: string, user?: { id?: string } } | null
@@ -149,6 +156,7 @@ export function useAppApi() {
       if (context) assertRequestContext(context)
       const result = await fetcher<T>(resolveUrl(path), requestOptions as any)
       if (context) assertRequestContext(context)
+      noteWrite(options)
       return result as T
     } catch (error) {
       if (!(error instanceof AccountClientOperationInvalidatedError)) {
@@ -168,6 +176,7 @@ export function useAppApi() {
         if (context) assertRequestContext(context)
         const result = await $fetch.raw<T>(resolveUrl(path), requestOptions as any)
         if (context) assertRequestContext(context)
+        noteWrite(options)
         return result
       } catch (error) {
         if (!(error instanceof AccountClientOperationInvalidatedError)) {
@@ -181,6 +190,7 @@ export function useAppApi() {
       if (context) assertRequestContext(context)
       const result = await (requestFetch as typeof $fetch).raw<T>(resolveUrl(path), requestOptions as any)
       if (context) assertRequestContext(context)
+      noteWrite(options)
       return result
     } catch (error) {
       if (!(error instanceof AccountClientOperationInvalidatedError)) {

@@ -5,6 +5,7 @@
 -->
 <script setup lang="ts">
 import type { DayEntry } from '~~/lib/domain/appData';
+import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { buildJournalExample, buildJournalExampleDayEntry } from '~~/lib/domain/firstLoadExamples';
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { cloneJournalTags, deriveLegacyColorFromStatusSelections, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
@@ -1073,20 +1074,48 @@ const handleModalClose = () => {
   clearJournalDetailsDraft();
 };
 
-const handleModalSave = async (patch: Partial<DayEntry>) => {
-  if (!selectedEntry.value || isSelectedEntryExample.value) {
-    return;
-  }
+// Web modal saves: a failure is never silent. The cache rolls back while the modal keeps the draft, so a persistent
+// toast holds the failed patch with Retry (it survives closing the modal). Retry is dropped once a newer save for the
+// same day was attempted, so an older draft never overwrites newer text. A refusal because the trial ended is answered
+// by the app-wide archive offer instead.
+const toast = useToast();
+const latestModalSave = new Map<string, number>();
+let modalSaveSeq = 0;
 
-  const dateKey = selectedEntry.value;
-
+const saveModalPatch = async (dateKey: string, patch: Partial<DayEntry>) => {
+  const seq = ++modalSaveSeq;
+  latestModalSave.set(dateKey, seq);
+  const toastId = `journal-save-failed-${dateKey}`;
   try {
     await upsertDay(dateKey, patch);
+    if (latestModalSave.get(dateKey) === seq) toast.remove(toastId);
     clearJournalDetailsDraft();
     void contextualReminderOffer.checkAfterMeaningfulAction('journal');
-  } catch {
+  } catch (error) {
+    if (billingMutationProblem(error)?.code === 'access_archived') return;
     console.error('[journal] save_failed');
+    if (latestModalSave.get(dateKey) !== seq) return;
+    toast.add({
+      id: toastId,
+      title: 'Journal entry not saved',
+      description: 'Check your connection and try again.',
+      color: 'error',
+      duration: 0,
+      actions: [{
+        label: 'Retry',
+        onClick: () => {
+          if (latestModalSave.get(dateKey) === seq) void saveModalPatch(dateKey, patch);
+        }
+      }]
+    });
   }
+};
+
+const handleModalSave = async (patch: Partial<DayEntry>, dateKey: string) => {
+  if (!dateKey || isSelectedEntryExample.value) {
+    return;
+  }
+  await saveModalPatch(dateKey, patch);
 };
 
 const saveMobileEntry = async (patch: Partial<DayEntry>) => {

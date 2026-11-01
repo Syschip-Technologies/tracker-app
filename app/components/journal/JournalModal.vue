@@ -59,7 +59,7 @@ const emit = defineEmits<{
   close: [];
   createEntry: [];
   clearExample: [];
-  save: [patch: Partial<DayEntry>];
+  save: [patch: Partial<DayEntry>, dateKey: string];
   'media-count-change': [payload: {
     count: number;
     firstThumbUrl: string | null;
@@ -242,6 +242,8 @@ let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let syncingFromEntry = false;
 const draftTouched = ref(false);
 const lastEmittedSignature = ref('');
+// The day the current draft belongs to: saves carry it, so a flush after the date prop changed never lands on the new day.
+const draftDateKey = ref(props.dateKey);
 const initialPanelSelectionDateKey = ref<string | null>(null);
 const initialPanelUserInteracted = ref(false);
 
@@ -695,7 +697,7 @@ const emitSaveIfChanged = () => {
     journalEntry: journalEntry.value,
     statusSelections: metadata.statusSelections,
     tagIds: metadata.tagIds
-  });
+  }, draftDateKey.value);
 };
 
 const clearAutosaveTimer = () => {
@@ -721,6 +723,7 @@ const flushAutosave = () => {
 const syncDraftFromEntry = (entry?: DayEntry, opts: { resetPanelShell?: boolean } = {}) => {
   const resetPanelShell = opts.resetPanelShell ?? false;
   syncingFromEntry = true;
+  draftDateKey.value = props.dateKey;
   const metadata = normalizeJournalDayMetadata(entry ?? {});
   summary.value = entry?.text ?? '';
   journalEntry.value = entry?.journalEntry ?? '';
@@ -2243,6 +2246,8 @@ watch(
       }
       initialPanelSelectionDateKey.value = null;
       initialPanelUserInteracted.value = false;
+      // Save the previous day's pending draft (still tagged with its own date) before loading this day.
+      if (previousOpen && previousDateKey !== dateKey && !suppressCloseSave.value) flushAutosave();
       syncDraftFromEntry(props.entry, { resetPanelShell: true });
       selectInitialPanel();
     }
@@ -2414,7 +2419,9 @@ onBeforeUnmount(() => {
     window.cancelAnimationFrame(captureGridMeasureRaf);
     captureGridMeasureRaf = null;
   }
-  clearAutosaveTimer();
+  // Leaving the page with a pending autosave saves it instead of dropping it.
+  if (props.isOpen && !suppressCloseSave.value) flushAutosave();
+  else clearAutosaveTimer();
   stopPhonePolling();
   clearAllUploadItemTimers();
   clearSlideshowPreloadCache();
