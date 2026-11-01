@@ -32,6 +32,7 @@ export function useHomeData() {
   // stale, and a response that started before a local patch never overwrites that patch.
   const lastWriteAt = useState<number>('api.lastWriteAt', () => 0);
   const localPatchedAt = useState<number>('home.localPatchedAt', () => 0);
+  const localPatchedForDate = useState<string | null>('home.localPatchedForDate', () => null);
   const resetAccount = (account: string) => {
     if (loadedAccount.value === account) return;
     loadedAccount.value = account;
@@ -85,7 +86,8 @@ export function useHomeData() {
         });
         const next = homePayloadSchema.parse(response);
         if (accountKey.value !== account || revision !== requestRevision.value) return;
-        if (ready.value && payload.value && startedAt < localPatchedAt.value) return;
+        // Only a response for the same day yields to a newer local patch; a new day's payload always replaces yesterday's.
+        if (ready.value && payload.value && startedAt < localPatchedAt.value && next.forDate === localPatchedForDate.value) return;
         payload.value = next;
         ready.value = true;
         lastFetchedAt.value = startedAt;
@@ -115,6 +117,7 @@ export function useHomeData() {
     const current = payload.value;
     if (!current) return;
     localPatchedAt.value = Date.now();
+    localPatchedForDate.value = current.forDate ?? null;
     const journal = current.journal;
     payload.value = {
       ...current,
@@ -135,6 +138,7 @@ export function useHomeData() {
     const current = payload.value;
     if (!current) return;
     localPatchedAt.value = Date.now();
+    localPatchedForDate.value = current.forDate ?? null;
     payload.value = {
       ...current,
       habits: summary

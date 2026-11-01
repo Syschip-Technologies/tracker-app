@@ -42,7 +42,7 @@ const { useMobileShell } = useMobileShellRuntime();
 const contextualReminderOffer = useContextualReminderOffer();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
-const { data, meta, dataReady, hasRangeCoverage, loadData, prefetchRange, getDay, upsertDay, setData } = useJournalData();
+const { data, meta, dataReady, hasRangeCoverage, loadData, prefetchRange, getDay, upsertDay, latestWriteGuard, setData } = useJournalData();
 const route = useRoute();
 const router = useRouter();
 const {
@@ -1075,26 +1075,24 @@ const handleModalClose = () => {
 };
 
 // Web modal saves: a failure is never silent. The cache rolls back while the modal keeps the draft, so a persistent
-// toast holds the failed patch with Retry (it survives closing the modal). Retry is dropped once a newer save for the
-// same day was attempted, so an older draft never overwrites newer text. A refusal because the trial ended is answered
-// by the app-wide archive offer instead.
+// toast holds the failed patch with Retry (it survives closing the modal). Retry is dropped once any newer write for
+// the same day ran (from any page) or the account changed, so an older draft never overwrites newer text. A refusal
+// because the trial ended is answered by the app-wide archive offer instead.
 const toast = useToast();
-const latestModalSave = new Map<string, number>();
-let modalSaveSeq = 0;
 
 const saveModalPatch = async (dateKey: string, patch: Partial<DayEntry>) => {
-  const seq = ++modalSaveSeq;
-  latestModalSave.set(dateKey, seq);
   const toastId = `journal-save-failed-${dateKey}`;
+  const write = upsertDay(dateKey, patch);
+  const isLatest = latestWriteGuard(dateKey);
   try {
-    await upsertDay(dateKey, patch);
-    if (latestModalSave.get(dateKey) === seq) toast.remove(toastId);
+    await write;
+    if (isLatest()) toast.remove(toastId);
     clearJournalDetailsDraft();
     void contextualReminderOffer.checkAfterMeaningfulAction('journal');
   } catch (error) {
     if (billingMutationProblem(error)?.code === 'access_archived') return;
     console.error('[journal] save_failed');
-    if (latestModalSave.get(dateKey) !== seq) return;
+    if (!isLatest()) return;
     toast.add({
       id: toastId,
       title: 'Journal entry not saved',
@@ -1104,7 +1102,7 @@ const saveModalPatch = async (dateKey: string, patch: Partial<DayEntry>) => {
       actions: [{
         label: 'Retry',
         onClick: () => {
-          if (latestModalSave.get(dateKey) === seq) void saveModalPatch(dateKey, patch);
+          if (isLatest()) void saveModalPatch(dateKey, patch);
         }
       }]
     });

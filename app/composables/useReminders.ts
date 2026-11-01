@@ -237,19 +237,22 @@ export function useReminders() {
   };
 
   /** Optimistic on/off: the switch moves at once and is locked until the server answers. On failure the schedule is
-   * re-read rather than reverted, because the update can commit before a later step of the request fails. */
+   * re-read rather than reverted, because the update can commit before a later step of the request fails. Every
+   * follow-up (unlock, re-read, revert) is skipped once the account changed, so it never touches the next account. */
   async function setScheduleEnabled(id: string, enabled: boolean) {
     const current = schedules.value.find((schedule) => schedule.id === id);
     if (!current || id in pendingEnabled.value) return;
+    const isCurrent = responseGuard();
     pendingEnabled.value = { ...pendingEnabled.value, [id]: enabled };
     schedules.value = schedules.value.map((schedule) => schedule.id === id ? { ...schedule, enabled } : schedule);
     try {
       await updateSchedule(id, { enabled }, current.revision);
-      withoutPending(id);
+      if (isCurrent()) withoutPending(id);
     } catch (err) {
+      if (!isCurrent()) throw err;
       withoutPending(id);
       await fetchSchedules().catch(() => {
-        schedules.value = schedules.value.map((schedule) => schedule.id === id ? current : schedule);
+        if (isCurrent()) schedules.value = schedules.value.map((schedule) => schedule.id === id ? current : schedule);
       });
       throw err;
     }
@@ -258,17 +261,19 @@ export function useReminders() {
   async function setPhotoPreviewsEnabled(enabled: boolean) {
     const previous = settings.value;
     if (!previous || photoPreviewsPending.value) return;
+    const isCurrent = responseGuard();
     photoPreviewsPending.value = true;
     settings.value = { ...previous, photoPreviewsEnabled: enabled };
     try {
       await updateSettings({ photoPreviewsEnabled: enabled });
     } catch (err) {
+      if (!isCurrent()) throw err;
       await fetchSettings().catch(() => {
-        if (settings.value) settings.value = { ...settings.value, photoPreviewsEnabled: previous.photoPreviewsEnabled };
+        if (isCurrent() && settings.value) settings.value = { ...settings.value, photoPreviewsEnabled: previous.photoPreviewsEnabled };
       });
       throw err;
     } finally {
-      photoPreviewsPending.value = false;
+      if (isCurrent()) photoPreviewsPending.value = false;
     }
   }
 

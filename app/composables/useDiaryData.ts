@@ -52,6 +52,8 @@ export function useJournalData() {
   // the short wait is not visible while typing.
   const dayWriteChains: Map<string, Promise<unknown>> = ((nuxtApp as any).__journalDayWriteChains ??= new Map());
   const persistAfterWritesKey = '__journalPersistAfterWrites';
+  // Counts write attempts per day across every caller, so a deferred Retry can tell a newer write happened anywhere.
+  const dayWriteAttempts: Map<string, number> = ((nuxtApp as any).__journalDayWriteAttempts ??= new Map());
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
   const { journalTags, setJournalTags } = useUserPreferences();
@@ -736,6 +738,7 @@ export function useJournalData() {
 
   const upsertDay = (dateKey: string, patch: Partial<DayEntry>): Promise<void> => {
     const owner = authUserId.value;
+    dayWriteAttempts.set(dateKey, (dayWriteAttempts.get(dateKey) ?? 0) + 1);
     const previous = dayWriteChains.get(dateKey) ?? Promise.resolve();
     const run = previous.catch(() => undefined).then(() => {
       // Queued under another account: never send it or touch the new account's state.
@@ -1008,6 +1011,13 @@ export function useJournalData() {
     applyFetchedData,
     getDay,
     upsertDay,
+    // Call right after upsertDay: true while that was the latest write attempt for the day under the same account,
+    // so a Retry of it can never overwrite newer text saved from any page.
+    latestWriteGuard: (dateKey: string) => {
+      const attempt = dayWriteAttempts.get(dateKey) ?? 0;
+      const owner = authUserId.value;
+      return () => (dayWriteAttempts.get(dateKey) ?? 0) === attempt && authUserId.value === owner;
+    },
     setData,
     removeMetadataReferences
   };

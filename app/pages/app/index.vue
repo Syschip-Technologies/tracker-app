@@ -41,7 +41,7 @@ const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
 const { map: habitEntriesMap, fetchEntries: fetchHabitEntries } = useHabitEntries();
 const toast = useToast();
-const { upsertDay, getDay } = useJournalData();
+const { upsertDay, getDay, latestWriteGuard } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
 const {
@@ -277,8 +277,7 @@ watch(
       // A pending autosave belongs to the previous day: save it there before the draft resets.
       if (quickJournalAutosaveTimer) {
         resetQuickJournalAutosave();
-        void persistQuickJournal({ text: summaryDraft.value, statusSelections: statusSelectionsDraft.value, dateKey: prevForDate })
-          .catch(() => undefined);
+        saveRolledOverDraft(prevForDate, summaryDraft.value, { ...statusSelectionsDraft.value });
       }
       journalDraftInitialized.value = false;
     }
@@ -549,6 +548,25 @@ const handleStatusSelect = (seriesId: string, optionId: string | null) => {
   }
   journalDraftTouched.value = true;
 };
+
+// The day-change flush: written straight to its own day, whether or not that day is cached and even while another
+// Today save runs (day writes are ordered per date). A failure keeps the text in a persistent Retry toast.
+function saveRolledOverDraft(dateKey: string, text: string, statusSelections: JournalStatusSelections) {
+  const metadata = mergeJournalDayMetadata(getDay(dateKey) ?? {}, { statusSelections });
+  const write = upsertDay(dateKey, { text, statusSelections: metadata.statusSelections });
+  const isLatest = latestWriteGuard(dateKey);
+  write.catch((error) => {
+    if (billingMutationProblem(error)?.code === 'access_archived' || !isLatest()) return;
+    toast.add({
+      id: `journal-rollover-failed-${dateKey}`,
+      title: 'Journal entry not saved',
+      description: `Your entry for ${dateKey} could not be saved. Check your connection and try again.`,
+      color: 'error',
+      duration: 0,
+      actions: [{ label: 'Retry', onClick: () => { if (isLatest()) saveRolledOverDraft(dateKey, text, statusSelections); } }]
+    });
+  });
+}
 
 // Resolves false when the write was refused because the trial ended: the app-wide archive offer already answers
 // it and the draft stays, so it is not rethrown as an unhandled error.
