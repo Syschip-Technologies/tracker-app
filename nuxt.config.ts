@@ -313,6 +313,7 @@ export default defineNuxtConfig({
     storageKey: 'nuxt-color-mode'
   },
   app: {
+    viewTransition: false,
     head: {
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }
@@ -715,6 +716,8 @@ export default defineNuxtConfig({
     },
   },
   experimental: {
+    // Off by default (app.viewTransition); the auth pages opt in so the brand stays and the card morphs between them.
+    viewTransition: true,
     buildCache: false,
     payloadExtraction: false,
     typescriptPlugin: true,
