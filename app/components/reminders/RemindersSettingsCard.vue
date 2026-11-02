@@ -28,7 +28,6 @@ const formDays = ref<number[]>([0, 1, 2, 3, 4, 5, 6])
 const formHabitReminderMode = ref<HabitReminderMode>('selected_days')
 const formError = ref<string | null>(null)
 const saving = ref(false)
-const settingsSaving = ref(false)
 
 const everyDay = [0, 1, 2, 3, 4, 5, 6]
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
@@ -208,7 +207,7 @@ async function saveSchedule() {
 
 async function toggleSchedule(schedule: ReminderSchedule) {
   try {
-    await reminders.updateSchedule(schedule.id, { enabled: !schedule.enabled })
+    await reminders.setScheduleEnabled(schedule.id, !schedule.enabled)
   } catch (error: any) {
     toast.add({
       title: 'Could not update reminder',
@@ -227,13 +226,10 @@ async function removeSchedule(schedule: ReminderSchedule) {
 }
 
 async function setPhotoPreviewsEnabled(enabled: boolean) {
-  settingsSaving.value = true
   try {
-    await reminders.updateSettings({ photoPreviewsEnabled: enabled })
+    await reminders.setPhotoPreviewsEnabled(enabled)
   } catch (error: any) {
     toast.add({ title: 'Could not update media previews', description: error?.data?.statusMessage || error?.message, color: 'error' })
-  } finally {
-    settingsSaving.value = false
   }
 }
 </script>
@@ -263,7 +259,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
         >
           <USwitch
             :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
-            :disabled="settingsSaving || !reminders.settings.value"
+            :disabled="reminders.photoPreviewsPending.value || !reminders.settings.value"
             :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
             aria-label="Show photos and video thumbnails in notifications"
             @update:model-value="setPhotoPreviewsEnabled"
@@ -284,6 +280,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           >
             <USwitch
               :model-value="schedule.enabled"
+              :disabled="schedule.id in reminders.pendingEnabled.value"
               size="sm"
               :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
               :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -332,6 +329,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
           >
             <USwitch
               :model-value="schedule.enabled"
+              :disabled="schedule.id in reminders.pendingEnabled.value"
               size="sm"
               :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
               :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -405,7 +403,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
         <div>
           <USwitch
             :model-value="reminders.settings.value?.photoPreviewsEnabled ?? false"
-            :disabled="settingsSaving || !reminders.settings.value"
+            :disabled="reminders.photoPreviewsPending.value || !reminders.settings.value"
             :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
             aria-label="Show photos and video thumbnails in notifications"
             @update:model-value="setPhotoPreviewsEnabled"
@@ -430,6 +428,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               <div class="flex min-h-12 items-center gap-2 px-3 py-2">
                 <USwitch
                   :model-value="schedule.enabled"
+                  :disabled="schedule.id in reminders.pendingEnabled.value"
                   size="sm"
                   :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                   :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"
@@ -468,6 +467,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               <div class="flex min-h-12 items-center gap-2 px-3 py-2">
                 <USwitch
                   :model-value="schedule.enabled"
+                  :disabled="schedule.id in reminders.pendingEnabled.value"
                   size="sm"
                   :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                   :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`"

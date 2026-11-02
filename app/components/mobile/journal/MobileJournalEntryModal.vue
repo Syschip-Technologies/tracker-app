@@ -1,5 +1,6 @@
 <!--
   Invariants:
+  T0051 archive (trial ended, no purchase): readOnly covers examples and the archive; editing, uploads and reordering stop, a one-line notice opens the Pro offer, and removing media stays available.
   Owns the header-only drawer/page gesture (journal content never expands or collapses the drawer).
   Autosave is revisioned: one save in flight, a follow-up save if edits arrived meanwhile; syncDraft from the stored entry never triggers a save. prepareForDateChange refuses while an upload runs, flushes the draft first and blocks if that save failed.
   Writing font/size apply to the whole entry: 10-24px, default 16px, mobile line height 1.5; padding after the document (incl. safe area) and the editor scroll inset keep the active line above the lower edge. Font menu is the fixed JOURNAL_FONT_OPTIONS list; triggers size from their longest label.
@@ -183,6 +184,9 @@ const picker = ref<{ type: 'status'; seriesId: string } | { type: 'tags' } | nul
 const saveState = ref<'saving' | 'failed' | null>(null)
 const saveError = ref('')
 const mediaItems = ref<DayMediaItem[]>([])
+// T0051: the archive (trial ended, no purchase) keeps entries viewable; editing needs Pro. Deleting media stays.
+const accessArchived = useAccessState().archived
+const readOnly = computed(() => props.example || accessArchived.value)
 const exampleMediaItems = computed<DayMediaItem[]>(() => (props.exampleMedia ?? []).map(item => ({
   id: item.id,
   mediaKind: item.mediaKind,
@@ -354,7 +358,7 @@ const editorToolbarItems = [
 const draftPatch = (): Partial<DayEntry> => ({ text: summary.value, journalEntry: journalEntry.value, statusSelections: { ...statusSelections.value }, tagIds: [...tagIds.value] })
 
 const persistDraft = async () => {
-  if (props.example || savedRevision >= draftRevision) return
+  if (readOnly.value || savedRevision >= draftRevision) return
   if (savePromise) return savePromise
   const revision = draftRevision
   let failed = false
@@ -364,7 +368,8 @@ const persistDraft = async () => {
     .catch((cause) => { failed = true; saveState.value = 'failed'; saveError.value = cause instanceof Error ? cause.message : 'Your changes could not be saved.'; throw cause })
     .finally(() => { savePromise = null })
   try { await savePromise } finally {
-    if (savedRevision < draftRevision && !failed) void persistDraft()
+    // The follow-up's failure shows as the failed state; it must not escape as an unhandled rejection.
+    if (savedRevision < draftRevision && !failed) void persistDraft().catch(() => undefined)
   }
 }
 const scheduleSave = () => {
@@ -435,7 +440,10 @@ watch(
 const prepareForDateChange = async () => {
   if (uploading.value) return false
   if (autosaveTimer) clearTimeout(autosaveTimer)
-  await persistDraft().catch(() => undefined)
+  // Drain until the latest draft revision is acknowledged: a running save can be followed by another one.
+  while (!readOnly.value && saveState.value !== 'failed' && (savePromise || savedRevision < draftRevision)) {
+    await (savePromise ?? persistDraft()).catch(() => undefined)
+  }
   return saveState.value !== 'failed'
 }
 defineExpose({ prepareForDateChange })
@@ -650,7 +658,7 @@ const uploadFiles = async (files: File[]) => {
 }
 
 const runUploads = async (files: File[], retainedFailures: UploadFailure[] = []) => {
-  if (props.example || !files.length || uploading.value) return
+  if (readOnly.value || !files.length || uploading.value) return
   uploading.value = true
   mediaError.value = ''
   failedUploadFiles.value = retainedFailures
@@ -675,7 +683,7 @@ const handleFiles = async (event: Event) => {
 }
 
 const openMediaPicker = async () => {
-  if (props.example || uploading.value || selectingMedia.value) return
+  if (readOnly.value || uploading.value || selectingMedia.value) return
   if (billingStatus.value?.quotaEnforcementEnabled
     && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
     void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' })
@@ -720,7 +728,7 @@ const removeMedia = async (item: DayMediaItem) => {
 }
 
 const persistMediaOrder = async (previous: DayMediaItem[]) => {
-  if (props.example) return
+  if (readOnly.value) return
   const next = [...mediaItems.value]
   if (next.every((item, index) => item.id === previous[index]?.id)) return
   emitMediaSummary()
@@ -867,7 +875,7 @@ const activateMediaDrag = (event: PointerEvent, id: string) => {
 }
 
 const startMediaPress = (event: PointerEvent, id: string) => {
-  if (props.example || mediaPointerStart || uploading.value || mediaItems.value.length < 2 || event.button > 0) return
+  if (readOnly.value || mediaPointerStart || uploading.value || mediaItems.value.length < 2 || event.button > 0) return
   mediaPointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
   mediaDragPointerId = event.pointerId
   mediaLongPressTimer = setTimeout(() => activateMediaDrag(event, id), 360)
@@ -916,7 +924,7 @@ const openMediaFromTile = (index: number) => {
 }
 
 const keyboardReorderMedia = (event: KeyboardEvent, id: string) => {
-  if (props.example) return
+  if (readOnly.value) return
   if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) return
   event.preventDefault()
   const index = mediaItems.value.findIndex(item => item.id === id)
@@ -1355,6 +1363,15 @@ watch(exampleGuide, (element) => {
             @dismiss="emit('dismissExample')"
           />
         </div>
+        <div v-else-if="accessArchived" class="shrink-0">
+          <MobileExampleGuide
+            label="Your free trial has ended"
+            description="This entry is read-only."
+            action-label="Get Pro"
+            placement="internal-header"
+            @create="billingPaywall.showArchivedOffer()"
+          />
+        </div>
         <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
           <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
             <h3 class="mobile-section-label !text-eyebrow !mb-0">Day summary</h3>
@@ -1362,7 +1379,7 @@ watch(exampleGuide, (element) => {
           <textarea
             ref="summaryInput"
             v-model="summary"
-            :readonly="props.example"
+            :readonly="readOnly"
             rows="1"
             maxlength="500"
             class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-base font-medium leading-6 text-[color:var(--mobile-ledger-heading)] outline-none"
@@ -1378,7 +1395,7 @@ watch(exampleGuide, (element) => {
               :label="series.label"
               :value="selectedOption(series.id)?.label"
               :swatch="selectedOption(series.id)?.swatch"
-              :disabled="props.example"
+              :disabled="readOnly"
               :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
               @click="picker = { type: 'status', seriesId: series.id }"
             />
@@ -1388,7 +1405,7 @@ watch(exampleGuide, (element) => {
               :value="selectedTags.length ? tagControlLabel : null"
               :swatch="primarySelectedTag?.swatch"
               empty-icon="i-lucide-tags"
-              :disabled="props.example"
+              :disabled="readOnly"
               :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
               @click="picker = { type: 'tags' }"
             />
@@ -1458,7 +1475,7 @@ watch(exampleGuide, (element) => {
             v-model="journalEntry"
             content-type="markdown"
             :starter-kit="JOURNAL_EDITOR_STARTER_KIT"
-            :editable="!props.example"
+            :editable="!readOnly"
             :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
             class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
             :ui="{
@@ -1468,7 +1485,7 @@ watch(exampleGuide, (element) => {
             }"
           >
             <div
-              v-if="!props.example"
+              v-if="!readOnly"
               data-journal-toolbar
               class="mobile-editor-toolbar-scroll flex shrink-0 items-center overflow-x-auto overscroll-x-contain touch-pan-x border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
               :data-scroll-active="toolbarScrollActive"
@@ -1504,9 +1521,9 @@ watch(exampleGuide, (element) => {
       </ClientOnly>
 
       <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
-        <input v-if="!props.example" ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
+        <input v-if="!readOnly" ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
         <MobileMediaGridHeader
-          v-if="!props.example"
+          v-if="!readOnly"
           class="sticky top-0 z-20 mb-3 bg-[color:var(--mobile-ledger-card)] pt-0.5"
           :count="mediaItems.length"
           :limit="MAX_DAY_MEDIA_ITEMS"
@@ -1585,7 +1602,7 @@ watch(exampleGuide, (element) => {
     </div>
     </div>
   </MobileAdaptiveModal>
-  <MobileJournalPickerSheets v-if="!props.example" :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
+  <MobileJournalPickerSheets v-if="!readOnly" :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Media viewer" description="Review media for this day." />
 </template>
 

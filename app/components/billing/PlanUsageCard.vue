@@ -23,6 +23,7 @@ async function stopRenewal() {
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]
   .filter(source => !(channel === 'web' && source === 'web')));
 const billingPaywall = useBillingPaywall();
+const access = useAccessState();
 function formatStorageGb(bytes: number): string {
   if (bytes <= 0) return '0';
   const gigabytes = bytes / 1_000_000_000;
@@ -58,7 +59,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
               size="sm"
               class="text-caption font-bold uppercase tracking-eyebrow"
             >
-              {{ !status ? 'Loading' : status.accessStatus === 'verification_unavailable' ? 'Unverified' : status.accessStatus === 'purchase_pending' ? 'Syncing' : isPro ? 'Pro' : 'Free' }}
+              {{ access.planLabel.value }}
             </UBadge>
           </div>
           <p v-if="status && isPro && status.source" class="text-xs text-muted">
@@ -70,6 +71,12 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
               · {{ status.cancelAtPeriodEnd ? 'Access until' : 'Renews' }} {{ new Date(status.currentPeriodEndsAt).toLocaleDateString() }}
             </span>
           </p>
+          <p v-else-if="access.inTrial.value && access.trialEndsAt.value" class="text-xs text-muted">
+            {{ access.trialLabel.value }} · ends {{ new Date(access.trialEndsAt.value).toLocaleDateString() }}. Nothing is charged automatically.
+          </p>
+          <p v-else-if="access.archived.value" class="text-xs text-muted">
+            Everything you saved stays viewable and exportable. Get Pro to add or change things.
+          </p>
           <p v-else-if="status?.accessStatus === 'verification_unavailable'" class="text-xs text-muted">
             Purchases could not be verified. Refresh to try again.
           </p>
@@ -77,12 +84,12 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
 
         <div class="flex items-center justify-end gap-2 shrink-0">
           <AppButton
-            v-if="status?.accessStatus === 'confirmed_free'"
+            v-if="access.canBuy.value"
             size="sm"
             @click="openPaywall()"
           >
             <UIcon name="i-lucide-crown" class="size-4" />
-            <span>Upgrade to Pro</span>
+            <span>Get Pro</span>
           </AppButton>
           <AppButton
             v-for="source in sources"
@@ -210,7 +217,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
             <UProgress
               :model-value="usage?.storageBytes ? Math.min(100, Math.round((usage.storageBytes.totalChargedBytes / usage.storageBytes.limitBytes) * 100)) : 0"
               size="xs"
-              :color="(usage?.storageBytes?.totalChargedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? PLAN_LIMITS.free.maxStorageBytes) ? 'warning' : 'primary'"
+              :color="(usage?.storageBytes?.totalChargedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? PLAN_LIMITS.trial.maxStorageBytes) ? 'warning' : 'primary'"
             />
           </div>
 

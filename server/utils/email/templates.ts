@@ -257,6 +257,18 @@ export const queuedTemplates: Record<string, (data: Record<string, unknown>) => 
       paragraphs: [`You won't be charged again. Pro stays active until ${day(data.accessUntil)}, and everything you've saved stays yours.`]
     })
   }),
+  // T0051: once, about a day before a free trial ends without a purchase (trialNotices.ts).
+  'billing.trial_ending': data => ({
+    subject: `Your ${APP_NAME} free trial ends ${day(data.endsAt)}`,
+    ...billingLayout({
+      heading: 'Your free trial ends soon',
+      paragraphs: [
+        `Your free trial of ${APP_NAME} Pro ends on ${day(data.endsAt)}. Nothing is charged automatically.`,
+        'After that, everything you’ve saved stays yours to view and export. Adding or changing things needs Pro.'
+      ],
+      action: { label: 'Keep going with Pro', url: settingsUrl() }
+    })
+  }),
   'billing.refund': data => ({
     subject: `Your ${APP_NAME} refund`,
     ...billingLayout({

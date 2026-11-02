@@ -34,11 +34,11 @@ _As of 2026-10-28._ **Done** (owner, 2026-10-28). Landed in PRs #75–#79. The t
   - a `surface` property on the existing Life Setup analytics events.
 - Out:
   - prices, plan limits and trials (T0034/T0041); limits stay 3 habits / 8 Story items / 250 MB / unlimited journal (owner, 2026-10-21) and are re-judged on post-launch quota data;
-  - guided memory prompts (owner, 2026-10-22: deferred to KIM K28), AI-generated or personalised prompts, and prompt notifications;
+  - guided memory prompts (owner, 2026-10-22: deferred to KIM K29), AI-generated or personalised prompts, and prompt notifications;
   - the AI extraction pipeline and prompt;
   - the iOS AI caption;
   - landing page and store copy (T0044);
-  - a full-timeline share poster and the other ideas in K28;
+  - a full-timeline share poster and the other ideas in K29;
   - any onboarding tour, or required habit or reminder setup.
 
 ### Decisions and dependencies

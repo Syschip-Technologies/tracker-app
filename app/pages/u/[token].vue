@@ -839,7 +839,7 @@ async function uploadOne(item: UploadItem) {
       if (billingProblem?.resource === 'storage_bytes') {
         item.status = 'failed';
         item.failureKind = billingProblem.limit !== null
-          && billingProblem.limit <= PLAN_LIMITS.free.maxStorageBytes
+          && billingProblem.limit <= PLAN_LIMITS.trial.maxStorageBytes
           ? 'storage_free'
           : 'storage_full';
         item.error = uploadFailureReason(item.failureKind);

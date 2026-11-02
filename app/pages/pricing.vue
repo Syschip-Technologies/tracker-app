@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PLAN_LIMITS } from '~~/lib/domain/billing'
+import { PLAN_LIMITS, TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
 import { WEB_PRICES } from '~~/lib/domain/webBilling'
 
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
@@ -9,9 +9,8 @@ useSeoMeta({
 })
 
 // Pricing strategy (docs/landing-strategy.md): one plan, entered through the trial; yearly selected by default.
-// Matches TRIAL_DURATION_DAYS and PLAN_LIMITS.trial (T0051); import them once T0051 reaches this branch.
-const TRIAL_DAYS = 7
-const TRIAL_MEDIA = '2 GB'
+const TRIAL_DAYS = TRIAL_DURATION_DAYS
+const TRIAL_MEDIA = `${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB`
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
 
 type Cadence = 'monthly' | 'annual'

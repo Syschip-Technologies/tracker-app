@@ -25,8 +25,9 @@ const {
   goNextMonth
 } = useJournalScope();
 
-// Measure header height and expose as CSS var
+// Measure header height and expose as CSS var (observed: the trial reminder row can appear after status loads)
 const headerEl = ref<HTMLElement | null>(null);
+let headerObserver: ResizeObserver | null = null;
 const setHeaderVar = () => {
   if (!import.meta.client) return;
   const h = headerEl.value?.offsetHeight || 0;
@@ -42,13 +43,16 @@ const onVisibility = () => { if (document.visibilityState === 'visible') tooltip
 onMounted(() => {
   journalControlsMounted.value = true;
   setHeaderVar();
-  window.addEventListener('resize', setHeaderVar);
+  if (headerEl.value) {
+    headerObserver = new ResizeObserver(setHeaderVar);
+    headerObserver.observe(headerEl.value);
+  }
   window.addEventListener('focus', onWindowFocus);
   document.addEventListener('visibilitychange', onVisibility);
 });
 onBeforeUnmount(() => {
   if (import.meta.client) {
-    window.removeEventListener('resize', setHeaderVar);
+    headerObserver?.disconnect();
     window.removeEventListener('focus', onWindowFocus);
     document.removeEventListener('visibilitychange', onVisibility);
   }
@@ -288,6 +292,7 @@ const menuIconClass = 'size-4.5 shrink-0';
 const journalControlsStyle = computed(() => ({
   transform: pinned.value ? `translateX(${sidebarWidth.value / 2}px)` : 'translateX(0px)'
 }));
+
 </script>
 
 <template>
@@ -403,7 +408,11 @@ const journalControlsStyle = computed(() => ({
         </div>
       </div>
 
-      <div class="col-start-3 flex items-center justify-self-end gap-2">
+      <div class="col-start-3 flex min-w-0 max-w-full items-center justify-self-end gap-2">
+        <!-- T0051 trial reminder inline where the bar has room (Journal's centred controls need xl); otherwise the row below. -->
+        <div :class="currentView === 'journal' ? 'hidden xl:block' : 'hidden md:block'">
+          <TrialHeaderReminder />
+        </div>
         <UButton
           v-if="currentView === 'story'"
           variant="ghost"
@@ -477,6 +486,9 @@ const journalControlsStyle = computed(() => ({
           </template>
         </UPopover>
       </div>
+    </div>
+    <div :class="currentView === 'journal' ? 'xl:hidden' : 'md:hidden'">
+      <TrialHeaderReminder row class="mx-2 mb-2" />
     </div>
   </header>
 </template>

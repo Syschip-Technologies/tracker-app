@@ -13,6 +13,7 @@ import {
   removeStorageKey,
   writeJsonToStorage
 } from '~~/lib/utils/browserStorage';
+import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
 const STORAGE_KEY_PREFIX = 'tracker.journal.cache.v2';
@@ -45,6 +46,14 @@ const isDateKey = (value: unknown): value is string =>
 export function useJournalData() {
   const nuxtApp = useNuxtApp();
   const appApi = useAppApi();
+  // Day writes run one at a time per date, shared by every caller (web modal, mobile modal, Today quick journal):
+  // a retried older save can never reach the server after a newer one, and each write's rollback snapshot is the
+  // settled result of the one before it, never another write's unconfirmed value. Editors keep their own draft, so
+  // the short wait is not visible while typing.
+  const dayWriteChains: Map<string, Promise<unknown>> = ((nuxtApp as any).__journalDayWriteChains ??= new Map());
+  const persistAfterWritesKey = '__journalPersistAfterWrites';
+  // Counts write attempts per day across every caller, so a deferred Retry can tell a newer write happened anywhere.
+  const dayWriteAttempts: Map<string, number> = ((nuxtApp as any).__journalDayWriteAttempts ??= new Map());
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
   const { journalTags, setJournalTags } = useUserPreferences();
@@ -727,14 +736,31 @@ export function useJournalData() {
     return data.value.days.find(d => d.date === dateKey);
   };
 
-  const upsertDay = async (dateKey: string, patch: Partial<DayEntry>) => {
-    const snapshot = JSON.parse(JSON.stringify(data.value)) as AppData;
+  const upsertDay = (dateKey: string, patch: Partial<DayEntry>): Promise<void> => {
+    const owner = authUserId.value;
+    dayWriteAttempts.set(dateKey, (dayWriteAttempts.get(dateKey) ?? 0) + 1);
+    const previous = dayWriteChains.get(dateKey) ?? Promise.resolve();
+    const run = previous.catch(() => undefined).then(() => {
+      // Queued under another account: never send it or touch the new account's state.
+      if (authUserId.value !== owner) throw new Error('journal_write_account_changed');
+      return runUpsertDay(dateKey, patch, owner);
+    });
+    dayWriteChains.set(dateKey, run);
+    void run.catch(() => undefined).finally(() => {
+      if (dayWriteChains.get(dateKey) === run) dayWriteChains.delete(dateKey);
+    });
+    return run;
+  };
+
+  const runUpsertDay = async (dateKey: string, patch: Partial<DayEntry>, owner: string | null) => {
     const now = new Date().toISOString();
     error.value = null;
 
     const currentDays = data.value.days;
     const existingIndex = currentDays.findIndex(d => d.date === dateKey);
     const existingEntry = existingIndex !== -1 ? currentDays[existingIndex] : undefined;
+    // Rollback needs only this day (cloning the whole cache cost two full serializations per save).
+    const snapshotDay = existingEntry ? JSON.parse(JSON.stringify(existingEntry)) as DayEntry : undefined;
 
     const baseEntry: DayEntry = existingEntry
       ? { ...existingEntry }
@@ -813,12 +839,16 @@ export function useJournalData() {
       ensureKnownJournalTags([optimisticEntry]);
     }
 
+    let succeeded = false;
     try {
       const res = await retryWithBackoff(
-        () => appApi.fetchApiRaw(`/api/day/${dateKey}`, {
-          method: 'PUT',
-          body: patch,
-        }),
+        () => {
+          if (authUserId.value !== owner) throw new Error('journal_write_account_changed');
+          return appApi.fetchApiRaw(`/api/day/${dateKey}`, {
+            method: 'PUT',
+            body: patch,
+          });
+        },
         {
           maxRetries: 2,
           initialDelay: 200,
@@ -827,6 +857,8 @@ export function useJournalData() {
           }
         }
       );
+      if (authUserId.value !== owner) return;
+      succeeded = true;
 
       if (!dayChangedAfter(dateKey, optimisticRevision)) {
         if (res && res.status === 204) {
@@ -854,11 +886,10 @@ export function useJournalData() {
           }
         }
         markDayFetched(dateKey);
-        persist();
       }
     } catch (e) {
+      if (authUserId.value !== owner) throw e;
       if (!dayChangedAfter(dateKey, optimisticRevision)) {
-        const snapshotDay = snapshot.days.find((day) => day.date === dateKey);
         const currentWithoutTarget = data.value.days.filter((day) => day.date !== dateKey);
         data.value = {
           ...data.value,
@@ -868,6 +899,8 @@ export function useJournalData() {
         };
         markDayChanged(dateKey);
       }
+      // T0051: a write refused in the archive is expected (the app-wide offer answers it), not an error.
+      if (billingMutationProblem(e)?.code === 'access_archived') throw e;
       error.value = 'Failed to save data';
       console.error('[useJournalData] save_failed_after_retries');
       captureHandledError(e, {
@@ -880,6 +913,14 @@ export function useJournalData() {
       throw e;
     } finally {
       endDayWrite(dateKey);
+      // Storage only ever holds settled days: persist once no day write is pending (another day's optimistic,
+      // unconfirmed value would otherwise be saved and survive its own rollback).
+      const app = nuxtApp as unknown as Record<string, unknown>;
+      if (succeeded) app[persistAfterWritesKey] = true;
+      if (getPendingDayWrites().size === 0 && app[persistAfterWritesKey] && authUserId.value === owner) {
+        app[persistAfterWritesKey] = false;
+        persist();
+      }
     }
   };
 
@@ -970,6 +1011,13 @@ export function useJournalData() {
     applyFetchedData,
     getDay,
     upsertDay,
+    // Call right after upsertDay: true while that was the latest write attempt for the day under the same account,
+    // so a Retry of it can never overwrite newer text saved from any page.
+    latestWriteGuard: (dateKey: string) => {
+      const attempt = dayWriteAttempts.get(dateKey) ?? 0;
+      const owner = authUserId.value;
+      return () => (dayWriteAttempts.get(dateKey) ?? 0) === attempt && authUserId.value === owner;
+    },
     setData,
     removeMetadataReferences
   };

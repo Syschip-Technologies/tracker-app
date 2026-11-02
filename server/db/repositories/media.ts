@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { assertContentWriteAccess } from '~~/server/utils/entitlements';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '~~/server/db/client';
 import type { D1BatchStatement } from '~~/lib/database/d1Batch';
@@ -188,6 +189,7 @@ export function buildMediaAllocationStatement(
 }
 
 export async function attachMediaToDay(userId: string, dayDate: string, input: AttachDayMediaInput) {
+  await assertContentWriteAccess(userId);
   const db = getDb();
   const now = nowIso();
 
@@ -279,6 +281,7 @@ export async function detachMediaFromDay(userId: string, dayDate: string, mediaI
 }
 
 export async function reorderMediaForDay(userId: string, dayDate: string, mediaIds: string[]): Promise<DayMediaItem[]> {
+  await assertContentWriteAccess(userId);
   const db = getDb();
   const current = await listMediaForDay(userId, dayDate);
   const currentIds = new Set(current.map((item) => item.id));

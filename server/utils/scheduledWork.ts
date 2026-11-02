@@ -61,6 +61,7 @@ export async function runScheduledHour(scheduledAt = new Date()) {
     isWebBillingConfigured(getBillingConfig())
       && isolated('web-billing-cleanup', async () => (await import('./billing/webSync')).cleanupDeletedWebCustomers()),
     isolated('email-retention', async () => (await import('../db/repositories/emailOutbox')).cleanupEmailOutbox()),
+    isolated('trial-notices', async () => (await import('./trialNotices')).processTrialNotices()),
     isolated('usage', async () => (await import('./billingAnalyticsDelivery')).enqueueDailyBillingUsage(100)),
     isolated('retention', async () => (await import('../db/repositories/retentionActivity')).cleanupRetentionOperationalState()),
     isolated('story-drafts', async () => (await import('../db/repositories/storyIngestion')).expireStoryIngestionDrafts()),
