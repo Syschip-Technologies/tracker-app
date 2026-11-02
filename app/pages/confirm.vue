@@ -5,7 +5,8 @@ import { authErrorAlertClass, authErrorToneClass, authLinkButtonClass, authPrima
 
 definePageMeta({
   layout: false,
-  colorMode: 'dark'
+  colorMode: 'dark',
+  viewTransition: true
 });
 
 const supabase = useSupabaseClient();
@@ -503,20 +504,15 @@ onUnmounted(() => {
 
 <template>
   <AuthShell
-    :title="isCodeEntry ? 'Verify your email' : (displayError ? 'Verification failed' : isVerified ? 'You’re verified' : isFromSignup ? 'Confirming your sign-up' : 'Verifying your email')"
-    :description="isCodeEntry ? `We emailed ${email}` : ''"
-    :show-brand="!isCodeEntry"
-    :back-label="isCodeEntry ? 'Sign up' : ''"
-    compact
-    @back="goToSignUp"
+    :title="isCodeEntry ? '' : (displayError ? 'Verification failed' : isVerified ? 'You’re verified' : isFromSignup ? 'Confirming your sign-up' : 'Verifying your email')"
   >
-    <template v-if="isCodeEntry" #leading>
-      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[var(--auth-primary-text)]">
-        <UIcon name="i-lucide-mail" class="size-6" />
-      </div>
-    </template>
-
-    <AuthCard v-if="isCodeEntry">
+    <AuthCard
+      v-if="isCodeEntry"
+      title="Verify your email"
+      :description="email ? `We emailed ${email}` : ''"
+      back-label="Back to sign up"
+      @back="goToSignUp"
+    >
       <Transition
         mode="out-in"
         enter-active-class="transition-all duration-200 ease-out"
