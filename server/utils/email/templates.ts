@@ -210,6 +210,18 @@ export const queuedTemplates: Record<string, (data: Record<string, unknown>) => 
       footnote: 'If this wasn’t you, you can ignore this email.'
     })
   }),
+  // Internal: to the operator mailbox, never a user (storageWatch.ts). Account ID and byte counts only.
+  'operator.storage_near_limit': data => ({
+    subject: `Storage watch: an account reached ${data.percent}% of ${data.allowanceGb} GB`,
+    ...layout({
+      heading: 'An account is close to its storage allowance',
+      paragraphs: [
+        `Account ${data.userId} stores ${data.storedGb} GB of media, ${data.percent}% of its ${data.allowanceGb} GB allowance.`,
+        'Decision point for a larger storage plan (tickets/README.md, K32): consider contacting the user about imports, video and willingness to pay.'
+      ],
+      reason: `You’re receiving this because you operate ${APP_NAME}.`
+    })
+  }),
   'billing.receipt': data => ({
     subject: data.first ? `Welcome to ${APP_NAME} Pro` : `Your ${APP_NAME} Pro renewal`,
     ...billingLayout({

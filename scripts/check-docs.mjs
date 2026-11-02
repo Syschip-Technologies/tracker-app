@@ -3,11 +3,12 @@
 // every docs/ file is indexed, local Markdown links resolve, `Owners:` paths exist,
 // and live docs stay under the word cap. Prints nothing when clean.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const WORD_CAP = 2000
+const HUMAN_WORD_CAP = 120
 const warnings = []
 const walk = dir => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)
@@ -37,7 +38,9 @@ for (const path of markdown) {
   }
   if (rel.startsWith('docs/') && !rel.startsWith('docs/archive/')) {
     const words = text.split(/\s+/).filter(Boolean).length
-    if (words > WORD_CAP) warnings.push(`${rel}: ${words} words (cap ${WORD_CAP}); trim or split`)
+    // Human docs (docs/H_*.md) stay short enough to read in a minute.
+    const cap = basename(rel).startsWith('H_') ? HUMAN_WORD_CAP : WORD_CAP
+    if (words > cap) warnings.push(`${rel}: ${words} words (cap ${cap}); trim or split`)
   }
 }
 for (const warning of warnings) console.log(`WARN docs: ${warning}`)

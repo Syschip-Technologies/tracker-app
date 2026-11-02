@@ -14,7 +14,7 @@ The design targets an early-to-growing consumer SaaS workload: roughly 1,000–1
 
 - Static Nuxt assets remain at Cloudflare's asset edge. Private application data is loaded only for the feature the user opens.
 - The minute trigger costs one indexed D1 admission query when idle. Domain workers are loaded and run only when due work exists.
-- The hourly trigger performs bounded retention and tombstone maintenance. Global cleanup predicates have supporting indexes.
+- The hourly trigger performs bounded retention and tombstone maintenance, plus two daily bounded scans (03:00 UTC media reconcile, 04:00 UTC storage watch). Global cleanup predicates have supporting indexes.
 - Each minute handles bounded batches: up to eight export slices within a 20-second work-admission budget, one deletion phase, up to 20 media cleanup records, 20 billing webhooks, 10 entitlement reconciliations, 25 analytics records and the existing bounded reminder batches. Export slices reacquire through the normal due-order/lease checks and move successful work to the back of the due queue. In-flight storage operations retain their own bounded timeout; the admission deadline never interrupts a commit. Remaining work retains its durable state for the next tick.
 - QR upload status polling is foreground-only, non-overlapping and backs off from 2.5 to 10 seconds while unchanged. It wakes promptly when connectivity or app visibility returns.
 - Private media uses one bounded R2 range read per response and streams it through authorization and exact-length checks. It does not buffer the object or issue one R2 request per megabyte.
