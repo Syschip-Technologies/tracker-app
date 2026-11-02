@@ -226,6 +226,10 @@ html.is-capacitor-ios :is(input, textarea, select, [role="spinbutton"], [content
   --auth-primary: var(--color-blue-500);
   --auth-primary-hover: color-mix(in srgb, var(--auth-primary) 86%, white 14%);
   --auth-primary-text: var(--color-white);
+  /* Solid actions use deeper blues so white labels pass 4.5:1 at rest, hover and press; --auth-primary stays
+     for links, tabs and focus on the dark surfaces. */
+  --auth-action: var(--color-blue-600);
+  --auth-action-hover: var(--color-blue-700);
   --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 16%, var(--auth-surface));
   --auth-canvas: #0a0a0c;
   --auth-surface: #131317;
