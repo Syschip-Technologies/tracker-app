@@ -5,10 +5,10 @@ Created: 2026-10-14 12:40
 
 ## Status
 
-_As of 2026-11-02._
+_As of 2026-11-02 (evening)._
 - **A1 in progress** on `agent/T0023`, synced with T0051 and landing on `dev` (second PR). Strategy: `docs/landing-strategy.md`.
 - **In this landing:** one dark public-site shell for landing, pricing and legal; hero "4,000 weeks in a life. Keep your best moments." with a readable phone crop of the hero capture; pricing rebuilt (one plan plus trial path, deal prices, visitor's currency, feature table) on T0051's constants; Terms and Privacy softened and merged (old paths redirect); auth pages dark; operator storage alerts to support@.
-- **Owner:** pick the demo accounts' inbox and capture date (accounts are not created yet; seeder and fixture are ready); supply or waive the two missing marathon photos; confirm regular prices (₹399/₹2,799 is an assumption); counsel review of the liability cap (K22).
+- **Owner:** buy the demo photo set (brief: "Demo persona and photo set" below; real people, 9–12 Story items), then pick the demo accounts' inbox and capture date; the fixture is re-cut to the set before seeding; confirm regular prices (₹399/₹2,799 is an assumption); counsel review of the liability cap (K22).
 - **Blocks launch:** the hero capture shows real people and is replaced by a demo-account capture; the four "capture pending" frames wait on the same captures.
 - **Brand inputs:** mark F4, Varela Round wordmark, tagline; assets in `design/brand/`.
 - **Timing:** stage 5 of T0045. Screenshots come from the current iOS TestFlight build (owner, 2026-10-29); recapture only screens the beta changes.
@@ -73,6 +73,27 @@ _As of 2026-11-02._
   2. Numbered native shot list on seeded preview accounts (agent prepares and rehearses) → owner captures in TestFlight.
   3. Finished page with 390/768/1440 evidence and claim checks → owner signs off. Measurement migration and privacy-policy line are approved separately.
 - Known in-app copy issue for a separate ticket: the first-run step "You review before anything is saved" (`app/pages/app/welcome.vue`) is broader than true; capture text is stored through the ingestion API before the commit.
+
+### Demo persona and photo set (owner brief, 2026-11-02)
+
+Real people, from one model-released paid stock set the owner buys and clears. The events adapt to what the set contains; nothing below is a hard requirement.
+
+- **Persona:** one person in their mid-to-late twenties; the life spans school to now in **3 phases** (for example studies, first job and city, life together now).
+- **Archive size:** **9–12 Story items**, readable in two screens of the timeline:
+  - 3 items with the same people from the set (ideally a graduation, a trip and a home gathering, within about three years);
+  - 5–7 with scene or object photos (places, food, a pet, keys, a ticket);
+  - 1–2 milestones without a photo.
+- **Recency:** the trip sits exactly one year before capture day, so it is the "one year ago" card.
+- **Around it:** about two weeks of short journal entries, two or three with a photo; two habits.
+
+**What to look for in the set (keep in mind):**
+- The same 1–3 people across two or three situations. Search for "series" or "same model" and stay with one photographer or agency.
+- Per situation: one landscape frame that also crops to 4:5, one or two candids, and one detail shot without faces (diploma, boarding pass, keys, cake).
+- Candid and warm like the in-app example cards; natural light; little posing; no heavy filters.
+- Ages about 24–32 and ordinary places; a trip destination recognisable from its scenery.
+- Avoid: visible brands, logos, readable signs or school names; drinking as the focus; children's faces.
+- At least 2000 px on the long edge.
+- A missing situation is fine: that memory takes a scene photo or becomes a milestone.
 
 ### Owners and contracts
 

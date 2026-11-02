@@ -262,10 +262,10 @@ export const FIRST_LOAD_EXAMPLES = {
       media: [FIRST_LOAD_EXAMPLE_MEDIA.phase1, FIRST_LOAD_EXAMPLE_MEDIA.phase2, FIRST_LOAD_EXAMPLE_MEDIA.phase3]
     },
     event: {
-      title: 'Bali trip to remember!',
+      title: 'Florida trip to remember!',
       eventDate: '2023-08-18',
       colorKey: 'cyan',
-      description: 'The girl\'s trip finally left the chat! We had a blast - the nightlife was crazy, the beaches were beautiful and we all drank a little too much. Can\'t wait for the next one!',
+      description: 'The girls\' trip finally made it out of the group chat! Beach all day, fries for dinner twice, and we laughed until our faces hurt. Already planning the next one.',
       media: [FIRST_LOAD_EXAMPLE_MEDIA.event1, FIRST_LOAD_EXAMPLE_MEDIA.event2]
     }
   }),
