@@ -44,10 +44,12 @@ const onAccessArchived = () => {
 const accessClock = useState<number>('access-clock', () => Date.now())
 let accessTimer: ReturnType<typeof setInterval> | null = null
 // Access can change elsewhere (Pro bought on another device, a renewal lapsing), so a return to the app rechecks it,
-// at most every 5 minutes; otherwise a stale "trial ended" keeps editors read-only until a reload.
+// at most every 5 minutes; otherwise a stale "trial ended" keeps editors read-only until a reload. A status that never
+// loaded (opened offline, request failed) is retried on every return.
 let lastAccessCheckAt = Date.now()
 const recheckAccessOnReturn = () => {
-  if (document.visibilityState !== 'visible' || !billing.status.value || Date.now() - lastAccessCheckAt < 300_000) return
+  if (document.visibilityState !== 'visible' || !canRenderApp.value) return
+  if (billing.status.value && Date.now() - lastAccessCheckAt < 300_000) return
   lastAccessCheckAt = Date.now()
   void billing.fetchStatus().catch(() => undefined)
 }
