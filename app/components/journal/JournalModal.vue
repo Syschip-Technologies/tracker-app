@@ -2972,11 +2972,10 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <div class="flex min-h-0 flex-1 flex-col space-y-4 p-4 sm:p-5">
-                <div v-if="!canUpload" class="text-xs text-muted">
+                <!-- Trial ended: no media note here; the read-only notice and header already say why. -->
+                <div v-if="!canUpload && (isReadonlyExample || !accessArchived)" class="text-xs text-muted">
                   {{ isReadonlyExample
                     ? 'Example media is read-only.'
-                    : accessArchived
-                      ? 'Get Pro to add media.'
                     : !authUserId
                       ? 'Sign in to upload media.'
                       : mediaItemLimitMessage('journal entry') }}

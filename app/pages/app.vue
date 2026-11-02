@@ -43,8 +43,17 @@ const onAccessArchived = () => {
 // (and editors turn read-only) before a write is refused.
 const accessClock = useState<number>('access-clock', () => Date.now())
 let accessTimer: ReturnType<typeof setInterval> | null = null
+// Access can change elsewhere (Pro bought on another device, a renewal lapsing), so a return to the app rechecks it,
+// at most every 5 minutes; otherwise a stale "trial ended" keeps editors read-only until a reload.
+let lastAccessCheckAt = Date.now()
+const recheckAccessOnReturn = () => {
+  if (document.visibilityState !== 'visible' || !billing.status.value || Date.now() - lastAccessCheckAt < 300_000) return
+  lastAccessCheckAt = Date.now()
+  void billing.fetchStatus().catch(() => undefined)
+}
 onMounted(() => {
   window.addEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived)
+  document.addEventListener('visibilitychange', recheckAccessOnReturn)
   accessTimer = setInterval(() => {
     accessClock.value = Date.now()
     const endsAt = billing.status.value?.accessStatus === 'trial' ? billing.status.value.trial?.endsAt : null
@@ -53,6 +62,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   window.removeEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived)
+  document.removeEventListener('visibilitychange', recheckAccessOnReturn)
   if (accessTimer) clearInterval(accessTimer)
 })
 watch(() => route.fullPath, (path, previous) => {
