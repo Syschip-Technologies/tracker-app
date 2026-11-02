@@ -42,7 +42,8 @@
     "NUXT_EMAIL_ENABLED": "true",
     "EMAIL_FROM_AUTH": "All My Days Preview <no-reply@notify.allmydays.co>",
     "EMAIL_FROM_BILLING": "All My Days Preview <billing@notify.allmydays.co>",
-    "EMAIL_REPLY_TO": "support@allmydays.co"
+    "EMAIL_REPLY_TO": "support@allmydays.co",
+    "OPERATOR_ALERT_EMAIL": "support@allmydays.co"
   },
 
   // Cloudflare Email Service (T0042). The sending domain must be onboarded before deploy.
